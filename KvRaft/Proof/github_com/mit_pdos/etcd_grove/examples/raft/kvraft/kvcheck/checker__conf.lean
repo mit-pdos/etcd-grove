@@ -73,11 +73,11 @@ theorem checker.conf.wp_proof (wp_randomID : checker.randomID.spec (GF := GF) (h
   imod csPts_persist _ _ _ _ $$ Hcs with #Hcs
   ihave #Hcs' := csPts_weaken _ _ _ _ $$ Hcs
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold checkerInv at HL
   icases HL with ⟨%a, %b, %lc, %cs0, Hop, Hrd, Hlc, -, HMa, HMb⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hop Hrd Hlc HMa HMb]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hop Hrd Hlc HMa HMb]
   · inext
     iunfold checkerInv
     iexists a, b, st.Conf', cs

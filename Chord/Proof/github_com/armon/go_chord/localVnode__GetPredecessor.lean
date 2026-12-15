@@ -41,13 +41,13 @@ theorem localVnode.GetPredecessor.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
   (try wp_auto)
-  wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+  wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
     iunfold vnLockInv

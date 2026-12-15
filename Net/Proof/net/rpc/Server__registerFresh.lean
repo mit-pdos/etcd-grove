@@ -193,7 +193,7 @@ theorem Server.register.wp_proof_fresh (wp_Lock : sync.Mutex.Lock.spec (GF := GF
     ihave #HMT := HMT
     iunfold isServerO at Hs
     icases Hs with ⟨#Hsync, #Hmu, -, -⟩
-    wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+    wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold svcMapInvO at Hinv
     icases Hinv with ⟨%smp, %M3, Hsm, HM3, Hγ, Hels⟩
     simp only [svcOwnIn]
@@ -207,7 +207,7 @@ theorem Server.register.wp_proof_fresh (wp_Lock : sync.Mutex.Lock.spec (GF := GF
       wp_apply (wp_mapInsert go.string smp M3 sn «$r0_ptr») $$ HM3 as HM3
       imod ghost_map_insert_persist sn «$r0_ptr» (by rw [← gmap_get?_eq]; exact hl) $$ Hγ with ⟨Hγ, #Hel⟩
       imod ghost_map_insert sn () (notin_lookup R sn HnR) $$ HR with ⟨HR, Hf⟩
-      wp_apply wp_Unlock _ (svcMapInvO γ (some γf) s) $$ [$Hsync $Hmu $Hown Hsm HM3 Hγ Hels Hf]
+      wp_apply wp_Unlock _ _ (svcMapInvO γ (some γf) s) $$ [$Hsync $Hmu $Hown Hsm HM3 Hγ Hels Hf]
       · iunfold svcMapInvO
         iexists smp, _
         iframe Hsm HM3 Hγ

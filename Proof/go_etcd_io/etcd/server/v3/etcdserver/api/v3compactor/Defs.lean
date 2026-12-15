@@ -299,7 +299,7 @@ def isRevision (rc : Loc) (E : CompactEnv GF) (ret : Int) : IProp GF :=
     traceutil.ctxTraceIs ctx none ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗
     structFieldRef v3compactor.Revision go!"cancel" rc ↦□ cancel ∗
     context.cancelSpec cancel γctx iprop(True) ∗
-    sync.isMutex (structFieldRef v3compactor.Revision go!"mu" rc) (revPausedInv rc))
+    (∃ γm, sync.isMutex γm (structFieldRef v3compactor.Revision go!"mu" rc) (revPausedInv rc)))
 
 set_option synthInstance.maxSize 1024 in
 instance isRevision_persistent (rc : Loc) (E : CompactEnv GF) (ret : Int) :

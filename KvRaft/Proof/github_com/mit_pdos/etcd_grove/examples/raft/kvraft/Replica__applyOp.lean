@@ -65,7 +65,7 @@ local macro "applyop_tail" : tactic => `(tactic| (
     | none =>
       simp only [Option.getD_none, Option.isSome_none, decide_false]
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
           HmK' HK2 HmW HW Hwaiters HmR HRd Hreads]
       · inext
         unfold lockInv repShared
@@ -87,7 +87,7 @@ local macro "applyop_tail" : tactic => `(tactic| (
       iunfold waiterOk at Hwt
       icases Hwt with ⟨%γh, #Hho, Hprod⟩
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
           HmK' HK2 HmW HW Hwaiters HmR HRd Hreads]
       · inext
         unfold lockInv repShared
@@ -150,7 +150,7 @@ theorem Replica.applyOp.wp_proof (wp_decode : decode.spec (GF := GF) (hG := hG))
     have Ho := odOf_normal e Hty Hne
     wp_auto
     wp_apply wp_bytes_to_string dsl e.data DFrac.discard $$ [$Hd] as -
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
     iNamed HR
     iunfold repShared at Hrep
     icases Hrep with ⟨%mA', %A0, %csp', %c', %idx', %ap', %mK', %K0, HmA', HA', Hcs', Hidx', HmK', HK',

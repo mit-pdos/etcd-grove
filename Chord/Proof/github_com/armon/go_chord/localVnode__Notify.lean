@@ -47,7 +47,7 @@ theorem localVnode.Notify.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
@@ -119,7 +119,7 @@ theorem localVnode.Notify.wp_proof
     simp
   rw [hcopy]
   (try wp_auto)
-  wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+  wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
     iunfold vnLockInv

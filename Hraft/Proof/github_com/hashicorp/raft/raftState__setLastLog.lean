@@ -39,12 +39,12 @@ theorem github_com.hashicorp.raft.raftState.setLastLog.wp_proof :
   icases Hcl with ⟨-, -, -, -, -, -, -, #Hnone⟩
   wp_method_call; wp_call
   wp_auto
-  wp_apply (sync.Mutex.wp_Lock _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
   iunfold lastLockInv at HL
   icases HL with ⟨%x0, %y0, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩
   imod ghostVar_update_halves (uint.nat x, uint.nat y) _ _ _ $$ Hg Hg' with ⟨Hg, Hg'⟩
   wp_auto
-  wp_apply (sync.Mutex.wp_Unlock _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg']
+  wp_apply (sync.Mutex.wp_Unlock _ _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg']
   · iframe #; iframe; inext; iunfold lastLockInv; iexists x, y, si, st
     iframe Hx Hy Hsi Hst Hg'
     isplitr

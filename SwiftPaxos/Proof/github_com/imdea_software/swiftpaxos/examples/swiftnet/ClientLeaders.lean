@@ -79,7 +79,7 @@ theorem Sys.changeLeaders.wp_proof [SwCfg] (γ : SwiftNames netDistGF) (c : Nat)
     wp_apply wp_load_slice_index sl (sint.Z i) cs _ chx hb.1 $$ [] as -
     · iframe Hsl; ipureintro; exact Hchx_lookup
     wp_for
-    wp_apply sync.Mutex.wp_Lock _
+    wp_apply sync.Mutex.wp_Lock _ _
         (iprop(∃ d : w64, s.[examples.swiftnet.Sys, go!"done"] ↦ d)) $$ [] as ⟨Hlocked, HR⟩
     · iexact Hmu
     icases HR with ⟨%d, Hd⟩

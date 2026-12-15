@@ -187,7 +187,7 @@ theorem Join.wp_proof
       iapply HΦ
       iframe Htok
       ileft; ipureintro; intro h; cases h
-    wp_apply (wp_Lock _ _) $$ [] as ⟨Hlocked, Hinv⟩
+    wp_apply (wp_Lock _ _ _) $$ [] as ⟨Hlocked, Hinv⟩
     · iexact Hmu
     iunfold vnLockInv at Hinv
     icases Hinv with ⟨%succS, %fingS, %olds, %fings, %lastf, %pred, %stab, %tmr, %started,
@@ -237,7 +237,7 @@ theorem Join.wp_proof
       imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
       imod dghostVar_persist γ _ true $$ Hγ with Hγ
       ihave Hsopt2 := succFill_opt ok news news.length $$ Hnewsv
-      wp_apply (wp_Unlock _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt Hsopt2]
+      wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt Hsopt2]
       · iframe Hmu Hlocked
         inext
         iunfold vnLockInv

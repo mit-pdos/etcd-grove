@@ -371,7 +371,7 @@ theorem Op.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Op.
   wp_apply op1.wp_proof γ c hc hbud l t e cf i hi Q $$ [$Hpkg $Ht $Hch $Hsh $Hcfg $Hat $HAU $Hu]
     as %o ⟨Hat, Hres⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock mu (clientAt γ c l e) $$ [$Hsync $Hlocked $Hat]
+  wp_apply sync.Mutex.wp_Unlock _ mu (clientAt γ c l e) $$ [$Hsync $Hlocked $Hat]
   · iexact Hlock
   try wp_auto
   iapply HΦ

@@ -605,7 +605,7 @@ def histInv (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
 and the time receipts' bound under which its clock does not wrap (the history owns the bound,
 `notes/bounds-plan.md`). -/
 def isHist (h : Loc) (ρ : Nat) (γr : RoundNames) : IProp GF :=
-  iprop(⌜receiptBound GF ≤ 2 ^ 63⌝ ∗ roundIs ρ γr ∗ sync.isMutex (hMu h) (histR h γr) ∗
+  iprop(⌜receiptBound GF ≤ 2 ^ 63⌝ ∗ roundIs ρ γr ∗ (∃ γm, sync.isMutex γm (hMu h) (histR h γr)) ∗
     inv histN (histInv ρ h γr) ∗ clkCtx)
 
 /-- **The right to record, in round `ρ`'s history `h`, transactions that never commit**: the fraction

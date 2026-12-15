@@ -65,7 +65,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hown, -⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hown, -⟩
   try wp_auto
   cases pd with
   | none =>
@@ -80,7 +80,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
     iframe Hnc
     dsimp only [walDropPend]
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
     · inext; itrivial
     try wp_auto
     iapply HΦ
@@ -228,7 +228,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
       rotate_left
       · exact absurd rfl herr
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
       · inext; itrivial
       try wp_auto
       iapply HΦ
@@ -273,7 +273,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
     · -- synced: `w.drop = nil`, the handle back
       subst herr
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
       · inext; itrivial
       try wp_auto
       iapply HΦ
@@ -305,7 +305,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
       rotate_left
       · exact absurd rfl herr
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
       · inext; itrivial
       try wp_auto
       iapply HΦ

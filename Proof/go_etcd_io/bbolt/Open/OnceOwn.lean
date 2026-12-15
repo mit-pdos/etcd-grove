@@ -96,7 +96,7 @@ theorem Once.wp_Do_own (o : Loc) (P Q : IProp GF) (f : GoFunc) :
   imod Hmask with _
   imodintro
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hm $Hlk]
+  wp_apply sync.Mutex.wp_Unlock _ _ iprop(True) $$ [$Hsync $Hm $Hlk]
   iapply HΦ $$ HQ
 
 end once

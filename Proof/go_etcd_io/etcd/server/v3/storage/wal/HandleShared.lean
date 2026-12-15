@@ -216,7 +216,7 @@ lock. -/
 def walShPers (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
     IProp GF :=
   iprop(inv walShN (walShInv (W := W) Sio P Mr w dir γ) ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF)) ∗
     isPkgInit (PROP := IProp GF) pkg_id.sync ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal)
@@ -265,7 +265,7 @@ theorem walOpenWS_pers (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc
 theorem walShPers_facts (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (γ : WalShN) :
     walShPers (W := W) Sio P Mr w dir γ ⊢
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF)) ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) := by
   unfold walShPers
@@ -292,7 +292,7 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
   imod ghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γl, Hl⟩
   -- the persistent facts, from the handle
   ihave ⟨Hh, #Hm, #Hp, #Hs, #Hwp⟩ : iprop(walHdl (W := W) Sio P Mr w dir i ∗
-      (sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+      ((∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF)) ∗
       isPkgInit (PROP := IProp GF) pkg_id.sync ∗
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal))

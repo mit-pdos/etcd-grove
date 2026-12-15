@@ -35,7 +35,7 @@ theorem Server.getRequest.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (h
   unfold isServerAny isServerO
   icases Hs with ⟨%o, #Hsync, #Hmu, #Hrq, #Hrs⟩
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hrq] as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hrq] as ⟨Hown, Hinv⟩
   iunfold reqFreeInv at Hinv
   icases Hinv with ⟨%fr, %rs, Hfr, Hch⟩
   wp_auto
@@ -45,7 +45,7 @@ theorem Server.getRequest.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (h
     icases Hch with %Hnull
     subst Hnull
     wp_auto
-    wp_apply wp_Unlock _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr]
+    wp_apply wp_Unlock _ _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr]
     · iunfold reqFreeInv
       iexists null, []
       iframe Hfr
@@ -61,7 +61,7 @@ theorem Server.getRequest.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (h
     ihave %Hnn := typedPointsto_not_null $$ Hv
     rw [decide_eq_false Hnn]
     wp_auto
-    wp_apply wp_Unlock _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr Hch]
+    wp_apply wp_Unlock _ _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr Hch]
     · iunfold reqFreeInv
       iexists v.next', rs
       iframe Hfr Hch

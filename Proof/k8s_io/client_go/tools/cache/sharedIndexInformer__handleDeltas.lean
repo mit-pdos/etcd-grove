@@ -35,7 +35,7 @@ theorem sharedIndexInformer.handleDeltas.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock (s.[sharedIndexInformer, go!"blockDeltas"])
+  wp_apply (sync.Mutex.wp_Lock _ (s.[sharedIndexInformer, go!"blockDeltas"])
     (blockDeltasRes SW H BL)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold blockDeltasRes at HR
   icases HR with ⟨%σ, %evs, HSW, HH, HBL⟩
@@ -48,7 +48,7 @@ theorem sharedIndexInformer.handleDeltas.wp_proof
   ihave HQ := Hstep $$ %σ %evs %σ' %evs' HP HSW HBL %Hst
   imod HQ with ⟨HSW, HBL, HQ⟩
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Unlock (s.[sharedIndexInformer, go!"blockDeltas"])
+  wp_apply (sync.Mutex.wp_Unlock _ (s.[sharedIndexInformer, go!"blockDeltas"])
     (blockDeltasRes SW H BL)) $$ [$Hmu $Hlocked HSW HH HBL]
   · iunfold blockDeltasRes; iexists σ', evs ++ evs'; iframe
   (try wp_auto)

@@ -107,7 +107,7 @@ theorem histHashes.skipTo.wp_proof
   iunfold hhOwn at Hhh
   icases Hhh with ⟨#Hsync, #Hmu⟩
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (hhInv hh) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (hhInv hh) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold hhInv at Hinv
   icases Hinv with ⟨Hinv, Hgaps⟩
   (try wp_auto)
@@ -284,7 +284,7 @@ theorem histHashes.skipTo.wp_proof
     ihave #Hn := BigSepL.bigSepL_lookup Hn_lookup $$ Hl
     rw [Hidx, gapsL_succ, ← List.append_assoc] at *
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock _ (hhInv hh) $$ [$Hsync $Hmu $Hlk Hinv Hg HM Hback Hns Hcap]
+    wp_apply sync.Mutex.wp_Unlock _ _ (hhInv hh) $$ [$Hsync $Hmu $Hlk Hinv Hg HM Hback Hns Hcap]
     · iunfold hhInv
       iframe
       iunfold hhGaps

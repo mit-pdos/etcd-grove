@@ -132,7 +132,7 @@ def srvLeaseClaimInv (s : Loc) (γcl : GName) (γk : KVNames) : IProp GF :=
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
       sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie γk s m) ∗
-    sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
+    (∃ γm, sync.isMutex γm (srvLeasePrimaryMuAddr s) iprop(True)) ∗
     ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = γk.lt.D⌝)
 
 instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) (γk : KVNames) :

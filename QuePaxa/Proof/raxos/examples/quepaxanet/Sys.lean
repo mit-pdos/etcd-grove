@@ -118,7 +118,7 @@ instance repsOk_persistent (γ : QNames) (c : Nat) (rls : List Loc) :
 /-- Client `c`'s `*Sys` at `s` (persistent). -/
 def isSysL (γ : QNames) (c : Nat) (s : Loc) : IProp GF :=
   iprop(∃ (rs : GoSlice) (rls : List Loc), ⌜c < nC ∧ rls.length ≤ nS⌝ ∗ sysFields s c rs rls ∗
-    sync.isMutex (structFieldRef sysTy go!"mu" s) (sysInv γ c s) ∗ repsOk γ c rls ∗ sharedRes γ)
+    (∃ γm, sync.isMutex γm (structFieldRef sysTy go!"mu" s) (sysInv γ c s)) ∗ repsOk γ c rls ∗ sharedRes γ)
 
 instance isSysL_persistent (γ : QNames) (c : Nat) (s : Loc) :
     Persistent (isSysL (GF := GF) γ c s) := by

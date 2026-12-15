@@ -104,8 +104,8 @@ def isNodeS (F : KvFacts GF) (rep : Loc → w64 → IProp GF) (stp : NodeStopper
     stepLaw F γ N id ∗ ⌜Cluster.trace γ = none⌝ ∗
     (∃ (AP : w64 → GoString → IProp GF) (R : IProp GF), ptCtor F γ N id AP f ∗
       stopLaw stp cfg M R ∗ startLaw F AP rep stp cfg M R γ N) ∗
-    sync.isMutex (nd.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Node, go!"mu"])
-      (nodeLockInv rep stp nd cfg M γ N id))
+    (∃ γm, sync.isMutex γm (nd.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Node, go!"mu"])
+      (nodeLockInv rep stp nd cfg M γ N id)))
 
 instance isNodeS_persistent F rep stp nd γ N id :
     Persistent (isNodeS (GF := GF) F rep stp nd γ N id) := by

@@ -31,13 +31,13 @@ theorem transfers.take.wp_proof : transfers.take.spec (GF := GF) (hG := hG) := b
   unfold isTransfers
   -- the transfer's tick credit (D19b): the receipt of the resolution of `Lock`
   wp_take_receipt as Hc1
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Htr] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Htr] as ⟨Hlocked, HR⟩
   iunfold transfersInv at HR
   icases HR with ⟨%n, Hleft⟩
   by_cases Hn : n = W64 0
   · subst Hn
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Htr $Hlocked Hleft]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Htr $Hlocked Hleft]
     · inext
       unfold transfersInv
       iexists W64 0
@@ -53,7 +53,7 @@ theorem transfers.take.wp_proof : transfers.take.spec (GF := GF) (hG := hG) := b
     try (rw [decide_eq_false Hn])
     try simp only [Bool.not_false]
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Htr $Hlocked Hleft]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Htr $Hlocked Hleft]
     · inext
       unfold transfersInv
       iexists n - W64 1

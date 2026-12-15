@@ -38,7 +38,7 @@ theorem featuregate.featureGate.Add.wp_proof
   wp_alloc res as Hres
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, -⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, -⟩
   try wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty
@@ -144,7 +144,7 @@ theorem featuregate.featureGate.Add.wp_proof
     imodintro
     ipersist Hnm
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]
     · itrivial
     try wp_auto
     iapply HΦ

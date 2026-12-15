@@ -43,7 +43,7 @@ theorem Client.Close.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
   unfold cliEnv
   icases Henv with ⟨%eof, %ueof, %ed, #Hio, #Hsync, #Heof, #Hueof, #Hed, #HefV, #HesV, #Hdbg⟩
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   iunfold muInv at Hinv
   icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr, %Hb,
     Hdown, Hnm, %Hnm, Hrest⟩
@@ -53,7 +53,7 @@ theorem Client.Close.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
     simp only [clsFrac_false]
     wp_auto
     ipersist Hcls
-    wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hsq Hr Hdown Hnm
+    wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hsq Hr Hdown Hnm
         Hrest]
     · iunfold muInv
       iexists sq, n, mp, m, sd, true, NM
@@ -87,7 +87,7 @@ theorem Client.Close.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
     simp only [clsFrac_true]
     icases Hcls with #Hcls
     wp_auto
-    wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hsq Hr Hdown Hnm
+    wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hsq Hr Hdown Hnm
         Hrest]
     · iunfold muInv
       iexists sq, n, mp, m, sd, true, NM

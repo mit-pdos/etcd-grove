@@ -309,7 +309,7 @@ def streamCtx (T : Strm) : IProp GF :=
     sF go!"x" T.s ↦□ T.ep.x ∗ sF go!"m" T.s ↦□ T.ep.mp ∗ sF go!"kv" T.s ↦□ T.ep.kv ∗
     sF go!"ws" T.s ↦□ T.ws ∗ sF go!"watchers" T.s ↦□ T.wm ∗
     isMvccWatchStream T.ws T.ep.ι.kv T.σs.ws ∗
-    inv streamN (streamInv T.σs) ∗ sync.isMutex (sF go!"mu" T.s) (smuInv T) ∗
+    inv streamN (streamInv T.σs) ∗ (∃ γm, sync.isMutex γm (sF go!"mu" T.s) (smuInv T)) ∗
     ctrInv (sCtrN .@ "stop") (sF go!"stop" T.s))
 
 /-- **The registrar's resources** (exclusive), its cancel record at `C`. -/

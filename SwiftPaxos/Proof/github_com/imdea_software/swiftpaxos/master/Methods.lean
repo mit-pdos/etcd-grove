@@ -49,7 +49,7 @@ theorem master.Master.GetReplicaList.wp_proof
   wp_auto
   wp_if_destruct
   · -- not initialized: wait
-    ihave #Hlk := sync.Mutex_is_Locker lk (master.lockInv m γm N leaderS aliveS latS) $$ [] Hmu
+    ihave #Hlk := sync.Mutex_is_Locker _ lk (master.lockInv m γm N leaderS aliveS latS) $$ [] Hmu
     · iPkgInit
     wp_apply sync.Cond.wp_Wait cd (interface.mk (go.GoType.PointerType sync.Mutex.ty) #lk)
         iprop(sync.ownMutex lk ∗ master.lockInv m γm N leaderS aliveS latS)

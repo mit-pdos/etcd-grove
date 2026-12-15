@@ -297,7 +297,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
         ipureintro; exact hdh
       ipureintro; exact ⟨Hlt, Hpure⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΦ
     isplitr; · ipureintro; rfl
@@ -439,7 +439,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
       ipureintro; exact hdh
     ipureintro; exact ⟨by rw [getLast?_drop lfs _ hsmn]; exact Hlt, Hpure⟩
   imodintro
-  wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+  wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
   (try wp_auto)
   iapply HΦ
   isplitr; · ipureintro; rfl

@@ -69,7 +69,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   iunfold optVnodePtr at Hp
   icases Hp with (%Hpn | #Hpv)
   · exact absurd Hpn Hif
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
@@ -120,7 +120,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   subst Hv
   cases b
   · wp_auto
-    wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+    wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
     · iframe Hmu Hlk
       inext
       iunfold vnLockInv
@@ -200,7 +200,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   have hti : (sint.Z (W64 (a.length : Int) - W64 1)).toNat = a.length - 1 := by word
   rw [hti, ht]
   (try wp_auto)
-  wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+  wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
     iunfold vnLockInv

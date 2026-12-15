@@ -79,7 +79,7 @@ theorem conditionalProgressRequestor.run.wp_proof
   ihave #Ht' := Ht
   unfold isTimer
   icases Ht' with ⟨#HChan, #HReset, #HStop⟩
-  ihave #Hlocker := sync.Mutex_is_Locker (prMuxAddr p) (prLockInv p) $$ Hsync Hmu
+  ihave #Hlocker := sync.Mutex_is_Locker _ (prMuxAddr p) (prLockInv p) $$ Hsync Hmu
   wp_for
   -- `stopped := func() bool { ... }()`: wait on `cond` while there is no waiter and not stopped
   wp_apply wp_with_defer as %d2 d2

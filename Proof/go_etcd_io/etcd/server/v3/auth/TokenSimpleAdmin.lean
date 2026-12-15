@@ -72,7 +72,7 @@ def keeperRun (k p : Loc) (γt γf γk : GName) : IProp GF :=
     kpF go!"stopc" k ↦□ sc ∗ kpF go!"donec" k ↦□ dc ∗ kpF go!"deleteTokenFunc" k ↦□ df ∗
     kpF go!"mu" k ↦□ tsF go!"simpleTokensMu" p ∗
     isChanBag γs sc (fun _ : Unit => iprop(True)) ∗ ownBroadcastChan dc γd iprop(True) .Pending ∗
-    sync.isMutex (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk) ∗
+    (∃ γm, sync.isMutex γm (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk)) ∗
     ghostMapElem γk k DFrac.discard () ∗ delfOk p γt γf df)
 
 /-- **The hypothesis on the keeper's goroutine** (`simpleTokenTTLKeeper.run`; not an axiom): from

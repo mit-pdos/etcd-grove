@@ -35,7 +35,7 @@ theorem ConditionalProgressRequester.Add.wp_proof :
   icases Hpr with ⟨%c, #Hc, #Hcond, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock (structFieldRef ConditionalProgressRequester go!"mux" pr)
+  wp_apply (sync.Mutex.wp_Lock _ (structFieldRef ConditionalProgressRequester go!"mux" pr)
     (prLockInv pr)) $$ [] as ⟨Hown, Hinv⟩
   · iframe #
   iunfold prLockInv at Hinv
@@ -44,7 +44,7 @@ theorem ConditionalProgressRequester.Add.wp_proof :
   wp_apply (sync.Cond.wp_Signal c _) $$ []
   · iframe #
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Unlock (structFieldRef ConditionalProgressRequester go!"mux" pr)
+  wp_apply (sync.Mutex.wp_Unlock _ (structFieldRef ConditionalProgressRequester go!"mux" pr)
     (prLockInv pr)) $$ [Hown Hn Hb]
   · iframe #
     iframe Hown

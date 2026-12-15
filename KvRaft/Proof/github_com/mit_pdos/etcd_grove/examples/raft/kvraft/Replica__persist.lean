@@ -94,7 +94,7 @@ theorem Replica.persist.wp_proof
   try wp_auto
   wp_apply wp_add sts _ (by decide) (by decide) $$ [$Hpkg $Hstats]
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
   · inext
     iunfold kdDmuInv
     iexists ip, M, fz

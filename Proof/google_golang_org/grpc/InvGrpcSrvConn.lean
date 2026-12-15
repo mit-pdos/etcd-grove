@@ -229,8 +229,8 @@ def srvStreamH (s : Loc) : IProp GF :=
     structFieldRef google_golang_org.grpc.serverTransportStream go!"recv" s ↦□ q ∗ isRecvQueue q I ∗
     structFieldRef google_golang_org.grpc.serverTransportStream go!"cancel" s ↦□ cf ∗
       cancelFnOk cf ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"mu" s)
-      (srvStateLk s E) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransportStream go!"mu" s)
+      (srvStateLk s E)) ∗
     □ (∀ (st : w32) (err : GoInterface), ⌜st ≠ W32 3 ∧ srvEndErr err⌝ -∗ E st ={⊤}=∗
         E (W32 3) ∗ ∀ items, I items ={⊤}=∗ I (items ++ [endItem err])))
 
@@ -258,10 +258,10 @@ def srvTransIs (t : Loc) (Svc : GrpcSvc GF) (Ps : Proto GF) (sc : SrvConn) (γ :
     structFieldRef google_golang_org.grpc.serverTransport go!"stats" t ↦□ sc.stats ∗
     structFieldRef google_golang_org.grpc.serverTransport go!"done" t ↦□ dch ∗
     ownBroadcastChan dch γd iprop(True) .Unknown ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransport go!"wmu" t)
-      (srvWireLk Svc Ps sc.cn γ) ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransport go!"mu" t)
-      (srvConnLk t γ dch γd) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransport go!"wmu" t)
+      (srvWireLk Svc Ps sc.cn γ)) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransport go!"mu" t)
+      (srvConnLk t γ dch γd)) ∗
     (⌜sc.stats = GoInterface.nil⌝ ∨ grpcStatsHandlerOk sc.stats))
 
 instance srvTransIs_persistent (t : Loc) (Svc : GrpcSvc GF) (Ps : Proto GF) (sc : SrvConn)

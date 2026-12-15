@@ -119,7 +119,7 @@ def swift.mpOk (x : swift.RunX) (γ : sp.Names) (γc γm : GName) (rp : Loc) (g 
 descriptor pool (both `runLoopCtx`'s); round 27 (D24): what the spawn's `newDesc` reads, the
 share map's invariant, `MaxDescRoutines` and the slow quorum `SQ` with its quorum. -/
 def swift.descDSCtx (rp : Loc) (x : swift.RunX) : IProp netDistGF :=
-  iprop(sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp x.dm x.γdl x.γn x.d) ∗
+  iprop((∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp x.dm x.γdl x.γn x.d)) ∗
     swift.descPoolCtx (swift.descDFA x.γsh) rp ∗
     inv swift.shN (swift.shInv x.γsh) ∗ globalAddr swift.MaxDescRoutines ↦□ x.d ∗
     -- round 54 (D74 (3), 53-1): `SQ` has every replica (New's `NewMajorityOf`)

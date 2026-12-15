@@ -58,7 +58,7 @@ abbrev conn.readRequest.spec : Prop :=
         interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t ∗
       structFieldRef net.http.conn go!"remoteAddr" c ↦□ rmt ∗
       structFieldRef net.http.conn go!"tlsState" c ↦□ (null : Loc) ∗
-      sync.isMutex (structFieldRef net.http.conn go!"mu" c) (connMuInv c γh) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef net.http.conn go!"mu" c) (connMuInv c γh)) ∗
       ghostVar γh (1 : Qp).half false ∗
       structFieldRef net.http.conn go!"lastMethod" c ↦ lm ∗
       crIs cr γ cn P (net.rpc.connectReq path) Z ∗ headLaw P (net.rpc.connectReq path) Z ∗

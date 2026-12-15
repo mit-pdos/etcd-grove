@@ -72,8 +72,8 @@ def cliStateLk (s : Loc) (E : CliSt → IProp GF) : IProp GF :=
 
 /-- **`s.mu`**: the client stream `s`'s state lock, its state meaning `E` (persistent). -/
 def cliStateMu (s : Loc) (E : CliSt → IProp GF) : IProp GF :=
-  sync.isMutex (structFieldRef google_golang_org.grpc.clientTransportStream go!"mu" s)
-    (cliStateLk s E)
+  (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.clientTransportStream go!"mu" s)
+    (cliStateLk s E))
 
 instance cliStateMu_persistent (s : Loc) (E : CliSt → IProp GF) :
     Persistent (cliStateMu s E) := by
@@ -355,8 +355,8 @@ def cliStreamH (s : Loc) (cs : CliStream) (Svc : GrpcSvc GF) (Pc : Proto GF)
     isRecvQueue cs.q I ∗ grpcConnCore cs.cc γc addrs ics dopts Ok ∗
     ownBroadcastChan cs.hch γ.hch (cliHdrP s) .Unknown ∗
     ownBroadcastChan cs.dch γ.dch iprop(True) .Unknown ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.clientTransportStream go!"wmu" s)
-      (cliWireLk Svc Pc cs.cn fs κ ent γ) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.clientTransportStream go!"wmu" s)
+      (cliWireLk Svc Pc cs.cn fs κ ent γ)) ∗
     cliStateMu s (fun σ => iprop(cliChans s cs γ σ ∗ E σ)))
 
 instance cliStreamH_persistent s cs Svc Pc fs κ ent γ E I :

@@ -317,7 +317,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     · iframe Hpers Hheld Hhdl
     imodintro
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΦ
     ileft
@@ -450,7 +450,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iframe Hpers Hheld
       imodintro
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
       (try wp_auto)
       iapply HΦ
       iright
@@ -593,7 +593,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     · iframe Hpers Hheld
     imodintro
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΦ
     iright
@@ -653,7 +653,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iframe Hpers Hheld Hhdl
       imodintro
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
       (try wp_auto)
       iapply HΦ
       ileft
@@ -677,7 +677,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         · iframe Hpers Hheld Hhdl
         imodintro
         (try wp_auto)
-        wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+        wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
         (try wp_auto)
         iapply HΦ
         ileft
@@ -694,7 +694,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         · iframe Hpers Hheld
         imodintro
         (try wp_auto)
-        wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+        wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
         (try wp_auto)
         iapply HΦ
         iright
@@ -737,7 +737,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iframe Hpers Hheld Hhdl
       imodintro
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
       (try wp_auto)
       iapply HΦ
       ileft
@@ -754,7 +754,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iframe Hpers Hheld
       imodintro
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
       (try wp_auto)
       iapply HΦ
       iright

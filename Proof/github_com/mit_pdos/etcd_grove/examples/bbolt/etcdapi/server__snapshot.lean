@@ -89,7 +89,7 @@ theorem server.snapshot.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock (sSnapMu s) (snapRes R dir j γs) $$ [$Psync $Hmu] as ⟨Hlocked, Hres⟩
+  wp_apply sync.Mutex.wp_Lock _ (sSnapMu s) (snapRes R dir j γs) $$ [$Psync $Hmu] as ⟨Hlocked, Hres⟩
   iunfold snapRes at Hres
   icases Hres with ⟨%hs, %qd, Hn, Hdc, Hpath, Hγs⟩
   iapply fupd_wp
@@ -116,7 +116,7 @@ theorem server.snapshot.wp_proof
     iapply fupd_wp
     imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+    wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
       $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
     · iunfold snapRes; iexists h2, qd; iframe
     try wp_auto
@@ -186,7 +186,7 @@ theorem server.snapshot.wp_proof
     iapply fupd_wp
     imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+    wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
       $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
     · iunfold snapRes; iexists hX, qd; iframe
     try wp_auto
@@ -220,7 +220,7 @@ theorem server.snapshot.wp_proof
     iapply fupd_wp
     imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+    wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
       $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
     · iunfold snapRes; iexists hX, qd; iframe
     try wp_auto
@@ -281,7 +281,7 @@ theorem server.snapshot.wp_proof
     iapply fupd_wp
     imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+    wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
       $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
     · iunfold snapRes; iexists hX, qd; iframe
     try wp_auto
@@ -347,7 +347,7 @@ theorem server.snapshot.wp_proof
     iapply fupd_wp
     imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
     imodintro
-    wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+    wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
       $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
     · iunfold snapRes; iexists hX, qd; iframe
     try wp_auto
@@ -364,7 +364,7 @@ theorem server.snapshot.wp_proof
   iapply fupd_wp
   imod keyInv_return ⊤ CoPset.subseteq_top sn R dir γs r $$ [$Hkey $Hperm $Hγs] with ⟨Hk, Hγs⟩
   imodintro
-  wp_apply sync.Mutex.wp_Unlock (sSnapMu s) (snapRes R dir j γs)
+  wp_apply sync.Mutex.wp_Unlock _ (sSnapMu s) (snapRes R dir j γs)
     $$ [$Psync $Hmu $Hlocked Hn Hdc Hpath Hγs]
   · iunfold snapRes; iexists hX, qd; iframe
   try wp_auto

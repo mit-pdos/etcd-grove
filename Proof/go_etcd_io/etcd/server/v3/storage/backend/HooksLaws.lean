@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 /-- I-B, I-F. A released batch retains the identical physical mutex. Both directions
 are needed because the old timer may release the same lock after promotion. -/
 theorem sync.isMutex_convert [sync.Assumptions] (m : Loc) (P Q : IProp GF) :
-    sync.isMutex m P -∗ □ (P -∗ Q) -∗ □ (Q -∗ P) -∗ sync.isMutex m Q := by
+    (∃ γm, sync.isMutex γm m P) -∗ □ (P -∗ Q) -∗ □ (Q -∗ P) -∗ (∃ γm, sync.isMutex γm m Q) := by
   simp only [sync.isMutex_unseal, sync.isMutexDef, isLock_unseal, isLockDef, named]
   iintro #H #Hp #Hq
   iapply inv_iff $$ H
@@ -77,10 +77,10 @@ def isBackendSG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk Pkh Sv
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpecHG G γ P Pk Pkh Sv b t h Pr Hk ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
-    sync.isMutex (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗
+    (∃ γm, sync.isMutex γm (muOf t) (batchFreeG G γ P W Pk b t Pr)) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗

@@ -97,7 +97,7 @@ theorem Server.sendResponse.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
       · iintro %h; cases h
       icases Hout with (⟨%He, Hwerr, Hsend, -⟩ | ⟨%Hc, -⟩)
       · subst He
-        wp_apply wp_Unlock _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
+        wp_apply wp_Unlock _ _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
         · iunfold srvSendInv
           iexists _, Wd, Rs
           iframe Hwerr Hsend Hrec Hsl
@@ -152,7 +152,7 @@ theorem Server.sendResponse.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
       have hw := (hwf eb).symm
       icases Hout with (⟨%He, Hwerr, Hsend⟩ | ⟨%w, %kk, ⟨%Hw, %Hwne⟩, Hwerr, Hsend, #HE⟩)
       · subst He
-        wp_apply wp_Unlock _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
+        wp_apply wp_Unlock _ _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
         · iunfold srvSendInv
           iexists _, _, _
           iframe Hwerr Hsend Hrec Hsl
@@ -163,7 +163,7 @@ theorem Server.sendResponse.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
       · ihave %Hnet := net.resErr_netErr _ _ _ _ _ _ _ $$ HE
         obtain ⟨-, Hne⟩ := Hnet
         obtain ⟨pe, rfl⟩ := Hne (by simp)
-        wp_apply wp_Unlock _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
+        wp_apply wp_Unlock _ _ (srvSendInv W a cn sc) $$ [$Hsync $Hmu $Hlk Hwerr Hsend Hrec]
         · iunfold srvSendInv
           iexists _, _, _
           iframe Hwerr Hsend Hrec Hsl

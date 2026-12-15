@@ -81,7 +81,7 @@ def sysOk (s : Loc) (dv : Deployment) (conf : Conf) : IProp GF :=
     structFieldRef Conf go!"Late" (structFieldRef Sys go!"conf" s) ↦□ conf.Late' ∗
     structFieldRef Conf go!"ReadTail" (structFieldRef Sys go!"conf" s) ↦□ conf.ReadTail' ∗
     ⌜confOk craq_dist.DeployCfg.cfgD.nn conf⌝ ∗
-    sync.isMutex (structFieldRef Sys go!"mu" s) (endedInv s))
+    (∃ γm, sync.isMutex γm (structFieldRef Sys go!"mu" s) (endedInv s)))
 
 instance sysOk_persistent (s : Loc) (dv : Deployment) (conf : Conf) :
     Persistent (sysOk (hG := hG) s dv conf) := by

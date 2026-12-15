@@ -36,7 +36,7 @@ theorem counter.take.wp_proof : counter.take.spec (GF := GF) (hG := hG) := by
   iunfold isCtr at Hc
   icases Hc with ⟨#Hsync, %start, #Hmu⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ (ctrInv γid γb start c) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (ctrInv γid γb start c) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold ctrInv at Hinv
   icases Hinv with ⟨%n, %k, Hnext, Hauth, Htoks, %Hb⟩
   icombine Htoks Hcred gives %Hk
@@ -46,7 +46,7 @@ theorem counter.take.wp_proof : counter.take.spec (GF := GF) (hG := hG) := by
     issued_fresh start n n (Nat.le_refl n) (by unfold ctrBudget at Hb; omega)
   imod ghost_map_insert (start + W64 n) () hfresh $$ Hauth with ⟨Hauth, Htok⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ (ctrInv γid γb start c) $$ [$Hsync $Hmu $Hlk Hnext Hauth Htoks]
+  wp_apply sync.Mutex.wp_Unlock _ _ (ctrInv γid γb start c) $$ [$Hsync $Hmu $Hlk Hnext Hauth Htoks]
   · iunfold ctrInv
     iexists n + 1, k'
     have hnx : start + W64 (n : Int) + W64 1 = start + W64 ((n + 1 : Nat) : Int) := by word

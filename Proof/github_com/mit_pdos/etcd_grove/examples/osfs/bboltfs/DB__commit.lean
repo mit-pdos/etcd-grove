@@ -896,7 +896,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
   ihave #Hpkg2 := Hpkg
   iunfold pkgFacts at Hpkg2
   icases Hpkg2 with ⟨#Hsync, -⟩
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hlocked, HR⟩
   iunfold metaR at HR
   icases HR with ⟨%b, %mpx, %mx, %hwmx, %mxc', %T, Hfl, Hcm, Hmb, %Hmx', Hauth, Hout2, Hrest⟩
@@ -1020,7 +1020,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
       with ⟨HR, #Hfailed, Hown, Htok, Hcur, Hout⟩
     · rw [List.take_left' hl1, List.drop_left' hl1]
       iframe Htok Hcur Hcm Hout Hout2 Hc0 Hc1 Hfl Hfail Hauth Hown2 Hown Hcls2 Hx1; iframe #
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hlocked HR]
     · iexact HR
     (try wp_auto)
@@ -1068,7 +1068,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
       with ⟨HR, #Hfailed, Hown, Htok, Hcur, Hout⟩
     · rw [List.take_left' hl1, List.drop_left' hl1]
       iframe Htok Hcur Hcm Hout Hout2 Hc0 Hc1 Hfl Hfail Hauth Hown2 Hown Hcls2 Hx1; iframe #
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hlocked HR]
     · iexact HR
     (try wp_auto)
@@ -1122,7 +1122,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
   imod ghost_map_insert_persist (mv.txid'.toNat + 1) (some v : Option w64) (HTn _ (by rw [hmv]; omega))
     $$ Hauth with ⟨Hauth, #Htx⟩
   icases osBytes_halves γ.ino _ 0 $$ Hmxw with ⟨Hx1, Hx2⟩
-  wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+  wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
     $$ [$Hmeta $Hsync $Hlocked Hfl Hcm Hx1 Hcls2 Hauth Hout2 Hfail Hlast Hown2]
   · iunfold metaR
     iexists false, mp', mp', hwm + 1, mp'.map durB, T.insert (mv.txid'.toNat + 1) (some v)

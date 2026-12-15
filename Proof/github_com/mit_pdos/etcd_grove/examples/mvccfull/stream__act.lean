@@ -98,13 +98,13 @@ theorem stream.act.wp_proof
   · iPkgInit
   wp_if_destruct
   · -- a watcher's progress
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
     iunfold smuInv at HL
     icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩
     wp_apply (wp_stream_pick T rs0 W Hl P) $$ [HB] as %id %ok ⟨HB, -⟩
     · iframe HB; iexact Hctx0
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
+    wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
     · iunfold smuInv; iexists rs0, W, Hl, P; iexact HB
     (try wp_auto)
     wp_if_destruct

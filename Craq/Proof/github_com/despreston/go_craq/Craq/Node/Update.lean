@@ -70,7 +70,7 @@ theorem metaPtr_join (ptr : Loc) (dq : DFrac) (mh mt : Bool) (mp mn mtl : GoStri
 
 /-- `Unlock` in wand form (for the macros below). -/
 theorem wp_Unlock' (m : Loc) (R : IProp GF) :
-    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync -∗ sync.isMutex m R -∗
+    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync -∗ (∃ γm, sync.isMutex γm m R) -∗
       sync.ownMutex m -∗ ▷ R -∗ Φ #() -∗
       WP (App (Val (m @!! go.GoType.PointerType sync.Mutex.ty @!! go!"Unlock")) (Val #())) {{ Φ }} := by
   iintro %Φ #Hpkg #Hm Hl HR HΦ

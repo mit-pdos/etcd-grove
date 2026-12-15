@@ -154,7 +154,7 @@ theorem EtcdServer.leasePromote.wp_proof
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hmu $Hlk]
+  wp_apply sync.Mutex.wp_Unlock _ _ iprop(True) $$ [$Hsync $Hmu $Hlk]
   (try wp_auto)
   wp_apply hK s γk
   · iframe #

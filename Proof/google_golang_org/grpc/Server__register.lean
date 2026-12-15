@@ -339,7 +339,7 @@ theorem grpc.Server.register.wp_proof
       := by first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h]) | (intro h; apply Hif; simp [h])
   have Hmn : mls.length = mds.length := by rw [Hmlen]; rw [Hmdl.1] at Hnle ⊢; word
   wp_apply (wp_mapInsert go.string svm M sn il) $$ [$Hsvm] as Hsvm
-  wp_apply (sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF)) $$ [$Hmu $Hlk]
+  wp_apply (sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF)) $$ [$Hmu $Hlk]
   · (try inext)
     itrivial
   iapply HΦ

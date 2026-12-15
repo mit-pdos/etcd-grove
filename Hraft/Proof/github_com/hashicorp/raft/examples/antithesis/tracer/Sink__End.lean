@@ -43,7 +43,7 @@ theorem Sink.End.wp_proof (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := 
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp_Unlock mu (sinkInv s sc) $$ [Hown Hseq HR]
+  wp_apply wp_Unlock _ mu (sinkInv s sc) $$ [Hown Hseq HR]
   · iframe Hlk Hown
     inext
     iunfold sinkInv

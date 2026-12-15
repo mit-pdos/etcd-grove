@@ -32,7 +32,7 @@ def pickerInv (pk : Loc) (P : net.url.URL → Prop) : IProp GF :=
 
 /-- **A URL picker of URLs satisfying `P`** (persistent). -/
 def pickerOk (pk : Loc) (P : net.url.URL → Prop) : IProp GF :=
-  sync.isMutex (pk.[rafthttp.urlPicker, go!"mu"]) (pickerInv pk P)
+  (∃ γm, sync.isMutex γm (pk.[rafthttp.urlPicker, go!"mu"]) (pickerInv pk P))
 
 instance pickerOk_persistent (pk : Loc) (P : net.url.URL → Prop) :
     Persistent (pickerOk (GF := GF) pk P) := by

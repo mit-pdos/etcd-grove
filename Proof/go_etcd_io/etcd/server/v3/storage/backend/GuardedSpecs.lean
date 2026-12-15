@@ -154,7 +154,7 @@ theorem isBackendG_bt (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk 
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecHG G γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
-        sync.isMutex (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+        (∃ γm, sync.isMutex γm (muOf t) (batchFreeG G γ P W Pk b t Pr)) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   unfold isBackendG
   iintro ⟨⟨%Pkh, %Sv, %HkC, #Hb⟩, #Ht⟩
   iunfold isBackendSG at Hb
@@ -171,7 +171,7 @@ theorem isBackendG_b (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk :
     isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢
       ∃ (t rt db lg : Loc), bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
-        sync.isMutex (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗
+        (∃ γm, sync.isMutex γm (muOf t) (batchFreeG G γ P W Pk b t Pr)) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by

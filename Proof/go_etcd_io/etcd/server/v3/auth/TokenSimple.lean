@@ -99,7 +99,7 @@ def simpleLk (p : Loc) (γt γf γk : GName) : IProp GF :=
 /-- The provider's read-only fields and its mutex (persistent). -/
 def simpleOk (p : Loc) (γt γf : GName) : IProp GF :=
   iprop(∃ (lg : Loc) (γk : GName), tsF go!"lg" p ↦□ lg ∗ zapLoggerOk lg ∗
-    sync.isMutex (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk))
+    (∃ γm, sync.isMutex γm (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk)))
 
 instance simpleOk_persistent (p : Loc) (γt γf : GName) :
     Persistent (simpleOk (GF := GF) p γt γf) := by

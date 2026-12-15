@@ -34,7 +34,7 @@ theorem rafthttp.streamReader.resume.wp_proof :
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
-  wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold srLockInv at Hinv
   icases Hinv with ⟨%p, %c, Hp, Hc, Hcor⟩
   wp_auto

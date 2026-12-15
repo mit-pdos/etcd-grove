@@ -50,10 +50,10 @@ theorem service.call.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
   wp_auto
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType net.rpc.methodType.ty) (m := go!"Lock")]
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hmmu] as ⟨Hlk, ⟨%n, Hn⟩⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmmu] as ⟨Hlk, ⟨%n, Hn⟩⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType net.rpc.methodType.ty) (m := go!"Unlock")]
   wp_auto
-  wp_apply wp_Unlock _ iprop(∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n)
+  wp_apply wp_Unlock _ _ iprop(∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n)
       $$ [$Hsync $Hmmu $Hlk Hn]
   · iexists _; iexact Hn
   ihave #Hv2 := Hv

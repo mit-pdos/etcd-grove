@@ -145,7 +145,7 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
     subst hbs'
     wp_auto
     ihave #Hmu := (BigSepM.bigSepM_lookup_acc
-      (Φ := fun p mu => sync.isMutex (GF := GF) mu (peerR γ k (cOf p) (γw p)))
+      (Φ := fun p mu => (∃ γm, sync.isMutex γm (GF := GF) mu (peerR γ k (cOf p) (γw p))))
       (show PartialMap.get? BM peer = some mu from HBMp)).1 $$ Hmus
     icases Hmu with ⟨#Hmu, -⟩
     wp_apply wp_map_lookup1 $$ HBM as -

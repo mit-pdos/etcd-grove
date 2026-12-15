@@ -108,7 +108,7 @@ theorem KV.answer.wp_proof (wp_decode : raft_kvwitness.decode.spec (GF := GF) (h
         wp_if_destruct
         · wp_if_destruct
           · -- this replica's read
-            wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+            wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
             iNamed HR
             iunfold readsOwn at Hrds
             iNamed Hrds
@@ -129,7 +129,7 @@ theorem KV.answer.wp_proof (wp_decode : raft_kvwitness.decode.spec (GF := GF) (h
               simp only [Option.getD_none, Option.isSome_none, decide_false, Bool.false_eq_true]
               wp_auto
               wp_apply wp_map_lookup1 go.string go.string mK K key (DFrac.own 1) $$ [$HK] as HK
-              wp_apply sync.Mutex.wp_Unlock _ _
+              wp_apply sync.Mutex.wp_Unlock _ _ _
                 $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters HmR HRd Hreads]
               · inext
                 unfold lockInv
@@ -167,7 +167,7 @@ theorem KV.answer.wp_proof (wp_decode : raft_kvwitness.decode.spec (GF := GF) (h
                 $$ Hinv Hcinv Hrq' Hmint with %Hc0
               subst Hc0
               wp_apply wp_map_lookup1 go.string go.string mK K key (DFrac.own 1) $$ [$HK] as HK
-              wp_apply sync.Mutex.wp_Unlock _ _
+              wp_apply sync.Mutex.wp_Unlock _ _ _
                 $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters HmR HRd Hreads]
               · inext
                 unfold lockInv

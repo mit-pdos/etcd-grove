@@ -59,7 +59,7 @@ theorem Recorder.Events.wp_proof
   rw [hps]
   imod ownSlice_persist $$ Hout with #Hout
   try wp_auto
-  wp_apply wp_Unlock _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hcap Hrs]
+  wp_apply wp_Unlock _ _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hcap Hrs]
   · iunfold recLockInv
     iexists sl, evs
     iframe

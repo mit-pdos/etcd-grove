@@ -55,7 +55,7 @@ def hookLockInvFull (γh : GName) : IProp GF :=
 
 /-- The hook's lock (persistent): `frameDecoderMu` holds a mutex guarding `frameDecoder`. -/
 def hookState (γh : GName) : IProp GF :=
-  iprop(∃ mu : Loc, globalAddr frameDecoderMu ↦□ mu ∗ sync.isMutex mu (hookLockInvFull γh))
+  iprop(∃ mu : Loc, globalAddr frameDecoderMu ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (hookLockInvFull γh)))
 
 /-- `events`' package fact (persistent): the hook's lock exists. -/
 def hookKnownFull : IProp GF :=

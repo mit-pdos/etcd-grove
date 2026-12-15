@@ -85,7 +85,7 @@ def registryInv : IProp GF :=
 
 /-- **`etcd3`'s package fact** (see the file header). -/
 def registryFact : IProp GF :=
-  iprop(sync.isMutex (globalAddr k8s_io.apiserver.pkg.storage.etcd3.endpointsMapMu) registryInv ∗
+  iprop((∃ γm, sync.isMutex γm (globalAddr k8s_io.apiserver.pkg.storage.etcd3.endpointsMapMu) registryInv) ∗
     globalAddr k8s_io.apiserver.pkg.storage.etcd3.defaultWatcherMaxLimit ↦□ (W64 10000))
 
 instance registryFact_persistent : Persistent (registryFact (GF := GF)) := by

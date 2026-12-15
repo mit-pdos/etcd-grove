@@ -48,7 +48,7 @@ theorem swift.Replica.drainRechecks.wp_gen (rp : Loc) (γ : sp.Names) (r : Nat) 
           (Val #xid)) (Val #(interface.mkOk go.string #(go!"recheck")))) (Val #slice.nil))
       {{ (d : Loc), RET #d; I }}) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗ I ∗
-        sync.isMutex (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa) }}
+        (∃ γm, sync.isMutex γm (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa)) }}
       (App (Val (rp @!! go.GoType.PointerType swift.Replica.ty @!! go!"drainRechecks")) (Val #()))
     {{ RET #(); I }} := by
   wp_start as ⟨HI, #HacL⟩
@@ -138,7 +138,7 @@ theorem swift.Replica.drainRechecks.wp_gen (rp : Loc) (γ : sp.Names) (r : Nat) 
 /-- `runInv`'s `acceptL` mutex (its descriptor context `descCtxE`). -/
 theorem swift.runInv_acceptL (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX) :
     swift.runInv rp γ γc γm x ⊢
-      ∃ (r : Nat) (γa : GName), sync.isMutex (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa) := by
+      ∃ (r : Nat) (γa : GName), (∃ γm, sync.isMutex γm (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa)) := by
   iintro H
   iunfold swift.runInv at H
   icases H with ⟨#Hd, -⟩

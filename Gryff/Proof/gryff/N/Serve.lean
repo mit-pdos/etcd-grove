@@ -383,7 +383,7 @@ theorem genericOk_serve (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
       gR.[src.genericsmr.Replica, go!"clientIdMapsLock"] ↦□ mu ∗
       gR.[src.genericsmr.Replica, go!"clientWriters"] ↦□ cwm ∗
       gR.[src.genericsmr.Replica, go!"clientReaders"] ↦□ crm ∗
-      sync.isMutex mu (clientMapsInv γ ρ crm cwm) ∗
+      (∃ γm, sync.isMutex γm mu (clientMapsInv γ ρ crm cwm)) ∗
       inv netN.escrowN (escrowBody γ ρ) ∗
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
       gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗

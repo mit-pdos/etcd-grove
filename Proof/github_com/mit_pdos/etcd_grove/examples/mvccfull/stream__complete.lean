@@ -50,7 +50,7 @@ theorem stream.complete.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩
   iunfold smuBody at HB
@@ -125,7 +125,7 @@ theorem stream.complete.wp_proof
             iframe #
             ipureintro; exact Hok
           wp_for_post
-          wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T)
+          wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T)
             $$ [$Hmu $Hlocked Hwm Hord Hids Hcap Hevl Hreg Hrcv0 Hwats]
           · iunfold smuInv
             iexists rs0, W, Hl, P
@@ -164,7 +164,7 @@ theorem stream.complete.wp_proof
       ipureintro; constructor <;> word
   · rw [decide_eq_false Hlt]; simp only [Bool.false_eq_true, ↓reduceIte]
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T)
+    wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T)
       $$ [$Hmu $Hlocked Hwm Hord Hids Hcap Hevl Hreg Hrcv0 Hwats]
     · iunfold smuInv
       iexists rs0, W, Hl, P

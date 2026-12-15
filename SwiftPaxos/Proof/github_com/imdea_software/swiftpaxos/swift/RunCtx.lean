@@ -57,7 +57,7 @@ def swift.runCtxD (γ : sp.Names) (γc γm γl γw γv γe γo : GName) (sn : sw
     (∃ (γx γxp γxm γa γxe γrm : GName) (str : swift.CommandId → GoString),
       inv swift.delivN (swift.delivInv γ N r γdl γx γxp γxm γa γxe γrm str)) ∗
     (∃ (dmc : GoSlice) (γn : GName) (d : w64),
-      sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc γdl γn d)) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc γdl γn d))) ∗
     -- L2 (notes/prove-s2-e.md): the node's claimed ghost, for its protocol steps' resolutions
     client.nodeGhostOk γ (sp.PNode.rep k))
 

@@ -84,7 +84,7 @@ theorem wp_storeR_sync (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64
   imodintro
   iframe Hnc
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+  wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
   (try wp_auto)
   iapply HΦ
   iframe Hsyn Hp Hpin Ha

@@ -273,8 +273,8 @@ def srvStreamHIE (s : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF
     structFieldRef google_golang_org.grpc.serverTransportStream go!"recv" s ↦□ q ∗ isRecvQueue q I ∗
     structFieldRef google_golang_org.grpc.serverTransportStream go!"cancel" s ↦□ cf ∗
       cancelFnOk cf ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"mu" s)
-      (srvStateLk s E) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransportStream go!"mu" s)
+      (srvStateLk s E)) ∗
     □ (∀ (st : w32) (err : GoInterface), ⌜st ≠ W32 3 ∧ srvEndErr err⌝ -∗ E st ={⊤}=∗
         E (W32 3) ∗ ∀ items, I items ={⊤}=∗ I (items ++ [endItem err])))
 
@@ -322,8 +322,8 @@ def srvStreamOwn (s t : Loc) (ctx : GoInterfaceOk) (a : OHAcc) : IProp GF :=
     structFieldRef google_golang_org.grpc.serverTransportStream go!"pending" s ↦
       zero_val google_golang_org.grpc.recvMsg ∗
     structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ false ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
-      (srvHdrLk s) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
+      (srvHdrLk s)) ∗
     structFieldRef google_golang_org.grpc.serverTransportStream go!"headerWireLength" s ↦ hwl ∗
     ⌜0 ≤ sint.Z hwl⌝)
 

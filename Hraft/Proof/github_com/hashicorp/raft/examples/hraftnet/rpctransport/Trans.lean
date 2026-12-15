@@ -94,7 +94,7 @@ def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa :
     "#Hpeers" ∷ t.[Transport, go!"peers"] ↦□ pm ∗
     "#Hpm" ∷ pm ↦$□ P ∗
     "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP wa W a p) ∗
-    "#Hmu" ∷ sync.isMutex (t.[Transport, go!"mu"]) (hbInv γ (wa i) i t) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (t.[Transport, go!"mu"]) (hbInv γ (wa i) i t)) ∗
     "#Hcodec" ∷ net.rpc.codecSet C ∗
     "%Hlaws" ∷ ⌜CodecLaws C⌝ ∗
     "%Hwch" ∷ ⌜∀ m γc, ⊢ (wa i).ch m γc⌝ ∗
@@ -279,7 +279,7 @@ def isPip (p : Loc) (γ : GNames) (i j : SID) (T : Nat) : IProp GF :=
     "%Hwa" ∷ ⌜wa = raftAnn RaftHooks.trivial⌝ ∗
     "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ i T) ∗
     "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial i j T) ∗
-    "#Hlock" ∷ sync.isMutex (p.[pipeline, go!"mu"]) (pipLocked p cc γcl) ∗
+    "*" ∷ (∃ γHlock, "#Hlock" ∷ sync.isMutex γHlock (p.[pipeline, go!"mu"]) (pipLocked p cc γcl)) ∗
     "#Hclose" ∷ ownBroadcastChan cc γcl iprop(True) .Unknown)
 
 set_option synthInstance.maxHeartbeats 400000 in

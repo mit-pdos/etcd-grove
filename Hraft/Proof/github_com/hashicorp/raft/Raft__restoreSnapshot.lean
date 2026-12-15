@@ -181,7 +181,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastSnapshot")]
     wp_call
     wp_auto
-    wp_apply (sync.Mutex.wp_Lock _ (lastLockInv r γ rc i)) $$ [$Hll] as ⟨Hown, HL⟩
+    wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hll] as ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%li1, %lt1, %si1, %st1, Hx, Hy, Hsi, Hst, Hg', #Hsn0, Hb⟩
     icases Hb with (Hb | Hb)
@@ -193,7 +193,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     subst li1 lt1 si1 st1
     imod dghostVar_update_halves (some (li, lt, m.Index', m.Term')) _ _ _ $$ Hb Hllb with ⟨Hb, Hllb⟩
     wp_auto
-    wp_apply (sync.Mutex.wp_Unlock _ (lastLockInv r γ rc i)) $$ [Hll Hown Hx Hy Hsi Hst Hg' Hb]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (lastLockInv r γ rc i)) $$ [Hll Hown Hx Hy Hsi Hst Hg' Hb]
     · iframe #; iframe
       inext
       iunfold lastLockInv

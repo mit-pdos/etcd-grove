@@ -312,7 +312,7 @@ theorem swift.runLoopCtx_ownB (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : 
     swift.runLoopCtx rp γ γc γm x ⊢
       □ (swift.descDSCtx rp x -∗ swift.proposeCtxB (x.dc γ γc γm rp) ∗
         (∃ hsl : GoSlice, swift.fld rp go!"history" ↦□ hsl ∗
-          sync.isMutex (swift.fld rp go!"historyL") (swift.historyLInv hsl))) := by
+          (∃ γm, sync.isMutex γm (swift.fld rp go!"historyL") (swift.historyLInv hsl)))) := by
   iintro Hrl
   iunfold swift.runLoopCtx at Hrl
   icases Hrl with ⟨%s, %b, %γs, %sq, %hsl, %fr, %pl, %sam, %csv, %n, -, #Fsnd, #Hsbag, #Fbt, #Hbh,

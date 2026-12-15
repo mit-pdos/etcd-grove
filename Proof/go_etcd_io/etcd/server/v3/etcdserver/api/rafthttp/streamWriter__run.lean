@@ -449,7 +449,7 @@ the old connection closed (`closeUnlocked`), the new one's encoder, flusher and 
 `mu` released, the channels set. -/
 local macro "run_conn" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (swLockInv Rh ty lid pid cw) $$ [] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (swLockInv Rh ty lid pid cw) $$ [] as ⟨Hlocked, Hinv⟩
   · iexact Hmu
   ihave ⟨%γm1, Hmc, Hwk, Hcl, #Hbag1⟩ := swRunOwn_combine _ _ _ _ _ _ _ _ $$ Hrun Hinv
   (try wp_auto)

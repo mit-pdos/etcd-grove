@@ -36,7 +36,7 @@ theorem rafthttp.peer.Pause.wp_proof
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (peerLockInv p) $$ [] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (peerLockInv p) $$ [] as ⟨Hlocked, Hinv⟩
   · iexact Hmu
   iunfold peerLockInv at Hinv
   icases Hinv with ⟨%b, Hb⟩

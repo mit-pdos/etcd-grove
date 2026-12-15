@@ -252,7 +252,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     · iframe Hpers Hheld
     imodintro
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
     try wp_auto
     iapply HΦ
     isplitl [Hs]
@@ -355,7 +355,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         iframe Hr Hdrop
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -382,7 +382,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       · iframe Hpers Hheld
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -427,7 +427,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         iframe Hr2 Hdrop
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -453,7 +453,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       · iframe Hpers Hheld
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]

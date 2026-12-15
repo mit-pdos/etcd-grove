@@ -38,8 +38,8 @@ abbrev grpc.serverTransportStream.Write.spec : Prop :=
     (bs : List w8) (wo : Loc) (Qh : SrvFrame → IProp GF) (Qd : IProp GF),
   cs.flatten = bs → bs.length < 2 ^ 32 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ srvStreamH s ∗
-      sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
-        (srvHdrLk s) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
+        (srvHdrLk s)) ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"st" s ↦{dq} t ∗
       srvTransIs t Svc Ps sc γ ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"contentSubtype" s ↦{dq} csub ∗

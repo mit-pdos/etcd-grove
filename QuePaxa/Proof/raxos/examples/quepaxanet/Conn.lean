@@ -211,7 +211,7 @@ def repFacts (γ : QNames) (c k : Nat) (r : Loc) : IProp GF :=
 
 /-- Client `c`'s connection `r` to replica `k` (persistent). -/
 def isReplica (γ : QNames) (c k : Nat) (r : Loc) : IProp GF :=
-  iprop(repFacts γ c k r ∗ sync.isMutex (structFieldRef repTy go!"mu" r) (repInv γ c k r))
+  iprop(repFacts γ c k r ∗ (∃ γm, sync.isMutex γm (structFieldRef repTy go!"mu" r) (repInv γ c k r)))
 
 instance repFacts_persistent (γ : QNames) (c k : Nat) (r : Loc) :
     Persistent (repFacts (GF := GF) γ c k r) := by

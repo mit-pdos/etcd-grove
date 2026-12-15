@@ -64,7 +64,7 @@ theorem Replica.request.wp_proof
   iNamed Hown
   have Hlen' : uint.Z (W64 (ap.length : Int)) = (ap.length : Int) := by word
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   try wp_auto
   -- the data: `nil`, or the encoded state with what the snapshot needs
   wp_join iprop(∃ dv : GoSlice, data_ptr ↦ dv ∗ mK ↦${DFrac.own (1 : Qp).half} K ∗ mA ↦${DFrac.own (1 : Qp).half} A ∗

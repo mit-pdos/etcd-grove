@@ -96,7 +96,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)
   -- the pipeline's `Close`
   iunfold walPipeH at Hpipe
@@ -133,7 +133,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
     rotate_left
     · exact absurd rfl Herr
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΦ
     icases Hlk with ⟨Hlk, ⟨%qs, Hnf⟩, %f', %fd', %nmf, %d', %R', %q', %hpin, Hf', Hfd', Hlks'⟩
@@ -349,7 +349,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
   wp_apply os.File.Close.wp_dirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 ⟨#Hek3, -⟩
   · iframe; iexact Hosinv
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+  wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
   (try wp_auto)
   iapply HΦ
   ileft

@@ -48,7 +48,7 @@ def txnObjAt (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk) (cd : contex
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"kv" tp ↦□ api ∗ kvObjAt api addr ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"ctx" tp ↦□ GoInterface.ok ci ∗
     ctxOk ci cd ∗ ctxErrClient ci cd ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.client.v3.txn go!"mu" tp) iprop(True) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.client.v3.txn go!"mu" tp) iprop(True)) ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"cif" tp ↦ b.cif ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"cthen" tp ↦ b.cthen ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"celse" tp ↦ b.celse ∗

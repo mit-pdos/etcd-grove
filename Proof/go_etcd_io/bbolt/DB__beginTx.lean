@@ -131,7 +131,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       $$ [Hpool Hloan Hmtok Hstok] with Htt
     · iframe #; iframe; iunfold rdPair; iframe
     imodintro
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
     · iunfold metaR
       iexists C, F, true, fli, wa
       iframe Hrcm Hsyn
@@ -159,7 +159,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       $$ [Hpool Hloan Hmtok Hstok] with Htt
     · iframe #; iframe; iunfold rdPair; iframe
     imodintro
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hro]
     · iunfold metaR
       iexists C, F, false, fli, wa
       iframe Hrcm Hsyn
@@ -282,7 +282,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
         Hvc Hmap' Hmf Hvw Hrcm Hpf Hrds2 Hmgt] with Hrd
     · iframe; iframe #
       simp only [↓reduceIte]; iexact Hpool
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hspr Hro]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hspr Hro]
     · iunfold metaR
       iexists C, _, false, _, wa
       iframe Hrcm Hsyn

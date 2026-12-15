@@ -85,7 +85,7 @@ theorem connReader.abortPendingRead.wp_proof
   ihave #Hcr' := Hcr
   iunfold crIs at Hcr'
   icases Hcr' with ⟨#Hsync, #Hmu⟩
-  ihave #Hlocker := sync.Mutex_is_Locker (structFieldRef net.http.connReader go!"mu" cr)
+  ihave #Hlocker := sync.Mutex_is_Locker _ (structFieldRef net.http.connReader go!"mu" cr)
     (crInv cr γ cn P hs Z) $$ Hsync Hmu
   ihave HI : (sync.ownMutex (structFieldRef net.http.connReader go!"mu" cr) ∗
       ghostVar γ.ph (1 : Qp).half true ∗ crBg cr γ cn P hs Z ∗

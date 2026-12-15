@@ -385,7 +385,7 @@ def isProgressRequestor (p : Loc) : IProp GF :=
   iprop(∃ cp : Loc,
     structFieldRef conditionalProgressRequestor go!"cond" p ↦□ cp ∗
     sync.isCond cp (interface.mk (go.GoType.PointerType sync.Mutex.ty) #(prMuxAddr p)) ∗
-    sync.isMutex (prMuxAddr p) (prLockInv p))
+    (∃ γm, sync.isMutex γm (prMuxAddr p) (prLockInv p)))
 
 instance isProgressRequestor_persistent (p : Loc) :
     Persistent (isProgressRequestor (GF := GF) p) := by

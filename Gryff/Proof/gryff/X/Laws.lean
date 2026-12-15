@@ -139,7 +139,7 @@ def ExecLaws.isExecG (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) : IP
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-    sync.isMutex mtx L.LI ∗
+    (∃ γm, sync.isMutex γm mtx L.LI) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"executeOverwriteChan" "executeOverwrite" (eoChanPG L.Tok) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h
@@ -159,7 +159,7 @@ theorem ExecLaws.isExecG_open (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : 
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-    sync.isMutex mtx L.LI ∗
+    (∃ γm, sync.isMutex γm mtx L.LI) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"executeOverwriteChan" "executeOverwrite" (eoChanPG L.Tok) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h

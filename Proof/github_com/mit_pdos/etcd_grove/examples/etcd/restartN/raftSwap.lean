@@ -48,7 +48,7 @@ theorem raftSwap.ServeHTTP.wp_proof
   wp_pures
   wp_auto
   -- `sw.mu.Lock()`
-  wp_apply (lc := 1) (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  wp_apply (lc := 1) (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h, %c, %b, %τ, Hhf, Hcur, #Hh⟩
   -- `h := sw.h`
@@ -57,7 +57,7 @@ theorem raftSwap.ServeHTTP.wp_proof
   imod sw_enter γS γn c b τ $$ [Hcur Htok Hlc1] with ⟨Hcur, Hcp, Hrc⟩
   · iframe; iframe #
   -- `sw.mu.Unlock()`
-  wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hcur]
+  wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hcur]
   · iframe; iframe #
     inext
     iunfold swLock
@@ -101,7 +101,7 @@ theorem raftSwap.set.wp_proof
   · iPkgInit
   wp_auto
   -- `sw.mu.Lock()`
-  wp_apply (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h0, %c, %b, %τ0, Hhf, Hcur, -⟩
   -- the new incarnation installed
@@ -112,7 +112,7 @@ theorem raftSwap.set.wp_proof
   -- `sw.h = h`
   wp_auto
   -- `sw.mu.Unlock()`
-  wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hcur]
+  wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hcur]
   · iframe; iframe #
     inext
     iunfold swLock

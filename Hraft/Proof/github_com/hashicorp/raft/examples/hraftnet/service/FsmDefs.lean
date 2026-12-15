@@ -224,7 +224,7 @@ def storeInv (γ : GNames) (fc : FCtx GF) (alb : GName) (s : Loc) : IProp GF :=
 and the clients' law, the bound on `i`'s durable prefix, `i` a protocol server (S6: the frontier it
 moves is within `i`'s durable prefix, `frDur`). -/
 def isStore (γ : GNames) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) : IProp GF :=
-  iprop(sync.isMutex (structFieldRef Store go!"mu" s) (storeInv γ fc alb s) ∗ frInv γ fc ∗
+  iprop((∃ γm, sync.isMutex γm (structFieldRef Store go!"mu" s) (storeInv γ fc alb s)) ∗ frInv γ fc ∗
     linStep γ fc ∗ durBound γ i ∗ isSrv γ i)
 
 instance isStore_persistent γ fc alb i s : Persistent (isStore (GF := GF) γ fc alb i s) := by

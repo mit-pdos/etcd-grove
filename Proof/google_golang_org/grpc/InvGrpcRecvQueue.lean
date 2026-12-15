@@ -47,7 +47,7 @@ def recvQueueLockInv (q : Loc) (I : List google_golang_org.grpc.recvMsg → IPro
 
 /-- **The receive queue `q`, its items meaning `I`** (persistent; see the module docstring). -/
 def isRecvQueue (q : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF) : IProp GF :=
-  sync.isMutex (structFieldRef google_golang_org.grpc.recvQueue go!"mu" q) (recvQueueLockInv q I)
+  (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.recvQueue go!"mu" q) (recvQueueLockInv q I))
 
 instance isRecvQueue_persistent (q : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF) :
     Persistent (isRecvQueue q I) := by

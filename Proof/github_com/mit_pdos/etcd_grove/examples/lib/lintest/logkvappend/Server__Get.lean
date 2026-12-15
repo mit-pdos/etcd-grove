@@ -41,7 +41,7 @@ theorem Server.Get.wp_proof : Server.Get.spec (GF := GF) (hG := hG) := by
   wp_method_call
   wp_call
   wp_auto
-  wp_apply sync.Mutex.wp_Lock (muAddr s) (logkvappendR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ (muAddr s) (logkvappendR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold logkvappendR at HR
   icases HR with ⟨%sl, %rs, %a, %st, Hlog, Hsl, Hcap, Happ, Hst, Hg, Hrs, %Ha, Hdone, Hpend⟩
   wp_auto
@@ -56,7 +56,7 @@ theorem Server.Get.wp_proof : Server.Get.spec (GF := GF) (hG := hG) := by
   imod Hclose $$ [Hx] with HΦ
   · iunfold regState; iexact Hx
   imodintro
-  wp_apply sync.Mutex.wp_Unlock (muAddr s) (logkvappendR γ γr s)
+  wp_apply sync.Mutex.wp_Unlock _ (muAddr s) (logkvappendR γ γr s)
     $$ [$Hmu $Hlocked Hlog Hsl Hcap Happ Hst Hg Hrs Hdone Hpend]
   · iunfold logkvappendR
     iexists sl, rs, a, st

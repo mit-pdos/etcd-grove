@@ -34,7 +34,7 @@ theorem checker.fresh.wp_proof : checker.fresh.spec (GF := GF) (hG := hG) := by
   iunfold isChecker at Hc
   icases Hc with ⟨%sl, #Ha, #Hsl, #Hmu⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold checkerInv at HL
   icases HL with ⟨%a, %b, %lc, %cs, Hop, Hrd, Hlc, Hcs, HMa, HMb⟩
   -- the counter `w` names and its predicate; the other's kept aside
@@ -61,7 +61,7 @@ theorem checker.fresh.wp_proof : checker.fresh.spec (GF := GF) (hG := hG) := by
   wp_auto
   wp_if_destruct
   · -- the counter is spent: unlock, then loop forever
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hx HM Hclose]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hx HM Hclose]
     · inext
       iapply Hclose $$ Hx HM
     try wp_auto
@@ -77,7 +77,7 @@ theorem checker.fresh.wp_proof : checker.fresh.spec (GF := GF) (hG := hG) := by
       have : x ≠ W64 18446744073709551615 := by assumption
       word
     imod Hlaw $$ %x %Hx1 HM with ⟨HM, HLn⟩
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hx HM Hclose]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hx HM Hclose]
     · inext
       iapply Hclose $$ Hx HM
     try wp_auto

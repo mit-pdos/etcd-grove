@@ -160,7 +160,7 @@ theorem swift.Replica.stopDescs.wp_specD
     (dmc : GoSlice) (dcap : w64) (hSq : swift.sqOk γ DR (swift.sqE g) g.mp) (c0 : swift.DC)
     (RC : Loc → w32 → IProp netDistGF) (hSo : swift.soOk γ DR c0 RC g) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-        sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc x.γdl x.γn dcap) ∗
+        (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc x.γdl x.γn dcap)) ∗
         swift.descStateR γ rp x DR (swift.descGo x.γn g x.str) g }}
       (App (Val (rp @!! go.GoType.PointerType swift.Replica.ty @!! go!"stopDescs")) (Val #()))
     {{ RET #(); swift.descsDone γ rp x DR g }} := by

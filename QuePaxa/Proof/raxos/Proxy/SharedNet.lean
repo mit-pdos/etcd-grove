@@ -103,10 +103,10 @@ def sharedNet (γ : QNames) (k : Nat) (pr : Loc) : IProp GF :=
     pr.[Proxy, go!"incomingClientReaders"] ↦□ rm ∗
     inv netN iprop(netOwn pr rm ∨ netTok γ k) ∗
     pr.[Proxy, go!"outgoingClientWriters"] ↦□ wm ∗
-    sync.isMutex (pr.[Proxy, go!"clientWritersMutex"]) (writersR γ k BM γw wm) ∗
+    (∃ γm, sync.isMutex γm (pr.[Proxy, go!"clientWritersMutex"]) (writersR γ k BM γw wm)) ∗
     pr.[Proxy, go!"buffioWriterMutexes"] ↦□ bm ∗ bm ↦$□ BM ∗
     ⌜∀ c : Nat, c < nC → (BM !! W64 (21 + c)).isSome⌝ ∗
-    ([∗map] p ↦ mu ∈ BM, sync.isMutex mu (peerR γ k (cOf p) (γw p))) ∗
+    ([∗map] p ↦ mu ∈ BM, (∃ γm, sync.isMutex γm mu (peerR γ k (cOf p) (γw p)))) ∗
     pr.[Proxy, go!"clientAddrList"] ↦□ cm ∗ cm ↦$□ CM ∗
     ⌜∀ c : Nat, c < nC → CM !! W64 (21 + c) = some (clientAddr c)⌝ ∗
     pr.[Proxy, go!"rpcTable"] ↦□ rt ∗ rt ↦$□ RT ∗ ⌜RT !! W8 1 = some rp1⌝ ∗

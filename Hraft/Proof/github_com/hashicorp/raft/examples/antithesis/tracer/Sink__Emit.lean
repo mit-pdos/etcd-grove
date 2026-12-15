@@ -44,7 +44,7 @@ theorem Sink.Emit.wp_proof (wp_emit : Sink.emit.spec (GF := GF))
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp_Lock mu (sinkInv s sc) as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ mu (sinkInv s sc) as ⟨Hown, Hinv⟩
   · iexact Hlk
   iunfold sinkInv at Hinv
   icases Hinv with ⟨%r, Hseq, %hr, HR⟩
@@ -55,7 +55,7 @@ theorem Sink.Emit.wp_proof (wp_emit : Sink.emit.spec (GF := GF))
     · ipureintro; exact hr
     iapply Hstep
   try wp_auto
-  wp_apply wp_Unlock mu (sinkInv s sc) $$ [Hown Hseq HR]
+  wp_apply wp_Unlock _ mu (sinkInv s sc) $$ [Hown Hseq HR]
   · iframe Hlk Hown
     inext
     iunfold sinkInv

@@ -118,8 +118,8 @@ def walFailCommon (w : Loc) (dir : GoString) (i : Nat) (lg : Loc) (locks : GoSli
     locks ↦* (ls ++ [lt]) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗ walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-      (BI.pure True : IProp GF) ∗ encEnv ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+      (BI.pure True : IProp GF)) ∗ encEnv ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df ∗
     os.ownFile df dfd dir (DFrac.own 1) ∗ osDirFdS dfd j ph ∗ osCallPerm (callKey W.roots dir) (1 : Qp).half.half ∗
     osNames j (.except X) (DFrac.own (1 : Qp).half) hj ∗
@@ -261,8 +261,8 @@ theorem walReadFailedF_idleIntro (Mr : WalMarshal) (w : Loc) (dir : GoString) (i
       locks ↦* (ls ++ [lt]) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗ walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-        (BI.pure True : IProp GF) ∗ encEnv ∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+        (BI.pure True : IProp GF)) ∗ encEnv ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df ∗
       os.ownFile df dfd dir (DFrac.own 1) ∗ osDirFdS dfd j ph ∗ osCallPerm (callKey W.roots dir) (1 : Qp).half.half ∗
       osNames j (.except X) (DFrac.own (1 : Qp).half) hj ∗
@@ -313,8 +313,8 @@ theorem walReadFailedF_lentIntro (Mr : WalMarshal) (w : Loc) (dir : GoString) (i
       locks ↦* (ls ++ [lt]) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗ walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-        (BI.pure True : IProp GF) ∗ encEnv ∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+        (BI.pure True : IProp GF)) ∗ encEnv ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df ∗
       os.ownFile df dfd dir (DFrac.own 1) ∗ osDirFdS dfd j ph ∗ osCallPerm (callKey W.roots dir) (1 : Qp).half.half ∗
       osNames j (.except X) (DFrac.own (1 : Qp).half) hj ∗
@@ -451,8 +451,8 @@ theorem readAll_failPend {Lk : GMap GoString Nat} (Mr : WalMarshal) (R : Roots) 
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"locks" w ↦ locks -∗ locks ↦* lfs -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp -∗ walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false -∗
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-        (BI.pure True : IProp GF) -∗ encEnv -∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+        (BI.pure True : IProp GF)) -∗ encEnv -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df -∗
       os.ownFile df dfd dir (DFrac.own 1) -∗ osDirFdS dfd j ph -∗ osCallPerm (callKey R dir) (1 : Qp).half.half -∗
       osNames j (.except X) (DFrac.own (1 : Qp).half) hj -∗
@@ -536,8 +536,8 @@ theorem readAll_failSynced {Lk : GMap GoString Nat} (Mr : WalMarshal) (R : Roots
       locks ↦* (ls ++ [lt]) -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp -∗ walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false -∗
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-        (BI.pure True : IProp GF) -∗ encEnv -∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+        (BI.pure True : IProp GF)) -∗ encEnv -∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df -∗
       os.ownFile df dfd dir (DFrac.own 1) -∗ osDirFdS dfd j ph -∗ osCallPerm (callKey R dir) (1 : Qp).half.half -∗
       osNames j (.except X) (DFrac.own (1 : Qp).half) hj -∗

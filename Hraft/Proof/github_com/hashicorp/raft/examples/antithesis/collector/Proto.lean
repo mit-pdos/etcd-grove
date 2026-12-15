@@ -100,7 +100,7 @@ def collLockInv (P : ReportProto GF) (p : Loc) (cl : CollPtrs) : IProp GF :=
 `collLockInv`. -/
 def isCollector (P : ReportProto GF) (p : Loc) : IProp GF :=
   iprop(∃ cl : CollPtrs, collectorRO p cl ∗ ⌜cl.dump = interface.nil⌝ ∗
-    sync.isMutex cl.mu (collLockInv P p cl))
+    (∃ γm, sync.isMutex γm cl.mu (collLockInv P p cl)))
 
 instance isCollector_persistent (P : ReportProto GF) (p : Loc) : Persistent (isCollector P p) := by
   unfold isCollector; infer_instance

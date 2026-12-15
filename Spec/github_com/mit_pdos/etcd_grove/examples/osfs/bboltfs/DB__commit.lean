@@ -65,7 +65,7 @@ abbrev DB.commit.spec : Prop :=
   metaPagesOk mp → (curMeta mp).txid'.toNat + 1 < 2 ^ 64 →
   True → st ≠ none → γ.vp ((curMeta mp).txid'.toNat + 1) (some v) →
   {{ pkgFacts (GF := GF) ∗ osInv (GF := GF) ∗ db.[DB, go!"file"] ↦□ f ∗
-      sync.isMutex db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) ∗
+      (∃ γm, sync.isMutex γm db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)) ∗
       sync.isRWMutexGuard db.[DB, go!"mmaplock"] (mapR (GF := GF) γ db f fd p) ∗
       writerSt (GF := GF) γ db f fd p mp false (curPgid mp) st m ∗
       dbOwner (GF := GF) γ (curMeta mp).txid'.toNat (curPgid mp) }}

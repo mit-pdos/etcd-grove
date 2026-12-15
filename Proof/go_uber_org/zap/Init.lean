@@ -171,7 +171,7 @@ theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.s
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, -⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, -⟩
   try wp_auto
   wp_apply (EtcdGrove.zap_wp_normalizeScheme_file hTL)
   try wp_auto
@@ -179,7 +179,7 @@ theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.s
   try wp_auto
   wp_apply (wp_mapInsert (K := GoString) (V := GoFunc) _) $$ Hm as Hm
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]
   · itrivial
   try wp_auto
   iapply HΦ

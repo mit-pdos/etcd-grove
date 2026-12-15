@@ -157,7 +157,7 @@ theorem writer.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG
       (try wp_auto)
       wp_apply wp_slice_append $$ [$Hos $Hocap $Hl1] as %osl' ⟨Hos, Hocap, -⟩
       (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock (structFieldRef
+      wp_apply (sync.Mutex.wp_Unlock _ (structFieldRef
           github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w) (wsInvH w γ))
         $$ [Hown Hof Hos Hocap]
       · iframe #

@@ -3219,7 +3219,7 @@ def authIs (E : AEnv GF) (p : Loc) (inner : GoInterface) : IProp GF :=
       isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW) ∗
     (∃ le : GoInterface, structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
       isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW) ∗
-    sync.isMutex (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p))
+    (∃ γm, sync.isMutex γm (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p)))
 
 instance authIs_persistent (E : AEnv GF) (p : Loc) (inner : GoInterface) :
     Persistent (authIs E p inner) := by

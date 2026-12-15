@@ -311,7 +311,7 @@ def membership.rcLockInv (c : Loc) (γcv : GName) (U : w64 → Option (List GoSt
 /-- **The cluster `c` at the version name `γcv` and the URLs `U`** (persistent): its mutex, guarding
 `rcLockInv c γcv U`. -/
 def membership.isRaftClusterV (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) : IProp GF :=
-  sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInv c γcv U)
+  (∃ γm, sync.isMutex γm (membership.rcMutexAddr c) (membership.rcLockInv c γcv U))
 
 instance membership.isRaftClusterV_persistent (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) :
     Persistent (membership.isRaftClusterV (GF := GF) c γcv U) := by
@@ -412,7 +412,7 @@ def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName)
 mutex, guarding `rcLockInvG c RM γcv U` at some version name `γcv` (#34 stage 1). -/
 def membership.isRaftClusterGU (c : Loc) (RM : membership.RcSide GF) (U : w64 → Option (List GoString)) :
     IProp GF :=
-  iprop(∃ γcv : GName, sync.isMutex (membership.rcMutexAddr c) (membership.rcLockInvG c RM γcv U))
+  iprop(∃ γcv : GName, (∃ γm, sync.isMutex γm (membership.rcMutexAddr c) (membership.rcLockInvG c RM γcv U)))
 
 instance membership.isRaftClusterGU_persistent (c : Loc) (RM : membership.RcSide GF)
     (U : w64 → Option (List GoString)) :

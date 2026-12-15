@@ -53,7 +53,7 @@ theorem server.Echo.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF)
   icases Hspec with ⟨%id, %w, %Hvw, Htok, HΦ'⟩
   obtain ⟨Hv, Hw⟩ := Hvw
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ (drvSrvInv γid s) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (drvSrvInv γid s) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold drvSrvInv at Hinv
   icases Hinv with ⟨%mref, %m, %ids, Hruns, Hmap, %Hok, Htoks⟩
   -- the count at `v` is `0`: a nonzero one is of a value whose id's token the lock holds
@@ -89,7 +89,7 @@ theorem server.Echo.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF)
   · iexact Hmap
   rw [GMap.lookup_insert, Option.getD_some]
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ (drvSrvInv γid s) $$ [$Hsync $Hmu $Hlk Hruns Hmap Htoks Htok]
+  wp_apply sync.Mutex.wp_Unlock _ _ (drvSrvInv γid s) $$ [$Hsync $Hmu $Hlk Hruns Hmap Htoks Htok]
   · iunfold drvSrvInv
     iexists mref, _, id :: ids
     iframe Hruns Hmap

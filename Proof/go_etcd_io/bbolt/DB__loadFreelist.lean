@@ -302,7 +302,7 @@ theorem DB.loadFreelist.wp_proof_open
       · iframe; iexact Hpinv
       ihave Hsp : sparePair (GF := GF) B db sp $$ [Hrdp Hsp]
       · unfold sparePair; iframe
-      wp_apply sync.Mutex.wp_Unlock _ (metaR B db p) $$
+      wp_apply sync.Mutex.wp_Unlock _ _ (metaR B db p) $$
         [$Hsync $Hmlk $Hlk Hcur' Hst' Hcls' Hop' Hfl' Hwa' Hmlk' Hfa Hro]
       · iunfold metaR
         iexists C, ∅, false, fli, wa

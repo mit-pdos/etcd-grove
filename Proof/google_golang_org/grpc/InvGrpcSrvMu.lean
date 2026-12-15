@@ -73,8 +73,8 @@ def grpcSrvMuN : Namespace := nroot .@ "grpcSrvMu"
 `grpcSrvNew` (lock invariant `True`), the overlay exchanging its lock for the fields, and the
 condition variable `cv`, read-only. -/
 def srvMuOverlay (gs : Loc) (L : IProp GF) : IProp GF :=
-  iprop(sync.isMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs)
-      (BI.pure True : IProp GF) ∗
+  iprop((∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs)
+      (BI.pure True : IProp GF)) ∗
     inv grpcSrvMuN iprop(sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
       srvMuW gs L) ∗
     ∃ cv : Loc, structFieldRef google_golang_org.grpc.Server go!"cv" gs ↦□ cv ∗

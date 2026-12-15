@@ -41,7 +41,7 @@ variable [log.Assumptions] [net.http.Assumptions]
 
 /-- A machine's net/rpc boot resources (see the file header). -/
 def rpcBootRes : IProp GF :=
-  iprop(sync.isMutex (globalAddr net.rpc.codecMu) net.rpc.codecInv ∗ net.rpc.codecUnset ∗
+  iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) net.rpc.codecInv) ∗ net.rpc.codecUnset ∗
     net.rpc.srvEnv ∗ muxOwner [] ∗
     (∃ γs γf : GName, net.rpc.defaultServerO γs γf ∗ net.rpc.svcOwn γf ∅) ∗ dialEnv ∗
     isPkgInit (PROP := IProp GF) pkg_id.net.http)

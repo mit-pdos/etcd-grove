@@ -68,7 +68,7 @@ def srFixed (Rh : RaftHttp GF) (lid pid : w64) (γd : GName) (cr : Loc) : IProp 
     cr.[rafthttp.streamReader, go!"status"] ↦□ ps ∗ peerStatusOk ps ∗
     cr.[rafthttp.streamReader, go!"recvc"] ↦□ rc ∗ isChanBag γr rc (netRecv Rh.γn lid γd) ∗
     cr.[rafthttp.streamReader, go!"propc"] ↦□ pc ∗ isChanBag γp pc (netRecv Rh.γn lid γd) ∗
-    sync.isMutex (cr.[rafthttp.streamReader, go!"mu"]) (srLockInv cr) ∗
+    (∃ γm, sync.isMutex γm (cr.[rafthttp.streamReader, go!"mu"]) (srLockInv cr)) ∗
     cr.[rafthttp.streamReader, go!"ctx"] ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗
     context.bgCancelChild ctx)
 

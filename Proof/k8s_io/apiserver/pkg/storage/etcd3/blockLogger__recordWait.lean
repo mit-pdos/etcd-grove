@@ -43,7 +43,7 @@ theorem blockLogger.recordWait.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ (blockLoggerInv l)) $$ [] as ⟨Hlocked, HR⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (blockLoggerInv l)) $$ [] as ⟨Hlocked, HR⟩
   · iframe #
   iunfold blockLoggerInv at HR
   icases HR with ⟨%lt, %ec, %tw, Hlt, Hec, Htw⟩
@@ -55,7 +55,7 @@ theorem blockLogger.recordWait.wp_proof
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
-    wp_apply (sync.Mutex.wp_Unlock _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
     · iframe #
       iframe Hlocked
       inext
@@ -84,7 +84,7 @@ theorem blockLogger.recordWait.wp_proof
         rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
           exact ⟨_, rfl, by simp⟩
       (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
+      wp_apply (sync.Mutex.wp_Unlock _ _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
       · iframe #
         iframe Hlocked
         inext
@@ -94,7 +94,7 @@ theorem blockLogger.recordWait.wp_proof
       (try wp_auto)
       iapply HΦ; itrivial
     · (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
+      wp_apply (sync.Mutex.wp_Unlock _ _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
       · iframe #
         iframe Hlocked
         inext

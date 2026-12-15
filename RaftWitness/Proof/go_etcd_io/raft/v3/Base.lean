@@ -141,7 +141,7 @@ only state is the kernel's), so the lock invariant is `True`. The package initia
 installs `&lockedRand{}` (a zero `Mutex`), which is exactly what `init_Mutex` turns
 into `isMutex … True`. -/
 def isLockedRand (lr : Loc) : IProp GF :=
-  iprop("#Hmu" ∷ sync.isMutex (lr.[lockedRand, go!"mu"]) iprop(True))
+  iprop("*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (lr.[lockedRand, go!"mu"]) iprop(True)))
 
 instance isLockedRand_persistent (lr : Loc) : Persistent (isLockedRand (GF := GF) lr) := by
   unfold isLockedRand; infer_instance

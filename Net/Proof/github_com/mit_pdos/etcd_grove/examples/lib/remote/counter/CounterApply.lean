@@ -37,7 +37,7 @@ theorem CounterApply.wp_proof : CounterApply.spec (GF := GF) (hG := hG) := by
   icases Hpre with ⟨#Hc, HAU⟩
   wp_auto
   iunfold isCounter at Hc
-  wp_apply sync.Mutex.wp_Lock (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
+  wp_apply sync.Mutex.wp_Lock _ (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
   iapply fupd_wp
   imod HAU with ⟨%s, Hs, Hcommit⟩
   icombine Hg Hs gives % ⟨_, Heq⟩
@@ -48,7 +48,7 @@ theorem CounterApply.wp_proof : CounterApply.spec (GF := GF) (hG := hG) := by
   rw [counterNext_boxB]
   cases b <;> (simp only [Bool.false_eq_true, ite_false, ite_true]; wp_auto)
   all_goals
-    wp_apply sync.Mutex.wp_Unlock (muAddr c) (counterR γ c) $$ [$Hc $Hlocked Hn Hg]
+    wp_apply sync.Mutex.wp_Unlock _ (muAddr c) (counterR γ c) $$ [$Hc $Hlocked Hn Hg]
     · iexists _
       iframe
     iapply HΦ

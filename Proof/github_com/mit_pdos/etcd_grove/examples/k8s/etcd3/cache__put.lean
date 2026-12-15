@@ -33,14 +33,14 @@ theorem cache.put.wp_proof :
   iunfold isCacheB at Hc
   icases Hc with ⟨#Hc, -, -⟩
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ (cacheInv c tbl B)) $$ [] as ⟨Hlocked, HR⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (cacheInv c tbl B)) $$ [] as ⟨Hlocked, HR⟩
   · iframe #
   iunfold cacheInv at HR
   icases HR with ⟨%mp, %m, %mpw, %mw, Hobjs, Hm, #Hall, Hw, Hwm, %Hb⟩
   (try wp_auto)
   wp_apply wp_mapInsert $$ Hm as Hm
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Unlock _ (cacheInv c tbl B)) $$ [Hlocked Hobjs Hm Hw Hwm]
+  wp_apply (sync.Mutex.wp_Unlock _ _ (cacheInv c tbl B)) $$ [Hlocked Hobjs Hm Hw Hwm]
   · iframe #
     iframe Hlocked
     inext

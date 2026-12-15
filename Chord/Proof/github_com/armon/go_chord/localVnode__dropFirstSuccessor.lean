@@ -43,12 +43,12 @@ theorem localVnode.dropFirstSuccessor.wp_proof
   · unfold isVnodeCore vnLocal; iexact Hcore
   icases Hc2 with ⟨%r, ⟨%γ, #Hloc⟩, #Hsh⟩
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
-      sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
+      (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
   icases Hloc' with ⟨#Hvp, #Hring, #Hmu⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
@@ -109,7 +109,7 @@ theorem localVnode.dropFirstSuccessor.wp_proof
         · exact Or.inl (List.mem_of_mem_drop hx)
         · simp at hx; exact Or.inr (Or.inl hx)) $$ Hsp Hnull
     (try wp_auto)
-    wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+    wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
     · iframe Hmu Hlk
       inext
       iunfold vnLockInv
@@ -125,7 +125,7 @@ theorem localVnode.dropFirstSuccessor.wp_proof
     iapply HΦ
     itrivial
   · (try wp_auto)
-    wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+    wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
     · iframe Hmu Hlk
       inext
       iunfold vnLockInv

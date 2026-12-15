@@ -92,7 +92,7 @@ def srFixed0 (Rh : RaftHttp GF) (lid pid : w64) (γd : GName) (cr : Loc) : IProp
     cr.[rafthttp.streamReader, go!"status"] ↦□ ps ∗ peerStatusOk ps ∗
     cr.[rafthttp.streamReader, go!"recvc"] ↦□ rc ∗ isChanBag γr rc (netRecv Rh.γn lid γd) ∗
     cr.[rafthttp.streamReader, go!"propc"] ↦□ pc ∗ isChanBag γp pc (netRecv Rh.γn lid γd) ∗
-    sync.isMutex (cr.[rafthttp.streamReader, go!"mu"]) (srLockInv cr))
+    (∃ γm, sync.isMutex γm (cr.[rafthttp.streamReader, go!"mu"]) (srLockInv cr)))
 
 set_option synthInstance.maxHeartbeats 2000000 in
 set_option synthInstance.maxSize 16384 in

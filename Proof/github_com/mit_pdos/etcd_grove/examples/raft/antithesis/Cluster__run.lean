@@ -263,7 +263,7 @@ theorem Cluster.run.wp_proofB2
         rw [hn]
         iframe Hrc
         iexists _; iexact Hdown
-      wp_apply wp_Unlock _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdn Hds Hbig]
+      wp_apply wp_Unlock _ _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdn Hds Hbig]
       · iunfold downInvB2
         iexists dsl, ds.set j.val true
         iframe Hdn Hds Hbig
@@ -277,7 +277,7 @@ theorem Cluster.run.wp_proofB2
     · have hset : ds.set j.val true = ds := by
         rw [← Hif]; simp [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hjl]
       rw [hset]
-      wp_apply wp_Unlock _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdn Hds Hbig]
+      wp_apply wp_Unlock _ _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdn Hds Hbig]
       · iunfold downInvB2
         iexists dsl, ds
         iframe Hdn Hds Hbig

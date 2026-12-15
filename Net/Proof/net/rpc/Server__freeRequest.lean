@@ -35,11 +35,11 @@ theorem Server.freeRequest.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   unfold isServerAny isServerO
   icases Hs with ⟨%o, #Hsync, #Hmu, #Hrq, #Hrs⟩
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hrq] as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hrq] as ⟨Hown, Hinv⟩
   iunfold reqFreeInv at Hinv
   icases Hinv with ⟨%fr, %rs, Hfr, Hch⟩
   wp_auto
-  wp_apply wp_Unlock _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr Hch Hv]
+  wp_apply wp_Unlock _ _ (reqFreeInv s) $$ [$Hsync $Hrq $Hown Hfr Hch Hv]
   · iunfold reqFreeInv
     iexists req, req :: rs
     iframe Hfr

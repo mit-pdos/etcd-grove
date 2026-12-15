@@ -54,14 +54,14 @@ theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
   iunfold hookState at Hk
   icases Hk with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold hookLockInvFull at Hinv
   icases Hinv with ⟨%g, Hg, (⟨%Hnil, Ha⟩ | ⟨%Hgn, Ha⟩)⟩
   · subst Hnil
     wp_auto
     iapply wp_fupd
     imod monoListAuthOwn_update [()] List.nil_prefix $$ Ha with ⟨Ha, #Hlb⟩
-    wp_apply sync.Mutex.wp_Unlock mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock $Hown Hg Ha]
+    wp_apply sync.Mutex.wp_Unlock _ mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock $Hown Hg Ha]
     · inext
       iunfold hookLockInvFull
       iexists kitFrameDecoder
@@ -81,7 +81,7 @@ theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
     rw [decide_eq_false kitFrameDecoder_ne_nil]
     wp_auto
     ihave #Hlb := monoListLbOwn_get γh 1 _ $$ Ha
-    wp_apply sync.Mutex.wp_Unlock mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock $Hown Hg Ha]
+    wp_apply sync.Mutex.wp_Unlock _ mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock $Hown Hg Ha]
     · inext
       iunfold hookLockInvFull
       iexists kitFrameDecoder

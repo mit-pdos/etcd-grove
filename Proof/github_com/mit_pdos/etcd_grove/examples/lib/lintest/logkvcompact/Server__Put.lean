@@ -52,12 +52,12 @@ theorem Server.Put.wp_proof : Server.Put.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   iunfold isServer at Hs
   icases Hs with ⟨%γr, %c, %Hbnd, #Hc, #Hcond, #Hmu⟩
-  ihave #Hlocker := sync.Mutex_is_Locker (muAddr s) (logkvcompactR γ γr s) $$ Hsync Hmu
+  ihave #Hlocker := sync.Mutex_is_Locker _ (muAddr s) (logkvcompactR γ γr s) $$ Hsync Hmu
   wp_method_call
   wp_call
   wp_call
   wp_take_receipt as Hr1
-  wp_apply sync.Mutex.wp_Lock (muAddr s) (logkvcompactR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ (muAddr s) (logkvcompactR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold logkvcompactR at HR
   icases HR with ⟨%sl, %rs, %b, %a, %st, Hlog, Hsl, Hcap, Hstart, Happ, Hst, Hg, Hrs, Hrc, %Ha,
     Hdone, Hpend⟩
@@ -164,7 +164,7 @@ theorem Server.Put.wp_proof : Server.Put.spec (GF := GF) (hG := hG) := by
         iframe
         ipureintro; exact Ha1
       wp_auto
-      wp_apply sync.Mutex.wp_Unlock (muAddr s) (logkvcompactR γ γr s) $$ [$Hmu $Hlocked HR]
+      wp_apply sync.Mutex.wp_Unlock _ (muAddr s) (logkvcompactR γ γr s) $$ [$Hmu $Hlocked HR]
       · inext; iexact HR
       iapply HA
       itrivial

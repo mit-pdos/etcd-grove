@@ -159,7 +159,7 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
   ihave Hro : flRoOpt GoInterface.nil (GMap.delete k F) $$ []
   · iunfold flRoOpt; simp only [↓reduceIte]; itrivial
   all_goals
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur Hst' Hcls Hop Hfl Hwa Hmlk Hfa Hspr Hro]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur Hst' Hcls Hop Hfl Hwa Hmlk Hfa Hspr Hro]
     · iunfold metaR
       iexists C, _, cl, _, wa
       iframe Hrcm Hsyn

@@ -29,7 +29,7 @@ theorem Stats.add.wp_proof : Stats.add.spec (GF := GF) (hG := hG) := by
   wp_start as #Hs
   unfold isStats
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hs] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hs] as ⟨Hlocked, HL⟩
   unfold statsInv
   icases HL with ⟨%a, Ha⟩
   try wp_auto
@@ -44,7 +44,7 @@ theorem Stats.add.wp_proof : Stats.add.spec (GF := GF) (hG := hG) := by
   try rw [if_pos ⟨Hi0, Hi⟩]
   try wp_auto
   ihave Ha := Ha $$ Hv
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hs $Hlocked Ha]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hs $Hlocked Ha]
   · inext; iexists _; iexact Ha
   try wp_auto
   iapply HΦ

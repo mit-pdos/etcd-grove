@@ -149,7 +149,7 @@ theorem rafthttp.peer.send.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vSF, #HSF, %HSFl⟩, -⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ (peerLockInv p) $$ [] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (peerLockInv p) $$ [] as ⟨Hlocked, Hinv⟩
   · iexact Hmu
   iunfold peerLockInv at Hinv
   icases Hinv with ⟨%b, Hb⟩

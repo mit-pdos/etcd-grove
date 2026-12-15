@@ -53,7 +53,7 @@ abbrev sharedIndexInformer.handleDeltas.spec : Prop :=
       s.[sharedIndexInformer, go!"keyFunc"] ↦□ kf' ∗
       isCache ca ts γ OK Fam kf ∗ tsReader ts γ OK Fam ∗ storeWriter γ (fun σ => iprop(SW σ ∗ P)) Rw ∗
       ⌜∀ σ, Rw σ σ ∧ Rw σ (storeStepFD KF rvOf σ d)⌝ ∗
-      sync.isMutex (s.[sharedIndexInformer, go!"blockDeltas"]) (blockDeltasRes SW H BL) ∗
+      (∃ γm, sync.isMutex γm (s.[sharedIndexInformer, go!"blockDeltas"]) (blockDeltasRes SW H BL)) ∗
       handlerOk OK (siiObj s) H ∗
       fdAt OK d v ∗ sl ↦* [v] ∗ ⌜d.kindOk⌝ ∗
       keyOk (fun x => iprop(⌜x ∈ d.objs⌝)) kf KF ∗ keyOk (fun x => iprop(⌜x ∈ d.objs⌝)) kf' KF ∗

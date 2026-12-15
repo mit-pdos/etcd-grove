@@ -58,7 +58,7 @@ theorem compactor.UpdateCompactRevision.wp_proof :
     simp
     iexact H0
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ (compactorLockInv c γk recorded γc)) $$ [] as ⟨Hlocked, HR⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [] as ⟨Hlocked, HR⟩
   · iframe #
   iunfold compactorLockInv at HR
   icases HR with ⟨%r, Hr, Hauth, #Hok⟩
@@ -71,7 +71,7 @@ theorem compactor.UpdateCompactRevision.wp_proof :
     split <;> omega
   imod mono_nat_own_update _ hle1 $$ Hauth with ⟨Hauth, #Hlb⟩
   ihave #Hlb2 := monoNatLbOwn_le _ hle2 $$ Hlb
-  wp_apply (sync.Mutex.wp_Unlock _ (compactorLockInv c γk recorded γc)) $$ [Hlocked Hr Hauth Hrev]
+  wp_apply (sync.Mutex.wp_Unlock _ _ (compactorLockInv c γk recorded γc)) $$ [Hlocked Hr Hauth Hrev]
   · iframe #
     iframe Hlocked
     inext

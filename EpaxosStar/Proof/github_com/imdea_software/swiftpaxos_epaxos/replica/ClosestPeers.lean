@@ -367,7 +367,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) (qsl po : GoSlice) (q ord : List w32)
     (hq : q.Perm R5) (ho : ord.Perm R5) :
-    {{ pkgInit_replica ∗ fwRO γ r id L p ∗ sync.isMutex (fld r go!"M") (fwLockInv γ id L p Rext) ∗
+    {{ pkgInit_replica ∗ fwRO γ r id L p ∗ (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)) ∗
         qsl ↦* q ∗ fld r go!"PreferredPeerOrder" ↦ po ∗ po ↦* ord }}
       (App (Val (r @!! go.GoType.PointerType replica.Replica.ty @!! go!"UpdatePreferredPeerOrder"))
         (Val #qsl))

@@ -119,7 +119,7 @@ theorem ownDecoder_intro (d : Loc) (IoE : GoInterface → Prop) (eof : GoInterfa
     (fbr : Loc) (fbrs : List Loc) (h : GoInterface) (F : DecFile GF) (fs : List (DecFile GF))
     (r : List w8) (off : Nat) (c : w32) (live : Bool) (hoff : off < 2 ^ 62)
     (hlive : live → r = F.bs.take off) :
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"mu" d) (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"mu" d) (BI.pure True : IProp GF)) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"brs" d ↦ sl ∗
       sl ↦*□ (fbr :: fbrs) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"lastValidOff" d ↦ W64 off ∗

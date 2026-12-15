@@ -40,7 +40,7 @@ theorem Svc.Echo.wp_proof : Svc.Echo.spec (GF := GF) (hG := hG) := by
   iunfold isSvc at Hsvc
   icases Hsvc with ⟨#Hpkg, #Hmu⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock (muAddr s) (svcInv γid s) $$ [$Hmu] as ⟨Hlk, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ (muAddr s) (svcInv γid s) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold svcInv at Hinv
   icases Hinv with ⟨%mref, %m, Hruns, Hm, Hbig⟩
   cases hlk : m.lookup id with
@@ -64,7 +64,7 @@ theorem Svc.Echo.wp_proof : Svc.Echo.spec (GF := GF) (hG := hG) := by
     rw [GMap.lookup_insert, Option.getD_some]
     wp_auto
     (try rw [hz])
-    wp_apply sync.Mutex.wp_Unlock (muAddr s) (svcInv γid s) $$ [$Hmu $Hlk Hruns Hm Hbig Htok]
+    wp_apply sync.Mutex.wp_Unlock _ (muAddr s) (svcInv γid s) $$ [$Hmu $Hlk Hruns Hm Hbig Htok]
     · unfold svcInv
       iexists mref, _
       iframe Hruns Hm

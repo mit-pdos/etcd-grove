@@ -152,7 +152,7 @@ theorem Cluster.restart.wp_proof
       iframe Htok
       ipureintro; simp [val.isPanic]
     try wp_auto
-    wp_apply wp_Unlock _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdown Hds Hbig]
+    wp_apply wp_Unlock _ _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdown Hds Hbig]
     · iunfold downInvB2
       iexists dsl, ds.set j.val false
       rw [show ((j.val : Int)).toNat = j.val by omega]
@@ -179,7 +179,7 @@ theorem Cluster.restart.wp_proof
     simp only [Qp.val_add, Qp.val_half]
     grind
   · try wp_auto
-    wp_apply wp_Unlock _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdown Hds Hbig]
+    wp_apply wp_Unlock _ _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdown Hds Hbig]
     · iunfold downInvB2
       iexists dsl, ds
       iframe Hdown Hds Hbig

@@ -102,7 +102,7 @@ def swift.descFT (d : Loc) (γm : ChanNames) (MP : GoInterface → IProp netDist
     typedPointsto (swift.dfld d go!"seq") dv.seq (DFrac.own (1 : Qp).half.half) ∗
     typedPointsto (swift.dfld d go!"msgs") dv.msgs (DFrac.own (1 : Qp).half) ∗
     isChanBag γm dv.msgs MP ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗ ⌜dv.c.op ≠ W8 3⌝)
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗ ⌜dv.c.op ≠ W8 3⌝)
 
 /-- **`descSt` parked with its token in the store** (round 37; table rev 8 G-pslot): the fields at
 `descFT`'s fractions and the facts the store's rest record does not keep (`phaseWhy`, `depWhy`;

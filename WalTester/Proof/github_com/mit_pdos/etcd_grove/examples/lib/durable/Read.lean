@@ -43,7 +43,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.wp_proof
   wp_func_call; (try wp_call); (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
+  wp_apply sync.Mutex.wp_Lock _ (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
     iprop(True) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)
   wp_for
@@ -68,7 +68,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.wp_proof
     imodintro
     (try wp_auto)
     wp_for_post
-    wp_apply sync.Mutex.wp_Unlock (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
+    wp_apply sync.Mutex.wp_Unlock _ (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
       iprop(True) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     have hr : readRes s.cur = PairV (#(v.getD [])) (#v.isSome) := by rw [hs]; rfl

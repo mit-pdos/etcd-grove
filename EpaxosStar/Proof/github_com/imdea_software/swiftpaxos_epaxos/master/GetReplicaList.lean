@@ -58,7 +58,7 @@ theorem masterGetReplicaList.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF)) 
   · iframe
   wp_for HI
   icases HI with ⟨Hlocked, Hinv⟩
-  ihave #Hlk := sync.Mutex_is_Locker mu _ $$ Hsync Hmu
+  ihave #Hlk := sync.Mutex_is_Locker _ mu _ $$ Hsync Hmu
   icases (masterLockInv_iff γ m).1 $$ Hinv with ⟨%ks, %nl, %al, %pl, %ldsl, %alsl, %latsl, %ld, %alv, %lat, %fi, %Hks, Hlists, #Hldf, Hld, #Half, Halv, #Hlatf, Hlat, Hfi⟩
   wp_auto
   cases fi

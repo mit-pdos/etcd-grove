@@ -35,12 +35,12 @@ theorem getCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
   unfold codecSetWith
   icases Hset with ⟨#Hsync, #Hmu, %c, %Hcnn, #Hcodec, #Hc⟩
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   unfold codecInv
   icases Hinv with ⟨%c', Hhalf⟩
   icombine Hhalf Hcodec gives %Heq
   subst Heq
-  wp_apply wp_Unlock (globalAddr encoding.json.codecMu)
+  wp_apply wp_Unlock _ (globalAddr encoding.json.codecMu)
       iprop(∃ c : Loc, typedPointsto (globalAddr encoding.json.codec) c (DFrac.own (1 : Qp).half))
       $$ [$Hsync $Hmu $Hown Hhalf]
   · iexists c'; iexact Hhalf

@@ -191,7 +191,7 @@ def isTraceSink (s : Loc) (sc : SinkCtx GF) : IProp GF :=
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"name"] ↦□ sc.name ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"gen"] ↦□ sc.gen ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"out"] ↦□ GoInterface.ok x ∗
-    isSender x sc.P ∗ sync.isMutex mu (sinkInv s sc))
+    isSender x sc.P ∗ (∃ γm, sync.isMutex γm mu (sinkInv s sc)))
 
 instance isTraceSink_persistent (s : Loc) (sc : SinkCtx GF) : Persistent (isTraceSink (GF := GF) s sc) := by
   unfold isTraceSink; infer_instance

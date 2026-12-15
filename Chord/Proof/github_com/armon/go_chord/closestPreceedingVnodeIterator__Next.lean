@@ -249,7 +249,7 @@ theorem closestPreceedingVnodeIterator.Next.wp_proof
   · unfold isVnodeCore vnLocal; iexact Hcore
   icases Hc2 with ⟨%r, ⟨%γ, #Hloc⟩, #Hsh⟩
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
-      sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
+      (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
   icases Hloc' with ⟨#Hvp, #Hring, -⟩
   ihave #Hsh2 : (∃ lt t : Loc, isRingSharedAt ok r lt t : IProp GF) $$ []

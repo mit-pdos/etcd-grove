@@ -511,7 +511,7 @@ private theorem DB.Close.wp_core
     icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
     icases pt_split _ _ $$ Hfli with ⟨Hfli, Hfl'⟩
     icases pt_split _ _ $$ Hwa with ⟨Hwa, Hwa'⟩
-    wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
         Hop' Hfl' Hwa' Hmlk Hfa]
     · iunfold metaR; iexists w.C, F, true, interface.nil, func.nil
       iframe Hrcm Hsyn
@@ -520,7 +520,7 @@ private theorem DB.Close.wp_core
       ipureintro
       exact ⟨by simp, by simp, HF⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
+    wp_apply sync.Mutex.wp_Unlock _ _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
       Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
     · iunfold rwR; iright; iunfold closedR
       iframe Hcls Hclo
@@ -549,7 +549,7 @@ private theorem DB.Close.wp_core
   icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
   icases pt_split _ _ $$ Hfli with ⟨Hfli, Hfl'⟩
   icases pt_split _ _ $$ Hwa with ⟨Hwa, Hwa'⟩
-  wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
+  wp_apply sync.Mutex.wp_Unlock _ _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
       Hop' Hfl' Hwa' Hmlk Hfa]
   · iunfold metaR; iexists w.C, F, true, interface.nil, func.nil
     iframe Hrcm Hsyn
@@ -730,7 +730,7 @@ private theorem DB.Close.wp_core
   imodintro
   iframe Hnc
   -- the file given back; the caller's validity token kept by the closed database
-  wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
+  wp_apply sync.Mutex.wp_Unlock _ _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
     Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
   · iunfold rwR; iright; iunfold closedR
     iframe Hcls Hclo

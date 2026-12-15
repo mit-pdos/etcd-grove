@@ -54,7 +54,7 @@ theorem SyncRecorder.Events.wp_proof
     as %out ⟨Hout, -, -⟩
   imod ownSlice_persist $$ Hout with #Hout
   try wp_auto
-  wp_apply wp_Unlock _ (recLockInv γt r) $$ [$Hsync $Hm $Hlocked Hevs Ha Hcap Hrs]
+  wp_apply wp_Unlock _ _ (recLockInv γt r) $$ [$Hsync $Hm $Hlocked Hevs Ha Hcap Hrs]
   · iunfold recLockInv
     iexists sl, L'
     iframe

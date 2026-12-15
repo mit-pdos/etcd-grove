@@ -1521,7 +1521,7 @@ def isClientWatcher (V : WEnv GF) (w : Loc) : IProp GF :=
     ⌜w ≠ null⌝ ∗
     watcherF w go!"remote" ↦□ wcIface V.wc ∗ watcherF w go!"callOpts" ↦□ callSl ∗
     callSl ↦*□ vs ∗ callOptsOk vs ∗ watcherF w go!"lg" ↦□ V.lg ∗
-    sync.isMutex (watcherF w go!"mu") (watcherMu V w callSl) ∗
+    (∃ γm, sync.isMutex γm (watcherF w go!"mu") (watcherMu V w callSl)) ∗
     watchSrvFacts V ∗ zapLoggerOk V.lg ∗ ⌜threadBound GF ≤ 2 ^ 31⌝)
 
 instance isClientWatcher_persistent (V : WEnv GF) (w : Loc) : Persistent (isClientWatcher V w) := by
@@ -1634,11 +1634,11 @@ def isBlockLogger {α : Type} (bl : Loc) (A : α → IProp GF) : IProp GF :=
       WP (App (Val #nowf) (Val #())) {{ Φ }}) ∗
     (□ ∀ (x : α) (n : w64) (d1 d2 : _root_.Perennial.time.Duration),
       {{ A x }} (App (App (App (Val #lf) (Val #n)) (Val #d1)) (Val #d2)) {{ RET #(); A x }}) ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"mu" bl)
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"mu" bl)
       iprop(∃ (t : _root_.Perennial.time.Time) (n : w64) (d : _root_.Perennial.time.Duration),
         structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"lastLogTime" bl ↦ t ∗
         structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"eventCount" bl ↦ n ∗
-        structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"timeWaiting" bl ↦ d))
+        structFieldRef go_etcd_io.etcd.client.v3.blockLogger go!"timeWaiting" bl ↦ d)))
 
 instance isBlockLogger_persistent {α : Type} (bl : Loc) (A : α → IProp GF) :
     Persistent (isBlockLogger bl A) := by

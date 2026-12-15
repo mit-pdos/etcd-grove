@@ -59,7 +59,7 @@ def v3rpc.streamsMapInv (smap : Loc) : IProp GF :=
 
 /-- **The `*streamsMap` `smap`** (persistent; see the file header). -/
 def v3rpc.streamsMapIs (smap : Loc) : IProp GF :=
-  sync.isMutex (structFieldRef v3rpc.streamsMap go!"mu" smap) (v3rpc.streamsMapInv smap)
+  (∃ γm, sync.isMutex γm (structFieldRef v3rpc.streamsMap go!"mu" smap) (v3rpc.streamsMapInv smap))
 
 instance v3rpc.streamsMapIs_persistent (smap : Loc) :
     Persistent (v3rpc.streamsMapIs (GF := GF) smap) := by

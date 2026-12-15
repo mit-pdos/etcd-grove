@@ -48,7 +48,7 @@ theorem Counter.Apply.wp_proof :
   wp_call
   wp_auto
   iunfold isCounter at Hc
-  wp_apply sync.Mutex.wp_Lock (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
+  wp_apply sync.Mutex.wp_Lock _ (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
   -- the linearization point
   simp only [LawfulSet.diff_empty]
   iapply fupd_wp
@@ -64,7 +64,7 @@ theorem Counter.Apply.wp_proof :
   rw [counterNext_boxB]
   cases b <;> (simp only [Bool.false_eq_true, ite_false, ite_true]; wp_auto)
   all_goals
-    wp_apply sync.Mutex.wp_Unlock (muAddr c) (counterR γ c) $$ [$Hc $Hlocked Hn Hg]
+    wp_apply sync.Mutex.wp_Unlock _ (muAddr c) (counterR γ c) $$ [$Hc $Hlocked Hn Hg]
     · iexists _
       iframe
     unfold boxI

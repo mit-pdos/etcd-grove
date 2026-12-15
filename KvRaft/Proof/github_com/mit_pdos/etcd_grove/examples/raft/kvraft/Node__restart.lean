@@ -39,7 +39,7 @@ theorem Node.restart.wp_proof (F : KvFacts GF) (rep : Loc → w64 → IProp GF) 
     ⟨%AP, %R, #Hctor, #Hstop, #Hstart⟩, #Hmu⟩
   subst Hid
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold nodeLockInv at HL
   icases HL with ⟨%r, %tv, %n, Hr, Ht, #Hrn, #Hrep, #Hn, Hstp⟩
   try wp_auto
@@ -59,7 +59,7 @@ theorem Node.restart.wp_proof (F : KvFacts GF) (rep : Loc → w64 → IProp GF) 
   ihave Hstart1 := Hstart $$ %sp %f
   wp_apply Hstart1 $$ [$Hpkg $HM $HR $Hstats $Hctor] as %r' %tv' ⟨%n', #Hrn', #Hrep', #Hn', Hstp'⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hr Ht Hstp']
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hr Ht Hstp']
   · inext
     iunfold nodeLockInv
     iexists r', tv', n'

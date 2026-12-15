@@ -57,14 +57,14 @@ theorem stream.cancel.wp_proof
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩
   wp_apply (wp_stream_pick T rs0 W Hl P) $$ [HB] as %id %ok ⟨HB, %Hok⟩
   · iframe HB; iexact Hctx0
   cases ok
   · (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
+    wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
     · iunfold smuInv; iexists rs0, W, Hl, P; iexact HB
     (try wp_auto)
     iapply HΦ
@@ -86,7 +86,7 @@ theorem stream.cancel.wp_proof
   icases Hw with ⟨%wv, Hp, #Hk, #He, Hlbk, %Hwok⟩
   (try wp_auto)
   imod mark_upd hpers T.σs W C id x hx hcm $$ [$Hinv $Hrl $Hcl $Hcn] with ⟨Hrl, Hcl, Hcn, #Hf, %HnC⟩
-  wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T)
+  wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T)
     $$ [$Hmu $Hlocked Hwm Hord Hids Hcap Hevl Hrl Hrcv0 Hwats Hp Hlbk]
   · iunfold smuInv
     iexists rs0, <[id := { x with cm := true }]> W, Hl, P

@@ -35,7 +35,7 @@ theorem Typed.ShutDownWithDrain.wp_proof
   · iPkgInit
   iNamed Hq
   ihave #HL := isCond_L _ _ $$ Hcv
-  ihave #Hlocker := sync.Mutex_is_Locker L.mu (qLockInv (K := K) q L γ) $$ Hsync Hmu
+  ihave #Hlocker := sync.Mutex_is_Locker _ L.mu (qLockInv (K := K) q L γ) $$ Hsync Hmu
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   ipersist q

@@ -455,7 +455,7 @@ def decisionInv (Γ : Names) (dp : Loc) : IProp GF :=
 
 /-- A learner's decision (persistent). -/
 def is_decision (Γ : Names) (dp : Loc) : IProp GF :=
-  iprop(∃ mu : Loc, dp.[decision, go!"mu"] ↦□ mu ∗ sync.isMutex mu (decisionInv Γ dp))
+  iprop(∃ mu : Loc, dp.[decision, go!"mu"] ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (decisionInv Γ dp)))
 
 instance is_decision_persistent (Γ : Names) (dp : Loc) :
     Persistent (is_decision (GF := GF) Γ dp) := by

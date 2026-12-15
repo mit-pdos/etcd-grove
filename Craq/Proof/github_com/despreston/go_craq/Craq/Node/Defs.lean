@@ -120,7 +120,7 @@ def nodeFields (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs :
     structFieldRef node.Node go!"committed" n ↦□ ch ∗ ⌜ch = chan.nil ∧ StdLogger lg⌝ ∗
     structFieldRef node.Node go!"neighbors" n ↦□ nbM ∗
     structFieldRef node.Node go!"latest" n ↦□ latM ∗
-    sync.isMutex (structFieldRef node.Node go!"mu" n) (lockInv cfg a γs n nbM latM) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef node.Node go!"mu" n) (lockInv cfg a γs n nbM latM)) ∗
     inv nodeN (nodeInv cfg a γs))
 
 instance nodeFields_persistent (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface)

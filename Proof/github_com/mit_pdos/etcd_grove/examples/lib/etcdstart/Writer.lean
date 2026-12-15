@@ -107,7 +107,7 @@ theorem Writer.wp_proof
       (try wp_auto)
       wp_apply wp_slice_append $$ [$Hos $Hocap $Hl1] as %osl' ⟨Hos, Hocap, -⟩
       (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w) (wsInvF w OkF)) $$ [Hown Hof Hos Hocap]
+      wp_apply (sync.Mutex.wp_Unlock _ (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w) (wsInvF w OkF)) $$ [Hown Hof Hos Hocap]
       · iframe #
         iframe Hown
         iunfold wsInvF

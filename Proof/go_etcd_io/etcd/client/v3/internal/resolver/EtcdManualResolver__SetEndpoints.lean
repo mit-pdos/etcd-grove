@@ -35,8 +35,8 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   wp_start as ⟨Hown, #Hsl⟩
   iunfold etcdResolverOwn at Hown
   icases Hown with ⟨%mr, %sl0, %sc, %ls, %Hrnn, HR, Hend, -, Hsc, #Hsco, #Hfix, Hcc, Hls⟩
-  ihave #Hmu : sync.isMutex mr.[google_golang_org.grpc.resolver.manual.Resolver, go!"mu"]
-      (manualResolverLockInv mr) $$ [Hfix]
+  ihave #Hmu : (∃ γm, sync.isMutex γm mr.[google_golang_org.grpc.resolver.manual.Resolver, go!"mu"]
+      (manualResolverLockInv mr)) $$ [Hfix]
   · iunfold manualResolverFix at Hfix
     icases Hfix with ⟨#Hmu, -⟩
     iexact Hmu
@@ -67,13 +67,13 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   wp_method_call
   wp_auto
   wp_apply wp_with_defer as %defer2 defer2
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold manualResolverLockInv at HR
   icases HR with ⟨%cc0, Hcc'⟩
   icombine Hcc Hcc' gives %Hcceq
   subst Hcceq
   wp_apply wp_panic
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [Hlocked Hcc']
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [Hlocked Hcc']
   · iframe Hmu Hlocked
     iunfold manualResolverLockInv
     iexists _

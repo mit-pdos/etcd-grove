@@ -50,7 +50,7 @@ local notation "kpkg" => pkg_id.github_com.imdea_software.swiftpaxos_epaxos.exam
 /-- net/rpc's codec state as its initialization leaves it, before the program's `Register()`
 (exclusive: a boot resource of the machine, never `|==>`-made). -/
 def codecFresh : IProp GF :=
-  iprop(sync.isMutex (globalAddr net.rpc.codecMu) net.rpc.codecInv ∗ net.rpc.codecUnset)
+  iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) net.rpc.codecInv) ∗ net.rpc.codecUnset)
 
 /-- `Register()`: the kit's codec registered. -/
 theorem wp_Register (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG)) :

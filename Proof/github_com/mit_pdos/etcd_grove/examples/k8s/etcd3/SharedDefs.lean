@@ -237,7 +237,7 @@ def hhInv (hh : Loc) : IProp GF := iprop(hhCanon hh ∗ hhGaps hh)
 
 /-- **`hh`'s mutex**, protecting `hhInv hh` (persistent). -/
 def hhOwn (hh : Loc) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ sync.isMutex (structFieldRef histHashes go!"mu" hh) (hhInv hh))
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ (∃ γm, sync.isMutex γm (structFieldRef histHashes go!"mu" hh) (hhInv hh)))
 
 instance hhOwn_persistent (hh : Loc) : Persistent (hhOwn (GF := GF) hh) := by
   unfold hhOwn; infer_instance

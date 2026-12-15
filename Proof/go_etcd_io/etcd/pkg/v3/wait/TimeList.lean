@@ -114,7 +114,7 @@ def timeListR (tl mref : Loc) (P : w64 → IProp GF) : IProp GF :=
 /-- **The `*timeList` `tl`** (persistent; `NewTimeList`'s result): its map field (read-only), its
 mutex with the lock invariant, `P` monotone downward, `closec` closed. -/
 def isTimeList (tl : Loc) (P : w64 → IProp GF) : IProp GF :=
-  iprop(∃ mref : Loc, tlMapAddr tl ↦□ mref ∗ sync.isMutex (tlLockAddr tl) (timeListR tl mref P) ∗
+  iprop(∃ mref : Loc, tlMapAddr tl ↦□ mref ∗ (∃ γm, sync.isMutex γm (tlLockAddr tl) (timeListR tl mref P)) ∗
     waitMono P ∗ waitClosecInit)
 
 instance isTimeList_persistent (tl : Loc) (P : w64 → IProp GF) :

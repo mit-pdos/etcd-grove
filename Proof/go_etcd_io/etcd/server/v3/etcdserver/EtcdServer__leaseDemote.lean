@@ -52,7 +52,7 @@ theorem EtcdServer.leaseDemote.wp_proof :
   ihave #HD := HDemote $$ %oγ
   wp_apply HD $$ [$Hep] as ⟨Hep, Hend⟩
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hmu $Hlk]
+  wp_apply sync.Mutex.wp_Unlock _ _ iprop(True) $$ [$Hsync $Hmu $Hlk]
   (try wp_auto)
   iapply HΦ
   iframe Hep Hend

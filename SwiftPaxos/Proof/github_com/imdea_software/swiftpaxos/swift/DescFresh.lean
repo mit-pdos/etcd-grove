@@ -169,7 +169,7 @@ loop has them (`runInv`'s `descCtxE`, `runLoopCtx_ownB`). -/
 def swift.descPC (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc) : IProp netDistGF :=
   iprop((x.dc γ γc γm rp).ctx ∗ swift.proposeCtxB (x.dc γ γc γm rp) ∗
     (∃ hsl : GoSlice, swift.fld rp go!"history" ↦□ hsl ∗
-      sync.isMutex (swift.fld rp go!"historyL") (swift.historyLInv hsl)) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"historyL") (swift.historyLInv hsl))) ∗
     ⌜x.str = swift.cmdStr⌝)
 
 instance swift.descPC_persistent (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc) :

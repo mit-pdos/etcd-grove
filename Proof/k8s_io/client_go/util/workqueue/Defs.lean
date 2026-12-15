@@ -251,7 +251,7 @@ def isTyped (q : Loc) (γ : QNames) : IProp GF :=
     "#Hproc" ∷ structFieldRef (Typed K) go!"processing" q ↦□ L.processing ∗
     "#Hcond" ∷ structFieldRef (Typed K) go!"cond" q ↦□ L.cond ∗
     "#Hcv" ∷ sync.isCond L.cond (interface.mk (go.GoType.PointerType sync.Mutex.ty) #L.mu) ∗
-    "#Hmu" ∷ sync.isMutex L.mu (qLockInv (K := K) q L γ) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu L.mu (qLockInv (K := K) q L γ)) ∗
     "#Hmetrics" ∷ structFieldRef (Typed K) go!"metrics" q ↦□
       (interface.mkOk (noMetrics.ty T) #(noMetrics.mk : noMetrics K) : queueMetrics K) ∗
     "#Hwg" ∷ sync.isWaitGroup (structFieldRef (Typed K) go!"wg" q) γ.wg (wqN.@"wg") ∗

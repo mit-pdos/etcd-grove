@@ -60,8 +60,8 @@ def isChecker (c : Loc) (γ : CheckerCnt GF) (ls : List GoString) : IProp GF :=
   iprop(∃ (sl : GoSlice),
     c.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.checker, go!"addrs"] ↦□ sl ∗
     sl ↦*□ ls ∗
-    sync.isMutex (c.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.checker, go!"mu"])
-      (checkerInv c γ))
+    (∃ γm, sync.isMutex γm (c.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.checker, go!"mu"])
+      (checkerInv c γ)))
 
 instance isChecker_persistent (c : Loc) (γ : CheckerCnt GF) (ls : List GoString) :
     Persistent (isChecker (GF := GF) c γ ls) := by

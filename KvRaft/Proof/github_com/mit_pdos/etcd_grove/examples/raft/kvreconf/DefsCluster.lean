@@ -309,7 +309,7 @@ def isClusterC (γr : RNames) (vs : List w64) (c : Loc) : IProp GF :=
     "#Hboot" ∷ c.[RCluster, go!"boot"] ↦□ bp ∗
     "#HbootCS" ∷ ownCSM bp DFrac.discard (bootCS vs) ∗
     "#Hstats" ∷ isStats (c.[RCluster, go!"Stats"]) ∗
-    "#Hmu" ∷ sync.isMutex (c.[RCluster, go!"mu"]) (clusterLockInv γr vs (uint.nat o.MaxReplicas') c))
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (c.[RCluster, go!"mu"]) (clusterLockInv γr vs (uint.nat o.MaxReplicas') c)))
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 4096 in

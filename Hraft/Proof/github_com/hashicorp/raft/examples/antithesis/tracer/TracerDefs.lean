@@ -219,9 +219,9 @@ def isTracer (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"attached"] ↦□ ch ∗
     ownBroadcastChan ch γa (attP t tc) .Unknown ∗
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"roleMu"] ↦□ rm ∗
-    sync.isMutex rm (roleInv t tc) ∗
+    (∃ γm, sync.isMutex γm rm (roleInv t tc)) ∗
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-    ∃ γd : GName, sync.isMutex fm (replyInv t tc γd))
+    ∃ γd : GName, (∃ γm, sync.isMutex γm fm (replyInv t tc γd)))
 
 instance isTracer_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
     Persistent (isTracer (GF := GF) t tc γa) := by
@@ -259,12 +259,12 @@ the flag's other half at `b`; at `b` (no request in flight, the idle cell taken)
 def dlTok (t : Loc) (tc : TracerCtx GF) (b : Bool) : IProp GF :=
   iprop(∃ (fm : Loc) (γd : GName),
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-    sync.isMutex fm (replyInv t tc γd) ∗ ghostVar γd (1 : Qp).half b ∗ (⌜b = false⌝ ∨ tc.flightR null))
+    (∃ γm, sync.isMutex γm fm (replyInv t tc γd)) ∗ ghostVar γd (1 : Qp).half b ∗ (⌜b = false⌝ ∨ tc.flightR null))
 
 theorem dlTok_true (t : Loc) (tc : TracerCtx GF) :
     dlTok t tc true ⊢ ∃ (fm : Loc) (γd : GName),
       t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-      sync.isMutex fm (replyInv t tc γd) ∗ ghostVar γd (1 : Qp).half true ∗ tc.flightR null := by
+      (∃ γm, sync.isMutex γm fm (replyInv t tc γd)) ∗ ghostVar γd (1 : Qp).half true ∗ tc.flightR null := by
   iintro Hd
   iunfold dlTok at Hd
   icases Hd with ⟨%fm, %γd, #H1, #H2, Hg, (%h | Hi)⟩
@@ -323,7 +323,7 @@ theorem nullCell_of (tc : TracerCtx GF) (γd : GName) :
 /-- (helper rxb) The deliverer's token from its pieces. -/
 theorem dlTok_close (t : Loc) (tc : TracerCtx GF) (fm : Loc) (γd : GName) (dl b : Bool) :
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-      sync.isMutex fm (replyInv t tc γd) ∗
+      (∃ γm, sync.isMutex γm fm (replyInv t tc γd)) ∗
       (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half b ∗ (⌜b = false⌝ ∨ tc.flightR null)) ⊢
       (⌜dl = false⌝ ∨ dlTok t tc b) := by
   iintro ⟨#H1, #H2, (%h | ⟨Hg, Hi⟩)⟩
@@ -337,7 +337,7 @@ theorem dlTok_close (t : Loc) (tc : TracerCtx GF) (fm : Loc) (γd : GName) (dl b
 theorem flush_open (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool) :
     isTracer t tc γa ∗ (⌜dl = false⌝ ∨ dlTok t tc false) ⊢ ∃ (fm : Loc) (γd : GName),
       t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-      sync.isMutex fm (replyInv t tc γd) ∗ (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half false) := by
+      (∃ γm, sync.isMutex γm fm (replyInv t tc γd)) ∗ (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half false) := by
   iintro ⟨#Ht, (%h | Hd)⟩
   · iunfold isTracer at Ht
     icases Ht with ⟨%s, %ch, %rm, %fm, -, -, -, -, -, -, #Hfm, %γd, #Hfl⟩

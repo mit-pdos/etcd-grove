@@ -102,7 +102,7 @@ def dbFixed (γ : GName) (N : Namespace) (db sp : Loc) : IProp GF :=
     (∃ x : GoFunc, db.[DB, go!"openFile"] ↦□ x) ∗
     (∃ f : GoFunc, (∀ P : IProp GF, sync.isPool db.[DB, go!"pagePool"] f (poolR γ N P) pageBuf) ∗
       ⌜f ≠ func.nil⌝) ∗
-    sync.isMutex db.[DB, go!"batchMu"] iprop(True) ∗ db.[DB, go!"batch"] ↦□ null ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"batchMu"] iprop(True)) ∗ db.[DB, go!"batch"] ↦□ null ∗
     (∃ lg, db.[DB, go!"logger"] ↦□ lg ∗ ⌜logPtrTyped lg⌝))
 
 /-- **The file's mode** (W1 of `plans/bbolt-crash-plan.md` §7; persistent): outside a crash
@@ -204,7 +204,7 @@ def isBoltCoreP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 
   iprop(dblAt B db ∗ t0At B t0 p.ino ∗
     ⌜(t0 < 2 ^ 63 ∧ receiptBound GF ≤ 2 ^ 63) ∧ db ≠ null ∧ (↑N : CoPset) ## ↑osN⌝ ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ dbFixed B.bq N db sp ∗
-    sync.isMutex db.[DB, go!"metalock"] (metaR B db p) ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"metalock"] (metaR B db p)) ∗
     sync.isRWMutexGuard db.[DB, go!"mmaplock"] (Pm B db) ∗
     sync.isRWMutexGuard db.[DB, go!"statlock"] (Ps sp) ∗
     inv (pagesN N) (pagesInv B p) ∗ inv (txsN N) (txsInv B p sp t0) ∗ bMode B.bq B.cn N db p)
@@ -217,7 +217,7 @@ def isBoltCore (B : BNs) (N : Namespace) (db : Loc) : IProp GF :=
 /-- The full database at `db`, with its parameters. -/
 def isBoltP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
     IProp GF :=
-  iprop(isBoltCoreP B N db p sp t0 ∗ sync.isMutex db.[DB, go!"rwlock"] (rwR B db p sp t0) ∗
+  iprop(isBoltCoreP B N db p sp t0 ∗ (∃ γm, sync.isMutex γm db.[DB, go!"rwlock"] (rwR B db p sp t0)) ∗
     threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗ opnShot B ∗
     inv (wrN N) (wrSlot B db p sp t0))
 

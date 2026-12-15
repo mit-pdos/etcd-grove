@@ -458,7 +458,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
 /-- The `*gens` `g`'s lock and counters (persistent). -/
 def gensOk (g : Loc) : IProp GF :=
   iprop(∃ (mu : Loc) (nsl : GoSlice), g.[gens, go!"mu"] ↦□ mu ∗ g.[gens, go!"n"] ↦□ nsl ∗
-    sync.isMutex mu (∃ ns : List w64, nsl ↦* ns))
+    (∃ γm, sync.isMutex γm mu (∃ ns : List w64, nsl ↦* ns)))
 
 instance gensOk_persistent (g : Loc) : Persistent (gensOk (GF := GF) g) := by
   unfold gensOk; infer_instance
@@ -639,7 +639,7 @@ theorem wp_newSys (rs : GoSlice) (nc c : w64) :
 theorem sys_init [Perennial.gryff.model.GrN] [GryffCfg] (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (rs : GoSlice) :
     sp ↦ Sys.mk mu (W64 c) rs (W64 nClients) cl false (W64 0) ∗ mu ↦ zero_val sync.Mutex ∗
         cl ↦ zero_val client ∗ rs ↦*□ GryffCfg.cfgD.replicas ∗ clientStartRes γ c ⊢
-      |={⊤}=> sysFixed c sp mu cl ∗ sync.isMutex mu (sysSt γ c sp cl) := by
+      |={⊤}=> sysFixed c sp mu cl ∗ (∃ γm, sync.isMutex γm mu (sysSt γ c sp cl)) := by
   iintro ⟨Hsp, Hmu, Hcl, #Hrs, Hres⟩
   iStructNamed Hsp
   ipersist mu

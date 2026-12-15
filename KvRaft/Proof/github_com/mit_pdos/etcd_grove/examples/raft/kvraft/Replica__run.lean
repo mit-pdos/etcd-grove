@@ -848,7 +848,7 @@ theorem Replica.run.wp_proof
       · rw [HAsnap]; iexact Hcert
       ihave Hwr : kdWriter ρ.ph.fl st0'.durable o' $$ [Hwr]
       · simp only [KdWst.S]; iexact Hwr
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
       · inext
         iunfold kdDmuInv
         iexists ip, AI, max (max fz (uint.nat M.prev)) (D ++ ce).length
@@ -1641,7 +1641,7 @@ theorem Replica.run.wp_proof
       · rw [HAsnap]; iexact HcertA
       ihave Hwr : kdWriter ρ.ph.fl st0'.durable o' $$ [Hwr]
       · simp only [KdWst.S]; iexact Hwr
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
       · inext
         iunfold kdDmuInv
         iexists ip, AI, uint.nat lo.snap.Metadata'.Index'

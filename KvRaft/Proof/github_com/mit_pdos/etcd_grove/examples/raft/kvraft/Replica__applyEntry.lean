@@ -70,7 +70,7 @@ local macro "applyentry_tail" : tactic => `(tactic| (
     iunfold repOwn at Hown
     iNamed Hown
     try wp_auto
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
     try wp_auto
     wp_apply wp_GetIndex.1 ep DFrac.discard _ $$ [$(frameH `Hpb) $(frameH `Hent)] as -
     iNamed HR
@@ -82,7 +82,7 @@ local macro "applyentry_tail" : tactic => `(tactic| (
     ihave Hif := (typedPointsto_half_split _ (W64 ap.length) (1 : Qp)).2 $$ [$(frameH `Hidx) $(frameH `Hidx')]
     try wp_auto
     icases (typedPointsto_half_split _ (W64 (ap.length + 1)) (1 : Qp)).1 $$ Hif with ⟨Hidx, Hidx'⟩
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA' Hcs' Hidx'
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA' Hcs' Hidx'
         HmK0 HK0 HmW HW Hwaiters HmR HRd Hreads]
     · inext
       unfold lockInv repShared
@@ -131,12 +131,12 @@ theorem Replica.applyEntry.wp_proof
   iunfold repOwn at Hown
   iNamed Hown
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   try wp_auto
   wp_apply wp_GetIndex.1 ep DFrac.discard _ $$ [$Hpb $Hent] as -
   try simp only [LogEntry.toEntryM]
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked $HR]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked $HR]
   ihave Hown : repOwn γ r ap (W64 ap.length) csp m mA A $$ [HmK HK HmA HA Hcs Hidx]
   · unfold repOwn
     iexists mK, K, c

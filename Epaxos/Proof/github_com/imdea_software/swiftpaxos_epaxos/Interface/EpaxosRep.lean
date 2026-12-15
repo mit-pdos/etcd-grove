@@ -263,7 +263,7 @@ protocol invariant, the package's initialization fact (the rpc methods' specs ne
 def isReplicaDef (γ : EpNames) (i : Nat) (r : Loc) : IProp GF :=
   iprop(∃ (rr : Loc) (L : List GoString) (p : FwPtrs),
     efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p ∗ ⌜L.length = nR⌝ ∗ epROFields r ∗
-    (∃ lp : Loc, efld r go!"lock" ↦□ lp ∗ sync.isMutex lp (instLockInv γ i r)) ∗
+    (∃ lp : Loc, efld r go!"lock" ↦□ lp ∗ (∃ γm, sync.isMutex γm lp (instLockInv γ i r))) ∗
     inv protoN (epInv γ) ∗ pkgInit_epaxos)
 
 @[irreducible] def isReplica (γ : EpNames) (i : Nat) (r : Loc) : IProp GF :=
@@ -272,7 +272,7 @@ def isReplicaDef (γ : EpNames) (i : Nat) (r : Loc) : IProp GF :=
 theorem isReplica_unseal : isReplica (GF := GF) = isReplicaDef := by funext; with_unfolding_all rfl
 
 instance lockOwn_persistent (r : Loc) (R : IProp GF) :
-    Persistent (iprop(∃ lp : Loc, efld r go!"lock" ↦□ lp ∗ sync.isMutex lp R)) := by
+    Persistent (iprop(∃ lp : Loc, efld r go!"lock" ↦□ lp ∗ (∃ γm, sync.isMutex γm lp R))) := by
   infer_instance
 
 instance isReplicaDef_persistent (γ : EpNames) (i : Nat) (r : Loc) :

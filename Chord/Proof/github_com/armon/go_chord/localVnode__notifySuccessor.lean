@@ -59,7 +59,7 @@ theorem localVnode.notifySuccessor.wp_proof
   · unfold isVnodeCore vnLocal isRingShared; iexact Hcore
   icases Hc2 with ⟨%r, ⟨%γ, #Hloc⟩, %lt, %t, #Hsh⟩
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
-      sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
+      (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
   icases Hloc' with ⟨#Hvp, #Hring, #Hmu⟩
   ihave #Hsh' := Hsh
@@ -146,7 +146,7 @@ theorem localVnode.notifySuccessor.wp_proof
   iintro %v ⟨%hv, %sl', %cs, succ_list, Hcs, %Hcsl, #Hcsp⟩
   subst hv
   (try wp_auto)
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
@@ -189,7 +189,7 @@ theorem localVnode.notifySuccessor.wp_proof
       (try wp_auto)
       wp_for_post
       (try wp_auto)
-      wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+      wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
       · iframe Hmu Hlk
         inext
         iunfold vnLockInv
@@ -230,7 +230,7 @@ theorem localVnode.notifySuccessor.wp_proof
     · (try wp_auto)
       wp_for_post
       (try wp_auto)
-      wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+      wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
       · iframe Hmu Hlk
         inext
         iunfold vnLockInv
@@ -274,7 +274,7 @@ theorem localVnode.notifySuccessor.wp_proof
       have := Hcsl.1; have := Hcsl.2; word
     simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
     (try wp_auto)
-    wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+    wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
     · iframe Hmu Hlk
       inext
       iunfold vnLockInv
