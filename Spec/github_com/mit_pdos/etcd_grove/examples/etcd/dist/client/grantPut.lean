@@ -1,5 +1,5 @@
 /-
-`grantPut(cli, k)` (`examples/etcd/dist/client/authlease.go`; authlease's, copied): a lease of TTL `maxLeaseTTL`
+`grantPut(cli, k)` (`examples/etcd/dist/client/authlease.go`; authlease's, copied): a lease of TTL 60 seconds
 granted through `cli`, then `k` put with it, each in a context with the request timeout. Auth on, revocable mode,
 at the cluster view: the grant over `etcd_dist.authd.Lease_GrantOn_dist` at the member `mid` the client's one
 endpoint serves, the put over `KV_PutOn_dist`. As the single-process `etcd_authlease.grantPut.spec`, the caller's
@@ -53,7 +53,7 @@ abbrev grantPut.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 946080000)) L₀ (Qg id)) ∗ R ∗
+      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 60)) L₀ (Qg id)) ∗ R ∗
       (∀ id : w64, ⌜id ≠ W64 0⌝ -∗ (∃ σ, Qg id σ) -∗ R ={⊤}=∗ R' id ∗
         writeAuD Γ.kv (principalOf cfg) (.put (grantPutOp k id)) L₀ (Qp id)) }}
     (App (App (Val (@! client.grantPut)) (Val #cl)) (Val #k))

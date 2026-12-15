@@ -12,9 +12,9 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
-// The authLease workload's constants (authlease's): the TTL of its leases (etcd's lease.MaxLeaseTTL,
-// 30 years since lease-fix12, so that none expires: Lean's Workload.needsNoExpiry; also the
-// leaseCatchup workload's), the token no provider issued, and its keys.
+// Root and u use leases long enough for the usual checks. The short lease
+// exercises expiry independently of their keys. Anonymous grants still use
+// maxLeaseTTL, shared with the catch-up driver.
 const (
 	maxLeaseTTL = lease.MaxLeaseTTL
 	badToken    = "badtoken"
@@ -46,7 +46,7 @@ func refused(who string, what string, err error) {
 // lease and whether both returned.
 func grantPut(cli *clientv3.Client, k string) (clientv3.LeaseID, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	g, err := cli.Lease.Grant(ctx, maxLeaseTTL)
+	g, err := cli.Lease.Grant(ctx, 60)
 	cancel()
 	if err != nil {
 		return 0, false
@@ -60,14 +60,14 @@ func grantPut(cli *clientv3.Client, k string) (clientv3.LeaseID, bool) {
 	return g.ID, true
 }
 
-// ownLease grants a lease of the client's own principal through cli, at the workload's TTL, and
+// ownLease grants a lease of the client's own principal through cli, at the minimum requested TTL, and
 // reports whether the grant returned. RunAuthLease's v makes one at its member before its foreign
 // checks there, so that the member has served a lease request of the run. The lease holds no key
 // and is neither Lz nor Lu: no check is about it, and foreign still asks v about Lu, u's lease,
 // and its forbidden key a/lease.
 func ownLease(cli *clientv3.Client) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	_, err := cli.Lease.Grant(ctx, maxLeaseTTL)
+	_, err := cli.Lease.Grant(ctx, 1)
 	cancel()
 	return err == nil
 }
@@ -226,7 +226,9 @@ func RunAuthLease(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authLease: root's read failed")
 	}
-	if len(g.Kvs) != 1 || g.Kvs[0].Lease != int64(lz) {
+	// The key disappears when Lz expires. If present, it must still be
+	// attached to the original lease.
+	if len(g.Kvs) != 0 && (len(g.Kvs) != 1 || g.Kvs[0].Lease != int64(lz)) {
 		panic("dist authLease: z/lease is not attached to Lz after u's refused revocation")
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)

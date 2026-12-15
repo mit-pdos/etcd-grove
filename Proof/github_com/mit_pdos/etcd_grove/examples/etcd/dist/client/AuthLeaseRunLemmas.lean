@@ -7,6 +7,7 @@ premise at the view's grant `opGrantD`), and the leased transaction's model fact
 model half (`Proof/.../examples/etcd/authlease/run.lean`). Lean-first (no Rocq counterpart).
 -/
 module
+public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthFrozenFloor
@@ -26,6 +27,18 @@ open etcd_dist etcd_dist.authd etcd_authlease
 
 section pure
 variable [GooseExts]
+
+/-- The exact result of a linearizable single-key Get after attachment.
+A missing key proves that the lease was gone at that same read. -/
+theorem attached_get (k : GoString) (id : w64) (σ : KVState) (kvs : List EtcdKv)
+    (h : Attached σ k id)
+    (hs : kvs = σ.kvs.filter (fun v => decide (v.key = k))) :
+    (id ∉ σ.leases.ids ∧ kvs = []) ∨
+      (id ∈ σ.leases.ids ∧ ∃ kv, kvs = [kv] ∧ kv.lease = id) := by
+  by_cases hl : id ∈ σ.leases.ids
+  · obtain ⟨kv, hf, hlease⟩ := leaseOf_some_findKey (h.1 hl)
+    exact .inr ⟨hl, kv, hs.trans (client.filter_key_of_findKey k _ σ.kvs_sorted kv hf), hlease⟩
+  exact .inl ⟨hl, hs.trans (client.filter_key_of_findKey_none k _ (h.2 hl))⟩
 
 /-- `Txn().Then(OpPut(k, "v", WithLease(L)))`'s model is plain (no nested transaction) and has no read. -/
 theorem leaseTxnD_model (k : GoString) (L : w64) :
