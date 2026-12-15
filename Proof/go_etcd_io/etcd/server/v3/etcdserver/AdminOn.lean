@@ -138,7 +138,7 @@ token `tok`** (persistent; 5b): `histAu` with `Gb` the bound the server stamps a
 (`hdrBoundM true`). -/
 def adminHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  histAu ρ.raft ρ.kv (hdrBoundM true s E tok) rq Q
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundM true s E tok) G ∗ histAu ρ.raft ρ.kv G rq Q)
 
 instance adminHistAu_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -223,6 +223,9 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   isplitl
   rotate_left
   · ipureintro; exact hat
+  iexists Gb
+  isplitr
+  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright
@@ -233,6 +236,19 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   iframe Hha
   ipureintro
   exact ⟨ha, hna, rfl⟩
+
+/-- `reqPropOkM_true_admin` under the permit's conversion (#92 7730059901). -/
+theorem reqPropOkM_adminC (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
+    (ha : adminPropOk rq)
+    (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
+    (∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ histAu (GF := GF) γ γk G rq Q) ⊢
+      reqPropOkM on γ γk Gb rq (adminQh γk rq Q) := by
+  subst hon
+  iintro ⟨%G, #Hc, #Hha⟩
+  iapply reqPropOkM_conv _ γ γk Gb G
+  iframe Hc
+  iapply reqPropOkM_true_admin γ γk G rq Q ha hna hat $$ Hha
 
 /-- **`dispatch`'s answer to an admitted admin request is a response of its type.** -/
 theorem dispatchAnswer_admin (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
@@ -288,7 +304,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   rw [hau] at hRR
   ihave Hperm : reqPropOkM true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
       (adminQh ρ.kv rq Qa) $$ []
-  · iapply reqPropOkM_true_admin (GF := GF) ρ.raft ρ.kv _ rq Qa ha hna
+  · iapply reqPropOkM_adminC (GF := GF) _ rfl ρ.raft ρ.kv _ rq Qa ha hna
       (attrIdOk_of_kind _ _ (fun h => by rw [h] at hT; simp [adminRespTy] at hT))
     ihave Hau := hh $$ Hhh
     iunfold adminHistAu at Hau

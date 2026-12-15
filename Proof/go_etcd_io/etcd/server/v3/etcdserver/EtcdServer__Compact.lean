@@ -454,7 +454,10 @@ theorem EtcdServer.Compact.wp_proof
       isplitr
       · iapply primaryStamp_other _ _ (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty])
       isplitl
-      · iintro %hm
+      · iexists _
+        isplitr
+        · iapply grantConv_refl
+        iintro %hm
         iunfold reqPropOkOn
         iright; iright; iright; iright
         isplitr

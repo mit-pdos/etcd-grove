@@ -464,6 +464,19 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **A grant's conversion** (persistent; #92 7729915068/7730059901, ledger 2026-12-15 `grantConv`): every
+header bound as `Gb` says is, after an update at `⊤`, bound as `G` says. A write permit at the caller's binding
+`Gb` carries some `G` with it, the binding its client's update is told: the proposal (`kv_prop_au_M`, at `⊤`)
+converts the stamped header's `Gb hm` to `G hm` before the update's commit, which runs at `∅` and can open no
+invariant. `G := Gb` is the identity (`grantConv_refl`); an auth-on bridge takes the view's binding, converted
+from the member's token binding by the token registry's update (`R1Upd`). -/
+def grantConv (Gb G : apply.HeaderModel → IProp GF) : IProp GF :=
+  iprop(□ ∀ hm : apply.HeaderModel, □ Gb hm ={⊤}=∗ □ G hm)
+
+instance grantConv_persistent (Gb G : apply.HeaderModel → IProp GF) :
+    Persistent (grantConv (GF := GF) Gb G) := by
+  unfold grantConv; infer_instance
+
 /-- **A client's update of the auth history by the admin request `rq₀`** (persistent; the
 auth-mode merge's 5b): fired at the commit of each entry of `rq₀` the model records in the history
 (`admEntry`), from the view `hs` (`authHistView`) to the view after the entry. It is told the
@@ -499,6 +512,64 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+
+/-- The identity conversion. -/
+theorem grantConv_refl (Gb : apply.HeaderModel → IProp GF) : ⊢ grantConv (GF := GF) Gb Gb := by
+  unfold grantConv
+  iintro !> %hm #H
+  imodintro; iexact H
+
+/-- Conversions compose. -/
+theorem grantConv_trans (G1 G2 G3 : apply.HeaderModel → IProp GF) :
+    grantConv (GF := GF) G1 G2 ∗ grantConv G2 G3 ⊢ grantConv G1 G3 := by
+  unfold grantConv
+  iintro ⟨#H12, #H23⟩ !> %hm #H
+  imod H12 $$ %hm H with #H2
+  iapply H23 $$ %hm H2
+
+/-- An entailment is a conversion. -/
+theorem grantConv_of_mono (Gb G : apply.HeaderModel → IProp GF) (h : ∀ hm, Gb hm ⊢ G hm) :
+    ⊢ grantConv (GF := GF) Gb G := by
+  unfold grantConv
+  iintro !> %hm #H
+  imodintro
+  iintro !>
+  iapply h $$ H
+
+/-- An entailment under a persistent `P` is a conversion. -/
+theorem grantConv_of_mono_with (Gb G : apply.HeaderModel → IProp GF) (P : IProp GF) [Persistent P]
+    (h : ∀ hm, P ∗ Gb hm ⊢ G hm) :
+    P ⊢ grantConv (GF := GF) Gb G := by
+  unfold grantConv
+  iintro #HP !> %hm #H
+  imodintro
+  iintro !>
+  iapply h $$ [HP H]
+  iframe HP H
+
+/-- A conversion before an entailment. -/
+theorem grantConv_pre (G0 Gb G : apply.HeaderModel → IProp GF) (h : ∀ hm, G0 hm ⊢ Gb hm) :
+    grantConv (GF := GF) Gb G ⊢ grantConv G0 G := by
+  iintro #H
+  iapply grantConv_trans G0 Gb G
+  iframe H
+  iapply grantConv_of_mono G0 Gb h
+
+/-- A conversion before an entailment under a persistent `P`. -/
+theorem grantConv_pre_with (G0 Gb G : apply.HeaderModel → IProp GF) (P : IProp GF) [Persistent P]
+    (h : ∀ hm, P ∗ G0 hm ⊢ Gb hm) :
+    P ∗ grantConv (GF := GF) Gb G ⊢ grantConv G0 G := by
+  iintro ⟨#HP, #H⟩
+  iapply grantConv_trans G0 Gb G
+  iframe H
+  iapply grantConv_of_mono_with G0 Gb P h $$ HP
+
+/-- Apply a conversion. -/
+theorem grantConv_apply (Gb G : apply.HeaderModel → IProp GF) (hm : apply.HeaderModel) :
+    grantConv (GF := GF) Gb G ∗ □ Gb hm ⊢ |={⊤}=> □ G hm := by
+  unfold grantConv
+  iintro ⟨#H, #Hb⟩
+  iapply H $$ %hm Hb
 
 /-- An update told a weaker header bound (`Gb ⊢ Gb'`) is one told the stronger. -/
 theorem histAu_mono (γ : ServerRaftNames) (γk : KVNames)

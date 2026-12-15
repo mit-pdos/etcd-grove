@@ -164,9 +164,9 @@ theorem EtcdServer.DeleteRange.wp_proof
   -- (2026-10-20, linkv-txn stage A) the token of the delete's result
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
   -- the two modes differ from the proposal on (the permission, the result, the grant)
-  iunfold deletePermitM at Hnp
   cases hon : ρ.kv.au
   · -- auth off
+    iunfold deletePermitM at Hnp
     ihave #Htok1 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
     have hRR := hRR s E ρ
@@ -280,8 +280,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]
-      · iapply deletePermitOn_reqPropOk ρ.raft ρ.kv _ _ op Q γc
-          (fun _ => BIBase.Entails.rfl) $$ Hnp
+      · iapply deletePermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hnp
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
