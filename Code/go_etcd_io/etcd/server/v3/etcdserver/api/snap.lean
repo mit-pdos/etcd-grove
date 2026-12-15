@@ -7,6 +7,7 @@ public import Code.go_uber_org.zap
 public import Code.go_etcd_io.raft.v3.raftpb
 public import Code.github_com.prometheus.client_golang.prometheus
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.snap
 
 @[expose] public section
 
@@ -383,6 +384,9 @@ class Snapshotter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_fsyncDir : ∀ (x : Snapshotter) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Snapshotter.underlying go!"fsyncDir") (PairV #x #y) (Val #(({ x with fsyncDir' := y } : Snapshotter)))
   method_set : go.MethodSetIs Snapshotter.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Snapshotter.ty) [(go!"DBFilePath", (some (go.signature.Signature [go.uint64] false [go.string, go.error]))), (go!"ReleaseSnapDBs", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)] false [go.error]))), (go!"SaveDBFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, go.uint64] false [go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.dbFilePath", (some (go.signature.Signature [go.uint64] false [go.string])))]
+  ptr_DBFilePath_unfold : MethodUnfold (go.GoType.PointerType Snapshotter.ty) go!"DBFilePath" Snapshotter.DBFilePath.impl
+  ptr_ReleaseSnapDBs_unfold : MethodUnfold (go.GoType.PointerType Snapshotter.ty) go!"ReleaseSnapDBs" Snapshotter.ReleaseSnapDBs.impl
+  ptr_SaveDBFrom_unfold : MethodUnfold (go.GoType.PointerType Snapshotter.ty) go!"SaveDBFrom" Snapshotter.SaveDBFrom.impl
 
 attribute [instance] Snapshotter.TypeAssumptions.type_repr
   Snapshotter.TypeAssumptions.underlying
@@ -394,10 +398,15 @@ attribute [instance] Snapshotter.TypeAssumptions.type_repr
   Snapshotter.TypeAssumptions.set_fsyncDir
   Snapshotter.TypeAssumptions.method_set
   Snapshotter.TypeAssumptions.ptr_method_set
+  Snapshotter.TypeAssumptions.ptr_DBFilePath_unfold
+  Snapshotter.TypeAssumptions.ptr_ReleaseSnapDBs_unfold
+  Snapshotter.TypeAssumptions.ptr_SaveDBFrom_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Message_instance : Message.TypeAssumptions
   Snapshotter_instance : Snapshotter.TypeAssumptions
+  fsyncSnapDir_unfold : FuncUnfold fsyncSnapDir [] fsyncSnapDir.impl
+  NewMessage_unfold : FuncUnfold NewMessage [] NewMessage.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   New_unfold : FuncUnfold New [] New.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
@@ -408,6 +417,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 
 attribute [instance] Assumptions.Message_instance
   Assumptions.Snapshotter_instance
+  Assumptions.fsyncSnapDir_unfold
+  Assumptions.NewMessage_unfold
   Assumptions.«init.0_unfold»
   Assumptions.New_unfold
   Assumptions.import_errors_Assumption
