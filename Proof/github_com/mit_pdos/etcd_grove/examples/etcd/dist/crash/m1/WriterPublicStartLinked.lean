@@ -1,6 +1,7 @@
 /- Public Start at the same families as the verified internal start. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 
 @[expose] public section
 
@@ -22,7 +23,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The public call carries the same constructor resources as its internal call. -/
+/-- The public call carries the same constructor resources as its internal call.
+With `ready` it also returns a receiver for the publication on this generation's store. -/
 abbrev EtcdServer.Start.specF (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
@@ -33,7 +35,7 @@ abbrev EtcdServer.Start.specF (lent : Option (SrvLent GF) := none)
     (TMt : Cluster → Option Nat → TMFam GF) (tag0 : Option Nat)
     (MSt : Cluster → ApplyNames → RNNames GF → IProp GF)
     (Chan : ApplyNames → GName → apply.KChan GF) (be : Loc → apply.AEnv GF → GName → IProp GF)
-    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF) : Prop :=
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF) (ready : Bool := false) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
@@ -53,7 +55,8 @@ abbrev EtcdServer.Start.specF (lent : Option (SrvLent GF) := none)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
-      isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
+      isServerReadM γr.kv.au s E γr ∗
+      (bif ready then iprop(srvAuthLb s E ∗ srvReadyRecvAt s (readyPublished E ρ)) else srvAuthLb s E) ∗
       srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s γr ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
@@ -131,7 +134,7 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hAdj : EtcdServer.adjustTicks.spec (GF := GF) (hG := hG))
-    (hPub : EtcdServer.publishV3.spec (GF := GF) (hG := hG))
+    (hPub : EtcdServer.publishV3.specAfter (GF := GF) (hG := hG))
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hPurge : EtcdServer.purgeFile.spec (GF := GF) (hG := hG))
     (hMFD : monitorFileDescriptor.spec (GF := GF) (hG := hG))
@@ -141,8 +144,8 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
-    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
-    EtcdServer.Start.specF (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht := by
+    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) (ready : Bool := false) :
+    EtcdServer.Start.specF (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht ready := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
@@ -206,9 +209,12 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   -- kept for its goroutine below
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hch, Hattr, Hlt, HRD, Hll⟩
-  ihave Hrc : srvPublishRes s E $$ [Hch Hattr Hlt HRD]
-  · iunfold srvPublishRes; iframe Hch Hattr Hlt HRD
-  wp_apply wp_GoAttach_tokT hGA s γg _ (srvPublishRes s E) $$ [Hgr Hrc] as Hgr
+  iapply fupd_wp
+  imod srvReadyCh_after s (readyPublished E ρ) $$ Hch with ⟨Hafter, #Hrecv⟩
+  imodintro
+  ihave Hrc : srvPublishResAfter s E ρ $$ [Hafter Hattr Hlt HRD]
+  · iunfold srvPublishResAfter; iframe Hafter Hattr Hlt HRD
+  wp_apply wp_GoAttach_tokT hGA s γg _ (srvPublishResAfter s E ρ) $$ [Hgr Hrc] as Hgr
   · iframe Hgr Hrc
     iintro !> %Φ' ⟨Hrc, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
@@ -217,7 +223,8 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · iframe #
     -- (prove-ps2-srvgoroutines, 2026-11-24) with the read view and the request names' credential
     wp_apply hPub γr.kv.au s _ E { wait := γw, rd := ρ.rd, lw := ρ.lw } γr $$ [Hrc G1] as G1
-    · iframe #; iframe Hrc G1
+    · rw [show srvPublishResAfter s E { ρ with wait := γw } = srvPublishResAfter s E ρ from rfl]
+      iframe #; iframe Hrc G1
       isplitr
       · ipureintro; exact hau
       iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
@@ -345,9 +352,12 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   iapply HΦ
   iexists γw
   iunfold srvStartReaders
-  iframe Hreq Hrd Hlb Hgr Hlg Hrds Hwgs Hlcs Hright
+  iframe Hreq Hrd Hgr Hlg Hrds Hwgs Hlcs Hright
+  cases ready
+  · simp only [Bool.cond_false]; iexact Hlb
+  · simp only [Bool.cond_true]; iframe Hlb Hrecv
 
-open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3
+open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org
 
 /-- The public wrapper linked to the monitor and startup implementations. -/
 theorem EtcdServer.wp_StartL_of_startF [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
@@ -363,15 +373,19 @@ theorem EtcdServer.wp_StartL_of_startF [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [Has
     {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)] [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (hStart : EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo
-      CIPc HkSp TMt tag0 MSt Chan be TMht) :
+      CIPc HkSp TMt tag0 MSt Chan be TMht) (ready : Bool := false) :
     EtcdServer.Start.specF (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo
-      CIPc HkSp TMt tag0 MSt Chan be TMht :=
+      CIPc HkSp TMt tag0 MSt Chan be TMht ready :=
   EtcdServer.Start.wp_proofLinkF (lent := some L) (IL := srvStopLeft) links prs qo
     hStart EtcdServer.wp_GoAttach EtcdServer.wp_Logger
-    EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
+    EtcdServer.wp_adjustTicks
+    (EtcdServer.publishV3.wp_after EtcdServer.wp_MemberID EtcdServer.wp_Logger EtcdServer.wp_raftRequest
+      types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.wp_Duration zap.wp_Error
+      zap.Logger.wp_Info zap.Logger.wp_Warn _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.strings.wp_Join)
+    config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
-    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
+    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop ready
 
 end proof
 end EtcdGrove
