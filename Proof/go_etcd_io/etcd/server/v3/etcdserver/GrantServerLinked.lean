@@ -337,7 +337,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨hi, hlt, hce, hld⟩ := Hv3
     have hi0 : m.index ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
     have hv : uint.Z γr.kv.c0 < uint.Z m.index := of_decide_eq_true HkA.2.symm
-    ihave HtokA := srvTokRights_next E _ m.index hce $$ Htok
+    ihave HtokA := srvTokRights_next γr.raft E _ m.index hce $$ Htok
     wp_auto
     wp_if_destruct
     · -- no data: processed with no writes

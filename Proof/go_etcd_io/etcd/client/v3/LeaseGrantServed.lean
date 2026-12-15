@@ -198,19 +198,22 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
     iintro %Hnil
     exact absurd Hnil Herr.2
 
-/-- **etcd's `LeaseGrant` handler meets etcd's `LeaseGrant` spec with auth on**
-(`grpcHandlerOwnOkMd`; auth-lease S3c, Draft §7.5; as `etcd_leaseGrantHandlerOkGR`, over the
-grant contract in the environment's auth mode at the live fact, `v3rpc.lessorGrantOkGM E.authOn …
-(v3rpc.grantLiveG E)`, for the requests with `ID = 0`; mode-generic, used with auth on): the caller's permit is passed to the handler at the run's token (the
-metadata's, `auth.ctxToken_of_ctxInMD`), and a reply carries the live fact and the caller's result. -/
-theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
+/-- The lessor contract determines which history records a successful grant.
+The handler does not inspect the history name. -/
+def grantLiveAt (γl : GName) : w64 × w64 → w64 → IProp GF :=
+  fun m id => iprop(∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i id l ∗ lease.leaseReqIs γl id m.1)
+
+instance grantLiveAt_persistent (γl : GName) (m : w64 × w64) (id : w64) :
+    Persistent (grantLiveAt (GF := GF) γl m id) := by unfold grantLiveAt; infer_instance
+
+theorem etcdLeaseGrantHandlerOkMdAt (γl : GName) (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (hNx : E.Nx = srvApi.kvNx ρ.rd) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.lessorGrantOkGM E.authOn s E ρ S (v3rpc.grantLiveG E) (fun m => m.2 = W64 0) ⊢
+        v3rpc.lessorGrantOkGM E.authOn s E ρ S (grantLiveAt γl) (fun m => m.2 = W64 0) ⊢
       grpcHandlerOwnOkMd (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseGrant") S
-        (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) := by
+        (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) := by
   iintro ⟨#Pv, #Hat, #HL⟩
   unfold grpcHandlerOwnOkMd grpcSpecAt etcdLeaseGrantSpecOn etcdLeaseGrantSpecOnW
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, %md, #Hmd, ⟨#HΨe, %Hm0, %n, #Hn, %Q, Hperm, Hk⟩⟩ HΨ
@@ -220,7 +223,7 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
   rw [show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
   iapply wp_fupd
-  iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid E.authOn E ρ S (v3rpc.grantLiveG E)
+  iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid E.authOn E ρ S (grantLiveAt γl)
       (fun m => m.2 = W64 0) ci (auth.mdTokenOf md) cd r m Q n) $$ [HS Hid Hperm]
   · iframe HS Hid; iframe #
     isplitr [Hperm]
@@ -259,7 +262,7 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
         · ipureintro; exact Hhn
         iframe Hcid Hmid Hrev Ht Hl Hhpb
         ipureintro; exact ufWire_nil _
-      · iunfold v3rpc.grantLiveG at Hgr
+      · iunfold grantLiveAt at Hgr
         ihave #Hre := v3rpc.etcdReached_of_srvRevLb E ρ.rd E.authOn rv hNx $$ Hreach
         iapply Hk $$ [] [] [Hgr] [Hres] []
         · ipureintro; exact Hid0
@@ -275,6 +278,21 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
     · iintro %Hnil
       exact absurd Hnil Herr.2
     · iapply (handlerErrOut_allSrv _ err) $$ HΨe HSe
+
+/-- **etcd's `LeaseGrant` handler meets etcd's `LeaseGrant` spec with auth on**
+(`grpcHandlerOwnOkMd`; auth-lease S3c, Draft §7.5; as `etcd_leaseGrantHandlerOkGR`, over the
+grant contract in the environment's auth mode at the live fact, `v3rpc.lessorGrantOkGM E.authOn …
+(v3rpc.grantLiveG E)`, for the requests with `ID = 0`; mode-generic, used with auth on): the caller's permit is passed to the handler at the run's token (the
+metadata's, `auth.ctxToken_of_ctxInMD`), and a reply carries the live fact and the caller's result. -/
+theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
+    (E : apply.AEnv GF) (ρ : ReqNames) (hNx : E.Nx = srvApi.kvNx ρ.rd) (S : IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗
+        v3rpc.lessorGrantOkGM E.authOn s E ρ S (v3rpc.grantLiveG E) (fun m => m.2 = W64 0) ⊢
+      grpcHandlerOwnOkMd (lp @!! go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseGrant") S
+        (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) :=
+  etcdLeaseGrantHandlerOkMdAt (mvcc.api.mvccLeases E.γ) lp s A cid mid E ρ hNx S
 
 /-- **etcd's `LeaseRevoke` handler meets etcd's `LeaseRevoke` spec with auth on**
 (`grpcHandlerOkMd`; auth-lease S3c, Draft §7.5; as `etcdLeaseGrantHandlerOkMd`, over the revocation

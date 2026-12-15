@@ -48,8 +48,8 @@ theorem applySnapTicket_lend (borrow : Bool) (lent : Option (SrvLent GF)) (hmono
     let tk := applySnapTicket borrow lent hmono T Th γn q
     let S := fun a => srvSnapOwnL lent s ci E γr γ a (T γr.raft.raft.cl) (Th γr.raft.raft.cl)
     let W := rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent)
-    S g ∗ srvTokRights E k ∗ srvWalAt lent γn s q γr ⊢ applyRights tk s γ E γr g k ∗
-      (∀ g' k', ⌜uint.Z g ≤ uint.Z g'⌝ -∗ applyRights tk s γ E γr g' k' -∗ S g' ∗ srvTokRights E k' ∗ W) := by
+    S g ∗ srvTokRights γr.raft E k ∗ srvWalAt lent γn s q γr ⊢ applyRights tk s γ E γr g k ∗
+      (∀ g' k', ⌜uint.Z g ≤ uint.Z g'⌝ -∗ applyRights tk s γ E γr g' k' -∗ S g' ∗ srvTokRights γr.raft E k' ∗ W) := by
   cases borrow
   · intro tk S W
     iintro ⟨Hs, Hr, Hw⟩

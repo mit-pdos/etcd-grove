@@ -1,6 +1,7 @@
 /- The guarded first-start constructor uses the installed fresh writer,
 the pinned WAL handover and the held batch family. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseWalFloorLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
 
@@ -204,13 +205,6 @@ private theorem post_frame {α β : Type} (R : IProp GF) (Q Ψ : α → β → I
   iapply HΦ
   iframe
 
-private theorem freshApplyBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
-    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (qo : Option Qp) :
-    etcd_dist.Skel.applyBuiltNAOnQ s γ ci b E γr ai₀ c₀ x₀ lw (qo.getD (1 : Qp).half) ⊢
-      etcd_dist.Skel.applyBuiltNAMOpt s γ ci b E γr ai₀ c₀ x₀ lw qo := by
-  cases qo with
-  | none => exact applyBuiltNAM_of_On s γ ci b E γr ai₀ c₀ x₀
-  | some _ => exact .rfl
 end proof
 section freshWriter
 open etcd_dist etcd_dist.Skel Iris.ProgramLogic Robustness Net etcdstart
@@ -527,6 +521,7 @@ theorem NewServer.wp_proofFreshGuarded
             srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
             srvServeSlots γn τ ∗
             lease.srvInv srv E m ∗
+          □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
             □ srvAuthStoreOn srv E.authMode E.RD ∗
             srvStop.keepL srv cfg E γrn γk (KPin γA p).RD) }} := by
@@ -2401,6 +2396,12 @@ theorem NewServer.wp_proofFreshGuarded
   · rw [← Hmteq]
     first | iexact Hlmt0 | (iExactEq Hlmt0 <;> rfl)
   ihave %hprLive := srvPrI_ne_trivial (GF := etcdDistGF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls d
+  have hrowMode : row ≠ none ↔ m = .revocable := by
+    simp [row, lease.bootCfg_lm Hlbc]
+  imod srvTag_boot Eguard ρ.rd [] m γl [] (srvApi.itemsOfLog ([[], []] : mvcc.Log)) wb
+    Hγl (by rw [HρRaft]) hrowMode hprLive (fun _ _ => Iff.rfl)
+    $$ [$Hlown $Hlrvk $Hlrdinv $Hrlb] with
+      ⟨Hlown, Hlhandles, HdomGate, Htag, #HmemberTag⟩
   ihave #Hapl := snap_isApplyLessorLegacy Eguard (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (PkMV) hook Hhknn HlP (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
@@ -2647,9 +2648,9 @@ theorem NewServer.wp_proofFreshGuarded
     -- (I-A, I-L; codex-1 #92 7688566399) the real backend, for the steps' `GetUser` (`authWAtHook`'s second clause)
     iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
-  ihave HTR : srvTokRights (Eguard : apply.AEnv etcdDistGF)
+  ihave HTR : srvTokRights ρ.rd.raft (Eguard : apply.AEnv etcdDistGF)
       (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
-  · iapply srvTokRights_init
+  · iapply (srvTokRights_init ρ.rd.raft)
     iexact HFI
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
@@ -2948,7 +2949,7 @@ theorem NewServer.wp_proofFreshGuarded
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe HLsrv HBF ClientCertAuthEnabledS HStopK
+  iframe HLsrv HmemberTag HBF ClientCertAuthEnabledS HStopK
   isplitr
   · unfold srvWatchBuilt
     iexists ws
@@ -3201,7 +3202,7 @@ theorem NewServer.wp_proofFreshGuarded
     have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
     rw [srvRestM_nil Eguard ρ.rd hpre]
     iexists ⟨W64 0, W64 0, W64 0, false⟩, W64 0, W64 0, false, W64 0, srvAuthSt0
-    rw [← srvTokRights_eq (.on γa) Eguard _ (HM0.2.1 trivial)]
+    rw [← srvTokRights_eq ρ.rd.raft (.on γa) Eguard _ (HM0.2.1 trivial)]
     ihave #HsupT' : ciLoadSup ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ $$ []
     · iapply (ciLoadSup_of_loaded ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ (by simp [stLoaded, Hci.2]))
     iframe Hthr Happ Hrt Hlr5 HrdApp Haown forceDiskSnapshot HTR HsupT'
@@ -3223,7 +3224,7 @@ theorem NewServer.wp_proofFreshGuarded
     · unfold srvBemuReaderAt; iexact Hbmr
     isplitl [HbeStart]
     · iExactEq HbeStart; rfl
-    isplitl [uberApply Hulate HAR Hw0 HmB Hlk Hopn Hcr0 HRD2 Hlrd2 Hlrvk Hlown Hlt1 HWt]
+    isplitl [uberApply Hulate HAR Hw0 HmB Hlk Hopn Hcr0 HRD2 Hlrd2 Hlhandles HdomGate Hlown Hlt1 HWt]
     · have hm0 : γA.m0.1 = W64 0 := by rw [Hci.2]
       have hLoaded : ∀ st : ApplyState, stLoaded γA st = st := by
           intro st; unfold stLoaded; split
@@ -3421,11 +3422,16 @@ theorem NewServer.wp_proofFreshGuarded
       iunfold lease.lessorUserW
       simp only
       rw [Hγl]
-      iframe Hlrd2 Hlrvk
+      iframe Hlrd2 Hlhandles
       isplitl [Hlown]
       · iexact Hlown
       isplitr [HWt]; rotate_left
       · iexact HWt
+      iunfold apply.liveHalf
+      isplitr [HdomGate]; rotate_left
+      · iExactEq HdomGate
+        unfold apply.domainGate apply.rawDomain
+        rfl
       iunfold apply.ltHalf
       simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
       cases ρ.rd.kv.lg
@@ -3440,7 +3446,7 @@ theorem NewServer.wp_proofFreshGuarded
     · iExactEq Hrdat; simp [Eguard, Hγl]
     isplitr
     · simp only [bootKVOn]; rw [← Hlog0]; iexact Hal0
-    isplitr [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HclA Hck HokO Hleh Hspw]
+    isplitr [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HclA Hck HokO Hleh Hspw Htag]
     · iapply (kvRunM_nil_on ρ.rd (W64 0) (W64 0) bootKVOn).1
       iapply kvRun_nil_on
       unfold kvRun kvApplied kvAppliedL kvCert
@@ -3458,12 +3464,14 @@ theorem NewServer.wp_proofFreshGuarded
       ipureintro; exact ⟨Hc0, by simp [ReqNames.raft, HρRaft]⟩
     ·
       have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
-      isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw]
+      isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw Htag]
       ·
         iunfold srvRest
-        isplitr [HclA Hck HokO Hleh Hspw]
+        isplitr [HclA Hck HokO Hleh Hspw Htag]
         rotate_left
-        · iapply (apply.claimHalf_split _ _).2
+        · isplitr [Htag]; rotate_left
+          · iExactEq Htag; rfl
+          iapply (apply.claimHalf_split _ _).2
           isplitl [HclA]
           · iExactEq HclA
             simp [Eguard, srvClaimM, hpre]

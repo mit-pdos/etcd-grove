@@ -11,6 +11,7 @@ The member instance supplies memberRestartPinned_seed. The success case
 returns the service stocks, WAL and stop resources alongside srvBuiltRCL.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
@@ -213,6 +214,7 @@ abbrev NewServer.specRCoreGuarded : Prop :=
             ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗
             lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+          □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           □ srvAuthStoreOn srv E.authMode E.RD ∗
           srvStop.keepL srv cfg E γrn γk K.RD) }}
@@ -2282,6 +2284,12 @@ theorem NewServer.wp_proofRCoreGuarded
   · rw [← Hmteq]
     first | iexact Hlmt0 | (iExactEq Hlmt0 <;> rfl)
   ihave %hprLive := etcd_dist.Skel.srvPrI_ne_trivial (GF := GF) ρ.rd γ.boot.length γA.ph.ls d
+  have hrowMode : row ≠ none ↔ m = .revocable := by
+    simp [row, lease.bootCfg_lm Hlbc]
+  imod srvTag_boot Eactive ρ.rd A m γl (appliedTableM ρ.rd A).ids (srvApi.itemsOfLog (kvModel ρ.rd.kv A)) wb
+    Hγl (by rw [HρRaft]) hrowMode hprLive (by intro _ id; rw [appliedTableM_true, HρRaft]; rfl)
+    $$ [$Hlown $Hlrvk $Hlrdinv $HAr] with
+      ⟨Hlown, Hlhandles, HdomGate, Htag, #HmemberTag⟩
   ihave #Hapl := snap_isApplyLessorLegacy Eactive (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) hook Hhknn HlP (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)
@@ -2587,9 +2595,9 @@ theorem NewServer.wp_proofRCoreGuarded
   icases HABfi with ⟨HAresB, HFI⟩
   -- (m5a) the token rights at `.on γa` (`acTok`, the apply component's row), from the fresh-token
   -- authority (`srvTokRights_init`)
-  ihave HTR : acTok (GF := GF) (AuthC.on γa) (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
-  · rw [← srvTokRights_eq (.on γa) (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) _ (HM0.2.1 trivial)]
-    iapply srvTokRights_init
+  ihave HTR : acTok (GF := GF) ρ.rd.raft (AuthC.on γa) (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
+  · rw [← srvTokRights_eq ρ.rd.raft (.on γa) (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) _ (HM0.2.1 trivial)]
+    iapply (srvTokRights_init ρ.rd.raft)
     iexact HFI
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
@@ -2805,7 +2813,7 @@ theorem NewServer.wp_proofRCoreGuarded
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe ClientCertAuthEnabledS HStopK HBF
+  iframe HmemberTag ClientCertAuthEnabledS HStopK HBF
   isplitr
   · unfold srvWatchBuilt
     iexists ws
@@ -3116,7 +3124,7 @@ theorem NewServer.wp_proofRCoreGuarded
     · unfold srvBemuReaderAt; iexact Hbmr
     isplitl [HbeStart]
     · iExactEq HbeStart; rfl
-    isplitl [uberApply Hulate HAR Hw0 HmB Hlk Hopn Hcr0 HRD2 Hlrd2 Hlrvk Hlown Hlt1 HWt]
+    isplitl [uberApply Hulate HAR Hw0 HmB Hlk Hopn Hcr0 HRD2 Hlrd2 Hlhandles HdomGate Hlown Hlt1 HWt]
     · -- the uber-applier (`wp_proofG`'s `Hua`, at the restart's KV state)
       ihave #Haus : apply.envAus ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) (crRestartChan γA ρ.lw) $$ []
       · iapply (etcd_dist.Skel.envAus_crRestartChan Hp Hr _
@@ -3311,11 +3319,16 @@ theorem NewServer.wp_proofRCoreGuarded
       iunfold lease.lessorUserW
       simp only
       rw [Hγl]
-      iframe Hlrd2 Hlrvk
+      iframe Hlrd2 Hlhandles
       isplitl [Hlown]
       · iexact Hlown
       isplitr [HWt]; rotate_left
       · iexact HWt
+      iunfold apply.liveHalf
+      isplitr [HdomGate]; rotate_left
+      · iExactEq HdomGate
+        unfold apply.domainGate apply.rawDomain
+        rfl
       iunfold apply.ltHalf
       simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
       cases ρ.rd.kv.lg
@@ -3341,14 +3354,16 @@ theorem NewServer.wp_proofRCoreGuarded
           (kvAuth ρ.rd.kv A, kvModel ρ.rd.kv A, kvLeases ρ.rd.kv A) := rfl
       simp only [e]
       simp [Hc0, HρRaft]
-    isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw]
+    isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw Htag]
     · -- the rest buckets at the image's log (`srvRest_restart`)
       -- (the claim tie's ghost) the rows, and the apply thread's half of the claim ghost at the image's log's
       -- claim (`loadLeaseClaim`'s)
       iunfold srvRestM
-      isplitr [HclA Hck HokO Hleh Hspw]
+      isplitr [HclA Hck HokO Hleh Hspw Htag]
       rotate_left
-      · iapply (apply.claimHalf_split _ _).2
+      · isplitr [Htag]; rotate_left
+        · iExactEq Htag; rfl
+        iapply (apply.claimHalf_split _ _).2
         isplitl [HclA]
         · iExactEq HclA
           first | rfl | simp [srvClaimM, hpre]
@@ -3499,7 +3514,7 @@ theorem NewServer.wp_proofRCoreGuarded
     -- (m5a) the token rights (`HTR`), at the image's index: `ciEff γA 0 = γA.m0.1 = i` (`Hm0`, `hci`)
     have hk : uint.Z (ciEff γA (W64 0)) ≤ uint.Z (ciEff γA kth) := by
       rw [hci]; unfold ciEff; rw [if_pos rfl, Hm0.2.1]; exact Int.le_refl _
-    iapply (acTok_mono (.on γa) (ciEff γA (W64 0)) (ciEff γA kth) hk)
+    iapply (acTok_mono ρ.rd.raft (.on γa) (ciEff γA (W64 0)) (ciEff γA kth) hk)
     iexact HTR
   isplitl [Hsend]
   · simp only [srvErM]; iexact Hsend

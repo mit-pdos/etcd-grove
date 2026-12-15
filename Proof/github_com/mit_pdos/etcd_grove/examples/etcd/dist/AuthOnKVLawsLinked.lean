@@ -76,7 +76,7 @@ theorem Serve_dist.leaseWriteC2_law_holds : Serve_dist.leaseWriteC2.law (GF := G
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrp⟩
   ihave #Hks := client.etcd_leaseRunOks_on ql pl s A lcid lmid E ρ γr il im iu γa hγa hlm hρ HL $$ []
   · iframe #
-  simp only [client.etcdLeaseMethodsOn, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+  simp only [client.etcdLeaseMethodsOn, client.etcdLeaseMethodsOnAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
     pbLeaseRevokeRequestT, pbLeaseRevokeResponseT]
   ihave ⟨#H1, #Hks'⟩ := BigSepL.bigSepL_cons.1 $$ Hks
   ihave ⟨#H2, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks'

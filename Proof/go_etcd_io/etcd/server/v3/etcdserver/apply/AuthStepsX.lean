@@ -145,7 +145,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
     □ (∀ (hs : List auth.AuthState) (Pre : IProp GF) (ctx : GoInterface)
         (name pw : GoString),
       {{ ⌜M.isOn = true⌝ ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Pre ∗
-          auth.authnCtx M ctx }}
+          auth.authnCtx M ctx name }}
         (App (App (App (Val #(methods ai.ty go!"Authenticate" ai.v)) (Val #ctx)) (Val #name))
           (Val #pw))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ RD ∗
@@ -1715,7 +1715,7 @@ abbrev applierV3backend.Authenticate.specX : Prop :=
     E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ authenticateIs r am ∗
-        ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ∗
+        ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) am.name ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post BLf }}
@@ -2211,7 +2211,7 @@ theorem applierV3backend.Authenticate.wp_specX
       go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty := by
     simp [go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty,
       go_etcd_io.etcd.server.v3.auth.AuthenticateParamSimpleTokenPrefix.ty]
-  ihave Hctx : auth.authnCtx E.authMode (GoInterface.ok c2') $$ [Hfr]
+  ihave Hctx : auth.authnCtx E.authMode (GoInterface.ok c2') am.name $$ [Hfr]
   · rw [hM]
     iunfold auth.authnCtx
     iexists c2', x, am.simpleToken

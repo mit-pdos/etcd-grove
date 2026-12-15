@@ -52,7 +52,7 @@ theorem auth.authStore.Authenticate.wp_core
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
         enabledRd st M ∗ authOwn M hs ∗
         (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗ T ∗ F ∗
-        Pre ∗ authnCtx M ctx }}
+        Pre ∗ authnCtx M ctx username }}
       (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗

@@ -2069,7 +2069,7 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
       have hi0 : m.index ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
       have hv : uint.Z γr.kv.c0 < uint.Z m.index := of_decide_eq_true HkA.2.symm
       -- (C1's A2) the rights at the entry: kept, or (an `Authenticate`) its token's right minted
-      ihave HtokA := srvTokRights_next E _ m.index hce $$ Htok
+      ihave HtokA := srvTokRights_next γr.raft E _ m.index hce $$ Htok
       wp_auto
       wp_if_destruct
       · -- no data: not a skipped revocation (which has data)
@@ -2823,7 +2823,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     have hi0 : m.index ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
     have hv : uint.Z γr.kv.c0 < uint.Z m.index := of_decide_eq_true HkA.2.symm
     -- (C1's A2) the rights at the entry: kept, or (an `Authenticate`) its token's right minted
-    ihave HtokA := srvTokRights_next E _ m.index hce $$ Htok
+    ihave HtokA := srvTokRights_next γr.raft E _ m.index hce $$ Htok
     wp_auto
     wp_if_destruct
     · -- no data: processed with no writes
@@ -3899,9 +3899,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           obtain ⟨am, ham⟩ := Option.isSome_iff_exists.mp (apply.dispatchKind_authenticate rq hka)
           -- the right to the token `<prefix>.<ci>` at the consistent index the backend reads
           icases HtokA with ⟨-, Hmint⟩
-          ihave Hm := Hmint $$ %γa %am.simpleToken []
+          ihave Hm := Hmint $$ %γa %am.simpleToken %am.name []
           · ipureintro; exact hM
-          imod Hm with ⟨Htok, Hfr⟩
+          imod Hm $$ [] with ⟨Htok, Hfr⟩
+          · iunfold tokOrigin
+            iexists A, m, rq, am, ciEff γ st.k
+            isplitr
+            · iexact HAm
+            ipureintro; exact ⟨Htyp, hdata, hdec, ham, Hcep.1, Hcep.2, rfl, rfl⟩
           ihave #HSpA : apply.ciSplitAt E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
                 uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -4613,7 +4618,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     have hi0 : m.index ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
     have hv : uint.Z γr.kv.c0 < uint.Z m.index := of_decide_eq_true HkA.2.symm
     -- (C1's A2) the rights at the entry: kept, or (an `Authenticate`) its token's right minted
-    ihave HtokA := srvTokRights_next E _ m.index hce $$ Htok
+    ihave HtokA := srvTokRights_next γr.raft E _ m.index hce $$ Htok
     wp_auto_lc 1
     irename Hlc1 => HspLc
     wp_if_destruct
@@ -5360,9 +5365,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           obtain ⟨am, ham⟩ := Option.isSome_iff_exists.mp (apply.dispatchKind_authenticate rq hka)
           -- the right to the token `<prefix>.<ci>` at the consistent index the backend reads
           icases HtokA with ⟨-, Hmint⟩
-          ihave Hm := Hmint $$ %γa %am.simpleToken []
+          ihave Hm := Hmint $$ %γa %am.simpleToken %am.name []
           · ipureintro; exact hM
-          imod Hm with ⟨Htok, Hfr⟩
+          imod Hm $$ [] with ⟨Htok, Hfr⟩
+          · iunfold tokOrigin
+            iexists A, m, rq, am, ciEff γ st.k
+            isplitr
+            · iexact HAm
+            ipureintro; exact ⟨Htyp, hdata, hdec, ham, Hcep.1, Hcep.2, rfl, rfl⟩
           ihave #HSpA : apply.ciSplitAt E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
                 uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗

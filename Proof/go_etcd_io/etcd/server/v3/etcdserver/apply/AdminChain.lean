@@ -157,8 +157,8 @@ five that may append to the history `hs`, the cap's permission for their step (`
   | .userGrantRole u ro => auth.capNextM (.on γa) hs (auth.userGrantRoleR u ro)
   | .roleGrantPermission n w => auth.capNextM (.on γa) hs (auth.roleGrantPermissionR n w)
   | .authEnable => auth.capNextM (.on γa) hs auth.authEnableOwnR
-  | .authenticate _ pre => iprop(∃ x : w64, ciSplitAt E Pre x ∗
-      auth.tokFresh γa (auth.simpleTok pre x) ∗ ⌜1 ≤ uint.Z x⌝)
+  | .authenticate n pre => iprop(∃ x : w64, ciSplitAt E Pre x ∗
+      auth.tokFresh γa (auth.simpleTok pre x) n ∗ ⌜1 ≤ uint.Z x⌝)
   | .authDisable => auth.capNextM (.on γa) hs (auth.ownFlagR auth.authDisableF)
   | .userDelete n => auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userDeleteF en n))
   | .userChangePassword n pw hpw => auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw)))
