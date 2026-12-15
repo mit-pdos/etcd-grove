@@ -12,15 +12,6 @@ namespace Perennial.EtcdGrove.etcd_dist.leaseview
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 variable [GooseExts]
 
-theorem missing_mono (k : KVNames) (hm : k.lm = .revocable) {P B : List EntryModel}
-    (hp : P <+: B) (hn : (srvGrantLog B).Nodup) (id : w64)
-    (hg : id ∈ srvGrantLog P) (ha : id ∉ (kvLeases k P).ids) :
-    id ∉ (kvLeases k B).ids := by
-  intro h
-  obtain ⟨p, hmem, rfl⟩ := List.mem_map.mp h
-  have hv : validLog k B := ⟨fun h => by simp [hm] at h, fun _ => hn⟩
-  exact ha (List.mem_map.mpr ⟨p, rev_mem k hp hm hv p hg hmem, rfl⟩)
-
 variable [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
   [go_etcd_io.etcd.server.v3.lease.Assumptions]
@@ -34,38 +25,6 @@ theorem barrier_prefix (k : KVNames) (P B : List EntryModel) (fresh : w64)
   ihave %hc := mono_list_lb_valid k.rlog P B $$ HP HB
   ipureintro
   exact hc.resolve_right fun h => hf ((grantLog_prefix h).subset hb)
-
-/-- A later listing either still shows the first grant, or yields a portable
-prefix containing its grant and recording its subsequent disappearance. -/
-theorem grantPast_first (γ : GName) (k : KVNames) (id : w64) :
-    grantPast (GF := GF) γ k [] id ⊢ ∃ j : Nat, lease.lessorLb γ j ∗
-      □ (∀ n : Nat, ∀ ids : List w64, ⌜j ≤ n⌝ -∗ lease.leaseIdsAt γ n ids ={⊤}=∗
-        ⌜id ∈ ids⌝ ∨ ∃ B : List EntryModel, monoListLbOwn k.rlog B ∗
-          ⌜id ∈ srvGrantLog B ∧ id ∉ (kvLeases k B).ids⌝) := by
-  unfold grantPast grantListingFloor
-  iintro ⟨%L, %hl, %j, #Hlb, #Hfloor⟩
-  iexists j; iframe Hlb
-  iintro !> %n %ids %hle #Hids
-  imod Hfloor $$ %n %ids %hle Hids with ⟨%B, #HB, %hb⟩
-  imodintro
-  by_cases hi : id ∈ ids
-  · ileft; ipureintro; exact hi
-  iright; iexists B; iframe HB
-  ipureintro
-  exact ⟨(grantLog_prefix hb.1).subset hl.2, fun h => hi ((hb.2.2 id).mpr h)⟩
-
-/-- The client can forget the log after it has obtained the post-grant floor. -/
-theorem grantPast_missing (γ : GName) (k : KVNames) (hm : k.lm = .revocable)
-    (P : List EntryModel) (id fresh : w64) (hg : id ∈ srvGrantLog P) (ha : id ∉ (kvLeases k P).ids) :
-    grantPast (GF := GF) γ k P fresh ⊢ ∃ j : Nat, lease.lessorLb γ j ∗
-      □ (∀ n : Nat, ∀ ids : List w64, ⌜j ≤ n⌝ -∗ lease.leaseIdsAt γ n ids ={⊤}=∗ ⌜id ∉ ids⌝) := by
-  unfold grantPast grantListingFloor
-  iintro ⟨%L, %hl, %j, #Hlb, #Hfloor⟩
-  iexists j; iframe Hlb
-  iintro !> %n %ids %hle #Hids
-  imod Hfloor $$ %n %ids %hle Hids with ⟨%B, -, %hb⟩
-  imodintro; ipureintro
-  exact fun h => missing_mono k hm (hl.1.trans hb.1) hb.2.1 id hg ha ((hb.2.2 id).mp h)
 
 /-- Translate the grant's published position to a lower bound on all later listings,
 even when a different generation of the member answers the listing. -/

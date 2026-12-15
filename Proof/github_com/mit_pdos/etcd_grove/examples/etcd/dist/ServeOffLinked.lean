@@ -695,8 +695,8 @@ theorem etcdLeaseSvc_none_indep (γl γl' : GName) (γk : KVNames) :
 
 /-- The registration proof uses just the lease handlers at the member address.
 The running lessor may be a fresh generation of the client-facing history. -/
-abbrev ServesLeaseAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
-    (mid : w64) (L : IProp GF) : Prop :=
+abbrev ServesLeaseEntries (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : IProp GF)
+    (admits : GoString → GrpcSvcEntry GF → Prop) : Prop :=
   ∀ (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc), A.revR = mvcc.api.mvccReaders E.γ 1 →
     receiptBound GF ≤ 2 ^ 48 → threadBound GF ≤ 2 ^ 30 - 1 →
@@ -709,8 +709,12 @@ abbrev ServesLeaseAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistVie
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
-        ⌜etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name = some ent⌝ -∗
+        ⌜admits name ent⌝ -∗
         grpcServesEnt [il, im, iu] sics regs sregs name ent
+
+abbrev ServesLeaseAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
+    (mid : w64) (L : IProp GF) : Prop :=
+  ServesLeaseEntries s E ρ L (fun name ent => etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name = some ent)
 
 theorem Serve_dist.servesOff_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]

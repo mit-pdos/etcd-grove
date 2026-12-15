@@ -5,6 +5,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.L
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeLiveLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.GrantReceiptLinked
 public import Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrierRun
 @[expose] public section
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
@@ -29,12 +30,20 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [go_etcd_io.etcd.client.v3.Assumptions]
 
+local instance grantPast_persistent (γ : GName) (k : KVNames) (P : List EntryModel) (id : w64) :
+    Persistent (grantPast (GF := GF) γ k P id) := by
+  unfold grantPast grantListingFloor
+  infer_instance
+
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 set_option maxHeartbeats 2100000 in
-theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
+theorem leaseEnts_active_grants (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
     (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false) (hn : Γ.kv.lm ≠ .none)
     (hP : leasePeersOk) (HL : srvLevels (GF := GF)) :
-    ServesLeaseAt s E ρ Γ mid iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
+    ServesLeaseEntries s E ρ iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E)
+      (fun name ent => etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name = some ent ∨
+        (Γ.kv.lm = .revocable ∧ name = go!"/etcdserverpb.Lease/LeaseGrant" ∧
+          ent = .unary ⟨leaseGrantReqWire, leaseGrantRespWire, leaseSpecMd (grantBothV (Γ.ls mid) Γ.kv), false⟩)) := by
   intro A sics regs sregs il im iu hA Hrb HT hnd
   iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, ⟨#Hready, #Hlink⟩, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
   let γr := ρ.rd
@@ -130,6 +139,7 @@ theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : 
     imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
     imodintro
     iintro !> %name %ent %he
+    have he := he.resolve_right (fun h => by cases h.1)
     iapply (leaseEnts_mono (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) ql
       [il, im, iu] sics regs sregs HLr hnd Γ.kv γr.kv hk name ent he)
     imodintro
@@ -169,6 +179,42 @@ theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : 
     ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
     ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
     ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    -- Each grant caller can supply its own log bound. All resources shared
+    -- across invocations are persistent, including the bound itself.
+    ihave #Hpast : iprop(□ ∀ P : List EntryModel, (⌜P = []⌝ ∨ monoListLbOwn Γ.kv.rlog P) -∗
+        grantRun ql [il, im, iu] (GrpcSpec.md (leaseRightPre γr.kv
+          (etcdLeaseGrantSpecGR (EM := v3rpc.etcdModelOfServer E γr false)
+            (fun _ id => grantPast (Γ.ls mid) Γ.kv P id) (fun m => m.2 = W64 0))))) $$ []
+    · iintro !> %P #HP
+      let G : w64 × w64 → w64 → IProp GF := fun _ id => grantPast (Γ.ls mid) Γ.kv P id
+      ihave #HGL := v3rpc.lessorGrantOkReceipt_server G s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
+          hlg (fun m => m.2 = W64 0) (fun _ h _ => h) $$ []
+      · iframe #
+        isplitr
+        · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
+        isplitr
+        · iintro !> %m -
+          iapply grantObserve_past s E ρ Γ mid hk hm P m $$ [$HrdM $Hlink $HP]
+        iintro !> ⟨HR, Ht⟩
+        unfold client.etcdRunSlot
+        icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
+        iframe Hlt Hrd
+        iintro ⟨Hlt, Hrd⟩
+        iframe
+      ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
+          hA hau hNx rfl $$ []
+      · iframe #
+      ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
+          (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+          (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+      · iframe #
+      simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+        pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
+        pbLeaseTimeToLiveResponseT]
+      ihave ⟨-, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨-, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      iExactEq HG1; rfl
     iunfold server.memberLeaseReady at Hready
     simp only [ite_true]
     icases Hready with ⟨-,#Htag⟩
@@ -179,6 +225,17 @@ theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : 
     imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
     imodintro
     iintro !> %name %ent %he
+    rcases he with he | ⟨-, rfl, rfl⟩
+    case inr =>
+      iapply grantEnt_served (Γ.ls mid) ql [il, im, iu] sics regs sregs HLr hnd
+        (grantBothV (Γ.ls mid) Γ.kv) (leaseSpecMd (grantBothV (Γ.ls mid) Γ.kv))
+        (fun _ _ _ _ => by iintro ⟨-, H⟩; iexact H)
+      iframe HlbS
+      iapply grantRun_both (EM := v3rpc.etcdModelOfServer E γr false)
+        (Γ.ls mid) Γ.kv γr.kv hk
+      isplitr
+      · iExactEq HG1; rfl
+      iexact Hpast
     iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
       (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he)
     imodintro
@@ -186,3 +243,16 @@ theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : 
     isplitr
     · iexact HT1
     iExactEq HG1; rfl
+
+/-- The existing registration uses only the ordinary entries. -/
+theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false) (hn : Γ.kv.lm ≠ .none)
+    (hP : leasePeersOk) (HL : srvLevels (GF := GF)) :
+    ServesLeaseAt s E ρ Γ mid iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
+  intro A sics regs sregs il im iu hA Hrb HT hnd
+  iintro H
+  imod leaseEnts_active_grants s E ρ Γ mid hk hau hn hP HL
+    A sics regs sregs il im iu hA Hrb HT hnd $$ H with #Hrun
+  imodintro
+  iintro !> %name %ent %he
+  iapply Hrun $$ %name %ent %(Or.inl he)
