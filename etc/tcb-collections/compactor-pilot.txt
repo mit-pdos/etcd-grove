@@ -11,8 +11,8 @@ roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
 axiom proto.Unmarshal.wp_proof 13348587000803964113

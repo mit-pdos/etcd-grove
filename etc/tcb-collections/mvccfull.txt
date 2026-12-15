@@ -9,16 +9,16 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-10: no baseline yet,
 # the build of record not up to date when the collection was added.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
-axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
-axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
-axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 11542028977239128226
-axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 5170479257261396460
-axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 15478855515715765868
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 11201288286534359012
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6755054124373821167
-axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16783752804615521438
-axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 3250520963617279161
-axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 11236456027345502808
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 1874464323236625859
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 9808726228493501668
+axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 3608703278131238351
+axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 1258152976019121723
+axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 14383350309714523487
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 4641159079370195899
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 15032790101791088677
+axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 1732310387154478407
+axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 16179124606961260791
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 7462413456443742910
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
 axiom Perennial.runtime.init_0_implOk 12988533992991919253
@@ -34,12 +34,12 @@ axiom backend.newBoltLoggerZap.wp_proof 3226672844087844843
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
 axiom os.Getpagesize.wp_proof 906822807671832883
-axiom prometheus.NewCounter.implOk 11222139093841198200
-axiom prometheus.NewGauge.implOk 17782357507799090950
-axiom prometheus.NewGaugeFunc.implOk 16662208962434545349
-axiom prometheus.NewGaugeVec.implOk 2348479560927430577
-axiom prometheus.NewHistogram.implOk 16400458473469479650
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.NewCounter.implOk 11163924250477998082
+axiom prometheus.NewGauge.implOk 11208853257026249395
+axiom prometheus.NewGaugeFunc.implOk 12890499469408414281
+axiom prometheus.NewGaugeVec.implOk 11549820462724606186
+axiom prometheus.NewHistogram.implOk 3205148192264209190
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.Unmarshal.wp_proof 13348587000803964113
