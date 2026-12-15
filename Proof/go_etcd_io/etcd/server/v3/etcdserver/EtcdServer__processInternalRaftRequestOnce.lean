@@ -397,7 +397,14 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe HLt HQr Hhb
             isplitl [Hri]
             rotate_left
-            · unfold pubAfterM; itrivial
+            · -- The committed entry is also needed by lease clients with auth off.
+              have htk : Lw.take mw ++ [ew] = Lw.take (mw + 1) := by
+                rw [List.take_succ, hlk]; rfl
+              unfold pubAfterM
+              iexists ew
+              isplitr
+              · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
+              ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
