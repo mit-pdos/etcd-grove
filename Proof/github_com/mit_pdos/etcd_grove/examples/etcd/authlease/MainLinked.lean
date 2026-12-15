@@ -25,6 +25,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.noAut
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.absent
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.foreign
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMemberAuth
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMembersAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
@@ -117,7 +118,7 @@ theorem etcd_authlease.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 theorem etcd_authlease.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_authlease.Main.spec (GF := GF) (hG := hG) :=
   etcd_authlease.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_Members
-    (etcdstart.StartMembersAuth.wp_proof (etcdstart.StartMemberAuth.wp_proof
+    (etcdstart.StartMembersAuth.wp_proof (etcdstart.StartMemberAuth.wp_proof srvWithRoot_linked
       etcdstart.features.wp_NewDefaultServerFeatureGate server_new_auth_on etcdstart.net.wp_ListenHttp
       EtcdServer.wp_RaftHandler server_Start)) etcd_authlease.wp_run
     (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)

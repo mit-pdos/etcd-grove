@@ -22,17 +22,18 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
+theorem srvWithRoot_linked : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG) :=
+    auth.authStore.WithRoot.wp_proofOn auth.authStore.wp_Revision zap.wp_Error zap.Logger.wp_Error
+      (metadata.New.wp_proof strings.ToLower.wp_proof)
+      (metadata.NewIncomingContext.wp_proof _root_.Perennial.context.wp_WithValue) _root_.Perennial.context.wp_WithValue
+
 theorem srvExpiryReady_linked (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
     (au : Bool) (ha : E.authMode = .on γa) (hau : ρ.kv.au = au) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvRootAuth s γa ∗ authExpiryCap au ρ.kv ⊢ srvExpiryReady s E ρ := by
   subst au
   iintro ⟨#Hpkg, #Hroot, #Hcap⟩
-  have hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG) :=
-    auth.authStore.WithRoot.wp_proofOn auth.authStore.wp_Revision zap.wp_Error zap.Logger.wp_Error
-      (metadata.New.wp_proof strings.ToLower.wp_proof)
-      (metadata.NewIncomingContext.wp_proof _root_.Perennial.context.wp_WithValue) _root_.Perennial.context.wp_WithValue
-  iapply srvExpiryReady_of_root hWR s E ρ γa ha $$ []
+  iapply srvExpiryReady_of_root srvWithRoot_linked s E ρ γa ha $$ []
   iunfold authExpiryCap at Hcap
   iframe Hroot Hcap
   iPkgInit
