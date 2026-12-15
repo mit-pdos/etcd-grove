@@ -9,6 +9,7 @@ public import Code.regexp
 public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Golang.Defn
+public import TrustedCode.google_golang_org.grpc.internal.binarylog
 
 @[expose] public section
 
@@ -165,40 +166,26 @@ noncomputable def AllLogger [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def MdToMetadataProto [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.MdToMetadataProto"
 
-opaque MdToMetadataProto.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def AddrToProto [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.AddrToProto"
-
-opaque AddrToProto.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def longMethodConfigRegexp [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.longMethodConfigRegexp"
 
-opaque longMethodConfigRegexp.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def headerConfigRegexp [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.headerConfigRegexp"
-
-opaque headerConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def messageConfigRegexp [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.messageConfigRegexp"
 
-opaque messageConfigRegexp.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def headerMessageConfigRegexp [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.headerMessageConfigRegexp"
-
-opaque headerMessageConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def idGen [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.idGen"
 
 noncomputable def DefaultSink [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.DefaultSink"
-
-opaque DefaultSink.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def SetLogger [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/binarylog.SetLogger"

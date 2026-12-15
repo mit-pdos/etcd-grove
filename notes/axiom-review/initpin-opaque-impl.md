@@ -27,3 +27,90 @@ proof owns. Checked per package against the Go source at the pins:
 
 Left for #94 here: etcdserver (above); Perennial's `runtime`/`net/http` (a Perennial branch). The two
 client-go inits are converted on `p2-initpin-cg/2026-12-15` (coordinator-E, #94 7729869918).
+
+## Package variables: grpc's `internal/binarylog` (`opaqueInitsOk`, branch `p2-pin-binlog/2026-12-15`)
+
+An untranslated variable initializer was already goose's names-only `opaque X.init : val` (only
+`[GooseExts] [GoGlobalContext]`), which `initialize'` calls directly (`App (Val X.init) #()`), not
+through the function table: no `go.Semantics` instance could rebind it, so `opaqueInitsOk` did not
+have `initFuncsOk`'s flaw. The conversion brings it to the same form anyway: each variable goose-`trusted`
+(goose then drops its `opaque X.init` and imports `TrustedCode`; no `Assumptions` field, none being
+needed), its `opaque X.init` in `TrustedCode/google_golang_org/grpc/internal/binarylog.lean` (in the trust
+base's listing, with its Go), one axiom `X_initOk` per variable with `X_initOk_witness`
+(`etc/gen-init.py`'s `opaque_varinit_cfg`). Go: grpc v1.84.0 (`models/grpc/internal/binarylog`'s
+non-test files are upstream's, unchanged).
+
+| variable | Go initializer | panics? | writes | verdict |
+|---|---|---|---|---|
+| `longMethodConfigRegexp`, `headerConfigRegexp`, `messageConfigRegexp`, `headerMessageConfigRegexp` (`env_config.go`) | `regexp.MustCompile(<constant>)`: `` ^([\w./]+)/((?:\w+)|[*])(.+)?$ ``, `` ^{h(?::(\d+))?}$ ``, `` ^{m(?::(\d+))?}$ ``, `` ^{h(?::(\d+))?;m(?::(\d+))?}$ `` | no: each compiles (`regexp.Compile`, go1.26: `nil` error; Go runs them at every start of a grpc program, whatever the environment) | the variable only, not allocated in the model (loads stuck: the translated `parseHeaderMessageLengthConfig` loads the last three on a non-empty suffix, which no proof takes) | true |
+| `MdToMetadataProto`, `AddrToProto` (`binarylog_testutil.go`) | `= mdToMetadataProto`, `= addrToProto` (function values, test-only exports) | no | the variable only, not allocated | true |
+| `DefaultSink` (`sink.go`) | `Sink = &noopSink{}` | no (an empty struct's allocation) | the variable only, not allocated | true |
+
+`GRPC_BINARY_LOG_FILTER` is read by the package's translated `init` (proved under the premise `hbinlog`
+that it is unset), not by these.
+
+## Witnesses for the remaining axioms over an `opaque` (pin gate, branch `p2-pinW/2026-12-15`)
+
+The pin gate (`etc/pin-check.py`, #94) lists the axioms whose statement names an `opaque` `val` (goose's
+`X.init`, an `opaque` constant) but have no `<axiom>_witness` theorem. After binarylog (above) ten were left;
+a witness is the axiom's own statement of a concrete body (or value) in place of the opaque, proved in every
+instance (coordinator-E, #94 7742304004: "the witness is where the review bites").
+
+Given a witness (theorems only, `etc/gen-init.py`; no axiom changed):
+
+| axiom | opaque | witness |
+|---|---|---|
+| `runtime.GOOS_linux` | `runtime.GOOS` | `GOOS_linux_witness : #(go!"linux") = #(go!"linux")` |
+| `runtime.GOARCH_amd64` | `runtime.GOARCH` | `GOARCH_amd64_witness : #(go!"amd64") = #(go!"amd64")` |
+| `k8s.io/apiserver/pkg/util/feature.DefaultMutableFeatureGate_init` | `DefaultMutableFeatureGate.init` | `DefaultMutableFeatureGate_init_witness`: the body `go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;; GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (*featuregate.featureGate) #null)` gives the post `∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g` (allocated at `error`: the variable's type `MutableVersionedFeatureGate` is axiomatized, goose's gap G1, with no typed-value instance) |
+
+**No witness exists in every instance (findings, not worked around).** Each statement also names a
+function- or method-table entry that no class the axiom takes pins, so an instance binding that entry to a
+panicking body refutes it whatever the opaques are; no body in place of the opaques can be a model. They
+need the binarylog/initFuncsOk route (the entries pinned to opaque bodies, the initializer proved over
+per-variable axioms with witnesses), which changes axiom rows: a separate, reviewed batch.
+
+| axiom | unpinned entries in its conclusion | reached by a headline |
+|---|---|---|
+| `k8s.io/apiserver/pkg/storage/feature.DefaultFeatureSupportChecker_init` | method `FeatureSupportChecker.CheckClient` (names-only): its post `checkerInit` is a WP of `CheckClient` dispatched on the variable's interface value, whose dynamic type's method no instance-independent body fixes | `k8s_robust`, `k8s_safe_nocrash` (`checkerInit`, the storage/feature fact) |
+| `encoding.gob.wp_initialize'` | `init.0`, `init.1`, `init.2` (names-only), besides 41 `X.init` | no |
+| `github_com.gogo.protobuf.gogoproto.wp_initialize'` | `init.0`, `init.1` (names-only), besides 78 `X.init` | no |
+| `github_com.gogo.protobuf.proto.wp_initialize'` | `init.0`, `init.1`, `init.2` (names-only), besides 51 `X.init` | no |
+| `gopkg_in.yaml_v2.wp_initialize'` | `init.0` (names-only), besides 15 `X.init` | no |
+| `net.http.wp_init_first`, `net.http.wp_initialize'` (Net part) | `net/http.init.0` (names-only), `net/http.init.1` (trusted), `context.init.0`, `errors.New`, ... (unpinned: the axioms take no `Assumptions` of those packages), besides 107 `X.init` | no |
+
+## etcdserver's `init.0`, converted (branch `p2-pin-etcdsrv/2026-12-15`; E's ruling (a), #94 7740193200)
+
+The row above, fixed as ruled: `init_0_implOk` is stated over the opaque `init.«0».impl` and **consumes
+the 19 names' rights**. etcdserver is in `PRE_RES` (`regNames`: the 19 fully-qualified names, `regKeys
+:= []`), so its entry is in its own `regQs` and in every importer's, and its `wp_initialize'_res` takes the
+entry `HR` (`wp_package_init_resL_self`) and hands it to the axiom. The axiom's pre is what the real body
+needs not to panic:
+- `isPkgInit` of prometheus and of `api/v3/version` (the body reads `version.Version`);
+- for each of the 19 variables a persistent points-to of its value and that collector's `collectorName`
+  at its name (what `NewGauge`/`NewCounter`/`New<Kind>Vec`'s specs give: one valid descriptor, no const
+  labels);
+- `vecLabels` of `currentVersion` (`["server_version"]`) and `currentGoVersion` (`["server_go_version"]`):
+  the two `With` calls pass exactly that label, whose values (`version.Version`, `runtime.Version()`)
+  are ASCII, so `GetMetricWith` does not fail and `With` does not panic; `Set(1)` on the gauge returns;
+- `prometheus.MustRegister.spec` (a hypothesis; the function is translated and its `wp_proof` proved);
+- `idToks γ (regNames.map descId ++ regKeys)`: consumed.
+Post `True`. Each `MustRegister` in the real body registers one descriptor ID, unregistered before
+(the right is exclusive and the registry's invariant owns registered IDs), so none panics.
+
+Witness `init_0_implOk_witness`: the same triple of `init_0_implOk_model`, goose's shape of the 19
+registrations in order (without the two `Set`s), proved from the `MustRegister.spec` hypothesis.
+
+Closure check (the 19 names are free at program start and claimed by no other package's init):
+- In the etcd fork at the pin (`8b012706e4ed`, `git grep`, non-test Go files) each of the 19 name
+  strings occurs only in `server/etcdserver/metrics.go`; the only other `Name: "version"` is
+  membership's, subsystem `cluster` (`etcd_cluster_version`). In the Go module cache (every
+  dependency the examples build against), the only matches are other revisions of the same
+  `etcdserver/metrics.go` (fork snapshots, and etcd v3.3.27's, which no example imports).
+- The default registry starts with the Go and process collectors only (`builtinNames`/`builtinKeys`), and
+  `regQsOk` (decided by the kernel in each closed proof) checks that no ID of the closure's registering
+  packages is a built-in's and that they are pairwise distinct: etcdserver's 19 against auth, membership,
+  rafthttp, snap, v3rpc (with grpc-prometheus's keys), apply, read, txn, lease, storage, backend, mvcc, wal.
+- The real etcd binary (whose closure holds etcdserver) runs this `init` at startup without panicking.
+The closed proofs' literal ID lists (`etcdRegKeys`, `k8sRegKeys`, `putgetRegKeys`) gain the 19 IDs
+(xxhash64 of `name ++ [0xff]`) after auth's; the others compute theirs (`regQsOk_of_keys _ _ rfl`).

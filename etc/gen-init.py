@@ -10,7 +10,8 @@ gets a trust-boundary axiom of the file: `opaqueInitsOk` (it runs), `errorsNewVa
 gc names them): a translated one is stepped into, an untranslated one (no `FuncUnfold`) gets the
 trust-boundary axiom `initFuncsOk` (it returns), and a trusted one whose model is an `opaque` body
 (`opaque_initfn`, `opaque_initfn_cfg`, etcd-grove#94, 2026-12-15) gets a trust-boundary axiom about that body, with
-the theorem that a witness body satisfies it. The packages are the import closure
+the theorem that a witness body satisfies it; so does a trusted variable whose initializer's model is an
+`opaque` body `X.init` (`opaque_varinit`, `opaque_varinit_cfg`, etcd-grove#94). The packages are the import closure
 of `ROOTS`, but Perennial's (with a `Link`), raft's (`Proof/go_etcd_io/raft/v3/Init.lean`), the
 B-tree's (`initialize.lean`) and `NOT_YET`; a package whose fact is not `True` or whose
 initializer runs translated code needs an entry in `SPECIAL` (the per-package doc, axioms, the
@@ -256,9 +257,11 @@ def reg_steps(p, regs):
     return L
 
 
-def register(cfg, p, regs):
+def register(cfg, p, regs, steps=True):
     """`p` registers the metrics `regs` in its translated `init()` (`PRE_RES`, `reg_steps`): its
-    metrics' constructor steps (`metric_steps`, `vec_steps`) keep their `collectorName` facts."""
+    metrics' constructor steps (`metric_steps`, `vec_steps`) keep their `collectorName` facts.
+    (#94, 2026-12-15) `steps=False`: its `init()` is a trusted opaque body whose axiom consumes the
+    rights `HR` (etcdserver's `init.0`: `opaque_initfn` with `apply`), so no `reg_steps`."""
     PRE_RES[p] = regs
     b = cfg.setdefault('before', {})
     for (x, _, n, _) in regs:
@@ -269,7 +272,8 @@ def register(cfg, p, regs):
                          (f'⟨#R{x}, -⟩', f'⟨#R{x}, #{n}⟩'), (f'⟨#L{x}, -⟩', f'⟨#L{x}, #{n}⟩')]:
                 l = l.replace(a, z)
             b[x][i] = l
-    b['$end'] = b.get('$end', []) + reg_steps(p, regs)
+    if steps:
+        b['$end'] = b.get('$end', []) + reg_steps(p, regs)
 
 
 # Perennial packages without Perennial's `wp_initialize'` (names-only there): generated here.
@@ -423,6 +427,25 @@ semantics instance, to which the package's `Assumptions` pin the function table 
 {why} The axiom mentions no table entry, so no instance can refute it by binding `{x}` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `{name}_witness` is its model. -/''',
+        witness='λ: <>, #()',
+        witness_proof=['wp_start', 'iapply HΦ', 'itrivial'])
+    return cfg
+
+def opaque_varinit_cfg(cfg, p, x, what, why):
+    """(#94, 2026-12-15) The package config `cfg` of package `p` gets its trusted variable `x` (goose
+    `trusted`) whose initializer's `TrustedCode` model is the `opaque` body `x.init`, instance-independent
+    and called directly by `initialize'` (no function-table entry, so nothing for `Assumptions` to pin):
+    the trust-boundary axiom `<x>_initOk` about that body (it returns) and its witness theorem. `what`
+    is the Go code (for the doc), `why` why it returns."""
+    name = f'{x}_initOk'
+    tc = 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
+    cfg.setdefault('opaque_varinit', {})[x] = dict(
+        name=name,
+        doc=f'''/-- **The trust boundary: `{p}`'s variable `{x}`'s initializer returns.** Its body is the
+`opaque` `{x}.init` (`{tc}`: {what}, untranslated), an uninterpreted constant the same in every
+semantics instance, which `initialize'` calls directly (no function-table entry). {why}
+`{name}_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
+untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/''',
         witness='λ: <>, #()',
         witness_proof=['wp_start', 'iapply HΦ', 'itrivial'])
     return cfg
@@ -771,6 +794,17 @@ packages that read `GOOS`/`GOARCH` state them in their own facts from these axio
          '`GOARCH` is an uninterpreted constant. -/',
          'axiom GOARCH_amd64 [GooseExts] [GoGlobalContext] :',
          '    _root_.Perennial.runtime.GOARCH = #(go!"amd64")', '',
+         # (#94, 2026-12-15) the witnesses the pin gate asks of an axiom over an `opaque` (here goose's
+         # `opaque` `val`s `GOOS`, `GOARCH`)
+         '/-- **`GOOS_linux` has a model.** The same equation, of the witness value `#(go!"linux")` in',
+         'place of the `opaque` `runtime.GOOS`: interpreting the opaque as the witness turns the axiom into',
+         'this theorem (etcd-grove#94). -/',
+         'theorem GOOS_linux_witness [GooseExts] [GoGlobalContext] :',
+         '    (#(go!"linux") : val) = #(go!"linux") := rfl', '',
+         '/-- **`GOARCH_amd64` has a model.** The same equation, of the witness value `#(go!"amd64")` in',
+         'place of the `opaque` `runtime.GOARCH` (etcd-grove#94). -/',
+         'theorem GOARCH_amd64_witness [GooseExts] [GoGlobalContext] :',
+         '    (#(go!"amd64") : val) = #(go!"amd64") := rfl', '',
          'end runtime', ''],
 )
 # (#94, 2026-12-15, Perennial 884eceeb2) its nine `init`s trusted in Perennial (`Code/runtime.toml`), `opaque`
@@ -1873,7 +1907,24 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
         'DefaultMutableFeatureGate': dict(
             doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_ok`). -/',
             post='∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
-            pat='⟨%g@, H@⟩')},
+            pat='⟨%g@, H@⟩',
+            # (etcd-grove#94, 2026-12-15) its model: allocate the variable (goose emits no allocation
+            # for an untranslated variable: its `init` is its whole initialization) and store a non-nil
+            # interface value, a `*featureGate` (`NewFeatureGate`'s result type), here nil
+            witness_doc='The witness allocates the variable and stores a non-nil interface value, a '
+                        '`*featureGate` as `featuregate.NewFeatureGate()` returns (here a nil one: the post '
+                        'says only that the interface is not nil). It allocates the cell at the interface type `error`: the '
+                        'variable\'s own type `featuregate.MutableVersionedFeatureGate` is axiomatized (goose\'s gap G1), '
+                        'with no typed-value instance, and an interface cell is the same whatever its method set.',
+            witness='''λ: <>,
+      go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;;
+      GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
+          (go.GoType.Named go!"k8s.io/component-base/featuregate.featureGate" [])) #(null : Loc))''',
+            witness_proof=['wp_start',
+                           'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultMutableFeatureGate go.error as HG',
+                           'iapply HΦ',
+                           'iexists _',
+                           'iexact HG'])},
     before={'DefaultFeatureGate': ['try wp_auto']},
     finish=['ipersist HDefaultMutableFeatureGate', 'ipersist HDefaultFeatureGate'] + FIN_PRE[:6] + [
             'imodintro', 'iexists _', 'iframe #'],
@@ -3767,8 +3818,10 @@ the read package's, `EtcdGrove.read.readRegPerm`, until mustreg, 2026-11-20), wh
 the registering packages' initializers. (D19r (C), 2026-10-18) And `raftStatusMu` (`raft.go`), initialized here,
 guarding `raftStatus` (`rnRaftStatusOk`; the `init()` of `raft.go` registers an `expvar` closure that
 reads `raftStatus` under the mutex: a trusted no-op model since etcd-grove#39, 2026-11-23, as `server.go`'s,
-since no verified code reads `expvar`'s registry; `metrics.go`'s, which registers the metrics, stays
-names-only, the trust-boundary axiom `initFuncsOk`: translating it needs Perennial's `runtime.Version`). (revoke-open, 2026-11-06) And the counter `leaseExpired`
+since no verified code reads `expvar`'s registry; `metrics.go`'s, which registers the metrics, is
+trusted, an `opaque` body (translating it needs Perennial's `runtime.Version`), of the trust-boundary
+axiom `init_0_implOk`, which consumes the 19 metrics' registration rights (this package's own entry of
+`regQs`, etcd-grove#94, 2026-12-15; until then names-only, `initFuncsOk`, which consumed none)). (revoke-open, 2026-11-06) And the counter `leaseExpired`
 (`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
 axiom `NewCounter.wp_proof`), which
 `revokeExpiredLeases` increments. (auth-mediation M2, 2026-11-20) And `PromoteMember`'s metrics,
@@ -3851,6 +3904,160 @@ and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are tra
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
 from rafthttp's fact) and `_` (`var _ serverversion.Server = ...`, a conversion): no untranslated
 initializer is left."""
+
+# (#94, 2026-12-15, E's ruling (a) 7740193200; ledger) `metrics.go`'s `init` (`init.0`: the 19
+# `MustRegister` calls, then the two version gauges' `Set`): trusted, its model the `opaque` body
+# `init.«0».impl`, and the trust-boundary axiom `init_0_implOk` consumes the 19 metrics' registration
+# rights (etcdserver joins `PRE_RES`, `register(..., steps=False)`: its `wp_initialize'` takes its own
+# entry `HR` and hands it to the axiom). Until then names-only, `initFuncsOk`, whose `{True}` pre
+# consumed no right (audit B1, #39).
+_SRV_REGS = [  # (variable, kind, collector value, (namespace, subsystem, name)), `init()`'s order
+    ('hasLeader', 'Gauge', 'chasLeader', ('etcd', 'server', 'has_leader')),
+    ('isLeader', 'Gauge', 'cisLeader', ('etcd', 'server', 'is_leader')),
+    ('leaderChanges', 'Counter', 'cleaderChanges', ('etcd', 'server', 'leader_changes_seen_total')),
+    ('heartbeatSendFailures', 'Counter', 'cheartbeatSendFailures', ('etcd', 'server', 'heartbeat_send_failures_total')),
+    ('applySnapshotInProgress', 'Gauge', 'capplySnapshotInProgress', ('etcd', 'server', 'snapshot_apply_in_progress_total')),
+    ('proposalsCommitted', 'Gauge', 'cproposalsCommitted', ('etcd', 'server', 'proposals_committed_total')),
+    ('proposalsApplied', 'Gauge', 'cproposalsApplied', ('etcd', 'server', 'proposals_applied_total')),
+    ('proposalsPending', 'Gauge', 'cproposalsPending', ('etcd', 'server', 'proposals_pending')),
+    ('proposalsFailed', 'Counter', 'cproposalsFailed', ('etcd', 'server', 'proposals_failed_total')),
+    ('requestDurationSec', 'HistogramVec', 'vrequestDurationSec', ('etcd', 'server', 'request_duration_seconds')),
+    ('leaseExpired', 'Counter', 'cLE', ('etcd_debugging', 'server', 'lease_expired_total')),
+    ('currentVersion', 'GaugeVec', 'vcurrentVersion', ('etcd', 'server', 'version')),
+    ('currentGoVersion', 'GaugeVec', 'vcurrentGoVersion', ('etcd', 'server', 'go_version')),
+    ('serverID', 'GaugeVec', 'vserverID', ('etcd', 'server', 'id')),
+    ('serverFeatureEnabled', 'GaugeVec', 'vserverFeatureEnabled', ('', '', 'etcd_server_feature_enabled')),
+    ('learnerPromoteSucceed', 'Counter', 'clearnerPromoteSucceed', ('etcd', 'server', 'learner_promote_successes')),
+    ('learnerPromoteFailed', 'CounterVec', 'vlearnerPromoteFailed', ('etcd', 'server', 'learner_promote_failures')),
+    ('fdUsed', 'Gauge', 'cfdUsed', ('os', 'fd', 'used')),
+    ('fdLimit', 'Gauge', 'cfdLimit', ('os', 'fd', 'limit'))]
+_SRVPM = '_root_.Perennial.github_com.prometheus.client_golang.prometheus'
+_SRVEP = 'EtcdGrove.prometheus'
+
+
+def _srv_coll(k, c):
+    """The collector (`GoInterfaceOk`) a variable of kind `k` holding `c` converts to, and its Go type."""
+    if k.endswith('Vec'):
+        ty = f'(go.GoType.PointerType {_SRVPM}.{k}.ty)'
+        return f'(interface.mk {ty} #{c})', ty
+    return c, f'{_SRVPM}.{k}.ty'
+
+
+def _srv_fq(ns, sub, name):
+    return f'({_SRVEP}.fqName go!"{ns}" go!"{sub}" go!"{name}")'
+
+
+def _srv_pre():
+    """The axiom's (and the witness's) precondition."""
+    L = ['isPkgInit (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus',
+         'isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version']
+    for x, k, c, fq in _SRV_REGS:
+        coll, _ = _srv_coll(k, c)
+        L += [f'globalAddr {x} ↦□ {c}' if k.endswith('Vec') else f'globalAddr {x} ↦□ GoInterface.ok {c}',
+              f'{_SRVEP}.collectorName {coll} {_srv_fq(*fq)}']
+    L += [f'⌜{_SRVEP}.vecLabels vcurrentVersion [go!"server_version"]⌝',
+          f'⌜{_SRVEP}.vecLabels vcurrentGoVersion [go!"server_go_version"]⌝',
+          f'{_SRVEP}.idToks ({_SRVEP}.PromRegGS.γ (GF := GF)) (regNames.map {_SRVEP}.descId ++ regKeys)']
+    return ' ∗\n        '.join(L)
+
+
+def _srv_args():
+    return (' '.join(c for _, k, c, _ in _SRV_REGS if not k.endswith('Vec')),
+            ' '.join(c for _, k, c, _ in _SRV_REGS if k.endswith('Vec')))
+
+
+def _srv_binders():
+    cs, vs = _srv_args()
+    return (f'[promreg_gs : {_SRVEP}.PromRegGS GF] [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions]\n'
+            f'    (wp_MustRegister : {_SRVEP}.MustRegister.spec (GF := GF) (hG := hG))\n'
+            f'    ({cs} : GoInterfaceOk)\n    ({vs} : Loc)')
+
+
+def _srv_model():
+    """The witness body: `init()`'s 19 registrations as goose writes them (an `exceptionSeq`'s second
+    argument runs first), without the two `Set`s."""
+    col = f'{_SRVPM}.Collector.ty'
+
+    def reg(x, k, c):
+        _, ty = _srv_coll(k, c)
+        conv = (f'(App (Val (GoInstruction (Convert {ty} {col}))) (App (Val (GoInstruction (GoLoad {ty}))) '
+                f'(App (Val (GoInstruction (GlobalVarAddr {x}))) (Val #()))))')
+        sl = (f'(App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType {col})))) '
+              f'(LiteralValue [(KeyedElement none (ElementExpression {col} (Var "$sl0")))]))')
+        call = f'(App (App (Val (GoInstruction (FuncResolve {_SRVPM}.MustRegister []))) (Val #())) (Var "$a0"))'
+        return f'(App (Val doExecute)\n    (Let "$a0" (Let "$sl0" {conv}\n    {sl})\n    {call}))'
+
+    def seq(rs):
+        if len(rs) == 1:
+            return reg(*rs[0])
+        return f'(App (App (Val exceptionSeq) (Lam BAnon\n  {seq(rs[1:])}))\n  {reg(*rs[0])})'
+    body = seq([(x, k, c) for x, k, c, _ in _SRV_REGS])
+    return f'(LamV BAnon\n  (Seq (App (Val exceptionDo)\n  {body})\n  (Val #())))'
+
+
+def _srv_witness_steps():
+    L = ['wp_start as ⟨' +  # (wp_start takes the two isPkgInit facts itself: Hpkg, Hpkg2)
+         ', '.join(f'#G{i}, #N{i}' for i in range(1, len(_SRV_REGS) + 1)) + ', %LcV, %LcGV, HR⟩',
+         'iunfold regNames at HR']
+    for i, (x, k, c, fq) in enumerate(_SRV_REGS, 1):
+        coll, _ = _srv_coll(k, c)
+        L += ['try wp_auto',
+              f'icases ({_SRVEP}.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR{i}, HR⟩',
+              f'wp_apply wp_slice_literal (l := [GoInterface.ok {coll}])', 'isplitr', '· ipureintro; rfl',
+              f'iintro %s{i} ⟨S{i}, -⟩', 'try wp_auto',
+              f'wp_apply (wp_MustRegister _ _ _ {_srv_fq(*fq)} (by decide +kernel)) $$ [S{i} HR{i}] as S{i}',
+              f'· iframe S{i} HR{i} N{i}', '  try iframe #']
+    L += ['try wp_auto', 'iclear HR', 'iapply HΦ', 'itrivial']
+    return L
+
+
+register(_SV, 'go_etcd_io.etcd.server.v3.etcdserver',
+         [(x, f'GoInterface.ok {_srv_coll(k, c)[0]}', 'NLE' if x == 'leaseExpired' else f'N{x}', fq)
+          for x, k, c, fq in _SRV_REGS], steps=False)
+_SV['before']['leaseExpired'] = [l.replace('⟨#CLE, -⟩', '⟨#CLE, #NLE⟩') for l in _SV['before']['leaseExpired']]
+_SV['regs_consumed'] = True
+_SV['imports'] = _SV['imports'] + ['Spec.github_com.prometheus.client_golang.prometheus.MustRegister',
+                                   'Proof.github_com.prometheus.client_golang.prometheus.Labels']
+opaque_initfn_cfg(_SV, 'go_etcd_io.etcd.server.v3.etcdserver',
+    "`metrics.go`'s 19 `prometheus.MustRegister` calls, then `currentVersion.With(...).Set(1)` and "
+    "`currentGoVersion.With(...).Set(1)`",
+    """Its precondition is what the real body needs not to panic: prometheus and `api/v3/version`
+initialized; each of the 19 variables holding, for good, a collector describing exactly one valid
+descriptor of its name (`collectorName`, what the constructors' specs give); the two version vectors'
+label names (`vecLabels`: `With` gets exactly those labels, whose values `version.Version` and
+`runtime.Version()` are ASCII); `MustRegister`'s spec (a hypothesis: the function is translated, its
+`wp_proof` proved over client_golang's registry); and **the rights to register the 19 names' IDs**
+(`idToks`, this package's `regNames`), which it consumes: each `MustRegister` registers one ID, so
+no proof keeps a right to register one again (until 2026-12-15 the pre was `True`, and a closed proof
+could keep those rights and "prove" a second `MustRegister` of one of them safe, which panics in Go:
+audit B1, #39).""")
+_cs, _vs = _srv_args()
+_SV['opaque_initfn']['init.«0»'].update(
+    custom=(['axiom init_0_implOk ' + _srv_binders() + ' :',
+             '    {{ ' + _srv_pre() + ' }}',
+             '      (App (Val init.«0».impl) (Val #()))',
+             '    {{ RET #(); True }}',
+             '',
+             "/-- The model of `init.«0».impl`: `metrics.go`'s `init` up to its two `Set`s, the 19",
+             'registrations in its order (each: load the variable, convert it to `Collector`, `MustRegister`',
+             'of a one-element slice), as goose translates them. -/',
+             'noncomputable def init_0_implOk_model : val :=',
+             '  ' + _srv_model(),
+             '',
+             '/-- **`init_0_implOk` has a model.** The same triple, of `init_0_implOk_model` in place of the',
+             '`opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the model turns the',
+             "axiom into this theorem. Each registration consumes one right (`MustRegister`'s spec). -/",
+             'theorem init_0_implOk_witness ' + _srv_binders() + ' :',
+             '    {{ ' + _srv_pre() + ' }}',
+             '      (App (Val init_0_implOk_model) (Val #()))',
+             '    {{ RET #(); True }} := by'] +
+            ['  ' + l for l in _srv_witness_steps()] + ['']),
+    apply=([f'ipersist H{x}' for x, _, _, _ in _SRV_REGS] +
+           ['wp_func_call',
+            f'wp_apply (init_0_implOk ({_SRVEP}.MustRegister.wp_proof ({_SRVEP}.Registry.MustRegister.wp_proof '
+            f'{_SRVEP}.Registry.Register.wp_proof)) {_cs} {_vs}) $$ [HR]',
+            '· iframe HR', '  iframe #', '  repeat (first | (ipureintro; assumption) | iPkgInit | iframe #)']))
+_SV['finish'] = [l for l in _SV['finish'] if l not in [f'ipersist H{x}' for x, _, _, _ in _SRV_REGS]]
 
 _V_ERRS = ['ErrGRPCEmptyKey', 'ErrGRPCInvalidSortOption', 'ErrGRPCValueProvided', 'ErrGRPCLeaseProvided',
            'ErrGRPCTooManyOps', 'ErrGRPCDuplicateKey', 'ErrGRPCKeyNotFound', 'ErrGRPCNoSpace',
@@ -4768,24 +4975,15 @@ assert '(#81 nc, 2026-12-03) `logger`' in _G['doc']
 SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
     doc='''Its fact is `True`. Its initializer allocates its translated variables, initializes its imports
 (`fmt`, `os`, `grpclog`, `errors`, `regexp`, `strconv`, `strings`), runs its variables' initializers --
-`grpclogLogger = grpclog.Component("binarylog")` (`Component`'s proof), the untranslated ones (the
-trust-boundary axiom `opaqueInitsOk`: the four constant `regexp.MustCompile` patterns, the test-only
-function values `MdToMetadataProto`, `AddrToProto`, and `DefaultSink = &noopSink{}`, whose types name the
-untranslated `grpc_binarylog_v1`), `AllLogger = NewLoggerFromConfigString("*")` -- and its `init` (`binLogger =
+`grpclogLogger = grpclog.Component("binarylog")` (`Component`'s proof), the trusted ones, each an `opaque`
+body with its trust-boundary axiom `X_initOk` (the four constant `regexp.MustCompile` patterns, the
+test-only function values `MdToMetadataProto`, `AddrToProto`, and `DefaultSink = &noopSink{}`, whose types
+name the untranslated `grpc_binarylog_v1`; etcd-grove#94, 2026-12-15, until then names-only and one axiom
+`opaqueInitsOk`), `AllLogger = NewLoggerFromConfigString("*")` -- and its `init` (`binLogger =
 NewLoggerFromConfigString(os.Getenv("GRPC_BINARY_LOG_FILTER"))`), on the path where the process's
 environment does not set the variable (`hbinlog`: `os.Getenv` returns `""`, so no binary logger, `nil`;
 env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the trust-boundary axiom
 `initFuncsOk`).''',
-    opaque_doc_extra=['Narrowed (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500, deviation 1 (a)',
-                      'of 7364495166) from nine to these seven:',
-                      '(1-4) the four constant `regexp.MustCompile` patterns (`env_config.go`: `longMethodConfigRegexp`,',
-                      '`headerConfigRegexp`, `messageConfigRegexp`, `headerMessageConfigRegexp`; Go compiles them at',
-                      'every start of a program importing grpc, whatever its environment);',
-                      '(5-7) the two test-only function values `MdToMetadataProto = mdToMetadataProto`,',
-                      '`AddrToProto = addrToProto` (`binarylog_testutil.go`) and `DefaultSink = &noopSink{}` (`sink.go`),',
-                      'whose types name `binarylog/grpc_binarylog_v1`\'s messages, a protobuf package not translated',
-                      '(each a function value or an allocation of an empty struct: it cannot panic). These three are',
-                      'retired when that package\'s descriptor initializer is translated (#37\'s route).'],
     alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
     imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
@@ -4801,6 +4999,32 @@ env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the tr
                         'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [{Hd:strings}] as %lNil -',
                         'try wp_auto']},
 )
+
+# (etcd-grove#94, 2026-12-15) its seven untranslated variable initializers trusted, `opaque` bodies
+# (TrustedCode/google_golang_org/grpc/internal/binarylog.lean), each with its axiom and witness (until
+# then one axiom, `opaqueInitsOk`, narrowed by env80 from nine to these seven, decision R1 of #81
+# 7361614500; the three test/sink ones are retired when `grpc_binarylog_v1` is translated, #37's route)
+_BL = SPECIAL['google_golang_org.grpc.internal.binarylog']
+for _x, _what in [('MdToMetadataProto', '`MdToMetadataProto = mdToMetadataProto`, `binarylog_testutil.go`'),
+                  ('AddrToProto', '`AddrToProto = addrToProto`, `binarylog_testutil.go`')]:
+    opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', _x, _what,
+                       '''It stores a top-level function value (a test-only export) into the variable:
+it cannot panic, and the variable is not allocated, so it changes nothing a proof owns.''')
+for _x, _pat in [('longMethodConfigRegexp', r'^([\w./]+)/((?:\w+)|[*])(.+)?$'),
+                 ('headerConfigRegexp', r'^{h(?::(\d+))?}$'),
+                 ('messageConfigRegexp', r'^{m(?::(\d+))?}$'),
+                 ('headerMessageConfigRegexp', r'^{h(?::(\d+))?;m(?::(\d+))?}$')]:
+    opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', _x,
+                       f'`{_x} = regexp.MustCompile({_x}Str)`, `env_config.go`, the constant `` {_pat} ``',
+                       '''`MustCompile` panics only if its pattern does not compile, and this constant
+compiles (Go's `regexp.Compile` returns no error; Go runs it at every start of a program importing grpc,
+whatever its environment); it allocates the compiled `*Regexp` and stores it into the variable, which is
+not allocated here (every load of it is stuck: the translated `parseHeaderMessageLengthConfig` loads the
+three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.''')
+opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', 'DefaultSink',
+                   '`DefaultSink Sink = &noopSink{}`, `sink.go`',
+                   '''It allocates an empty struct and stores the interface value into the variable: it
+cannot panic, and the variable is not allocated, so it changes nothing a proof owns.''')
 
 SPECIAL['google_golang_org.grpc.credentials']['doc'] = '''Its fact is `True`. Its initializer initializes its
 imports, allocates `logger` and ''' + _LOGGER_DOC + '.'
@@ -6617,7 +6841,12 @@ def _gen(p, cfg=None):
     opaque_initfn = cfg.get('opaque_initfn', {})
     for x in opaque_initfn:
         assert ('initfn', x) in items, (p, x, 'opaque_initfn: no FuncUnfold (not trusted?)')
-    if opq or opqf or newvars or custom or custom_initfn or opaque_initfn:
+    # (etcd-grove#94, 2026-12-15) a trusted variable whose initializer's `TrustedCode` model is an
+    # `opaque` body `X.init`: the axiom `name` is about it, `name_witness` its model, as above
+    opaque_varinit = cfg.get('opaque_varinit', {})
+    for x in opaque_varinit:
+        assert ('trusted', x) in items, (p, x, 'opaque_varinit: not a trusted initializer')
+    if opq or opqf or newvars or custom or custom_initfn or opaque_initfn or opaque_varinit:
         A('section opaqueInits')
         A(f'namespace {p}')
         A('variable [GooseExts] [GooseSemantics] [GooseInterp]')
@@ -6669,6 +6898,19 @@ def _gen(p, cfg=None):
             A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val {x}.init) (Val #()))')
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
             A('')
+            if 'witness' in c:
+                # (etcd-grove#94, 2026-12-15) the model the pin gate asks of an axiom over an `opaque`
+                # `X.init`: the same triple, of a concrete body, in every instance
+                assert 'binder' not in c, (p, x, 'custom witness with a binder')
+                A(f'/-- **`{x}_init` has a model.** The same triple, of a witness body in place of the `opaque`')
+                A(f'`{x}.init`, holds in every instance: interpreting the opaque as the witness turns the axiom')
+                A('into this theorem (etcd-grove#94). ' + c.get('witness_doc', '') + ' -/')
+                A(f'theorem {x}_init_witness :')
+                A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #()))')
+                A(f'    {{{{ RET #(); {c["post"]} }}}} := by')
+                for l in c['witness_proof']:
+                    A('  ' + l)
+                A('')
         for x, c in custom_initfn.items():
             # (sweep repairs 1, B5, 2026-11-08) an untranslated `init` function with a spec of its
             # own (`k8s.io/apiserver/pkg/features`' registration), instead of `initFuncsOk`'s `True`
@@ -6678,12 +6920,27 @@ def _gen(p, cfg=None):
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
             A('')
         for x, c in opaque_initfn.items():
+            if 'custom' in c:
+                continue
             A(c['doc'])
             A(f'axiom {c["name"]} :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.impl) (Val #())) {{{{ RET #(); True }}}}')
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
             A(f'of the `opaque` `{x}.impl`, holds in every instance: interpreting the opaque as the witness')
+            A('turns the axiom into this theorem. -/')
+            A(f'theorem {c["name"]}_witness :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #())) {{{{ RET #(); True }}}} := by')
+            for l in c['witness_proof']:
+                A('  ' + l)
+            A('')
+        for x, c in opaque_varinit.items():
+            A(c['doc'])
+            A(f'axiom {c["name"]} :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.init) (Val #())) {{{{ RET #(); True }}}}')
+            A('')
+            A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
+            A(f'of the `opaque` `{x}.init`, holds in every instance: interpreting the opaque as the witness')
             A('turns the axiom into this theorem. -/')
             A(f'theorem {c["name"]}_witness :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #())) {{{{ RET #(); True }}}} := by')
@@ -6718,6 +6975,24 @@ def _gen(p, cfg=None):
         A(f'def regQs : List (GoString × List GoString × List w64) :=\n  {qs_lit(rl)}')
         A('')
         A(f'end {p}')
+        A('')
+    # (#94, 2026-12-15) an opaque `init` whose axiom has a statement of its own (`custom`: the lines of
+    # the axiom, its model and its witness, after `regNames`, over `HasLC.hasLC`: etcdserver's)
+    for x, c in opaque_initfn.items():
+        if 'custom' not in c:
+            continue
+        A('section opaqueInitsCustom')
+        A(f'namespace {p}')
+        A('variable [GooseExts] [GooseSemantics] [GooseInterp]')
+        A('variable [go_gctx : GoGlobalContext]')
+        A('variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]')
+        A('variable [sem : go.Semantics]')
+        A('')
+        A(c['doc'])
+        for l in c['custom']:
+            A(l)
+        A(f'end {p}')
+        A('end opaqueInitsCustom')
         A('')
     i_init = len(lines)
     A('section init')
@@ -6793,7 +7068,8 @@ def _gen(p, cfg=None):
             A('    (hL := rfl) (hL\' := rfl) $$ [Hown] HΦ')
             A('  iframe Hown')
             A('  iintro ⟨Hown, HR⟩')
-            A(f'  iunfold _root_.Perennial.{p}.regNames at HR')
+            if not cfg.get('regs_consumed'):  # (#94) the opaque `init`'s axiom takes `HR` folded
+                A(f'  iunfold _root_.Perennial.{p}.regNames at HR')
         else:
             A('  iapply EtcdGrove.wp_package_init_resL (heq := Hinit.1) $$ [Hown] HΦ')
             A('  iframe Hown')
@@ -6847,6 +7123,8 @@ def _gen(p, cfg=None):
                 A('  ' + hdsub(l))
         elif kind == 'opaque':
             A(f'  wp_apply (opaqueInitsOk {x}.init (by mem_tac))')
+        elif kind == 'trusted' and x in opaque_varinit:
+            A(f'  wp_apply {opaque_varinit[x]["name"]}  -- {x}: its trusted initializer, an opaque body')
         elif kind == 'trusted' and x in cfg.get('trusted', {}):
             # (2026-11-07) a trusted initializer with steps of its own (`os.Stderr`'s model)
             A(f'  -- {x}: its trusted initializer')
@@ -6858,8 +7136,12 @@ def _gen(p, cfg=None):
             A(f'  wp_apply (initFuncsOk {x} (by mem_tac))')
         elif kind == 'initfn' and x in opaque_initfn:
             A(f'  -- the trusted {x}: its `Assumptions` field unfolds it to its opaque body, of axiom `{opaque_initfn[x]["name"]}`')
-            A('  wp_func_call')
-            A(f'  wp_apply {opaque_initfn[x]["name"]}')
+            if 'apply' in opaque_initfn[x]:
+                for l in opaque_initfn[x]['apply']:
+                    A('  ' + hdsub(l))
+            else:
+                A('  wp_func_call')
+                A(f'  wp_apply {opaque_initfn[x]["name"]}')
         elif kind == 'initfn' and x in cfg.get('initfn_apply', {}):
             # (dsv-retire-3, 2026-11-26) a translated `init` with a spec of its own (a loop: zerolog's
             # `internal/json`), applied instead of stepped into
@@ -6885,7 +7167,9 @@ def _gen(p, cfg=None):
                 A('  ' + hdsub(l))
     for l in before.pop('$inits', []) + before.pop('$end', []):
         A('  ' + hdsub(l))
-    if form == 'self':
+    if form == 'self' and cfg.get('regs_consumed'):
+        pass  # (#94) the rights `HR` went to the opaque `init`'s axiom (`regs_consumed`)
+    elif form == 'self':
         # (prom-registry) the rights left after the registrations: the other IDs' (`regKeys`)
         A('  icases (EtcdGrove.prometheus.idToks_names_nil (GF := GF) _ _).1 $$ HR with HRK' if p in REG_KEYS
           else '  iclear HR')

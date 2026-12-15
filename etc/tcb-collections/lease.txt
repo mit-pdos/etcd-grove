@@ -23,6 +23,7 @@ axiom pbLeaseRevokeRequestT_reg 13399882343743720180
 axiom pbLeaseRevokeResponseT_reg 2519472764874470208
 axiom strings.ToLower.wp_proof 16457426576493060671
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
