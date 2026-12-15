@@ -1555,7 +1555,17 @@ variable [sem : go.Semantics]
         return r
 
     def emit_cache(fn):
-        args = " ".join(arg(fn, c) for c in callees[fn])
+        if sys.argv[1] == "--apply" and fn == "newApplierV3":
+            # The chain needs the installed quota for LeaseGrant. Use the same
+            # callees as wp_newQuotaApplierV3 with the stronger constructor.
+            backend, quota, auth = callees[fn]
+            new, *ops = (arg(quota, c) for c in callees[quota])
+            args = (f"{arg(fn, backend)}\n"
+                    f"    ({specref(quota)}.wp_withQuota {new}\n"
+                    f"      {' '.join(ops)})\n"
+                    f"    {arg(fn, auth)}")
+        else:
+            args = " ".join(arg(fn, c) for c in callees[fn])
         body = f"{specref(fn)}.wp_proof{sfx(fn)}" + (f" {args}" if args else "")
         # the specs with ghost state (the store's) take `[AllG GF]`
         src = open(spec_file(fn)).read()
