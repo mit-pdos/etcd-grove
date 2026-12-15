@@ -131,7 +131,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       · imodintro; iintro -; iexact Hn
   ihave Hout := Rep.blank_own out $$ Hblank
   (try wp_auto)
-  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc', #Hctx', %vver, #Hver⟩
+  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc', -, #Hctx', %vver, #Hver⟩
   subst Hc'
   (try wp_auto)
   wp_apply wp_filter opts vs retryApplyOk (fun _ => inferInstance) $$ [$Hopts]
