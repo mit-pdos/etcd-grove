@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeHeld
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartCoreDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootRestartG
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.ImageClass
 
 @[expose] public section
 
@@ -225,7 +226,7 @@ def bootContractRCQPreH (K : RestartSeam GF) (R : IProp GF)
               (A : List EntryModel) (D : Data) (mb : Membership) (u : Bool)
               (Hk : Data → IProp GF) (γA : ApplyNames) (gBoot : GName) (tag : Option Nat) (ρw : GName),
               ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
-                γ.cl.bootLen ≤ σ.commit ∧ uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
+                γ.cl.bootLen ≤ σ.commit ∧ uint.nat i = A.length ∧ imageRestAtG ρo.rd.kv γ.boot i A D ∧
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧

@@ -67,7 +67,7 @@ variable [π : NetProtoGS]
 
 /-- Law (6) for both constructors at the same member. -/
 theorem start_guarded (a : Inputs) :
-    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
+    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth := by
   intro L γm ds lg _ _ _ hrb
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -96,10 +96,10 @@ theorem bootCfg_of_kvCongr {d : Deployment} {k k' : KVNames} (hd : d.WellFormed)
 
 /-- Law (4) on disk images. The fresh constructor supplies the other case. -/
 theorem newServer_law_imageGuarded (a : Inputs)
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none)
+    (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    (hSO : Robust.MemberDiskI.StartOk c d bl)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
   let KS := seams G π bl c d i
@@ -149,7 +149,6 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
-  rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
@@ -159,13 +158,13 @@ theorem newServer_law_imageGuarded (a : Inputs)
     (by rw [hidm']; exact gms_zip_mem d i m hm)
   obtain ⟨-, hps, -, -, hid, -⟩ := HU _ Hurls
   have hwcfg : restartWalkCfg c.γ (memberIdD d i)
-      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+      (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := by
     refine ⟨?_, hid.symm, ?_, bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
     · exact hvs.trans hps.symm
     · have hId : memberIdD d i = bootGo.id
-          (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+          (memberCfg (configOf d m cl) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
           ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := hid.symm
       unfold bootGo.idRaftOk
@@ -192,7 +191,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   obtain ⟨hcgo, hgeno, hok, hbind, hcbl, hhnl, hmem⟩ := Hρo
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
-  imod (etcdstart.memberRestartFacts_alloc hnn { c.γ with reg := r } ρo (memberIdD d i)) $$ Hrf
+  imod (etcdstart.memberRestartFacts_alloc hnn { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth)) $$ Hrf
     with ⟨%ρ, %E₀, %Φs, %Hρr, Hrb⟩
   obtain ⟨Hrn, -⟩ := Hρr
   iunfold etcdstart.memberRestartBoot at Hrb
@@ -243,7 +242,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     iexact Hnp
   ihave Hγa' : srvAuthNamesFresh γa $$ [Hγa]
   · iapply (MemberDir.namesFresh_true_iff_srv γa).1; iexact Hγa
-  ihave #Hro : bootCfgRO (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  ihave #Hro : bootCfgRO (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ $$ []
   · iunfold bootCfgRO
@@ -258,7 +257,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     ipureintro; exact fun _ => etcd_dist.advOk_iuOf Hd m (List.mem_of_getElem? hm)
   letI : MemStorReg etcdDistGF := ⟨r⟩
   iapply (coreGuarded ⟨fl, lctx, nh, gs, th, cr⟩
-      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+      (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
       ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa Rf
@@ -266,7 +265,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (fun γA ρw => memberRestartSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γA ρw)
       (memberRestartPinnedSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (memberRestartPinned_seed c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
-      hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hau' hlgρ
+      hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hlgρ
       (by rw [hlmρ]; exact fun h => nomatch h) hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
@@ -278,7 +277,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
-      (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+      (lease.bootCfg_none _ _ hlmρ)
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (lawSeam c d bl i π ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
@@ -341,7 +340,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
       iexact Hfgc
     iExactEq Hmw; rfl
   iunfold builtRFRestartPinned
-  iexists γw, γd, γf, (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  iexists γw, γd, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p
   isplitr

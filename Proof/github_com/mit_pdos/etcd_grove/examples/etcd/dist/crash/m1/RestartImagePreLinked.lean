@@ -56,7 +56,7 @@ abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         RestartSeam.hn.law (KS L γw γd γf) ∧
         (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
           (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
-      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
+      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
       bootContractRCQPreH (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d)
         ρo c.γ.boot.length (fun γA ρw => tickets γA ρw L γw γd γf) ∗
@@ -72,7 +72,7 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
-theorem restart_linkedPreH (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+theorem restart_linkedPreH (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) := by

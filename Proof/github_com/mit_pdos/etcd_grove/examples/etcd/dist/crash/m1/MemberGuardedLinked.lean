@@ -54,12 +54,11 @@ private theorem fresh_withBuilt (R : ImgR etcdDistGF)
 The constructor at a fresh disk supplies the remaining case of NewServer. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
     (i : Nat) (a : Inputs) (Hd : d.WellFormed)
-    (Hcls : d.cfg.auth = false ∧ lmOf d = .none)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
-    (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth)
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i) :
-    ImgR.Hyps (memberGuarded c d bl i π a) c d bl i := by
+    ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth := by
   have hname := memberNameD_len d i Hd
   let R := member c d bl i (pinInputs a)
   let B := builtPinned c d bl i π a
@@ -75,8 +74,8 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     cmp := skelK_Clb_cmp (memberClD c d bl).γ.cl
     rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
     fr := fresh_withBuilt R B c d bl i
-      (fresh c d bl i (pinInputs a) Hd Hcls.1 hb h crashCoreUF_law_holds crashCoreRF_law_holds)
-    newServer := newServer_law_imageGuarded c d bl i a Hd Hcls hcret hb he hs hf
+      (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds)
+    newServer := newServer_law_imageGuarded c d bl i a Hd hcret hb he hs hf
     start := start_guarded c d bl i a }
 
 end X04
