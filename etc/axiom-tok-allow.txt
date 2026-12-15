@@ -405,7 +405,7 @@ trunc Perennial.EtcdGrove.etcd_dist.authd.Lease_LeasesOn_dist.wp_proof
 trunc Perennial.github_com.go_redis.redis.v8.wp_initialize'
 
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): swiftpaxos's gob axioms
-entry Perennial.encoding.gob.Decoder.Decode.wp_proof 3:E:produced1/consumed0  E is the reader's error predicate, `∃`-bound inside the consumed (persistent) `bufio.readsOk rd I`; it occurs produced only in the post of the reader's own `Read` contract (`io.readerOk ri Pre I E`), which `Decode` calls; the axiom's post holds no `E` (review notes/axiom-review/dsv-fix4/encoding-gob.md)
+entry Perennial.encoding.gob.Decoder.Decode.implOk 3:E:produced1/consumed0  E is the reader's error predicate, `∃`-bound inside the consumed (persistent) `bufio.readsOk rd I`; it occurs produced only in the post of the reader's own `Read` contract (`io.readerOk ri Pre I E`), which `Decode` calls; the axiom's post holds no `E` (review notes/axiom-review/dsv-fix4/encoding-gob.md)
 
 # (quepaxa-port, 2026-12-02) `sync.Map`'s three method axioms (Proof/sync/Map__{Delete,Load,Store}.lean;
 # quepaxa-plain plan §9 axioms 11-17, approved by coordinator-E, mit-pdos/etcd-grove#76 7331884252, and

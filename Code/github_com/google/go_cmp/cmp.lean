@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import TrustedCode.github_com.google.go_cmp.cmp
 
 @[expose] public section
 
@@ -1699,6 +1700,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   commentString_instance : commentString.TypeAssumptions
   valueNode_instance : valueNode.TypeAssumptions
   reportRecord_instance : reportRecord.TypeAssumptions
+  Diff_unfold : FuncUnfold Diff [] Diff.impl
 
 attribute [instance] Assumptions.state_instance
   Assumptions.recChecker_instance
@@ -1755,6 +1757,7 @@ attribute [instance] Assumptions.state_instance
   Assumptions.commentString_instance
   Assumptions.valueNode_instance
   Assumptions.reportRecord_instance
+  Assumptions.Diff_unfold
 
 end github_com.google.go_cmp.cmp
 

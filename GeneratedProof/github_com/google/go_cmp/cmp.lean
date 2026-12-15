@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.github_com.google.go_cmp.cmp
 public import Perennial.Golang.Theory
 public import Code.github_com.google.go_cmp.cmp
 

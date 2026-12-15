@@ -1,6 +1,8 @@
 /-
 Trusted code for `encoding/gob` (the standard library, go1.27.3 `src/encoding/gob`, names and types only otherwise), in namespace `encoding.gob` like the generated package
 (`Code/encoding/gob.toml`): its `init` functions, as `opaque` bodies (etcd-grove#94, the init-pin batch, 2026-12-15).
+Since etcd-grove#94 N10 (2026-12-15) also the names-only functions the trust-boundary axioms
+speak of, as `opaque` bodies (below).
 -/
 module
 
@@ -64,6 +66,30 @@ and it is the theorem `init_2_implOk_witness` (same file). Until 2026-12-15 the 
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«2»` of whatever instance (pin gate, etcd-grove#94). -/
 opaque init.«2».impl : val
+
+/-! Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the
+package's `Assumptions` pin the table entry (`FuncUnfold`, `MethodUnfold (ptr T)`). **Not models**:
+the claim made about each is its trust-boundary axiom `X.implOk`
+(`SwiftPaxos/Proof/encoding/gob/<X>.lean`). -/
+
+/-- `encoder.go:34` (go1.27.3) `func NewEncoder(w io.Writer) *Encoder`: allocates the encoder and its
+maps, its writer list `[w]`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom `encoding.gob.NewEncoder.implOk`. -/
+opaque NewEncoder.impl : val
+
+/-- `decoder.go:45` (go1.27.3) `func NewDecoder(r io.Reader) *Decoder`: wraps `r` in a `bufio.Reader`
+unless it is an `io.ByteReader`, allocates the decoder and its maps. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
+`encoding.gob.NewDecoder.implOk`. -/
+opaque NewDecoder.impl : val
+
+/-- `encoder.go:175` (go1.27.3) `func (enc *Encoder) Encode(e any) error`:
+`enc.EncodeValue(reflect.ValueOf(e))` (type definitions not yet sent, then the value, each a
+length-prefixed message written to the writer). **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom `encoding.gob.Encoder.EncodeW.implOk`. -/
+opaque Encoder.Encode.impl : val
+
+/-- `decoder.go:195` (go1.27.3) `func (dec *Decoder) Decode(e any) error`: `e` must be a pointer
+(else an error), then `dec.DecodeValue(reflect.ValueOf(e))` (reads type definitions, then one value).
+**An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom `encoding.gob.Decoder.Decode.implOk`. -/
+opaque Decoder.Decode.impl : val
 
 end code
 end

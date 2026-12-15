@@ -1,6 +1,8 @@
 /-
 Trusted code for `github.com/gogo/protobuf/proto` (github.com/gogo/protobuf v1.3.2, names and types only otherwise), in namespace `github_com.gogo.protobuf.proto` like the generated package
 (`Rabia/Code/github_com/gogo/protobuf/proto.toml`): its `init` functions, as `opaque` bodies (etcd-grove#94, the init-pin batch, 2026-12-15).
+Since etcd-grove#94 N10 (2026-12-15) also the names-only functions the trust-boundary axioms
+speak of, as `opaque` bodies (below).
 -/
 module
 
@@ -58,6 +60,27 @@ and it is the theorem `init_2_implOk_witness` (same file). Until 2026-12-15 the 
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«2»` of whatever instance (pin gate, etcd-grove#94). -/
 opaque init.«2».impl : val
+
+/-! Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the
+package's `Assumptions` pin the table entry (`FuncUnfold`). **Not models**: the claim made about each
+is its trust-boundary axiom `X.implOk` (`Rabia/Proof/github_com/gogo/protobuf/proto/<X>.lean`). -/
+
+/-- `proto/properties.go:518` (gogo/protobuf v1.3.2) `func RegisterEnum(typeName string,
+unusedNameMap map[int32]string, valueMap map[string]int32)`: panics if `typeName` is in
+`enumValueMaps` (or `enumStringMaps`), else stores both maps under it. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
+`github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType`. -/
+opaque RegisterEnum.impl : val
+
+/-- `proto/properties.go:605` (gogo/protobuf v1.3.2) `func RegisterFile(filename string,
+fileDescriptor []byte)`: `protoFiles[filename] = fileDescriptor`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
+`github_com.gogo.protobuf.proto.RegisterFile.implOk`. -/
+opaque RegisterFile.impl : val
+
+/-- `proto/properties.go:545` (gogo/protobuf v1.3.2) `func RegisterType(x Message, name string)`: logs
+and returns on a duplicate `name`; else stores a typed nil (or `reflect.Zero` of `x`'s type, which
+panics on a nil `x`) in `protoTypedNils` and `name` in `revProtoTypes`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
+`github_com.gogo.protobuf.proto.RegisterType.implOk`. -/
+opaque RegisterType.impl : val
 
 end code
 end
