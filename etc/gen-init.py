@@ -10,7 +10,8 @@ gets a trust-boundary axiom of the file: `opaqueInitsOk` (it runs), `errorsNewVa
 gc names them): a translated one is stepped into, an untranslated one (no `FuncUnfold`) gets the
 trust-boundary axiom `initFuncsOk` (it returns), and a trusted one whose model is an `opaque` body
 (`opaque_initfn`, `opaque_initfn_cfg`, etcd-grove#94, 2026-12-15) gets a trust-boundary axiom about that body, with
-the theorem that a witness body satisfies it. The packages are the import closure
+the theorem that a witness body satisfies it; so does a trusted variable whose initializer's model is an
+`opaque` body `X.init` (`opaque_varinit`, `opaque_varinit_cfg`, etcd-grove#94). The packages are the import closure
 of `ROOTS`, but Perennial's (with a `Link`), raft's (`Proof/go_etcd_io/raft/v3/Init.lean`), the
 B-tree's (`initialize.lean`) and `NOT_YET`; a package whose fact is not `True` or whose
 initializer runs translated code needs an entry in `SPECIAL` (the per-package doc, axioms, the
@@ -426,6 +427,25 @@ semantics instance, to which the package's `Assumptions` pin the function table 
 {why} The axiom mentions no table entry, so no instance can refute it by binding `{x}` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `{name}_witness` is its model. -/''',
+        witness='λ: <>, #()',
+        witness_proof=['wp_start', 'iapply HΦ', 'itrivial'])
+    return cfg
+
+def opaque_varinit_cfg(cfg, p, x, what, why):
+    """(#94, 2026-12-15) The package config `cfg` of package `p` gets its trusted variable `x` (goose
+    `trusted`) whose initializer's `TrustedCode` model is the `opaque` body `x.init`, instance-independent
+    and called directly by `initialize'` (no function-table entry, so nothing for `Assumptions` to pin):
+    the trust-boundary axiom `<x>_initOk` about that body (it returns) and its witness theorem. `what`
+    is the Go code (for the doc), `why` why it returns."""
+    name = f'{x}_initOk'
+    tc = 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
+    cfg.setdefault('opaque_varinit', {})[x] = dict(
+        name=name,
+        doc=f'''/-- **The trust boundary: `{p}`'s variable `{x}`'s initializer returns.** Its body is the
+`opaque` `{x}.init` (`{tc}`: {what}, untranslated), an uninterpreted constant the same in every
+semantics instance, which `initialize'` calls directly (no function-table entry). {why}
+`{name}_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
+untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/''',
         witness='λ: <>, #()',
         witness_proof=['wp_start', 'iapply HΦ', 'itrivial'])
     return cfg
@@ -4927,24 +4947,15 @@ assert '(#81 nc, 2026-12-03) `logger`' in _G['doc']
 SPECIAL['google_golang_org.grpc.internal.binarylog'] = dict(
     doc='''Its fact is `True`. Its initializer allocates its translated variables, initializes its imports
 (`fmt`, `os`, `grpclog`, `errors`, `regexp`, `strconv`, `strings`), runs its variables' initializers --
-`grpclogLogger = grpclog.Component("binarylog")` (`Component`'s proof), the untranslated ones (the
-trust-boundary axiom `opaqueInitsOk`: the four constant `regexp.MustCompile` patterns, the test-only
-function values `MdToMetadataProto`, `AddrToProto`, and `DefaultSink = &noopSink{}`, whose types name the
-untranslated `grpc_binarylog_v1`), `AllLogger = NewLoggerFromConfigString("*")` -- and its `init` (`binLogger =
+`grpclogLogger = grpclog.Component("binarylog")` (`Component`'s proof), the trusted ones, each an `opaque`
+body with its trust-boundary axiom `X_initOk` (the four constant `regexp.MustCompile` patterns, the
+test-only function values `MdToMetadataProto`, `AddrToProto`, and `DefaultSink = &noopSink{}`, whose types
+name the untranslated `grpc_binarylog_v1`; etcd-grove#94, 2026-12-15, until then names-only and one axiom
+`opaqueInitsOk`), `AllLogger = NewLoggerFromConfigString("*")` -- and its `init` (`binLogger =
 NewLoggerFromConfigString(os.Getenv("GRPC_BINARY_LOG_FILTER"))`), on the path where the process's
 environment does not set the variable (`hbinlog`: `os.Getenv` returns `""`, so no binary logger, `nil`;
 env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the trust-boundary axiom
 `initFuncsOk`).''',
-    opaque_doc_extra=['Narrowed (env80, 2026-12-02, #80 + binarylog (d), decision R1 of #81 7361614500, deviation 1 (a)',
-                      'of 7364495166) from nine to these seven:',
-                      '(1-4) the four constant `regexp.MustCompile` patterns (`env_config.go`: `longMethodConfigRegexp`,',
-                      '`headerConfigRegexp`, `messageConfigRegexp`, `headerMessageConfigRegexp`; Go compiles them at',
-                      'every start of a program importing grpc, whatever its environment);',
-                      '(5-7) the two test-only function values `MdToMetadataProto = mdToMetadataProto`,',
-                      '`AddrToProto = addrToProto` (`binarylog_testutil.go`) and `DefaultSink = &noopSink{}` (`sink.go`),',
-                      'whose types name `binarylog/grpc_binarylog_v1`\'s messages, a protobuf package not translated',
-                      '(each a function value or an allocation of an empty struct: it cannot panic). These three are',
-                      'retired when that package\'s descriptor initializer is translated (#37\'s route).'],
     alloc_types={'grpclogLogger': 'GoInterface', 'binLogger': 'GoInterface', 'AllLogger': 'GoInterface'},
     imports=['Proof.google_golang_org.grpc.grpclog.Component', 'Proof.os.GetenvLinked', 'Proof.os.PkgInit',
              'Proof.google_golang_org.grpc.internal.binarylog.NewLoggerFromConfigStringLinked'],
@@ -4960,6 +4971,32 @@ env80, 2026-12-02, #80 + binarylog (d); until then names only, its `init` the tr
                         'wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"" (Or.inl rfl)) $$ [{Hd:strings}] as %lNil -',
                         'try wp_auto']},
 )
+
+# (etcd-grove#94, 2026-12-15) its seven untranslated variable initializers trusted, `opaque` bodies
+# (TrustedCode/google_golang_org/grpc/internal/binarylog.lean), each with its axiom and witness (until
+# then one axiom, `opaqueInitsOk`, narrowed by env80 from nine to these seven, decision R1 of #81
+# 7361614500; the three test/sink ones are retired when `grpc_binarylog_v1` is translated, #37's route)
+_BL = SPECIAL['google_golang_org.grpc.internal.binarylog']
+for _x, _what in [('MdToMetadataProto', '`MdToMetadataProto = mdToMetadataProto`, `binarylog_testutil.go`'),
+                  ('AddrToProto', '`AddrToProto = addrToProto`, `binarylog_testutil.go`')]:
+    opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', _x, _what,
+                       '''It stores a top-level function value (a test-only export) into the variable:
+it cannot panic, and the variable is not allocated, so it changes nothing a proof owns.''')
+for _x, _pat in [('longMethodConfigRegexp', r'^([\w./]+)/((?:\w+)|[*])(.+)?$'),
+                 ('headerConfigRegexp', r'^{h(?::(\d+))?}$'),
+                 ('messageConfigRegexp', r'^{m(?::(\d+))?}$'),
+                 ('headerMessageConfigRegexp', r'^{h(?::(\d+))?;m(?::(\d+))?}$')]:
+    opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', _x,
+                       f'`{_x} = regexp.MustCompile({_x}Str)`, `env_config.go`, the constant `` {_pat} ``',
+                       '''`MustCompile` panics only if its pattern does not compile, and this constant
+compiles (Go's `regexp.Compile` returns no error; Go runs it at every start of a program importing grpc,
+whatever its environment); it allocates the compiled `*Regexp` and stores it into the variable, which is
+not allocated here (every load of it is stuck: the translated `parseHeaderMessageLengthConfig` loads the
+three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.''')
+opaque_varinit_cfg(_BL, 'google_golang_org.grpc.internal.binarylog', 'DefaultSink',
+                   '`DefaultSink Sink = &noopSink{}`, `sink.go`',
+                   '''It allocates an empty struct and stores the interface value into the variable: it
+cannot panic, and the variable is not allocated, so it changes nothing a proof owns.''')
 
 SPECIAL['google_golang_org.grpc.credentials']['doc'] = '''Its fact is `True`. Its initializer initializes its
 imports, allocates `logger` and ''' + _LOGGER_DOC + '.'
@@ -6776,7 +6813,12 @@ def _gen(p, cfg=None):
     opaque_initfn = cfg.get('opaque_initfn', {})
     for x in opaque_initfn:
         assert ('initfn', x) in items, (p, x, 'opaque_initfn: no FuncUnfold (not trusted?)')
-    if opq or opqf or newvars or custom or custom_initfn or opaque_initfn:
+    # (etcd-grove#94, 2026-12-15) a trusted variable whose initializer's `TrustedCode` model is an
+    # `opaque` body `X.init`: the axiom `name` is about it, `name_witness` its model, as above
+    opaque_varinit = cfg.get('opaque_varinit', {})
+    for x in opaque_varinit:
+        assert ('trusted', x) in items, (p, x, 'opaque_varinit: not a trusted initializer')
+    if opq or opqf or newvars or custom or custom_initfn or opaque_initfn or opaque_varinit:
         A('section opaqueInits')
         A(f'namespace {p}')
         A('variable [GooseExts] [GooseSemantics] [GooseInterp]')
@@ -6845,6 +6887,19 @@ def _gen(p, cfg=None):
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
             A(f'of the `opaque` `{x}.impl`, holds in every instance: interpreting the opaque as the witness')
+            A('turns the axiom into this theorem. -/')
+            A(f'theorem {c["name"]}_witness :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #())) {{{{ RET #(); True }}}} := by')
+            for l in c['witness_proof']:
+                A('  ' + l)
+            A('')
+        for x, c in opaque_varinit.items():
+            A(c['doc'])
+            A(f'axiom {c["name"]} :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.init) (Val #())) {{{{ RET #(); True }}}}')
+            A('')
+            A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
+            A(f'of the `opaque` `{x}.init`, holds in every instance: interpreting the opaque as the witness')
             A('turns the axiom into this theorem. -/')
             A(f'theorem {c["name"]}_witness :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #())) {{{{ RET #(); True }}}} := by')
@@ -7027,6 +7082,8 @@ def _gen(p, cfg=None):
                 A('  ' + hdsub(l))
         elif kind == 'opaque':
             A(f'  wp_apply (opaqueInitsOk {x}.init (by mem_tac))')
+        elif kind == 'trusted' and x in opaque_varinit:
+            A(f'  wp_apply {opaque_varinit[x]["name"]}  -- {x}: its trusted initializer, an opaque body')
         elif kind == 'trusted' and x in cfg.get('trusted', {}):
             # (2026-11-07) a trusted initializer with steps of its own (`os.Stderr`'s model)
             A(f'  -- {x}: its trusted initializer')
