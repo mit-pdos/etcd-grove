@@ -1202,7 +1202,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       icases Hbusy with ⟨Hpend, Hcv⟩
       iunfold rnReadyData at Hdata
       icases Hdata with ⟨%ceL, %esL, %msL, %hs, #Hce, #Hcea, #HC, #Hes, #Hesa, #Hesz, Happ, #Hms, %HmsL, Hraw,
-        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
+        ⟨%ss, #Hss, %Hr', #Hself⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
       subst HmsL
       wp_auto
       -- the `SoftState`: the leader, the gauges, the ready handler

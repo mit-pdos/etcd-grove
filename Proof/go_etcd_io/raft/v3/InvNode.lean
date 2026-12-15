@@ -1136,7 +1136,20 @@ def readyRest (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
         uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
           (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
       isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
-        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))))
+        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))) ∗
+    □ (⌜0 < γ.bootLen ∧ ∃ role, ss = some (id, role)⌝ -∗ enteredByCluster γ id))
+
+/-- The node reporting itself as leader has already entered a campaign in
+a bootstrapped cluster. No persistence of this particular Ready is required. -/
+theorem readyRest_selfEntered (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (h : HardStateM)
+    (L : Option SnapLoan) (ms : List QMsg) (ss : Option (w64 × StateType)) :
+    readyRest (GF := GF) γ N id rd st ce es h L ms ss ⊢ readyRest γ N id rd st ce es h L ms ss ∗
+      □ (⌜0 < γ.bootLen ∧ ∃ role, ss = some (id, role)⌝ -∗ enteredByCluster γ id) := by
+  refine (persistent_entails_left ?_).trans .rfl
+  unfold readyRest
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
 
 /-- The implementation's rest of a `Ready` is the draft's. -/
 private theorem readyRest_of_impl (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
@@ -1573,7 +1586,7 @@ theorem readyRest_durCommitted (γ : Cluster) (N : Namespace) (id : w64) (rd : R
           (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit))) := by
   refine (persistent_entails_left ?_).trans .rfl
   unfold readyRest
-  iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩
+  iintro ⟨-, -, -, -, -, -, -, -, -, #H, -⟩
   iexact H
 
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A `Ready`'s messages' `MsgSnap` facts**

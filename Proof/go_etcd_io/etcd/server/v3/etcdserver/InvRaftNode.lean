@@ -516,7 +516,9 @@ def rnReadyData (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d ce es : List En
     -- sent (`rnRawMsgs`: *enter* sends them, or at role leader `readyLeaderMsgs`)
     rd.Messages' ↦*□ msL ∗ ⌜msL = ms.map QMsg.loc⌝ ∗ rnRawMsgs γ ms r' ∗
     -- the soft state, and the role after it (`r'`, from the driver's `r`)
-    (∃ ss, softStateIs rd.SoftState' ss ∗ ⌜r' = roleAfter r ss⌝) ∗ hardStateAt rd.HardState' hs ∗
+    (∃ ss, softStateIs rd.SoftState' ss ∗ ⌜r' = roleAfter r ss⌝ ∗
+      □ (⌜0 < γ.node.cl.bootLen ∧ ∃ role, ss = some (γ.id, role)⌝ -∗
+        enteredByCluster γ.node.cl γ.id)) ∗ hardStateAt rd.HardState' hs ∗
     -- (wal-link L3) canonical when not `nil` (`hsOptC`, the node API's): what the WAL's `Save` takes
     hsOptC rd.HardState' hs.toM ∗
     ⌜p' = phsNext p hs.toM⌝ ∗
@@ -1444,7 +1446,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · iframe Hfits Hrest
     simp only [readyRest, readySnap]
     icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, -, ⟨%Hsp, Hown, #Hcom2, #Hcert, Hold,
-      Hgiv⟩, %Hrrf, #Hdc⟩
+      Hgiv⟩, %Hrrf, #Hdc, -⟩
     icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
     obtain ⟨Hdlv, Hptr, Hce0, Hpfx, Hlt, Hdl, Hpos, H61, Hfl, Hli⟩ := Hsp
     subst Hce0
@@ -1643,7 +1645,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     with ⟨Hrest, %Hfit61⟩
   · iframe Hfits Hrest
   simp only [readyRest, readySnap]
-  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf, #Hdc⟩
+  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf, #Hdc, #Hself⟩
   icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
   obtain ⟨Lx, HLx, Hes0, Hdl, -⟩ := Hbnd
   obtain ⟨ce', Hce'def⟩ : ∃ ce', ce' = rnCe (srvLE γ.srv L).length ce := ⟨_, rfl⟩
@@ -1744,7 +1746,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     isplitl [Hmo Hlead]
     · iunfold rnRawMsgs; iframe Hmo HmsgSrc; iexact Hlead
     isplitr
-    · iexists ss; iframe Hss; ipureintro; rfl
+    · iexists ss; iframe Hss Hself; ipureintro; rfl
     isplitr
     · iunfold hardStateAt
       rw [HardStateModel.toM_ofM]
