@@ -95,11 +95,13 @@ theorem etcd_authlease.wp_absent [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     etcd_authlease.absent.spec (GF := GF) (hG := hG) :=
   etcd_authlease.absent.wp_proof context.wp_ErrAny etcd_auth.context.wp_WithTimeoutBackground
 
-/-- **authlease's `foreign`**: the lease methods on another principal's lease refused. -/
+/-- **authlease's `foreign`**: a refused revocation and no forbidden key in a TTL reply. -/
 theorem etcd_authlease.wp_foreign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_authlease.foreign.spec (GF := GF) (hG := hG) :=
   etcd_authlease.foreign.wp_proof etcd_authlease.wp_reqCtx etcd_authlease.refused.wp_proof
-    client.v3.lessor.wp_Revoke client.v3.lessor.wp_TimeToLive client.v3.lessor.wp_Leases
+    client.v3.lessor.wp_Revoke
+    (lessor.TimeToLive.wp_keys client.v3.wp_toLeaseTimeToLiveRequest client.v3.retryLeaseClient.wp_LeaseTimeToLive
+      client.LeaseTimeToLiveResponse.wp_GetHeader client.v3.wp_ContextError) client.v3.lessor.wp_Leases
     WithAttachedKeys.wp_proof
 
 /-- **authlease's `run`** (`run.lean`), over authkv's linked `SetUp` (`auth/Link.lean`) and the per-member

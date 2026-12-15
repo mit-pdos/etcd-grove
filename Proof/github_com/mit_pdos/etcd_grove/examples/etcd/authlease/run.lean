@@ -7,11 +7,11 @@ serve loop (`serve_member_lease`: authN's `serve_member` in the revocable lease 
 - the driver's cell (`Cell.lean`) allocated over member `0`'s KV state before the set-up, the set-up's
   puts through it (`cell_setupAu`);
 - the two barrier rounds through `barriers` (`bArg`: each member's barrier arguments; the second
-  round's read update `cell_readAu`, its floor seeing the three attachments);
+  round's read update `cell_readAu`, its floor past all three writes);
 - the leases (`grantPut` with the ghost step `cell_fix`, u's transaction `cell_txnTAu`), the checks
   (`noAuth`, u's refused put and transaction `refused_update`, `absent`, `foreign`, root's read of
   `z/lease`, u's revocation `cell_revokeUAu` and the absences after it), the lessor facts from the
-  second barrier's floor (`cell_holds`).
+  second barrier's floor.
 -/
 module
 
@@ -279,7 +279,7 @@ theorem seen_cell (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) :
 
 /-- **A state the cell saw after root's attachment has `z/lease` on `Lz`.** -/
 theorem seen_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz : w64) (h1 : 1 ≤ ps1.length) :
-    cellSeen (GF := GF) γc ps1 d1 σ ∗ monoListLbOwn γc.ids [lz] ⊢ ⌜leaseOf zK σ.kvs = some lz⌝ := by
+    cellSeen (GF := GF) γc ps1 d1 σ ∗ monoListLbOwn γc.ids [lz] ⊢ ⌜Attached σ zK lz⌝ := by
   iintro ⟨H, #Hl⟩
   iunfold cellSeen at H
   icases H with ⟨%ids, %ps, %gs, %d, %h, #Hil, -⟩
@@ -287,7 +287,7 @@ theorem seen_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz 
   ipureintro
   obtain ⟨hok, hps, -⟩ := h
   have hp1 : 1 ≤ ps.length := Nat.le_trans h1 hps.length_le
-  have hz := hok.1.z_at hp1
+  have hz := hok.1.z_key hp1
   have hi1 := hok.1.ps_ids.2.1 hp1
   have hl : lzOf ids = lz := by
     rcases Hc with ⟨t, ht⟩ | ⟨t, ht⟩
@@ -295,7 +295,7 @@ theorem seen_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz 
       | nil => simp at hi1
       | cons a r => simp at ht; simp [lzOf, ht.1]
     · subst ht; simp [lzOf]
-  rw [hz, hl]
+  exact hl ▸ hz
 
 /-- **A state the cell saw after u's revocation has neither `a/lease` nor `a/txn`.** -/
 theorem seen_gone (γc : CellNames) (ps1 : List Nat) (σ : KVState) :
@@ -718,7 +718,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iunfold auth.authPubLbM
     iexact H
   wp_apply (wp_grantPut rcl zK x0.1.Client' s0 w0.E { x0.2.ρ with wait := w0.γw } w0.cid w0.mid i₁ F₁
-      (fun t => auth.tokIssued w0.γa t go!"root") (fun id => gsHas γc id) (fun _ => psAtLeast γc 1)
+      (fun t => auth.tokIssued w0.γa t go!"root") (fun id => gsHas γc id) (fun id => orMissing id (psAtLeast γc 1))
       (monoListAuthOwn γc.ids (1 : Qp).half ([] : List w64))
       (fun id => iprop(monoListAuthOwn γc.ids (1 : Qp).half [id] ∗ monoListLbOwn γc.ids [id] ∗
         ⌜id ≠ W64 0⌝))
@@ -753,7 +753,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (client.clientGrant (srvTLSId s0) w0.E { x0.2.ρ with wait := w0.γw } conn ctx (.put (leasePutOp zK id)) Lset) $$ [Hlb]
     · iframe #
     iexact Hpz
-  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, %σz, #HpsZ⟩) <;> subst Hz
+  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, %σz, %HliveZ, #HpsZ⟩) <;> subst Hz
   · wp_auto
     iapply HΦ; ipureintro; right; rfl
   wp_auto
@@ -779,11 +779,13 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     icases Hfix₂ with ⟨#H, -⟩
     iunfold auth.authPubLbM
     iexact H
+  icases HpsZ with (%Hmissing | #HpsZ)
+  · exact absurd HliveZ Hmissing
   iunfold psAtLeast at HpsZ
   icases HpsZ with ⟨%ps1, #Hps1, %hps1⟩
   have hau : akOut go!"u" = none := by unfold akOut; rw [if_neg (by decide)]
   wp_apply (wp_grantPut ucl aK xu.1.Client' su wu.E { xu.2.ρ with wait := wu.γw } wu.cid wu.mid i₂ F₂
-      (akTokP wu.γa go!"u") (fun id => gsHas γc id) (fun _ => psAtLeast γc 2)
+      (akTokP wu.γa go!"u") (fun id => gsHas γc id) (fun id => orMissing id (psAtLeast γc 2))
       (monoListAuthOwn γc.ids (1 : Qp).half [lz])
       (fun id => iprop(monoListAuthOwn γc.ids (1 : Qp).half [lz, id] ∗ monoListLbOwn γc.ids [lz, id] ∗
         ⌜id ≠ W64 0⌝))
@@ -834,7 +836,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
         · iframe #; iframe HG
       · imodintro; ipureintro; exact hil
     iexact Hpa
-  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, %σu, #HpsU⟩) <;> subst Hu
+  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, %σu, %HliveU, #HpsU⟩) <;> subst Hu
   · wp_auto
     iapply HΦ; ipureintro; right; rfl
   wp_auto
@@ -844,6 +846,8 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hutk0 := Hutk
   iunfold clientTokAt at Hutk0
   icases Hutk0 with ⟨%uapi, %uconn, #Hukvf, #Huobj, #Hutok, -, -, %ulp, #Hulf, #Hurem⟩
+  icases HpsU with (%Hmissing | #HpsU)
+  · exact absurd HliveU Hmissing
   iunfold psAtLeast at HpsU
   icases HpsU with ⟨%ps2, #Hps2, %hps2⟩
   ihave #HLc₂ := srvRLogLb_same { x0.2.ρ with wait := w0.γw } { xu.2.ρ with wait := wu.γw } hsu Lc $$ HLc
@@ -898,7 +902,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (client.client_txn_on tp uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
-      wu.cid wu.mid (W64 0) i₂ tctx none tcd ⟨leaseTxn tK lu, false, true, false⟩ (psAtLeast γc 3) F₂
+      wu.cid wu.mid (W64 0) i₂ tctx none tcd ⟨leaseTxn tK lu, false, true, false⟩ (orMissing lu (psAtLeast γc 3)) F₂
       (fun h => by simp [hro] at h) htsz (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     ileft
@@ -928,12 +932,19 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   subst Hterr
   iunfold client.txnReplied at Hrep
   isimp only [hro, Bool.false_eq_true, ↓reduceIte] at Hrep
-  icases Hrep with ⟨%tw, %hm, %rq', %t', %xa, %xa', %l, %skip, -, -, -, -, -, %ltt, -, #HpsT⟩
+  icases Hrep with ⟨%tw, %hm, %rq', %t', %xa, %xa', %l, %skip, %HstepT, -, -, -, -, %ltt, %HlT, #HpsT⟩
+  icases HpsT with (%Hmissing | #HpsT)
+  · have Hlive := client.kvs_txn_applied_leases tw t' hm rq' xa xa' l skip ltt.ids
+      HstepT.2.1 HstepT.2.2.1 HstepT.2.2.2.2.1 HlT.2
+    rw [HstepT.2.2.2.1] at Hlive
+    change lu ∉ ltt.ids at Hmissing
+    simp [txnWireOf, opWire, TxnModel.branch, txn.txnOk, txn.PathsLeaseOk, txn.PathLeaseOk, Hmissing] at Hlive
+    exact absurd Hlive hlu0
   iunfold psAtLeast at HpsT
   icases HpsT with ⟨%ps3, #Hps3, %hps3⟩
   (try wp_auto)
   -- `barriers(ms, lg)` again, the read update seeing the three attachments (`cell_readAu`); the lessor
-  -- facts at u's member (Lz on z/lease) and v's member (Lu on a/lease) from their floors (`cell_holds`)
+  -- Lower bounds on the lessor revisions for the two clients' reads.
   ihave #Hbp2 : [∗list] b ∈ ((ss.zip xs).zip ws).map (bArg γz hs Lset Lc rset (cellSeen γc ps3 0)),
       barrierPre b $$ []
   · iclear Hbp1 Hbq1'
@@ -970,12 +981,12 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrdv : isServerReadM wv.E.authOn sv wv.E xv.2.ρ.rd $$ []
   · rw [hon₃]; iexact Hrd₃
   ihave #Hinvv := cellInv_same x0.2.ρ.rd.kv xv.2.ρ.rd.kv γc hsv.1 $$ Hinv
-  imod (cell_holds hlaw su wu.E xu.2.ρ.rd γc Fu₂ ltu₂ lz lu lz zK ps3 0 hps3
-      (by rw [hsu.2.2.2.2.2.1]; exact hns) (Or.inl ⟨rfl, rfl⟩)) $$ [] with ⟨%mz, #Hlbz, #Hhz⟩
-  · iframe #
-  imod (cell_holds hlaw sv wv.E xv.2.ρ.rd γc Fv₂ ltv₂ lz lu lu aK ps3 0 hps3
-      (by rw [hsv.2.2.2.2.2.1]; exact hns) (Or.inr ⟨rfl, rfl⟩)) $$ [] with ⟨%mu, #Hlbu, #Hhu⟩
-  · iframe #
+  imod (hlaw su wu.E xu.2.ρ.rd Fu₂ lz zK
+      (by rw [hsu.2.2.2.2.2.1]; exact hns)) $$ [] with ⟨%mz, #Hlbz, -⟩
+  · iframe Hrdu HFu₂
+  imod (hlaw sv wv.E xv.2.ρ.rd Fv₂ lu aK
+      (by rw [hsv.2.2.2.2.2.1]; exact hns)) $$ [] with ⟨%mu, #Hlbu, -⟩
+  · iframe Hrdv HFv₂
   -- `noAuth(cli, "anon", lu)` at member 0, `noAuth(bcli, "bad", lu)` at member `1 % k`: member 0's
   -- lessor bound from the lessor law at its second barrier's floor
   ihave #G0 := BigSepL.bigSepL_lookup hy0 $$ Hbq2'
@@ -995,7 +1006,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     hps3 hlu0 HR₁.1 (Or.inl rfl) $$ [Hinv HlbU Hps3 Hfix₁ Htls₁]
   · iframe #
   wp_apply (wp_noAuth cl go!"anon" x0.1.Client' lu s0 w0.E { x0.2.ρ with wait := w0.γw } w0.γa i₁ m0
-      (fun id => gsHas γc id) (revoked γc) (Or.inl rfl) hon₁ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
+      (fun id => gsHas γc id) (orMissing lu (revoked γc)) (Or.inl rfl) hon₁ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
   · rw [hpa]; iframe #
     iintro !> %conn %ctx %id
     iunfold client.clientOpAuOn
@@ -1015,7 +1026,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     hps3 hlu0 HR₂.1 (Or.inr (Or.inl rfl)) $$ [Hinvu HlbU Hps3 Hfix₂ Htls₂]
   · iframe #
   wp_apply (wp_noAuth bcl go!"bad" xu.1.Client' lu su wu.E { xu.2.ρ with wait := wu.γw } wu.γa i₂ mz
-      (fun id => gsHas γc id) (revoked γc) (Or.inr rfl) hon₂ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
+      (fun id => gsHas γc id) (orMissing lu (revoked γc)) (Or.inr rfl) hon₂ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
   · rw [hpb]; iframe #
     iintro !> %conn %ctx %id
     iunfold client.clientOpAuOn
@@ -1025,18 +1036,19 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (by decide) (hlm xu hxum) $$ Hinvu
     iapply Hg
   (try wp_auto)
-  -- u's put of `a/x` with root's lease `Lz`, refused (`refused_update`: `Lz` holds `z/lease`)
-  have hcellZ : ∀ σ ids ps gs d, CellOk σ ids ps gs d → [lz] <+: ids → ps1.length ≤ ps.length →
+  -- u's put of `a/x` with root's lease `Lz`, refused (`refused_update`: while live, `Lz` holds `z/lease`)
+  have hcellZ : ∀ σ ids ps gs d, CellOk σ ids ps gs d → [lz] <+: ids → ps1.length ≤ ps.length → lz ∈ σ.leases.ids →
       leaseOf zK σ.kvs = some lz ∧ lz ≠ W64 0 := by
-    intro σ ids ps gs d h hpre hps
+    intro σ ids ps gs d h hpre hps hlive
     obtain ⟨t, rfl⟩ := hpre
     have hz := h.1.z_at (by omega)
     simp [lzOf] at hz
-    exact ⟨hz, hlz0⟩
+    exact ⟨hz hlive, hlz0⟩
   ihave #Hrfp := refused_update su wu.E wu.γa { xu.2.ρ with wait := wu.γw } Lset i₂ go!"u" γc
       (.put (leasePutOp xK lz)) zK lz [lz] ps1 (fun _ => iprop(False)) HR₂.1
       (opChecksLease_put su wu.E _ (leasePutOp xK lz)) hcellZ
-      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
+      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩)))
+      (fun σ hn => step_leasePut_missing xK lz σ ⟨hlz0, hn⟩) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
   wp_apply context.wp_Background
   (try wp_auto)
@@ -1061,7 +1073,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     ⟨by simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero],
       rfl⟩
   wp_apply (client.client_put_on uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } wu.cid wu.mid
-      pctx none pcd xK go!"v" _ [withLeaseM lz] (fun _ => iprop(False)) F₂
+      pctx none pcd xK go!"v" _ [withLeaseM lz] (orMissing lz (fun _ => iprop(False))) F₂
       (hszL xK lz (by decide)) hokx.1 hokx.2 (Or.inr (hlm xu hxum))) $$ [$Hlt] as %presp %perr ⟨Hlt, Hp⟩
   · iframe #
     ileft
@@ -1075,7 +1087,9 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   icases Hp with (⟨%Hperr, %mp, -, Hrep, -⟩ | ⟨%Hperr, -⟩)
   · iunfold client.putReplied at Hrep
-    icases Hrep with ⟨%hm', %x, %x', %l, %skip, -, -, -, -, -, %lt, -, Hf⟩
+    icases Hrep with ⟨%hm', %x, %x', %l, %skip, -, -, -, -, -, %lt, %Hlv, Hf⟩
+    icases Hf with (%Hmissing | Hf)
+    · exact absurd ⟨hlz0, Hmissing⟩ Hlv.2
     iexfalso
     iexact Hf
   wp_apply (wp_refused go!"u" _ perr Hperr.1)
@@ -1084,7 +1098,8 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrft := refused_update su wu.E wu.γa { xu.2.ρ with wait := wu.γw } Lset i₂ go!"u" γc
       (.txn (txnWireOf (leaseTxn xK lz))) zK lz [lz] ps1 (fun _ => iprop(False)) HR₂.1
       (opChecksLease_txn su wu.E _ xK lz) hcellZ
-      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
+      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩)))
+      (step_leaseTxn_missing xK lz · hlz0) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
   obtain ⟨hro', htsz', htpl', -, htnest'⟩ := leaseTxn_ok xK lz (by decide)
   wp_apply context.wp_Background
@@ -1130,7 +1145,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (client.client_txn_on tp3 uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
-      wu.cid wu.mid (W64 0) i₂ xctx none xcd ⟨leaseTxn xK lz, false, true, false⟩ (fun _ => iprop(False)) F₂
+      wu.cid wu.mid (W64 0) i₂ xctx none xcd ⟨leaseTxn xK lz, false, true, false⟩ (orMissing lz (fun _ => iprop(False))) F₂
       (fun h => by simp [hro'] at h) htsz' (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     ileft
@@ -1148,7 +1163,14 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   icases Hx with (⟨%Hxerr, %mx, -, Hrepx, -⟩ | ⟨%Hxerr, -⟩)
   · iunfold client.txnReplied at Hrepx
     isimp only [hro', Bool.false_eq_true, ↓reduceIte] at Hrepx
-    icases Hrepx with ⟨%tw', %hm', %rq'', %t'', %xb, %xb', %l', %skip', -, -, -, -, -, %ltt', -, Hf⟩
+    icases Hrepx with ⟨%tw', %hm', %rq'', %t'', %xb, %xb', %l', %skip', %HstepX, -, -, -, -, %ltt', %HlX, Hf⟩
+    icases Hf with (%Hmissing | Hf)
+    · have Hlive := client.kvs_txn_applied_leases tw' t'' hm' rq'' xb xb' l' skip' ltt'.ids
+        HstepX.2.1 HstepX.2.2.1 HstepX.2.2.2.2.1 HlX.2
+      rw [HstepX.2.2.2.1] at Hlive
+      change lz ∉ ltt'.ids at Hmissing
+      simp [txnWireOf, opWire, TxnModel.branch, txn.txnOk, txn.PathsLeaseOk, txn.PathLeaseOk, Hmissing] at Hlive
+      exact absurd Hlive hlz0
     iexfalso
     iexact Hf
   wp_apply (wp_refused go!"u" _ xerr Hxerr.1)
@@ -1184,24 +1206,26 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · wp_auto
     iapply HΦ; ipureintro; right; rfl
   (try wp_auto)
-  -- `foreign(ucli, "u", lz)` at member `1 % k`: its revocation refused (`Lz` holds `z/lease`), its
-  -- lessor reads refuted while the main thread holds u's revocation unpermitted (`R`, `holdsFrom`)
+  -- At member `1 % k`, a successful revoke would require the live lease protecting z/lease.
+  -- The TTL read may succeed after expiry, but cannot return z/lease.
   ihave #Hrfr := refused_update su wu.E wu.γa { xu.2.ρ with wait := wu.γw } Lset i₂ go!"u" γc
       (.leaseRevoke lz) zK lz [lz] ps1 (fun _ => iprop(False)) HR₂.1
       (opChecksLease_revoke su wu.E _ lz) hcellZ
-      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
+      (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩)))
+      (step_revoke_missing lz) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
-  ihave ⟨#Hfu1, #Hfu2⟩ := foreign_reads_refuted su wu.E wu.γa _ Lset i₂ go!"u" γc
-      (mvcc.api.mvccLeases wu.E.γ) mz lz zK HR₂.1 (by decide) (Or.inl ⟨rfl, not_inRangeK_zK⟩)
-      $$ [Hfix₂ Htls₂ Hhz]
+  ihave #Hfu1 := foreign_key_refuted su wu.E wu.γa _ Lset i₂ go!"u" zK HR₂.1 (by decide) (Or.inl ⟨rfl, not_inRangeK_zK⟩)
+      $$ [Hfix₂ Htls₂]
   · iframe #
-  wp_apply (wp_foreign ucl go!"u" xu.1.Client' lz su wu.E { xu.2.ρ with wait := wu.γw } wu.γa i₂ mz
-      (fun _ => iprop(False)) (monoNatAuthOwn γc.a (1 : Qp).half 0) (Or.inl rfl) hon₂ hAs) $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
+  wp_apply (wp_foreign ucl go!"u" xu.1.Client' lz zK su wu.E { xu.2.ρ with wait := wu.γw } wu.γa i₂ mz
+      (orMissing lz (fun _ => iprop(False))) (monoNatAuthOwn γc.a (1 : Qp).half 0) (Or.inl rfl) hon₂ hAs) $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · iframe Ha; iframe #
-    iintro !> %σ Hf _
+    iintro !> %σ %Hlive Hf _
+    icases Hf with (%Hmissing | Hf)
+    · exact absurd Hlive Hmissing
     iexfalso; iexact Hf
   (try wp_auto)
-  -- `foreign(vcli, "v", lu)` at member `2 % k`: a revocation of `Lu` tells `revoked`, refuted while
+  -- `foreign(vcli, "v", lu, aKey)` at member `2 % k`: a revocation of `Lu` tells `revoked`, refuted while
   -- the main thread holds u's revocation unpermitted (`cell_not_revoked`)
   ihave #Hpub₃ : auth.authPubLbM wv.E.authMode i₃ $$ []
   · rw [HR₃.1]
@@ -1216,17 +1240,19 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrvv := revokeLu_update sv wv.E wv.γa { xv.2.ρ with wait := wv.γw } Lset i₃ go!"v" γc lz lu ps3
     hps3 hlu0 HR₃.1 (Or.inr (Or.inr rfl)) $$ [Hinvv HlbU Hps3 Hfix₃ Htls₃]
   · iframe #
-  ihave ⟨#Hfv1, #Hfv2⟩ := foreign_reads_refuted sv wv.E wv.γa _ Lset i₃ go!"v" γc
-      (mvcc.api.mvccLeases wv.E.γ) mu lu aK HR₃.1 (by decide) (Or.inr rfl) $$ [Hfix₃ Htls₃ Hhu]
+  ihave #Hfv1 := foreign_key_refuted sv wv.E wv.γa _ Lset i₃ go!"v" aK HR₃.1 (by decide) (Or.inr rfl)
+      $$ [Hfix₃ Htls₃]
   · iframe #
-  wp_apply (wp_foreign vcl go!"v" xv.1.Client' lu sv wv.E { xv.2.ρ with wait := wv.γw } wv.γa i₃ mu
-      (revoked γc) (monoNatAuthOwn γc.a (1 : Qp).half 0) (Or.inr rfl) hon₃ hAs) $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
+  wp_apply (wp_foreign vcl go!"v" xv.1.Client' lu aK sv wv.E { xv.2.ρ with wait := wv.γw } wv.γa i₃ mu
+      (orMissing lu (revoked γc)) (monoNatAuthOwn γc.a (1 : Qp).half 0) (Or.inr rfl) hon₃ hAs) $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · iframe Ha; iframe #
-    iintro !> %σ #Hr Ha
+    iintro !> %σ %Hlive #Hr Ha
+    icases Hr with (%Hmissing | #Hr)
+    · exact absurd Hlive Hmissing
     iapply (cell_not_revoked xv.2.ρ.rd.kv γc σ ⊤ (by simp))
     iframe Ha; iframe #
   (try wp_auto)
-  -- root's `Get(zKey)` at member 0: `z/lease` on `Lz` (the read update `cellSeen`, `seen_z`)
+  -- At root’s linearizable Get, the key is present exactly when Lz is live.
   ihave #Hrtk0 := Hrtk
   iunfold clientTokAt at Hrtk0
   icases Hrtk0 with ⟨%rapi, %rconn, #Hrkvf, #Hrobj, -, -, -⟩
@@ -1267,115 +1293,134 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave ⟨%σg, #HQg, %Hkg⟩ := getReply_state w0.E x0.2.ρ.rd (W64 0) w0.cid w0.mid F0₂ zK _ mg $$ Hgok
   ihave %Hzg := seen_z γc ps1 0 σg lz hps1 $$ [HQg HlbZ]
   · iframe #
-  obtain ⟨kvz, hfz, hlz⟩ := leaseOf_some_findKey Hzg
-  have hkvs : mg.kvs = [kvz] := by
-    rw [Hkg.1]; exact client.filter_key_of_findKey zK _ Hkg.2 kvz hfz
   iunfold rangeRespMsg at Hmg
   icases Hmg with ⟨%Hnn, %h, %sl, %kvps, #Hh, #Hhf, #Hkvf', #Hsl, #Hkvs, #Hmore, #Hcount⟩
   iunfold txn.kvsIs at Hkvs
   icases Hkvs with ⟨%Hlen', #Hall⟩
-  obtain ⟨p0, Hp0⟩ : ∃ p0, kvps[0]? = some p0 := by
-    have : 0 < kvps.length := by rw [Hlen', hkvs]; simp
-    exact ⟨kvps[0], List.getElem?_eq_getElem this⟩
-  ihave #Hkv := Hall $$ %0 %p0 %kvz %Hp0 %(by rw [hkvs]; rfl)
-  iunfold txn.kvIs at Hkv
-  icases Hkv with ⟨%kSl, %vSl, -, -, -, -, -, -, -, #HlF, -⟩
-  ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
-  have H1 : sl.len = W64 1 := by
-    have hl := Hsll.1
-    rw [Hlen', hkvs] at hl
-    simp at hl
-    word
-  (try wp_auto)
-  simp only [H1]
-  (try wp_auto)
-  have Hbnd : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by rw [H1]; constructor <;> word
-  simp only [Hbnd, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ DFrac.discard p0 Hbnd.1 $$ [Hsl] as -
-  · iframe Hsl; ipureintro; exact Hp0
-  (try wp_auto)
-  simp only [hlz]
-  (try wp_auto)
-  -- u revokes its own lease `Lu` (`cell_permit`, then `cell_revokeUAu`): the update tells `revoked`
-  imod (cell_permit x0.2.ρ.rd.kv γc ⊤ (by simp)) $$ [Ha] with ⟨Ha1, #Hal1⟩
-  · iframe Ha; iframe #
-  wp_apply context.wp_Background
-  (try wp_auto)
-  wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
-    as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
-  (try wp_auto)
-  -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
-  ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → kvAu1 ({ xu.2.ρ with wait := wu.γw }).kv
-    (kvOpStep (.leaseRevoke lu)) (revoked γc))) $$ []
-  · iintro !> %h; rw [hon₂] at h; cases h
-  wp_apply (client.client_lease_revoke_on ulp uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } rctx none rcd
-      i₂ lu (revoked γc)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
-  · iframe #
-    iintro !>
-    iunfold client.clientOpAuOn
-    iexists Lset
-    iframe Hll₂
-    ihave #Hrvk := cell_revokeUAu xu.2.ρ.rd.kv γc lz lu ps3 hps3
-      (client.clientGrant (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } uconn none (.leaseRevoke lu) Lset)
-      $$ [Hinvu HlbU Hps3 Hal1]
-    · iframe #
-    iexact Hrvk
-  (try wp_auto)
-  wp_apply Hrcancel
-  (try wp_auto)
-  icases Hrv with (⟨%Hrerr, %mr, -, -, %rmd, -, Hres, -⟩ | ⟨%Hrerr, -⟩)
+  by_cases hgone : lz ∉ σg.leases.ids
+  focus
+    have hkvs : mg.kvs = [] := by
+      rw [Hkg.1]
+      exact client.filter_key_of_findKey_none zK _ (Hzg.2 hgone)
+    ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
+    have H0 : sl.len = W64 0 := by
+      have hl := Hsll.1
+      rw [Hlen', hkvs] at hl
+      simp at hl
+      word
+    (try wp_auto)
+    simp only [H0]
+    (try wp_auto)
   rotate_left
-  · cases rerr with
-    | nil => exact absurd rfl Hrerr.1
-    | ok e =>
-      (try wp_auto)
+  focus
+    obtain ⟨kvz, hfz, hlz⟩ := leaseOf_some_findKey (Hzg.1 (Classical.byContradiction hgone))
+    have hkvs : mg.kvs = [kvz] := by
+      rw [Hkg.1]; exact client.filter_key_of_findKey zK _ Hkg.2 kvz hfz
+    obtain ⟨p0, Hp0⟩ : ∃ p0, kvps[0]? = some p0 := by
+      have : 0 < kvps.length := by rw [Hlen', hkvs]; simp
+      exact ⟨kvps[0], List.getElem?_eq_getElem this⟩
+    ihave #Hkv := Hall $$ %0 %p0 %kvz %Hp0 %(by rw [hkvs]; rfl)
+    iunfold txn.kvIs at Hkv
+    icases Hkv with ⟨%kSl, %vSl, -, -, -, -, -, -, -, #HlF, -⟩
+    ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
+    have H1 : sl.len = W64 1 := by
+      have hl := Hsll.1
+      rw [Hlen', hkvs] at hl
+      simp at hl
+      word
+    (try wp_auto)
+    simp only [H1]
+    (try wp_auto)
+    try simp only [H1]
+    (try wp_auto)
+    have Hbnd : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by rw [H1]; constructor <;> word
+    simp only [Hbnd, _root_.and_self, ↓reduceIte]
+    wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ DFrac.discard p0 Hbnd.1 $$ [Hsl] as -
+    · iframe Hsl; ipureintro; exact Hp0
+    (try wp_auto)
+    simp only [hlz]
+    (try wp_auto)
+  all_goals
+    -- u revokes its own lease `Lu` (`cell_permit`, then `cell_revokeUAu`): the update tells `revoked`
+    imod (cell_permit x0.2.ρ.rd.kv γc ⊤ (by simp)) $$ [Ha] with ⟨Ha1, #Hal1⟩
+    · iframe Ha; iframe #
+    wp_apply context.wp_Background
+    (try wp_auto)
+    wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
+      as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
+    (try wp_auto)
+    -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
+    ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → kvAu1 ({ xu.2.ρ with wait := wu.γw }).kv
+      (kvOpStep (.leaseRevoke lu)) (revoked γc))) $$ []
+    · iintro !> %h; rw [hon₂] at h; cases h
+    wp_apply (client.client_lease_revoke_on ulp uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } rctx none rcd
+        i₂ lu (revoked γc)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
+    · iframe #
+      iintro !>
+      iunfold client.clientOpAuOn
+      iexists Lset
+      iframe Hll₂
+      ihave #Hrvk := cell_revokeUAu xu.2.ρ.rd.kv γc lz lu ps3 hps3
+        (client.clientGrant (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } uconn none (.leaseRevoke lu) Lset)
+        $$ [Hinvu HlbU Hps3 Hal1]
+      · iframe #
+      iexact Hrvk
+    (try wp_auto)
+    wp_apply Hrcancel
+    (try wp_auto)
+    icases Hrv with (⟨%Hrerr, %mr, -, -, %rmd, -, Hres, -⟩ | ⟨%Hrerr, -⟩)
+    rotate_left
+    · cases rerr with
+      | nil => exact absurd rfl Hrerr.1
+      | ok e =>
+        (try wp_auto)
+        iapply HΦ; ipureintro; right; rfl
+    subst Hrerr
+    iunfold v3rpc.leaseRevokeResT at Hres
+    ihave Hres := Hres $$ %hon₂
+    icases Hres with ⟨%hmr, %Lr, -, -, -, #Hrvd⟩
+    iunfold revoked at Hrvd
+    (try wp_auto)
+    -- `absent(root, aKey, ...)`, `absent(root, txnKey, ...)` (the read update `cellSeen … 1`: `seen_gone`)
+    wp_apply (wp_absent rcl aK _ x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁ F0₂
+        (fun t => auth.tokIssued w0.γa t go!"root") (cellSeen γc ps3 1) (hszG aK (by decide)) hAs)
+      $$ [$Hlt] as %oka ⟨Hlt, -⟩
+    · iframe #
+      isplitl []
+      · iintro !>
+        iright
+        iapply (cell_readAu x0.2.ρ.rd.kv γc ps3 1)
+        iframe #
+      iintro !> %m Hm
+      ihave ⟨%σ, #HQ, %Hk⟩ := getReply_state w0.E x0.2.ρ.rd (W64 0) w0.cid w0.mid F0₂ aK _ m $$ Hm
+      ihave %Hg := seen_gone γc ps3 σ $$ HQ
+      ipureintro
+      rw [Hk.1]
+      exact client.filter_key_of_findKey_none _ _ Hg.1
+    cases oka
+    · wp_auto
       iapply HΦ; ipureintro; right; rfl
-  subst Hrerr
-  iunfold v3rpc.leaseRevokeResT at Hres
-  ihave Hres := Hres $$ %hon₂
-  icases Hres with ⟨%hmr, %Lr, -, -, -, #Hrvd⟩
-  iunfold revoked at Hrvd
-  (try wp_auto)
-  -- `absent(root, aKey, ...)`, `absent(root, txnKey, ...)` (the read update `cellSeen … 1`: `seen_gone`)
-  wp_apply (wp_absent rcl aK _ x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁ F0₂
-      (fun t => auth.tokIssued w0.γa t go!"root") (cellSeen γc ps3 1) (hszG aK (by decide)) hAs)
-    $$ [$Hlt] as %oka ⟨Hlt, -⟩
-  · iframe #
-    isplitl []
-    · iintro !>
-      iright
-      iapply (cell_readAu x0.2.ρ.rd.kv γc ps3 1)
-      iframe #
-    iintro !> %m Hm
-    ihave ⟨%σ, #HQ, %Hk⟩ := getReply_state w0.E x0.2.ρ.rd (W64 0) w0.cid w0.mid F0₂ aK _ m $$ Hm
-    ihave %Hg := seen_gone γc ps3 σ $$ HQ
-    ipureintro
-    rw [Hk.1]
-    exact client.filter_key_of_findKey_none _ _ Hg.1
-  cases oka
-  · wp_auto
-    iapply HΦ; ipureintro; right; rfl
-  (try wp_auto)
-  wp_apply (wp_absent rcl tK _ x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁ F0₂
-      (fun t => auth.tokIssued w0.γa t go!"root") (cellSeen γc ps3 1) (hszG tK (by decide)) hAs)
-    $$ [$Hlt] as %okt ⟨Hlt, -⟩
-  · iframe #
-    isplitl []
-    · iintro !>
-      iright
-      iapply (cell_readAu x0.2.ρ.rd.kv γc ps3 1)
-      iframe #
-    iintro !> %m Hm
-    ihave ⟨%σ, #HQ, %Hk⟩ := getReply_state w0.E x0.2.ρ.rd (W64 0) w0.cid w0.mid F0₂ tK _ m $$ Hm
-    ihave %Hg := seen_gone γc ps3 σ $$ HQ
-    ipureintro
-    rw [Hk.1]
-    exact client.filter_key_of_findKey_none _ _ Hg.2
-  cases okt
-  · wp_auto
-    iapply HΦ; ipureintro; right; rfl
-  (try wp_auto)
-  iapply HΦ; ipureintro; left; rfl
+    (try wp_auto)
+    wp_apply (wp_absent rcl tK _ x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁ F0₂
+        (fun t => auth.tokIssued w0.γa t go!"root") (cellSeen γc ps3 1) (hszG tK (by decide)) hAs)
+      $$ [$Hlt] as %okt ⟨Hlt, -⟩
+    · iframe #
+      isplitl []
+      · iintro !>
+        iright
+        iapply (cell_readAu x0.2.ρ.rd.kv γc ps3 1)
+        iframe #
+      iintro !> %m Hm
+      ihave ⟨%σ, #HQ, %Hk⟩ := getReply_state w0.E x0.2.ρ.rd (W64 0) w0.cid w0.mid F0₂ tK _ m $$ Hm
+      ihave %Hg := seen_gone γc ps3 σ $$ HQ
+      ipureintro
+      rw [Hk.1]
+      exact client.filter_key_of_findKey_none _ _ Hg.2
+    cases okt
+    · wp_auto
+      iapply HΦ; ipureintro; right; rfl
+    (try wp_auto)
+    iapply HΦ; ipureintro; left; rfl
 
 end proof
 
