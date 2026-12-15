@@ -10,8 +10,21 @@ axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom proto.Marshal.wp_proof 14370961001810150382
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom strings.ToLower.wp_proof 16457426576493060671
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounter.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounterVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGauge.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

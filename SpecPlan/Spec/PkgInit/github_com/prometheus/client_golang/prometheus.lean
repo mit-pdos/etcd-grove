@@ -8,6 +8,7 @@ public import Perennial.Proof.math.Base
 public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.github_com.prometheus.client_model.go
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.types.known.timestamppb
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.sync.Base
 

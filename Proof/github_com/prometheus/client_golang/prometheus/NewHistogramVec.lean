@@ -1,44 +1,41 @@
 /-
-Trust boundary: prometheus's `NewHistogramVec` (an axiom; see
-`Spec/github_com/prometheus/client_golang/prometheus/NewHistogramVec.lean`).
+Proof of `Spec/github_com/prometheus/client_golang/prometheus/NewHistogramVec.lean`: the table entry is the `opaque`
+body `NewHistogramVec.impl` (`TrustedCode/github_com/prometheus/client_golang/prometheus.lean`, goose `trusted`), whose
+trust-boundary axiom `prometheus.NewHistogramVec.implOk` (`ImplOk.lean`; its witness `prometheus.NewHistogramVec.implOk_witness`, `ImplOkWitness.lean`, imported so that the pin gate sees it) gives the spec
+(etcd-grove#94 N1, 2026-12-15; until then the axiom `prometheus.NewHistogramVec.wp_proof` over the table entry).
 -/
 module
 
 public import Spec.github_com.prometheus.client_golang.prometheus.NewHistogramVec
+public import Proof.github_com.prometheus.client_golang.prometheus.ImplOkWitness
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-/-- **Trust boundary** (metric-vecs, 2026-11-19). True of prometheus's Go code (client_golang
-v1.24.1, `histogram.go`, `desc.go`, `vec.go`): `NewHistogramVec(opts, labelNames)` calls
-`V2.NewHistogramVec` with `VariableLabels: UnconstrainedLabels(labelNames)`, which makes the
-descriptor as `NewCounterVec` does (the slice `labelNames` kept; an error recorded, not a panic,
-on an invalid name or label name or duplicate label names, which the premises exclude) and returns
-`&HistogramVec{MetricVec: NewMetricVec(desc, func(lvs...) { return newHistogram(desc,
-opts.HistogramOpts, lvs...) })}` (a fresh pointer; nothing panics: no histogram is built yet). The
-closure, run by `WithLabelValues` for a new label combination, panics on a wrong count, on a
-variable label named `le` (excluded: `go!"le" ∉ ls`; no const labels) or on bucket upper bounds
-not strictly increasing (excluded: `bucketsOk`; `NativeHistogramBucketFactor` zero, so no other
-option is checked), and keeps `opts.Buckets` as the histogram's `upperBounds` (the options are
-captured by the closure: the bucket slice is kept). `WithLabelValues` otherwise panics only on an
-error of `validateLabelValues`: what `HistogramVec.WithLabelValues.spec` takes from `vecLabels`. (mustreg, 2026-11-20) Its post's `collectorName`: the
-result, as a `Collector` (`*HistogramVec`), describes one descriptor, `desc` (`MetricVec.Describe`,
-`vec.go:124`, is `metricMap.Describe`, which sends `m.desc` alone), named `BuildFQName(ns, sub,
-name)` (`fqName`), valid (as above), without const labels (`counterOpts`/`histOpts`: `ConstLabels`
-nil); its variable labels enter `desc.dimHash`, not `desc.id` (`NewDesc`, `desc.go`). -/
-axiom prometheus.NewHistogramVec.wp_proof : prometheus.NewHistogramVec.spec (GF := GF) (hG := hG)
+theorem prometheus.NewHistogramVec.wp_proof : prometheus.NewHistogramVec.spec (GF := GF) (hG := hG) := by
+  intro o ns sub name help bk bs ls s dq dq' ho hn hl hb hle
+  wp_start as ⟨Hs, Hb⟩
+  wp_apply (prometheus.NewHistogramVec.implOk o ns sub name help bk bs ls s dq dq' ho hn hl hb hle) $$ [$Hs $Hb]
+  iintro %v ⟨%Hv, #HN⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact Hv
+  iexact HN
 
 end proof
 

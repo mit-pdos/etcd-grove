@@ -1,0 +1,28 @@
+# (#94 N1, 2026-12-15) Types only: the message `Timestamp`, the type of prometheus `counter`'s field
+# `createdTs` (`*timestamppb.Timestamp`), so that `counter`'s struct translates and its methods
+# (`Inc`, `Add`, `Desc`) are translated with their bodies and proved, instead of being trusted.
+translate = ["!*"]
+imports = ["!*", "google.golang.org/protobuf/runtime/protoimpl"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# The `init` function (the file descriptor's registration) trusted: an `opaque` body, pinned by the
+# package's `Assumptions` (`init.«0»_unfold`), and the trust-boundary axiom `init_0_implOk` (it
+# returns) with its witness (Proof/google_golang_org/protobuf/types/known/timestamppb/Init.lean), as
+# grpclog's (etcd-grove#94).
+trusted = ["init.0"]
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
+# reference to one from translated code, so no verified code reads them; each reason says why not
+# running the initializer is unobservable.
+[[skip]]
+names = ["file_google_protobuf_timestamp_proto_msgTypes", "file_google_protobuf_timestamp_proto_goTypes",
+  "file_google_protobuf_timestamp_proto_depIdxs"]
+reason = """
+Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+function values (built, not called) and other package variables' values or addresses, with no call.
+Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
+has no effect beyond its variable."""
+# --- end of skipped package variables ---
