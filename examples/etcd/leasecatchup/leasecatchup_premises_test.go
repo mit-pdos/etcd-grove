@@ -8,12 +8,11 @@ package leasecatchup
 //   - TestLeasePeersOk: leasePeersOk (LeaseRead.lean): every peer URL answers a POST to
 //     /leases/internal (and to /leases, the other path etcd's lease handler serves) not with 200
 //     (404), while it does serve the member's raft handler;
-//   - TestCatchUpExpiry: the minimum-TTL lease disappears from both listings and backend
-//     buckets while the long grants remain visible;
-//   - TestCatchUpClaim: run.spec's claim, member 3's own grant listed after its restore, and that
-//     the case is not vacuous (member 3's lessor recovered from a snapshot, after the grant);
-//   - TestCatchUpMutant: the same run with member 3's lessor dropping, on Recover, the leases it
-//     held: the check fails (member 3 lists the last filler but not its own grant);
+//   - TestCatchUpExpiry checks the probe disappears from all lessors and backend
+//     buckets while the 60-second leases remain visible.
+//   - TestCatchUpClaim checks the case where member 3 recovers a still-live lease.
+//   - TestCatchUpMutant drops that lease during recovery. A fresh grant and listing
+//     at member 1 confirm it is still live, and the driver rejects the loss.
 //   - TestHoldTokenPerMember: cluster3.StartMember's go holdToken(): one goroutine per member.
 
 import (
@@ -498,12 +497,9 @@ func TestCatchUpExpiry(t *testing.T) {
 	}
 }
 
-// TestCatchUpClaim checks run.spec's claim and that its case is not vacuous: member 3's listing,
-// once it lists the last filler, lists g1 (the lease granted through member 3), and member 3 got
-// there by restoring its lessor from a snapshot (requireRestore3: Recover ran on member 3's
-// lessor, raft restored a snapshot on member 3 above the index member 3 had applied when g1's grant
-// returned), so the grant through member 3 came before the restore; and after the restore member
-// 3's lessor holds g1 (the listing reads it), recovered from the snapshot's lease bucket.
+// TestCatchUpClaim exercises the live-lease case. Member 3 restores a snapshot
+// after granting g1 and lists g1 with the last filler. The driver also accepts
+// an omitted g1 if member 1 confirms its absence after a fresh grant.
 func TestCatchUpClaim(t *testing.T) {
 	cfg := configAt(24500, "lcclaim")
 	o := scenario(t, cfg, realStart(t))

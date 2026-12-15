@@ -1340,14 +1340,14 @@ noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
     TimeToLive with keys is refused or returns no key forbidden (the key of id who may not read), and
     its Leases returns lease IDs only (the result ignored: it carries no key).
 
-    Refusal of TimeToLive with keys and of Leases is not demanded, as the single-process authlease's
-    foreign does: there it tests etcd's all-or-nothing policy (checkLeaseTimeToLive and
-    checkLeaseLeases refuse when the lease holds any key the user may not read), which etcd does not
-    keep while a member applies a snapshot. applySnapshot calls lessor.Recover, which reloads every
-    lease with no key attached, before kv.Restore re-attaches the keys (etcd's
-    server/etcdserver/server.go applySnapshot, server/lease/lessor.go initAndRecover); both checks
-    read the member's lessor and pass in between. A Go test at etcd's main fails on it:
-    issues/etcd-lease-auth-snapshot-restore-keyless.md.
+    Both drivers check the keys returned by a successful TimeToLive call.
+    Expiry can remove an attachment before the check. Leases returns only IDs.
+
+    During snapshot installation, lessor.Recover loads the leases before kv.Restore
+    reattaches their keys. Both checkLeaseTimeToLive and checkLeaseLeases can
+    succeed in that interval because they consult the member's local lessor.
+    The regression test for that interval runs on etcd's main branch.
+    See issues/etcd-lease-auth-snapshot-restore-keyless.md.
 
     go: authlease.go:113:6 -/
 noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1556,10 +1556,10 @@ noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
     holding a/lease and, by a transaction, a/txn (eps[1 mod k]); v's own lease, holding no key
     (eps[2 mod k], ownLease); barriers; then authlease's checks
     1-5, each principal through its own member (v: eps[2 mod k]), and u's revocation of Lu, after
-    which root finds neither a/lease nor a/txn. A refusal is any error; every key the checks expect
-    absent or attached is read by root after the refused request, so an error never stands for
-    "not applied". With etcd's full peer handler (Q8) a follower's TimeToLive reaches the leader's
-    lessor; the checks are refusals, made by the receiving member before it forwards.
+    which root finds neither a/lease nor a/txn. A refusal is any error. Root checks
+    the keys after the refused requests. If z/lease is present, it must still have Lz.
+    A follower can forward TimeToLive to the leader. In that case foreign checks
+    the keys in the forwarded reply.
 
     go: authlease.go:158:6 -/
 noncomputable def RunAuthLease.impl [GooseExts] [GoGlobalContext] : val :=

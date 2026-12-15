@@ -240,8 +240,8 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("no workload, no token provider failed: %v", err)
 	}
-	// a workload that grants leases beside no key writer (§27.7 Q2); leaseRead beside anything (over
-	// a deployment whose member ids pass the lease workloads' condition 3, and no compactor)
+	// A workload that grants leases excludes other key writers (§27.7 Q2).
+	// LeaseRead can accompany either grant workload with auth off.
 	lws := []Workload{{Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}}
 	bad, err = RandomDeployment("wfl", 3, addr, lws, testNodes(lws))
 	if err != nil {
@@ -589,6 +589,8 @@ func cacheNonVacuous(l string) error {
 // 4) larger ones. The faults start once every workload's set-up is done (client.MainReady), or,
 // with DIST_FAULTS=start, from the start; DIST_WANT=kind,... keeps only random deployments with a
 // workload of those kinds; DIST_OPS=n sets the kv clients', the writers' and the cache's operations to n each.
+// For a checked leaseCatchup run, TestDist also requires a listing that omits
+// the minimum-TTL lease granted through the first member.
 // Network namespaces need root with CAP_NET_ADMIN: without them, the test runs again where it
 // can make them (robust.RerunTest: a container's root in a user namespace of its own, a non-root by
 // sudo -n), and in the local mode (one loopback address, no network faults) if it cannot.

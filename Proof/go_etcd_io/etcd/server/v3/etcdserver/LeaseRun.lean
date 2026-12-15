@@ -27,13 +27,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (the lease-expiry plan's X5, revision 4, 2026-11-04; Part X-a) **The open case of a
-revocable-lease cluster, by name**: `run`'s expiry arm calls `revokeExpiredLeases`
-(`EtcdServer.revokeExpiredLeases.spec`), whose proof waits on thread tokens by level (the plan's
-P1). `run` takes it as `lease.runCfg`'s revocable conjunct instead of a callee spec, so that its
-proof (a marked `sorry` once written) is in the trust base of the revocable cluster's results only
-(as `srvGrantOpen`, the granting cluster's snapshot job, was of the granting ones' until the plan's
-S2–S4 removed it, 2026-11-05). Sealed; `run` opens it with `srvRevokeOpen_spec`. -/
+/-- The expiry worker's contract for revocable clusters. The linked server
+supplies the proof using `srvRevokeOpen_intro`. The expiry arm of `run`
+recovers the worker's triple from `lease.runCfg` using `srvRevokeOpen_spec`. -/
 @[no_expose] def srvRevokeOpen : Prop := EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG)
 
 /-- The open case's triple (`run`'s expiry arm in the revocable mode). -/

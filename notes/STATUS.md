@@ -35,7 +35,9 @@ record is `notes/decisions.md`; the Rocq development's notes are on branch `main
 `dist/crash/m1/Results.lean` proves `etcd_safe : etcd_robust.spec`. Members can crash
 and restart. The checking clients stay up. Malformed deployments stop during validation.
 The environment and execution bounds in `TopLevelRobustness.lean` still apply.
-For `authLease` and `leaseCatchup`, the statement still assumes no lease expires (#89).
+The proof allows leases to expire in every workload (#89). A deployment can combine
+`leaseExpiry`, `leaseCatchup` and `leaseRead`. With the token provider enabled, the
+deployment runs either `auth` or `authLease` alone.
 
 With auth enabled, applying a committed entry gives the token issuer its physical
 log index. The server uses that evidence to bind the stamped request header before

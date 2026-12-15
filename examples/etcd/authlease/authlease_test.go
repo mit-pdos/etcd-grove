@@ -142,10 +142,9 @@ func contains(s, sub string) bool {
 }
 
 // TestMainRun runs Main(k) for real, k from membersK, in a fresh directory; the checks must pass.
-// Then, at every member: the refusals are the auth checks' (not timeouts), also for
-// KeepAliveOnce (which Main does not call); a lease granted through each member has an id whose
-// bits 48-62 are the member id's 15 low bits; root's lease Lz still holds z/lease, and u's keys
-// are gone.
+// The extra permission checks below exercise the case where Lz is still live and
+// holds z/lease. Main itself also allows expiry. At every member the test checks
+// permission errors, including for KeepAliveOnce, and the member prefix of lease IDs.
 func TestMainRun(t *testing.T) {
 	k := membersK(t)
 	t.Logf("authlease: k=%d (rerun with AUTHLEASE_MEMBERS=%d)", k, k)
