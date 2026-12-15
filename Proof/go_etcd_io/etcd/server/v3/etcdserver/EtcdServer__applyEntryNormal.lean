@@ -18,6 +18,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberKit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NormalAdminOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NormalGrantOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminEntryReplay
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Lemmas
@@ -4036,16 +4037,16 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
 
 
 
-/-- (I-L) **No revocation is admitted in a cluster that grants no lease**, so none is masked: an entry of the
-mode-`on` log at `lm = .none` is never a `LeaseRevoke` (`plainEntryOn`'s disjuncts). -/
-theorem revokeSkipped_lmNone {c₀ c : w64} {m : EntryModel} (hpe : plainEntryOn .none m)
-    (hrs : revokeSkipped c₀ c m) : False := by
+/-- Only revocable logs contain a revocation that a claim can mask. -/
+theorem revokeSkipped_nonRevocable {c₀ c : w64} {m : EntryModel} {lm : lease.Mode}
+    (hlm : lm ≠ .revocable) (hpe : plainEntryOn lm m) (hrs : revokeSkipped c₀ c m) : False := by
   obtain ⟨ht, hd, -, rq, hdec, hk, -⟩ := hrs
   rcases hpe ht hd rq hdec with ((hpL | hg | hr | hp) | ⟨hadm, -⟩) | hcp
   · have h := kvCover_of_plainReqL _ rq hpL
     unfold kvCover at h; rw [hk] at h; exact h.elim
-  · exact grantPropOk_false rq hg
-  · exact revokePropOk_none rq hr
+  · have h := hg.2.1
+    rw [hk] at h; cases h
+  · exact hlm hr.1
   · have h : apply.dispatchKind rq = .leasePrimary := hp.1
     rw [hk] at h; cases h
   · unfold apply.adminKindOk at hadm; rw [hk] at hadm; exact hadm
@@ -4104,13 +4105,24 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     (hcmp : NormalCmpOps links qo Tripc HkSp (fun γ lw => { srvApi.srvChan γ lw with loan := loan }))
     (hkit : loan = true → uberKitM (GF := GF) (hG := hG) := by intro h; cases h)
     (admins : Bool := false)
-    (hadmOps : admins = true → NormalAdminOps (GF := GF) links prs qo Tripc HkSp := by intro h; cases h) :
+    (hadmOps : admins = true → NormalAdminOps (GF := GF) links prs qo Tripc HkSp := by intro h; cases h)
+    (grants : Bool := false)
+    (hgrant : grants = true → EtcdServer.applyEntryNormal.specGrant (GF := GF) (hG := hG)
+      links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch)
+      (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := loan })
+      (grantSite := fun _ _ => iprop(True)) := by intro h; cases h) :
     EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs
-      (if admins then fun r => r.kv.lm = .none else stageNames) (fun _ _ => True)
+      (if admins then (if grants then fun r => r.kv.lm ≠ .revocable else fun r => r.kv.lm = .none)
+        else stageNames) (fun _ _ => True)
       qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := loan }) := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt0 hbt hP hFm
-  have hlm0 : γr.kv.lm = .none := by split at hP; exact hP; exact hP.1
+  have hlm : γr.kv.lm ≠ .revocable ∧ (γr.kv.lm ≠ .none → grants = true) := by
+    split at hP
+    · split at hP
+      · exact ⟨hP, fun _ => ‹grants = true›⟩
+      · exact ⟨by rw [hP]; decide, fun h => (h hP).elim⟩
+    · exact ⟨by rw [hP.1]; decide, fun h => (h hP.1).elim⟩
   have adminOps (hau : γr.kv.au = true) : NormalAdminOps (GF := GF) links prs qo Tripc HkSp := by
     split at hP
     · exact hadmOps ‹admins = true›
@@ -4364,6 +4376,17 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         · rw [HEo.1]; iexact HFS
         tailR
   simp only [↓reduceIte]
+  -- An active grant uses the installed writer on success, or advances the
+  -- applied index with no write when the lessor rejects the request.
+  by_cases hg : grants = true ∧ m.data ≠ [] ∧ ∃ rq : apply.IRRModel,
+      apply.irrDecode m.data = some rq ∧ grantPropOk E.lm rq
+  · obtain ⟨hen, hd, rq, hdec, hgr⟩ := hg
+    obtain ⟨g, hg⟩ := Option.isSome_iff_exists.mp (apply.leaseGrant_some_of rq hgr.2.1)
+    iintro %Φ ⟨Hpkg, Hrtm, #Hsup, Hpre⟩ HΦ
+    iapply (hgrant hen s γ ci TM E ρ b e m st x γr k0 ot v A γa sa rt hM hrt0 hbt hd rq g hdec hgr hg)
+      $$ [Hpkg Hrtm Hpre] [HΦ]
+    · iframe Hpkg Hrtm Hsup Hpre
+    iexact HΦ
   wp_start as ⟨Hrtm, #Hsup, #Hsrv, #Hewo, #Hreg, #He, Hst, Hbe, Hlr, Hgr, Hmr, HKV, Hwt, HFS, Hlc, Hawt, Hao, #HLv,
     #Hcm, Hka, HRS, %Hmc, #HAm, %HkA', %Hvi, %Hpo, Hv3, Htok⟩
   have HkA : uint.Z v = uint.Z γr.raft.ai0 + A.length ∧
@@ -4404,6 +4427,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     icases HkI0 with ⟨#HkI0, -⟩
     have HkvM := kvMainN_sub_of (E := ⊤) (fun _ _ => CoPset.mem_full)
     iinv HkI0 with >Hi Hclose
+    try exact HkvM
     icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
     imod Hclose $$ [HL Hσ Hh HG] with -
     · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
@@ -4427,13 +4451,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
   -- the model's step (E2 of the auth plan): the entry admitted and determinate, its state after
   -- (lease timing S5 stage B, ledger 2026-12-07) the fold masks a claimed revocation a later claim superseded
   by_cases hrs : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m
-  · -- (codex-1's ruling) at the Stage 1 names no revocation is admitted (`lm = .none`), so none is masked
+  · -- A masked entry requires the revocable mode.
     imod kv_applied_step_on E γr A m x sa _ (kvEntryOn_len _ _ sa x _ m Hok Hlx)
       $$ Hkvi Hka HAm with ⟨%Hpe, -⟩
     exfalso
-    have Hpe0 := Hpe.1
-    rw [hlm0] at Hpe0
-    exact revokeSkipped_lmNone Hpe0 hrs
+    exact revokeSkipped_nonRevocable hlm.1 Hpe.1 hrs
   imod kv_applied_step_on_ns E γr A m x sa _ (kvEntryOn_len _ _ sa x _ m Hok Hlx) hrs
     $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
   obtain ⟨Hpe, Hdet, Hxch, Hch, Hxcr⟩ := Hpe
@@ -4619,16 +4641,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr A $$ HRS
       rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr | hpr) | ⟨hadm, hns⟩) | hcp
       rotate_left
-      · -- (auth-lease S3a §6) a grant: none at the Stage 1 names (`lm = .none`, `grantPropOk_false`)
-        exfalso
-        have h := hgr
-        rw [← hlmE, hlm0] at h
-        exact grantPropOk_false rq h
-      · -- (auth-lease S3a §6) a revocation: none at the Stage 1 names (`lm = .none`, `revokePropOk_none`)
-        exfalso
-        have h := hgr
-        rw [← hlmE, hlm0] at h
-        exact revokePropOk_none rq h
+      · exact absurd ⟨hlm.2 (by rw [hlmE]; exact hgr.1), hdata, rq, hdec, hgr⟩ hg
+      · exact (hlm.1 (hlmE.trans hgr.1)).elim
       · -- (lease timing S5 stage B, ledger 2026-12-07) a lease-primary claim: `apply.Apply` (no admin
         -- permission, no check of the auth layer), nothing written: the model's state kept (`kvEntryOn_primary`);
         -- as the grant's arm

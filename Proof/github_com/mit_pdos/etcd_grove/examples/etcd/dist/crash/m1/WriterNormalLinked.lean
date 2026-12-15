@@ -1,9 +1,10 @@
 /- I-L. The normal-entry handler at the installed writer and `srvPr`, at the Stage 1 names (`stageNames`), on every arm
 (zeldovich-4's applyNormal lead, 2026-12-13/14): the replay, an entry with no data, and with `v3` the requests that
 leave the rest image alone, through codex-1's `hookClose_writer_unchanged` (#92 7684963952), and a cluster save,
-through `writerCluster_close` (D67 lead 24's `cc`, #92 7684984760; its `PrB` by codex-1's `srvBeHooked_prB`); a
-grant, a revocation and any other admin step are not admitted at these names (codex-1's ruling, #92 7685089364). -/
+through `writerCluster_close` (D67 lead 24's `cc`, #92 7684984760; its `PrB` by codex-1's `srvBeHooked_prB`); the
+combined writer also handles admin entries and monotone lease grants. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterGrantLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterAdminOpsLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
@@ -470,8 +471,8 @@ theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option 
     (hcmp := normalCmpOps_plain (writerNormalOpsBootOpt γil qo) (ciKitOk_default _))
 
 /-- All normal entries at the combined link. The same installed hook supplies the metadata
-accessor to the KV, lease-primary, cluster and compaction writers. -/
-theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+accessor to the KV, grant, lease-primary, cluster and compaction writers. -/
+theorem EtcdServer.wp_applyEntryNormalCrNonRevocable (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
     (TMsc : Cluster → TMFam GF)
@@ -481,9 +482,10 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     (claimGuard : IProp GF)
     (hguard : ∀ cl i t rt, iprop(□ Tripc cl i t rt) ⊢ □ claimGuard)
     (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) claimGuard) :
-    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
-      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls)
+      (fun r => r.kv.lm ≠ .revocable) (fun _ _ => True) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := true }) :=
   EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
@@ -503,6 +505,33 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
       ipureintro; exact fun _ => h)
     (normalCmpOps_cr γil qo Tripc (fun γr _ => γr.raft.raft.boot.length)) (fun _ => srv_uber_kit_on)
     true (fun _ => writerAdminOpsCrBootOpt γil qo W Tripc)
+    true (fun _ => EtcdServer.wp_applyEntryGrantCrBootOpt γil qo W CIPc Tripc TMsc
+      (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
+
+/-- The selected deployment uses the same proof while its storage
+constructor still restricts the lease mode. -/
+theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (TMsc : Cluster → TMFam GF)
+    -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
+    (claimGuard : IProp GF)
+    (hguard : ∀ cl i t rt, iprop(□ Tripc cl i t rt) ⊢ □ claimGuard)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) claimGuard) :
+    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+      (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
+      (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
+      (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := true }) :=
+  by
+    intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hn hf
+    have hmode : γr.kv.lm ≠ .revocable := by
+      rw [show γr.kv.lm = .none from hn]; decide
+    exact EtcdServer.wp_applyEntryNormalCrNonRevocable γil qo W CIPc Tripc TMsc
+      (TMsch := TMsch) hci claimGuard hguard hTMc s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa
+      A₀ r rt hM hrt hbt hmode hf
 
 /-- Restart uses the saved index and the claim row held by the pre-save lock. -/
 theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
