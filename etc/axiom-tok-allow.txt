@@ -78,7 +78,7 @@ trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk
-trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
+trunc Perennial.EtcdGrove.snap.NewMessage.implOk
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
 trunc Perennial.EtcdGrove.tracing.Start.implOk
 trunc Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak
