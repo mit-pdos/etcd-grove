@@ -4,6 +4,8 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PlainPeerUrls
+
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
@@ -134,14 +136,16 @@ the value bytes as `protowire.ConsumeFieldValue` accepted them (groups at most 1
 `encoding/protowire/wire.go:112-156`). The copy goes into the level's own slice, `nil` in a message that
 `Reset` or `consumeMessageInfo` (`codec_field.go:183-186`) allocated. They are not claimed `nil`, because a
 leader's reply may carry any unknown fields. Nothing else keeps them: `lresp` is local to `TimeToLiveHTTP`, and
-the body buffer is copied, never aliased. -/
+the body buffer is copied, never aliased.
+Forwarding uses the cluster’s plain peer URLs. Appending `/leases/internal` therefore
+keeps the request outside `/members/promote/`. -/
 abbrev EtcdServer.leaseTimeToLive.spec : Prop :=
   leasePeersOk →
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvPlainPeerUrls s ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
       context.isContext ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       lease.lessorLb γl m ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLive"))

@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.client_go.features
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.k8s_io.apimachinery.pkg.util.naming

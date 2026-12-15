@@ -212,17 +212,16 @@ def Proto.srvOk (P : Proto GF) : Prop :=
   (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R, P.rhdr R []
 
 /-- (renewhttp-fix, 2026-12-03) **The header keys etcd's names-only peer clients set** (canonical):
-`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`: `application/protobuf`) and `Authorization`
-(`promoteMemberHTTP`, when the gRPC request carries a token). -/
+`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`) and `Authorization`. -/
 def namesOnlyHdrKeys : List GoString := [go!"Content-Type", go!"Authorization"]
 
-/-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send to any URL**:
-`leasehttp.RenewHTTP` and `TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`),
-`promoteMemberHTTP` (`POST`, at most `Authorization`), and the names-only `GET`s (bootstrap's `/members`
-and `/version`, no header), at any host and path, with a fixed body (`notes/axiom-review/renewhttp-anyurl.md`):
-a `POST` or a `GET` whose header keys are among `namesOnlyHdrKeys`. Their specs (`RenewHTTP.spec`,
-`promoteHTTPOk`, the bootstrap contracts) take no protocol fact of the URL's host, so every registered
-protocol must admit these requests (`Proto.namesOnlyOk`). (F2 of #84 S3's axiom review, 2026-12-04, approved by
+/-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send**.
+`leasehttp.RenewHTTP` and `TimeToLiveHTTP` send fixed-body POSTs. The bootstrap client and
+version monitors send GETs. Every registered protocol admits these requests through
+`Proto.namesOnlyOk`. The deployment excludes promotion on peer addresses (#85 7398355843).
+`etcdSvcW` has no `MemberPromote` entry and no contract supplies `promoteHTTPOk`.
+A future sender of promotions must take the target's protocol or revisit this exclusion.
+(F2 of #84 S3's axiom review, 2026-12-04, approved by
 coordinator-E, #84 7397025787) Also a `PRI`: real grpc sends the HTTP/2 client preface (`PRI * HTTP/2.0`) at
 `DialContext` to any address it is given, an HTTP one included, which grpc's model (connecting lazily) does not
 model; Go's net/http server hands that request to the handler (`examples/axiomcx/grpcpri/`,
@@ -230,13 +229,18 @@ model; Go's net/http server hands that request to the handler (`examples/axiomcx
 2026-12-09, coordinator-E #84 7554378994) A `POST` to `/leases/internal` only with a body that decodes to a
 `LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
 one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
-(`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
-make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
+(`raftProto`'s lease clause), so that no names-only sender can
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+(peer-exclusion, 2026-12-12) No path under `/members/promote/`: no names-only sender in the proof sends there
+(`ClientGet_spec` excludes it; `addPeerToProber.spec` takes `types.plainPeerURL` so its path is `/raft/probing`;
+`RenewHTTP` sends to `/leases`; `TimeToLiveHTTP` sends to `/leases/internal`; `monitorClusterVersions` sends to
+`/version`; grpc's `PRI` sends to `*`), so peer protocols (`raftProto`) may exclude `/members/promote/`. -/
 def namesOnlyReq (R : HReq) : Prop :=
   (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
-    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body) ∧
+    ¬ go!"/members/promote/" <+: R.path
 
-/-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
+/-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at each allowed path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
 Every address's HTTP protocol has it, beside `srvOk` (`httpProtoAtG`; until #84 S3, 2026-12-04, `reserve` asked it): until then `RenewHTTP.spec` let a program
 `POST` to an address whose protocol excluded the request, and `Serve_ok` promised the handler the
@@ -1104,6 +1108,7 @@ def ClientGet_spec (H : HttpNet GF) : Prop :=
   ∀ (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (tmo : w64) (cr : GoFunc) (a path : GoString),
     rt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
     urlHostOk a → path.head? = some (W8 47) → urlPathPlain path →
+    ¬ go!"/members/promote/" <+: path →
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ clientAt c rt tmo cr ∗ redirLastOk cr ∗
           roundTripperOk H rt ∗ httpProtoAt a (H.proto a) }}
         (App (Val (c @!! go.GoType.PointerType _root_.Perennial.net.http.Client.ty @!! go!"Get"))

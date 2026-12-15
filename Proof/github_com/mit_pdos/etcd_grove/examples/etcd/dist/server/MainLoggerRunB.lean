@@ -259,7 +259,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     ⌜envAgree E E₀ ∧ ρ.kv.au = au ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
+    srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
     (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
       (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
@@ -284,7 +284,7 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpAt at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
   ihave #Hlr := memberLeaseReady_reader s E ρ.rd lm $$ Hlrd
   ihave #Hl := memberLeaseAt_lessorRd s E lm $$ Hlr
@@ -295,7 +295,7 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
   isplitl [Hlg]
   · iexact Hlg
   iexists ρ.kv.au, E, { ρ with wait := γw }
@@ -312,6 +312,8 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
   · iexact Hl2
   isplitr
   · iexact Hpool
+  isplitr
+  · iexact Hvp
   iexact Hcvo
 
 /-- A receive on the readiness channel gives the publication from the
@@ -335,7 +337,7 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
     simp only [memberUpAt, Bool.cond_false, Bool.cond_true, ↓reduceIte]
     iexact Hup
   iunfold memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
   simp only [Bool.cond_false]
   ihave ⟨#Hready, Hnext⟩ : iprop(srvReadyRecvAt s (readyPublished E ρ high) ∗ (readyPublished E ρ high -∗
@@ -365,7 +367,7 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hrs Hcvo Hreq Hrd Hauth Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hauth Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
 
 abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel := []) : Prop :=

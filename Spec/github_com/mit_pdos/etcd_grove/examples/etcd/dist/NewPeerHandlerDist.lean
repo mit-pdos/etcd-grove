@@ -1,11 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`etcdhttp.NewPeerHandler(lg, s)` on a member machine of a distributed deployment (interim trust boundary until
-phase 7 S5 and the translation of `etcdhttp`; `notes/etcd-dist-plan.md`, "Interim transport"): on a started member
-(`isServerReqM`, `Start`'s post) of its network (`srvNetMember`, `NewServer_dist`'s post), it returns a handler of
-its peer address over the raft network's protocol (`http.handlerOk`), what `PeerServe_dist` serves. The axiom is
-`Proof/.../etcd/dist/NewPeerHandlerDist.lean`. (#85 S2, 2026-12-05: the handler lends each request `Serve`'s goroutine
-token too, and the precondition takes what the routes' constructors read, `srvPeerServeOk`.)
+`etcdhttp.NewPeerHandler(lg, s)` returns a handler at the member's peer address.
+`NewPeerHandlerDistLinked.lean` proves this contract and `PeerServe_dist.wp_proofG` serves the handler.
 -/
 module
 
@@ -45,7 +41,7 @@ thread token of the goroutine `http.Serve` runs it on (#85 S2, 2026-12-05, coord
 `http.Serve_spec` pass it; the lease and hashKV routes need a `levelTok 0` of it). Its precondition also takes what
 the routes' constructors read once, at `NewPeerHandler` time (`notes/newpeerhandler-assembly.md` §2): `etcdhttp`'s
 package initialization (which gives `etcdserver`'s and `leasehttp`'s), the server's persistent footprint
-`srvPeerServeOk s E ρ` (the gRPC run pool the hashKV, downgrade and version routes borrow from per request, the
+`srvPeerServeOk s E ρ` (the gRPC run pool used by hashKV and downgrade, the version pool, the
 lessor `leasehttp.NewHandler` takes, the read view `ApplyWaitCommit` takes, the cluster and KV fields of the hashKV and
 downgrade handlers, and, #85 h36, the `/version` handler's cluster field and its `Version()` contract,
 `etcdhttp.verSrvOk`), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
@@ -58,22 +54,19 @@ it says every answer of etcd's peer handler keeps `raftProto`, and that serving 
 keeps the member's invariants. The answers keep `raftProto` in Go: its `200` clause is only for stream `GET`s (#84
 O-4); the `/members` clause (O-2) is met by `peerMembersHandler`'s JSON of `cluster.Members()` (never a nil element)
 and, at any other path, by Go's `404` body (the mux's `/` pattern is `http.NotFound`); no peer handler answers `410`;
-the raft paths' answers are rafthttp's, proved. **Known gap** (#85 7397578144,
-`notes/axiom-review/peerserve-promote-confid.md`): the promote handler's conf-change proposal (a nonzero id, a
-waiter) is not admitted by the KV invariant's `entryShape`/`entryWaitOk`, so this statement is not yet true of Go for
-a promote request (`POST /members/promote/<voter id>`, which any program may send: `promoteHTTPOk`) reaching the
-leader; Upamanyu decides between proving it (membership M7) and keeping promotions off peer addresses. The axiom
-`NewPeerHandler_dist.wp_proof` states it (since #84 S4 track B, whose callers serve the handler by
-`PeerServe_dist.wp_proofG`); #85 proves it. `s` is passed as etcd's `ServerPeerV2` interface (the `*EtcdServer`).
+the raft paths' answers are rafthttp's, proved. The peer request predicate excludes the
+`/members/promote/` subtree (#85 7398355843). A promote proposal could otherwise violate
+`entryShape` and `entryWaitOk` by registering a waiter at a nonzero configuration-change id.
+`etcdhttp.promoteRouteOk_raft` derives the mux obligation from that exclusion.
 
 **Premises of the proof's routes** (#85 h39, 2026-12-05, coordinator-E #85 7432141209; ledger 2026-12-05;
-`NewPeerHandler_dist.wp_proofG`, unlinked, proves this statement under the GODEBUG premise from its callees' specs
+`NewPeerHandler_dist.wp_proofG`, proves this statement under the GODEBUG premise from its callees' specs
 and h36's `verSrvOk`):
 * `[ThreadBoundLe GF (2 ^ 29)]`: the lease route (`EtcdServer.LeaseHandler.spec`) needs `ThreadBoundLe GF (2 ^ 29)`,
   the hashKV route (`EtcdServer.HashKVHandler.spec`) `2 ^ 30`; `2 ^ 29` implies `2 ^ 30` (`ThreadBoundLe.pow_succ`),
   and the dist line's `2 ^ 28` (`Serve_dist.spec`'s) implies both;
-* `srvLevels`: a request to the hashKV, downgrade or `/version` route borrows the gRPC run pool's item with level 3
-  of its goroutine token (as `Serve_dist.spec` takes it);
+* `srvLevels`: a request borrows at level 3 of its goroutine token, from the gRPC run pool for hashKV or
+  downgrade and from `srvVerPool` for `/version`;
 * `dirHostsDistinct γn.dir`: the raft route (`EtcdServer.RaftHandler.spec`) is at the member as the owner of `pa`
   (`(netRh γn).owner pa = id`), which follows from `pa`'s URL in `γn.dir id` only when no two members share a host
   (part of `netDirOk`, which the dist callers hold by `dirD_ok`). -/

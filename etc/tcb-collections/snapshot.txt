@@ -20,7 +20,7 @@ roots ^backend\.snapshot\.wp_WriteTo$
 roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
-axiom DescribeConfChange.wp_proof 2594649078510371886
+axiom DescribeConfChange.wp_proof 2311171833563412271
 axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
@@ -53,18 +53,20 @@ axiom proto.SizeEntry.wp_proof 11105404679643501737
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom proto.UnmarshalConfChange.wp_proof 3930987529029647008
 axiom proto.UnmarshalConfChangeV2.wp_proof 2193540644951167054
-axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
+axiom rafthttp.addPeerToProber.wp_proof 4504829703670258992
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 15935143826326100231
 axiom snap.Snapshotter.DBFilePath.wp_proof 1981915878629870299
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 12557270742821896633
+axiom storage.NewBackendQuota.wp_proof 17056930465358272381
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

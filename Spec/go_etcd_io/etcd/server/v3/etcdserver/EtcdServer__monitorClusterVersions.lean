@@ -4,6 +4,8 @@ attaches). Lean-first (the request path's unit 4c).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PlainPeerUrls
+
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MonitorsOn
@@ -34,11 +36,13 @@ the server's, `Major.Minor.0` of the members' minimum with the local member's am
 `3.0.0`; `monitorReq lid`.) (srvloops2, 2026-11-21, bounds B2 for `lgMu`) With
 `GoAttach`'s pool of `s.lgMu` reader slots (`raftPool (srvLgReader s)`, `srvGoAttachOk`'s, persistent) and a
 level-1 token (`levelTok 1`, given back), with which `Logger()` borrows a slot for its read lock (until then
-`Logger()` read-locked without one: what the spec now rules out). -/
+`Logger()` read-locked without one: what the spec now rules out).
+The plain peer URLs of this cluster ensure that `/version` and `/downgrade/enabled` remain
+the request paths, outside `/members/promote/`. -/
 abbrev EtcdServer.monitorClusterVersions.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvMonitorPermitM on s E ρ ∗ raftPool (srvLgReader s) ∗ levelTok 1 }}
+      srvMonitorPermitM on s E ρ ∗ srvPlainPeerUrls s ∗ raftPool (srvLgReader s) ∗ levelTok 1 }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"monitorClusterVersions")) (Val #()))
   {{ RET #(); levelTok 1 }}
 

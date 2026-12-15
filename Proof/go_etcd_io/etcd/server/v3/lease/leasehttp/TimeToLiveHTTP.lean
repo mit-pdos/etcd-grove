@@ -288,9 +288,11 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     ⟨⟨some ⟨id, keys, []⟩, []⟩, rfl, ⟨ufWire_nil _, fun h hh => by cases hh; exact ufWire_nil _⟩, rfl⟩
   have hnames : http.namesOnlyReq (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) := by
-    refine ⟨Or.inl rfl, ?_, fun _ => hbody⟩
-    show ∀ kv ∈ http.hdrSet [] go!"Content-Type" go!"application/protobuf", kv.1 ∈ http.namesOnlyHdrKeys
-    decide
+    refine ⟨Or.inl rfl, ?_, fun _ => hbody, ?_⟩
+    · show ∀ kv ∈ http.hdrSet [] go!"Content-Type" go!"application/protobuf", kv.1 ∈ http.namesOnlyHdrKeys
+      decide
+    · show ¬ go!"/members/promote/" <+: leaseInternalPath
+      unfold leaseInternalPath; decide
   have hstr := (hlp _ hpath).1
   ihave #Hpreq : P.req (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) γk $$ []

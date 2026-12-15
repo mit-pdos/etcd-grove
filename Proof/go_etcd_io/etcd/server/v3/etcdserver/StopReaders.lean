@@ -56,11 +56,14 @@ theorem srvStopReaders_intro (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (
   unfold srvStopReaders
   iintro Hstk
   iunfold srvServeStock at Hstk
-  icases Hstk with ⟨-, Hp⟩
+  icases Hstk with ⟨-, Hp, Hv⟩
+  icases BigSepL.bigSepL_sep_eqv.1 $$ Hp with ⟨Hp, -⟩
   ihave Hp := replicate_mono iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)
     (mvcc.api.mvccReaders E.γ 1) srvRevokePoolN (by iintro ⟨H, -⟩; iexact H) $$ Hp
-  iapply mvccReaders_ofRep hRS E.γ srvRevokePoolN
-    (by simp only [srvRevokePoolN, backend.rdPoolN]; omega) $$ Hp
+  isplitl [Hp]
+  · iapply mvccReaders_ofRep hRS E.γ srvRevokePoolN
+      (by simp only [srvRevokePoolN, backend.rdPoolN]; omega) $$ Hp
+  · iexact Hv
 
 end readers
 

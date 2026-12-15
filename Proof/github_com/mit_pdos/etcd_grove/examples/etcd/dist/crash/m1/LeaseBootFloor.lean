@@ -275,7 +275,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     iunfold startBoth at Hstart
     icases Hstart with ⟨%A, %L, %hp, -, Hl⟩
     iunfold server.memberUpAt at Hup
-    icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
       Hright, #Hcca⟩
     simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
     icases Hauth with ⟨#Hlb, #Hpub⟩
@@ -291,13 +291,13 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     isplitr
     · ipureintro; exact HE
     simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
-    iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
   iintro ⟨Hup, Hstart, Hnc⟩
   iunfold startBoth at Hstart
   icases Hstart with ⟨%A, %L, %hp, Hstart, Hl⟩
   iunfold startAuthLink at Hstart
   iunfold server.memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
   simp only [Bool.cond_true]
   icases Hstart with ⟨#Hstable, Hstart⟩
@@ -319,4 +319,4 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hstore Hreg Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hstore Hreg Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca

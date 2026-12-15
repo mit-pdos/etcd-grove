@@ -701,6 +701,8 @@ theorem NewServer.wp_proofRCore
   -- (2026-12-05, `/version`'s item 1) the server's live flag `γlv`, at `false`: the apply thread's (`srvBeOwn`),
   -- which `Cleanup` flips once it closed the backend (`bemuP`'s closed case)
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γlv, Hlv⟩
+  icases (dghostVar_fractional (GF := GF) γlv false).fractional (1 : Qp).half (1 : Qp).half |>.1 $$ [Hlv] with ⟨Hlv, HlvS⟩
+  · rw [Qp.half_add_half]; iexact Hlv
   icases (dghostVar_split (GF := GF) γbe (bkKey ({ d with cm := true } : mvcc.KBReal))
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)) $$ [Hγbe] with ⟨Hγbm, Hγbe⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbe
@@ -1949,7 +1951,9 @@ theorem NewServer.wp_proofRCore
       · iExactEq Hrdp; rfl
       isplitr
       · iExactEq HnoC; rfl
-      ipureintro; exact ⟨HmB, HmrB⟩
+      isplitr
+      · ipureintro; exact ⟨HmB, HmrB⟩
+      ipureintro; exact Hci0
     -- (2026-12-05, `/version`'s item 1) `bemu`'s open share, the pool's freed one (`boot_storage`'s)
     ileft; iExactEq HoB; rw [bemuP_QpMul_one]
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
@@ -1958,6 +1962,7 @@ theorem NewServer.wp_proofRCore
   -- (per-type stage B2, r5 §3.2's row `bemu`) the gRPC run pool's raw stock (`srvServeStock`)
   have hPv : srvRevokePoolN = 268435455 := by unfold srvRevokePoolN backend.rdPoolN; omega
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmP, Hbmslots⟩
+  icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmV, Hbmslots⟩
   -- (D19i part 2) the storage version monitor's
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, -⟩
   -- the raft node, its transport installed
@@ -2258,6 +2263,13 @@ theorem NewServer.wp_proofRCore
   · isplitl [HrdP]
     · iexact HrdP
     · iexact HbmP
+  ihave HbmV := replicate_mono _ (srvBemuReaderAt (GF := GF) s γbe γlv) srvRevokePoolN
+    (by iintro H; iunfold srvBemuReaderAt; iexact H) $$ HbmV
+  ihave HstkV := replicate_pair iprop(mvcc.api.mvccReaders γm 1 ∗ srvBemuReader (GF := GF) s)
+    (srvBemuReaderAt s γbe γlv) srvRevokePoolN $$ [HstkP HbmV]
+  · isplitl [HstkP]
+    · iexact HstkP
+    · iexact HbmV
   -- (D19i part 2) the storage version monitor's read token, with an open share
   -- (D19i part 2) the storage version monitor's backend access
   ihave HSV : srvSVRes s
@@ -2492,11 +2504,13 @@ theorem NewServer.wp_proofRCore
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
-  ihave HsvStk : srvServeStock s (Eactive : apply.AEnv GF) $$ [HstkP]
+  ihave HsvStk : srvServeStock s (Eactive : apply.AEnv GF) $$ [HstkV HlvS]
   · iunfold srvServeStock
     isplitr
     · iexact Hrvkb
-    iexact HstkP
+    isplitl [HstkV]
+    · iexact HstkV
+    iexact HlvS
   -- (auth-schema-fix S1 option A) `srv` read-only from here on (it holds `s`): the readiness's
   ipersist srv
   imodintro
@@ -2821,7 +2835,9 @@ theorem NewServer.wp_proofRCore
         · iExactEq Hrdp; rfl
         isplitr
         · iExactEq HnoC; rfl
-        ipureintro; exact ⟨HmB, HmrB⟩
+        isplitr
+        · ipureintro; exact ⟨HmB, HmrB⟩
+        ipureintro; exact Hci0
       isplitl [HbkP]
       · iExactEq HbkP; rfl
       isplitl [HrtA]

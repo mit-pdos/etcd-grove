@@ -183,7 +183,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   · isplitl [Hstk]
     · iexact Hstk
     iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
     iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv
@@ -197,7 +197,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   · rw [← hcca]; iexact Hcca
   imodintro
   iapply HΦ
-  isplitl [Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
+  isplitl [Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
   · iunfold etcd_dist.server.memberUpAt
     iexists E, cfg, γw
     isplitr
@@ -213,7 +213,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
         · iframe Hlb Hready
       · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready
     simp only [Bool.cond_false]
-    iframe Hrp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
     isplitl [Htr]
     · iunfold srvPeerCtl
       iexists τ

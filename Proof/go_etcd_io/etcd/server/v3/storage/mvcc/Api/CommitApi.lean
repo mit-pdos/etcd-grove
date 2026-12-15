@@ -290,6 +290,11 @@ theorem watchableStore.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF
   iapply hashStoreOk_of hHS hHBR st shs γw.st $$ [$Hs0 $Hsup $Hhashes]
   iPkgInit
 
+/-- **`hashByRev.law`, from `mvcc.store.hashByRev.spec`** (peer-exclusion, 2026-12-12): exposes
+the sealed `hashByRev.law` for `ApiResults.lean` to discharge with `mvcc.store.wp_hashByRev`. -/
+theorem hashByRev.law_of (h : mvcc.store.hashByRev.spec (GF := GF) (hG := hG)) :
+    hashByRev.law (GF := GF) := h
+
 end proof
 
 end api
