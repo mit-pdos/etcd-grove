@@ -111,11 +111,11 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     (Hlease : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs)
     (Hauth : ∀ x ∈ v3rpc.authRegs pa, x ∈ regs)
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
-    □ authKVRuns Γ mid q ics ∗ □ authLeaseRuns Γ mid ql ics ∗ □ authAdminRuns Γ mid pa ics ∗
+    □ authKVRuns Γ mid q ics ∗ □ (⌜Γ.kv.lm = .revocable⌝ -∗ authLeaseRuns Γ mid ql ics) ∗ □ authAdminRuns Γ mid pa ics ∗
       □ grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Watch/Watch"
         (.stream ⟨watchReqWire, watchRespWire, watchUpVOn Γ mid, etcdWatchDnVOn Γ mid, etcdWatchSpecVOn Γ mid⟩) ⊢
       grpcServes (etcdSvcOn (GF := GF) Γ mid) ics sics regs sregs := by
-  iintro ⟨#⟨HPut, HRange, HDeleteRange, HTxn⟩, #⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩,
+  iintro ⟨#⟨HPut, HRange, HDeleteRange, HTxn⟩, #HleaseRuns,
     #⟨HAuthenticate, HUserAdd, HUserGrantRole, HRoleAdd, HRoleGrantPermission, HAuthEnable⟩, #Hw⟩
   iunfold grpcServes
   iintro !> %name %ent %he
@@ -162,10 +162,11 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseGrant"
   · rw [ite_eq_left hn] at he
-    have hlm : Γ.kv.lm = .revocable :=
-      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
-    rw [ite_eq_left hlm] at he
+    split at he
+    case isFalse => cases he
+    rename_i hm
     subst name; cases he
+    ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseGrant" (functions etcdserverpb._Lease_LeaseGrant_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       pbLeaseGrantRequestT pbLeaseGrantResponseT pbLeaseGrantRequest pbLeaseGrantResponse rfl rfl
@@ -175,10 +176,11 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseRevoke"
   · rw [ite_eq_left hn] at he
-    have hlm : Γ.kv.lm = .revocable :=
-      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
-    rw [ite_eq_left hlm] at he
+    split at he
+    case isFalse => cases he
+    rename_i hm
     subst name; cases he
+    ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseRevoke" (functions etcdserverpb._Lease_LeaseRevoke_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       pbLeaseRevokeRequestT pbLeaseRevokeResponseT pbLeaseRevokeRequest pbLeaseRevokeResponse rfl rfl
@@ -188,10 +190,11 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseLeases"
   · rw [ite_eq_left hn] at he
-    have hlm : Γ.kv.lm = .revocable :=
-      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
-    rw [ite_eq_left hlm] at he
+    split at he
+    case isFalse => cases he
+    rename_i hm
     subst name; cases he
+    ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseLeases" (functions etcdserverpb._Lease_LeaseLeases_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       pbLeaseLeasesRequestT pbLeaseLeasesResponseT pbLeaseLeasesRequest pbLeaseLeasesResponse rfl rfl
@@ -201,10 +204,11 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseTimeToLive"
   · rw [ite_eq_left hn] at he
-    have hlm : Γ.kv.lm = .revocable :=
-      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
-    rw [ite_eq_left hlm] at he
+    split at he
+    case isFalse => cases he
+    rename_i hm
     subst name; cases he
+    ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseTimeToLive" (functions etcdserverpb._Lease_LeaseTimeToLive_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       pbLeaseTimeToLiveRequestT pbLeaseTimeToLiveResponseT pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse rfl rfl

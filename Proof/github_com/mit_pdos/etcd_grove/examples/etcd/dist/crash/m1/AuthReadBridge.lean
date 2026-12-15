@@ -225,36 +225,42 @@ instance readMember_persistent (T : IProp GF) [Persistent T] (s : Loc) (E : appl
     Persistent (readMember T s E r Γ mid γa) := by unfold readMember memberWV; infer_instance
 
 theorem etcdRangeSpecVOn_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
-    (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (cid mid : w64) (Γ : DistView)
+    (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (cid mid mid' : w64) (Γ : DistView)
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (hau : r.kv.au = true)
     (hk : kvCongr r.kv Γ.kv) (hh : r.kv.hist = Γ.kv.hist) (hr : r.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, readMember T s E r Γ mid γa ∗ etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
-      |={⊤}=> client.etcdRangeSpecOnW T E r cid mid md o (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m)) Ψe := by
+      |={⊤}=> client.etcdRangeSpecOnW T E r cid mid' md o (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m)) Ψe := by
   intro md o Φ Ψe
   unfold readMember
   iintro ⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, Hspec⟩
   imod readBridge_of_live s E r γa (Γ.au mid) Γ.kv hM hk hr hau $$ [Hs Hl Hrd] with #Hb
   · iframe Hs Hl Hrd
   rw [hau]
-  iapply etcdRangeSpecVOn_M' hrb T s E r cid mid (memberView Γ γa) hM hk hh hr md o _ Ψe
+  iapply etcdRangeSpecVOn_M' hrb T s E r cid mid' (memberView Γ γa) hM hk hh hr md o _ Ψe
+  rw [show memberWV T (memberView Γ γa) mid' = memberWV T (memberView Γ γa) mid from rfl,
+      show etcdRangeSpecVOn (GF := GF) (memberView Γ γa) mid' =
+        etcdRangeSpecVOn (memberView Γ γa) mid from rfl]
   iframe Hw Hrd
   iapply etcdRangeSpecVOn_local Γ mid γa md o Φ Ψe
   iframe Hb Hspec
 
 theorem etcdTxnSpecVOn_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (r : ReadNames) (cid mid : w64) (Γ : DistView)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (r : ReadNames) (cid mid mid' : w64) (Γ : DistView)
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (hau : r.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hkr : kvCongr r.kv Γ.kv) (hhr : r.kv.hist = Γ.kv.hist) (hrr : r.raft.raft.log = Γ.kv.rlog) :
     ∀ md t Φ Ψe, readMember T s E r Γ mid γa ∗ etcdTxnSpecVOn Γ mid md t Φ Ψe ⊢
-      |={⊤}=> client.etcdTxnSpecOnW T E ρ r cid mid md t (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m)) Ψe := by
+      |={⊤}=> client.etcdTxnSpecOnW T E ρ r cid mid' md t (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m)) Ψe := by
   intro md t Φ Ψe
   unfold readMember
   iintro ⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, Hspec⟩
   imod readBridge_of_live s E r γa (Γ.au mid) Γ.kv hM hkr hrr hau $$ [Hs Hl Hrd] with #Hb
   · iframe Hs Hl Hrd
   rw [hau]
-  iapply etcdTxnSpecVOn_M' hrb T s E ρ r cid mid (memberView Γ γa) hM hk hh hr hkr hhr hrr md t _ Ψe
+  iapply etcdTxnSpecVOn_M' hrb T s E ρ r cid mid' (memberView Γ γa) hM hk hh hr hkr hhr hrr md t _ Ψe
+  rw [show memberWV T (memberView Γ γa) mid' = memberWV T (memberView Γ γa) mid from rfl,
+      show etcdTxnSpecVOn (GF := GF) (memberView Γ γa) mid' =
+        etcdTxnSpecVOn (memberView Γ γa) mid from rfl]
   iframe Hw Hrd
   iapply etcdTxnSpecVOn_local Γ mid γa md t Φ Ψe
   iframe Hb Hspec
@@ -294,26 +300,26 @@ theorem grpcRunOkMd_live {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     iintro %h; contradiction
 
 theorem rangeRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
-    (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (cid mid : w64) (Γ : DistView)
+    (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (cid mid mid' : w64) (Γ : DistView)
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (hau : r.kv.au = true)
     (hk : kvCongr r.kv Γ.kv) (hh : r.kv.hist = Γ.kv.hist) (hr : r.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     readMember T s E r Γ mid γa ∗
-      grpcRunOkMd mh srv ics (client.etcdRangeSpecOn T E r cid mid) ⊢
+      grpcRunOkMd mh srv ics (client.etcdRangeSpecOn T E r cid mid') ⊢
       grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid) :=
   grpcRunOkMd_live mh srv ics _ _ _
-    (etcdRangeSpecVOn_live hrb T s E r cid mid Γ γa hM hau hk hh hr)
+    (etcdRangeSpecVOn_live hrb T s E r cid mid mid' Γ γa hM hau hk hh hr)
 
 theorem txnRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (r : ReadNames) (cid mid : w64) (Γ : DistView)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (r : ReadNames) (cid mid mid' : w64) (Γ : DistView)
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (hau : r.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hkr : kvCongr r.kv Γ.kv) (hhr : r.kv.hist = Γ.kv.hist) (hrr : r.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     readMember T s E r Γ mid γa ∗
-      grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid) ⊢
+      grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid') ⊢
       grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
   grpcRunOkMd_live mh srv ics _ _ _
-    (etcdTxnSpecVOn_live hrb T s E ρ r cid mid Γ γa hM hau hk hh hr hkr hhr hrr)
+    (etcdTxnSpecVOn_live hrb T s E ρ r cid mid mid' Γ γa hM hau hk hh hr hkr hhr hrr)
 
 end Perennial.EtcdGrove.etcd_dist.authon
