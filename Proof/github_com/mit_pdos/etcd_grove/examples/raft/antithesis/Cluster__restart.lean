@@ -100,6 +100,7 @@ theorem Cluster.restart.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hsync $Hmu] as ⟨Hlocked, Hinv⟩
   iunfold downInvB2 at Hinv
   icases Hinv with ⟨%dsl, %ds, Hdown, Hds, %Hdsl, Hbig⟩

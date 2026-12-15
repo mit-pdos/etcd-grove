@@ -50,6 +50,7 @@ theorem stream.complete.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩

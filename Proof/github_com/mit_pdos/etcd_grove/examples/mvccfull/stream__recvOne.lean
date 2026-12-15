@@ -62,6 +62,7 @@ theorem stream.recvOne.wp_proof
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩

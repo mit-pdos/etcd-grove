@@ -231,6 +231,7 @@ theorem Cluster.run.wp_proofB2
     imod sync.tokJoin.unlend antNodesN (slotRcpt γ) _ _ ⊤ (fun _ _ => CoPset.mem_full)
       $$ [Hdone Htok] with ⟨Hdone, Hrc⟩
     · iframe Hdone Htok
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hsync $Hmu] as ⟨Hlocked, Hinv⟩
     iunfold downInvB2 at Hinv
     icases Hinv with ⟨%dsl, %ds, Hdn, Hds, %Hdsl, Hbig⟩

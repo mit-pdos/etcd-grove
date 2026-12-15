@@ -86,6 +86,7 @@ theorem server.snapshot.wp_proof
   ihave #Hsa' := Hsa
   iunfold srvSnapAt at Hsa'
   icases Hsa' with ⟨#Hdir, #Hos, #Hsi, #Hkey, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto

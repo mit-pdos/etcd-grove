@@ -74,12 +74,13 @@ theorem Client.send.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   icases Henv' with ⟨%eof, %ueof, %ed, #Hio, #Hsync, #Heof, #Hueof, #Hed, #HefV, #HesV, #Hdbg⟩
   wp_apply wp_with_defer as %defer Hdefer
   icases Hsmu with ⟨%γHsmu, #Hsmu⟩
-  wp_apply +noauto wp_Lock _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
+  wp_apply +noauto wp_Lock _ _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
   wp_take_receipt as Hr1
   wp_auto
   iunfold sendInv at Hsinv
   icases Hsinv with ⟨%rq, %w0, %L, %Wd, %n1, Hreq, Hwerr, Hsend, Hreqs, Hsq1, ⟨%sd1, Hd1⟩,
     #Hw0e, ⟨%HLok, %HLn, %HWd, %Hw0⟩⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   iunfold muInv at Hinv
   icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,

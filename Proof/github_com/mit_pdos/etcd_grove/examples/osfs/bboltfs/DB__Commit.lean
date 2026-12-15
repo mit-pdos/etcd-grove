@@ -50,6 +50,7 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) $$ [$Hrw $Hsync]
     as ⟨Hl1, HW⟩
   (try wp_auto)
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hl2, HM⟩
   (try wp_auto)

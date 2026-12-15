@@ -44,7 +44,7 @@ def isBackendNH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (h : GoI
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗
-    (∃ γm, sync.isMutex γm (muOf t) (batchFree γ P W Pk b t Pr)) ∗
+    sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗

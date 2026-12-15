@@ -217,7 +217,7 @@ def isBoltCore (B : BNs) (N : Namespace) (db : Loc) : IProp GF :=
 /-- The full database at `db`, with its parameters. -/
 def isBoltP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
     IProp GF :=
-  iprop(isBoltCoreP B N db p sp t0 ∗ (∃ γm, sync.isMutex γm db.[DB, go!"rwlock"] (rwR B db p sp t0)) ∗
+  iprop(isBoltCoreP B N db p sp t0 ∗ sync.isMutex B.rwl db.[DB, go!"rwlock"] (rwR B db p sp t0) ∗
     threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗ opnShot B ∗
     inv (wrN N) (wrSlot B db p sp t0))
 

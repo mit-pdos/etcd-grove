@@ -42,6 +42,7 @@ theorem rafthttp.urlPicker.unreachable.wp_proof :
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold pickerOk at Hpk
+  icases Hpk with ⟨%γHpk, #Hpk⟩
   wp_apply sync.Mutex.wp_Lock _ _ (pickerInv pk P) $$ [$Hpk] as ⟨Hlocked, Hinv⟩
   iunfold pickerInv at Hinv
   icases Hinv with ⟨%sl, %us, %i, Hurls, #Hus, Hi, %Hok⟩

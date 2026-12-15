@@ -412,9 +412,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs
+  icases Hrs with ⟨%γHrs, #Hrs⟩
   wp_apply sync.Mutex.wp_Lock _ (globalAddr raftStatusMu)
-    iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f) $$ [] as ⟨Hlocked, ⟨%f0, Hf⟩⟩
-  · iframe #
+    iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f) $$ [$Hrs] as ⟨Hlocked, ⟨%f0, Hf⟩⟩
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock _ (globalAddr raftStatusMu)
     iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f) $$ [Hlocked Hf]

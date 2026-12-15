@@ -71,6 +71,7 @@ theorem ownerRecord.EnsureReady.wp_proof
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HI⟩
   iunfold recLockInv at HI
   icases HI with ⟨%V', Hvmap, Hg⟩

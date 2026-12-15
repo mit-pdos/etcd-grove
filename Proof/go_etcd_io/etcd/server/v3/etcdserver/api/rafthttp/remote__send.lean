@@ -147,8 +147,8 @@ theorem rafthttp.remote.send.wp_proof
   · iPkgInit
   wp_auto
   -- (J8a-7) `paused`, read under the remote's lock: paused, the message is dropped
-  wp_apply sync.Mutex.wp_Lock _ _ (remoteLockInv g) $$ [] as ⟨Hlocked, Hinv⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (remoteLockInv g) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold remoteLockInv at Hinv
   icases Hinv with ⟨%b, Hb⟩
   (try wp_auto)

@@ -355,7 +355,7 @@ theorem grpc.Server.register.wp_proof
   isplitl [Hsh]
   · iexact Hsh
   isplitr
-  · iexact Hmu
+  · iexists _; iexact Hmu
   isplitl [Hlis]
   · iexact Hlis
   isplitl [Hlism]

@@ -52,7 +52,7 @@ theorem wp_storeR_sync (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (lc := 1) sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
+  wp_apply (lc := 1) sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   iapply fupd_wp
   imod walOpenWS_acquire h.Sio walSrvP walSrvMr h.w h.dir h.γ q $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1

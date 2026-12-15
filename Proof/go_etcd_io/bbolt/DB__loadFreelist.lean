@@ -234,7 +234,7 @@ theorem DB.loadFreelist.wp_proof_open
         iframe
       ihave Hcore' := Hcore
       iunfold isBoltCoreP at Hcore'
-      icases Hcore' with ⟨-, -, -, -, -, -, #Hmlk, -, -, #Hpinv, -⟩
+      icases Hcore' with ⟨-, -, -, -, -, -, ⟨%γHmlk, #Hmlk⟩, -, -, #Hpinv, -⟩
       -- `freepages`, on the spare reader pair
       icases wdbCore_lf _ _ _ _ hfp $$ Hw with ⟨Hcur, Hgfl, Hmap, Hwv, Hfl2, Hop2, Hmq, Hwb⟩
       have hhwm62 : C.hwm ≤ 2 ^ 62 := by omega

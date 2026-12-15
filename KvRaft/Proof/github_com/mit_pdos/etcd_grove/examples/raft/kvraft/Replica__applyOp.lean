@@ -150,6 +150,7 @@ theorem Replica.applyOp.wp_proof (wp_decode : decode.spec (GF := GF) (hG := hG))
     have Ho := odOf_normal e Hty Hne
     wp_auto
     wp_apply wp_bytes_to_string dsl e.data DFrac.discard $$ [$Hd] as -
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
     iNamed HR
     iunfold repShared at Hrep

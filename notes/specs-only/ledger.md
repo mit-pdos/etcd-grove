@@ -56593,3 +56593,14 @@ The swap must first rebind PrB as in 7687128068.
   (torn to unnamed, same generation) carries it; the lent crash (`walU_lentImg_restBFR`) from `walHistH_preCrashZ` and the
   mark's blank-prefix fact (`snapLone_of_blank`, `snapLone_of_srvHist`). `walU_lentImg_rest0`/`walKeep_crashK_img0` (unused)
   removed: `walKeep_crashK`'s callback has no blank-prefix fact.
+
+### 2026-12-15 · sync.Mutex port · The backend's batch lock's ghost names in three specs (forced API change, not a defect)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/backend/batchTx__Unlock.lean` (pre),
+  `batchTxBuffered__commit.lean` and `batchTxBuffered__unsafeCommit.lean` (post, both branches).
+- **Cause.** Perennial `b2c4e69a6` verifies Go's real `sync.Mutex`; its predicates gained a ghost name
+  (`sync.isMutex γ m R`, `sync.ownMutex γ m`). These specs hold the batch transaction's lock token across calls.
+- **Change.** `sync.ownMutex (muOf t)` → `sync.ownMutex γ.mu (muOf t)`, with `γ` the backend's names (`BNames`), which gained
+  the field `mu` (the batch lock's `LockNames`, allocated before the lock, `Proof/sync/MutexNames.lean`). Ghost-name
+  threading only: nothing else in the statements changed.
+- **Decision.** Taken with the port (branch `sync-mutex-port/2026-12-15`).

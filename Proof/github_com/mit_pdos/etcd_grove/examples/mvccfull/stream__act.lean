@@ -98,6 +98,7 @@ theorem stream.act.wp_proof
   · iPkgInit
   wp_if_destruct
   · -- a watcher's progress
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
     iunfold smuInv at HL
     icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩

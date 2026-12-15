@@ -35,6 +35,7 @@ theorem witnessRead.Update.wp_proof : witnessRead.Update.spec (GF := GF) (hG := 
   iunfold wErrOk at Herr
   icases Herr with ⟨%e, #He, %Hene⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold wStoreLock at HR
   icases HR with ⟨%p0, %σ0, Hst, #Hp0, HP⟩

@@ -48,6 +48,7 @@ theorem Client.send.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   wp_apply wp_with_defer as %defer Hdefer
   icases Hsmu with ⟨%γHsmu, #Hsmu⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   iunfold muInv at Hinv
   icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,

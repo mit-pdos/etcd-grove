@@ -378,6 +378,7 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   (try wp_auto)
   cases ty with

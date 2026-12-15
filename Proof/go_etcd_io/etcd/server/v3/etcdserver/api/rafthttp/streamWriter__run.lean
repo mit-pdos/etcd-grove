@@ -521,6 +521,7 @@ theorem rafthttp.streamWriter.run.wp_proof
   icases Hf' with ⟨%lg, %ps, %fs, %r, %γd, %cc, %sc, %dc, %γc, %γs, %γdn, #Hlg, #Hlgz, #Hlid,
     #Hpid, #Hps, #Hpsok, #Hfs, %Hfsnn, #Hfsi, #Hr, #Hraft, #Hmu, #Hcc, #Hcbag, #Hsc, #Hstop, #Hdc,
     #Hdunk⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg

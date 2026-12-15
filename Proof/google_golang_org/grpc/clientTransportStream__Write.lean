@@ -211,6 +211,7 @@ theorem grpc.clientTransportStream.Write.wp_proof
   all_goals ihave ⟨%edl, #Hed⟩ := internal.poll.errDeadlineExceeded_of_pkgInit $$ Hpoll
   all_goals ihave #Hsys := _root_.Perennial.net.connAt_errnoOk _ _ _ _ _ _ $$ Hca
   all_goals (try wp_auto)
+  all_goals icases Hwmu with ⟨%γHwmu, #Hwmu⟩
   all_goals (wp_apply wp_Lock $$ [$Hwmu] as ⟨Hwlk, HW⟩)
   all_goals iunfold cliWireLk at HW
   all_goals icases HW with ⟨%W, %upL, %cwL, Hsend, HuL, HcL, Harm⟩

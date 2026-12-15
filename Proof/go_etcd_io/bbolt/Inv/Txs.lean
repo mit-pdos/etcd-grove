@@ -131,7 +131,7 @@ def txExcl (B : BNs) (p : BFile) (sp : Loc) (t0 : Nat) (tx : Loc) (r : TxReg) : 
   iprop(∃ (c : TxViewC) (x : TxX), ghostVar r.n.v (1 : Qp).half (c, x) ∗
     ghostVar r.n.done (1 : Qp).half false ∗
     match x with
-    | .wr X => iprop(sync.ownMutex r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
+    | .wr X => iprop(sync.ownMutex B.rwl r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
         ∃ (w : WDb) (extra : GMap Nat Unit),
           wdbLive B r.db p sp t0 tx (wLive X.v w.C) w ∗ txShape r.n.pg X extra ∗
           ⌜wdbOK w ∧ w.ms = some (X.v.base, mapLen w.ms) ∧ X.v = View.ofC X.v.base w.C ∧

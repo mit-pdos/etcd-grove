@@ -107,6 +107,7 @@ theorem histHashes.skipTo.wp_proof
   iunfold hhOwn at Hhh
   icases Hhh with ⟨#Hsync, #Hmu⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (hhInv hh) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold hhInv at Hinv
   icases Hinv with ⟨Hinv, Hgaps⟩

@@ -464,7 +464,7 @@ theorem Replica.run.wp_proof
       try wp_auto
       -- `dmu`: the phase idle at the driver's durable state, the image's hard state below the driver's
       irename Hfz => HfzD
-      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
       iunfold kdDmuInv at HI
       iNamed HI
       icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert, %Hfbd, Hph⟩
@@ -1333,7 +1333,7 @@ theorem Replica.run.wp_proof
           ileft; ipureintro; rfl
       -- `dmu`: the phase idle at the driver's durable state, the image's hard state below the driver's
       irename Hfz => HfzD
-      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
       iunfold kdDmuInv at HI
       iNamed HI
       icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert0, %Hfbd, Hph⟩

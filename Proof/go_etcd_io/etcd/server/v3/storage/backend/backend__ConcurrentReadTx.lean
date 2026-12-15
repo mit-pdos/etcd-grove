@@ -133,6 +133,7 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   wp_apply wp_rdAdd γ rd.rtx rv.1 rd.wg rd.γw rd.γo rd.γt sync.rfrac $$ [$Hwgi $Hwo $Hrdt]
     as ⟨%k, %qr, Hwo, Hsh⟩
   -- the cache
+  icases Hcm with ⟨%γHcm, #Hcm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hml, HC⟩
   unfold cacheRes
   icases HC with ⟨%bp, %cver, Hcb, Hcv0, HCc⟩
@@ -144,7 +145,7 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
           bksAt c.txBuffer'.buckets' (DFrac.own 1) Pc rv.2.bks ∗ ⌜c.bufVersion' = W64 0⌝) ∨
         cacheEnt γ P bufp rv.2.ver) ∗
       cbufOf b ↦ bpc ∗ cverOf b ↦ vc ∗
-      (⌜bpc = Loc.null⌝ ∨ cacheEnt γ P bpc vc) ∗ sync.ownMutex (cmuOf b) ∗
+      (⌜bpc = Loc.null⌝ ∨ cacheEnt γ P bpc vc) ∗ sync.ownMutex γHcm (cmuOf b) ∗
       rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac.half) m Pb rv.2 ∗ b_ptr ↦ b)
     with [buf Hcb Hcv0 HCc Hml Hrbt Hrbv Hrbb b isStaleCache curCache]
     as ⟨%bufp, %bpc, %vc, buf, Hnew, Hcb, Hcv0, HCc, Hml, Hrb, b⟩

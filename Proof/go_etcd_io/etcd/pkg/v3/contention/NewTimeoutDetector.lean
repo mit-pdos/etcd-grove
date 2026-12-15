@@ -70,6 +70,7 @@ theorem contention.TimeoutDetector.Reset.wp_tdOk (td : Loc) :
   icases Htd with ⟨%d, #Hmu, #Hmax⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold tdLockInv at HR
   icases HR with ⟨%mref, %M, Hrec, Hm⟩
@@ -95,6 +96,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
   icases Htd with ⟨%dmax, #Hmu, #Hmax⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold tdLockInv at HR
   icases HR with ⟨%mref, %M, Hrec, Hm⟩

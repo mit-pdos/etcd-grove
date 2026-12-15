@@ -59,7 +59,8 @@ theorem MemoryStorage.InitialState.wp_proof
     iapply HΦ
     iframe Hhs
     isplitl [HhardState Hcs_initialState]
-    · unfold memStorMeta
+    · ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
+      unfold memStorMeta
       iexists _, hp
       iframe # ∗
     isplitl [Hjc Hhk Hsnapshot Hsnap Hsx]
@@ -81,12 +82,14 @@ theorem MemoryStorage.InitialState.wp_proof
     iapply HΦ
     iframe Hhs Hr
     isplitl [HhardState Hcs_initialState]
-    · unfold memStorMeta
+    · ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
+      unfold memStorMeta
       iexists _, hp
       iframe # ∗
     iunfold memStorFresh
     iframe Hjc Hhk
     iexists sp
+    ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
     iframe
 
 end proof

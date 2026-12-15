@@ -41,6 +41,7 @@ theorem ownerRecord.WroteAt.wp_proof
   iunfold recPhys at Hphys
   icases Hphys with ⟨%Hnn, #Huid, #Hvm, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HI⟩
   iunfold recLockInv at HI
   icases HI with ⟨%V, Hvmap, Hg⟩

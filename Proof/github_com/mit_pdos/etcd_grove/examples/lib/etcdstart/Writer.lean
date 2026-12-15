@@ -90,8 +90,8 @@ theorem Writer.wp_proof
         iapply Hconv $$ HQ
         ipureintro; exact ⟨Hs.2.1, Hs.2.2.1⟩
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hown, Hinv⟩
-      · iframe #
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
       iunfold wsInvF at Hinv
       icases Hinv with ⟨%osl, %oks, Hof, Hos, Hocap, #Hoks⟩
       iunfold putRespMsg at Hm

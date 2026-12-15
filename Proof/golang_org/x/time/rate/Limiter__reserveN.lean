@@ -56,6 +56,7 @@ theorem rate.Limiter.reserveN.wp_proof
   icases Hl with #Hl
   wp_auto
   wp_apply wp_with_defer as %defer defer
+  icases Hl with ⟨%γHl, #Hl⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hl] as ⟨Hlocked, Hinv⟩
   iunfold rate.limiterFields at Hinv
   icases Hinv with ⟨%l, %b, %tk, %la, %le, Hlimit, Hburst, Htokens, Hlast, HlastEvent⟩

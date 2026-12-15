@@ -71,6 +71,7 @@ theorem DB.Get.wp_reader_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := hG)
   wp_auto
   iunfold dbReader at Hrd
   icases Hrd with ⟨%f', %fd', %p', #Hfile', #Hpath', Hrd⟩
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hlocked, HR⟩
   iunfold metaRC at HR

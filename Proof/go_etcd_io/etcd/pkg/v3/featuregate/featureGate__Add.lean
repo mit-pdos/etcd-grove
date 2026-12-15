@@ -153,7 +153,7 @@ theorem featuregate.featureGate.Add.wp_proof
     iexists nm, em
     iframe
     isplitl []
-    · iexact Hmu
+    · iexists _; iexact Hmu
     isplitl []
     · iexact Hnm
     · iexact HE

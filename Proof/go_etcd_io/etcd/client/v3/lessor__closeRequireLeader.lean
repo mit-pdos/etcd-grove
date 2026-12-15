@@ -189,6 +189,7 @@ theorem lessor.closeRequireLeader.wp_proof
   ihave ⟨⟨%kl, #Hkl⟩, ⟨%hl, #Hhl⟩⟩ := requireLeaderKeys_of_init $$ Hrp
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩

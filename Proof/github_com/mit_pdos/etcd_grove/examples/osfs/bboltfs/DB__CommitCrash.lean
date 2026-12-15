@@ -155,6 +155,7 @@ theorem DB.Commit.wp_proof_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := h
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"rwlock"] (rwRC (GF := GF) γ γc db f fd p) $$ [$Hrw $Hsync]
     as ⟨Hl1, HW⟩
   (try wp_auto)
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hl2, HM⟩
   (try wp_auto)

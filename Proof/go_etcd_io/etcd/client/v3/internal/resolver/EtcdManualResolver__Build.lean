@@ -84,6 +84,7 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
   iunfold manualResolverFix at Hfix
   icases Hfix with ⟨#Hmu, #Hsch, ⟨%fB, #HfB, #HB⟩, ⟨%fU, #HfU, #HU⟩, ⟨%fN, #HfN, #HN⟩, ⟨%fC, #HfC, #HC⟩⟩
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold manualResolverLockInv at HL
   icases HL with ⟨%cc1, Hcc1⟩

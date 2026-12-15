@@ -48,6 +48,7 @@ theorem raftSwap.ServeHTTP.wp_proof
   wp_pures
   wp_auto
   -- `sw.mu.Lock()`
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply (lc := 1) (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h, %c, %b, %τ, Hhf, Hcur, #Hh⟩
@@ -101,6 +102,7 @@ theorem raftSwap.set.wp_proof
   · iPkgInit
   wp_auto
   -- `sw.mu.Lock()`
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h0, %c, %b, %τ0, Hhf, Hcur, -⟩

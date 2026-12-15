@@ -64,8 +64,8 @@ theorem StartCompactorPerEndpoint.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ _ registryInv) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hreg with ⟨%γHreg, #Hreg⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ registryInv) $$ [$Hreg] as ⟨Hlocked, HR⟩
   iunfold registryInv at HR
   icases HR with ⟨%mref, %m, Hmp, Hm, Hents⟩
   (try wp_auto)

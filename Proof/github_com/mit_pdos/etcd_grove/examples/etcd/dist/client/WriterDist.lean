@@ -124,8 +124,8 @@ theorem Writer_dist.wp_proof
         iapply Hc
         ipureintro; exact ⟨Hs.2.2.1, Hs.2.2.2.1⟩
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hown, Hinv⟩
-      · iframe #
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
       iunfold wsInvT at Hinv
       icases Hinv with (Hinv | ⟨%sl0, -, Htk'⟩)
       rotate_left

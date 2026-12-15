@@ -124,6 +124,7 @@ theorem EtcdServer.leasePromote.wp_proof
   icases Hlok with ⟨%li, %Hli, #HPromote, -, -⟩
   subst Hli
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hmu] as ⟨Hlk, -⟩
   (try wp_auto)
   wp_apply (hD _ x)

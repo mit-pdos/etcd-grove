@@ -34,6 +34,7 @@ theorem rafthttp.peerStatus.activeSince.wp_proof :
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (peerStatusInv s) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold peerStatusInv at Hinv
   icases Hinv with ⟨%a, %t, Ha, Ht⟩

@@ -143,7 +143,7 @@ theorem Replica.request.wp_proof
       exact ⟨by word, Hdat, Hcsm, Hsz⟩
     ipureintro; intro _; exact Hlt
   -- the lock released, the applier's halves back (and a credit for the send)
-  wp_apply (lc := 1) sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked HR]
+  wp_apply (lc := 1) sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked HR]
   · inext; iexact HR
   try wp_auto
   ihave Hown : repOwn γ r ap (W64 ap.length) csp m mA A $$ [HmK HK HmA HA Hcs Hidx]

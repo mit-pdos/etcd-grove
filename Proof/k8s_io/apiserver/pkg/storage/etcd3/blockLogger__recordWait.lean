@@ -43,8 +43,8 @@ theorem blockLogger.recordWait.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ _ (blockLoggerInv l)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (blockLoggerInv l)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold blockLoggerInv at HR
   icases HR with ⟨%lt, %ec, %tw, Hlt, Hec, Htw⟩
   (try wp_auto)

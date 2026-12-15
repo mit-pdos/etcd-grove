@@ -32,6 +32,7 @@ theorem v3compactor.Revision.Resume.wp_proof :
   iunfold isRevision at Hcp
   icases Hcp with ⟨%lg, %clk, %rt, %ctx, %cd, %γctx, %cancel, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hrt, %Hrt, #Hrg, #Hc, #Hctxf, #Hctx, #Htrc, #Hspc, #Hclib, #Hcancelf, #Hcs, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold revPausedInv at Hinv
   icases Hinv with ⟨%pz, Hpz⟩

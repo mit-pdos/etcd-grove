@@ -61,6 +61,7 @@ theorem storage.BackendHooks.SetConfState.wp_proof
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold storage.csInv at Hinv
   icases Hinv with ⟨%cs0, %d, Hcsf, Hd, -⟩

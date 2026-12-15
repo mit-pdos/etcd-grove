@@ -86,7 +86,7 @@ theorem Server.sendResponse.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
   all_goals (
     icases Hpk with ⟨%body, reply, Hresp, Hbody⟩
     icases Hmu with ⟨%γHmu, #Hmu⟩
-    wp_apply +noauto wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
+    wp_apply +noauto wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
     iunfold srvSendInv at Hinv
     icases Hinv with ⟨%w0, %Wd, %Rs, Hwerr, Hsend, Hrec, #Hsl, ⟨%HRs, %HWd, %Hw0⟩⟩
     wp_auto_lc 1

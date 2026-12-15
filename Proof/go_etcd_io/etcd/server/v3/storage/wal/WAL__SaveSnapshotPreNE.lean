@@ -75,8 +75,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES
   iunfold walPreIn at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
     Hlocks, Hls, Hcap, #Hlt⟩
-  wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock $$ [$Hmu] as ⟨Hown, -⟩
   try wp_auto
   simp only [go_etcd_io.etcd.server.v3.storage.wal.SnapshotType]
   try wp_auto

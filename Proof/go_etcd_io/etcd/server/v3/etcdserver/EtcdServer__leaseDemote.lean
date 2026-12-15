@@ -42,6 +42,7 @@ theorem EtcdServer.leaseDemote.wp_proof :
   subst Hli
   -- `if s.lessor == nil`: not nil (`lessorOk`), so `wp_auto` takes the fall-through
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hmu] as ⟨Hlk, -⟩
   (try wp_auto)
   wp_apply (srvClaimMine_wp_store s γcl (W64 0)) $$ []

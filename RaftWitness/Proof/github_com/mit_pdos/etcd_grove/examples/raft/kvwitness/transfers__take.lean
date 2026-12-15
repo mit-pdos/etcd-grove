@@ -31,6 +31,7 @@ theorem transfers.take.wp_proof : transfers.take.spec (GF := GF) (hG := hG) := b
   unfold isTransfers
   -- the transfer's tick credit (D19b): the receipt of the resolution of `Lock`
   wp_take_receipt as Hc1
+  icases Htr with ⟨%γHtr, #Htr⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Htr] as ⟨Hlocked, HR⟩
   iunfold transfersInv at HR
   icases HR with ⟨%n, Hleft⟩

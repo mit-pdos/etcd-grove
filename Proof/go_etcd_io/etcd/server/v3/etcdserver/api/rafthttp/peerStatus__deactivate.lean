@@ -59,6 +59,7 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (peerStatusInv s) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold peerStatusInv at Hinv
   icases Hinv with ⟨%a, %t, Ha, Ht⟩

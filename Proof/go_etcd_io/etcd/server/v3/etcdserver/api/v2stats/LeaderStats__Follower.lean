@@ -39,6 +39,7 @@ theorem v2stats.LeaderStats.Follower.wp_proof :
   (try wp_auto)
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   (try wp_auto)
   wp_apply wp_map_lookup2 $$ [$Hm] as Hm

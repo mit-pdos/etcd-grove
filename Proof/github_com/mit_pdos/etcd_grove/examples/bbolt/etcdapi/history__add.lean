@@ -48,6 +48,7 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   unfold isHist
   icases Hi with ⟨%Hrb, #Hround, #Hmu, #Hinv, #Hclk⟩
   wp_take_receipt as Hr
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ (hMu h) (histR h γr) $$ [] as ⟨Hlocked, HR⟩
   · iframe Hmu; (try iPkgInit)
   unfold histR
@@ -99,7 +100,7 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   isplitr
   · iexact Hround
   isplitr
-  · iexact Hmu
+  · iexists _; iexact Hmu
   iframe Hinv Hclk
 
 end proof

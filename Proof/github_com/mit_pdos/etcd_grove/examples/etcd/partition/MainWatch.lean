@@ -592,6 +592,7 @@ theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (sync.join.WaitGroup.wp_Wait_of sync.WaitGroup.wp_Wait _ na wg_ptr) $$ [$Hwg] as -
   (try wp_auto)
   -- the successful puts, taken out of the log under the lock
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (sync.Mutex.wp_Lock _ (structFieldRef
       github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" «$r0_ptr»)
       (wsInvH «$r0_ptr» γ)) $$ [] as ⟨Hown, Hws0⟩

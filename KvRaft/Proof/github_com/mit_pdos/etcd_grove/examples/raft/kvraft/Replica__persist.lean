@@ -50,7 +50,7 @@ theorem Replica.persist.wp_proof
     $$ []
   · iPkgInit
   try wp_auto
-  wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HR⟩
+  wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HR⟩
   iunfold kdDmuInv at HR
   iNamed HR
   icases Hlive with ⟨%S, %o, %pz, Hwr, %HMok, #Hcert, %Hfb, Hph⟩

@@ -115,6 +115,7 @@ theorem MemoryStorage.Compact.wp_proof
     isplitr
     · ipureintro; rw [HprevF] at Hif; exact ⟨Hif, rfl⟩
     unfold memSnapTok
+    ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
     iframe # ∗
   have Hgt : uint.Z σt.prev.index' < uint.Z ci := by rw [HprevF] at Hif; omega
   obtain ⟨Hle0, Hsle, Hcap⟩ := Hpre Hgt
@@ -312,6 +313,7 @@ theorem MemoryStorage.Compact.wp_proof
   · ipureintro; exact ⟨Hgt, rfl⟩
   unfold memSnapTok
   rw [show snapPart { σt with prev := entryID.mk e.Term' ci } = snapPart σt from rfl]
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
   iframe # ∗
 
 end proof

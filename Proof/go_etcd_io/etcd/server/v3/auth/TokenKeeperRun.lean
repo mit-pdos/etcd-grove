@@ -111,6 +111,7 @@ theorem keeper_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunS
     imod machineClockLb_min with #Hmclk
     wp_apply (lc := 2) (time.wp_Now _) $$ [$Hmclk] as %now -
     (try wp_auto)
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
     iunfold simpleLk at HI
     icases HI with ⟨%mp, %m, %kc, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩

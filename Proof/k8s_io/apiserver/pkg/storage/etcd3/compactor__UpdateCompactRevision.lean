@@ -58,8 +58,8 @@ theorem compactor.UpdateCompactRevision.wp_proof :
     simp
     iexact H0
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold compactorLockInv at HR
   icases HR with ⟨%r, Hr, Hauth, #Hok⟩
   (try wp_auto)

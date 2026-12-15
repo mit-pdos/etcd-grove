@@ -50,8 +50,8 @@ theorem compactor.CompactRevision.wp_proof :
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   haveI := Hpers
   iunfold compactorLockInv at HR
   icases HR with ⟨%r, Hr, Hauth, #Hok⟩

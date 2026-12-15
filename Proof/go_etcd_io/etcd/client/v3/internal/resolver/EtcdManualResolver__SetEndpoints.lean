@@ -67,6 +67,7 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   wp_method_call
   wp_auto
   wp_apply wp_with_defer as %defer2 defer2
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold manualResolverLockInv at HR
   icases HR with ⟨%cc0, Hcc'⟩

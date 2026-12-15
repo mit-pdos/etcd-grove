@@ -42,6 +42,7 @@ theorem histHashes.canonical.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (hhInv hh) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold hhInv at Hinv
   icases Hinv with ⟨Hinv, Hgaps⟩

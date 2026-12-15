@@ -159,6 +159,7 @@ theorem watcher.Watch.wp_proof
     ileft; ipureintro; rfl
   wp_for
   icases Hinv with ⟨%b, %cc, ok, closeCh, Hcc⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold watcherMu at HR
   icases HR with ⟨%m, Hst, HM⟩

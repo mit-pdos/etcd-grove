@@ -33,6 +33,7 @@ theorem ConditionalProgressRequester.Remove.wp_proof :
   · iPkgInit
   unfold isPR
   icases Hpr with ⟨%c, #Hc, #Hcond, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply (sync.Mutex.wp_Lock _ (structFieldRef ConditionalProgressRequester go!"mux" pr)

@@ -258,6 +258,7 @@ theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   (try wp_auto)
   iunfold simpleOk at Hok
   icases Hok with ⟨%lg, %γk, #Hlg, #Hlgnn, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
@@ -331,6 +332,7 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩

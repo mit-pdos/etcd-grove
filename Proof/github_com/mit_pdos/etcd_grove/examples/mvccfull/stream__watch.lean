@@ -311,6 +311,7 @@ theorem stream.watch.wp_proof
   obtain ⟨tyW, vW, hwsv, hWatch, -, -, -, -, -, -⟩ := Hsh
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs, %W, %Hl, %P, HB⟩

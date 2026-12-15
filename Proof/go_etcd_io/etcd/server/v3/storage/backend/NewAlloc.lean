@@ -966,9 +966,11 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
   imod dghostVar_persist gdbf 1 ((db, path) : Loc × GoString) $$ Hdbf with #Hdbf
   -- (2026-11-04, R2b-3d stage 3) the stop's request's result, `True` until `Close`
   imod saved_prop_alloc (GF := GF) iprop(True) (DFrac.own 1) DFrac.valid_own_one with ⟨%grq, Hrq⟩
+  -- (the `sync.Mutex` port, 2026-12-15) the batch lock's names, its mutex initialized at them below
+  imod sync.mutexFresh_alloc (GF := GF) with ⟨%gmu, Hmuf⟩
   let γ : BNames := ⟨γd, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -1155,7 +1157,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
   · unfold hkcOwn; iexact Hhkcc
   ispecialize Hmk $$ %γ [$Hko $Hkc $Hfr]
   imod Hmk with ⟨HW, HPk, HK, HIc, HPr0, HG, #Hhkcl⟩
-  imod sync.init_Mutex (batchFreeG (G γ) γ P (W γ) (Pk γ) b t (Pr γ)) ⊤ (muOf t) $$ [Hmx]
+  imod sync.init_Mutex_at γ.mu (batchFreeG (G γ) γ P (W γ) (Pk γ) b t (Pr γ)) ⊤ (muOf t) $$ [Hmx] Hmuf
     [Htxf Hpend Hdel Hwb Hphk Hhookb Hown Hwtx Hmus Hviewb Hrvsb Hwba Hwbc Husedb Hopnb Hhkdb Hrbkb
       Hrbra Hrbrb Hfkb HW HPk HrB HPr0 HG]
     with #Hbl

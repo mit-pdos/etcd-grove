@@ -42,8 +42,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.wp_proofPNE
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
-  · iexact Hmu
+  wp_apply wp_Lock $$ [$Hmu] as ⟨Hown, -⟩
   try wp_auto
   wp_apply (wp_Flush pw wi W B ok out pend hpc hok) $$ [Hw] [Hpw Hout] as %err ⟨Hpw, Hres⟩
   · iexact Hw

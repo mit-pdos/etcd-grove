@@ -6,8 +6,8 @@ lemmas only, no axiom.
 `NewServer` makes `s.mu` a mutex whose lock invariant is `True` (`grpcSrvNew`: the fields are the
 predicate's, exclusive). Once it serves, the fields `s.mu` guards are shared between `Serve`, the
 connections' goroutines (`handleRawConn`'s `addConn`, `serveStreams`'s `removeConn`) and, later,
-`Stop`: an **overlay** on the `True` lock, `inv (ownMutex mu ∨ srvMuW gs L)` (`srvMuOverlay`). A
-holder of the lock (`Lock`'s `ownMutex`, exclusive: `ownMutex_exclusive`) swaps it for the fields
+`Stop`: an **overlay** on the `True` lock, `inv (ownMutex γm mu ∨ srvMuW gs L)` (`srvMuOverlay`, `γm`
+the mutex's ghost name). A holder of the lock (`Lock`'s `ownMutex`, exclusive: `ownMutex_exclusive`) swaps it for the fields
 (`srvMu_take`) and swaps them back before `Unlock` (`srvMu_give`), as the client's `cc.mu`
 (`cliConnMu_take`/`cliConnMu_give`, `InvGrpcCliConn.lean`).
 
@@ -73,9 +73,9 @@ def grpcSrvMuN : Namespace := nroot .@ "grpcSrvMu"
 `grpcSrvNew` (lock invariant `True`), the overlay exchanging its lock for the fields, and the
 condition variable `cv`, read-only. -/
 def srvMuOverlay (gs : Loc) (L : IProp GF) : IProp GF :=
-  iprop((∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs)
-      (BI.pure True : IProp GF)) ∗
-    inv grpcSrvMuN iprop(sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
+  iprop(∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs)
+      (BI.pure True : IProp GF) ∗
+    inv grpcSrvMuN iprop(sync.ownMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
       srvMuW gs L) ∗
     ∃ cv : Loc, structFieldRef google_golang_org.grpc.Server go!"cv" gs ↦□ cv ∗
       sync.isCond cv (interface.mk (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)
@@ -86,28 +86,28 @@ instance srvMuOverlay_persistent (gs : Loc) (L : IProp GF) :
   unfold srvMuOverlay; infer_instance
 
 /-- **`s.mu`'s holder exchanges its lock for the fields.** -/
-theorem srvMu_take [sync.Assumptions] (gs : Loc) (L : IProp GF) :
-    ⊢ inv grpcSrvMuN iprop(sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
+theorem srvMu_take [sync.Assumptions] (γm : internal.sync.LockNames) (gs : Loc) (L : IProp GF) :
+    ⊢ inv grpcSrvMuN iprop(sync.ownMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
         srvMuW (GF := GF) gs L) -∗
-      sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ={⊤}=∗
+      sync.ownMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ={⊤}=∗
         ▷ srvMuW gs L := by
   iintro #Hinv Hm
   imod inv_acc (E := ⊤) (show ↑grpcSrvMuN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv
     with ⟨Hi, Hclose⟩
   icases Hi with (>Hm2 | Hw)
   · iexfalso
-    iapply sync.ownMutex_exclusive $$ Hm Hm2
+    iapply sync.ownMutex_exclusive γm _ $$ Hm Hm2
   imod Hclose $$ [Hm] with -
   · inext; ileft; iexact Hm
   imodintro
   iexact Hw
 
 /-- **`s.mu`'s holder gives the fields back for its lock.** -/
-theorem srvMu_give [sync.Assumptions] (gs : Loc) (L : IProp GF) :
-    ⊢ inv grpcSrvMuN iprop(sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
+theorem srvMu_give [sync.Assumptions] (γm : internal.sync.LockNames) (gs : Loc) (L : IProp GF) :
+    ⊢ inv grpcSrvMuN iprop(sync.ownMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) ∨
         srvMuW (GF := GF) gs L) -∗
       ▷ srvMuW gs L ={⊤}=∗
-        sync.ownMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) := by
+        sync.ownMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) := by
   iintro #Hinv Hw
   imod inv_acc (E := ⊤) (show ↑grpcSrvMuN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv
     with ⟨Hi, Hclose⟩

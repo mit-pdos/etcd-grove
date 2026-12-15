@@ -93,6 +93,7 @@ theorem MemoryStorage.Term.wp_proof
       iapply memStorCut_mono γs _ _ (by omega) (by have := uint_Z_nonneg i0; omega) $$ Hcutlb
     unfold ownMemoryStorage memSnapShare
     iframe # ∗
+    ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu; iframe Hmu
     ipureintro; exact Hbounded
   have Hge : uint.Z c.index' ≤ uint.Z i0 := by rw [Hd0] at Hif; word
   wp_if_destruct
@@ -151,6 +152,7 @@ theorem MemoryStorage.Term.wp_proof
   · ileft; ipureintro; exact ⟨rfl, by rw [← Hteq]; exact Hterm'⟩
   unfold ownMemoryStorage
   iframe # ∗
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu; iframe Hmu
   ipureintro; exact Hbounded
 
 end proof

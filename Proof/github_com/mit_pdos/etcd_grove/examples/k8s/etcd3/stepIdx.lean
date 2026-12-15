@@ -82,8 +82,8 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
   · iexact Hm
   iunfold memoOwn at Hm'
   icases Hm' with ⟨#Hsync, #Hmu⟩
-  wp_apply (sync.Mutex.wp_Lock _ _ (wmemoInv memo)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (wmemoInv memo)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold wmemoInv at HR
   icases HR with ⟨%mm, %M, Hmf, HM, #HE⟩
   try wp_auto

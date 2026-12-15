@@ -84,10 +84,12 @@ theorem connReader.abortPendingRead.wp_proof
     imodintro; iexists _; iexact Hrdl
   ihave #Hcr' := Hcr
   iunfold crIs at Hcr'
-  icases Hcr' with ⟨#Hsync, #Hmu⟩
-  ihave #Hlocker := sync.Mutex_is_Locker _ (structFieldRef net.http.connReader go!"mu" cr)
+  icases Hcr' with ⟨#Hsync, -⟩
+  iunfold crLocked at Hown
+  icases Hown with ⟨%γm, #Hmu, Hown⟩
+  ihave #Hlocker := sync.Mutex_is_Locker γm (structFieldRef net.http.connReader go!"mu" cr)
     (crInv cr γ cn P hs Z) $$ Hsync Hmu
-  ihave HI : (sync.ownMutex (structFieldRef net.http.connReader go!"mu" cr) ∗
+  ihave HI : (sync.ownMutex γm (structFieldRef net.http.connReader go!"mu" cr) ∗
       ghostVar γ.ph (1 : Qp).half true ∗ crBg cr γ cn P hs Z ∗
       ∃ b' : Bool, rdlTok (Gg := hG.goose_globalGS) cn true b' : IProp GF)
     $$ [Hown Hph2 Hc Hhb Hir Hab Hr2 Hrdl]
@@ -119,6 +121,8 @@ theorem connReader.abortPendingRead.wp_proof
       imod Hcl $$ %res %st' %Hd Hend with ⟨-, Hrdl⟩
       imodintro; iexists _; iexact Hrdl
     imod ghostVar_update_halves false γ.ph _ _ $$ Hph Hph2 with ⟨Hph, Hph2⟩
+    ihave Hown : crLocked cr γ cn P hs Z $$ [Hown]
+    · iunfold crLocked; iexists γm; iframe Hmu Hown
     wp_apply wp_cr_unlock cr γ cn P hs Z cv $$ [$Hcr $Hown $Hcond Hph2 Htok]
     · iunfold crPh
       iexists false
@@ -139,7 +143,7 @@ theorem connReader.abortPendingRead.wp_proof
     wp_auto
     wp_apply sync.Cond.wp_Wait cv (interface.mk (go.GoType.PointerType sync.Mutex.ty)
         #(structFieldRef net.http.connReader go!"mu" cr))
-        (iprop(sync.ownMutex (structFieldRef net.http.connReader go!"mu" cr) ∗ crInv cr γ cn P hs Z))
+        (iprop(sync.ownMutex γm (structFieldRef net.http.connReader go!"mu" cr) ∗ crInv cr γ cn P hs Z))
       $$ [Hown Hph2 Hc Hhb Hir Hab Hr2 Hrest] as ⟨Hown, Hinv⟩
     · isplitr
       · iexact Hcv

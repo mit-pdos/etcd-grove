@@ -105,7 +105,7 @@ theorem isBackendSG_intro (G : Data → IProp GF) (γ : BNames) (P : BParams)
     iintro !> ⟨%st', Hpost⟩
     iapply HΦ; iexists st'; iframe Hpost; iapply Hg $$ %st'.S
   isplitr
-  · iapply sync.isMutex_convert $$ H11
+  · iapply sync.isMutex_convert_at $$ H11
     · unfold batchFree batchFreeG
       iintro !> (⟨%st, %db0, B, C, D, H⟩ | H)
       · ileft; iexists st, db0; iframe B C D H; iapply Hg $$ %st.S
@@ -154,7 +154,7 @@ theorem isBackendG_bt (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk 
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecHG G γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
-        (∃ γm, sync.isMutex γm (muOf t) (batchFreeG G γ P W Pk b t Pr)) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+        sync.isMutex γ.mu (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   unfold isBackendG
   iintro ⟨⟨%Pkh, %Sv, %HkC, #Hb⟩, #Ht⟩
   iunfold isBackendSG at Hb
@@ -171,7 +171,7 @@ theorem isBackendG_b (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk :
     isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢
       ∃ (t rt db lg : Loc), bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
-        (∃ γm, sync.isMutex γm (muOf t) (batchFreeG G γ P W Pk b t Pr)) ∗
+        sync.isMutex γ.mu (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
@@ -824,7 +824,7 @@ abbrev backend.batchTx.Unlock.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (b t : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ sync.ownMutex (muOf t) ∗
+      isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ sync.ownMutex γ.mu (muOf t) ∗
       ((∃ (st : BSess) (db : Loc), batchPhys γ P b t db st ∗ batchGhostAt γ P st true ∗
           ⌜freeOk P st⌝ ∗ (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S))) ∨
        (pendOf t ↦ W64 0 ∗ bStopped γ)) }}
@@ -875,9 +875,9 @@ abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
   {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗
       Pr (rbData P st.S) ∗ payOut γ stop m ∗
-      (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+      (if stop then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
           (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
-       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st' ∗
+       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st' ∗
           batchGhostAt γ P st' true ∗ G st'.S ∗
           ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
             rbData P st'.S = rbData P st.S⌝)) ∗
@@ -905,9 +905,9 @@ abbrev backend.batchTxBuffered.commit.specG : Prop :=
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ Pk ∗ Pr (rbData P st.S) ∗
       payOut γ stop m ∗
-      (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+      (if stop then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
           (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
-       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st' ∗
+       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st' ∗
           batchGhostAt γ P st' true ∗ G st'.S ∗
           ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
             rbData P st'.S = rbData P st.S⌝)) ∗

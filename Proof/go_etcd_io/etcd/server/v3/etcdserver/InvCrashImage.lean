@@ -805,18 +805,19 @@ theorem srvSnapPending_shot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
   exact absurd h (by simp)
 
 /-- (B4R-W11, decided with 94365971, 2026-12-06) **An open WAL's pure key**: what of a `WalH` is not its area `toWalA`
-(the handle's location, its shared handle's names and incarnation, its metadata, its history's name); the proof field
+(the handle's location, its shared handle's names, incarnation and mutex names, its metadata, its history's name); the proof field
 `inj` is a `Prop`. `WalH` itself holds the area's instances, so it is no countable value a ghost variable can hold; two
 handles over one area with one key are equal (`walH_eq_of_key`). -/
-def walHKey (h : WalH GF) : Loc × (GName × GName × Nat) × List w8 × GName :=
-  (h.w, (h.γ.γ, h.γ.γl, h.γ.inc), h.md, h.γh)
+def walHKey (h : WalH GF) :
+    Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName :=
+  (h.w, (h.γ.γ, h.γ.γl, h.γ.inc, (h.γ.mu.lk, h.γ.mu.wk, h.γ.mu.tr, h.γ.mu.sema)), h.md, h.γh)
 
 theorem walH_eq_of_key {h h' : WalH GF} (ha : h.toWalA = h'.toWalA) (hk : walHKey h = walHKey h') : h = h' := by
-  rcases h with ⟨a, inj, w, ⟨γ, γl, inc⟩, md, γh⟩
-  rcases h' with ⟨a', inj', w', ⟨γ', γl', inc'⟩, md', γh'⟩
+  rcases h with ⟨a, inj, w, ⟨γ, γl, inc, ⟨l1, l2, l3, l4⟩⟩, md, γh⟩
+  rcases h' with ⟨a', inj', w', ⟨γ', γl', inc', ⟨l1', l2', l3', l4'⟩⟩, md', γh'⟩
   simp only [walHKey, Prod.mk.injEq] at hk
   simp only at ha
-  obtain ⟨rfl, ⟨rfl, rfl, rfl⟩, rfl, rfl⟩ := hk
+  obtain ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩ := hk
   subst ha
   rfl
 
@@ -824,7 +825,7 @@ theorem walH_eq_of_key {h h' : WalH GF} (ha : h.toWalA = h'.toWalA) (hk : walHKe
 at `none`. The WAL row's `.files` phases hold it (`srvWalRowT`; no law reads it), and the row's `.files true → .handle`
 update (the lent `wal.Open`'s commit) shoots it at the opened handle (`srvHdl_shoot`). -/
 def srvHdlPending (γ : GName) : IProp GF :=
-  dghostVar γ (DFrac.own 1) (none : Option (Loc × (GName × GName × Nat) × List w8 × GName))
+  dghostVar γ (DFrac.own 1) (none : Option (Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName))
 
 /-- (B4R-W11) **The restart's open WAL, chosen** (persistent): the handle `h`'s key, set once, at the open's commit;
 the `.handle` row and code's post name the handle by it (`srvHdlShot_agree`, `walH_eq_of_key`). -/
@@ -843,7 +844,7 @@ instance srvHdlShot_persistent (γ : GName) (h : WalH GF) : Persistent (srvHdlSh
 /-- (B4R-W11) A fresh pending handle name (allocated with the rows). -/
 theorem srvHdl_alloc : ⊢ |==> ∃ γ, srvHdlPending (GF := GF) γ := by
   unfold srvHdlPending
-  iapply dghostVar_alloc (none : Option (Loc × (GName × GName × Nat) × List w8 × GName))
+  iapply dghostVar_alloc (none : Option (Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName))
 
 /-- (B4R-W11) **Shooting** (at the open's commit): the pending name becomes the persistent choice of `h`. -/
 theorem srvHdl_shoot (γ : GName) (h : WalH GF) : srvHdlPending (GF := GF) γ ⊢ |==> srvHdlShot γ h := by
@@ -866,7 +867,7 @@ theorem srvHdlShot_agree (γ : GName) (h h' : WalH GF) :
 theorem srvHdlPending_shot (γ : GName) (h : WalH GF) : srvHdlPending (GF := GF) γ ∗ srvHdlShot γ h ⊢ False := by
   unfold srvHdlPending srvHdlShot
   iintro ⟨H1, H2⟩
-  ihave %hk := dghostVar_agree γ (none : Option (Loc × (GName × GName × Nat) × List w8 × GName)) (DFrac.own 1)
+  ihave %hk := dghostVar_agree γ (none : Option (Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName)) (DFrac.own 1)
     (some (walHKey h)) DFrac.discard $$ H1 H2
   exact absurd hk (by simp)
 

@@ -905,7 +905,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     ihave Hunb := Perennial.EtcdGrove.Robust.walUnbornH_join n.γbn $$ [Hunb Hsl]
     · iframe Hunb Hsl
     let h : WalH etcdDistGF :=
-      { toWalA := n.a, inj := inferInstance, w := default, γ := ⟨default, default, 0⟩, md := [], γh := default }
+      { toWalA := n.a, inj := inferInstance, w := default, γ := ⟨default, default, 0, default⟩, md := [], γh := default }
     -- (gap 4(b), point 5 / F12 (E)) `phaseOk C .none b` at an unsaved WAL the crash may drop to `.none`: the member
     -- invariant's unsaved WAL's tie (F12 T6, F2, #84 7579284874), `Hrs`/`Hti`, passed to `compCrash_unbornF`.
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
@@ -1094,7 +1094,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   -- the WAL area as a handle's (`memberWal_crashLeftR` reads only its area)
   let h : WalH etcdDistGF :=
     { toWalA := ⟨etcdFsSemStall, etcdFsSemOk, etcdNetExtsC_hasFs, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩,
-      inj := inferInstance, w := default, γ := ⟨default, default, 0⟩, md := [], γh := default }
+      inj := inferInstance, w := default, γ := ⟨default, default, 0, default⟩, md := [], γh := default }
   ihave Hk := Perennial.EtcdGrove.Robust.srvWalKeep_of_area (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) h _ rfl
     $$ [Ht]
   · iframe Hai Ht

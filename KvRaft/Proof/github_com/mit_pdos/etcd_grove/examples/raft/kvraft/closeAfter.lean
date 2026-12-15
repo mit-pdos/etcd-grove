@@ -55,6 +55,7 @@ theorem closeAfter.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   wp_apply time.wp_AfterFunc $$ [] as %tm -
   · -- the timer's function
     wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
     icases HL with ⟨%ov, Hov, HRo⟩
     wp_auto
@@ -80,6 +81,7 @@ theorem closeAfter.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   imodintro
   iintro %Φ' HΦ'
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   icases HL with ⟨%ov, Hov, HRo⟩
   wp_auto

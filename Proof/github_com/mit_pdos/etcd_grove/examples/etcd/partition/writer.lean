@@ -140,8 +140,8 @@ theorem writer.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG
       ihave #Hok : okFactK γ ⟨m.hdr.revision, x.Key', x.Val'⟩ $$ []
       · rw [Hσ.1]; iexact Hok0
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hown, Hinv⟩
-      · iframe #
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
       iunfold wsInvH at Hinv
       icases Hinv with ⟨%osl, %oks, Hof, Hos, Hocap, #Hoks⟩
       iunfold putRespMsg at Hm
