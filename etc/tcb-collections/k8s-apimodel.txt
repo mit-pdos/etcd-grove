@@ -11,3 +11,4 @@ axiom appsv1.DaemonSet.DeepCopyObject.wp_proof 1893846937192904466
 axiom corev1.Node.DeepCopyObject.wp_proof 10861223443145461278
 axiom corev1.Pod.DeepCopyObject.wp_proof 7475006806148277532
 axiom rand.Int63n.wp_proof 6826114086289734999
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl

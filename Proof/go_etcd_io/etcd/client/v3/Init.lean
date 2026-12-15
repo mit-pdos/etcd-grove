@@ -17,7 +17,10 @@ trust-boundary axiom `LeaseResponseChSize_init`), and the translated constants
 too: the three `errors.New` errors, the call options (grpc's `WaitForReady`, `MaxCallSendMsgSize`,
 `MaxCallRecvMsgSize`), `defaultCallOpts` (their slice) and `defaultBackoffJitterFraction` (until then
 `opaqueInitsOk` and the trust-boundary axioms `defaultCallOpts_init`,
-`defaultBackoffJitterFraction_init`).
+`defaultBackoffJitterFraction_init`). Its `init` function (`logger.go`: with `ETCD_CLIENT_DEBUG` set,
+`grpclog.SetLoggerV2` of a zap logger) is trusted, its model an `opaque` body, `init.«0».impl`
+(`TrustedCode/go_etcd_io/etcd/client/v3.lean`), which the trust-boundary axiom `init_0_implOk` says
+returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom `initFuncsOk`).
 -/
 module
 
@@ -76,15 +79,27 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The trust boundary: `go_etcd_io.etcd.client.v3`'s untranslated `init` functions return.** Goose
-names a package's `func init()`s `init.<k>`, as gc does, and translates them names-only
-here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
-the package's `Assumptions` do not constrain for them). Go runs them at program start, and
-etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
-axiom initFuncsOk :
-    ∀ f ∈ ([init.«0»] : List GoString),
-    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}
+/-- **The trust boundary: `go_etcd_io.etcd.client.v3`'s `init` (`init.«0»`) returns.** Its body is the
+`opaque` `init.«0».impl` (`TrustedCode/go_etcd_io/etcd/client/v3.lean`: with `ETCD_CLIENT_DEBUG` set, `grpclog.SetLoggerV2` of a zap logger, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
+Go runs it at program start, and etcd starts, so it returns without panicking: without
+`ETCD_CLIENT_DEBUG` it does nothing; with it, `ClientLogLevel` falls back to `info` on an invalid level
+(`log.Print`), `CreateDefaultZapLogger` builds zap's JSON logger over `stderr` (no file opened, so no
+error), and `grpclog.SetLoggerV2` stores in `grpclog/internal`'s logger variables, write-only hook cells
+(`grpclogInternalInit`). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
+axiom init_0_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_0_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
 
 end go_etcd_io.etcd.client.v3
 end opaqueInits

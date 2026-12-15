@@ -3,6 +3,7 @@ module
 
 public import Code.google_golang_org.grpc.grpclog.internal
 public import Perennial.Golang.Defn
+public import TrustedCode.google_golang_org.grpc.grpclog
 
 @[expose] public section
 
@@ -494,6 +495,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   LoggerV2_instance : LoggerV2.TypeAssumptions
   DepthLoggerV2_instance : DepthLoggerV2.TypeAssumptions
   Component_unfold : FuncUnfold Component [] Component.impl
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   SetLoggerV2_unfold : FuncUnfold SetLoggerV2 [] SetLoggerV2.impl
   import_internal_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
 
@@ -502,6 +504,7 @@ attribute [instance] Assumptions.componentData_instance
   Assumptions.LoggerV2_instance
   Assumptions.DepthLoggerV2_instance
   Assumptions.Component_unfold
+  Assumptions.«init.0_unfold»
   Assumptions.SetLoggerV2_unfold
   Assumptions.import_internal_Assumption
 
