@@ -78,7 +78,7 @@ snapshot is taken while the serial apply worker owns both halves of the
 table agreement. The waiter can keep the observation after the worker moves on. -/
 def leasePublished (E : apply.AEnv GF) (T : LeaseTable) (P : List EntryModel) : IProp GF :=
   if E.lg then iprop(∃ i : Nat, lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) i T.ids ∗
-    □ (⌜E.lpRow ≠ none⌝ -∗ leaseTags.receipt (mvcc.api.mvccLeases E.γ) i P)) else iprop(True)
+    □ (⌜E.lpRow ≠ none ∨ E.rawTag ≠ none⌝ -∗ leaseTags.receipt (mvcc.api.mvccLeases E.γ) i P)) else iprop(True)
 
 instance leasePublished_persistent (E : apply.AEnv GF) (T : LeaseTable) (P : List EntryModel) :
     Persistent (leasePublished E T P) := by
