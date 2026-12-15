@@ -82,7 +82,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2)
     (p γil gBoot : GName) (TMo : TMFam GF) (TMoh : ApplyNames → TMFam GF)
     (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
-    let Lk := crLink (GF := GF) γr ρ.lw k0 γil
+    let Lk := crLink (GF := GF) γr ρ.lw γr.raft.raft.boot.length γil
     let CIP := ciSavedAt (GF := GF) gBoot γr.raft.raft.cl
     let q := (1 : Qp).half.half
     let HkS := crHookAt (GF := GF) srvCITriple q
@@ -91,7 +91,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     let TMnh := heldClaimRow (rtMeta γr.raft.raft.cl tag) ρ.lw Ir Q
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := GF) α lw with loan := true}
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr k0 γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr γr.raft.raft.boot.length γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
@@ -101,12 +101,12 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
-        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS (srvPrI γr k0 ls) (· = go!"lease") r r') ∗
+        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r') ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
-        quota wad Lr recs U reqOf false k0 γil gBoot p Ir Q ∗
+        quota wad Lr recs U reqOf false γr.raft.raft.boot.length γil gBoot p Ir Q ∗
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
     |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl
-      Lk (some q) srvPrI CIP HkS TMn (SnapshotRow.guarded p hSnap).be Chan TMnh := by
+      Lk (some q) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn (SnapshotRow.guarded p hSnap).be Chan TMnh := by
   intro Lk CIP q HkS tag TMn TMnh Chan
   have hTMc : tmClaimLaw (GF := GF) TMn :=
     rtClaimRow_claimLaw γr.raft.raft.cl tag ρ.lw Ir Q
@@ -133,7 +133,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
   ihave #HisM' : mvcc.api.isMvcc (GF := GF) E.kv E.γ $$ []
   · iunfold srvApi.kvStoreInvG at HkS; icases HkS with ⟨#H, -⟩; iexact H
   imod (token_alloc (GF := GF)) with ⟨%γL, HtkL⟩
-  let PrNew := srvPrI (GF := GF) γr k0 (futPhys π0 d'.γB).ls
+  let PrNew := srvPrI (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   let α := snapγ γ π0 d'.γB
   let Pk := incomingPk γ π0 d.P TMn d'.γB
   let Pkh := incomingHeld (rtMeta γr.raft.raft.cl tag) γ π0 d.P ρ.lw Ir Q d'.γB
@@ -142,13 +142,13 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
   icases HCIi with ⟨-, -, #HinvN, -⟩
   ihave #Hlock : srvHookLock α d'.γB d'.P (mvcc.api.mvccW d'.gx) Pk d'.be PrNew Pkh $$ []
   · iapply srvHookLock_certH α d'.γB d'.P (mvcc.api.mvccW d'.gx) Pk d'.be PrNew
-      (incomingCert γr k0 γ π0 d.P d'.γB) Pkh
+      (incomingCert γr γr.raft.raft.boot.length γ π0 d.P d'.γB) Pkh
     isplitr; · iExactEq HBS; rfl
     isplitr; · iExactEq Hfreeze; rfl
-    ihave #Hcv := freezeHeld false γr.raft.raft.cl tag α γr ρ.lw k0 γil Ir Q d'.γB d.P $$ HinvN
+    ihave #Hcv := freezeHeld false γr.raft.raft.cl tag α γr ρ.lw γr.raft.raft.boot.length γil Ir Q d'.γB d.P $$ HinvN
     iunfold srvHeldConv; iintro !>; iExactEq Hcv; rfl
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
   · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF'
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
@@ -174,7 +174,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ PrNew TMn hfix5
-    Lk (crMoveK α ρ.lw γr k0 γil) (srvPrI γr k0 γ.ph.ls) CIP HkS TMo TMoh $$ []
+    Lk (crMoveK α ρ.lw γr γr.raft.raft.boot.length γil) (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ []
   · iframe #
     isplitr
     · iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
@@ -440,7 +440,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
-    let Lk := crLink (GF := etcdDistGF) γr ρ.lw k0 γil
+    let Lk := crLink (GF := etcdDistGF) γr ρ.lw γr.raft.raft.boot.length γil
     let CIP := ciSavedAt (GF := etcdDistGF) gBoot γr.raft.raft.cl
     let HkS := crHookAt (GF := etcdDistGF) srvCITriple (1 : Qp).half.half
     let IrIn := fun _ : backend.BNames => (iprop(True) : IProp etcdDistGF)
@@ -452,7 +452,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
        □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        □ srvRtCert γr.raft.raft.cl sv.Metadata'.Index' rt ∗
-       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr k0 γ.ph.ls) (CIP := CIP)
+       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr γr.raft.raft.boot.length γ.ph.ls) (CIP := CIP)
          (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
@@ -510,7 +510,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
         (Val #ap))
     {{ RET #(); ciRaftTerm γ.ci rt ∗
        srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl
-         Lk (some (1 : Qp).half.half) srvPrI CIP HkS TMn be Chan TMnh ∗
+         Lk (some (1 : Qp).half.half) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn be Chan TMnh ∗
        notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗
        rnWalTokA γw (srvRAddr s) q Own Cb Hn }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -530,15 +530,15 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hclh, -, -, Hle⟩
   icombine Hclh Hle as Hclh
-  ihave %hon := isServerM_isOn s γ ci TM E ρ γr Lk (srvPrI γr k0 γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
+  ihave %hon := isServerM_isOn s γ ci TM E ρ γr Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
   have hlgE : E.lg = false := by unfold apply.AEnv.lg; rw [hlmk]; exact hlg
   ihave #HleaseUpd : □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
       lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗
-        backend.rbUpdS (srvPrI γr k0 ls) (· = go!"lease") r r') $$ []
+        backend.rbUpdS (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r') $$ []
   · iintro !> %ls %id %r %r' #Hgr
     isimp only [hlg] at HgrantGuard
     iapply rbUpdS_of_granted_noGrant (mvcc.api.mvccLeases E.γ) γr.kv.au id
-      (srvPrI γr k0 ls) (· = go!"lease") r r' $$ [$HgrantGuard $Hgr]
+      (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r' $$ [$HgrantGuard $Hgr]
   have Hlg0 := hlgE
   have hlm0 : γr.kv.lm = .none := by rw [← hlmk]; exact apply.AEnv.lm_of_lg_false hlgE
   ihave #Hsrv4 := Hsrv
@@ -606,7 +606,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   · iintro !> %_ %_ %_ %hm
     exfalso; simp at hm
   iapply wp_fupd
-  iapply (applySnapshot_walkPinned L cn dep bl i γd γf p γil gBoot owner δ ic k0 hSnap Hr
+  iapply (applySnapshot_walkPinned L cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
     hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe
     Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP
     hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec)
@@ -615,7 +615,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
     halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hmemb hClose hCRec memI himg hA'.2 hurl
     hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
-    hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr k0 γ.ph.ls) TMo TMoh
+    hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
     hc0 hch hlog0 hlg hau reg hr hγ hCb hHn)
     $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #

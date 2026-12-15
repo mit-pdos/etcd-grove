@@ -1,5 +1,6 @@
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingSnapLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeLawsLinked
 @[expose] public section
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
@@ -141,8 +142,8 @@ theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     γr.kv.ch0 = apply.alarmChain E.authOn false false → γr.kv.log0 = [[], []] →
     γn.node = γr.raft.raft → uint.nat sv.Metadata'.Index' = n → γn.snap0 ≤ n →
     ¬ clusterNoSnap γr.raft.raft.cl →
-    let links := fun γr k0 lw => crLink (GF := etcdDistGF) γr lw k0 γil
-    let prsW := srvPrI (GF := etcdDistGF)
+    let links := fun (r : ReadNames) (_ : Nat) lw => crLink (GF := etcdDistGF) r lw r.raft.raft.boot.length γil
+    let prsW := fun (r : ReadNames) (_ : Nat) ls => srvPrI (GF := etcdDistGF) r r.raft.raft.boot.length ls
     let qo := some (1 : Qp).half.half
     let CIPc := ciSavedAt (GF := etcdDistGF) gBoot
     let HkS := crHookAt (GF := etcdDistGF) srvCITriple (1 : Qp).half.half
@@ -225,17 +226,8 @@ theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     iexact Hcip
   have hOb : ∀ cl tag, tmObsLaw (GF := etcdDistGF) cl (TMt cl tag) :=
     fun cl tag => rtClaimRow_obs cl tag ρ.lw IrIn QIn
-  have hFz : ∀ cl tag, tmFreezeLawH (GF := etcdDistGF) cl (TMt cl tag) (CIPc cl) (TMht cl tag) := by
-    intro cl tag hOn0 hSave0 hPut0 hUR0 hID0 hName0 hSafe0 Rw γA ci0 γB P W b0 bh lgh hP _hc hH st0 hps Lk Pr Hk qo0
-    unfold TMt rtClaimRow
-    iintro ⟨#Hconv, H⟩
-    iapply commitReq_forgetImage γB P _ _ b0 _ _ (fun D => ∃ t : w64, metaIs D (ciEff γA st0.k, t)) Pr Hk
-    iapply commitReqD_freezeAt_rtHeld (Rw := Rw) _ cl tag _ (ciSavedAt_rtProj gBoot cl)
-      hOn0 hSave0 hPut0 hUR0 hID0 hName0 hSafe0 γA ci0 γB P W b0 bh lgh hP hH st0 hps Lk Pr Hk
-      iprop(IrIn γB ∗ batchWrites ρ.lw γA.ph.q γA.ph.m0.1) (QIn γB) metaTMR_Q_true qo0
-    isplitr
-    · iunfold srvHeldConv at Hconv; iintro !>; iapply Hconv $$ %qo0 %st0
-    iexact H
+  have hFz : ∀ cl tag, tmFreezeLawH (GF := etcdDistGF) cl (TMt cl tag) (CIPc cl) (TMht cl tag) :=
+    fun cl tag => rtClaimRow_freezeH cl tag ρ.lw gBoot IrIn QIn (fun _ => metaTMR_Q_true)
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   obtain ⟨S, ⟨hEq, htake, hinst⟩, hic⟩ := hLA s γr nid γn.commit0 hMem
   obtain ⟨ic, rfl⟩ := hinst
