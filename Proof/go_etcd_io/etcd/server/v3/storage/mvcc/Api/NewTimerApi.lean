@@ -16,6 +16,8 @@ Zero edits to existing `mvcc.api.New.spec`, `NewApi.lean`, `EtcdBackend.lean`, o
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.PrStamp
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
@@ -115,7 +117,7 @@ theorem mvccStorageFor_split (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (
 needed to open MVCC storage. Split the image while its data `D` is still named. The timer
 keeps its witness throughout the swap, and the caller can open the remaining storage
 afterwards without taking that witness back. -/
-theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
+theorem etcdStorage_openM.reserve_preForStamped (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data)
     (Pr : GMap GoString backend.BktData → IProp GF)
     (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
@@ -127,7 +129,7 @@ theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
         backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
-        mvccStorageForPre bk Pk L c u D ∗
+        prStamp bk.gx Pr ∗ mvccStorageForPre bk Pk L c u D ∗
         backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
   rw [etcdStorage_rest]
   iintro ⟨HnV, HnFk⟩
@@ -167,18 +169,39 @@ theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
   simp only [List.replicate]
   icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
   icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
+  imod mvccWReg_fix bk.gx Pr $$ Hreg with ⟨Hreg, #Hstamp⟩
   imodintro
-  iframe Hrt1 Hrt2
+  iframe Hstamp Hrt1 Hrt2
   iunfold mvccStorageForPre
   isplitr
   · ipureintro; exact ⟨hP, hcm, Himg, hlp⟩
   iunfold mvccW at HnB
-  iunfold mvccWReg at Hreg
   iframe Hrc
   isplitr
-  · iexists Pr; iframe HnB HU
+  · iexists Pr; iframe HnB HU Hstamp
   iframe HnPool Hsz Hcv2 Hcl2 Ho Hd1 Hx1 Hvr HnDl HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   iunfold backend.bViewC; iframe Hv1 Hcv1 Hcl1
+
+theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    backend.bViewC (GF := GF) bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.fkCl bk.γB bk.P D ⊢
+    mvcc.preNewImageWit bk D ∗
+      (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
+        backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
+        □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
+        mvccStorageForPre bk Pk L c u D ∗
+        backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
+  iintro H
+  icases etcdStorage_openM.reserve_preForStamped bk Pk D Pr hP hlp hcm $$ H with ⟨Hw, Hopen⟩
+  iframe Hw
+  iintro %L %c %u H
+  imod Hopen $$ %L %c %u H with ⟨-, Hout⟩
+  imodintro; iexact Hout
 
 theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data)

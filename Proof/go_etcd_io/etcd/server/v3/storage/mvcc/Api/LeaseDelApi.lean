@@ -341,6 +341,139 @@ itself is ready to end when the batch token is supplied. -/
     tokBack s ((γ : StoreNames).withPhys p) ∗ certFree ((γ : StoreNames).withPhys p) ∗
     wrWrap (GoInterface.ok tw) ((γ : StoreNames).withPhys p) s mw σ.log)
 
+private theorem unlockAt_of_hook (bt : GoInterfaceOk) (V : Qp → Bucket → IProp GF)
+    (W P Pw U : IProp GF) (l : Puts) :
+    unlockAt bt V W P U l ∗ □ (Pw -∗ P) ⊢ unlockAt bt V W Pw U l := by
+  unfold unlockAt
+  iintro ⟨⟨#H0, #H1⟩, #Hpw⟩
+  isplitr
+  · iintro !> %Φ !> ⟨HU, %Hl, HW, HPw⟩ HΦ
+    iapply H0 $$ [HU HW HPw] HΦ
+    ihave HP := Hpw $$ HPw
+    iframe HU HW HP
+    ipureintro; exact Hl
+  iintro !> %m %Q %Φ !> ⟨HU, Hv, Hback, HPw⟩ HΦ
+  iapply H1 $$ %m %Q [HU Hv Hback HPw] HΦ
+  ihave HP := Hpw $$ HPw
+  iframe HU Hv Hback HP
+
+/-- Extract the held batch and retain the write transaction with a single
+deferred Unlock. One later credit pays for agreement of both registrations. -/
+private theorem storeTxnWriteIs_session (tw s : Loc) (γ : StoreNames) (trace : Loc)
+    (ilog : Log) (pend : List Change) (crev : Int) (d : KBReal) (t : Loc) (P : IProp GF)
+    (Pr : backend.Data → IProp GF) (hk : γ.kb = some d) (hcm : d.cm = true) :
+    £ 1 ∗ storeTxnWriteIs tw s γ trace ilog pend crev ∗ hookP γ P ∗ prStamp d.gx Pr ∗
+      backend.bF go!"batchTx" d.be ↦□ t ⊢ |={⊤}=>
+      bkLocked d.γB d.P d.be (pendPuts ilog pend) Pr ∗
+      storeTxnWriteIsDue (some (leaseUnlock d t P (pendPuts ilog pend)))
+        tw s γ trace ilog pend crev iprop(True) true := by
+  iintro ⟨Hlc, Htx, #Hhp, #Hstamp, #Ht⟩
+  iunfold storeTxnWriteIs at Htx
+  iNamed Htx
+  ihave Hbt' : bkBtWith d.be (lockAt d) bt Locked $$ []
+  · rw [← storeBtWith_some hk]; iexact HbtB
+  iunfold bkBtWith at Hbt'
+  icases Hbt' with ⟨#Hptr, #Hop⟩
+  iunfold bkBt at Hptr
+  icases Hptr with ⟨%t', %hbt, #Ht', -⟩
+  icombine Ht Ht' gives %Htt
+  subst hbt
+  subst Htt
+  iunfold lockAt at Hop
+  isimp only [hcm, ↓reduceIte] at Hop
+  icases Hop with ⟨%Pr', #Hstamp', %hlock⟩
+  subst hlock
+  simp only [lockDue, lockedIs] at *
+  iunfold bkLocked at Hlocked
+  icases Hlocked with ⟨%st, Hheld⟩
+  iunfold bkLockedAt at Hheld
+  icases Hheld with ⟨Hbatch, Hwb, %Hputs, Hpr⟩
+  let v := backend.rbData d.P st.S
+  ihave Heq : ▷ ((Pw ≡ P) ∗ (Pr' v ≡ Pr v)) $$ []
+  · iunfold hookP at Hhook Hhp
+    iunfold prStamp at Hstamp Hstamp'
+    ihave Hh := saved_prop_agree γ.hook DFrac.discard DFrac.discard Pw P $$ Hhook Hhp
+    ihave Hp := saved_pred_agree (prSlot d.gx) DFrac.discard DFrac.discard Pr' Pr v $$ Hstamp' Hstamp
+    inext; iframe Hh Hp
+  imod lc_fupd_elim_later $$ Hlc Heq with ⟨#Heqh, #Heqp⟩
+  icases internalEq_iff Pw P $$ Heqh with ⟨#Hpw, -⟩
+  icases internalEq_iff (Pr' v) (Pr v) $$ Heqp with ⟨#Hpv, -⟩
+  imodintro
+  isplitl [Hbatch Hwb Hpr]
+  · iunfold bkLocked
+    iexists st
+    iunfold bkLockedAt
+    iframe Hbatch Hwb
+    isplitr
+    · ipureintro; exact Hputs
+    iapply Hpv $$ Hpr
+  iunfold storeTxnWriteIsDue
+  iexists ti, _, _, chs, ps, ntok, Pw, fw, Dep
+  simp only [named]
+  iframe
+  iframe #
+  isplitr
+  · ipureintro; exact Hbudget
+  isplitr
+  · ipureintro; exact Hps
+  isplitr
+  · iintro Hdue
+    iunfold leaseUnlock at Hdue
+    icases Hdue with ⟨%U, HU, #Hul⟩
+    iexists U
+    iframe HU
+    have hv : bucketView (GF := GF) γ = bkView d.γB := by
+      funext q m; unfold bucketView kbView; rw [hk]
+    have hw : storeW (GF := GF) s γ = lateW d.gx := by unfold storeW; rw [hk]
+    rw [hv, hw]
+    iapply unlockAt_of_hook $$ [$Hul]
+    iintro !> HPw
+    iapply Hpw $$ HPw
+  ipureintro; exact ⟨Hne, Hsh, Htrnn, Hcrev⟩
+
+/-- The ordinary MVCC write transaction becomes a lease session at the
+registered predicate. All range deletions precede this transfer. -/
+theorem mvccTxn_leaseSession (twI : GoInterfaceOk) (γ : MvccName) (trace : Loc)
+    (σ : MvccState) (pend : List Change) (q : Qp) (bk : KBReal) (P : IProp GF)
+    (t : Loc) (Pr : backend.Data → IProp GF) :
+    £ 1 ∗ mvccTxn (GoInterface.ok twI) γ trace (.write σ pend) ∗
+      mvccBackend γ q (etcdStorage bk) P ∗ backend.bF go!"batchTx" bk.be ↦□ t ∗
+      prStamp bk.gx Pr ⊢ |={⊤}=>
+      leaseSession γ twI trace σ pend bk t P Pr ∗ mvccBackend γ q (etcdStorage bk) P := by
+  iintro ⟨Hlc, Htx, HB, #Ht, #Hstamp⟩
+  iunfold mvccTxn at Htx
+  simp only [mvccTxnI]
+  icases Htx with ⟨%mw, %s, %p, %puts, %deletes, %putSize, %Hk0, Htx, Hback, #Hfree, Hwrap⟩
+  iunfold mvccBackend at HB
+  icases HB with ⟨HF, %p', %o', %d, Hcur', %Hd, #Hbk, #Hrg, #Hhp, #Hwts, %Hlp⟩
+  obtain ⟨hpk, hcm, hdB⟩ := Hd
+  have hdb : d = bk := hdB
+  subst hdb
+  icases isTxnWriteT_names mw s γ p p' trace σ.log pend puts deletes putSize σ.crev iprop(True)
+      false iprop(True) _ o' $$ [$Htx $Hcur'] with ⟨Htx, Hcur', %hpp⟩
+  subst hpp
+  iunfold isTxnWriteT at Htx
+  iNamed Htx
+  imod storeTxnWriteIs_session tw s (γ.withPhys p) trace σ.log pend σ.crev d t P Pr
+    hpk hcm $$ [$Hlc $Htw $Hhp $Hstamp $Ht]
+      with ⟨Hbatch, Htw⟩
+  imodintro
+  isplitr [HF Hcur']
+  · iunfold leaseSession
+    iexists mw, s, p, puts, deletes, putSize
+    iframe Hbatch Hback Hfree Hwrap
+    isplitr
+    · ipureintro; exact ⟨Hk0.1, Hk0.2.2⟩
+    iunfold isTxnWriteTDue
+    iexists tw, ranges
+    simp only [named]
+    iframe Hmw Htrc Htw
+  iunfold mvccBackend
+  iframe HF
+  iexists p, o', d
+  iframe Hcur' Hbk Hrg Hhp Hwts
+  ipureintro; exact ⟨⟨hpk, hcm, rfl⟩, Hlp⟩
+
 private theorem leaseDelete_open (secured : Bool)
     (hDel : backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured)
     (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))

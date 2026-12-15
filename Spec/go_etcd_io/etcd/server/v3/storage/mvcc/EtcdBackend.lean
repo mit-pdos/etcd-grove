@@ -186,9 +186,10 @@ theorem mvccReaderN_eq : mvccReaderN = backend.rdStockN - 7 := by rfl
 resource `lateW gx`, defined at stage 2, M3, 2026-11-05). -/
 @[no_expose] def mvccW (gx : GName) : IProp GF := lateW gx
 
-/-- **The right to register a store at `gx`** (exclusive; sealed: `lateReg gx`, defined at stage 2,
-M3, 2026-11-05), allocated before the backend is opened (`mvccW_alloc`). -/
-@[no_expose] def mvccWReg (gx : GName) : IProp GF := lateReg gx
+/-- **The right to register a store at `gx`** (exclusive; sealed: `lateReg gx`
+and the right to register the batch predicate), allocated before the backend is opened (`mvccW_alloc`). -/
+@[no_expose] def mvccWReg (gx : GName) : IProp GF :=
+  iprop(lateReg gx ∗ savedPredOwn (prSlot gx) (DFrac.own 1) (fun _ : backend.Data => iprop(True)))
 
 /-- **A compacting store is registered at `bk`'s registration name** (persistent; sealed: the
 registration slot `bk.gx` set, discarded, to a store whose backend is `bk`, `bk.cm`; 2026-12-05, the
