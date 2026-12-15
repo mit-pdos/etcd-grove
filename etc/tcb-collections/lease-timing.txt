@@ -77,8 +77,8 @@ axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
 axiom leasehttp.ClientDo.implOk 8356410737552327714
 axiom leasehttp.RenewHTTP.wp_proof 3981624174271991634
 axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
-mention EtcdServer.leaseTimeToLive.wp_proof leasesNoExpiry
-mention EtcdServer.rangeStream.wp_proof leasesNoExpiry
+mention EtcdServer.leaseTimeToLive.implOk leasesNoExpiry
+mention EtcdServer.rangeStream.implOk leasesNoExpiry
 mention etcd_dist.RequestProgress_dist.wp_proof leasesNoExpiry
 mention etcd_dist.Serve_dist.wp_proof leasesNoExpiry
 mention etcd_dist.Watch_dist.wp_proof leasesNoExpiry
