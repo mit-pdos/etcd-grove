@@ -10,6 +10,7 @@ provider), each member's ghost state the mode-`on` one (`memberBootOn`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersDefs
 
 @[expose] public section
@@ -59,7 +60,8 @@ def memberPreOn (N : Nat) (token : GoString) (ms : List GMember) (ps : List w64)
     (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF)
     (x : GMember × MemberG GF) (m : lease.Mode := .none) : IProp GF :=
   iprop(bootPremiseOn N ps bootLog ctxs dir token x.1.Name' (urlsN ms x.1) x.2.id ∗
-    memberBootOn x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id m ∗ netHttpOk γn x.2.id ∗
+    memberBootOn x.2.γ ctxs x.2.ρ x.2.E Φs x.2.id m ∗
+    authExpiryCap true x.2.ρ.kv ∗ netHttpOk γn x.2.id ∗
     memberFreshRes x.1.Name' ⟨some x.1.Peer', none⟩ γn)
 
 /-- A started member's thread token, out of its `memberUpOn` (its `srvGoRes`), and back (auth3's). -/

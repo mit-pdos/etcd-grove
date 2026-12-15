@@ -667,9 +667,6 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (auth-lease S4,
       -- 2026-11-16, Draft D8) at the mode `m`
       lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
-      -- (auth-lease S4, D8; until then `ρ.rd.kv.lg = false`, "auth on grants none") `lease.bootCfg`'s
-      -- auth row (auth-lease S3c): with auth on, in the revocable mode no lease expires
-      (m = .revocable → lease.leasesNoExpiry) ∧
       -- (no-mode N3 m5a) an auth-on deployment (`KVNames.au`)
       ρ.rd.kv.au = true ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
