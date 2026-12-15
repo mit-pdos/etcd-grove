@@ -1,6 +1,7 @@
 /- I-S, I-L. Instantiate the ordinary batch at the same ticket, hook
 and timer row used by snapshot replacement. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryPinnedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedRmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterTimerReturnLinked
@@ -57,7 +58,8 @@ theorem memberPinned_batchFresh (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS
   exact wp_batch_withNames δ (EtcdServer.wp_batchCrFresh γil g lw (some (1 : Qp).half.half)
     r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
     (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0 _) hQ
-    (SnapshotRow.guarded p backend.backend.wp_Snapshot))
+    (SnapshotRow.guarded p backend.backend.wp_Snapshot)
+    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 theorem memberPinned_batchRestart (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (p : GName) (s : Loc) (k0 : Nat)
@@ -78,7 +80,8 @@ theorem memberPinned_batchRestart (π : NetProtoGS) (a : Inputs) (L : GooseLocal
   exact wp_batch_withNames δ (EtcdServer.wp_batchCrRestart γil g lw (some (1 : Qp).half.half)
     r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
     (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0 _) hQ
-    (SnapshotRow.guarded p backend.backend.wp_Snapshot))
+    (SnapshotRow.guarded p backend.backend.wp_Snapshot)
+    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 end X04
 end memberPin
