@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
 
 @[expose] public section
 
@@ -473,27 +474,17 @@ def watchUpVOn (Γ : DistView) (mid : w64) (_i : Nat) (m : v3rpc.WatchReqM) : IP
     | .create c => □ auth.authPubLbM (.on (Γ.au mid)) c.bound
     | _ => iprop(True)))
 
-/-- **The stream's own token, bound at the view** (persistent; #84 T1, 2026-12-15): an auth info the member bound to
-the stream's token `tok` (`infoBoundT` at its mode `.on (Γ.au mid)` and TLS fact `T`, what `watchAuthedT` carries) is
-bound by the committed log at the token's physical index (`infoBindV Γ.cl`). Only the stream's own token, in place
-of R1 over every issued token. -/
-def watchTokBindV (Γ : DistView) (mid : w64) (T : IProp GF) (tok : Option GoString) : IProp GF :=
-  iprop(□ ∀ info : go_etcd_io.etcd.server.v3.auth.AuthInfo,
-    v3rpc.infoBoundT T (.on (Γ.au mid)) tok info -∗ infoBindV Γ.cl tok info)
-
-instance watchTokBindV_persistent (Γ : DistView) (mid : w64) (T : IProp GF) (tok : Option GoString) :
-    Persistent (watchTokBindV (GF := GF) Γ mid T tok) := by
-  unfold watchTokBindV; infer_instance
-
 /-- **The server's content of the `j`-th response `m` of a watch stream `γs`, auth on** (not persistent): a member
-`mid`'s `watchDnT` at the stream's token, at a TLS fact `tls` the member refutes, the stream's own token bound at the
-view (`watchTokBindV`), its server bound to the view (`watchSrvAtVOn`). (#84 T1, 2026-12-15: until then
+`mid`'s response content at its server bound to the view (`watchSrvAtVOn`), at a TLS fact `tls` the member refutes,
+with a created response's principal bound at the view (`v3rpc.watchDnB` at `infoBindV Γ.cl` of the stream's token:
+the committed log binds it at its physical index, or it is `WithRoot`'s index-0 token, or the user is empty).
+(#84 T1, 2026-12-15, #92 7728983590: until then `v3rpc.watchDnT` at the member's mode's issued tokens, with
 `memberWV (tls R.s) Γ mid`, R1 over every issued token at the filler-free requested log, false of Go.) -/
 def etcdWatchDnVOn (Γ : DistView) (mid : w64) (md : GrpcMd) (γs : StreamNames) (j : Nat)
     (m : v3rpc.WatchRespM) : IProp GF :=
   iprop(∃ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (tls : Loc → IProp GF),
-    watchSrvAtVOn Γ mid R W ∗ □ (tls R.s -∗ False) ∗ watchTokBindV Γ mid (tls R.s) (auth.mdTokenOf md) ∗
-    v3rpc.watchDnT tls γs R W (auth.mdTokenOf md) j m)
+    watchSrvAtVOn Γ mid R W ∗ □ (tls R.s -∗ False) ∗
+    v3rpc.watchDnB (fun info => infoBindV Γ.cl (auth.mdTokenOf md) info) γs R W j m)
 
 /-- **What a client learns of a watch stream, auth on** (persistent): every response's content gives
 `etcdWatchDnVOn`. -/

@@ -157,12 +157,43 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   rw [v3rpc.watchDn_eq]
   unfold v3rpc.watchDnT watchSrvAtVOn memberView
   iintro ⟨#Hb, #Ht, #Hm, ⟨%hR, #Htag, #Hw⟩, %r, %he, Haux, %hh, Hout⟩
-  ihave #Hk := watchTokBindV_of_memberWV Γ mid (srvTLSId R.s) (auth.mdTokenOf md) $$ Hm
-  icases Hm with ⟨#Hm, -⟩
   obtain ⟨rfl, rfl, rfl⟩ := he
   imod auth.modeTag_alloc (GF := GF) (.on (Γ.au mid)) with ⟨%tag, #Hnew⟩
   let R' := watchViewSrv r.srv (Γ.au mid) tag
   let r' := { r with srv := R' }
+  ihave HD : iprop(|={⊤}=> v3rpc.watchDnT srvTLSId r.γs R' r.W (auth.mdTokenOf md) j m) $$ [Haux Hout]
+  · iunfold v3rpc.watchDnT
+    iexists r'
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl, rfl⟩
+    isplitl [Haux]
+    · imodintro; iExactEq Haux; rfl
+    isplitr
+    · ipureintro; exact hh
+    icases Hout with (⟨%hsrc, Hctrl, Hafter⟩ | Hmv)
+    · iunfold v3rpc.ctrlOkT at Hctrl
+      icases Hctrl with ⟨%i, %req, Hup, %hans, Hc, Htok⟩
+      imod watchCtrl_live γa (Γ.au mid) Γ.kv tag r (auth.mdTokenOf md) req m $$ [Hc] with Hc
+      · iframe Hb Ht Hnew Hc; iExactEq Htag; rfl
+      imodintro; ileft
+      isplitr
+      · ipureintro; exact hsrc
+      isplitl [Hup Htok Hc]
+      · iunfold v3rpc.ctrlOkT; iexists i, req
+        dsimp only [r', R']
+        iframe Hup Htok Hc; ipureintro; exact hans
+      iExactEq Hafter; rfl
+    · imodintro; iright; iExactEq Hmv; rfl
+  imod HD with HD
+  ihave #Hc := watchBindConv_memberWV Γ mid (srvTLSId R'.s) R'.tag (auth.mdTokenOf md) $$ [Hm Hnew]
+  · isplitl []
+    · iExactEq Hm; rfl
+    · iExactEq Hnew; rfl
+  imod (v3rpc.watchDnT_to_B srvTLSId r.γs R' r.W (auth.mdTokenOf md)
+    (fun info => infoBindV Γ.cl (auth.mdTokenOf md) info) j m) $$ [Hc HD] with HD
+  · iframe Hc HD
+  icases Hm with ⟨#HT, -⟩
+  imodintro
   iunfold etcdWatchDnVOn
   iexists R', r.W, srvTLSId
   isplitr
@@ -170,34 +201,11 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     isplitr
     · ipureintro; exact ⟨hR.1, rfl⟩
     isplitr
-    · imodintro; iExactEq Hnew; rfl
-    imodintro; iExactEq Hw; rfl
+    · iExactEq Hnew; rfl
+    iExactEq Hw; rfl
   isplitr
-  · imodintro; imodintro; iExactEq Hm; rfl
-  isplitr
-  · imodintro; iExactEq Hk; rfl
-  iunfold v3rpc.watchDnT
-  iexists r'
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  isplitl [Haux]
-  · imodintro; iExactEq Haux; rfl
-  isplitr
-  · ipureintro; exact hh
-  icases Hout with (⟨%hsrc, Hctrl, Hafter⟩ | Hmv)
-  · iunfold v3rpc.ctrlOkT at Hctrl
-    icases Hctrl with ⟨%i, %req, Hup, %hans, Hc, Htok⟩
-    imod watchCtrl_live γa (Γ.au mid) Γ.kv tag r (auth.mdTokenOf md) req m $$ [Hc] with Hc
-    · iframe Hb Ht Hnew Hc; iExactEq Htag; rfl
-    imodintro; ileft
-    isplitr
-    · ipureintro; exact hsrc
-    isplitl [Hup Htok Hc]
-    · iunfold v3rpc.ctrlOkT; iexists i, req
-      dsimp only [r', R']
-      iframe Hup Htok Hc; ipureintro; exact hans
-    iExactEq Hafter; rfl
-  · imodintro; iright; iExactEq Hmv; rfl
+  · imodintro; iExactEq HT; rfl
+  iexact HD
 
 /-- The server establishes the entry content for every response it sends. -/
 def watchSendSpec (Γ : DistView) (mid : w64) (md : GrpcMd) :
