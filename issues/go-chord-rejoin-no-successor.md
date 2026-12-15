@@ -53,13 +53,19 @@ that they answer.
 
 ## Fix
 
-In `Join`, skip the vnode's own id in the answer (the fork's ordered successor list,
-`insertSuccessor`, already does), and if that leaves no successor, take the existing host's next
-vnode clockwise (from the `ListVnodes` answer `Join` already has): a successor too far along the ring,
-which stabilization moves back to the true one (`checkNewSuccessor` adopts the successor's
-predecessor while it lies between). Tried on a scratch copy of the fork: the test passes, and in the
-fault-injection experiment below with 2 successors the runs that never stabilized fell from 20 of 20
-to 1 of 10 (the one left: a loopy ring, `nonissues/go-chord-loopy-ring.md`).
+In `Join`, after the answer's entries are inserted (the fork's ordered successor list,
+`insertSuccessor`, skips the vnode's own id), if the vnode has no successor, insert the existing
+host's vnodes (the `ListVnodes` answer `Join` already has) the same way: a successor too far along
+the ring, which stabilization moves back to the true one (`checkNewSuccessor` adopts the successor's
+predecessor while it lies between). The fork carries it (commit "chord fork: Join falls back to the
+existing host's vnodes", `examples/dsverify/chord/chord.go`; its test `fix_rejoin_test.go`, this
+issue's test); `Join`'s proof covers it, its spec unchanged. With it, the test passes, and the
+fault-injection experiment (20 runs each) never stabilized in 0 runs with the defaults and half the
+calls failing (1 before), 2 with 2 successors (20 before: the 2 left are
+`nonissues/go-chord-all-successors-dead.md`), 0 with 2 successors and 90% failing (15 before), 1 with
+the defaults and 90% failing (3 of 13 before; the one left: two separate rings,
+`nonissues/go-chord-loopy-ring.md`). Upstream, the same check would follow
+the copy, skipping the vnode's own id.
 
 ## Notes
 
