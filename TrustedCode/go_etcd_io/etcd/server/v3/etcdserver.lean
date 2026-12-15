@@ -2,8 +2,8 @@
 Trusted code for `go.etcd.io/etcd/server/v3/etcdserver`, in namespace
 `go_etcd_io.etcd.server.v3.etcdserver` like the generated package
 (`Code/go_etcd_io/etcd/server/v3/etcdserver.toml`): its two `init` functions that publish `expvar`
-variables, which the models skip (etcd-grove#39, 2026-11-23). Its first `init` (`metrics.go`, the
-metrics' registration) is translated.
+variables, which the models skip (etcd-grove#39, 2026-11-23); and its first `init` (`metrics.go`, the
+metrics' registration), as an `opaque` body (etcd-grove#94, 2026-12-15).
 -/
 module
 
@@ -20,6 +20,53 @@ namespace go_etcd_io.etcd.server.v3.etcdserver
 noncomputable section
 section code
 variable [GooseExts] [GoGlobalContext]
+
+/-- `etcdserver`'s first `init` (etcd fork `8b012706e4ed`, `metrics.go:167`):
+
+```go
+func init() {
+	prometheus.MustRegister(hasLeader)
+	prometheus.MustRegister(isLeader)
+	prometheus.MustRegister(leaderChanges)
+	prometheus.MustRegister(heartbeatSendFailures)
+	prometheus.MustRegister(applySnapshotInProgress)
+	prometheus.MustRegister(proposalsCommitted)
+	prometheus.MustRegister(proposalsApplied)
+	prometheus.MustRegister(proposalsPending)
+	prometheus.MustRegister(proposalsFailed)
+	prometheus.MustRegister(requestDurationSec)
+	prometheus.MustRegister(leaseExpired)
+	prometheus.MustRegister(currentVersion)
+	prometheus.MustRegister(currentGoVersion)
+	prometheus.MustRegister(serverID)
+	prometheus.MustRegister(serverFeatureEnabled)
+	prometheus.MustRegister(learnerPromoteSucceed)
+	prometheus.MustRegister(learnerPromoteFailed)
+	prometheus.MustRegister(fdUsed)
+	prometheus.MustRegister(fdLimit)
+
+	currentVersion.With(prometheus.Labels{
+		"server_version": version.Version,
+	}).Set(1)
+	currentGoVersion.With(prometheus.Labels{
+		"server_go_version": goruntime.Version(),
+	}).Set(1)
+}
+```
+
+Not translated (`goruntime.Version` is not in Perennial's `runtime`).
+
+**An `opaque` body, not a model.** Nothing here says what it does: it is an uninterpreted constant of
+the language, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`). Goose's `Assumptions` pin the function table to it (`init.«0»_unfold :
+FuncUnfold init.«0» [] init.«0».impl`), and the one claim made about it is the trust-boundary axiom
+`init_0_implOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/Init.lean`): given the 19 metrics'
+collectors in their variables and the rights to register their IDs, which it consumes, it returns.
+That axiom has a model: read this constant as `init_0_implOk_model` (the 19 registrations, same file)
+and it is the theorem `init_0_implOk_witness`. Until 2026-12-15 the init was names-only and the axiom
+`initFuncsOk` was about `@! init.«0»` with a `{True}` pre, which consumed no right (etcd-grove#94; audit
+B1, #39). -/
+opaque init.«0».impl : val
 
 /-- `etcdserver`'s second `init` (etcd `edc800c6f262`, `raft.go:55`):
 
