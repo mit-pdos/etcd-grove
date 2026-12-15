@@ -341,7 +341,7 @@ def authApplyResPre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : m
       (∃ K : IProp GF, auth.authBkLife γa T K) ∗ auth.authPubTok γa ∗
       auth.tpAdmin stl (.on γa) ∗
       ⌜hs.getLast? = some st⌝ ∗ authStepsAtHook stl d γa (auth.authWTok T) RD G ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authInstallPre stl γa T d RD G)
+      ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗ authInstallPre stl γa T d RD G)
   | _ => iprop(True)
 
 /-- **The rest resource lends the store's half of `be` at the same rest value** (E3n; persistent):

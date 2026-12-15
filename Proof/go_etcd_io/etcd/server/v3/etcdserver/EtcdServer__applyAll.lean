@@ -150,8 +150,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
   -- (the auth component's stage 2c) the slot's rows at the mode's
   ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl)).2 $$ HsrvC
   ihave HKV := (srvApplyKVM_C C s E ρ.wait x sa (row.be s E ρ.lw) (Chan γ ρ.lw)).2 $$ HKV
-  ihave HtokR : srvTokRights E (ciEff γ st.k) $$ [HtokR]
-  · rw [srvTokRights_eq C E _ hM]; iexact HtokR
+  ihave HtokR : srvTokRights γr.raft E (ciEff γ st.k) $$ [HtokR]
+  · rw [srvTokRights_eq γr.raft C E _ hM]; iexact HtokR
   icases srvApRes_cfg_size s γr (ghostOf rp A) $$ HAR with ⟨HAR, %hsz20⟩
   have hsz : GMap.size γr.raft.raft.cfg < 2 ^ 61 := by omega
   ihave #Hsrv' := Hsrv
@@ -353,8 +353,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
         iapply stop_chan_receive _ _ _ _ _ $$ Hstgc
         iintro ⟨-, -⟩
         (try wp_auto)
-        ihave HtokR : acTok C (ciEff γ st'.k) $$ [HtokR]
-        · rw [← srvTokRights_eq C E _ hM]; iexact HtokR
+        ihave HtokR : acTok γr.raft C (ciEff γ st'.k) $$ [HtokR]
+        · rw [← srvTokRights_eq γr.raft C E _ hM]; iexact HtokR
         ihave HKV := Hrow $$ %x' %sa' HKV
         ihave HKV := (srvApplyKVM_C C s E ρ.wait x' sa' (row.be s E ρ.lw) (Chan γ ρ.lw)).1 $$ HKV
         iapply HΦ
@@ -520,8 +520,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     · iintro %stF %HF #HsupF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
       ihave Hcs : epConfState ep cs' $$ [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
-      ihave HtokR : acTok C (ciEff γ stF.k) $$ [HtokR]
-      · rw [HF.2, ← srvTokRights_eq C E _ hM]; iexact HtokR
+      ihave HtokR : acTok γr.raft C (ciEff γ stF.k) $$ [HtokR]
+      · rw [HF.2, ← srvTokRights_eq γr.raft C E _ hM]; iexact HtokR
       iapply HΦ
       iexists γ, TM, E, b, stF, ai', at', a', t', cs', g'
       ihave HbootOut : epReplayCfg ep γr.raft rp.A₀.length (A ++ unapplied ai ms).length $$ [HbootField]

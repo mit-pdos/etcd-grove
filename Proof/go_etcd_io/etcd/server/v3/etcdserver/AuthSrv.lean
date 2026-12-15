@@ -229,7 +229,7 @@ issued tokens' authority (`newTokenProviderSimple`'s, until then allocated there
 authority (the kit's, `authStoreKit_on`'s) and the boot authorities (`auth.authBootFresh`, until then allocated
 by `auth.authBoot_alloc`). The readiness cell `γa.rdy` is the server's (`srvAuthNamesFresh`). -/
 def authNamesFreshTP (γa : auth.AuthNames) : IProp GF :=
-  iprop(auth.tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗
+  iprop(auth.tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗
     auth.authBootFresh γa)
 
 /-- **A member's fresh auth names, as `NewServer` takes them** (#50 F7 S2, P-A1): `authNamesFreshTP γa` and the
@@ -547,8 +547,8 @@ theorem authSrvTPAt_of_TP (on : Bool) (hon : on = false) (h : authSrvTP (GF := G
 theorem srvAuthNamesFresh_alloc : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := by
   unfold srvAuthNamesFresh authNamesFreshTP auth.authBootFresh
   iintro
-  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := Unit)) with ⟨%γf, Hf⟩
-  imod (auth.tokAlloc (GF := GF) γf) with ⟨%γt, Ht⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GoString)) with ⟨%γt, Hf⟩
+  imod (auth.tokAlloc (GF := GF) γt) with ⟨%γf, Ht⟩
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γy, Hy, -⟩
   imod (auth.authHist_alloc (GF := GF) γt γf γy [auth.bootState] auth.bootState
       [auth.bootState, auth.bump auth.bootState]
@@ -746,11 +746,11 @@ theorem authStoreKitH_on
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
     (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
     auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
+      ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ⊢
       authStoreKitH (GF := GF) (.on γa) tp := by
   iintro ⟨#HtpA, HA, Hboot, Hfr⟩
   iunfold authStoreKitH
-  iexists iprop(A ∗ auth.authBootFresh γa ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit))
+  iexists iprop(A ∗ auth.authBootFresh γa ∗ ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString))
   iframe HA Hboot Hfr
   iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Pr %hsR %stR %Φ !> ⟨⟨HA, Hboot, Hfr⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB,
     %Htp, %Hab, #Habbe, #Hablg, #HB, #HkW, Hopen, Hhook, Hwb, Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
@@ -1100,7 +1100,7 @@ theorem authStoreKitP_on
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
     (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
     auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
+      ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ⊢
       authStoreKitP (GF := GF) (.on γa) tp := by
   iintro H
   iapply authStoreKitP_of_H
@@ -1195,7 +1195,7 @@ theorem authStoreKit_on
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
     (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
     auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
+      ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ⊢
       authStoreKit (GF := GF) (.on γa) tp := by
   iintro H
   iapply authStoreKit_of_P

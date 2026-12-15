@@ -2648,9 +2648,9 @@ theorem NewServer.wp_proofFreshGuarded
     -- (I-A, I-L; codex-1 #92 7688566399) the real backend, for the steps' `GetUser` (`authWAtHook`'s second clause)
     iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
-  ihave HTR : srvTokRights (Eguard : apply.AEnv etcdDistGF)
+  ihave HTR : srvTokRights ρ.rd.raft (Eguard : apply.AEnv etcdDistGF)
       (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
-  · iapply srvTokRights_init
+  · iapply (srvTokRights_init ρ.rd.raft)
     iexact HFI
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
@@ -3202,7 +3202,7 @@ theorem NewServer.wp_proofFreshGuarded
     have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
     rw [srvRestM_nil Eguard ρ.rd hpre]
     iexists ⟨W64 0, W64 0, W64 0, false⟩, W64 0, W64 0, false, W64 0, srvAuthSt0
-    rw [← srvTokRights_eq (.on γa) Eguard _ (HM0.2.1 trivial)]
+    rw [← srvTokRights_eq ρ.rd.raft (.on γa) Eguard _ (HM0.2.1 trivial)]
     ihave #HsupT' : ciLoadSup ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ $$ []
     · iapply (ciLoadSup_of_loaded ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ (by simp [stLoaded, Hci.2]))
     iframe Hthr Happ Hrt Hlr5 HrdApp Haown forceDiskSnapshot HTR HsupT'

@@ -31,7 +31,7 @@ def primaryTicket (tk : Option (ApplyLeaseTicket GF)) (s : Loc) (γ : ApplyNames
 
 theorem applyRights_ticket (tk : Option (ApplyLeaseTicket GF)) (s : Loc) (γ : ApplyNames) (E : apply.AEnv GF)
     (γr : ReadNames) (i ci : w64) :
-    applyRights tk s γ E γr i ci ⊣⊢ srvTokRights E ci ∗ primaryTicket tk s γ E γr i := by
+    applyRights tk s γ E γr i ci ⊣⊢ srvTokRights γr.raft E ci ∗ primaryTicket tk s γ E γr i := by
   cases tk
   · unfold applyRights primaryTicket
     constructor

@@ -86,7 +86,7 @@ theorem apply.adminExtra_authenticate (E : apply.AEnv GF) (γa : auth.AuthNames)
     (rq : apply.IRRModel) (hs : List auth.AuthState) (Pre : IProp GF) (am : apply.AuthenticateModel)
     (x : w64) (hk : apply.dispatchKind rq = .authenticate) (ha : rq.authenticate = some am)
     (hx : 1 ≤ uint.Z x) :
-    apply.ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ⊢
+    apply.ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) am.name ⊢
       apply.adminExtra E γa rq hs Pre := by
   iintro ⟨#H, Hf⟩
   unfold apply.adminExtra apply.adminReqOf

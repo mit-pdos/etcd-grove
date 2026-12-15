@@ -54,7 +54,7 @@ abbrev auth.NewTokenProvider.spec : Prop :=
         ∃ (p : Loc) (γt γf : GName), ⌜err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
           auth.tsF go!"indexWaiter" p ↦□ iw ∗ auth.simpleOk p γt γf ∗ auth.simpleAdmin p ∗
-          ghostMapAuth γf 1 (∅ : GMap GoString Unit)) }}
+          ghostMapAuth γt 1 (∅ : GMap GoString GoString)) }}
 
 /-- **`NewTokenProvider` at the caller's token names** (#50 F7 S2, P-A1): `spec` with the issued tokens'
 authority `auth.tokAuth γt γf ∅` given (the distributed start's) in place of allocated by the simple provider

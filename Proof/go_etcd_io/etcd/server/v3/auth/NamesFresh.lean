@@ -32,13 +32,13 @@ variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
 /-- **A member's fresh auth names** (§2.6; see the file header). -/
 @[no_expose] def namesFresh (γa : AuthNames) : IProp GF :=
-  iprop((tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authBootFresh γa) ∗
+  iprop((tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗ authBootFresh γa) ∗
     monoNatAuthOwn γa.rdy 1 0)
 
 /-- The fresh authorities (what `NewServer`'s proof takes). -/
 theorem namesFresh_on_iff (γa : AuthNames) :
     namesFresh (GF := GF) γa ⊣⊢
-      iprop((tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authBootFresh γa) ∗
+      iprop((tokAuth γa.tok γa.fresh ∅ ∗ ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗ authBootFresh γa) ∗
         monoNatAuthOwn γa.rdy 1 0) := by
   unfold namesFresh; exact .rfl
 
@@ -47,8 +47,8 @@ theorem namesFresh_on_iff (γa : AuthNames) :
 theorem namesFresh_alloc : ⊢ |==> ∃ γa : AuthNames, namesFresh (GF := GF) γa := by
   unfold namesFresh authBootFresh
   iintro
-  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := Unit)) with ⟨%γf, Hf⟩
-  imod (tokAlloc (GF := GF) γf) with ⟨%γt, Ht⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GoString)) with ⟨%γt, Hf⟩
+  imod (tokAlloc (GF := GF) γt) with ⟨%γf, Ht⟩
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γy, Hy, -⟩
   imod (authHist_alloc (GF := GF) γt γf γy [bootState] bootState
       [bootState, bump bootState]

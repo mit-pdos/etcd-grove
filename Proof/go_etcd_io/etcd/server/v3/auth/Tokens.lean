@@ -105,21 +105,17 @@ theorem tokIssued_shape (γa : AuthNames) (token user : GoString) :
   iintro ⟨-, %h⟩
   ipureintro; exact h
 
-/-- **The right to issue `token`** under the names `γa` (exclusive; the auth plan's S5b,
-2026-10-24): an element of the ghost map `γa.fresh`. Whoever chooses a token (the server's
-`Authenticate` path, `<prefix>.<raft index>`) holds it once; issuing it spends it (makes it
-read-only, `tokIssue`), and the issued tokens' authority keeps the spent element of every token it
-has issued (`tokAuth`), so a token whose right is held was not issued yet: `tokIssue` inserts it,
-and `assignSimpleTokenToUser`'s panic on a token issued twice is unreachable. -/
-def tokFresh (γa : AuthNames) (token : GoString) : IProp GF :=
-  ghostMapElem γa.fresh token (DFrac.own 1) ()
+/-- An exclusive right to issue this token to this user. Spending it
+produces the permanent binding in `tokIssued`. -/
+def tokFresh (γa : AuthNames) (token user : GoString) : IProp GF :=
+  ghostMapElem γa.tok token (DFrac.own 1) user
 
 /-- Two rights to issue tokens are for different tokens. -/
-theorem tokFresh_ne (γa : AuthNames) (t1 t2 : GoString) :
-    tokFresh (GF := GF) γa t1 ∗ tokFresh γa t2 ⊢ ⌜t1 ≠ t2⌝ := by
+theorem tokFresh_ne (γa : AuthNames) (t1 t2 u1 u2 : GoString) :
+    tokFresh (GF := GF) γa t1 u1 ∗ tokFresh γa t2 u2 ⊢ ⌜t1 ≠ t2⌝ := by
   unfold tokFresh
   iintro ⟨H1, H2⟩
-  iapply ghostMapElem_ne γa.fresh t1 t2 (DFrac.own 1) () () $$ H1 H2
+  iapply ghostMapElem_ne γa.tok t1 t2 (DFrac.own 1) u1 u2 $$ H1 H2
 
 theorem discard_own_one_invalid : ¬ ✓ (DFrac.discard • DFrac.own (1 : Qp)) := by
   intro h
@@ -127,23 +123,23 @@ theorem discard_own_one_invalid : ¬ ✓ (DFrac.discard • DFrac.own (1 : Qp)) 
   simp at this
 
 /-- A spent right (read-only) and a held one are for different tokens. -/
-theorem tokSpent_ne (γf : GName) (t1 t2 : GoString) :
-    ghostMapElem (GF := GF) γf t1 DFrac.discard () ∗ ghostMapElem γf t2 (DFrac.own 1) () ⊢
+theorem tokSpent_ne (γt : GName) (t1 t2 u1 u2 : GoString) :
+    ghostMapElem (GF := GF) γt t1 DFrac.discard u1 ∗ ghostMapElem γt t2 (DFrac.own 1) u2 ⊢
       ⌜t1 ≠ t2⌝ := by
   iintro ⟨H1, H2⟩
-  iapply ghostMapElem_frac_ne γf t1 t2 DFrac.discard (DFrac.own 1) () () discard_own_one_invalid
+  iapply ghostMapElem_frac_ne γt t1 t2 DFrac.discard (DFrac.own 1) u1 u2 discard_own_one_invalid
     $$ H1 H2
 
-/-- **The provider's authority** over the tokens issued under `γt`, with the rights under `γf`:
+/-- **The provider's authority** over its local issued map under `γf`, with the rights under `γt`:
 the issued map `S` (token to user), each entry with its persistent element, its spent right and its
 shape. -/
 def tokAuth (γt γf : GName) (S : GMap GoString GoString) : IProp GF :=
-  iprop(ghostMapAuth γt 1 S ∗
+  iprop(ghostMapAuth γf 1 S ∗
     □ (∀ (t u : GoString), ⌜S.lookup t = some u⌝ →
-      ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard () ∗ ⌜tokShape t⌝))
+      ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u ∗ ⌜tokShape t⌝))
 
 /-- A fresh authority, no token issued. -/
-theorem tokAlloc (γf : GName) : ⊢ |==> ∃ γt : GName, tokAuth (GF := GF) γt γf ∅ := by
+theorem tokAlloc (γt : GName) : ⊢ |==> ∃ γf : GName, tokAuth (GF := GF) γt γf ∅ := by
   unfold tokAuth
   iintro
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GoString)) with ⟨%γ, H⟩
@@ -155,7 +151,7 @@ theorem tokAlloc (γf : GName) : ⊢ |==> ∃ γt : GName, tokAuth (GF := GF) γ
 
 /-- An element of the issued map is in the authority, with its shape. -/
 theorem tokAuth_lookup (γt γf : GName) (S : GMap GoString GoString) (t u : GoString) :
-    tokAuth (GF := GF) γt γf S ∗ ghostMapElem γt t DFrac.discard u ⊢
+    tokAuth (GF := GF) γt γf S ∗ ghostMapElem γf t DFrac.discard u ⊢
       tokAuth γt γf S ∗ ⌜tokShape t⌝ := by
   unfold tokAuth
   iintro ⟨⟨Ha, #Hel⟩, #He⟩
@@ -170,19 +166,19 @@ theorem tokAuth_lookup (γt γf : GName) (S : GMap GoString GoString) (t u : GoS
 element and the spent right. -/
 theorem tokIssue (γa : AuthNames) (S : GMap GoString GoString) (token user : GoString)
     (hsh : tokShape token) :
-    tokAuth (GF := GF) γa.tok γa.fresh S ∗ tokFresh γa token ⊢
+    tokAuth (GF := GF) γa.tok γa.fresh S ∗ tokFresh γa token user ⊢
       |==> ∃ S' : GMap GoString GoString, tokAuth γa.tok γa.fresh S' ∗ tokIssued γa token user ∗
-        ghostMapElem γa.fresh token DFrac.discard () := by
+        ghostMapElem γa.fresh token DFrac.discard user := by
   unfold tokAuth tokIssued tokFresh
   iintro ⟨⟨Ha, #Hel⟩, Hfr⟩
   cases hS : S.lookup token with
   | some u =>
-    ihave ⟨-, #Hsp, -⟩ := Hel $$ %token %u %hS
-    ihave %Hne := tokSpent_ne γa.fresh token token $$ [$Hsp $Hfr]
+    ihave ⟨#Hsp, -, -⟩ := Hel $$ %token %u %hS
+    ihave %Hne := tokSpent_ne γa.tok token token u user $$ [$Hsp $Hfr]
     exact absurd rfl Hne
   | none =>
-    imod (ghost_map_insert_persist token user hS) $$ Ha with ⟨Ha, #Hnew⟩
-    imod (ghostMapElem_persist token γa.fresh (DFrac.own 1) ()) $$ Hfr with #Hsp
+    imod (ghost_map_insert_persist token user hS) $$ Ha with ⟨Ha, #Hsp⟩
+    imod (ghostMapElem_persist token γa.tok (DFrac.own 1) user) $$ Hfr with #Hnew
     imodintro
     iexists S.insert token user
     iframe Ha
@@ -211,7 +207,7 @@ theorem tokIssue (γa : AuthNames) (S : GMap GoString GoString) (token user : Go
 
 `applierV3backend.Authenticate` issues `<prefix>.<index>` with the consistent index it reads: per
 apply-thread step it only grows, whatever the prefix (which is random, so not known distinct). The
-authority of the rights (`ghostMapAuth γf 1`, empty when `NewTokenProvider` makes the provider)
+authority of the rights (`ghostMapAuth γt 1`, empty when `NewTokenProvider` makes the provider)
 is kept with the bound `n` above every index it has handed out (`freshBelow`): for an index at or
 above `n` every prefix's right is still in it (`freshBelow_mint`). -/
 
@@ -271,14 +267,14 @@ theorem simpleTok_idx_inj (pre pre' : GoString) (i i' : w64)
   word
 
 /-- **The rights to issue the tokens of index `n` and above, every prefix's**: the authority of the
-rights `γf` whose handed-out tokens are of an index below `n`. -/
-def freshBelow (γf : GName) (n : Int) : IProp GF :=
-  iprop(∃ F : GMap GoString Unit, ghostMapAuth γf 1 F ∗
+rights `γt` whose handed-out tokens are of an index below `n`. -/
+def freshBelow (γt : GName) (n : Int) : IProp GF :=
+  iprop(∃ F : GMap GoString GoString, ghostMapAuth γt 1 F ∗
     ⌜∀ t, F.lookup t ≠ none → ∃ (pre : GoString) (i : w64), t = simpleTok pre i ∧ uint.Z i < n⌝)
 
 /-- The provider's fresh authority (`NewTokenProvider`'s): nothing handed out. -/
-theorem freshBelow_init (γf : GName) :
-    ghostMapAuth (GF := GF) γf 1 (∅ : GMap GoString Unit) ⊢ freshBelow γf 0 := by
+theorem freshBelow_init (γt : GName) :
+    ghostMapAuth (GF := GF) γt 1 (∅ : GMap GoString GoString) ⊢ freshBelow γt 0 := by
   iintro Ha
   unfold freshBelow
   iexists ∅
@@ -288,8 +284,8 @@ theorem freshBelow_init (γf : GName) :
   simp at ht
 
 /-- A lower bound may grow. -/
-theorem freshBelow_mono (γf : GName) (n m : Int) (h : n ≤ m) :
-    freshBelow (GF := GF) γf n ⊢ freshBelow γf m := by
+theorem freshBelow_mono (γt : GName) (n m : Int) (h : n ≤ m) :
+    freshBelow (GF := GF) γt n ⊢ freshBelow γt m := by
   unfold freshBelow
   iintro ⟨%F, Ha, %HF⟩
   iexists F
@@ -301,9 +297,9 @@ theorem freshBelow_mono (γf : GName) (n m : Int) (h : n ≤ m) :
 
 /-- **Minting the right to issue `<pre>.<x>`** for an index `x` at or above the bound: the bound
 moves past `x`. -/
-theorem freshBelow_mint (γf : GName) (n : Int) (x : w64) (pre : GoString) (hx : n ≤ uint.Z x) :
-    freshBelow (GF := GF) γf n ⊢
-      |==> (freshBelow γf (uint.Z x + 1) ∗ ghostMapElem γf (simpleTok pre x) (DFrac.own 1) ()) := by
+theorem freshBelow_mint (γt : GName) (n : Int) (x : w64) (pre user : GoString) (hx : n ≤ uint.Z x) :
+    freshBelow (GF := GF) γt n ⊢
+      |==> (freshBelow γt (uint.Z x + 1) ∗ ghostMapElem γt (simpleTok pre x) (DFrac.own 1) user) := by
   unfold freshBelow
   iintro ⟨%F, Ha, %HF⟩
   have hnone : F.lookup (simpleTok pre x) = none := by
@@ -313,11 +309,11 @@ theorem freshBelow_mint (γf : GName) (n : Int) (x : w64) (pre : GoString) (hx :
       obtain ⟨pre', i, heq, hi⟩ := HF _ (by rw [hk]; simp)
       have := simpleTok_idx_inj _ _ _ _ heq
       subst this; omega
-  ihave Hins := ghost_map_insert (GF := GF) (γ := γf) (simpleTok pre x) () hnone $$ Ha
+  ihave Hins := ghost_map_insert (GF := GF) (γ := γt) (simpleTok pre x) user hnone $$ Ha
   imod Hins with ⟨Ha, Hel⟩
   imodintro
   iframe Hel
-  iexists F.insert (simpleTok pre x) ()
+  iexists F.insert (simpleTok pre x) user
   iframe Ha
   ipureintro
   intro t ht
@@ -347,9 +343,9 @@ instance tokOk_persistent (M : AuthMode) (token user : GoString) :
 
 /-- **The right to issue `token`, in the mode `M`**: in `on γa`, `tokFresh`; in `off` and `any`,
 nothing (S5b). -/
-def freshOk (M : AuthMode) (token : GoString) : IProp GF :=
+def freshOk (M : AuthMode) (token user : GoString) : IProp GF :=
   match M with
-  | .on γa => tokFresh γa token
+  | .on γa => tokFresh γa token user
   | _ => iprop(True)
 
 end mode

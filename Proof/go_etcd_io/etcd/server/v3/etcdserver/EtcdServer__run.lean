@@ -822,8 +822,8 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   ihave #Hcv'' : epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A'') cs' $$ []
   · rw [hrn, hgA]; iexact Hcv'
   -- the token rights at the snapshot's consistent index
-  ihave HtokR := acTok_mono K _ sv.Metadata'.Index' (by omega) $$ HtokR
-  ihave HtokR : acTok K (ciEff γ' st'.k) $$ [HtokR]
+  ihave HtokR := acTok_mono C.γr.raft K _ sv.Metadata'.Index' (by omega) $$ HtokR
+  ihave HtokR : acTok C.γr.raft K (ciEff γ' st'.k) $$ [HtokR]
   · rw [hci']; iexact HtokR
   iapply HΦ
   iunfold schedule.schedRunning
