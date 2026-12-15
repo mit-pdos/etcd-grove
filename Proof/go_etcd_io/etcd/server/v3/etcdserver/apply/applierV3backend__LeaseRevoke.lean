@@ -135,8 +135,8 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
   -- `Q`, after the commit, with `Post` beside the writer's half
   iunfold apply.revokeUpdate at Hupd
   iunfold apply.domainPlan at Hupd
-  icases Hupd $$ Hgate with ⟨%D,%X,%hd,Hd,Hupd,Hjoin⟩
-  ihave #HRv := HRv $$ %D %hd
+  icases Hupd $$ Hgate with ⟨%D,%X,Hd,Hupd,Hjoin⟩
+  ihave #HRv := HRv $$ %D
   ihave Hrvk : lease.domainIn D (mvcc.api.mvccLeases E.γ) L (L.filter (· != id)) (id ∈ L) $$ [Hrvk Hd]
   · iunfold lease.domainIn; iframe Hrvk Hd
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
@@ -210,6 +210,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
     iunfold lease.domainOut at Hrvk
     icases Hrvk with ⟨Hrvk,Hd⟩
     icases Hjoin $$ Hd with ⟨Hgate,-⟩
+    isimp only [ite_eq_right Hnf] at Hgate
     ihave Hw2 : iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win) $$ [Hwr]
     · simp only [Hnf, decide_false, Bool.false_eq_true, ↓reduceIte]
       iexact Hwr
@@ -310,6 +311,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
     iunfold lease.domainOut at Hrvk
     icases Hrvk with ⟨Hrvk,Hd⟩
     icases Hjoin $$ Hd with ⟨Hgate,Hpost⟩
+    isimp only [ite_eq_left Hok.1] at Hgate
     ihave HPost := Hpost $$ HPost
     imod apply.ltHalf_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
     icases Hw with ⟨Hw, HWt⟩
@@ -401,11 +403,11 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.mPreK at Hpre
   icases Hpre with ⟨Hw, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
-  icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
+  icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, Htransfer, %Hlm⟩
   obtain ⟨Hlm, hplain⟩ := Hlm
   ihave #Hbr := apply.backendRevokeIs_plain E Ch p hplain $$ Hb
   iapply apply.applierV3backend.LeaseRevoke.wp_proofClose hHdr E Ch p r rq id log T rs Pre Q Post info
-    $$ [$Hpkg $Hbr $Htt Hw Hlive Hard Hres Hbk Htk Htie Hcs Hrdat HltT HRO] HΦ
+    $$ [$Hpkg $Hbr $Htt Hw Hlive Hard Hres Hbk Htk Htie Hcs Hrdat HltT HRO Htransfer] HΦ
   iunfold apply.revokePreClose
   iframe Hcp Hr Hw Hlive Hard Hres Hrdat Hrev HltT HRO
   isplitr
@@ -418,7 +420,16 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   iframe HPre Htr
   iunfold apply.revokeUpdate
-  iapply apply.domainPlan_raw E _ _ _ _ (Or.inr hplain)
+  iunfold apply.domainPlan
+  iintro Hgate
+  icases apply.domainTransfer_open E T (T.filter (· != id)) (id ∈ T) (Or.inr hplain)
+    $$ [$Htransfer $Hgate] with ⟨%D,Hd,HbackD⟩
+  iexists D,Post
+  iframe Hd
+  isplitr [HbackD]
+  rotate_left
+  · iintro Hd; ihave Hgate := HbackD $$ Hd
+    iframe Hgate; iintro H; iexact H
   iintro - HQ
   icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
   iexists x

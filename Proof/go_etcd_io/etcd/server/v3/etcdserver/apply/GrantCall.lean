@@ -78,7 +78,7 @@ instance backendGrantIs_persistent (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
 /-- Only a fresh valid grant writes the lease record. -/
 def grantClV (E : AEnv GF) (g : LeaseGrantModel) (T : List w64) (rs : RestM)
     (Q Post : IProp GF) (B : mvcc.KBReal) : IProp GF :=
-  domainPlan E (grantIdsOk T g.id g.ttl) (T ++ [g.id]) (fun X =>
+  domainPlan E T (grantIdsOk T g.id g.ttl) (T ++ [g.id]) (fun X =>
     backend.rbCloseS B.γB (E.Pk B) Q X (E.PrB B) (· = mvcc.leaseName)
       rs.bk (restGrantT g.id (lease.grantTTL E.mt g.ttl) rs).bk) Post
 
