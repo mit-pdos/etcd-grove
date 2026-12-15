@@ -154,7 +154,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases kvAppliedOn_sa γr A x sa $$ Hka with ⟨Hka, %hsa⟩
   subst hsa
   -- the snapshot path's resources: the bundle, the counter, the backend's own
-  icases Hso with ⟨#Hro0, Hsres⟩
+  icases Hso with ⟨#Hro0, %HleaseRow, Hsres⟩
   ihave #Hro : srvSnapROL S.Rm s ci E γr $$ []
   · rw [← hRm]; iexact Hro0
   ihave #Hro' := Hro
@@ -486,7 +486,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
   -- the snapshot path's resources at the mode, the ticket back at the new backend's inode `is` and directory `J'`
-  ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
+  ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ ⌜L.rowOk E'.lpRow γr⌝ ∗
+      (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
         (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
@@ -495,6 +496,10 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
       backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
+    isplitr
+    · ipureintro
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs
+      rw [hE]; exact HleaseRow
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr

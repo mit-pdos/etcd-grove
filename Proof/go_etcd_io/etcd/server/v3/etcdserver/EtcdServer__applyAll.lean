@@ -94,8 +94,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hAE : EtcdServer.applyEntries.specBatchTicket (GF := GF) (hG := hG)
-      (applySnapTicket borrow lent hmono TMsc TMsch) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
+    (hAE : ∀ (γn : RNNames GF) (q : Qp), EtcdServer.applyEntries.specBatchTicket (GF := GF) (hG := hG)
+      (applySnapTicket borrow lent hmono TMsc TMsch γn q) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
@@ -145,6 +145,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
+  specialize hAE γn q
   have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hM, AuthC.mode_isOn]
   -- (the auth component's stage 2c) the slot's rows at the mode's
   ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl)).2 $$ HsrvC
@@ -253,9 +254,9 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
       $$ [Hsup Hraise Hrt]
     · iframe Hsup Hraise Hrt
     icases row.lendApply s E ρ.wait x sa (Chan γ ρ.lw) $$ HKV with ⟨HKV, Hrow⟩
-    icases applySnapTicket_lend borrow lent hmono TMsc TMsch s ci γ E γr g (ciEff γ st.k) $$ [Hso HtokR]
+    icases applySnapTicket_lend borrow lent hmono TMsc TMsch s ci γ E γr g (ciEff γ st.k) γn q hγn $$ [Hso HtokR HwalT]
       with ⟨HtokR, Hreturn⟩
-    · iframe Hso HtokR
+    · iframe Hso HtokR HwalT
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
@@ -293,7 +294,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     -- new applied index `ai'` supplied after the commit over `Rt` (at `none` the server's removal counter raised to
     -- `ai'`, staying at most the ghost index plus one; at a lent start the store's floor raise), the rows at `g'` once
     -- `Rt` is back (`srvSnapOwnL_snap`)
-    ihave ⟨Hso, HtokR⟩ := Hreturn $$ %g' %(ciEff γ st'.k) %Hgg' HtokR
+    ihave ⟨Hso, HtokR, HwalT⟩ := Hreturn $$ %g' %(ciEff γ st'.k) %Hgg' HtokR
     imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g' g' ai' (Int.le_refl _) (by word) (TMfh := TMsch) $$ Hso
       with ⟨%Rm, %Rt, #HsdR, HRt, #HrmS, Hso⟩
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
@@ -967,7 +968,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     (hOb : ∀ cl, tmObsLaw (GF := GF) cl (TMsc cl) := by exact fun cl => tmObsLaw_default cl)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (be := row.be) (Chan := Chan) :=
-  EtcdServer.applyAll.wp_proofBatchLinkTicket false links prs lent hmono hrm hASnap hAE hBk hLg hV hSINC
+  EtcdServer.applyAll.wp_proofBatchLinkTicket false links prs lent hmono hrm hASnap (fun _ _ => hAE) hBk hLg hV hSINC
     hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe hIES hSRT
     hCP hFz hOb row
 

@@ -25,49 +25,66 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 def applySnapTicket (borrow : Bool) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
-    (T : Cluster → TMFam GF) (Th : Cluster → ApplyNames → TMFam GF) :
-    Option (ApplyLeaseTicket GF) :=
+    (T : Cluster → TMFam GF) (Th : Cluster → ApplyNames → TMFam GF)
+    (γn : RNNames GF) (q : Qp) : Option (ApplyLeaseTicket GF) :=
   if borrow then
     some {
-      own := fun s γ E γr g => srvSnapResL lent s E γ γr.raft.raft.cl g (T γr.raft.raft.cl) (Th γr.raft.raft.cl)
-      mono := fun s γ E γr a b h => srvSnapResL_mono lent hmono s E γ γr.raft.raft.cl a b h (T γr.raft.raft.cl)
-        (Th γr.raft.raft.cl) }
+      own := fun s γ E γr g =>
+        iprop(srvSnapResL lent s E γ γr.raft.raft.cl g (T γr.raft.raft.cl) (Th γr.raft.raft.cl) ∗
+          ⌜SrvLent.rowAt lent E.lpRow γr⌝ ∗ ⌜γn.node = γr.raft.raft⌝ ∗ srvLeaseWal lent γn s ∗
+          rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent))
+      mono := fun s γ E γr a b h => by
+        iintro ⟨Hres, Hwal⟩
+        iframe Hwal
+        iapply srvSnapResL_mono lent hmono s E γ γr.raft.raft.cl a b h (T γr.raft.raft.cl)
+          (Th γr.raft.raft.cl) $$ Hres }
   else none
 
 theorem applySnapTicket_lend (borrow : Bool) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     (T : Cluster → TMFam GF) (Th : Cluster → ApplyNames → TMFam GF)
-    (s ci : Loc) (γ : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (g k : w64) :
-    let tk := applySnapTicket borrow lent hmono T Th
+    (s ci : Loc) (γ : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (g k : w64)
+    (γn : RNNames GF) (q : Qp) (hn : γn.node = γr.raft.raft) :
+    let tk := applySnapTicket borrow lent hmono T Th γn q
     let S := fun a => srvSnapOwnL lent s ci E γr γ a (T γr.raft.raft.cl) (Th γr.raft.raft.cl)
-    S g ∗ srvTokRights E k ⊢ applyRights tk s γ E γr g k ∗
-      (∀ g' k', ⌜uint.Z g ≤ uint.Z g'⌝ -∗ applyRights tk s γ E γr g' k' -∗ S g' ∗ srvTokRights E k') := by
+    let W := rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent)
+    S g ∗ srvTokRights E k ∗ srvWalAt lent γn s q ⊢ applyRights tk s γ E γr g k ∗
+      (∀ g' k', ⌜uint.Z g ≤ uint.Z g'⌝ -∗ applyRights tk s γ E γr g' k' -∗ S g' ∗ srvTokRights E k' ∗ W) := by
   cases borrow
-  · intro tk S
-    iintro ⟨Hs, Hr⟩
+  · intro tk S W
+    iintro ⟨Hs, Hr, Hw⟩
     isplitl [Hr]
     · iExactEq Hr; rfl
     iintro %g' %k' %h Hr
     isplitl [Hs]
     · iapply srvSnapOwnL_mono lent hmono s ci E γr γ g g' h (T γr.raft.raft.cl) (Th γr.raft.raft.cl) $$ Hs
-    iExactEq Hr; rfl
+    isplitl [Hr]
+    · iExactEq Hr; rfl
+    icases (srvWalAt_iff lent γn s q).1 $$ Hw with ⟨Hw, -⟩
+    iexact Hw
   cases lent with
   | none =>
-    simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL]
-    iintro ⟨⟨%γm, %c, #Hro, %Hc, Ha, Hres⟩, Hr⟩
-    iframe Hres Hr
-    iintro %g' %k' %h ⟨Hr, Hres⟩
-    iframe Hr
+    simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL, SrvLent.rowAt]
+    iintro ⟨⟨%γm, %c, #Hro, %Hc, Ha, Hres⟩, Hr, Hw⟩
+    icases (srvWalAt_iff none γn s q).1 $$ Hw with ⟨Hw, #Hlease⟩
+    isplitl [Hres Hr Hw]
+    · iframe Hres Hr Hw Hlease
+      ipureintro; exact hn
+    iintro %g' %k' %h ⟨Hr, Hres, -, -, -, Hw⟩
+    iframe Hr Hw
     iexists γm, c
     iframe Hro Ha Hres
     ipureintro
     have : uint.nat g ≤ uint.nat g' := by word
     omega
   | some L =>
-    simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL]
-    iintro ⟨⟨#Hro, Hres⟩, Hr⟩
-    iframe Hres Hr
-    iintro %g' %k' %h ⟨Hr, Hres⟩
-    iframe Hr Hro Hres
+    simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL, SrvLent.rowAt]
+    iintro ⟨⟨#Hro, #Hrow, Hres⟩, Hr, Hw⟩
+    icases (srvWalAt_iff (some L) γn s q).1 $$ Hw with ⟨Hw, #Hlease⟩
+    isplitl [Hres Hr Hw]
+    · iframe Hres Hr Hw Hlease Hrow
+      ipureintro; exact hn
+    iintro %g' %k' %h ⟨Hr, Hres, -, -, -, Hw⟩
+    iframe Hr Hro Hrow Hres Hw
 
 end proof
 end EtcdGrove
