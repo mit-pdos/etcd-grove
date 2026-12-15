@@ -105,25 +105,21 @@ theorem password_live (γa γ : auth.AuthNames) (k : KVNames) (u : GoString) (re
   · iexists i, j, l; iframe Ha Hu Hr; ipureintro; exact h
   ipureintro; exact hr
 
-theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (T : IProp GF)
+theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
-    (memberWV T (memberView Γ γa) mid ∗ readBridge γa (Γ.au mid) Γ.kv) ∗
+    (R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv) ∗
       grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa) ⊢
       grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
         mh srv ics (etcdAuthenticateSpecV Γ mid) := by
   refine grpcRunOkMd_reply _ _ _ _ _ _ true ?_
   intro md m Φ Ψe
   simp only [↓reduceIte]
-  iintro ⟨⟨#Hw, #Hb⟩, H⟩
+  iintro ⟨⟨#HR, #Hb⟩, H⟩
   imodintro
-  change Iris.ProofMode.Entails' _ (etcdAuthenticateSpecWLMd (GF := GF) ((memberView Γ γa).au mid) md m (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
-  iapply (etcdAuthenticateSpecV_M T (memberView Γ γa) mid md m
-    (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
-  iframe Hw
+  change Iris.ProofMode.Entails' _ (client.etcdAuthenticateSpecWPMd (GF := GF) γa md m (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
+  iunfold client.etcdAuthenticateSpecWPMd
   iunfold etcdAuthenticateSpecV at H
   icases H with ⟨#He, H⟩
-  iunfold etcdAuthenticateSpecV
-  simp only [memberView]
   isplitr
   · iintro !> %d Hver
     by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
@@ -132,7 +128,10 @@ theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (T : IP
       · iframe Hb Hv
       imodintro; iapply He; iintro -; iexact Hv
     imodintro; iapply He; iintro %hd; contradiction
-  iintro %t Htok ⟨%rev, Hp⟩
+  iintro %t Hi ⟨%rev, Hpw⟩ %hp
+  iunfold R1Upd at HR
+  imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
+  ihave Hp := (passwordOkV_iff γa m.1 rev).1 $$ Hpw
   imod password_live γa (Γ.au mid) Γ.kv m.1 rev $$ [Hp] with Hp
   · iframe Hb Hp
   imodintro
@@ -145,7 +144,7 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (HL : srvLevels (GF := GF))
     (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
-    readBridge γa (Γ.au mid) Γ.kv ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
+    R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ srvAuthLb s E ∗
@@ -158,7 +157,7 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
       □ authAdminRuns Γ mid pa [il, im, iu] := by
-  iintro ⟨#Hbridge, #Hadmin, #Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #HNR, #Has, #Hast, #Hcost, #Hauthn,
+  iintro ⟨#HR, #Hbridge, #Hadmin, #Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #HNR, #Has, #Hast, #Hcost, #Hauthn,
     #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
   ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
@@ -214,18 +213,13 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   have hn2 := (etcdGrpcSlot_authn (GF := GF) s E γr).2
   ihave #Hmn' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hn1 hn2 $$ Hmn
   let T : IProp GF := srvTLSId s
-  ihave #Hw : memberWV T (memberView Γ γa) mid $$ []
-  · iunfold memberAdmV at Hadmin
-    icases Hadmin with ⟨#HT, #HR, -⟩
-    iunfold memberWV
-    iframe HT HR
   imodintro
   iunfold authAdminRuns
   isplitr
   · ihave Hn := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmn' Hb Hrpl
-    iapply (authnRun_live Γ mid γa T _ _ _)
-    iframe Hw Hbridge Hn
+    iapply (authnRun_live Γ mid γa _ _ _)
+    iframe HR Hbridge Hn
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmu' Hb Hrpl
