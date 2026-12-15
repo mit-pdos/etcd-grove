@@ -49,6 +49,21 @@ axiom DefaultMutableFeatureGate_init :
     {{ (True : IProp GF) }} (App (Val DefaultMutableFeatureGate.init) (Val #()))
     {{ RET #(); ∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g }}
 
+/-- **`DefaultMutableFeatureGate_init` has a model.** The same triple, of a witness body in place of the `opaque`
+`DefaultMutableFeatureGate.init`, holds in every instance: interpreting the opaque as the witness turns the axiom
+into this theorem (etcd-grove#94). The witness allocates the variable and stores a non-nil interface value, a `*featureGate` as `featuregate.NewFeatureGate()` returns (here a nil one: the post says only that the interface is not nil). It allocates the cell at the interface type `error`: the variable's own type `featuregate.MutableVersionedFeatureGate` is axiomatized (goose's gap G1), with no typed-value instance, and an interface cell is the same whatever its method set. -/
+theorem DefaultMutableFeatureGate_init_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>,
+      go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;;
+      GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
+          (go.GoType.Named go!"k8s.io/component-base/featuregate.featureGate" [])) #(null : Loc)) : val)) (Val #()))
+    {{ RET #(); ∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g }} := by
+  wp_start
+  wp_apply wp_GlobalAlloc (V := GoInterface) DefaultMutableFeatureGate go.error as HG
+  iapply HΦ
+  iexists _
+  iexact HG
+
 end k8s_io.apiserver.pkg.util.feature
 end opaqueInits
 

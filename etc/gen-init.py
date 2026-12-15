@@ -794,6 +794,17 @@ packages that read `GOOS`/`GOARCH` state them in their own facts from these axio
          '`GOARCH` is an uninterpreted constant. -/',
          'axiom GOARCH_amd64 [GooseExts] [GoGlobalContext] :',
          '    _root_.Perennial.runtime.GOARCH = #(go!"amd64")', '',
+         # (#94, 2026-12-15) the witnesses the pin gate asks of an axiom over an `opaque` (here goose's
+         # `opaque` `val`s `GOOS`, `GOARCH`)
+         '/-- **`GOOS_linux` has a model.** The same equation, of the witness value `#(go!"linux")` in',
+         'place of the `opaque` `runtime.GOOS`: interpreting the opaque as the witness turns the axiom into',
+         'this theorem (etcd-grove#94). -/',
+         'theorem GOOS_linux_witness [GooseExts] [GoGlobalContext] :',
+         '    (#(go!"linux") : val) = #(go!"linux") := rfl', '',
+         '/-- **`GOARCH_amd64` has a model.** The same equation, of the witness value `#(go!"amd64")` in',
+         'place of the `opaque` `runtime.GOARCH` (etcd-grove#94). -/',
+         'theorem GOARCH_amd64_witness [GooseExts] [GoGlobalContext] :',
+         '    (#(go!"amd64") : val) = #(go!"amd64") := rfl', '',
          'end runtime', ''],
 )
 # (#94, 2026-12-15, Perennial 884eceeb2) its nine `init`s trusted in Perennial (`Code/runtime.toml`), `opaque`
@@ -1896,7 +1907,24 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
         'DefaultMutableFeatureGate': dict(
             doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_ok`). -/',
             post='∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
-            pat='⟨%g@, H@⟩')},
+            pat='⟨%g@, H@⟩',
+            # (etcd-grove#94, 2026-12-15) its model: allocate the variable (goose emits no allocation
+            # for an untranslated variable: its `init` is its whole initialization) and store a non-nil
+            # interface value, a `*featureGate` (`NewFeatureGate`'s result type), here nil
+            witness_doc='The witness allocates the variable and stores a non-nil interface value, a '
+                        '`*featureGate` as `featuregate.NewFeatureGate()` returns (here a nil one: the post '
+                        'says only that the interface is not nil). It allocates the cell at the interface type `error`: the '
+                        'variable\'s own type `featuregate.MutableVersionedFeatureGate` is axiomatized (goose\'s gap G1), '
+                        'with no typed-value instance, and an interface cell is the same whatever its method set.',
+            witness='''λ: <>,
+      go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;;
+      GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
+          (go.GoType.Named go!"k8s.io/component-base/featuregate.featureGate" [])) #(null : Loc))''',
+            witness_proof=['wp_start',
+                           'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultMutableFeatureGate go.error as HG',
+                           'iapply HΦ',
+                           'iexists _',
+                           'iexact HG'])},
     before={'DefaultFeatureGate': ['try wp_auto']},
     finish=['ipersist HDefaultMutableFeatureGate', 'ipersist HDefaultFeatureGate'] + FIN_PRE[:6] + [
             'imodintro', 'iexists _', 'iframe #'],
@@ -6870,6 +6898,19 @@ def _gen(p, cfg=None):
             A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val {x}.init) (Val #()))')
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
             A('')
+            if 'witness' in c:
+                # (etcd-grove#94, 2026-12-15) the model the pin gate asks of an axiom over an `opaque`
+                # `X.init`: the same triple, of a concrete body, in every instance
+                assert 'binder' not in c, (p, x, 'custom witness with a binder')
+                A(f'/-- **`{x}_init` has a model.** The same triple, of a witness body in place of the `opaque`')
+                A(f'`{x}.init`, holds in every instance: interpreting the opaque as the witness turns the axiom')
+                A('into this theorem (etcd-grove#94). ' + c.get('witness_doc', '') + ' -/')
+                A(f'theorem {x}_init_witness :')
+                A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #()))')
+                A(f'    {{{{ RET #(); {c["post"]} }}}} := by')
+                for l in c['witness_proof']:
+                    A('  ' + l)
+                A('')
         for x, c in custom_initfn.items():
             # (sweep repairs 1, B5, 2026-11-08) an untranslated `init` function with a spec of its
             # own (`k8s.io/apiserver/pkg/features`' registration), instead of `initFuncsOk`'s `True`
