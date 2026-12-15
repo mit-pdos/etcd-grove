@@ -146,7 +146,7 @@ theorem apply.uberApplier.dispatch.wp_grant
       apply.mPreVRest (grantGoes c rq) E log Pre Q Post (apply.grantClV E g T rs Q Post) ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗ E.FS ∗ apply.ciSplit E Pre ∗ E.RO rs ∗
-      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantEv E rq cl T true }}
+      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #true))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq true crev) Ch.loan ∗
@@ -319,8 +319,7 @@ theorem apply.uberApplier.dispatch.wp_grant
     iunfold apply.claimHalf at Hcl
     icases Hcl with ⟨Hcl1, Hck, Hokn, HLE⟩
     -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
-    iunfold apply.grantEv at Hge
-    rw [ite_eq_left (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
+    iunfold apply.grantPayload at Hge
     ihave Hge := Hge $$ %g %hs
     wp_apply HGrant $$ %lLG %rq %g %log %T %rs %U %cl %Pre %Q %Post %info
       [Htt HLt HRO Hmp HEv HLE Hge] as %resp %err ⟨Htt, %o, Hpost⟩

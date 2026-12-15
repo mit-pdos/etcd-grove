@@ -188,7 +188,7 @@ theorem Apply_specGrant_win (h : apply.Apply.specGrant (GF := GF) (hG := hG)) :
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq⌝ ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗ E.FS ∗ apply.ciSplit E Pre ∗
-      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantEv E rq cl T true }}
+      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #true))
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ RD ∗ E.FS ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -526,9 +526,8 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
         obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfix⟩ := HEo2
         exact ⟨by rw [hfix.gev, ← Hrd], by rw [hfix.gtev, ← Hrd]⟩
       imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata $$ HkI' HrI' HAm with Hgev
-      ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev]
-      · unfold apply.grantEv
-        rw [ite_eq_left ⟨hg.1, rfl⟩]
+      ihave Hge : apply.grantPayload E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) $$ [Hgev]
+      · unfold apply.grantPayload
         iintro %g %hgq %hok
         rw [hfixG.1, hfixG.2]
         iapply Hgev $$ %g %hgq

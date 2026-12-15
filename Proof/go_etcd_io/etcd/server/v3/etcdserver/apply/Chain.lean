@@ -2718,14 +2718,23 @@ theorem lpEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
     lpEv (GF := GF) E rq cl T false = iprop(True) := by
   unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
-/-- (#90 S8c, 5e text 3, ledger pg70 reading 1) **A grant's evidence**: for a request dispatched as a grant with `v3`,
-the environment's evidence of the grant `g` at the claim `cl` (`E.GrantEv`) and of its request TTL (`E.GrantTtlEv`), at
-a grant that succeeds at the live set `T` (`grantIdsOk`); nothing otherwise (as `lpEv`). Consumed: `dispatch` hands it
-to `grantPre`. -/
+/-- The grant's evidence at the claim and requested TTL. The ordinary
+and crash writers both consume this only at a successful grant. -/
+def grantPayload (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) : IProp GF :=
+  iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
+    E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+
+/-- The ordinary grant caller supplies its actual tied backend. This
+avoids requiring the installed crash writer to authorize arbitrary writes. -/
+def grantBackendAt (E : AEnv GF) : IProp GF :=
+  iprop(□ ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ grantBackend B (E.Pk B))
+
+instance grantBackendAt_persistent (E : AEnv GF) : Persistent (grantBackendAt E) := by
+  unfold grantBackendAt; infer_instance
+
 def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ v3 = true then
-    iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
-      E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+    iprop(grantBackendAt E ∗ grantPayload E rq cl T)
   else iprop(True)
 
 theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
@@ -3085,7 +3094,7 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post bkRd ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
-    -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
+    grantBackendAt E ∗
     (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step

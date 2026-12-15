@@ -815,6 +815,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
     iunfold apply.grantEv at Hge
     rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
+    icases Hge with ⟨#Hgb, Hge⟩
+    iunfold apply.grantPayload at Hge
     ihave Hge := Hge $$ %x %hs
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
       [Htt HLt HRO Hmp HEv HLE Hge] as %resp %err ⟨Htt, %o, Hpost⟩
@@ -822,7 +824,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       iunfold apply.grantPre
       isplitr
       · ipureintro; exact ⟨by simpa [apply.AEnv.lg_eq] using hok.1, hs, hk⟩
-      iframe HR HSp HGf' Hmp HLt HRO HEv HLE Hge
+      iframe HR HSp HGf' Hmp HLt HRO HEv HLE Hgb Hge
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
     icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩

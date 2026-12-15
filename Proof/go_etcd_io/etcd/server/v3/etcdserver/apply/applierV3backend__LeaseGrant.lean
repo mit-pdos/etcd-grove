@@ -36,7 +36,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   -- `mPostW_backend`, `threadTok`, `newHeader`'s `E.Nx`)
   wp_start as ⟨#Hb, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf, HLE, Hgev⟩
+  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf, HLE, #Hgb, Hgev⟩
   obtain ⟨Hlg, Hg, Hk⟩ := Hrq
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.kvRest at Hkv
@@ -106,7 +106,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   wp_auto
   rw [Hli]
   wp_auto
-  wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hrb $Hpay $HttlW] as %l %err
+  iunfold apply.grantBackendAt at Hgb
+  ihave ⟨Htie, #Hgb⟩ := Hgb $$ %B Htie
+  wp_apply HGrant $$ [$Hgb $Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hrb $Hpay $HttlW] as %l %err
     ⟨Hrt, Htie, #HeI, Heh, Hres'⟩
   ihave HLE := Hback $$ Heh
   icases Hres' with (⟨%Hne, #HlE, HPre, Hown, Hrvk, HRO, HU⟩ |

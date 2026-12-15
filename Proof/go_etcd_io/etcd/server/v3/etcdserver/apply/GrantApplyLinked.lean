@@ -47,7 +47,7 @@ theorem apply.uberApplier.Apply.wp_grant
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗ apply.applyTok E ∗
       E.FS ∗ apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
-      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantEv E rq cl T true }}
+      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #true))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
       apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
@@ -91,7 +91,7 @@ theorem apply.uberApplier.Apply.wp_grant
         apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
         apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.grantEv E rq cl T true))
+        apply.grantPayload E rq cl T))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
         apply.cmpOwn E (apply.dispatchCrev x.chain rq true x.crev) Ch.loan ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.grantCall E c' a' ∗
@@ -184,7 +184,7 @@ theorem apply.Apply.wp_grant
       iprop(apply.uberOwn E Ch p x.chain ∗ apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
         apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.grantEv E rq cl T true)
+        apply.grantPayload E rq cl T)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost true Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq true x x' T rs out) ∗

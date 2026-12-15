@@ -468,6 +468,15 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
             txn.leasesKnown (L.filter (· != id)) (mvcc.stateAfter (revokeLog σ₀.log id)) ∗
             RO (restRevoke id rs))) }}))
 
+/-- The ordinary Grant method runs with the default raw invariant.
+A crash writer instead supplies a close for the particular lease write. -/
+def grantBackend (B : mvcc.KBReal) (Pk : IProp GF) : IProp GF :=
+  iprop(∃ W : IProp GF, backend.isBackend B.γB B.P W Pk B.be)
+
+instance grantBackend_persistent (B : mvcc.KBReal) (Pk : IProp GF) :
+    Persistent (grantBackend B Pk) := by
+  unfold grantBackend; infer_instance
+
 /-- **The `lease.Lessor` `le`** as the apply package uses it (trust boundary: `lease` is
 names-only; strict M1, 2026-11-05: over mvcc's API, the store `γ`, the batch lock `Pk B` of the
 current backend `B` (tied by `BT`), its hook `f`, the backend's write-back and reader tokens
@@ -504,7 +513,7 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
         (ε : Nat) (τ0 : Rat),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
-      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
+      {{ grantBackend B (Pk B) ∗ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
           lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗

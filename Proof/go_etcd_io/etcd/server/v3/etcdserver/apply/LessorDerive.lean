@@ -274,11 +274,14 @@ theorem isApplyLessor_of_lessorInvP
       lease.lessorInv lp (mvccLeases γ) ∗ lease.lessorCfg lp ∗
       -- (#90 pg57 (2)) the lessor's minimum TTL `mt` (`Grant`'s TTL is `grantTTL mt`)
       lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
-      □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
+      □ (∀ B : mvcc.KBReal, BT B -∗ grantBackend B (Pk B) -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
           (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) (backend.rtHeldBL B.γB B.P B.be)) ∗
       □ (∀ (B : mvcc.KBReal) (id : w64) r kb vb, lease.leaseGranted (mvccLeases γ) id -∗ RbP B r kb vb) ∗
-      □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗ (∀ r0 kb vb, RbP B r0 kb vb) ∗
+      □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗
+        lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
+          (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) (backend.rtHeldBL B.γB B.P B.be) ∗
+        lease.lessorBeOn lp B.be ∗ (∀ r0 kb vb, RbP B r0 kb vb) ∗
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
             lease.lessorBeOn lp B.be -∗ backend.rbPart B.γB (· = mvcc.leaseName) r' -∗ RW)) ⊢
@@ -291,7 +294,7 @@ theorem isApplyLessor_of_lessorInvP
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨#Hgb, Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
       HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA⟩ HΦ
     -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
     ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
@@ -303,7 +306,7 @@ theorem isApplyLessor_of_lessorInvP
       ipureintro; exact hok
     iunfold revokeLens at Hlens
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
-    icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
+    icases Hbe0 $$ %B HBT Hgb with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) rs.bk
       Pre Q Post U w ε τ0 (backend.rtHeldBL B.γB B.P B.be)) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
@@ -372,8 +375,7 @@ theorem isApplyLessor_of_lessorInvP
     iapply revokeClause_of_lessorInv hRv lp γ Pk f BT RO
     iframe Hpkg Hmpkg Hinv Hlens
   · iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hrw, %Hrem0⟩ HΦ
-    icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, HRbP, %r, HRb, Hcl⟩
-    icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
+    icases HRW $$ %B HBT Hrw with ⟨HBT, #Hbd, Hbe, HRbP, %r, HRb, Hcl⟩
     iapply (hCk lp (mvccLeases γ) id rem (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
       (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) r Pre Q Post
       (backend.rtHeldBL B.γB B.P B.be))
@@ -425,12 +427,16 @@ theorem isApplyLessor_of_lessorInv
   iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hmtc, #Hbe0, #HRW⟩
   iapply isApplyLessor_of_lessorInvP hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ mt Pk f BT RO RW
     (fun _ _ _ _ => iprop(True))
-  iframe Hmpkg Hlens Hpkg Hinv Hcfg Hmtc Hbe0
+  iframe Hmpkg Hlens Hpkg Hinv Hcfg Hmtc
+  isplitr
+  · iintro !> %B HBT -
+    iapply Hbe0 $$ %B HBT
   isplitr
   · iintro !> %_ %_ %_ %_ %_ -; itrivial
   iintro !> %B HBT Hrw
   icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, %r, HRb, Hcl⟩
-  iframe HBT Hbe
+  icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
+  iframe HBT Hbd Hbe
   isplitr
   · iintro %_ %_ %_; itrivial
   iexists r
