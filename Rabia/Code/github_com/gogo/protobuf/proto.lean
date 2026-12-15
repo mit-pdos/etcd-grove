@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import Rabia.TrustedCode.github_com.gogo.protobuf.proto
 
 @[expose] public section
 
@@ -4636,6 +4637,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   boolValue_instance : boolValue.TypeAssumptions
   stringValue_instance : stringValue.TypeAssumptions
   bytesValue_instance : bytesValue.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
+  «init.2_unfold» : FuncUnfold init.«2» [] init.«2».impl
 
 attribute [instance] Assumptions.Merger_instance
   Assumptions.generatedMerger_instance
@@ -4712,6 +4716,9 @@ attribute [instance] Assumptions.Merger_instance
   Assumptions.boolValue_instance
   Assumptions.stringValue_instance
   Assumptions.bytesValue_instance
+  Assumptions.«init.0_unfold»
+  Assumptions.«init.1_unfold»
+  Assumptions.«init.2_unfold»
 
 end github_com.gogo.protobuf.proto
 
