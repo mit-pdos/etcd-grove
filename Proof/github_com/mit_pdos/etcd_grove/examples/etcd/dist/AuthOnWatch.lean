@@ -180,7 +180,9 @@ theorem watchCheckV_D (Γ : DistView) (γR : ServerRaftNames) (P : Option GoStri
   ihave Hbi := Hb $$ %(rfl)
   ihave #Hh : iprop(hdrBindV Γ.cl tok ⟨W64 0, info.Username', W64 0⟩) $$ [Hbi]
   · iunfold watchTokBindV at Hm
-    iapply Hm $$ Hbi
+    ihave Hi := Hm $$ %info Hbi
+    iunfold infoBindV at Hi
+    iexact Hi
   ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ []
   · iapply (userOk_of_bindV Γ.cl P om ho tok ⟨W64 0, info.Username', W64 0⟩)
     iframe Ha Hh

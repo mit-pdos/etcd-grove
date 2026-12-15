@@ -278,7 +278,7 @@ binders of the reply's model type as its spec states it: `iapply` unifies at red
 theorem adminAttemptPre [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (P : Option GoString)
     (om : GrpcMd) (ms : List (GoString × w64)) (S : GrpcSpecMd Req Rep) (hS : postMonoMd S) (m : Req.M)
     (Φ Ψ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) :
-    attemptTokOk conn (userTokP (GF := GF) Γ.kv.rlog P) ∗
+    attemptTokOk conn (userTokP (GF := GF) Γ.cl P) ∗
       (□ ∀ md, attTokV conn Γ.cl P om md -∗ S md m Ψ Ψe) ∗
       (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Ψ r -∗ Φ r) ∗
       ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
