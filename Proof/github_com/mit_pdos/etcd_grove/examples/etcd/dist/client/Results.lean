@@ -89,11 +89,9 @@ theorem wp_RunLeaseRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
       (view.Client_LeaseTimeToLive_dist.wp_proof client.v3.lessor.wp_TimeToLive) Client.Close.wp_proof)
     checked.wp_proof ended.wp_proof
 
-/-- The revocable catch-up driver with the grant and listing rules instantiated by its deployment. -/
+/-- The revocable catch-up driver with the log-ordered grant registered by its deployment. -/
 theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hentry : grantBarrierEntry (GF := GF) (hG := hG))
-    (hfirst : grantFirstLaw (GF := GF) (hG := hG))
-    (hgone : grantMissingLaw (GF := GF) (hG := hG)) :
+    (hentry : grantBarrierEntry (GF := GF) (hG := hG)) :
     RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
   have wpL : leaseList.specLive (GF := GF) (hG := hG) :=
     leaseList.wp_proofLive context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
@@ -101,10 +99,10 @@ theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   have wpB : leaseGrant.specBarrier (GF := GF) (hG := hG) :=
     leaseGrant.wp_barrier context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       client.v3.lessor.wp_Grant hentry
-  RunLeaseCatchup.wp_proof hfirst wpB wp_newClientDist
+  RunLeaseCatchup.wp_proof wpB wp_newClientDist
     (leaseGrant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_GrantLive_dist.wp_proof client.v3.lessor.wp_Grant))
-    wpL listed.wp_proof (catchupMissing.wp_proof hgone wpB wpL listed.wp_proof)
+    wpL listed.wp_proof (catchupMissing.wp_proof wpB wpL listed.wp_proof)
     (catchupResult.wp_proof checked.wp_proof (gone.wp_proof wpL listed.wp_proof time.wp_Sleep))
     ended.wp_proof time.wp_Sleep Client.Close.wp_proof
 

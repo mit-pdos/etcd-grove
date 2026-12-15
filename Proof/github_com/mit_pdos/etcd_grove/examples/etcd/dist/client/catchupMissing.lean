@@ -37,7 +37,6 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 set_option maxHeartbeats 1300000 in
 theorem catchupMissing.wp_proof
-    (hgone : grantMissingLaw (GF := GF) (hG := hG))
     (wp_barrier : leaseGrant.specBarrier (GF := GF) (hG := hG))
     (wp_leaseList : leaseList.specLive (GF := GF) (hG := hG))
     (wp_listed : listed.spec (GF := GF) (hG := hG)) :
@@ -56,7 +55,7 @@ theorem catchupMissing.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hgerr
-  icases hgone _ _ hlm P id m.id hg ha $$ Hpast with ⟨%j, #Hlb, #Hgone⟩
+  icases grantPast_missing _ Γ.kv P id m.id hg ha $$ Hpast with ⟨%j, #Hlb, #Hgone⟩
   (try wp_auto)
   wp_apply (wp_leaseList cl ep V Γ mid j hAs hauth hlm hinj) $$ [$Hlt]
     as %ls %lerr ⟨Hlt,Hls⟩

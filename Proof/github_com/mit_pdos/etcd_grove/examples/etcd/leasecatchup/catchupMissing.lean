@@ -44,7 +44,6 @@ theorem bridge_listing (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) 
 
 set_option maxHeartbeats 1200000 in
 theorem catchupMissing.wp_proof
-    (hgone : etcd_dist_client.grantMissingLaw (GF := GF) (hG := hG))
     (wp_grant : grant.spec (GF := GF) (hG := hG))
     (wp_leases : leases.spec (GF := GF) (hG := hG))
     (wp_listed : listed.spec (GF := GF) (hG := hG)) :
@@ -76,13 +75,7 @@ theorem catchupMissing.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hgerr
-  -- The listing floor and the KV fold only read the shared log and its initial state.
-  have helim : etcd_dist.grantPast (GF := GF) (mvcc.api.mvccLeases E.γ) ρ.kv P m.id ⊢
-      ∃ j : Nat, lease.lessorLb (mvcc.api.mvccLeases E.γ) j ∗
-        □ (∀ n : Nat, ∀ ids : List w64, ⌜j ≤ n⌝ -∗ lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) n ids
-          ={⊤}=∗ ⌜id ∉ ids⌝) :=
-    hgone _ {ρ.kv with lm := .revocable} rfl P id m.id hg ha
-  icases helim $$ Hpast with ⟨%j, #Hlb, #Hgone⟩
+  icases etcd_dist_client.grantPast_missing _ ρ.kv P id m.id hg ha $$ Hpast with ⟨%j, #Hlb, #Hgone⟩
   (try wp_auto)
   wp_apply (wp_leases cl [clusterCfg.Bridge1'] V (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ))
       (fun m => iprop(∃ k : Nat, ⌜j ≤ k⌝ ∗ lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) k m.ids)))

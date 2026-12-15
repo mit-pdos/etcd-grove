@@ -48,7 +48,6 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 set_option maxHeartbeats 4400000 in
 /-- See the file header. -/
 theorem RunLeaseCatchup.wp_proof
-    (hfirst : grantFirstLaw (GF := GF) (hG := hG))
     (wp_barrier : leaseGrant.specBarrier (GF := GF) (hG := hG))
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_leaseGrant : leaseGrant.spec (GF := GF) (hG := hG))
@@ -163,7 +162,7 @@ theorem RunLeaseCatchup.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hgerr
-  icases hfirst _ _ mg.id $$ Hpast with ⟨%i, #Hlb, #Hfirst⟩
+  icases grantPast_first _ _ mg.id $$ Hpast with ⟨%i, #Hlb, #Hfirst⟩
   (try wp_auto)
   wp_apply Hready
   (try wp_auto)
