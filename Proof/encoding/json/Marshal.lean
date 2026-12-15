@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [storage_sem : k8s_io.apiserver.pkg.storage.Assumptions]
 
-axiom encoding.json.Marshal.wp_proof : encoding.json.Marshal.spec (GF := GF) (hG := hG)
+axiom encoding.json.Marshal.wp_proof [_root_.Perennial.encoding.json.Assumptions] : encoding.json.Marshal.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -21,7 +21,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-axiom storage.NewBackendQuota.wp_proof : storage.NewBackendQuota.spec (GF := GF) (hG := hG)
+axiom storage.NewBackendQuota.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.Assumptions] : storage.NewBackendQuota.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -44,7 +44,7 @@ empty struct without methods, printed by kind), reading the map, of which the ca
 under a verb other than the method verbs it prints the map the same way (`%!d(...)` around it), and
 `%p` prints its address. `Errorf` (`fmt/errors.go:23-95`) returns a non-nil error. The argument slice is
 only read (the post forgets it, as the statement did). -/
-axiom wp_Errorf_setArgs (format : GoString) (args_sl : GoSlice) (args : List GoInterface)
+axiom wp_Errorf_setArgs [_root_.Perennial.fmt.Assumptions] (format : GoString) (args_sl : GoSlice) (args : List GoInterface)
     (_hargs : ∀ a ∈ args, ∃ m : Loc,
       a = interface.mkOk (k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) #m) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦* args ∗

@@ -21,7 +21,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-axiom binary.WriteUint8.wp_proof : binary.WriteUint8.spec (GF := GF) (hG := hG)
+axiom binary.WriteUint8.wp_proof [_root_.Perennial.encoding.binary.Assumptions] : binary.WriteUint8.spec (GF := GF) (hG := hG)
 
 end proof
 

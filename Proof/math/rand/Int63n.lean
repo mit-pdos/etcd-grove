@@ -20,7 +20,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-axiom rand.Int63n.wp_proof : rand.Int63n.spec (GF := GF) (hG := hG)
+axiom rand.Int63n.wp_proof [_root_.Perennial.math.rand.Assumptions] : rand.Int63n.spec (GF := GF) (hG := hG)
 
 end proof
 

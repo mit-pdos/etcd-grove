@@ -41,7 +41,7 @@ line 614) and `printValue` prints the map (line 793: `fmtsort.Sort` reads its en
 by kind), reading the map, of which the caller lends a fraction; under another verb the same with
 `%!verb(...)` around it, and `%p` prints its address. `Errorf` (`fmt/errors.go:23-95`) returns a non-nil
 error. -/
-axiom wp_Errorf_labelArgs (format : GoString) (args_sl : GoSlice) (args : List GoInterface)
+axiom wp_Errorf_labelArgs [_root_.Perennial.fmt.Assumptions] (format : GoString) (args_sl : GoSlice) (args : List GoInterface)
     (_hargs : ∀ a ∈ args, (∃ x : GoString, a = interface.mkOk go.string #x) ∨
       ∃ m : Loc, a = interface.mkOk (go.GoType.MapType go.string go.string) #m) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦* args ∗

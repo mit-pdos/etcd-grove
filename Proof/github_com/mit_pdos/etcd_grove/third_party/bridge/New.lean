@@ -27,7 +27,7 @@ sees as `addr`'s server or as a failed attempt (D26). Its goroutines do not pani
 counts at most one goroutine per live connection, far below its `2^31` bound). Since phase 7's switch
 (SW1, 2026-11-24) it takes both addresses' service tables at one `Svc`: the relay carries bytes, and
 both addresses run grpc's protocols for the same table (`notes/phase7-endstate.md` §1.3). -/
-axiom New.wp_proof : New.spec (GF := GF) (hG := hG)
+axiom New.wp_proof [_root_.Perennial.github_com.mit_pdos.etcd_grove.third_party.bridge.Assumptions] : New.spec (GF := GF) (hG := hG)
 
 end proof
 
