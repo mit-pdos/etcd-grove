@@ -11,8 +11,8 @@
 * the members run etcd-dist's member program on the cluster: when the cluster is well-formed, the members
   alone boot at the lease mode `.none` (`etcdMembersBootNC_none`: the cluster's start at `d.cluster` from the
   members' addresses of `badAddrs d`, each member's `member_boot_dist` at `.none`), since only they run (no
-  etcd client grants a lease), so no premise on the cluster's workloads (`leasesNoExpiry`, #89 step 3);
-  otherwise etcd-dist's malformed boot (`etcdBootNCBad_holds`), from `True`.
+  etcd client grants a lease). The alternative is
+  etcd-dist's malformed boot (`etcdBootNCBad_holds`), from `True`.
 
 No hypothesis, no axiom of its own. A linking module: it applies `dist`'s `wp_initialize'` and etcd-dist's
 linked boots.

@@ -35,9 +35,9 @@ grants `G` at this member's lessor are all listed, no id twice. After P-L1 only.
 names distinct, so that one member's lessor facts are not another's (`LeaseLeases` reads the member's own
 lessor, with no read index); the view has no member set, so the premise is over every id. `DistView.ofKV`
 (`ls := fun _ => 0`) fails it; P-L1 discharges it: the start allocates a distinct lessor name per member
-(`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name. In monotone mode the member's
-start must also run it with `lease.leasesNoExpiry` (`lease.runCfg _ .mono`, through `kvCongr`'s `lm`); a run
-without it is outside every closed theorem. -/
+(`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name.
+The monotone interface is retained for the generic service table. Distributed server boot
+uses revocable mode whenever grants are enabled. -/
 abbrev Lease_LeasesGranted_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (G : List w64),
