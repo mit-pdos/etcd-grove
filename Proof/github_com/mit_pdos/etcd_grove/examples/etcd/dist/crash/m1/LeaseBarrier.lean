@@ -25,34 +25,6 @@ variable [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
   [go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-/-- Convert two local snapshots of a single member into a portable log bound.
-Use the prefix through the second snapshot, even if the server has advanced. -/
-theorem missing_prefix (γ : GName) (k : KVNames) (i : Nat) (σ : lease.LSnap)
-    (id : w64) (h : (σ.1.lookup id).isSome) :
-    stable (GF := GF) γ k ∗ lease.lessorAt γ i σ ∗ lease.leaseAbsentFrom γ i id ⊢
-    |={⊤}=> ∃ P : List EntryModel, monoListLbOwn k.rlog P ∗
-      ⌜id ∈ srvGrantLog P ∧ id ∉ (kvLeases k P).ids⌝ := by
-  unfold stable histInv lease.leaseAbsentFrom
-  iintro ⟨⟨%r, #Hp, -, #Hi, -⟩, #Hfirst, %j, %τ, %hj, #Hlast⟩
-  ihave #Hx := at_idx γ r i σ $$ [$Hp $Hfirst]
-  ihave #Hy := at_idx γ r j τ $$ [$Hp $Hlast]
-  iinv Hi with ⟨%M, >%hm, >#HM, >#Hcap, >Hh⟩ Hcl
-  ihave %hx := mono_list_auth_idx_lookup r.1 1 _ _ _ $$ Hh Hx
-  ihave %hy := mono_list_auth_idx_lookup r.1 1 _ _ _ $$ Hh Hy
-  imod Hcl $$ [Hh] with -
-  · inext; iexists M; iframe HM Hcap Hh; ipureintro; exact hm
-  imodintro; iexists M.take j
-  isplitr
-  · iapply monoListLbOwn_le _ (List.take_prefix j M) $$ HM
-  ipureintro
-  rw [snapshot_at k M i σ hx] at h
-  rw [snapshot_at k M j τ hy] at hj
-  refine ⟨(grantLog_prefix (List.take_prefix_take_left hj.1)).subset
-    (granted k _ id ((snap_mem _ _ _).mp h)), ?_⟩
-  intro hl
-  have he := (snap_mem _ _ _).mpr hl
-  simp [hj.2] at he
-
 /-- The fresh id is in the second member's log. Its grant did not occur
 in the first observed prefix, so the two prefixes compare in only one direction. -/
 theorem barrier_prefix (k : KVNames) (P B : List EntryModel) (fresh : w64)
@@ -63,18 +35,37 @@ theorem barrier_prefix (k : KVNames) (P B : List EntryModel) (fresh : w64)
   ipureintro
   exact hc.resolve_right fun h => hf ((grantLog_prefix h).subset hb)
 
+/-- A later listing either still shows the first grant, or yields a portable
+prefix containing its grant and recording its subsequent disappearance. -/
+theorem grantPast_first (γ : GName) (k : KVNames) (id : w64) :
+    grantPast (GF := GF) γ k [] id ⊢ ∃ j : Nat, lease.lessorLb γ j ∗
+      □ (∀ n : Nat, ∀ ids : List w64, ⌜j ≤ n⌝ -∗ lease.leaseIdsAt γ n ids ={⊤}=∗
+        ⌜id ∈ ids⌝ ∨ ∃ B : List EntryModel, monoListLbOwn k.rlog B ∗
+          ⌜id ∈ srvGrantLog B ∧ id ∉ (kvLeases k B).ids⌝) := by
+  unfold grantPast grantListingFloor
+  iintro ⟨%L, %hl, %j, #Hlb, #Hfloor⟩
+  iexists j; iframe Hlb
+  iintro !> %n %ids %hle #Hids
+  imod Hfloor $$ %n %ids %hle Hids with ⟨%B, #HB, %hb⟩
+  imodintro
+  by_cases hi : id ∈ ids
+  · ileft; ipureintro; exact hi
+  iright; iexists B; iframe HB
+  ipureintro
+  exact ⟨(grantLog_prefix hb.1).subset hl.2, fun h => hi ((hb.2.2 id).mpr h)⟩
+
 /-- The client can forget the log after it has obtained the post-grant floor. -/
-theorem grantListingFloor_missing (γ : GName) (k : KVNames) (hm : k.lm = .revocable)
-    (P : List EntryModel) (id : w64) (hg : id ∈ srvGrantLog P) (ha : id ∉ (kvLeases k P).ids) :
-    grantListingFloor (GF := GF) γ k P ⊢ ∃ j : Nat, lease.lessorLb γ j ∗
+theorem grantPast_missing (γ : GName) (k : KVNames) (hm : k.lm = .revocable)
+    (P : List EntryModel) (id fresh : w64) (hg : id ∈ srvGrantLog P) (ha : id ∉ (kvLeases k P).ids) :
+    grantPast (GF := GF) γ k P fresh ⊢ ∃ j : Nat, lease.lessorLb γ j ∗
       □ (∀ n : Nat, ∀ ids : List w64, ⌜j ≤ n⌝ -∗ lease.leaseIdsAt γ n ids ={⊤}=∗ ⌜id ∉ ids⌝) := by
-  unfold grantListingFloor
-  iintro ⟨%j, #Hlb, #Hfloor⟩
+  unfold grantPast grantListingFloor
+  iintro ⟨%L, %hl, %j, #Hlb, #Hfloor⟩
   iexists j; iframe Hlb
   iintro !> %n %ids %hle #Hids
   imod Hfloor $$ %n %ids %hle Hids with ⟨%B, -, %hb⟩
   imodintro; ipureintro
-  exact fun h => missing_mono k hm hb.1 hb.2.1 id hg ha ((hb.2.2 id).mp h)
+  exact fun h => missing_mono k hm (hl.1.trans hb.1) hb.2.1 id hg ha ((hb.2.2 id).mp h)
 
 /-- Translate the grant's published position to a lower bound on all later listings,
 even when a different generation of the member answers the listing. -/

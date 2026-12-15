@@ -3,6 +3,7 @@ returning its reply. The receipt fixes the physical prefix and lease table. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootFloor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantReceipt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBarrier
 @[expose] public section
 set_option linter.unusedSectionVars false
 noncomputable section
@@ -79,6 +80,42 @@ theorem grantObserve_live (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : Di
   imod leaseview.stable_grant_live (Γ.ls mid) Γ.kv L hl.1 hm id m.1 (hl.2.2 hm) ⊤ (fun _ _ => CoPset.mem_full)
     $$ [$Hs $HL $Hseen] with ⟨⟨%l, #Hg⟩, #Ht⟩
   imodintro; iframe Hnc; iexists L.length, l; iframe Hg Ht
+
+/-- Compare the caller's earlier observation with the requested log published
+by this grant. The lease observation remains usable across a member restart. -/
+theorem grantObserve_past (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
+    (hk : kvCongr ρ.kv Γ.kv) (hm : Γ.kv.lm = .revocable) (P : List EntryModel) (m : w64 × w64) :
+    isServerReadM ρ.kv.au s E ρ.rd ∗ serveLeaseLink Γ mid E ∗
+      (⌜P = []⌝ ∨ monoListLbOwn Γ.kv.rlog P) ⊢
+      grantObserve E ρ (fun _ id => grantPast (Γ.ls mid) Γ.kv P id) m := by
+  unfold grantObserve
+  iintro ⟨#Hrd, #Hlink, #Hprior⟩
+  iexists P
+  isplitr
+  · icases Hprior with (%he | #HP)
+    · ileft; ipureintro; exact he
+    iright
+    rw [hk.2.2.2.2.2.2.1]
+    iframe HP
+    ipureintro; exact hk.2.2.2.2.2.2.2.2.1.trans hm
+  iintro !> %id %hf #Hr Hnc
+  have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
+  imod grantSeen s E ρ Γ mid id m.1 hk hn $$ [$Hrd $Hlink $Hr $Hnc] with ⟨Hnc, %L, %hl, #HL, #Hseen⟩
+  have hg := leaseview.granted Γ.kv L id hl.2.1
+  ihave %hp : iprop(⌜P <+: L⌝) $$ []
+  · icases Hprior with (%he | #HP)
+    · ipureintro; rw [he]; exact List.nil_prefix
+    iapply leaseview.barrier_prefix Γ.kv P L id hf hg $$ [$HP $HL]
+  simp only [serveLeaseLink, hn, ↓reduceIte]
+  icases Hlink with ⟨#Hs, -⟩
+  imod leaseview.stable_at (Γ.ls mid) Γ.kv L hl.1 ⊤ CoPset.subseteq_top
+    $$ [$Hs $HL $Hseen] with #Hat
+  ihave #Hlb := lease.lessorAt_lb _ _ _ $$ Hat
+  imodintro; iframe Hnc
+  iunfold grantPast; iexists L
+  isplitr
+  · ipureintro; exact ⟨hp, hg⟩
+  iapply leaseview.stable_listing_floor (Γ.ls mid) Γ.kv hm L L List.prefix_rfl $$ [$Hs $HL $Hlb]
 
 theorem leaseview.stable_zero (γ : GName) (k : KVNames) :
     leaseview.stable (GF := GF) γ k ⊢ |={⊤}=> lease.lessorLb γ 0 := by
