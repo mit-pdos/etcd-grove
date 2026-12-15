@@ -97,7 +97,8 @@ abbrev Serve_dist.specCanon : Prop :=
       -- when an entry is proposed and replay re-applies the same entries, so the store stays under the quota across a
       -- restart; AR-5's C1 (the three `serverConfig` constants) still applies.
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
-        kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
+        kvCongr ρ.rd.kv Γ.kv ∧
+          (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
         else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl) ∗

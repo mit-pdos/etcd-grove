@@ -61,7 +61,8 @@ abbrev Serve_distR.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
-        kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
+        kvCongr ρ.rd.kv Γ.kv ∧
+          (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the incarnation's lessor `γl` (its own: `NewLessor` recovered it), at the lease mode `.none`
       etcdstart.memberUpL s ρ E₀ lg γn mid .none γl ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
