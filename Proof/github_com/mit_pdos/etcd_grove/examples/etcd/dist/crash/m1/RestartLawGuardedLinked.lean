@@ -83,9 +83,21 @@ theorem start_guarded (a : Inputs) :
     (memberIdD d i) hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
 
+/-- The cluster allocation fixes the abstract retention. A fresh member and a
+restarted member agree with that cluster through the same KV names relation. -/
+theorem bootCfg_of_kvCongr {d : Deployment} {k k' : KVNames} (hd : d.WellFormed)
+    (hcret : k'.cret = cretOf d) (hcg : kvCongr k k') :
+    v3compactor.bootCfg (if d.cfg.retention = W64 0 then go!"" else d.cfg.compactorMode)
+      d.cfg.retention k.cret := by
+  by_cases h : d.cfg.retention = W64 0
+  · exact v3compactor.bootCfg_off _ _ _ h
+  rw [ite_eq_right h, hcg.2.2.2.2.2.2.2.1, hcret]
+  exact cretOf_bootCfg hd
+
 /-- Law (4) on disk images. The fresh constructor supplies the other case. -/
 theorem newServer_law_imageGuarded (a : Inputs)
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none)
+    (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     (hSO : Robust.MemberDiskI.StartOk c d bl)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i) :
@@ -209,9 +221,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have hblen : bl.length = d.ids.length := by rw [Hbf.boot.1, Hbgo.perm.length_eq]
   have Hbl : (LogEntry.toEntries bl 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen, ids_length]; omega
-  have Hret : d.cfg.retention = W64 0 := by
-    have h := Hcls.2.2
-    word
+  have Hcmp := bootCfg_of_kvCongr Hd hcret hcg
   have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have hvsγ : ({ c.γ with reg := r } : SrvRaft).vs = distPs d := hvs
@@ -261,7 +271,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ Hret) hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hcmp hNx Htb Hrb48 HrbN
       (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs ⟨fgp, Hfgp, rfl⟩
       Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm) (etcdURLsFit_httpURL m.peer Hpf)
       (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl)

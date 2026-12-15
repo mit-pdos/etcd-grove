@@ -58,7 +58,8 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none)
+    (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     (hSO : Robust.MemberDiskI.StartOk c d bl) (Hfips : crypto.fips140.GodebugFips140Off) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
@@ -210,9 +211,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hblen : bl.length = d.ids.length := by rw [Hbf.boot.1, Hbgo.perm.length_eq]
   have Hbl : (LogEntry.toEntries bl 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen, ids_length]; omega
-  have Hret : d.cfg.retention = W64 0 := by
-    have h := Hcls.2.2
-    word
+  have Hcmp := bootCfg_of_kvCongr Hd hcret hcg
   have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
@@ -375,7 +374,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ Hret) rfl Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hcmp rfl Htb Hrb48 HrbN
       (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx rfl ⟨fgp, Hfgp, rfl⟩
       Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm) (etcdURLsFit_httpURL m.peer Hpf)
       (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
@@ -492,15 +491,24 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
 
 end X04
 
-/-- The deployment's concrete inputs instantiate both WAL equations. -/
-theorem Stage1.freshGuarded (d : Deployment) : Stage1.FreshGuarded d := by
-  intro π bl c i h
-  obtain ⟨Hd, Hcls, hb, Henv, hSO, Hfips⟩ := h
-  exact X04.newServerFresh_law_guarded c d bl i (Stage1.inputs Stage1.seamsX π bl c d i)
-    (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) Hd Hcls hb Henv hSO Hfips
-
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- Both startup paths accept the deployment's configured compactor. -/
+theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
+  have he : EtcdEnv d := by
+    obtain ⟨_, _, h, _⟩ := Hp
+    exact h
+  refine etcdBootCOff_R_retention d Hd Hcls σs σc σn Hp Hfips Hmux hb
+    (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
+    ?_ (fun L => Stage1.hServe L)
+  intro π bl c i hcret hs
+  let a := Stage1.inputs Stage1.seamsX π bl c d i
+  apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
+  exact X04.hypsGuarded c d bl i a Hd Hcls hcret hb he hs
+    (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
+      (fun _ _ _ _ => rfl) Hd Hcls hcret hb he hs Hfips)
 
 /-- Stage 1 boot for the deployed member, with both startup paths supplied. -/
 theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -527,7 +535,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  exact etcdBootCOff_guardedOf d (by intro G; exact Stage1.freshGuarded (G := G) d) Hd Hcls σs σc σn Hp Hfips Hmux
+  exact etcdBootCOff_retention d Hd ⟨Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 end
