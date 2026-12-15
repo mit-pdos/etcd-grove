@@ -2209,7 +2209,7 @@ theorem auth.authStore.wp_setupMetricsReporter :
 
 theorem auth.tokenSimple.wp_genTokenPrefix :
     auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG) :=
-  auth.tokenSimple.genTokenPrefix.wp_proof _root_.Perennial.math.big.wp_NewInt _root_.Perennial.crypto.rand.wp_Int _root_.Perennial.math.big.Int.wp_Int64
+  auth.tokenSimple.genTokenPrefix.wp_proof
 
 theorem membership.RaftCluster.wp_IDFrac :
     membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG) :=
