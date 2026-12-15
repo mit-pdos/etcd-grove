@@ -1342,6 +1342,81 @@ theorem rbOwnIn_kit_rest (M : auth.AuthMode) (γB : backend.BNames) (r : GMap Go
   iframe Hc
   iapply backend.rbOwnIn_part $$ Hr
 
+/-- After NewLessor the protected lease client is separate. The
+constructor can still take exactly the auth buckets. -/
+theorem rbOwnIn_auth_split_protected (γB : backend.BNames) (r : backend.Data) :
+    backend.rbOwnIn (GF := GF) γB (fun n => n ≠ mvcc.leaseName) r ⊣⊢
+      iprop(backend.rbOwnIn γB authBkts r ∗
+        backend.rbOwnIn γB (fun n => ¬ authBkts n ∧ n ≠ mvcc.leaseName) r) := by
+  have hla : ¬ authBkts mvcc.leaseName := by
+    simp [authBkts, auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]
+  have he : ∀ n, n ≠ mvcc.leaseName ↔ authBkts n ∨ (¬ authBkts n ∧ n ≠ mvcc.leaseName) := by
+    intro n
+    constructor
+    · intro hn
+      exact (Classical.em (authBkts n)).elim Or.inl (fun h => Or.inr ⟨h, hn⟩)
+    rintro (h | h)
+    · exact fun he => hla (he ▸ h)
+    exact h.2
+  refine (backend.rbOwnIn_set γB _ _ r he).trans ?_
+  exact backend.rbOwnIn_split γB _ _ r (fun n ha hn => hn.1 ha)
+
+/-- The post-auth buckets with the lease part already protected. -/
+theorem authKitOut_join_protected (M : auth.AuthMode) (d : mvcc.KBReal) (r : backend.Data) :
+    backend.rbOwnIn (GF := GF) d.γB (fun n => ¬ authBkts n ∧ n ≠ mvcc.leaseName) r ∗
+      authKitOut M d r ⊢
+    backend.rbOwnIn d.γB (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) (authBucketsAfter r) := by
+  have hag : ∀ n, (¬ authBkts n ∧ n ≠ mvcc.leaseName) → r.lookup n = (authBucketsAfter r).lookup n := by
+    intro n hn
+    have hn := hn.1
+    simp only [authBkts, auth.authBkts, not_or] at hn
+    simp [authBucketsAfter]
+    rw [ite_eq_right (Ne.symm hn.2.2), ite_eq_right (Ne.symm hn.2.1), ite_eq_right (Ne.symm hn.1)]
+  iintro ⟨Hn, Hk⟩
+  ihave Hn := (backend.rbOwnIn_congr d.γB _ r (authBucketsAfter r) hag).1 $$ Hn
+  cases M with
+  | on γa =>
+    simp only [kitSet]
+    iexact Hn
+  | offN γo | any =>
+    simp only [authKitOut, kitSet, true_and]
+    iapply (rbOwnIn_auth_split_protected d.γB _).2
+    iframe Hk Hn
+
+theorem rbCell_authBucketsAfter (γB : backend.BNames) (r : backend.Data) :
+    backend.rbCell (GF := GF) true γB mvcc.leaseName r ⊢
+      backend.rbCell true γB mvcc.leaseName (authBucketsAfter r) := by
+  refine (backend.rbCell_congr true γB _ r _ ?_).1
+  simp [authBucketsAfter, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]
+
+/-- Reassemble the protected rest part after the constructors, leaving
+the membership buckets idle for their readers. -/
+theorem rbOwnIn_kit_rest_protected (M : auth.AuthMode) (γB : backend.BNames) (r : backend.Data) :
+    backend.rbOwnIn (GF := GF) γB (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) r ∗
+      backend.rbCell true γB mvcc.leaseName r ⊢
+      backend.rbOwnIn γB membership.clusterBkts r ∗ srvRestPart true M γB r := by
+  have hcl : ∀ n, membership.clusterBkts n → ¬ authBkts n := by
+    intro n hc ha
+    simp only [membership.clusterBkts, membership.memberBkts] at hc
+    simp only [authBkts, auth.authBkts] at ha
+    rcases hc with (h | h) | h <;> rcases ha with h' | h' | h' <;> rw [h] at h' <;> exact absurd h' (by decide)
+  have hls : ¬ membership.clusterBkts mvcc.leaseName := by
+    simp [membership.clusterBkts, membership.memberBkts, mvcc.leaseName,
+      go_etcd_io.etcd.server.v3.storage.schema.leaseName]
+  have hset : ∀ n, (kitSet M n ∧ n ≠ mvcc.leaseName) ↔
+      membership.clusterBkts n ∨ (restSet M n ∧ n ≠ mvcc.leaseName) := by
+    intro n
+    by_cases hc : membership.clusterBkts n
+    · exact ⟨fun _ => Or.inl hc, fun _ => ⟨kitSet_of M n (hcl n hc), fun h => hls (h ▸ hc)⟩⟩
+    cases M <;> simp [kitSet, restSet, hc, authBkts]
+  iintro ⟨H, Hl⟩
+  ihave H := (backend.rbOwnIn_set γB _ _ r hset).1 $$ H
+  icases (backend.rbOwnIn_split γB _ _ r (fun n h1 h2 => restSet_ncl M n h2.1 h1)).1 $$ H
+    with ⟨Hc, Hr⟩
+  simp only [srvRestPart, ↓reduceIte]
+  iframe Hc Hl
+  iapply backend.rbOwnIn_part $$ Hr
+
 end proof
 
 end EtcdGrove
