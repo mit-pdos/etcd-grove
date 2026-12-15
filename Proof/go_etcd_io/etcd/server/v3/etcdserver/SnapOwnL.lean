@@ -124,8 +124,8 @@ theorem srvSnapResL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai')
     -- (ledger "Amendment D1 run loop") the old generation's batch-lock family, carried
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ cl) :
-    srvSnapResL (GF := GF) lent s E γA cl ai TMs ⊢ srvSnapResL lent s E γA cl ai' TMs := by
+      @metaTMR _ _ _ _ _ cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    srvSnapResL (GF := GF) lent s E γA cl ai TMs TMh ⊢ srvSnapResL lent s E γA cl ai' TMs TMh := by
   cases lent with
   | none => exact .rfl
   | some L =>
@@ -150,9 +150,9 @@ theorem srvSnapOwnL_none_of (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (
 theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s ci : Loc)
     (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai')
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs ⊢ srvSnapOwnL lent s ci E γr γA ai' TMs := by
-  have hres := srvSnapResL_mono lent hmono s E γA γr.raft.raft.cl ai ai' h TMs
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs TMh ⊢ srvSnapOwnL lent s ci E γr γA ai' TMs TMh := by
+  have hres := srvSnapResL_mono lent hmono s E γA γr.raft.raft.cl ai ai' h TMs TMh
   cases lent with
   | none =>
     unfold srvSnapOwnL

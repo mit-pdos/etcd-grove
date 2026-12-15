@@ -129,14 +129,15 @@ theorem EtcdServer.snapshot.wp_proofLink
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
     -- (I-L; D1b, 2026-12-14) the commit's relational freeze law at the batch lock's family
-    (hFzD : ∀ cl, tmFreezeDLaw (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) := by
-      exact fun cl => tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hFzD : ∀ cl, tmFreezeDLawH (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) (TMsch cl) := by
+      exact fun cl => tmFreezeDLawH_of (tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) (Chan := Chan) := by
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -321,7 +322,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
     · iPkgInit
     iunfold srvHookLock at HbeB0
-    icases HbeB0 with ⟨%Hk, #HbeB0, #Hcap⟩
+    icases HbeB0 with ⟨%Hk, #HbeB0, #Hcap, #Hcv⟩
     iunfold srvAtomicsM at Hat0'
     icases Hat0' with ⟨-, -, #Hki⟩
     ihave #Hkis := srvKVInvsM_true s E γr $$ Hki
@@ -330,7 +331,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
     ihave #Hreq := hFzD γr.raft.raft.cl hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci
       B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK (KBReal_claimHk B) hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk qo
-      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
+      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcv Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThreadOpt γ qo st)
         (fun D => iprop(freezeYOpt γ qo st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []

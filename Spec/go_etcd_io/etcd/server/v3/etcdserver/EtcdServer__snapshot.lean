@@ -66,7 +66,9 @@ abbrev EtcdServer.snapshot.spec
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`isServerM`'s `TMh`; default the lock's)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
@@ -86,7 +88,7 @@ abbrev EtcdServer.snapshot.spec
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) ∗
       isServerApplyAll s γr ∗
       srvSnapState s ep ms γs ai sl ∗ srvSnapFrozen γs (uint.nat ai) ∗ (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗

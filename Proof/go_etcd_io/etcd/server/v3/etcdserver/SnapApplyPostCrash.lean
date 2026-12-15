@@ -103,9 +103,11 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     (TMo : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     -- (D1) the new generation's family keeps the claim write's law (`srvBeHookedAny_ofTM`, for `srvLpCtx`)
-    (hTMc : tmClaimLaw (GF := GF) TMn := by exact metaTMR_claimLaw _) :
+    (hTMc : tmClaimLaw (GF := GF) TMn := by exact metaTMR_claimLaw _)
+    -- (ledger "Amendment D1 held family, layer 2") the old and the new generation's held families
+    (TMoh : ApplyNames → TMFam GF := fun _ => TMo) (TMnh : ApplyNames → TMFam GF := fun _ => TMn) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := prs γr k0 γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := prs γr k0 γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`snap_backendOptsOk`'s)
@@ -118,11 +120,12 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
         lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS (prs γr k0 ls) (· = go!"lease") r r') ∗
       snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf Lk qo (prs γr k0) CIP HkS TMn ∗
+        quota wad Lr recs U reqOf Lk qo (prs γr k0) CIP HkS TMn TMnh ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
-    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl Lk qo prs CIP HkS TMn := by
+    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl Lk qo prs CIP HkS TMn
+      (TMh := TMnh) := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, #HleaseUpd, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
@@ -150,7 +153,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   let PrNew := prs γr k0 (futPhys π0 d'.γB).ls
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
   · iframe #
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
@@ -182,7 +185,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
-  ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew $$ Hlock
+  ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew _ $$ Hlock
   iunfold alarmApplyOk at HalA
   icases HalA with ⟨%hann, -⟩
   ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
@@ -191,7 +194,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ PrNew TMn hfix5
-    Lk (hlk.move (snapγ γ π0 d'.γB)) (prs γr k0 γ.ph.ls) CIP HkS TMo $$ []
+    Lk (hlk.move (snapγ γ π0 d'.γB)) (prs γr k0 γ.ph.ls) CIP HkS TMo TMoh $$ []
   · iframe #
     isplitr
     · iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
@@ -289,13 +292,13 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   icases Hcso with #Hcso
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso
   -- (R2b-3d stage 3) the new backend's stop channels at the server's own resources
-  ihave #HSCs : srvStopChansM (GF := GF) (some isN) γr.raft.raft.cl (snapγ γ π0 d'.γB) d' TMn $$ []
+  ihave #HSCs : srvStopChansM (GF := GF) (some isN) γr.raft.raft.cl (snapγ γ π0 d'.γB) d' TMn TMnh $$ []
   · iunfold srvHookLock at Hlock
-    icases Hlock with ⟨%Hk, #HB, #Hcert⟩
+    icases Hlock with ⟨%Hk, #HB, #Hcert, #Hcv⟩
     iunfold srvStopChansM
     iexists PrNew, Hk
     rw [← hP']
-    iframe HB Hcert HSC
+    iframe HB Hcert HSC Hcv
   imodintro
   iunfold srvSnapAppliedCrash
   iexists snapγ γ π0 d'.γB, (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))),

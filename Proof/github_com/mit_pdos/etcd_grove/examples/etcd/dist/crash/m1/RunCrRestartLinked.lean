@@ -92,7 +92,7 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (fun tag => wp_batch_withNames δ
       (EtcdServer.wp_batchCrRestart γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag) row))
     hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)
-    (fun cl tag => rtClaimRow_freeze cl tag lw (IrB tag) (QB tag) g (hQ tag)) row.own (SnapshotRow.stopView row)
+    (fun cl tag => tmFreezeLawH_of (rtClaimRow_freeze cl tag lw (IrB tag) (QB tag) g (hQ tag))) row.own (SnapshotRow.stopView row)
 
 /-- (ledger "Amendment D1 start at the families") **`start` at the selected restart's instance**: `wp_startL_of_runF`
 over `wp_runCrRestart`, with the built row's meta-snapshot bundle `MSt` and its law `hMS` (agy-1's selected core:

@@ -223,7 +223,7 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗
+    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗

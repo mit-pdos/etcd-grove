@@ -153,7 +153,8 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
     ⌜beSucc C.γ C.E B.γ B.E ∧ srvBeTie B.E B.b⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag) ∗
+      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag)
+      (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag)) ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -256,9 +257,11 @@ def runRevokeLaw (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF)
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (v : SrvFields) (γr : ReadNames) (γg : GoNames)
     (γcx : context.ContextNames) (rv : RunFields) (SP : IProp GF) (ls : GoSlice)
-    (PrW : GMap GoString backend.BktData → IProp GF) (tag : Option Nat),
+    (PrW : GMap GoString backend.BktData → IProp GF) (tag : Option Nat)
+    -- (ledger "Amendment D1 held family, layer 2") at any held family
+    (TMh : ApplyNames → TMFam GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMt cl tag) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
+      srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMt cl tag) (TMh := TMh) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
       lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
       srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
       threadTok }}
@@ -271,8 +274,8 @@ theorem runRevokeLaw_any (HkS : ApplyNames → Loc → Cluster → (MetaCI → I
     (TMt : Cluster → Option Nat → TMFam GF) :
     runRevokeLaw (GF := GF) (hG := hG) HkS TMt := by
   unfold runRevokeLaw
-  intro h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW tag
-  exact srvRevokeOpen_spec h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW HkS (TMt cl tag)
+  intro h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW tag TMh
+  exact srvRevokeOpen_spec h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW HkS (TMt cl tag) TMh
 
 theorem runRevokeLaw_default :
     runRevokeLaw (GF := GF) (hG := hG) hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) :=
@@ -319,7 +322,9 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ciRaftTerm γ.ci rtm ∗
       isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
-        (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+        (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0)
+        (TMh := SrvLent.tmhOpt lent (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0)) ∗ isServerApplyAll s γr ∗
+        srvMemberIDAddr s ↦□ nid ∗
       taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
       taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
       (letI := srvStor (GF := GF) γr.raft.raft; iprop(snapshotCert γr.raft.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
@@ -362,7 +367,9 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
         (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
         ⌜beSucc γ E γ' E'⌝ ∗
         ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls)
-          (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗ srvApRes s γr k0 A' ∗
+          (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+          (TMh := SrvLent.tmhOpt lent (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+            (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))) ∗ srvApRes s γr k0 A' ∗
         srvRLogLb γr.raft A' ∗
         epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
         epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗

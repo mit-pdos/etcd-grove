@@ -43,8 +43,8 @@ theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, -, #Hat, -⟩
@@ -103,9 +103,9 @@ theorem snap_backendOptsOk {γL : GName}
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗ srvLgAddr s ↦□ lg ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗
       backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) d'.be PrNew ∗
       backend.plHookRO γB g ∗
@@ -131,7 +131,7 @@ theorem snap_backendOptsOk {γL : GName}
   simp only [snapE, apply.AEnv.onBe]
   rw [Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9]
   isplitr
-  · iapply snap_lg_nn s γ ci TM E ρ γr lg Lk PrOld CIP HkS TMs $$ [$HS $Hlg]
+  · iapply snap_lg_nn s γ ci TM E ρ γr lg Lk PrOld CIP HkS TMs TMh $$ [$HS $Hlg]
   isplitr
   · iunfold apply.isApplyKV; iexact HisM
   isplitr
@@ -155,9 +155,9 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isClusterP (U := membership.memUrls (memBoot γr.raft.raft.boot)) E.authMode al ast lp cl d' W _ PrNew g hgnn hclb
     iframe HclA HB Hhook Hvcn
   isplitr
-  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk PrOld CIP HkS TMs $$ [$Hpkg $HS]
+  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr Lk PrOld CIP HkS TMs $$ [$Hpkg $HS]
+  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ [$Hpkg $HS]
   isplitr
   · iapply snap_isConsistentIndexer hCIg s _ ci _ Lk hMove CIP $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
@@ -166,7 +166,7 @@ theorem snap_backendOptsOk {γL : GName}
     iapply hle
     isplitr
     · iexact HtPin
-    · iapply isServerM_clockTieX s γ ci TM E ρ γr Lk PrOld CIP HkS TMs $$ HS
+    · iapply isServerM_clockTieX s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ HS
 
 end proof
 end EtcdGrove

@@ -2323,7 +2323,9 @@ theorem NewServer.wp_proofRCoreSelRt
       · iExactEq HBS; rfl
       isplitr
       · iExactEq HfzC; rfl
-      iExactEq HSC; rfl
+      isplitr
+      · iExactEq HSC; rfl
+      iapply srvHeldConv_refl
     ihave HTki : (tickets γA).TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
@@ -2686,6 +2688,7 @@ theorem NewServer.wp_proofRCoreSelRt
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt srvLeadInv
+    try dsimp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,
@@ -3043,7 +3046,8 @@ theorem NewServer.wp_proofRCoreSelRt
       · -- (the claim tie's ghost) the server's backend and its lease-primary resource (`srvLpCtx`)
         iunfold srvLpCtx
         ihave #HbeHkA : srvBeHookedAny s γA cil γ.cl _ $$ []
-        · iapply (srvBeHookedAny_ofTM (etcd_dist.Skel.rtMeta_claimLaw γ.cl tag))
+        · iapply (srvBeHookedAny_ofTM (TMh := fun _ => etcd_dist.Skel.rtMeta γ.cl tag)
+            (etcd_dist.Skel.rtMeta_claimLaw γ.cl tag))
           iExactEq HbeHk; rfl
         iframe HbeHkA
         isplitl []

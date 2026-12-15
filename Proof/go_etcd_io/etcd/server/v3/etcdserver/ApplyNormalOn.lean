@@ -511,9 +511,9 @@ theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢
       idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H

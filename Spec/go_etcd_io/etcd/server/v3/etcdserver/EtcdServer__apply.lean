@@ -98,7 +98,9 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`isServerM`'s `TMh`; default the lock's)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
@@ -118,7 +120,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
   srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls)
-        (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) ∗ batchWaitOk ρ E ms ∗
+        (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) ∗ batchWaitOk ρ E ms ∗
       es ↦*□ ents ∗ entriesAt ents ms ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -176,8 +178,10 @@ abbrev EtcdServer.apply.spec
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
-  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`isServerM`'s `TMh`; default the lock's)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
+  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan) (TMsch := TMsch)
 
 end spec
 

@@ -36,12 +36,14 @@ theorem srvHookLock_of_writer (γA : ApplyNames) (π0 : ApplyPhys) (γB : BNames
   iexists Hk
   isplitr
   · iExactEq HB; rfl
-  iapply srvFreezeCert_of (Rw := TRow.triv) γ (writerLink L γr k0 γl) P _
-    (ilCert γr k0 (uint.nat π0.m0.1)) _
-  iframe Hinv
   isplitr
-  · iapply lkCertW_writer γ L γr k0 γl $$ Hlog
-  iframe Hsave Hlast
+  · iapply srvFreezeCert_of (Rw := TRow.triv) γ (writerLink L γr k0 γl) P _
+      (ilCert γr k0 (uint.nat π0.m0.1)) _
+    iframe Hinv
+    isplitr
+    · iapply lkCertW_writer γ L γr k0 γl $$ Hlog
+    iframe Hsave Hlast
+  iapply srvHeldConv_refl
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 

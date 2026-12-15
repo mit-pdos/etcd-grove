@@ -83,8 +83,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- predicate's projection to `srvCIP` (the commit's save), the freeze and observation laws at the lock's family
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
-      exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
+      exact fun cl _ => tmFreezeLawH_of (tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
     (hOb : ∀ cl tag, tmObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmObsLaw_default cl) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none (CIPc := CIPc) (HkS := HkS) (TMt := TMt) (tag0 := tag0)
       (RtC := RtC) := by

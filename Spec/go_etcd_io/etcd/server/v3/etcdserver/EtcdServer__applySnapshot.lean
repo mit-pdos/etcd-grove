@@ -502,7 +502,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
            □ RtC γr.raft.raft.cl sv.Metadata'.Index' rt ∗
            isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
-             (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗
+             (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) (TMh := TMht γr.raft.raft.cl tag0) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)

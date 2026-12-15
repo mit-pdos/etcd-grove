@@ -133,7 +133,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro PrW TMs R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
+  intro PrW TMs TMh R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
   wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
@@ -150,7 +150,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst HdB
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ []
-  · rw [hPkd]; iapply (srvHookLock_backend _ _ _ _ _ _ PrW); iexact HBe
+  · rw [hPkd]; iapply (srvHookLock_backend _ _ _ _ _ _ PrW _); iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []

@@ -65,7 +65,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW HkS TMs
+  intro s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW HkS TMs TMh
   -- (ledger "Amendment D1 revoke and reload certificate") any `HkS`: the fields' persistent conjuncts are taken
   -- one by one below (the hook's is not read)
   wp_start as ⟨Hf, #Hrf, #Hexp, #Hrvk, %Hpre, Htok⟩

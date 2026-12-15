@@ -148,7 +148,8 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k
   iprop(∃ (B : ApplyBe GF) (tag : Option Nat) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag) ∗
+      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag)
+      (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag)) ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -412,7 +413,8 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
     storage.diskOk →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
-          (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0) ∗
+          (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0)
+          (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag0) (TMht C.γr.raft.raft.cl tag0)) ∗
         isRaftNode Er C.rn (srvRAddr C.s) ∗
         -- (restart S6a) the member id is the raft node's (`isServerRunC`'s `Hmid`): the image's
         -- snapshot directory is at raft's names for it
@@ -550,8 +552,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
-      exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
+      exact fun cl _ => tmFreezeLawH_of (tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
     (hOb : ∀ cl tag, tmStopObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmStopObsLaw_default cl)
     -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResStopRL`'s)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
@@ -596,7 +598,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
   -- the apply thread's view of the server: its backend `d`, with its hooks
   ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl)
-    (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag)).2 $$ Hsrv
+    (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag) (TMh := _)).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
@@ -789,10 +791,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (ledger "Amendment D1 stop path") the stop commit's request at the generation's lock and the server's CI
   -- predicate (`tmFreezeLaw`, at `srvStopChans`' trivial `Pr`/`Hk`, whose freeze certificate is `srvFreezeCert_triv`)
   ihave #Hfc0 := srvFreezeCert_triv (GF := GF) B.γ d.P (fun _ => iprop(True))
+  ihave #Hcv0 := srvHeldConv_refl (GF := GF) B.γ
+    (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
   ihave #Hreq := hFz C.γr.raft.raft.cl tag hOn hSave hPut hUR hID hName hSafe TRow.triv B.γ C.ci
     d.γB d.P (mvcc.api.mvccW d.gx) d.be bh lgh hcK (KBReal_claimHk d) hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
     (fun _ => iprop(True)) (fun _ => iprop(True)) qo
-    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hfc0 Hci Htp Hinv]
+    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hfc0 Hcv0 Hci Htp Hinv]
   · iframe #
   -- the KV at the store's handle
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
@@ -849,7 +853,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- the server's parts (the window's observation on the stopped lock's pieces)
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
   ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS)
-    (TMs := TMt C.γr.raft.raft.cl tag) $$ HsrvI
+    (TMs := TMt C.γr.raft.raft.cl tag) (TMh := _) $$ HsrvI
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
     (srvClaimM C.γr G) hmtB qo (TMt C.γr.raft.raft.cl tag) (hOb _ tag) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
@@ -868,7 +872,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hc0' : C.γr.kv.c0 = W64 0 := hk0.1.trans hc00
   imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩
-    (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag) $$ [HsrvI Hka]
+    (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag)
+    (TMh := SrvLent.tmhOpt none (TMt C.γr.raft.raft.cl tag) (fun _ => TMt C.γr.raft.raft.cl tag)) $$ [HsrvI Hka]
     with ⟨Hka, %himg, ⟨%u', #Him'⟩, #Hpair⟩
   · iframe HsrvI Hka Hmi
     ipureintro; exact habD

@@ -41,10 +41,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **A lent start's floor raise at the durable commit** (see the file header): from the snapshot's commit synced at a
 consistent index at least `ai`, the backend's rows with the ticket at an index `a ≥ ai` give the removal facts below
 `ai` and the local hook at `ai`, the rows kept. Trivial at `none` (the server's counter supplies them). -/
-def SrvLent.rmOptT (TMf : Cluster → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF) : Option (SrvLent GF) → Prop
+def SrvLent.rmOptTH (TMf : Cluster → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMfh : Cluster → ApplyNames → TMFam GF) : Option (SrvLent GF) → Prop
   | none => True
   | some L => ∀ (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (a ai : w64), uint.Z ai ≤ uint.Z a →
-      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a (TMf cl)) L.Own L.Cb L.Hn
+      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a (TMf cl) (TMfh cl)) L.Own L.Cb L.Hn
+
+/-- `SrvLent.rmOptTH` at the lock's held family (ledger "Amendment D1 held family, layer 2": the statement before). -/
+def SrvLent.rmOptT (TMf : Cluster → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (lent : Option (SrvLent GF)) : Prop :=
+  SrvLent.rmOptTH TMf (fun cl _ => TMf cl) lent
 
 /-- `SrvLent.rmOptT` at the default batch-lock family (`metaTMR cl`; the statement before ledger "Amendment D1 run
 loop"). -/
@@ -68,14 +74,17 @@ the new ghost index `g' ≥ g` and the applied index `ai' ≤ g'`: `Release`'s d
 resource `Rt` and the supply of the facts below `ai'` over it, and the rows at `g'` once `Rt` is back. -/
 theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     -- (ledger "Amendment D1 run loop") the floor raise at the batch-lock family `TMf` (default `metaTMR`: `rmOpt`)
-    {TMf : Cluster → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF} (hrm : SrvLent.rmOptT TMf lent)
+    {TMf : Cluster → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF}
+    -- (ledger "Amendment D1 held family, layer 2") the stop channels' held family, carried
+    {TMfh : Cluster → ApplyNames → TMFam GF} (hrm : SrvLent.rmOptTH TMf TMfh lent)
     (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
     (hag : uint.Z ai' ≤ uint.Z g') :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA g (TMf γr.raft.raft.cl) ⊢ |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
+    srvSnapOwnL (GF := GF) lent s ci E γr γA g (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl) ⊢
+      |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
       srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
-        (Rt -∗ srvSnapOwnL lent s ci E γr γA g' (TMf γr.raft.raft.cl)) := by
+        (Rt -∗ srvSnapOwnL lent s ci E γr γA g' (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl)) := by
   iintro H
-  ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h (TMf γr.raft.raft.cl) $$ H
+  ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl) $$ H
   cases lent with
   | none =>
     dsimp only [srvSnapOwnL, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
@@ -99,7 +108,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
     imodintro
-    iexists L.Rm, srvSnapResL (some L) s E γA γr.raft.raft.cl g' (TMf γr.raft.raft.cl)
+    iexists L.Rm, srvSnapResL (some L) s E γA γr.raft.raft.cl g' (TMf γr.raft.raft.cl) (TMfh γr.raft.raft.cl)
     iframe HsdR HrmS Hres
     iintro Hres
     isplitr
