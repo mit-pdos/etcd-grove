@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Backend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfNeededAndCompactRaftLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyLeaseSnap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDSnapLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency
@@ -81,7 +82,7 @@ slot `C` (the auth component's stage 2c), its rows at the mode's (`AuthCompRows`
 `applyEntries.specBatch`, the merged snapshot's window lent the component's buckets (`acRes_lend`;
 none off) and its image certified by `merged_imageC`. The same-term branch opens the
 frozen backend at its durable index, including during replay. -/
-theorem EtcdServer.applyAll.wp_proofBatchLink
+theorem EtcdServer.applyAll.wp_proofBatchLinkTicket (borrow : Bool)
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
@@ -93,7 +94,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
+    (hAE : EtcdServer.applyEntries.specBatchTicket (GF := GF) (hG := hG)
+      (applySnapTicket borrow lent hmono TMsc TMsch) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
@@ -251,6 +253,9 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
       $$ [Hsup Hraise Hrt]
     · iframe Hsup Hraise Hrt
     icases row.lendApply s E ρ.wait x sa (Chan γ ρ.lw) $$ HKV with ⟨HKV, Hrow⟩
+    icases applySnapTicket_lend borrow lent hmono TMsc TMsch s ci γ E γr g (ciEff γ st.k) $$ [Hso HtokR]
+      with ⟨HtokR, Hreturn⟩
+    · iframe Hso HtokR
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
@@ -288,7 +293,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- new applied index `ai'` supplied after the commit over `Rt` (at `none` the server's removal counter raised to
     -- `ai'`, staying at most the ghost index plus one; at a lent start the store's floor raise), the rows at `g'` once
     -- `Rt` is back (`srvSnapOwnL_snap`)
-    imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g g' ai' Hgg' (by word) (TMfh := TMsch) $$ Hso
+    ihave ⟨Hso, HtokR⟩ := Hreturn $$ %g' %(ciEff γ st'.k) %Hgg' HtokR
+    imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g' g' ai' (Int.le_refl _) (by word) (TMfh := TMsch) $$ Hso
       with ⟨%Rm, %Rt, #HsdR, HRt, #HrmS, Hso⟩
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
@@ -915,6 +921,55 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     · -- `default`
       (try wp_auto)
       iapply Hfin $$ %st'' %Hst'' HsupC'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao)
+
+theorem EtcdServer.applyAll.wp_proofBatchLink
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
+    {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
+    (hrm : SrvLent.rmOptTH TMsc TMsch lent)
+    (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
+    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
+    (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
+    (hSINC : ∀ k0 : Nat, EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
+      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw) (fun γr ls => prs γr k0 ls) qo CIPc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan))
+    (hGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
+    (hCM : EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG))
+    (hSMS : EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG))
+    (hGTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
+    (hRSn : EtcdServer.ReportSnapshot.spec (GF := GF) (hG := hG))
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
+    (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
+    (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
+    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
+    (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H)
+    (hFz : ∀ cl, tmFreezeLawH (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) (TMsch cl) := by
+      exact fun cl => tmFreezeLawH_of (tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
+    (hOb : ∀ cl, tmObsLaw (GF := GF) cl (TMsc cl) := by exact fun cl => tmObsLaw_default cl)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (be := row.be) (Chan := Chan) :=
+  EtcdServer.applyAll.wp_proofBatchLinkTicket false links prs lent hmono hrm hASnap hAE hBk hLg hV hSINC
+    hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe hIES hSRT
+    hCP hFz hOb row
 
 /-- I-L. The plain server instance of the batch link. -/
 theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
