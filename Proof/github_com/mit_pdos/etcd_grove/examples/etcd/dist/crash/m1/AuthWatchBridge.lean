@@ -173,7 +173,7 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     · imodintro; iExactEq Hnew; rfl
     imodintro; iExactEq Hw; rfl
   isplitr
-  · imodintro; iExactEq Hm; rfl
+  · imodintro; imodintro; iExactEq Hm; rfl
   isplitr
   · imodintro; iExactEq Hk; rfl
   iunfold v3rpc.watchDnT
