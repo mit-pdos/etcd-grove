@@ -4,7 +4,7 @@ Proof of the spec of the same name (the auth plan's S4, 2026-10-24). Lean-first 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__AuthEnable
-public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
+public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__setRevision
 public import Spec.go_etcd_io.etcd.server.v3.auth.hasRootRole
@@ -33,14 +33,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.AuthEnable.wp_tieB
+/-- AuthEnable uses the same locked operations with either kind of close. -/
+theorem auth.authStore.AuthEnable.wp_batch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_setRevision : auth.authStore.setRevision.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post en sc0 be BL
-  wp_start as ⟨#Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
+    (hs : List AuthState) (Pre Post : IProp GF) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗ ⌜M.isOn = true⌝ ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ Wb ∗ tpAdmin st M ∗ forceCommitAt be T Wb ∗
+      adminBatchAt be M T Wb Pre Start X Post Close false ∗
+      Pre ∗ Start ∗ finishStep M hs (stepOf (authEnableF b0)) Close ∗
+      ⌜∀ en : Bool, stepOk M hs (stepOf (authEnableF en))⌝ ∗
+      capNextM M hs (stepOf (authEnableF b0)) }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"AuthEnable")) (Val #()))
+  {{ (err : GoInterface), RET #err; ∃ (b : Bool) (sc : AuthState), tpAdmin st M ∗ authWRxU st M T b sc be ∗
+      ∃ en : Bool, ⌜en = b0⌝ ∗ (Post ∨ (Pre ∗ ⌜en = true⌝)) ∗ enabledVerdict M en ∗ adminOutP M hs (stepOf (authEnableF en)) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+  intro st R M T Wb Start X Close hs Pre Post en sc0 be
+  wp_start as ⟨#Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hforce, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -57,14 +67,16 @@ theorem auth.authStore.AuthEnable.wp_tieB
   iunfold tokenProviderOkA at Htpok
   icases Htpok with ⟨%tpi, %Htpi, -, #HEnable, -, -, -, -⟩
   subst Htpi
-  iunfold authWRxB at HWR
+  iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
   ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
-  ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HBatch, #HFC, -⟩
+  iunfold adminBatchAt at Hbatch
+  icases Hbatch with ⟨%bi, %Hbi, #HBatch⟩
+  iunfold finishStep at Hfinish
   subst Hbi
+  iunfold forceCommitAt at Hforce
+  ihave #HFC := Hforce $$ %bi %rfl
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -95,12 +107,12 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists true
     isplitr
     · ipureintro; rfl
-    isplitl [Hcs]
-    · iapply csContract_noWriteF P f Pre Q Post (show true = true from rfl) $$ Hcs
+    isplitl [Hpre]
+    · iright; iframe Hpre; ipureintro; rfl
     iframe Hev
     iunfold adminOutP
     iright
@@ -117,20 +129,18 @@ theorem auth.authStore.AuthEnable.wp_tieB
     iframe Hown
   (try wp_auto)
   wp_apply HBatch as %tx Htx
-  iunfold authBatchTxOk at Htx
-  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLk⟩
+  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLock, Hops, -, #HUnlock⟩
   subst Hti
-  ihave #HLk' := HLk
-  iunfold authBatchTxLk at HLk'
-  icases HLk' with ⟨#HLock, #HRd, -, -, -, -, #HSaveEn, -, #HUnlock, -, -⟩
+  iunfold authReal.batchOps at Hops
+  icases Hops with ⟨#HRd, -, -, -, -, #HSaveEn, -, -, -⟩
   (try wp_auto)
   wp_bind (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-  iapply HLock $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+  iapply HLock $$ %hs [$Hpre $Hstart $HT $Hown]
   inext
   iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
   have Hstep := (stepOk_at (Hok false) st0 Hl0)
-  ihave #HRd' := HRd $$ %Post
+  ihave #HRd' := HRd $$ %X
   iunfold authReaderOk at HRd'
   icases HRd' with ⟨#HUG, -, -, #HRR, -⟩
   (try wp_auto)
@@ -143,7 +153,11 @@ theorem auth.authStore.AuthEnable.wp_tieB
   · -- no root user
     ihave %Hnone := userOut_null st0 (go!"root") $$ Hu
     (try wp_auto)
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (stepOf (authEnableF false)) st0 (.err .rootUserNotExist) := by
+      have : st0.users !! rootRole = none := Hnone
+      simp [stepOf, authEnableF, this]
+    ihave Hclose := Hfinish $$ %st0 %(.err .rootUserNotExist) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     wp_bind (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
@@ -162,7 +176,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
     isplitr
     · ipureintro; rfl
@@ -176,9 +190,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      have : st0.users !! rootRole = none := Hnone
-      simp [stepOf, authEnableF, this]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eRUN; iframe HeRUN; ipureintro; rfl
@@ -192,7 +204,10 @@ theorem auth.authStore.AuthEnable.wp_tieB
     have hn : ¬ isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_false Hroot.symm
     simp only [Bool.not_false]
     (try wp_auto)
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (stepOf (authEnableF false)) st0 (.err .rootRoleNotExist) := by
+      simp [stepOf, authEnableF, hroot, hn]
+    ihave Hclose := Hfinish $$ %st0 %(.err .rootRoleNotExist) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     wp_bind (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
@@ -211,7 +226,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
     · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
     isplitr
     · ipureintro; rfl
@@ -225,8 +240,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      simp [stepOf, authEnableF, hroot, hn]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eRRN; iframe HeRRN; ipureintro; rfl
@@ -237,7 +251,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   simp only [Bool.not_true]
   wp_take_receipt as Hrc
   wp_bind (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #true))
-  iapply HSaveEn $$ %st0 %Post %true [$HL $Hrc]
+  iapply HSaveEn $$ %st0 %X %true [$HL $Hrc]
   inext
   iintro HL
   (try wp_auto)
@@ -263,7 +277,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
     (Val #(GoInterface.ok ti)))
   icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-  iapply (h_refresh st R M ti (fun x => Lk x Post) ({ st0 with enabled := true } : AuthState) (hs ++ [{ st0 with enabled := true }]))
+  iapply (h_refresh st R M ti (fun x => Lk x X) ({ st0 with enabled := true } : AuthState) (hs ++ [{ st0 with enabled := true }]))
     $$ [HL Hca Hown]
   · iframe Hpkg Hinv
     isplitl [Hca]
@@ -308,7 +322,9 @@ theorem auth.authStore.AuthEnable.wp_tieB
   · iexact Hlgnn
   (try wp_auto)
   simp only [List.append_nil]
-  wp_apply HUnlock $$ %_ %Post %(hs ++ [{ st0 with enabled := true }]) [HL $Hsw $Hown $Hw1 $Hw2]
+  ihave Hclose := Hfinish $$ %st0 %(.next { st0 with enabled := true })
+    %({ st0 with enabled := true } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
+  wp_apply HUnlock $$ %_ %(hs ++ [{ st0 with enabled := true }]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
     as ⟨HPost, HT, Hown⟩
   · isplitl [HL]
     · iExactEq HL
@@ -337,7 +353,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
 
   · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev2 Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev2 Hca Hsnap; iframe Hbe Hbeok
   iexists false
   isplitr
   · ipureintro; rfl
@@ -357,6 +373,26 @@ theorem auth.authStore.AuthEnable.wp_tieB
     all_goals rfl
   · ipureintro; trivial
 
+theorem auth.authStore.AuthEnable.wp_tieB
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (h_setRevision : auth.authStore.setRevision.spec (GF := GF) (hG := hG))
+    (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
+    (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb hs Pre Q Post en sc0 be BL
+  iintro %Φ ⟨#Hpkg, #Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
+  icases ordinaryBatch false (by nofun) st be M P f T Wb Pre Q Post BL hs (stepOf (authEnableF en)) en sc0
+    $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, Hforce, Hback⟩
+  iapply (auth.authStore.AuthEnable.wp_batch h_refresh h_setRevision h_hasRootRole h_Info
+    st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
+    hs Pre Post en sc0 be)
+    $$ %Φ [$Hpkg $Hinv $Hown $HWR $Hw1 $Hw2 $Hw3 $Htpa $Hforce $HB $Hpre $Hstart $Hfinish $Hcap]
+  · ipureintro; exact ⟨HisOn, Hok⟩
+  iintro !> %err ⟨%b, %sc, Htpa, HWR, Hresp⟩
+  iapply HΦ
+  iexists b, sc
+  iframe Htpa Hresp
+  iapply Hback $$ %b %sc HWR
 
 theorem auth.authStore.AuthEnable.wp_tie
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))

@@ -10,7 +10,7 @@ record's model role is the model's step, in order (`roleGrantPermissionR`, `gran
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleGrantPermission
-public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
+public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__commitRevision
 public import Spec.go_etcd_io.etcd.server.v3.auth.isValidPermissionRange
@@ -167,16 +167,26 @@ theorem auth.wp_permX_setTy (p : Loc) (w : PermW) (ty : w32) :
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem auth.authStore.RoleGrantPermission.wp_tieB
-    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+/-- RoleGrantPermission uses the same locked operations with either kind of close. -/
+theorem auth.authStore.RoleGrantPermission.wp_batch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_valid : auth.isValidPermissionRange.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_ByteString : zap.ByteString.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name w b0 sc0 be BL
-  wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
+    (hs : List AuthState) (Pre Post : IProp GF) (r : Loc) (name : GoString) (w : Option PermW) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      roleGrantPermissionReqIs r name w ∗ ⌜roleKeysOk M hs⌝ ∗
+      authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ adminBatchAt be M T Wb Pre Start X Post Close ∗
+      Pre ∗ Start ∗ finishStep M hs (roleGrantPermissionR name w) Close ∗
+      ⌜stepOk M hs (roleGrantPermissionR name w)⌝ ∗ capNextM M hs (roleGrantPermissionR name w) }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"RoleGrantPermission")) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st M T b sc be ∗
+      respOk etcdserverpb.AuthRoleGrantPermissionResponse resp err ∗
+      adminOutP M hs (roleGrantPermissionR name w) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+  intro st R M T Wb Start X Close hs Pre Post r name w b0 sc0 be
+  wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   ihave #Htn : auth.typeNamesOk (GF := GF) $$ []
@@ -196,11 +206,11 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
   iunfold roleGrantPermissionReqIs at Hr
   icases Hr with ⟨%Hrnn, #HN, %pp, #HP, Hw⟩
   (try wp_auto)
-  iunfold authWRxB at HWR
+  iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hfl, #Hev, Hca, #Hcsn⟩
-  ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HBatch, #HFC, -⟩
+  iunfold adminBatchAt at Hbatch
+  icases Hbatch with ⟨%bi, %Hbi, #HBatch⟩
+  iunfold finishStep at Hfinish
   subst Hbi
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -212,10 +222,10 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
     (try wp_auto)
     iapply HΦ
     iexists b0, sc0
-    isplitl [Hcs]
-    · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
+    isplitl [Hpre]
+    · iright; iframe Hpre; ipureintro; nofun
     isplitl [Hbe HT Hfl Hca]
-    · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -249,10 +259,10 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       (try wp_auto)
       iapply HΦ
       iexists b0, sc0
-      isplitl [Hcs]
-      · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
+      isplitl [Hpre]
+      · iright; iframe Hpre; ipureintro; nofun
       isplitl [Hbe HT Hfl Hca]
-      · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
+      · iunfold authWRxU; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
       isplitr
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -277,27 +287,29 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
     simp only [Bool.not_true]
     (try wp_auto)
     wp_apply HBatch as %tx Htx
-    iunfold authBatchTxOk at Htx
-    icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLk⟩
+    icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLock, Hops, Hcommit, #HUnlock⟩
     subst Hti
-    ihave #HLk' := HLk
-    iunfold authBatchTxLk at HLk'
-    icases HLk' with ⟨#HLock, #HRd, -, -, #HPutR, -, -, -, #HUnlock, -, #HRGX⟩
+    iunfold adminCommit at Hcommit
+    iunfold authReal.batchOps at Hops
+    icases Hops with ⟨#HRd, -, -, #HPutR, -, -, -, -, #HRGX⟩
     (try wp_auto)
     wp_bind (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-    iapply HLock $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+    iapply HLock $$ %hs [$Hpre $Hstart $HT $Hown]
     inext
     iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
     (try wp_auto)
     wp_bind (App (Val #(methods ti.ty go!"UnsafeGetRole" ti.v)) (Val #name))
-    iapply HRGX $$ %st0 %Post %name HL
+    iapply HRGX $$ %st0 %X %name HL
     inext
     iintro %rl ⟨HL, Hrl⟩
     (try wp_auto)
     wp_if_destruct
     · ihave %Hrnone := auth.roleOutX_null st0 name $$ Hrl
       (try wp_auto)
-      wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+      have hout : (roleGrantPermissionR name (some w)) st0 (.err .roleNotFound) := by
+        simp [roleGrantPermissionR, hvalid, Hrnone]
+      ihave Hclose := Hfinish $$ %st0 %(.err .roleNotFound) %st0 %(⟨Hl0, hout, Hl0⟩)
+      wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
       · ipureintro; exact Hl0
       (try wp_auto)
       iapply HΦ
@@ -305,7 +317,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
-      · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
+      · iunfold authWRxU; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
       isplitr
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -317,8 +329,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       · ipureintro; exact tieStep_same _ _ _ _
       isplitr
       · ipureintro
-        refine ⟨Hl0, ?_⟩
-        simp [roleGrantPermissionR, hvalid, Hrnone]
+        exact ⟨Hl0, hout⟩
       simp only [outRes, authErrOf, AuthErr.var]
       iframe Hown
       iexists eRNF; iframe HeRNF; ipureintro; rfl
@@ -540,23 +551,21 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       have hrn : ({ rr with perms := xs'.map Prod.snd } : RoleRec).name = name := Hrrn
       generalize ({ rr with perms := xs'.map Prod.snd } : RoleRec) = rr' at hgp hrn ⊢
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #rl))
-      iapply HPutR $$ %st0 %Post %rl %rr' %(grantPerms ps w) %AuthSess.init [HL Hrc Hsw Hrm]
+      iapply HPutR $$ %st0 %X %rl %rr' %(grantPerms ps w) %AuthSess.init [HL Hrc Hsw Hrm]
       · iframe HL Hrc Hsw Hrm; ipureintro; rw [hrn]
         exact ⟨trivial, by decide, List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
           Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), hgp, auth.grantPerms_sorted ps w Hsrt0⟩
       inext
       iintro ⟨HL, Hsw, Hrr⟩
       (try wp_auto)
-      ihave HL : Lk (putRole st0 name (grantPerms ps w)) Post $$ [HL]
+      ihave HL : Lk (putRole st0 name (grantPerms ps w)) X $$ [HL]
       · iExactEq HL; rw [hrn]
       obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
       have Hfit' := (Hfit _ _ hstep rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstep $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0 BL (fun _ _ => iprop(True)))
-        $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-      · isplitr
-        · iapply saveRevRb_true
-        ipureintro
+      wp_apply Hcommit $$ %st %R %(putRole st0 name (grantPerms ps w)) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+        as ⟨%rev, %Hrev, HL, Hown⟩
+      · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 =>
           permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2) (hkeys h1 h2), ?_⟩
         intro hM; exact absurd hM (by simp [HMon])
@@ -567,7 +576,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
         (Val #(GoInterface.ok ti)))
       icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-      iapply (h_refresh st R M ti (fun x => Lk x Post)
+      iapply (h_refresh st R M ti (fun x => Lk x X)
           ({ putRole st0 name (grantPerms ps w) with revision := rev } : AuthState) (hs ++ [bump (putRole st0 name (grantPerms ps w))]))
         $$ [HL Hca Hown]
       · iframe Hpkg Hinv
@@ -613,7 +622,9 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       simp only [TypedPointsto.typedPointstoDef]
       iNamed Hresp
       (try wp_auto)
-      wp_apply HUnlock $$ %_ %Post %(hs ++ [bump (putRole st0 name (grantPerms ps w))]) [HL $Hsw $Hown $Hw1 $Hw2]
+      ihave Hclose := Hfinish $$ %st0 %(.next (bump (putRole st0 name (grantPerms ps w))))
+        %({ (putRole st0 name (grantPerms ps w)) with revision := rev } : AuthState) %(⟨Hl0, hstep, Hl1⟩)
+      wp_apply HUnlock $$ %_ %(hs ++ [bump (putRole st0 name (grantPerms ps w))]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
         as ⟨HPost, HT, Hown⟩
       · isplitl [HL]
         · iExactEq HL
@@ -625,7 +636,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
-      · iunfold authWRxB; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
+      · iunfold authWRxU; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
       isplitl [Header state sizeCache unknownFields]
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
@@ -642,6 +653,29 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       · iExactEq Hown
         all_goals rfl
       · ipureintro; trivial
+
+theorem auth.authStore.RoleGrantPermission.wp_tieB
+    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (h_valid : auth.isValidPermissionRange.spec (GF := GF) (hG := hG))
+    (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_ByteString : zap.ByteString.spec (GF := GF) (hG := hG))
+    (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb hs Pre Q Post r name w b0 sc0 be BL
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (roleGrantPermissionR name w) b0 sc0
+    $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
+  iapply (auth.authStore.RoleGrantPermission.wp_batch h_refresh h_valid h_String h_ByteString h_Info
+    st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
+    hs Pre Post r name w b0 sc0 be)
+    $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]
+  · ipureintro; exact ⟨Hnamelen, Hok⟩
+  iintro !> %resp %err ⟨%b, %sc, HPP, HWR, Hresp⟩
+  iapply HΦ
+  iexists b, sc
+  iframe HPP Hresp
+  iapply Hback $$ %b %sc HWR
 
 theorem auth.authStore.RoleGrantPermission.wp_tie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
