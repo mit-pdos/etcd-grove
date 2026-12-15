@@ -57915,3 +57915,26 @@ Change:
 Polarity: the fact claims less (no panic arguments), and it is now derived, not assumed. The new axiom claims, on one fixed body and one fixed receiver, what the old post claimed of the table entry. No top-level statement changes.
 
 Decision: proposed (N9b), goes to coordinator-E with the N9 batch.
+
+### 2026-12-15, #94 7746664961 (dyn, class G1), zeldovich-proving-2 (dyn helper ctx2), the returned contexts of `WithRequireLeader`, `withVersion` and `tracing.Start` pinned to `*context.valueCtx`
+
+Spec: `Perennial.EtcdGrove.WithRequireLeader.spec` (`Spec/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`, axiom `WithRequireLeader.wp_proof`), `withVersion.spec` (`Spec/go_etcd_io/etcd/client/v3/withVersion.lean`, axiom `withVersion.wp_proof`), and `tracing.Start`'s spec (after N9a's conversion: `tracing.Start.implSpec`, `Proof/k8s_io/component_base/tracing/ImplOk.lean`, axiom `tracing.Start.implOk`; on `lean` `tracing.Start.spec`).
+
+Defect: each post claims the methods of the context the axiom returns (`Done`/`Err`/`Value`/`Deadline` WP transfers of `c.ty` for `WithRequireLeader`; `ctxOk ci …` (`isContext`/`ctxQuiet`/`ctxErrs`: `Deadline`, `Done`, `Err`, `Value` of `ci.ty`) for `withVersion` and `tracing.Start`, and `ctxErrClient`/`k8sCtxOk`/`ctxNeverDone` of `ci'` for the latter) without saying what type it has, so the claim is about whatever method table a semantics instance picks for that type (the pin gate's `dyn` rows of the three axioms; class G1 of the `dyn` design, E #94 7746664961: the producer's post pins the dynamic type). `WithRequireLeader`'s post also carries a `WithCancel` triple over the result whose post claims `isContext ctx'` of the new context `ctx'`, again untyped.
+
+Evidence (each returns a `*context.valueCtx` on every path):
+- `WithRequireLeader`, `withVersion`: etcd `client/v3/ctx.go:28-38` and `:41-51`: both branches return `metadata.NewOutgoingContext(ctx, md)`; grpc v1.84.0 `metadata/metadata.go:243-245`: `return context.WithValue(ctx, mdOutgoingKey{}, rawMD{md: md})`; go1.27.3 `src/context/context.go` `WithValue` (`:728-738`): `return &valueCtx{parent, key, val}` (after the nil-parent/nil-key/comparable panics, which the preconditions exclude: the key is the non-nil comparable `mdOutgoingKey{}`).
+- `WithCancel` (the triple inside `WithRequireLeader`'s post): go1.27.3 `context.go` `WithCancel` returns `withCancel(parent)`, `c := &cancelCtx{}` (`context.go:241-243`, `:274-281`): a `*cancelCtx`.
+- `tracing.Start`: k8s.io/component-base `v0.0.0-20261018214756-cd2c1afd246a` `tracing/tracing.go:33-44`: `return utiltrace.ContextWithTrace(ctx, utilSpan), &Span{…}`; k8s.io/utils `v0.0.0-20260626114624-be93311217bd` `trace/trace.go:317-319`: `ContextWithTrace` is `context.WithValue(ctx, ContextTraceKey{}, trace)`.
+
+Proposed change:
+- `WithRequireLeader.spec`: the post gains `⌜c.ty = go.GoType.PointerType context.valueCtx.ty⌝` (beside `⌜c.ty ≠ stopCtx.ty⌝`, kept), and the inner `WithCancel` triple's post gains `⌜ctx'.ty = go.GoType.PointerType context.cancelCtx.ty⌝`.
+- `withVersion.spec`: the post gains `⌜ci.ty = go.GoType.PointerType context.valueCtx.ty⌝`.
+- `tracing.Start`'s spec: the post gains `⌜ci'.ty = go.GoType.PointerType context.valueCtx.ty⌝` (a patch on N9a's `implSpec` and witness, applied by the dyn lead after N9a lands).
+- Each axiom already takes `[context.Assumptions]`, which pin `*valueCtx`'s and `*cancelCtx`'s methods (`Deadline`/`Done`/`Err` promoted, `Value`, `String`; `cancel`) to their translated bodies.
+
+Polarity: each post gains a pure conjunct (claims more, true of the code above); no precondition changes; callers only discard the new conjunct. No top-level statement changes.
+
+Not cleared by the pin (stay `dyn` until a witness): occurrences on other binders inside Perennial's context model and the client's predicates: `childCancelSpec` (the `cancel` of a `*cancelCtx`'s children, `childrenInv`), `ctxChain`'s root case (`Value` of a chain root of another type, through `metadata.outgoingCtxOkC`/`ctxValue`), `ctxErrs`' `statusErrOk` (`Error`/`Is` of the errors `Err()` returns), and the package facts of `isPkgInit` (`Error`, class Dp). Each is passed through from the precondition (the parent's), not claimed of the new value.
+
+Decision: class approved (E #94 7746664961, producer-pins-type 7742502006); the exact text goes to E with the dyn batch.
