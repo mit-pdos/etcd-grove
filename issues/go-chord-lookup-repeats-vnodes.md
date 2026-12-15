@@ -71,8 +71,9 @@ finds no answer out of order or with a repeated vnode:
 | yes | 1 s | 20 | about a third (2026-12-11) | 35886: 0 / 0 |
 | yes | 200 us | 50 | (not run) | 77125: 0 / 0 |
 
-and none under `-race` (10 nodes, churn, 200 us). go-chord's own tests pass; `TestTCPLeave`, flaky
-before the fix (3 of 6 runs), passed 6 of 6.
+and none under `-race` (10 nodes, churn, 200 us). go-chord's own tests pass but for `TestTCPLeave`, a timing test
+(every vnode's first successor on the remaining node 100 ms after the other leaves: liveness), which is
+flaky before and after the fix alike: before, 4 failures in 21 runs; after, 5 in 36.
 
 ## Notes
 
