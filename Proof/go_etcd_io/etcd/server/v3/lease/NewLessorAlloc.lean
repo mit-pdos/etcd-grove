@@ -383,7 +383,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe HmuR HmuRest
   -- `expiredC`, `doneC`
-  imod (start_bag (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)) (.Buffered []) ec γec trivial)
+  imod (start_bag (expiredLeases GA) (.Buffered []) ec γec trivial)
     $$ Hec Heco with #HecB
   imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γdc dc $$ Hdc Hdco with Hpend
   icases ownBroadcastChan_open _ _ _ _ $$ Hpend with ⟨%γbi, #Hbi, Hpend⟩

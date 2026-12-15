@@ -352,7 +352,7 @@ the caller gives from `h1`'s own facts (`Hx`, which reads them and gives them ba
 entry's anchor, `keepAnchor`). A seal of `x`'s segment (only for an entry that is not a grant, ruling 2 of #90
 7522595641) is refuted: by the freeze (`f0 = some id`, `Renew`: `x` of the epoch of `h1`'s last entry, whose segment
 the frozen invariant keeps unsealed, `fzOk`), or, unfrozen, by the caller (`Hns`, from the seal: the last entry of
-`h1` in its epoch, the clock past it, `leasesNoExpiry` false). (#90 r7 (P1)) The floor is asked at the epoch's start
+`h1` in its epoch, the clock past it). (#90 r7 (P1)) The floor is asked at the epoch's start
 the invariant records (`Es`), read through the caller's `epochStartO γl x.ep oS`: with `oS = none` at every start
 (`Grant`, `Renew`), with `oS = some S` only at `S` (a segment's first `.promote` entry, which meets `S`'s floor and
 no other; until then `∀ τs D`, which such an entry cannot meet). (#90 r26) The wand also gives a pure fact `R` of
@@ -375,7 +375,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
             epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝ ∗ ⌜R⌝) ∗
       (⌜f0 = none⌝ -∗ ∀ sx : XEntry, ⌜x.kind ≠ .grant⌝ -∗ ⌜lastInEpoch h1 x.ep = some sx⌝ -∗
-        ⌜sx.kind = .promote → (Es0.lookup x.ep).isSome⌝ -∗ ⌜¬ leasesNoExpiry⌝ -∗ xClockPast sx.m -∗ False) ⊢
+        ⌜sx.kind = .promote → (Es0.lookup x.ep).isSome⌝ -∗ xClockPast sx.m -∗ False) ⊢
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ⌜R⌝ := by
@@ -417,12 +417,11 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
         rw [EEs]; exact (HSlH _ sx Hnone).2 hp
       ihave Hsls := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hsls
       icases (BigSepM.bigSepM_lookup_acc Hnone).1 $$ Hsls with ⟨Hs, -⟩
-      icases Hs with ⟨-, Hcp, Hsp⟩
-      ihave Hf : ▷ (False : IProp GF) $$ [Hns Hcp Hsp]
+      icases Hs with ⟨-, Hcp, -⟩
+      ihave Hf : ▷ (False : IProp GF) $$ [Hns Hcp]
       · inext
-        icases Hsp with %Hsp
         iapply Hns $$ %hf0 %sx %hk %((Hslf.1 x.ep _ sx Hnone).2.1 rfl)
-          %hsp %Hsp.1 Hcp
+          %hsp Hcp
       icases Hf with >Hf
       iexfalso; iexact Hf
     · obtain ⟨y, hy1, hyep⟩ := hy hk
@@ -514,7 +513,7 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
             epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝) ∗
       (⌜f0 = none⌝ -∗ ∀ sx : XEntry, ⌜x.kind ≠ .grant⌝ -∗ ⌜lastInEpoch h1 x.ep = some sx⌝ -∗
-        ⌜¬ leasesNoExpiry⌝ -∗ xClockPast sx.m -∗ False) ⊢
+        xClockPast sx.m -∗ False) ⊢
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 := by
@@ -529,8 +528,8 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
       isplitr
       · ipureintro; exact Hxok
       ipureintro; trivial
-    iintro %hf %sx %hk %hl %_ %hn Hc
-    iapply Hns $$ %hf %sx %hk %hl %hn Hc
+    iintro %hf %sx %hk %hl %_ Hc
+    iapply Hns $$ %hf %sx %hk %hl Hc
   imodintro
   iframe Hxh Hm Hlb Hfz Hes0
 

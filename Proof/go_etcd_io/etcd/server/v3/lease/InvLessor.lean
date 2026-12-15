@@ -1498,7 +1498,7 @@ instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (
   unfold xTtlTie xTtlAt; infer_instance
 
 /-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
-`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary (leases expiring; #90 r39), the current epoch is
+`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary, the current epoch is
 started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
 `.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
 def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=

@@ -210,12 +210,12 @@ reached some `τn`, past `e`'s real-time expiry bound (`realExpiry e oa`) if it 
 satisfy S3's condition (`xS3`, the clock's step restriction: the drift bound between
 the anchor and this reading, `Clock.readingDrift`). -/
 def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
-  iprop(⌜0 < sint.Z d⌝ ∨ (
+  iprop(⌜0 < sint.Z d⌝ ∨
     ∃ τn : Nat, realTimeLb τn ∗
-      ⌜xS3 → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
+      ⌜xS3 → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝)
 
-/-- **`Remaining()`'s exact value** (lease timing stage B, §2.1). The clock at `mono` (at least the
-caller's bound `r`), with `time`'s `startNano` `s`, and under S3 (`xS3`) a monotonic expiry's result is
+/-- **`Remaining()`'s exact value** (lease timing stage B, §2.1). The bound `mono` is at least the
+caller's bound `r`. With `time`'s `startNano` `s`, under S3 (`xS3`) a monotonic expiry's result is
 `e.ext + s − mono`, saturated at `MinInt64` (Go's `subMono`; reached only for an expiry more than `2^63 − mono + s`
 ns before the reading). (#90 r17) Under S3 a monotonic expiry's reading is in `(0, 2^62)` (the clock read's
 `ReadingCond` bounds; `Promote`'s second loop needs it for `pileInv_pile`). (#90 r45, H1) For a monotonic expiry,
