@@ -234,17 +234,40 @@ theorem runSeedLaw_true : runSeedLaw (GF := GF) (fun _ _ _ => iprop(True)) (fun 
   · iexact H
   ipureintro; trivial
 
-/-- I-L. (ledger "Amendment D1 run.spec") **The start's load row at the server's CI predicate**
-(`applyResR_start`'s `hLS`): the built thread's `ciLoadSup` (`srvRestartAtRL`'s) gives `ciLoadSupC` at `CIPc`.
-Default `runLoadLaw_srv` (`ciLoadSupC_of_sup`). -/
-def runLoadLaw (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
-  ∀ (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64),
-    ciLoadSup cl γ st ⊢ ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt
+/-- I-L. At run entry the apply thread and the Ready loop describe the same restart.
+The saved mirror covers the entire recovered log, even when Go starts
+applying at an earlier snapshot. -/
+def runLoadLaw (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (MirK : RNNames GF → w64 → Nat → IProp GF) : Prop :=
+  ∀ (γ : ApplyNames) (γn : RNNames GF) (st : ApplyState) (rt : w64) (n : Nat),
+    (st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) →
+    ciLoadSup γn.node.cl γ st ∗ MirK γn rt n ⊢
+      ciLoadSupC (CIPc γn.node.cl γ.reg γ.dn) γn.node.cl γ st rt
 
-theorem runLoadLaw_srv : runLoadLaw (GF := GF) srvCIP := by
-  unfold runLoadLaw
-  intro cl γ st rt
-  exact ciLoadSupC_of_sup cl γ st rt
+theorem runLoadLaw_srv (MirK : RNNames GF → w64 → Nat → IProp GF) :
+    runLoadLaw (GF := GF) srvCIP MirK := by
+  intro γ γn st rt n _
+  iintro ⟨#Hsup, -⟩
+  iapply ciLoadSupC_of_sup γn.node.cl γ st rt $$ Hsup
+
+/-- I-L. With zero starting offset, a cold CI loads at the end of the
+recovered log. The mirror itself is indexed by the delivered prefix. -/
+theorem runLoadLaw_start {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {MirK : RNNames GF → w64 → Nat → IProp GF} (hLS : runLoadLaw CIPc MirK)
+    (γ : ApplyNames) (γn : RNNames GF) (st : ApplyState) (n : Nat) (cl : Cluster)
+    (A : List EntryModel) (ai g : w64) (hcl : γn.node.cl = cl)
+    (ha : γn.a0 = A) (hz : ai = W64 0)
+    (hce : g = ciEff γ st.k) (hg : uint.Z g = uint.Z ai + A.length) :
+    ciLoadSup cl γ st ∗ MirK γn γn.t0 n ⊢ ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st γn.t0 := by
+  subst cl
+  apply hLS γ γn st γn.t0 n
+  intro hk _
+  rw [hce, hk, hz] at hg
+  rw [show ciEff γ (W64 0) = γ.m0.1 by unfold ciEff; rw [ite_eq_left rfl]] at hg
+  rw [ha]
+  have hz0 : uint.Z (W64 0) = 0 := by word
+  rw [hz0, Int.zero_add] at hg
+  exact Int.le_of_eq hg
 
 /-- I-L. (ledger "Amendment D1 run.spec") **The expiry arm's revocation at the server's families**
 (`run.wp_proofLink`'s `hRevL`): the open case `srvRevokeOpen` (`lease.runCfg`'s revocable conjunct) gives

@@ -80,7 +80,7 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be crRestartChan)
     (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
-    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g) MirK)
     :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
@@ -113,7 +113,7 @@ theorem EtcdServer.wp_startCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasEx
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be
       crRestartChan)
     (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
-    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g) MirK)
     (hMS : ∀ cl γ γn, MSt cl γ γn ⊢
       (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (crRestartTMt lw IrB QB cl tag)) ∗ MirS γ γn) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)

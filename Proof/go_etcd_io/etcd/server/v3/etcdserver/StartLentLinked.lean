@@ -120,7 +120,7 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hAS : ∀ tag : Option Nat,
       EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan TMht)
     (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
-    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc MirK) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
     (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag))
     (rowOwn : mvcc.api.MvccName → mvcc.KBReal → IProp GF)
     (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,

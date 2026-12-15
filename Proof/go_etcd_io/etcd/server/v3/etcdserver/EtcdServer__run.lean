@@ -898,7 +898,7 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMt : Cluster → Option Nat → TMFam GF} {MirK : RNNames GF → w64 → Nat → IProp GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
-    (tag0 : Option Nat) (hLS : runLoadLaw CIPc)
+    (tag0 : Option Nat) (hLS : runLoadLaw CIPc MirK)
     -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row
     {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
     -- (ledger "Amendment D1 held family") the stop channels' held-lock family
@@ -907,7 +907,8 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
     (ai at' : w64) (cs : Loc)
     (hP : P <+: A₀) (hai : uint.Z ai = uint.Z C.ai₀ + P.length) (hlt : lastTermIs P at')
     (hc₀ : uint.Z C.c₀ ≤ uint.Z C.ai₀) (hty : ∀ m ∈ A₀, m.typ = W32 0 ∨ m.typ = W32 1)
-    (hbnd : uint.Z C.ai₀ + A₀.length + 1 < 2 ^ 64) (hρ : C.ρ.raft = C.γr.raft) :
+    (hbnd : uint.Z C.ai₀ + A₀.length + 1 < 2 ^ 64) (hρ : C.ρ.raft = C.γr.raft)
+    (hcl : C.rn.node.cl = C.γr.raft.raft.cl) (ha : C.rn.a0 = A₀) (hz : C.ai₀ = W64 0) :
     rnMirror C.rn C.rn.t0 P.length ∗ MirK C.rn C.rn.t0 P.length ∗
     isServerC (GF := GF) K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
       (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0)
@@ -966,7 +967,8 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
   · iexists C.rn.t0; iframe Hrt Hseed
     isplitr
     · iexact HmirK
-    iapply (hLS C.γr.raft.raft.cl C.γ st₀ C.rn.t0); iexact Hsup
+    iapply runLoadLaw_start hLS C.γ C.rn st₀ P.length C.γr.raft.raft.cl A₀ C.ai₀ g₀ hcl ha hz Hce Hg
+    iframe Hsup HmirK
   ipureintro
   have hl := hP.length_le
   refine ⟨Hloop, hai, Or.inr ⟨?_, ?_⟩, ?_, hlt, Hg, Nat.le_refl _, hty, ?_, hbnd⟩
@@ -1134,7 +1136,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hNext : runNextLaw MirK := by exact runNextLaw_default)
     (hRtC : runRtCLaw MirK RtC := by exact runRtCLaw_true _)
     (hSeed : runSeedLaw MirK MirS := by exact runSeedLaw_true)
-    (hLS : runLoadLaw CIPc := by exact runLoadLaw_srv)
+    (hLS : runLoadLaw CIPc MirK := by exact runLoadLaw_srv _)
     (hRevL : runRevokeLaw (hG := hG) HkSp TMt := by exact runRevokeLaw_default) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht := by
   intro K s γ ci TM C E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
@@ -1453,6 +1455,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   icases Henv' with ⟨-, %Hnm, %Hmd, -⟩
   have Hpre0 : uint.Z ai₀ = (γn.pre.length : Int) := by
     rw [← Hkc0.2, ← HEγr]; exact Hnm.2.2
+  have hgn0 : γn.node = γr.raft.raft := by rw [← Hnm.1, HEγr]
   have hρr0 : ρ.raft = γr.raft := by rw [← Hrd]
   imod mono_nat_own_update P.length (Nat.zero_le _) $$ Hcursor with ⟨Hcursor, -⟩
   -- (I-N; member-start lead 18) the replay's boot configuration: `ep.confState` at `A₀` reports a certifiable
@@ -1471,7 +1474,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   · iapply (applyResR_start links prs qo (CIPc := CIPc) (HkS := HkSp) (TMt := TMt) (MirK := MirK) tag0 hLS
       (Chan := Chan) (be := be)
       C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ TM P A₀ (W64 P.length) at₀ cs HPA
-      (goIdx_P ai₀ P A₀ HPA Hc0a.2.2 Hbnd0) HPt Hc0a.1 Hty0 Hbnd0 hρr0)
+      (goIdx_P ai₀ P A₀ HPA Hc0a.2.2 Hbnd0) HPt Hc0a.1 Hty0 Hbnd0 hρr0
+      (congrArg SrvRaft.cl hgn0) Ha0 Hc0a.2.2)
     iframe Hseed HmirK Hcursor Hsrv appliedi appliedt confState replayConf Hcsok diskSnapshotIndex memorySnapshotIndex Hkvf Hwth Hstart
     isplitr
     · rw [hρr0]; iexact HcsA0
@@ -1487,7 +1491,6 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       iexact HWA0
     -- (auth-lease S4) in the no-snapshot mode a first start: `P = A₀ = []`
     ipureintro; intro hm
-    have hgn0 : γn.node = γr.raft.raft := by rw [← Hnm.1, HEγr]
     have hA : A₀ = [] := Hmode0 (by rw [hgn0]; exact hm)
     have hP : P = [] := by rw [hA] at HPA; exact List.prefix_nil.mp HPA
     rw [hP]; simp

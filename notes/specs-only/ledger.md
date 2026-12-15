@@ -57724,3 +57724,9 @@ The unconsumed bootContractRCQPreH draft also needs the restarted kvInv already 
 ### 2026-12-14, #92 7715602388, zeldovich-codex-1, unpublished writer agreement
 
 Before factoring the existing internal proofs in SrvLinkClose and WriterCompact. Raising the effective index uses the unpublished slot only for agreement. Generalize the proof to any positive share so the restart caller can use its remaining eighth. Preserve the signatures and half-share corollaries used by WriterPublish, WriterCompact and the server callers. No runtime, spec or trusted changes.
+
+### 2026-12-14, #92 7715602388, zeldovich-codex-1, saved CI load at run entry
+
+Before changing the internal run load law. The saved CI proof needs the mirror seeded before the Ready loop and a bound on the initial index in the recovered log. The existing law asks for the load at any cluster and term from ciLoadSup alone. Pass the existing MirK row at the node and term, and derive the bound from the initial effective index, zero starting offset and the backend log γn.a0. The delivered prefix P can be shorter. Update applyResR_start, run.wp_proofLink, the linked job and restart wrappers, and discharge the saved start's premise with restartRunLoad_of_mirK. The ordinary proof still uses ciLoadSupC_of_sup. The run and start specifications, runtime code and trusted statements stay unchanged.
+
+The isolated before and after checks against the merged server view both report the same 49,564 dependencies of `etcd_robust.spec` and zero references to the edited declarations from the types of 191 project axioms. See dispatch851 and dispatch849. This is a proof-only change under D1.

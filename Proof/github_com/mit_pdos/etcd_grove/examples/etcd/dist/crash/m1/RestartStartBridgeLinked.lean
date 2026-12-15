@@ -513,7 +513,7 @@ theorem envAus_crRestartChan (Hp : mvcc.api.persistent.law (GF := GF))
 /-! ### 9. Saved-CI `ciLoadSupC` from `savedMirK` -/
 
 /-- I-L, I-B. `ciLoadSup` + `savedMirK gBoot` gives `ciLoadSupC (ciSavedAt gBoot ...)`
-(matching `CISaved.ciLoadSup_get_saved`, ready for `z4`'s `runLoadLaw` once `MirK` is threaded). -/
+at the restored term, using the recovered-log bound supplied by `runLoadLaw`. -/
 theorem restartRunLoad_of_mirK (gBoot : GName) (γ : ApplyNames) (γn : RNNames GF)
     (st : ApplyState) (rt : w64) (n : Nat)
     (hle : st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) :
@@ -546,8 +546,7 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
     (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag
-      (fun cl j rt => srvRtCert cl j rt) (SnapshotRow.guarded p backend.backend.wp_Snapshot).be crRestartChan)
-    (hLS : runLoadLaw (GF := GF) (ciSavedAt gBoot)) :
+      (fun cl j rt => srvRtCert cl j rt) (SnapshotRow.guarded p backend.backend.wp_Snapshot).be crRestartChan) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag0
@@ -562,7 +561,7 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
     (fun γn old r m n => savedMirK_next gBoot γn old r m n)
     (runRtCLaw_saved gBoot)
     (restartBootSeed_runSeedLaw gBoot)
-    hLS
+    (restartRunLoad_of_mirK gBoot)
     (crRestartMSt_hMS gBoot γr lw γil k0 IrB QB (restartBootSeed gBoot))
 
 end bridge
