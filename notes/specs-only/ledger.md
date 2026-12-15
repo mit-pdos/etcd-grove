@@ -57868,7 +57868,7 @@ Boot supplies `.none` or `.revocable`. The latter carries the worker proof in bo
 
 **Decision.** Upamanyu approved the workload direction and wider deployment validation
 (#89 7420568193). E recommended the exact statement deletion (#89 7740604442, 7740679285).
-Frans or Upamanyu must approve the statement before landing. The standalone `leasegrant`
+Frans approved that statement change and the two validation changes (#89 7741008076). The standalone `leasegrant`
 driver is a separate request (#89 7740310042).
 
 ### Authenticated expiry and returned keys
