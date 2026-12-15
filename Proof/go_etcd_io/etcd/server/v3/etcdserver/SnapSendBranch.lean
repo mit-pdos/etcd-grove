@@ -1252,7 +1252,7 @@ theorem mergedCreate_window_replay
   imod srvWTPool_take_extra_d E γp d _ $$ Hpool Hr1 Hl1 Hg with ⟨Ht1, Hg⟩
   -- the rest buckets, at the image of the applied log's leases (lease-expiry)
   iunfold srvRestRpM at HRs
-  icases HRs with ⟨HRs, Hclh⟩
+  icases HRs with ⟨HRs, Hclh, Htag⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, lent to the observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hcl1, Hck, Hokf⟩
@@ -1454,9 +1454,9 @@ theorem mergedCreate_window_replay
       isplitl [Hra]
       · iexact Hra
       iexact Hw
-    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh]
+    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh Htag]
     · iunfold srvRestRpM
-      iframe Hclh
+      iframe Hclh Htag
       iapply srvRestRpMB_close
       iframe HLt HGI HRq HEv
       iexists f
