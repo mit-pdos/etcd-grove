@@ -26,6 +26,15 @@ statement depends on, and calls a dependency
   "Direct claims");
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
 
+Two rules decide more interface methods (coordinator-E, #94 7753516603; `etc/PinCheck.lean`): **G-1**,
+a fact `err = interface.mkOk T v` on a `GoInterface` (an error, a stream) is substituted in its scope,
+so that it reaches the `GoInterfaceOk` a predicate binds inside (`∃ ei, ⌜err = ok ei⌝ ∗ …`, `∀ ei,
+⌜err = ok ei⌝ → …`, a `match`); **G-2**, a method under a method-set guard (`if methodSet T !! m =
+some sig then … else …`, `⌜methodSet T !! m = some sig⌝ → …`) is not claimed when a `go.MethodSetIs`
+fact of a class the axiom takes says `T`'s method set has no `m`. `--selftest` runs the gate's own
+tests (`etc/pin-tests/PinCheckTests.lean`: rows these rules clear, and the negative cases that must
+stay flagged).
+
 A dependency named only negatively in the conclusion (a precondition, typically a package fact inside
 `isPkgInit`: `where: "pre"` in the raw output) is assumed by the axiom, not claimed, and not gated.
 
@@ -44,14 +53,17 @@ which top-level results reach it (the roots of `.lake/tcb.json` named in `HEADLI
 collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
-                     [--md FILE] [--fuel N] [--no-tyeq] [--no-witness] [-v]
+                     [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [-v]
+    etc/pin-check.py --selftest
 
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
 finding is gone); `--check --update` removes the stale lines (the baseline only shrinks: a new
 finding still fails). `--init` writes the baseline from scratch (for the gate's introduction only).
 `--md FILE` writes the full list grouped by package. `--raw` keeps the Lean runs' output,
 `--reuse-raw` judges a kept output without running Lean. `--no-tyeq` (the walk without type facts)
-and `--no-witness` (witnesses ignored) show what those rules clear; never with `--check --update`.
+`--no-msguard` (method-set guards not decided) and `--no-witness` (witnesses ignored) show what those
+rules clear; never with `--check --update`. A valid witness that takes a class its axiom does not is
+listed (informational: "a witness takes no class its axiom lacks", #94).
 
 Never builds: the `.olean`s must be up to date (`lake build --no-build` is checked). `$LAKE_OPTS`
 is passed to `lake`.
@@ -258,6 +270,12 @@ def report(axs, reach, colls, verbose):
             print(f"    {short(n)}  by {short(axs[n]['witness'])}"
                   + (f"  ({', '.join(f'{short(c)} := {v}' for c, v in axs[n].get('witnessSubst') or [])})"
                      if verbose else ""))
+    extra = sorted(n for n, o in axs.items() if o.get("witness") and o.get("witnessExtraClasses"))
+    if extra:
+        print(f"\n{PROG}: {len(extra)} valid witnesses take a class their axiom does not (informational):")
+        for n in extra:
+            print(f"    {short(n)}  by {short(axs[n]['witness'])}: "
+                  + ", ".join(short(c) for c in axs[n]["witnessExtraClasses"]))
     nowit = sorted(n for n, o in axs.items() if o.get("opaqueVals") and not o.get("witness"))
     if nowit:
         print(f"\n{PROG}: {len(nowit)} axioms name an `opaque` body but have no valid witness "
@@ -334,6 +352,58 @@ def write_md(path, axs, reach, colls):
                               for n in nowit))
 
 
+TESTS = os.path.join("etc", "pin-tests", "PinCheckTests.lean")
+
+
+def selftest():
+    """The gate's own tests: every axiom of `etc/pin-tests/PinCheckTests.lean` named `clear_*` has no
+    finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`. And the controls, which show the
+    `clear_` tests are not vacuous: with the rule off (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`:
+    `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and `clear_g1_*` also with `--no-subst` (G-1's
+substitution alone off: the type-fact rule before it does not clear them)."""
+    def run(*flags):
+        r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"),
+                                            f"--test={TESTS}", *flags),
+                           cwd=ROOT, env=lean_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, check=False)
+        if r.returncode != 0:
+            sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
+            sys.exit(f"{PROG}: selftest: etc/PinCheck.lean exited {r.returncode}")
+        axs = findings(json.loads(l) for l in r.stdout.splitlines() if l.startswith("{"))
+        out = {}
+        for name, o in axs.items():
+            rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
+            if o.get("trunc"):
+                rows.append(("trunc", "-"))
+            out[name.rsplit(".", 1)[-1]] = rows
+        return out
+    res = run()
+    bad, n = [], 0
+    for last, rows in sorted(res.items()):
+        if last.startswith("clear_"):
+            n += 1
+            if rows:
+                bad.append(f"{last}: expected no finding, got {rows}")
+        elif last.startswith("flag_"):
+            n += 1
+            m = "." + last.split("_")[1]
+            if not any(k in ("dyn", "dyn-cb") and key == m for k, key in rows):
+                bad.append(f"{last}: expected a dyn finding {m}, got {rows}")
+    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard")):
+        ctl = run(flag)
+        for last, rows in sorted(ctl.items()):
+            if last.startswith(f"clear_{rule}_"):
+                n += 1
+                if not any(k in ("dyn", "dyn-cb") for k, _ in rows):
+                    bad.append(f"{last} with {flag} (control): expected a dyn finding, got {rows}")
+    if n == 0:
+        sys.exit(f"{PROG}: selftest: no tests found in {TESTS}")
+    for b in bad:
+        print(f"    FAIL {b}")
+    print(f"{PROG}: selftest: {n - len(bad)}/{n} passed")
+    return 1 if bad else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--json", default=os.path.join(ROOT, ".lake", "tcb.json"))
@@ -347,12 +417,16 @@ def main():
     ap.add_argument("--init", action="store_true")
     ap.add_argument("--no-tyeq", action="store_true")
     ap.add_argument("--no-witness", action="store_true")
+    ap.add_argument("--no-msguard", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
+    if a.selftest:
+        return selftest()
     global USE_WITNESS
     USE_WITNESS = not a.no_witness
-    if (a.no_tyeq or a.no_witness) and (a.update or a.init):
-        sys.exit(f"{PROG}: --no-tyeq/--no-witness are for comparison, not for writing the baseline")
+    if (a.no_tyeq or a.no_witness or a.no_msguard) and (a.update or a.init):
+        sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness are for comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
     names = read_tcb(a.json)
@@ -363,7 +437,8 @@ def main():
         objs = [json.loads(l) for l in open(a.reuse_raw, encoding="utf-8") if l.startswith("{")]
     else:
         proof_roots.check_built(PROG, lean_env())
-        extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else [])
+        extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
+            + (["--no-msguard"] if a.no_msguard else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")

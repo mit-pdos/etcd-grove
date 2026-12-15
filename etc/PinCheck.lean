@@ -2,6 +2,11 @@
 **The pin gate** (etcd-grove#94). Not part of the lakefile; run with
 
     lake env lean --run etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE...
+    lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
+
+(`--no-tyeq`, `--no-subst`, `--no-msguard`: the walk without type facts, without G-1's substitutions,
+without G-2's guards, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
+gate's tests: `etc/pin-check.py --selftest`)
 
 normally through `etc/pin-check.py`, which takes the axioms from `.lake/tcb.json` and the module
 groups from `etc/proof_roots.py`, and judges the output. One JSON object per line.
@@ -227,7 +232,7 @@ def implKind (env : Environment) (impl : Expr) : String :=
 /-- A class type's own pins (its `FuncUnfold`/`MethodUnfold` fields, or itself if it is one)
 and the classes of its other fields (the classes it contains: imported packages' `Assumptions`,
 types' `TypeAssumptions`); memoized by the class's name. -/
-abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name))
+abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name × Array (String × Array String)))
 
 def stripForalls : Expr → Expr
   | .forallE _ _ b _ => stripForalls b
@@ -253,9 +258,33 @@ def classHead? (ty : Expr) : Option Name :=
   | .const c _ => some c
   | _ => none
 
-def classDirect (env : Environment) (memo : ClassMemo) (c : Name) : IO (Array Pin × Array Name) := do
+/-- A `go.MethodSetIs t ms` fact (a goose `method_set`/`ptr_method_set` field): `t`'s key (as
+`renderType`) and the method ids of `ms`, when `t` renders without `?` and every id of the list
+literal is a string the walk can read (`none` otherwise: no fact). The set is exact: an id not in it
+is not in `t`'s method set (`MethodSetIs.method_set_is`). -/
+def methodSetFact? (env : Environment) (ty : Expr) : Option (String × Array String) :=
+  let ty := stripForalls ty
+  if !ty.isAppOf `Perennial.go.MethodSetIs || ty.getAppNumArgs < 2 then none else
+  let args := ty.getAppArgs
+  let t := args[args.size - 2]!; let ms := args[args.size - 1]!
+  let key := renderType env t
+  if key.contains '?' || key.startsWith "InterfaceType" then none else
+  let rec elems (e : Expr) (fuel : Nat) : Option (List Expr) :=
+    match listElems? e with
+    | some xs => some xs
+    | none => if fuel = 0 then none else (unfoldHead? env e.consumeMData).bind (elems · (fuel - 1))
+  match elems ms 4 with
+  | none => none
+  | some xs =>
+    let ids := xs.map fun x =>
+      let x := x.consumeMData
+      if x.isAppOfArity ``Prod.mk 4 then strOf? env (x.getArg! 2) else none
+    if ids.any (·.isNone) then none else some (key, (ids.filterMap id).toArray)
+
+def classDirect (env : Environment) (memo : ClassMemo) (c : Name) :
+    IO (Array Pin × Array Name × Array (String × Array String)) := do
   if let some r := (← memo.get)[c]? then return r
-  let mut pins := #[]; let mut subs := #[]
+  let mut pins := #[]; let mut subs := #[]; let mut msets := #[]
   if isStructure env c then
     if let some (.ctorInfo ci) := env.find? (getStructureCtor env c).name then
       let mut t := ci.type
@@ -267,13 +296,16 @@ def classDirect (env : Environment) (memo : ClassMemo) (c : Name) : IO (Array Pi
             match unfoldPin? env d with
             | some p => pins := pins.push { p with via := c }
             | none =>
-              if let some c' := classHead? d then
-                if isStructure env c' then subs := subs.push c'
+              match methodSetFact? env d with
+              | some f => msets := msets.push f
+              | none =>
+                if let some c' := classHead? d then
+                  if isStructure env c' then subs := subs.push c'
           i := i + 1
           t := b
         | _ => break
-  memo.modify (·.insert c (pins, subs))
-  return (pins, subs)
+  memo.modify (·.insert c (pins, subs, msets))
+  return (pins, subs, msets)
 
 /-- The pins of the given instance types: every pin of every class they contain, transitively. -/
 structure PinSet where
@@ -283,6 +315,8 @@ structure PinSet where
   size : Nat := 0
   impl : Std.HashMap String String := {}      -- `kind key` → its body's kind
   wildImpl : Std.HashMap String String := {}  -- `kind base` of a generic pin → its body's kind
+  /-- the exact method sets the classes fix (`go.MethodSetIs` facts): type key → method ids -/
+  msets : Std.HashMap String (Array String) := {}
 
 def baseOf (key : String) : String := (key.splitOn "[").head!
 
@@ -296,13 +330,18 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key),
                       base := ps.base.insert (p.kind ++ " " ++ baseOf p.key), size := ps.size + 1,
                       impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl }
-    | none => if let some c := classHead? t then todo := todo.push c
+    | none =>
+      match methodSetFact? env t with
+      | some (k, ids) => unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
+      | none => if let some c := classHead? t then todo := todo.push c
   while !todo.isEmpty do
     let c := todo.back!
     todo := todo.pop
     if seen.contains c then continue
     seen := seen.insert c
-    let (pins, subs) ← classDirect env memo c
+    let (pins, subs, msets) ← classDirect env memo c
+    for (k, ids) in msets do
+      unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
     for p in pins do
       let b := p.kind ++ " " ++ baseOf p.key
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key), base := ps.base.insert b,
@@ -359,8 +398,9 @@ variable of the walk; `T` a type the walk can name). -/
 abbrev Eqs := List (Expr × Expr)
 
 /-- The cache's key: a closed term (its bound variables renamed canonically, `canon`), the polarity,
-the flip stack and the type facts about the term's variables. -/
-abbrev CacheKey := Expr × Bool × List UInt8 × Eqs
+the flip stack, the type facts about the term's variables, and the fingerprint of the method sets the
+axiom's classes fix (`Ctx.msets`: the guards they decide, "Method-set guards"). -/
+abbrev CacheKey := Expr × Bool × List UInt8 × Eqs × UInt64
 
 structure Ctx where
   env : Environment
@@ -378,6 +418,13 @@ structure Ctx where
   nmemo : IO.Ref (Std.HashMap Name Bool)
   /-- `--no-tyeq`: type facts not used (for comparison) -/
   tyeq : Bool := true
+  /-- `--no-msguard`: method-set guards not decided (for comparison) -/
+  guards : Bool := true
+  /-- `--no-subst`: G-1's substitutions not made (for comparison) -/
+  subst : Bool := true
+  /-- the exact method sets the current axiom's classes fix (`PinSet.msets`), and their fingerprint -/
+  msets : IO.Ref (Std.HashMap String (Array String))
+  msetFp : IO.Ref UInt64
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -526,7 +573,14 @@ def okTy (env : Environment) (t : Expr) : Bool :=
   let r := renderType env t
   !r.contains '?' && !r.startsWith "InterfaceType"
 
-/-- The type fact an equation `a = b` states, if any. -/
+/-- A substitution fact (G-1): `(x, r)` for `x = r`, `x` a variable of the walk of type `GoInterface`
+and `r` either `interface.mkOk T v` / `GoInterface.ok (interface.mk T v)` (a fixed type `T`) or
+`GoInterface.ok y` (`y` a term a type fact may be about). Told apart from a type fact `(x, T)` by its
+right side, never a `GoType`. -/
+def isSubstFact (f : Expr × Expr) : Bool :=
+  f.1.isFVar && (f.2.isAppOf nIfaceOk || f.2.isAppOf nIfaceMkOk)
+
+/-- The type fact an equation `a = b` states, if any; or a substitution fact (`isSubstFact`). -/
 def eqOf? (env : Environment) (a b : Expr) : Option (Expr × Expr) :=
   let one (a b : Expr) : Option (Expr × Expr) :=
     let a := a.consumeMData
@@ -537,7 +591,16 @@ def eqOf? (env : Environment) (a b : Expr) : Option (Expr × Expr) :=
       | some t => ok a t
       | none => match okArg? a, mkOkTy? b with
         | some x, some t => ok x t
-        | _, _ => none
+        | _, _ =>
+          -- G-1: `err = interface.mkOk T v` (`T` fixed), or `err = GoInterface.ok y`
+          let b := b.consumeMData
+          if a.isFVar && !b.hasLooseBVars then
+            match mkOkTy? b with
+            | some t => if okTy env t then some (a, b) else none
+            | none => match okArg? b with
+              | some y => if validX y then some (a, b) else none
+              | none => none
+          else none
   (one a b).orElse fun _ => one b a
 
 def maxAlts : Nat := 32
@@ -642,6 +705,95 @@ def canon (e : Expr) (eqs : Eqs) : Expr × Eqs :=
   let rel := eqs.filter fun (x, _) => !x.hasAnyFVar (fun f => !st.fvarSet.contains f)
   (e.replaceFVars olds news, rel.map fun (x, t) => (x.replaceFVars olds news, t))
 
+/-! ### Substituting an interface value's type (G-1; coordinator-E, #94 7753516603)
+
+A type fact about an error or a stream `err : GoInterface` (`⌜err = interface.mkOk T v⌝`) does not
+name the `GoInterfaceOk` a predicate binds inside (`errStrOk err := ∃ ei, ⌜err = GoInterface.ok ei⌝ ∗
+… methods ei.ty …`, `statusErrOk err := □ ∀ e, ⌜err = ok e⌝ → …`, a `match err with | .ok ii => …`).
+So where such a fact is in force (wherever a type fact would be, "Type facts"), `err` is replaced by
+`interface.mkOk T v` in its scope: an equivalence (`⌜x = r⌝ ∗ P x ⊣⊢ ⌜x = r⌝ ∗ P r`), after which
+the inner `interface.mkOk T v = GoInterface.ok ei` is the type fact `ei.ty = T` (and a `match` on it
+reduces, `walk`'s matcher case). A fact `err = GoInterface.ok y` substitutes only when a type fact
+`y.ty = T` is in force too, as `GoInterface.ok ⟨T, y.v⟩` (the same value: `y = ⟨y.ty, y.v⟩`); with
+no type known it is dropped (nothing is learnt). Only a variable of the walk (`_pinA`/`_pinV`, a binder
+whose type holds an interface value) is substituted, the first fact per variable. -/
+
+/-- `GoInterface.ok ⟨T, y.v⟩`, with `r = GoInterface.ok y`'s instance argument. -/
+def okOfTy (r t y : Expr) : Expr :=
+  let inst := r.getAppArgs.extract 0 (r.getAppNumArgs - 1)
+  mkAppN r.getAppFn (inst.push
+    (mkAppN (mkConst nIfaceOkMk) (inst.push t |>.push (mkAppN (mkConst `Perennial.GoInterfaceOk.v) (inst.push y)))))
+
+/-- The type facts of `alt` added to `eqs`, and its substitution facts applied to the scope `es`. -/
+def extendScope (eqs alt : Eqs) (es : List Expr) : Eqs × List Expr :=
+  let eqs' := eqs ++ alt.filter (!isSubstFact ·)
+  let subs : List (Expr × Expr) := (alt.filter isSubstFact).foldl (fun acc (x, r) =>
+    if acc.any (·.1 == x) then acc else
+    if (mkOkTy? r).isSome then acc ++ [(x, r)] else
+    match okArg? r with
+    | some y => match eqs'.find? (·.1 == y) with
+      | some (_, t) => acc ++ [(x, okOfTy r.consumeMData t y)]
+      | none => acc
+    | none => acc) []
+  if subs.isEmpty then (eqs', es) else
+  (eqs', es.map fun e => subs.foldl (fun e (x, r) => e.replaceFVar x r) e)
+
+/-! ### Method-set guards (G-2; coordinator-E, #94 7753516603)
+
+A method an `Is`/`Unwrap` walk calls only if the receiver has it, `if methodSet ii.ty !! "Is" = some
+sig then {{ … methods ii.ty "Is" … }} else ⌜…⌝` (`errors.errorWalkNode`), or under `⌜methodSet T !! m =
+some sig⌝ → …`, is not claimed when `T`'s method set lacks `m`: the condition is false, so the `if` is
+its `else` branch and the implication `True`. Decided only from a `go.MethodSetIs T ms` fact (exact:
+an id not in `ms` is not in `T`'s method set) contained in a class the axiom takes (as pins are,
+`PinSet.msets`; goose's `method_set`/`ptr_method_set` fields of `T.TypeAssumptions`), with `T` a fixed
+type (written, or by a type fact in force), and only when `ms` has no entry for `m`; a present `m`
+(with whatever signature), an unknown type or a type whose method set no class of the axiom fixes
+leaves the guard undecided, and both branches walked. -/
+
+/-- `(T's key, m)` of a condition `methodSet T !! m = some _` (either way round), `T` normalized by
+the type facts in force. -/
+def msGuard? (env : Environment) (eqs : Eqs) (cond : Expr) : Option (String × String) := do
+  let c := cond.consumeMData
+  guard (c.isAppOfArity ``Eq 3)
+  let (l, r) := (c.getArg! 1 |>.consumeMData, c.getArg! 2 |>.consumeMData)
+  let lk ← if r.isAppOf ``Option.some then some l else if l.isAppOf ``Option.some then some r else none
+  -- `GMap.lookup (methodSet T) m`
+  let (mp, m) ← if lk.isAppOf `Perennial.GMap.lookup && lk.getAppNumArgs ≥ 2 then
+      some (lk.getArg! (lk.getAppNumArgs - 2), lk.getArg! (lk.getAppNumArgs - 1))
+    else match lk with
+      | .app (.proj `Perennial.GMap _ mp) m => some (mp, m)
+      | _ => none
+  let mp := mp.consumeMData
+  let t ← if (mp.isAppOf `Perennial.methodSet || mp.isAppOf `Perennial.GoTypeFns.methodSet) && mp.getAppNumArgs ≥ 1 then
+      some mp.appArg!
+    else match mp with
+      | .app (.proj `Perennial.GoTypeFns _ _) t => some t
+      | _ => none
+  let t := normTy eqs t
+  guard (okTy env t)
+  let ms ← strOf? env m
+  return (renderType env t, ms)
+
+/-- Whether a method-set guard is false: the type's exact method set (fixed by the axiom's classes)
+lacks the method. -/
+def guardFalse (msets : Std.HashMap String (Array String)) (env : Environment) (eqs : Eqs) (cond : Expr) : Bool :=
+  match msGuard? env eqs cond with
+  | some (k, m) => match msets[k]? with
+    | some ids => !ids.contains m
+    | none => false
+  | none => false
+
+/-- The guard of `⌜c⌝` (an Iris pure proposition, through `□`/`<pers>`/`<affine>`), or of a `Prop`. -/
+partial def pureOf (e : Expr) : Expr :=
+  let e := e.consumeMData
+  match e.getAppFn with
+  | .const c _ =>
+    let n := e.getAppNumArgs
+    if c == nPure && n == 3 then e.getArg! 2
+    else if (c == nPers || c == nIntu || c == nAff) && n == 3 then pureOf (e.getArg! 2)
+    else e
+  | _ => e
+
 /-- Whether a proposition is a continuation's application (`Φ v`, `Φ` a bound variable): the right
 side of the wand whose left side is a triple's postcondition. -/
 def isVarApp (e : Expr) : Bool :=
@@ -673,6 +825,13 @@ partial def branches (e : Expr) : List Expr :=
   if e.isAppOfArity ``ite 5 then branches (e.getArg! 3) ++ branches (e.getArg! 4)
   else [e]
 
+def runMeta (env : Environment) (x : MetaM α) (hb : Nat := 0) : IO α := do
+  let opts : Options := ({} : Options) |>.insert `maxRecDepth (.ofNat 100000)
+  let ctx : Core.Context := { fileName := "<pin-check>", fileMap := default, options := opts,
+                              maxHeartbeats := hb }
+  let (a, _) ← (x.run' {} {}).toIO ctx { env }
+  return a
+
 abbrev SeenKey := Expr × Bool × UInt64
 
 partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet SeenKey))
@@ -698,6 +857,14 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
   let inst (d b : Expr) : IO Expr := do
     if cx.tyeq && (← needsName cx d) then return b.instantiate1 (← freshVar cx)
     return b.instantiate1 dummy
+  -- a scope under the facts of `alt` (type facts added, substitutions applied: G-1)
+  let under (alt : Eqs) (es : List Expr) : IO Unit := do
+    let (eqs', es') := extendScope eqs (if cx.subst then alt else alt.filter (!isSubstFact ·)) es
+    for x in es' do walkAt pos fl eqs' x
+  -- a method-set guard the axiom's classes decide false (G-2)
+  let gFalse (cond : Expr) : IO Bool := do
+    if !cx.guards then return false
+    return guardFalse (← cx.msets.get) env eqs (pureOf cond)
   match e with
   | .forallE _ d b _ =>
     let nondep := !b.hasLooseBVar 0
@@ -709,7 +876,9 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
     | none =>
       let b' ← inst d b
       if nondep then
-        for alt in alts d do walkAt pos fl (eqs ++ alt) b'
+        -- `c → P` with `c` a false method-set guard: `True`
+        if ← gFalse d then return
+        for alt in alts d do under alt [b']
       else go b'
   | .lam _ d b _ => go d; go (← inst d b)
   | .letE _ t v b _ => go t; go v; go (b.instantiate1 v)
@@ -725,19 +894,31 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
         for a in args[:n-2] do go a
         let l := args[n-2]!; let r := args[n-1]!
         walkAt (!pos) (pushFlip fl (if isVarApp r then 1 else 0)) eqs l
-        for alt in alts l do walkAt pos fl (eqs ++ alt) r
+        -- `⌜c⌝ -∗ P` / `⌜c⌝ → P` with `c` a false method-set guard: `True`
+        if ← gFalse l then return
+        for alt in alts l do under alt [r]
         return
       if ((c == nSep || c == nAnd) && n == 4) || (c == ``And && n == 2) then
         let cs := conjuncts e
         let as := if cx.tyeq then cs.foldl (fun a l => prodAlts a (eqAlts env l)) [[]] else [[]]
-        for alt in as do
-          for l in cs do walkAt pos fl (eqs ++ alt) l
+        for alt in as do under alt cs
         return
       if (c == ``ite || c == ``dite) && n == 5 then
         go args[0]!; go args[1]!; go args[2]!
-        for alt in (if cx.tyeq then propAlts env args[1]! else [[]]) do walkAt pos fl (eqs ++ alt) args[3]!
+        -- `if c then A else B` with `c` a false method-set guard: `B`
+        unless ← gFalse args[1]! do
+          for alt in (if cx.tyeq then propAlts env args[1]! else [[]]) do under alt [args[3]!]
         go args[4]!
         return
+      -- a `match` on a constructor (`GoInterface.ok ⟨T, v⟩` after a G-1 substitution): its branch
+      if cx.tyeq && cx.subst && (e.find? fun x => x.isConstOf nIfaceOk || x.isConstOf nIfaceMkOk).isSome &&
+          Meta.isMatcherCore env c then
+        let r ← try _root_.runMeta env (do
+            match ← Meta.reduceMatcher? e with
+            | .reduced e' => pure (some e'.headBeta)
+            | _ => pure none)
+          catch _ => pure none
+        if let some e' := r then go e'; return
       if bothWays.contains c then
         for a in args do walkAt pos (pushFlip fl 2) eqs a
         return
@@ -765,7 +946,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
             | none => pure false
             | some e' =>
               cx.stats.modify fun m => m.insert c (m.getD c 0 + 1)
-              let key : CacheKey := (ce, pos, fl, ceqs)
+              let key : CacheKey := (ce, pos, fl, ceqs, ← cx.msetFp.get)
               let found ← match (← cx.cache.get)[key]? with
                 | some r => pure (some r)
                 | none =>
@@ -804,13 +985,6 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       go fn
       for a in args do go a
   | _ => pure ()
-
-def runMeta (env : Environment) (x : MetaM α) (hb : Nat := 0) : IO α := do
-  let opts : Options := ({} : Options) |>.insert `maxRecDepth (.ofNat 100000)
-  let ctx : Core.Context := { fileName := "<pin-check>", fileMap := default, options := opts,
-                              maxHeartbeats := hb }
-  let (a, _) ← (x.run' {} {}).toIO ctx { env }
-  return a
 
 /-- The leading binders of a type: instance class types, hypothesis types, other binder types and
 the conclusion; a hypothesis `x ∈ [a, ...]` on a binder `x` is not a hypothesis but a range: the
@@ -1062,7 +1236,7 @@ def checkSpecHyp (cx : Ctx) (cmemo : ClassMemo) (pinTys : Array Expr) (t : Expr)
 
 /-- A valid witness of the axiom, or the reasons the candidates failed. -/
 def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
-    (ax : Name) : IO (Option (Name × Array (Name × String)) × Array (Name × String)) := do
+    (ax : Name) : IO (Option (Name × Array (Name × String) × Array String) × Array (Name × String)) := do
   let env := cx.env
   let some ci := env.find? ax | return (none, #[])
   let mut why := #[]
@@ -1084,7 +1258,13 @@ def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Ar
           if let some s ← checkSpecHyp cx cmemo (m.instTys ++ m.classes) h then bad := some s; break
       match bad with
       | some s => why := why.push (w, s)
-      | none => return (some (w, m.subst), why)
+      | none =>
+        -- the classes the witness takes that the axiom does not (allowed, reported: #94, "a witness
+        -- takes no class its axiom lacks")
+        let extra := m.classes.map fun c => match classHead? c with
+          | some n => n.toString
+          | none => "?"
+        return (some (w, m.subst, extra), why)
   return (none, why)
 
 def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
@@ -1095,6 +1275,10 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
   let (inst, insts) ← splitBinders env cx.tyeq ci.type
   let pins ← pinSet env cmemo inst
   cx.fuel.set fuel; cx.trunc.set false; cx.opaqueVals.set {}
+  cx.msets.set pins.msets
+  -- the method sets the guards are decided by: part of the cache key (`CacheKey`)
+  let fpList := (pins.msets.toList.map fun (k, ids) => k ++ ":" ++ ",".intercalate (ids.toList.mergeSort (· ≤ ·))).mergeSort (· ≤ ·)
+  cx.msetFp.set (if cx.guards then hash fpList else 0)
   let accH ← IO.mkRef ({} : DepSet)
   let accC ← IO.mkRef ({} : DepSet)
   let seenH ← IO.mkRef ({} : Std.HashSet SeenKey)
@@ -1104,7 +1288,9 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
     for o in other do walk cx accC seenC "" false [] [] o
     -- the hypotheses' type facts hold in the conclusion
     let alts := if cx.tyeq then hyps.foldl (fun a h => prodAlts a (eqAlts env h)) [[]] else [[]]
-    for alt in alts do walk cx accC seenC "" true [] alt concl
+    for alt in alts do
+      let (eqs', cs) := extendScope [] (if cx.subst then alt else alt.filter (!isSubstFact ·)) [concl]
+      for c in cs do walk cx accC seenC "" true [] eqs' c
   -- a method a type fact fixed (`dynT`, its key `T.m`): pinned, it is no finding; unpinned, it stays
   -- the interface-method finding it was (`dyn .m`, so that the rewrite only clears findings); both
   -- listed (`dyn-typed`) with the type
@@ -1150,9 +1336,12 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
     ("pinClasses", Json.arr ((inst.filterMap fun t => match t.getAppFn with
       | .const c _ => some (Json.str c.toString) | _ => none))),
     ("opaqueVals", Json.arr (opaques.toArray.map (Json.str ·.toString))),
-    ("witness", match wit with | some (w, _) => Json.str w.toString | none => Json.null),
+    ("witness", match wit with | some (w, _, _) => Json.str w.toString | none => Json.null),
     ("witnessSubst", match wit with
-      | some (_, s) => Json.arr (s.map fun (c, v) => Json.arr #[Json.str c.toString, Json.str v])
+      | some (_, s, _) => Json.arr (s.map fun (c, v) => Json.arr #[Json.str c.toString, Json.str v])
+      | none => Json.null),
+    ("witnessExtraClasses", match wit with
+      | some (_, _, x) => Json.arr (x.map Json.str)
       | none => Json.null),
     ("witnessRejected", Json.arr (why.map fun (w, s) => Json.arr #[Json.str w.toString, Json.str s])),
     ("ms", toJson ((← IO.monoMsNow) - t0))]
@@ -1164,13 +1353,30 @@ unsafe def main (args : List String) : IO UInt32 := do
   for a in args do
     if let some d := a.dropPrefix? "--fuel=" then cfg := { cfg with fuel := d.toString.toNat! }
   let axFile := args.findSome? fun a => (a.dropPrefix? "--axioms=").map (·.toString)
+  let testFile := args.findSome? fun a => (a.dropPrefix? "--test=").map (·.toString)
   let mods : Array Name := (args.filter (!·.startsWith "--")).toArray.map String.toName
-  let some f := axFile | IO.eprintln "usage: etc/PinCheck.lean --axioms=FILE [--fuel=N] [--no-tyeq] MODULE..."; return 2
-  if mods.isEmpty then IO.eprintln "no modules"; return 2
   let out ← IO.getStdout
   let emit := fun (j : Json) => do out.putStrLn j.compress; out.flush
   let t0 ← IO.monoMsNow
-  let env ← importModules (mods.map fun m => { module := m, importAll := true }) {} (loadExts := true)
+  -- `--test=FILE`: the gate's own tests (`etc/pin-tests/`, `etc/pin-check.py --selftest`): the file
+  -- is elaborated (its imports built), and its own axioms checked
+  if testFile.isNone && (axFile.isNone || mods.isEmpty) then
+    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard]"
+    return 2
+  let (env, names) ← match testFile, axFile with
+    | some tf, _ => do
+      let input ← IO.FS.readFile tf
+      let some env ← Lean.Elab.runFrontend input {} (toString tf) `PinCheckTest
+        | throw (IO.userError s!"{tf}: elaboration failed")
+      let mut ns : Array Name := #[]
+      for (n, ci) in env.constants.map₂.toList do
+        if let .axiomInfo _ := ci then
+          unless n.isInternal do ns := ns.push n
+      pure (env, ns.qsort (·.toString < ·.toString))
+    | none, f => do
+      let env ← importModules (mods.map fun m => { module := m, importAll := true }) {} (loadExts := true)
+      let names := (← IO.FS.lines (f.getD "")).filter (· ≠ "") |>.map String.toName
+      pure (env, names)
   let t1 ← IO.monoMsNow
   emit (Json.mkObj [("t", "imported"), ("ms", t1 - t0), ("modules", mods.size)])
   -- the modules importing each module (witness candidates)
@@ -1182,8 +1388,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   let cx : Ctx := { env, rmemo, cache := ← IO.mkRef {}, fuel := ← IO.mkRef 0,
                     trunc := ← IO.mkRef false, opaqueVals := ← IO.mkRef {}, stats := ← IO.mkRef {},
                     fresh := ← IO.mkRef 0, nmemo := ← IO.mkRef {},
-                    tyeq := !args.contains "--no-tyeq" }
-  let names := (← IO.FS.lines f).filter (· ≠ "") |>.map String.toName
+                    tyeq := !args.contains "--no-tyeq", guards := !args.contains "--no-msguard",
+                    subst := !args.contains "--no-subst",
+                    msets := ← IO.mkRef {}, msetFp := ← IO.mkRef 0 }
   let mut n : Nat := 0
   for nm in names do
     cx.stats.set {}
