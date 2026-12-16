@@ -4,6 +4,7 @@ module
 public import Perennial.Code.encoding.binary
 public import Perennial.Code.errors
 public import Perennial.Golang.Defn
+public import TrustedCode.compress.gzip
 
 @[expose] public section
 
@@ -90,6 +91,58 @@ noncomputable def NewWriter [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewWriterLevel [GooseExts] [GoGlobalContext] : GoString :=
   go!"compress/gzip.NewWriterLevel"
 
+/-- NewReader creates a new [Reader] reading the given reader.
+    If r does not also implement [io.ByteReader],
+    the decompressor may read more data than necessary from r.
+
+    It is the caller's responsibility to call [Reader.Close] when done.
+
+    The Reader.[Header] fields will be valid in the [Reader] returned.
+
+    go: gunzip.go:92:6 -/
+noncomputable def NewReader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Reader.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Reader.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (Var "r"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Reader.ty))) (App (Val (GoInstruction (GoZeroVal Reader.ty))) (Val #())))
+  (Let "z" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Reader.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Reader.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "z"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Reader.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "r"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"Reset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "z"))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Reader.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Reader.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Reader.ty)))) (Pair (Var "z") (Var "$r0")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
 noncomputable instance info' : PkgInfo pkg_id.compress.gzip where
   pkgImportedPkgs := [pkg_id.encoding.binary, pkg_id.errors]
 
@@ -159,12 +212,16 @@ class Reader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   isUnderlying : go.IsUnderlying Reader.underlying Reader.underlying
   method_set : go.MethodSetIs Reader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Reader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Multistream", (some (go.signature.Signature [go.bool] false []))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"Reset", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.error]))), (go!"compress/gzip.readHeader", (some (go.signature.Signature [] false [Header.ty, go.error]))), (go!"compress/gzip.readString", (some (go.signature.Signature [] false [go.string, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Close" Reader.Close.impl
+  ptr_Reset_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Reset" Reader.Reset.impl
 
 attribute [instance] Reader.TypeAssumptions.type_repr
   Reader.TypeAssumptions.underlying
   Reader.TypeAssumptions.isUnderlying
   Reader.TypeAssumptions.method_set
   Reader.TypeAssumptions.ptr_method_set
+  Reader.TypeAssumptions.ptr_Close_unfold
+  Reader.TypeAssumptions.ptr_Reset_unfold
 
 opaque Writer.nonempty_type : NonemptyType.{0}
 def Writer : Type := Writer.nonempty_type.type
@@ -189,12 +246,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Header_instance : Header.TypeAssumptions
   Reader_instance : Reader.TypeAssumptions
   Writer_instance : Writer.TypeAssumptions
+  NewReader_unfold : FuncUnfold NewReader [] NewReader.impl
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
 
 attribute [instance] Assumptions.Header_instance
   Assumptions.Reader_instance
   Assumptions.Writer_instance
+  Assumptions.NewReader_unfold
   Assumptions.import_binary_Assumption
   Assumptions.import_errors_Assumption
 

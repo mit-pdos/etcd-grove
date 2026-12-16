@@ -14,7 +14,11 @@ translate = ["!*", "init.0", "NewBinaryTieredBufferPool", "defaultBufferPoolSize
   "emptyBuffer.ReadOnlyData", "emptyBuffer.Ref", "emptyBuffer.Free", "emptyBuffer.Len",
   "SliceBuffer.ReadOnlyData", "SliceBuffer.Ref", "SliceBuffer.Free", "SliceBuffer.Len",
   "BufferSlice.Len", "BufferSlice.Ref", "BufferSlice.Free", "BufferSlice.CopyTo",
-  "BufferSlice.Materialize", "BufferSlice.MaterializeToBuffer"]
+  "BufferSlice.Materialize", "BufferSlice.MaterializeToBuffer",
+  # (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) what grpc's translated `compress` and
+  # `decompress` call: buffer_slice.go:121 `BufferSlice.Reader`, :160 `Reader.Close`, :237 `NewWriter`,
+  # :249 `ReadAll` (the model's, without the label: its `MODEL:` comment)
+  "BufferSlice.Reader", "Reader.Close", "NewWriter", "ReadAll"]
 imports = ["!*", "fmt", "sync", "sync/atomic", "io", "google.golang.org/grpc/internal",
   "google.golang.org/grpc/internal/mem"]
 
