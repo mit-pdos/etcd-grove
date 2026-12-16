@@ -1656,7 +1656,9 @@ in `srvRawStreamIs` are then the model's translated methods): grpc-go v1.84.0 `s
 &serverStream{...}`), `:1433-1436` (`wrappedStream` is `ss` unless `opts.streamWrapper`, set only by the
 xDS-internal `xdsFilterWrapperOption`, `:668-672`), `:1450`/`:1457` (the handler or the stream
 interceptor gets `wrappedStream`); the model's `models/grpc/server.go:1188,1251-1273`; `grpcSrvNew`'s
-`srvOptsIs` has `streamWrapper' = zero_val`. -/
+`srvOptsIs` has `streamWrapper' = zero_val`. (#94 pinE, 2026-12-16) The returned error's `srvErrOk` is
+marked `callerSupplied`, as in `grpcRunOkMd`: the caller's stream handler produces it (etcd's
+`_Watch_Watch_Handler`, `api/etcdserverpb/rpc_grpc.pb.go:437`), grpc reads it (`server.go:1450-1461`). -/
 def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -1668,7 +1670,7 @@ def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sic
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
       srvStreamChainWP iprop(True) #info sics mh #srv #st
-        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
           threadTokBelowTop)))
 
 instance grpcStreamRunOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)

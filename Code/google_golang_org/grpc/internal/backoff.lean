@@ -4,6 +4,7 @@ module
 public import Perennial.Code.errors
 public import Code.google_golang_org.grpc.backoff
 public import Perennial.Golang.Defn
+public import TrustedCode.google_golang_org.grpc.internal.backoff
 
 @[expose] public section
 
@@ -120,6 +121,9 @@ class Exponential.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_Config : ∀ (x : Exponential) (y : _root_.Perennial.google_golang_org.grpc.backoff.Config), go.IsGoStepPureDetTagged under (StructFieldSet Exponential.underlying go!"Config") (PairV #x #y) (Val #(({ x with Config' := y } : Exponential)))
   method_set : go.MethodSetIs Exponential.ty [(go!"Backoff", (some (go.signature.Signature [go.int] false [(go.GoType.Named go!"time.Duration" [])])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Exponential.ty) [(go!"Backoff", (some (go.signature.Signature [go.int] false [(go.GoType.Named go!"time.Duration" [])])))]
+  Backoff_unfold : MethodUnfold Exponential.ty go!"Backoff" Exponential.Backoff.impl
+  ptr_Backoff_unfold : MethodUnfold (go.GoType.PointerType Exponential.ty) go!"Backoff" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Exponential.ty go!"Backoff"))) (App (Val (GoInstruction (GoLoad Exponential.ty))) (Var "$r"))))
 
 attribute [instance] Exponential.TypeAssumptions.type_repr
   Exponential.TypeAssumptions.underlying
@@ -127,6 +131,8 @@ attribute [instance] Exponential.TypeAssumptions.type_repr
   Exponential.TypeAssumptions.set_Config
   Exponential.TypeAssumptions.method_set
   Exponential.TypeAssumptions.ptr_method_set
+  Exponential.TypeAssumptions.Backoff_unfold
+  Exponential.TypeAssumptions.ptr_Backoff_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Strategy_instance : Strategy.TypeAssumptions

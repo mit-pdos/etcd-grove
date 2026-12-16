@@ -2,13 +2,13 @@
 Trusted code for the Go `net/url` package (Go 1.27.3), in namespace `net.url` like the generated
 package (`Code/net/url.toml`): the initializer of `urlstrictcolons`, which `parseHost` reads.
 
-It also imports the names-only translations of `internal/godebug` and `net/netip`: `parseHost`'s
-body names `godebug.Setting`'s `Value` and `IncNonDefault` and `netip.ParseAddr`/`Addr.Is4`, but
-`net/url`'s configuration keeps neither package among its imports (their initializers do not run,
-as before `parseHost` was translated: `internal/godebug`'s `init` hands the runtime its update hook,
-`net/netip`'s calls `unique.Make`), so the generated module does not import them and resolves the
-names through this one. Every call of theirs is on a branch `url.Parse.spec`'s premise excludes
-(`Proof/net/url/Defs.lean`, `parseOk`): a call of a names-only function is stuck.
+It also imports the translations of `internal/godebug` and `net/netip`: `parseHost`'s body names
+`godebug.Setting`'s `Value` and `IncNonDefault` and `netip.ParseAddr`/`Addr.Is4`. Until 2026-12-16
+`net/url`'s configuration kept neither package among its imports and the generated module resolved the
+names through this one; since then (etcd-grove#94 pinC boot) it imports both, and the four are `opaque`
+bodies those packages' `Assumptions` pin (`TrustedCode/internal/godebug.lean`, `TrustedCode/net/netip.lean`).
+Every call of theirs is on a branch `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`,
+`parseOk`).
 -/
 module
 

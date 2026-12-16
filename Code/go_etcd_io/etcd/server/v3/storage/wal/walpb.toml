@@ -16,7 +16,11 @@ imports = ["!*", "errors", "fmt", "go.etcd.io/raft/v3/raftpb", "google.golang.or
 # faithful)
 # (etcd-grove#32, 2026-11-22) the `init` function (the file descriptor's registration) trusted:
 # a model that does nothing (TrustedCode/go_etcd_io/etcd/server/v3/storage/wal/walpb.lean; until then names-only, the axiom `initFuncsOk`)
-trusted = ["Record.Reset", "init.0"]
+# (etcd-grove#94 pinC boot, 2026-12-16) `(*Snapshot).String` (record.pb.go:104, `protoimpl.X.MessageStringOf(x)`,
+# protobuf reflection), which `ValidateSnapshotForWrite`'s error messages call (record.go:47-54): an `opaque` body
+# (the same file), to which the `Assumptions` pin the table entry; nothing is claimed about it. Until then
+# names-only (`!*.String` above), a translate-closure row.
+trusted = ["Record.Reset", "init.0", "Snapshot.String"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

@@ -315,6 +315,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Mmap_unfold : FuncUnfold Mmap [] Mmap.impl
   Munmap_unfold : FuncUnfold Munmap [] Munmap.impl
   Madvise_unfold : FuncUnfold Madvise [] Madvise.impl
+  Mlock_unfold : FuncUnfold Mlock [] Mlock.impl
+  Munlock_unfold : FuncUnfold Munlock [] Munlock.impl
   Fallocate_unfold : FuncUnfold Fallocate [] Fallocate.impl
   import_syscall_Assumption : _root_.Perennial.syscall.Assumptions
 
@@ -613,6 +615,8 @@ attribute [instance] Assumptions.CPUSet_instance
   Assumptions.Mmap_unfold
   Assumptions.Munmap_unfold
   Assumptions.Madvise_unfold
+  Assumptions.Mlock_unfold
+  Assumptions.Munlock_unfold
   Assumptions.Fallocate_unfold
   Assumptions.import_syscall_Assumption
 

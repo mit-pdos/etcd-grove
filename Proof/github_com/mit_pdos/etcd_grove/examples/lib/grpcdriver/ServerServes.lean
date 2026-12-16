@@ -187,6 +187,7 @@ theorem echo_runOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 
@@ -231,6 +232,7 @@ theorem fail_runOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 
@@ -332,6 +334,7 @@ theorem meta_runOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 

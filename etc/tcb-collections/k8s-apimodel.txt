@@ -11,6 +11,8 @@ axiom appsv1.DaemonSet.DeepCopyObject.implOk 16202875141330789141
 axiom corev1.Node.DeepCopyObject.implOk 4020664835887433383
 axiom corev1.Pod.DeepCopyObject.implOk 2421203024398907068
 axiom rand.Int63n.wp_proof 553358378012113509
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
 opaque Perennial.k8s_io.api.apps.v1.Resource.impl
 opaque Perennial.k8s_io.api.core.v1.Node.DeepCopyObject.impl
@@ -51,3 +53,5 @@ opaque Perennial.net.http.response.Flush.impl
 opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
+opaque Perennial.net.netip.Addr.Is4.impl
+opaque Perennial.net.netip.ParseAddr.impl

@@ -19,14 +19,22 @@
 # names for the generated module. `urlstrictcolons` is trusted, its initializer a no-op that leaves
 # it unallocated (a load is stuck; until then a `[[skip]]` entry with the same reason); `fmt` is
 # imported for `parseHost`'s `fmt.Errorf`.
+# (etcd-grove#94 pinC boot, 2026-12-16) `internal/godebug` and `net/netip` imported after all, so that `net/url`'s
+# `Assumptions` pin the four names `parseHost` calls (`godebug.Setting.Value`/`IncNonDefault`,
+# `netip.ParseAddr`/`Addr.Is4`, trusted `opaque` bodies in those packages; until then names-only, translate-closure
+# rows of every axiom whose classes pin `parseHost`). Their initializers now run: `internal/godebug`'s `init` is a
+# trusted model that does nothing (TrustedCode/internal/godebug.lean) and `net/netip`'s two `unique.Make` sentinels
+# are `[[skip]]`ped (Code/net/netip.toml).
 translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", "shouldEscape",
              "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded",
              "Parse", "parse", "getScheme", "parseAuthority", "URL.setPath",
              "URL.setFragment", "validUserinfo", "validOptionalPort", "stringContainsCTLByte",
              "User", "UserPassword", "URL.String", "URL.EscapedFragment", "URL.Hostname",
              "URL.Port", "splitHostPort", "Userinfo.Username", "Userinfo.Password",
-             "Userinfo.String", "parseHost"]
-imports = ["!*", "strings", "errors", "fmt"]
+             "Userinfo.String", "parseHost",
+             # (#94 pinC http, 2026-12-16) the net/http model's translated `modelParseRequestURI` calls it
+             "ParseRequestURI"]
+imports = ["!*", "strings", "errors", "fmt", "internal/godebug", "net/netip"]
 trusted = ["urlstrictcolons"]
 
 # translate the definitions of all type declarations goose supports

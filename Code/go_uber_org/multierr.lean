@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.bytes
 public import Perennial.Code.sync
+public import Perennial.Code.sync.atomic
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -51,8 +52,6 @@ noncomputable def multipleErrors.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.uber.org/multierr.multipleErrors" [])
 
 attribute [irreducible] multipleErrors.ty
-
-opaque multiError.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 noncomputable def _singlelineSeparator [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.uber.org/multierr._singlelineSeparator"
@@ -105,13 +104,335 @@ noncomputable def AppendFunc [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def extractErrors [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.uber.org/multierr.extractErrors"
 
+/-- Inspects the given slice of errors so that we can efficiently allocate
+    space for it.
+
+    go: error.go:315:6 -/
+noncomputable def inspect.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "errors"
+  (Let "res" (App (Val (GoInstruction (GoAlloc inspectResult.ty))) (App (Val (GoInstruction (GoZeroVal inspectResult.ty))) (Val #())))
+  (Let "$res0" (Var "res")
+  (Seq (App (Val exceptionDo)
+  (Let "errors" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.error)))) (Var "errors"))
+  (Let "$r0" (Val #true)
+  (Let "first" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange go.error)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "merr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType multiError.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"ContainsMultiError"))) (Var "res")) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Capacity"))) (Var "res")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Capacity"))) (Var "res"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (StructFieldRef multiError.ty go!"errors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType multiError.ty)))) (Var "merr"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Capacity"))) (Var "res")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Capacity"))) (Var "res"))) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType multiError.ty)))) (Pair (Var "merr") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "first"))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"FirstErrorIdx"))) (Var "res")) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "first") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Count"))) (Var "res")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Count"))) (Var "res"))) (Val #(W64 1))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "first") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad inspectResult.ty))) (Var "$res0"))))))
+
+/-- fromSlice converts the given list of errors into a single error.
+
+    go: error.go:339:6 -/
+noncomputable def fromSlice.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "errors"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "errors" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (App (Val (GoInstruction (FuncResolve inspect []))) (Val #())) (Var "$a0")))
+  (Let "res" (App (Val (GoInstruction (GoAlloc inspectResult.ty))) (App (Val (GoInstruction (GoZeroVal inspectResult.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.error)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Capacity"))) (Var "res"))))
+  (Let "nonNilErrs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.error)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType multiError.ty) go.error))) (App (Val (GoInstruction (GoAlloc multiError.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "nonNilErrs"))
+  (App (Val (GoInstruction (CompositeLiteral multiError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"errors")) (ElementExpression (go.GoType.SliceType go.error) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.error)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"FirstErrorIdx"))) (Var "res")))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$s")))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val (slice.forRange go.error)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "nested" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType multiError.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "nonNilErrs"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (StructFieldRef multiError.ty go!"errors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType multiError.ty)))) (Var "nested"))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.error)))) (Pair (Var "nonNilErrs") (Var "$r0")))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "nonNilErrs"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.error)))) (LiteralValue [(KeyedElement none (ElementExpression go.error (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.error)))) (Pair (Var "nonNilErrs") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType multiError.ty)))) (Pair (Var "nested") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.error)))) (Pair (Var "nonNilErrs") (Var "$r0")))))))))
+  (Let "$sw" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"Count"))) (Var "res")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 0))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 1))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.error)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"FirstErrorIdx"))) (Var "res"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef inspectResult.ty go!"ContainsMultiError"))) (Var "res"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.error)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.error)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType multiError.ty) go.error))) (App (Val (GoInstruction (GoAlloc multiError.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "out"))
+  (App (Val (GoInstruction (CompositeLiteral multiError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"errors")) (ElementExpression (go.GoType.SliceType go.error) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.error)))) (Pair (Var "out") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore inspectResult.ty))) (Pair (Var "res") (Var "$r0")))))))))
+  (Let "$sw" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 0))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 1))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.error)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errors")) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+/-- Append appends the given errors together. Either value may be nil.
+
+    This function is a specialization of Combine for the common case where
+    there are only two errors.
+
+    	err = multierr.Append(reader.Close(), writer.Close())
+
+    The following pattern may also be used to record failure of deferred
+    operations without losing information about the original error.
+
+    	func doSomething(..) (err error) {
+    		f := acquireResource()
+    		defer func() {
+    			err = multierr.Append(err, f.Close())
+    		}()
+
+    Note that the variable MUST be a named return to append an error to it from
+    the defer statement. See also [AppendInvoke].
+
+    go: error.go:435:6 -/
+noncomputable def Append.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "left"
+  (Lam "right"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "right" (App (Val (GoInstruction (GoAlloc go.error))) (Var "right"))
+  (Let "left" (App (Val (GoInstruction (GoAlloc go.error))) (Var "left"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.error))) (Var "left"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.error))) (Var "right"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 2 go.error)))) (LiteralValue [(KeyedElement none (ElementExpression go.error (Var "$v0"))), (KeyedElement none (ElementExpression go.error (Var "$v1")))]))))
+  (Let "errors" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 2 go.error)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 2 go.error)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$s" (Var "errors")
+  (App (Val (GoInstruction (Slice (go.GoType.ArrayType 2 go.error)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 2)))))
+  (App (App (Val (GoInstruction (FuncResolve fromSlice []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 2 go.error)))) (Pair (Var "errors") (Var "$r0")))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoLoad go.error))) (Var "right")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoLoad go.error))) (Var "left")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType multiError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType multiError.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Val #true)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Bool'.ty) go!"Swap"))) (App (Val (GoInstruction (StructFieldRef multiError.ty go!"copyNeeded"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType multiError.ty)))) (Var "l")))) (Var "$a0")))) (Val #false))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (StructFieldRef multiError.ty go!"errors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType multiError.ty)))) (Var "l"))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.error))) (Var "right"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.error)))) (LiteralValue [(KeyedElement none (ElementExpression go.error (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.error)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "errs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.error)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.error)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType multiError.ty) go.error))) (App (Val (GoInstruction (GoAlloc multiError.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.error)))) (Var "errs"))
+  (App (Val (GoInstruction (CompositeLiteral multiError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"errors")) (ElementExpression (go.GoType.SliceType go.error) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.error)))) (Pair (Var "errs") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType multiError.ty) go.error))) (App (Val (GoInstruction (GoAlloc multiError.ty))) (Let "$v0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.error))) (Var "left"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.error))) (Var "right"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.error)))) (LiteralValue [(KeyedElement none (ElementExpression go.error (Var "$v0"))), (KeyedElement none (ElementExpression go.error (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral multiError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"errors")) (ElementExpression (go.GoType.SliceType go.error) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType multiError.ty)))) (Pair (Var "l") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (Let "$sw" (Val #true)
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "left")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "right"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "right")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "left"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.multierr where
-  pkgImportedPkgs := [pkg_id.bytes, pkg_id.sync]
+  pkgImportedPkgs := [pkg_id.bytes, pkg_id.sync, pkg_id.sync.atomic]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.multierr)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -153,6 +474,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc _singlelineSeparator (go.GoType.SliceType go.byte))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _multilinePrefix (go.GoType.SliceType go.byte))) (Val #()))))))
@@ -177,22 +500,44 @@ attribute [instance] errorGroup.TypeAssumptions.underlying
   errorGroup.TypeAssumptions.method_set
   errorGroup.TypeAssumptions.ptr_method_set
 
-opaque multiError.nonempty_type : NonemptyType.{0}
-def multiError : Type := multiError.nonempty_type.type
-instance multiError.nonempty : Nonempty multiError := multiError.nonempty_type.property
-opaque multiError.zero_val : ZeroVal multiError := ⟨Classical.ofNonempty⟩
-attribute [instance] multiError.zero_val
+structure multiError [GooseExts] where
+  mk ::
+  copyNeeded' : _root_.Perennial.sync.atomic.Bool'
+  errors' : GoSlice
+
+noncomputable instance multiError.zero_val [GooseExts] : ZeroVal multiError :=
+  ⟨multiError.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def multiError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"copyNeeded" _root_.Perennial.sync.atomic.Bool'.ty),
+(go.field_decl.FieldDecl go!"errors" (go.GoType.SliceType go.error))]
+
+@[irreducible] noncomputable def multiError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  multiError.fieldsUnsealed
+
+noncomputable instance equals_unfold_multiError [GooseExts] [GoGlobalContext] :
+    EqualsUnfold multiError.fields multiError.fieldsUnsealed :=
+  ⟨by unfold multiError.fields; rfl⟩
+
+@[reducible] noncomputable def multiError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType multiError.fields)
 
 class multiError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying multiError.underlying multiError
   underlying : go.UnderlyingDirectedEq multiError.ty multiError.underlying
-  isUnderlying : go.IsUnderlying multiError.underlying multiError.underlying
+  get_copyNeeded : ∀ (x : multiError), go.IsGoStepPureDetTagged under (StructFieldGet multiError.underlying go!"copyNeeded") #x (Val #(x.copyNeeded'))
+  set_copyNeeded : ∀ (x : multiError) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet multiError.underlying go!"copyNeeded") (PairV #x #y) (Val #(({ x with copyNeeded' := y } : multiError)))
+  get_errors : ∀ (x : multiError), go.IsGoStepPureDetTagged under (StructFieldGet multiError.underlying go!"errors") #x (Val #(x.errors'))
+  set_errors : ∀ (x : multiError) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet multiError.underlying go!"errors") (PairV #x #y) (Val #(({ x with errors' := y } : multiError)))
   method_set : go.MethodSetIs multiError.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType multiError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Errors", (some (go.signature.Signature [] false [(go.GoType.SliceType go.error)]))), (go!"Format", (some (go.signature.Signature [(go.GoType.Named go!"fmt.State" []), go.rune] false []))), (go!"Unwrap", (some (go.signature.Signature [] false [(go.GoType.SliceType go.error)]))), (go!"go.uber.org/multierr.writeMultiline", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false []))), (go!"go.uber.org/multierr.writeSingleline", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [])))]
 
 attribute [instance] multiError.TypeAssumptions.type_repr
   multiError.TypeAssumptions.underlying
-  multiError.TypeAssumptions.isUnderlying
+  multiError.TypeAssumptions.get_copyNeeded
+  multiError.TypeAssumptions.set_copyNeeded
+  multiError.TypeAssumptions.get_errors
+  multiError.TypeAssumptions.set_errors
   multiError.TypeAssumptions.method_set
   multiError.TypeAssumptions.ptr_method_set
 
@@ -298,8 +643,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Invoker_instance : Invoker.TypeAssumptions
   Invoke_instance : Invoke.TypeAssumptions
   multipleErrors_instance : multipleErrors.TypeAssumptions
+  inspect_unfold : FuncUnfold inspect [] inspect.impl
+  fromSlice_unfold : FuncUnfold fromSlice [] fromSlice.impl
+  Append_unfold : FuncUnfold Append [] Append.impl
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
 
 attribute [instance] Assumptions.errorGroup_instance
   Assumptions.multiError_instance
@@ -307,8 +656,12 @@ attribute [instance] Assumptions.errorGroup_instance
   Assumptions.Invoker_instance
   Assumptions.Invoke_instance
   Assumptions.multipleErrors_instance
+  Assumptions.inspect_unfold
+  Assumptions.fromSlice_unfold
+  Assumptions.Append_unfold
   Assumptions.import_bytes_Assumption
   Assumptions.import_sync_Assumption
+  Assumptions.import_atomic_Assumption
 
 end go_uber_org.multierr
 

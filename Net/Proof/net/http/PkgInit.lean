@@ -34,6 +34,7 @@ public import Perennial.Proof.slices.Base
 public import Perennial.Proof.log.Base
 public import Perennial.Proof.math.Base
 public import Perennial.Proof.sort.Base
+public import Perennial.Proof.maps.Base
 
 @[expose] public section
 

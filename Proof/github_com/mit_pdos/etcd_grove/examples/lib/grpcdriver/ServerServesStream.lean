@@ -152,6 +152,7 @@ theorem serverStream_runOk (wp_M : server.ServerStream.spec (GF := GF) (hG := hG
   isplitr
   · itrivial
   iexists err
+  unfold callerSupplied
   iframe
   iframe #
   ipureintro; rfl
@@ -180,6 +181,7 @@ theorem clientStream_runOk (wp_M : server.ClientStream.spec (GF := GF) (hG := hG
   isplitr
   · itrivial
   iexists err
+  unfold callerSupplied
   iframe
   iframe #
   ipureintro; rfl
@@ -208,6 +210,7 @@ theorem bidi_runOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
   isplitr
   · itrivial
   iexists err
+  unfold callerSupplied
   iframe
   iframe #
   ipureintro; rfl

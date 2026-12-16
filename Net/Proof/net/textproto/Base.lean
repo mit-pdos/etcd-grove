@@ -8,6 +8,7 @@ module
 
 public import Net.GeneratedProof.net.textproto
 public import Perennial.Proof.ProofPrelude
+public import Perennial.Proof.sync.Base
 
 @[expose] public section
 

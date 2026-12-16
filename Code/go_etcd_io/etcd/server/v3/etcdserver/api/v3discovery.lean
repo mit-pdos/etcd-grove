@@ -5,6 +5,7 @@ public import Perennial.Code.errors
 public import Perennial.Code.math
 public import Code.go_etcd_io.etcd.client.v3
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
 
 @[expose] public section
 
@@ -314,6 +315,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   memberInfo_instance : memberInfo.TypeAssumptions
   clusterInfo_instance : clusterInfo.TypeAssumptions
   discovery_instance : discovery.TypeAssumptions
+  JoinCluster_unfold : FuncUnfold JoinCluster [] JoinCluster.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
@@ -322,6 +324,7 @@ attribute [instance] Assumptions.DiscoveryConfig_instance
   Assumptions.memberInfo_instance
   Assumptions.clusterInfo_instance
   Assumptions.discovery_instance
+  Assumptions.JoinCluster_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_math_Assumption
   Assumptions.import_clientv3_Assumption

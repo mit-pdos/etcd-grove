@@ -6,7 +6,11 @@ translate = ["!*",
   "FALLOC_FL_KEEP_SIZE", "F_OFD_SETLK", "F_OFD_SETLKW", "Flock_t"]
 # syscall.Errno (unix.Errno is an alias of it), the errors the models return
 imports = ["!*", "syscall"]
-trusted = ["Mmap", "Munmap", "Madvise", "Fallocate", "FcntlFlock"]
+# (etcd-grove#94 pinC boot, 2026-12-16) `Mlock`, `Munlock` (x/sys v0.48.0 `unix/zsyscall_linux.go:1926`, `:1968`:
+# the `mlock`/`munlock` system calls), which bbolt's `mlock`/`munlock` call (`mlock_unix.go:14`, `:32`; only with the
+# `Mlock` option): `opaque` bodies (TrustedCode/golang_org/x/sys/unix.lean), to which the `Assumptions` pin the
+# table entries; nothing is claimed about them. Until then names-only, translate-closure rows.
+trusted = ["Mmap", "Munmap", "Madvise", "Fallocate", "FcntlFlock", "Mlock", "Munlock"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
