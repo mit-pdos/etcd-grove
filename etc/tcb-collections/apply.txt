@@ -6,22 +6,22 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
-axiom context.WithValue.wp_proof 13373486472089185988
-axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom prometheus.GaugeVec.WithLabelValues.implOk 6946806530935110958
-axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
-axiom prometheus.histogram.Observe.implOk 6546286413456723588
-axiom proto.Marshal.wp_proof 456025481542121744
-axiom proto.Size.wp_proof 14803234291184421461
-axiom proto.Unmarshal.wp_proof 13348587000803964113
-axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
-axiom semver.NewVersion.wp_proof 5021943431836690282
-axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 6950427744719167160
-axiom strings.ToLower.wp_proof 16457426576493060671
-axiom txn.WarnOfExpensiveRequest.wp_proof 7070828876125111136
-axiom txn.WarnOfFailedRequest.wp_proof 6276582228448449861
-axiom zap.Stack.wp_proof 17341584060487746617
+axiom context.WithValue.wp_proof 3687124216415926683
+axiom go_humanize.Bytes.wp_proof 16829511260425307291
+axiom prometheus.GaugeVec.WithLabelValues.implOk 1299975997787011781
+axiom prometheus.HistogramVec.WithLabelValues.implOk 11669478216199713790
+axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom proto.Marshal.wp_proof 4382136659297257937
+axiom proto.Size.wp_proof 6636459519743832115
+axiom proto.Unmarshal.wp_proof 10592431176961528408
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
+axiom semver.NewVersion.wp_proof 7161549788123714328
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom storage.NewBackendQuota.wp_proof 17263830467437052821
+axiom strings.ToLower.wp_proof 9617650465646616630
+axiom txn.WarnOfExpensiveRequest.wp_proof 5753826263956147987
+axiom txn.WarnOfFailedRequest.wp_proof 4339675494086421471
+axiom zap.Stack.wp_proof 191406619346203729
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

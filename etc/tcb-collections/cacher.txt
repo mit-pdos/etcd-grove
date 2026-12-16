@@ -7,8 +7,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/apiserver/pkg/storage/cacher/Link\.lean$
-axiom kmetrics.HistogramVec.WithContext.wp_proof 18173895744383431738
-axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
+axiom kmetrics.HistogramVec.WithContext.wp_proof 6204848256052275945
+axiom tracing.Span.AddEvent.wp_proof 2115089633253853151
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl

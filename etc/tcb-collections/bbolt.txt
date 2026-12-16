@@ -6,6 +6,6 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/bbolt/(Link|Results)\.lean$
-axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
-axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom strings.ToLower.wp_proof 16457426576493060671
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom strings.ToLower.wp_proof 9617650465646616630

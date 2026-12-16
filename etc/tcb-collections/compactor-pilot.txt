@@ -9,18 +9,18 @@
 roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
-axiom context.WithValue.wp_proof 13373486472089185988
-axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
-axiom prometheus.histogram.Observe.implOk 6546286413456723588
-axiom proto.Marshal.wp_proof 456025481542121744
-axiom proto.MarshalIRR.wp_proof 10276295464073147502
-axiom proto.Unmarshal.wp_proof 13348587000803964113
-axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
-axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom strings.ToLower.wp_proof 16457426576493060671
-axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
-axiom zap.Stack.wp_proof 17341584060487746617
+axiom context.WithValue.wp_proof 3687124216415926683
+axiom go_humanize.Bytes.wp_proof 16829511260425307291
+axiom prometheus.HistogramVec.WithLabelValues.implOk 11669478216199713790
+axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom proto.Marshal.wp_proof 4382136659297257937
+axiom proto.MarshalIRR.wp_proof 15767851000119306180
+axiom proto.Unmarshal.wp_proof 10592431176961528408
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom strings.ToLower.wp_proof 9617650465646616630
+axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
+axiom zap.Stack.wp_proof 191406619346203729
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
