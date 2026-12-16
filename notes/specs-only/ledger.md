@@ -58881,3 +58881,29 @@ Polarity: the predicates are stronger where produced (axioms only) and give more
 statements callers see are unchanged. No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (NEW trusted entries need approval).
+### 2026-12-16, #94 pinB (helper r1), zeldovich-proving-2, `http.ReadFull_resp_spec`: three premises for the proof over Perennial's `io.ReadFull` (branch `p2-pinB-r1/2026-12-16`)
+
+Spec: `Proof/net/http/Boundary.lean`, `http.ReadFull_resp_spec`; until now the axiom `http.ReadFull_resp_ok`
+(`Proof/net/http/Axioms.lean`).
+
+Defect: none in the post. The spec cannot be proved over Perennial's `io.ReadFull` (go1.27.3 `io/io.go:327`,
+`ReadAtLeast` `:336`) from `respRead_spec` as stated: (1) `io.ReadFull.spec` takes `isPkgInit pkg_id.io` (the values of
+`io.EOF`, `io.ErrUnexpectedEOF`, which `ReadFull` compares and returns; `respRead_spec` also takes `io.EOF`'s value);
+the spec had no `isPkgInit`; (2) `respReader H rd ...` (opaque) does not say `rd ≠ nil`, and `io.ReadFull(nil, p)` with
+`len(p) > 0` calls `Read` on a nil interface (a panic); (3) with `len(p) = 0`, `ReadFull` returns `0, nil` without a
+`Read` (`ReadAtLeast`'s loop does not run), so nothing gives the post's `□ ∃ w, ⌜r <+: w⌝ ∗ resp R γk st w` (every
+`Read` gives it for what it has read, `respRead_spec`, but the opaque `respReader` does not remember it).
+
+Evidence: the proof attempt; go1.27.3 `io/io.go:336-352`.
+
+Change: the precondition gains `isPkgInit pkg_id.io`, `⌜rd ≠ GoInterface.nil⌝` and `□ ∃ w, ⌜r <+: w⌝ ∗
+(H.proto R.host).resp R γk st w` (what the post gives back at `r ++ ys`, and `RoundTrip` gives at `[]`: `roundTripperOk`'s
+`□ ∃ w, resp R γk st w`). The post is unchanged. Polarity: three premises added. The one user, rafthttp's
+`respReader_readFullAt` (`Proof/.../rafthttp/Reader.lean`), carries the prefix fact in its reader state
+(`Rd rs := respReader … rs ∗ □ ∃ w, rs <+: w ∗ resp …`) and takes `isPkgInit io` and `rd ≠ nil`; its user
+`streamReader.decodeLoop` has `rc ≠ nil` and gets `isPkgInit io` (`iPkgInit`), and gains the premise `□ ∃ w,
+resp R γk 200 w`, which `streamReader.dial`'s post now gives (from `RoundTrip`'s, which it already destructs) and
+`streamReader.run` passes on. `dial`'s post only gains a persistent conjunct; `decodeLoop`'s one caller is `run`.
+No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (via the pinB lead).
