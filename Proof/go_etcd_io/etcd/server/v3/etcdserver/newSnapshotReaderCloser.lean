@@ -68,9 +68,13 @@ theorem newSnapshotReaderCloser.wp_proof
   · iPkgInit
   -- (#94 pinP) the reader end is closed only by `Close` (`snap.NewMessage`'s `rcCloseOk`): no
   -- `CloseWithError` error (`R` empty), so every `Write` error is `io.ErrClosedPipe`'s
+  -- (#94 pinE) the reader's errors are `http.errStrOk`: `io.EOF`'s and `io.ErrClosedPipe`'s values
+  -- (`errors.New` errors) and `WriteTo`'s error, which the goroutine closes the writer with
+  ihave ⟨#HEOF, #HECP⟩ := io.pipeOwnErrs_errStrOk $$ Pio
   wp_apply hPipe (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)
-      (backend.snapOpenQ sp D γ (1 : Qp).half) (fun _ => False)
+      (backend.snapOpenQ sp D γ (1 : Qp).half) (fun _ => False) http.errStrOk $$ []
     as %pr %pw ⟨#Hwok0, Hpw, Hrs⟩
+  · iframe #
   ihave #HEok := io.pipeWriteErr_ok $$ Pio
   ihave #Hwok := io.writerOkErr_writerOk _ _ _ http.errStrOk $$ [Hwok0 HEok]
   · iframe #
@@ -96,8 +100,11 @@ theorem newSnapshotReaderCloser.wp_proof
       wp_apply hWarn _ _ _ $$ []
       · iframe #
       (try wp_auto)
-      wp_apply hCWE pw _ _ true ([] ++ bs) (GoInterface.ok ei) $$ [Hpw] as Hhalf
-      · iframe Hpw HE; ipureintro; intro h; cases h
+      wp_apply hCWE pw _ _ _ true ([] ++ bs) (GoInterface.ok ei) $$ [Hpw] as Hhalf
+      · iframe Hpw
+        isplitr
+        · ipureintro; intro h; cases h
+        iright; imodintro; iexact HE
       (try wp_auto)
       ihave Hfull := (backend.snapOpenQ_half sp D γ 1).2 $$ [Hsn Hhalf]
       · iframe Hsn Hhalf
@@ -116,11 +123,11 @@ theorem newSnapshotReaderCloser.wp_proof
       wp_apply hInfo _ _ _ $$ []
       · iframe #
       (try wp_auto)
-      wp_apply hCWE pw _ _ true ([] ++ bs) GoInterface.nil $$ [Hpw] as Hhalf
+      wp_apply hCWE pw _ _ _ true ([] ++ bs) GoInterface.nil $$ [Hpw] as Hhalf
       · iframe Hpw
         isplitr
         · ipureintro; intro _; simpa using Himg rfl
-        iapply http.errStrOk_nil
+        ileft; ipureintro; rfl
       (try wp_auto)
       ihave Hfull := (backend.snapOpenQ_half sp D γ 1).2 $$ [Hsn Hhalf]
       · iframe Hsn Hhalf

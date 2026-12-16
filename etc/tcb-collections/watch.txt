@@ -30,22 +30,22 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_core 12628937201818370694
+axiom context.WithCancelValCtx.wp_core 12656202159120675649
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.NewStream.wp_proof 11805569527964159249
+axiom grpc.ClientConn.NewStream.wp_proof 7549163130268038093
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 6422825848426740483
+axiom streamKeyFromCtx.implOk 12142863218032708855
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
-axiom zap.Stack.implOk 3764663076461876240
+axiom zap.Stack.implOk 15929166088792783171
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl

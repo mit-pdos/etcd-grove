@@ -101,12 +101,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   ipersist Hwrlck
   ipersist HErrLocked
-  ihave #Hrest : (∃ e : GoInterfaceOk, globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗
+  ihave #Hrest : (∃ e : GoInterfaceOk, ∃ x : Loc, ⌜e = ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩⌝ ∗
+        globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗
       (∃ w : syscall.Flock_t, globalAddr wrlck ↦□ w ∗
         ⌜w.Type' = W16 1 ∧ w.Whence' = W16 0 ∧ w.Start' = W64 0 ∧ w.Len' = W64 0 ∧
           w.Pid' = W32 0⌝) $$ []
   · isplitl []
-    · iexists _
+    · iexists _, xL
+      isplitr
+      · ipureintro; rfl
       iframe HErrLocked
       iapply EtcdGrove.errorString_errOk
       iexact EL

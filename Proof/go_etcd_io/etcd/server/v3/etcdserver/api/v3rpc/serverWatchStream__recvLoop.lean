@@ -897,8 +897,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
     exact absurd (HbT _ rfl HeofL.1.1 rfl) (by simp)
   · -- another error
     ihave #Hse0 := Hse
-    iunfold v3rpc.streamErr at Hse
-    icases Hse with ⟨%Hty, #HseT⟩
+    ihave HseX := streamErr_tree _ $$ Hse
+    icases HseX with ⟨%Hty, #HseT⟩
     ihave ⟨%S, %M, #Ht, %HS⟩ := HseT $$ %(GoInterface.ok eofE)
     wp_apply hIs S M err (GoInterface.ok eofE) (fun tii h => by cases h; exact HeofL.1.1)
       (HS.2 (fun tii h => by cases h; exact HeofL.1.1)) $$ [] as %b -

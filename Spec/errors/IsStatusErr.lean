@@ -28,6 +28,9 @@ law, two `descIs` of one value say nothing of each other) or `m = m'` (`err.Is(t
 the first into the second.
 (#45, 2026-11-25) Proved over Perennial's `errors.Is` (an axiom until then). The precondition takes
 the target's description (`∃ m', descIs target m'`), which calling `err.Is(target)` needs.
+(pinE isclause, 2026-12-16) `grpcErrMethodsOk`'s `Is` clause asks for it only of a `*status.Error`
+target (`internal/status/status.go:222-228` answers `false` for any other); the precondition is
+unchanged.
 -/
 module
 

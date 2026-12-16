@@ -765,6 +765,42 @@ instance grpcSrvChainAll_persistent (ics : List GoFunc) (ui : GoFunc) :
     Persistent (grpcSrvChainAll (GF := GF) ics ui) := by
   unfold grpcSrvChainAll; infer_instance
 
+/-- **The dynamic type of an error grpc's server stream returns** (pinE grpcerr, 2026-12-16, #94):
+a `*status.Error`, an `*errors.errorString` (`io.EOF`'s or `io.ErrUnexpectedEOF`'s value) or the
+model's `connectionError` (grpc-go's `transport.ConnectionError`). A literal disjunction of typed
+values, so that the methods a statement claims of the error (`statusErrOk`'s `Error`, `Is`, the
+error tree's walk) are those types' (the pin gate's type facts, `etc/PinCheck.lean`). Of the model
+`models/grpc` (grpc-go v1.84.0 with its transport replaced), what `serverStream.RecvMsg` and
+`SendMsg` return (`stream.go:1088-1189`):
+* `RecvMsg`: `status.Error` (`:1162`, `:1193`, cardinality violations); `io.EOF` itself (`:1164`,
+  the client's end of a client-streaming call); `status.Error` of `io.ErrUnexpectedEOF` (`:1167`);
+  `toRPCErr(err)` (`:1169`) of `recv`'s error; the second `recv`'s error unconverted (`:1191`,
+  non-client-streaming calls). `recv`'s errors (`rpc_util.go:1052-1067`, `recvAndDecompress`
+  `:943-968`, `parser.recvMsg` `:784-811`, `decompress` `:984-1043`) are `status.Errorf`'s,
+  `checkRecvPayload`'s `st.Err()`, and the stream reader's: `io.ErrUnexpectedEOF` (`:806-808`;
+  `serverTransportStream.Read`, `model_transport.go:1487-1490`) and `ReadMessageHeader`'s
+  (`model_transport.go:1466-1484`): `contextErr` (a `status.Error`, `model_transport.go:139-147`)
+  or a queued `recvMsg.err` (`closeStream`, `:1218-1228`), which the transport sets only to `io.EOF`
+  (`:972`), a `connectionError` (`:890`, `:945`, `:952`, `:979`) or a `contextErr` (`:959`, `:977`,
+  `:1144`, `:1429`).
+  `toRPCErr` (`rpc_util.go:1132-1156`) returns `nil`/`io.EOF` as they are, `errContextDeadline`/
+  `errContextCanceled` (`status.Error`s, `:1128-1129`), `status.Error` of a `connectionError` and of
+  any error `status.FromError` refuses, and an error `FromError` accepts as it is: here only a
+  `*status.Error` (none of the stream's other errors has a `GRPCStatus` method or wraps one).
+* `SendMsg`: `prepareMsg`'s (`encode`'s and `compress`'s `status.Errorf`, `rpc_util.go:813-870`),
+  `status.Errorf(ResourceExhausted, …)` (`stream.go:1129`), `toRPCErr` of `Write`'s
+  (`model_transport.go:1441-1462`: `SendHeader`'s `status.Error`s and `streamContextErr`'s
+  `connectionError`/`contextErr`, the connection's `connectionError`, `:906`), all `*status.Error`.
+`status.Error`/`Errorf` with a non-`OK` code return `&Error{…}` (`internal/status/status.go`,
+`(*Status).Err`). -/
+def srvStreamErrTy (err : GoInterface) : Prop :=
+  (∃ l : Loc, err = interface.mkOk
+      (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l) ∨
+  (∃ l : Loc, err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l) ∨
+  (∃ v : google_golang_org.grpc.connectionError,
+      err = interface.mkOk google_golang_org.grpc.connectionError.ty #v)
+
 /-- **grpc's `dec` for a call whose request is at `m`** (persistent; part of the trusted
 runtime: the codec's unmarshaling of the request's bytes): called on a zero `*T` the caller owns
 (`Req.blank`) of the method's request type, it decodes the request into it (`Req.recv l m`: the
@@ -780,13 +816,17 @@ own (`stream.go:1921-1969`: the cardinality violations, `io.ErrUnexpectedEOF`'s 
 a program-registered codec's or decompressor's error is wrapped under that `"grpc: …"` prefix),
 none of etcd's four refusal strings or the old balancer's two. The Go model's `dec`
 (`models/grpc/model_transport.go:921,928`) also returns `Unavailable` with the raw net read error's
-text (`"EOF"`, a `net.OpError`'s `"read tcp …"`), likewise none of them. -/
+text (`"EOF"`, a `net.OpError`'s `"read tcp …"`), likewise none of them. (pinE grpcerr,
+2026-12-16, #94) The error's dynamic type is one of `srvStreamErrTy`'s, stated first: `dec` is
+`wrapUnaryHandler`'s `stream.RecvMsg` (`models/grpc/server.go:1165-1168`) on grpc's own `*serverStream`
+(`processRPC`, `server.go:1188`; `streamWrapper` is the xDS-only hook, never set by etcd), whose
+errors `srvStreamErrTy` lists with the model's file:line. -/
 def grpcDecOk (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) : IProp GF :=
   iprop(∀ l : Loc, {{ Req.blank l }}
       (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #l : GoInterface)))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
-          (notHandlerErr err ∗
+          (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
 
@@ -801,7 +841,7 @@ theorem grpcDecOk_ty (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) (T : go.GoTy
       (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType T) #l : GoInterface)))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
-          (notHandlerErr err ∗
+          (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }}) := by
   subst hT; unfold grpcDecOk; exact .rfl
