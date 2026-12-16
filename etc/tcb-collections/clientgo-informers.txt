@@ -18,7 +18,10 @@ axiom labels.LabelSelectorAsSelector.implOk 5632883824795583616
 axiom labels.reqsValid 9108706694665027454
 axiom trace.Trace.LogIfLong.implOk 10954538350914976877
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
 opaque Perennial.internal.poll.newPoolPipe.impl
 opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
@@ -75,8 +78,12 @@ opaque Perennial.net.http.response.Flush.impl
 opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
+opaque Perennial.net.netip.Addr.Is4.impl
+opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
 opaque Perennial.syscall.Accept.impl
 opaque Perennial.syscall.Accept4.impl
 opaque Perennial.syscall.Close.impl

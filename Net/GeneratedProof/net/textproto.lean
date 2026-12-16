@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Net.Code.net.textproto
 
@@ -16,25 +17,6 @@ open Iris Iris.BI
 noncomputable section
 namespace net.textproto
 
-namespace Pipeline
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.textproto.Assumptions]
-
-noncomputable instance Pipeline_typed_pointsto :
-    TypedPointsto (GF := GF) net.textproto.Pipeline :=
-  sorry -- axiomatized type
-
-noncomputable instance Pipeline_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.textproto.Pipeline net.textproto.Pipeline.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Pipeline
-
 namespace sequencer
 section def_
 
@@ -44,15 +26,161 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.textproto.Assumptions]
 
 noncomputable instance sequencer_typed_pointsto :
-    TypedPointsto (GF := GF) net.textproto.sequencer :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.textproto.sequencer where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef net.textproto.sequencer go!"mu" l) v.mu' dq ∗
+    "id" ∷ typedPointsto (structFieldRef net.textproto.sequencer go!"id" l) v.id' dq ∗
+    "wait" ∷ typedPointsto (structFieldRef net.textproto.sequencer go!"wait" l) v.wait' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance sequencer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.textproto.sequencer net.textproto.sequencer.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.textproto.sequencer net.textproto.sequencer.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance sequencer_access_load_mu (l : Loc) (v : net.textproto.sequencer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sequencer_access_store_mu (l : Loc) (v : net.textproto.sequencer) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : net.textproto.sequencer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sequencer_access_load_id (l : Loc) (v : net.textproto.sequencer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"id" l) v.id' dq)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"id" l) v.id' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sequencer_access_store_id (l : Loc) (v : net.textproto.sequencer) (id' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"id" l) v.id' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"id" l) id' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : net.textproto.sequencer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sequencer_access_load_wait (l : Loc) (v : net.textproto.sequencer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"wait" l) v.wait' dq)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"wait" l) v.wait' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance sequencer_access_store_wait (l : Loc) (v : net.textproto.sequencer) (wait' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"wait" l) v.wait' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.sequencer go!"wait" l) wait' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wait' := wait' } : net.textproto.sequencer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end sequencer
+
+namespace Pipeline
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.textproto.Assumptions]
+
+noncomputable instance Pipeline_typed_pointsto :
+    TypedPointsto (GF := GF) net.textproto.Pipeline where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef net.textproto.Pipeline go!"mu" l) v.mu' dq ∗
+    "id" ∷ typedPointsto (structFieldRef net.textproto.Pipeline go!"id" l) v.id' dq ∗
+    "request" ∷ typedPointsto (structFieldRef net.textproto.Pipeline go!"request" l) v.request' dq ∗
+    "response" ∷ typedPointsto (structFieldRef net.textproto.Pipeline go!"response" l) v.response' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Pipeline_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.textproto.Pipeline net.textproto.Pipeline.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Pipeline_access_load_mu (l : Loc) (v : net.textproto.Pipeline) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_store_mu (l : Loc) (v : net.textproto.Pipeline) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : net.textproto.Pipeline) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_load_id (l : Loc) (v : net.textproto.Pipeline) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"id" l) v.id' dq)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"id" l) v.id' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_store_id (l : Loc) (v : net.textproto.Pipeline) (id' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"id" l) v.id' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"id" l) id' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : net.textproto.Pipeline) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_load_request (l : Loc) (v : net.textproto.Pipeline) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"request" l) v.request' dq)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"request" l) v.request' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_store_request (l : Loc) (v : net.textproto.Pipeline) (request' : net.textproto.sequencer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"request" l) v.request' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"request" l) request' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with request' := request' } : net.textproto.Pipeline) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_load_response (l : Loc) (v : net.textproto.Pipeline) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"response" l) v.response' dq)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"response" l) v.response' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pipeline_access_store_response (l : Loc) (v : net.textproto.Pipeline) (response' : net.textproto.sequencer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"response" l) v.response' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.textproto.Pipeline go!"response" l) response' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with response' := response' } : net.textproto.Pipeline) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Pipeline
 
 namespace Reader
 section def_

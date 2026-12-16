@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.google_golang_org.grpc.internal.backoff
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.google_golang_org.grpc.backoff
 public import Perennial.Golang.Theory

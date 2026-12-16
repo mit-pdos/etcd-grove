@@ -2999,6 +2999,14 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### Standard-library pins for the translate-closure rows (2026-12-16, #94 batch C; landed `9e6ea567a`, perennial#754)
+
+Names-only std-lib entries that a pinned translated body calls (the pin gate's `closure` rows), pinned: translated
+`strings.CutPrefix`/`trimLeftUnicode` (+ `internal/stringslite.CutPrefix`, `ContainsRune`), `slices.Contains`/`Index`,
+`math.Float32bits`, `sync.poolCleanup` (+ `allPools`/`oldPools`), `strconv.AppendInt`/`AppendUint`; opaque bodies that
+claim nothing for `sync/atomic.OrUint64` (assembly), `runtime.Stack`, `encoding/binary.dataSize`/`(*encoder).value`.
+Approved by coordinator-E for Upamanyu; review-trusted OK (3 NOTEs). Pin moved to it on `p2-pinC/2026-12-16`.
+
 ### Goose puts a large package's function bodies in chunks of their own (2026-12-16, #91 chunksplit; landed `8b95b37c5`, perennial#750)
 
 - **Change.** Goose's `leanChunks` split only the `TypeAssumptions` classes out of a large package; every `.impl`

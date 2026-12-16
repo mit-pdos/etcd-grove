@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import Perennial.GeneratedProof.math

@@ -1105,7 +1105,10 @@ class bootstrappedWAL.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_meta : ∀ (x : bootstrappedWAL) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet bootstrappedWAL.underlying go!"meta") (PairV #x #y) (Val #(({ x with meta' := y } : bootstrappedWAL)))
   method_set : go.MethodSetIs bootstrappedWAL.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType bootstrappedWAL.ty) [(go!"AppendAndCommitEntries", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false []))), (go!"CommitedEntries", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))), (go!"MemoryStorage", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty)]))), (go!"NewConfigChangeEntries", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.catchUpWithBackend", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error])))]
+  ptr_AppendAndCommitEntries_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"AppendAndCommitEntries" bootstrappedWAL.AppendAndCommitEntries.impl
+  ptr_CommitedEntries_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"CommitedEntries" bootstrappedWAL.CommitedEntries.impl
   ptr_MemoryStorage_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"MemoryStorage" bootstrappedWAL.MemoryStorage.impl
+  ptr_NewConfigChangeEntries_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"NewConfigChangeEntries" bootstrappedWAL.NewConfigChangeEntries.impl
   ptr_catchUpWithBackend_unfold : MethodUnfold (go.GoType.PointerType bootstrappedWAL.ty) go!"catchUpWithBackend" bootstrappedWAL.catchUpWithBackend.impl
 
 attribute [instance] bootstrappedWAL.TypeAssumptions.type_repr
@@ -1126,7 +1129,10 @@ attribute [instance] bootstrappedWAL.TypeAssumptions.type_repr
   bootstrappedWAL.TypeAssumptions.set_meta
   bootstrappedWAL.TypeAssumptions.method_set
   bootstrappedWAL.TypeAssumptions.ptr_method_set
+  bootstrappedWAL.TypeAssumptions.ptr_AppendAndCommitEntries_unfold
+  bootstrappedWAL.TypeAssumptions.ptr_CommitedEntries_unfold
   bootstrappedWAL.TypeAssumptions.ptr_MemoryStorage_unfold
+  bootstrappedWAL.TypeAssumptions.ptr_NewConfigChangeEntries_unfold
   bootstrappedWAL.TypeAssumptions.ptr_catchUpWithBackend_unfold
 
 class CorruptionChecker.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

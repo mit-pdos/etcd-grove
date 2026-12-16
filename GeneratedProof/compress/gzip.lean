@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.compress.gzip
 public import Perennial.GeneratedProof.encoding.binary
 public import Perennial.GeneratedProof.errors
 public import Perennial.Golang.Theory

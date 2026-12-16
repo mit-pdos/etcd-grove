@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import TrustedCode.net.netip
 
 @[expose] public section
 
@@ -73,16 +74,6 @@ opaque digits [GooseExts] [GoGlobalContext] : val
 
 noncomputable def z0 [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/netip.z0"
-
-noncomputable def z4 [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/netip.z4"
-
-opaque z4.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def z6noz [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/netip.z6noz"
-
-opaque z6noz.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def IPv6LinkLocalAllNodes [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/netip.IPv6LinkLocalAllNodes"
@@ -156,6 +147,28 @@ noncomputable def MustParsePrefix [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def mask6 [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/netip.mask6"
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `z4` (`var z4 = unique.Make(addrDetail{})`): `z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the
+sentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its
+handle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later
+`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make
+`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads
+either variable.
+- `z6noz` (`var z6noz = unique.Make(addrDetail{isV6: true})`): `z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the
+sentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its
+handle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later
+`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make
+`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads
+either variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"net/netip.z4", "`z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the\nsentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its\nhandle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later\n`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make\n`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads\neither variable.", "var z4 = unique.Make(addrDetail{})"⟩,
+  ⟨"net/netip.z6noz", "`z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the\nsentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its\nhandle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later\n`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make\n`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads\neither variable.", "var z6noz = unique.Make(addrDetail{isV6: true})"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.net.netip where
   pkgImportedPkgs := []
 
@@ -165,11 +178,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.netip)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val z6noz.init) (Val #())))))
-  (App (Val doExecute)
-  (App (Val z4.init) (Val #()))))))))
+  (Val #()))))))
 
 opaque Addr.nonempty_type : NonemptyType.{0}
 def Addr : Type := Addr.nonempty_type.type
@@ -183,12 +193,17 @@ class Addr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   isUnderlying : go.IsUnderlying Addr.underlying Addr.underlying
   method_set : go.MethodSetIs Addr.ty [(go!"AppendBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"As16", (some (go.signature.Signature [] false [(go.GoType.ArrayType 16 go.byte)]))), (go!"As4", (some (go.signature.Signature [] false [(go.GoType.ArrayType 4 go.byte)]))), (go!"AsSlice", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"BitLen", (some (go.signature.Signature [] false [go.int]))), (go!"Compare", (some (go.signature.Signature [Addr.ty] false [go.int]))), (go!"Is4", (some (go.signature.Signature [] false [go.bool]))), (go!"Is4In6", (some (go.signature.Signature [] false [go.bool]))), (go!"Is6", (some (go.signature.Signature [] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"IsValid", (some (go.signature.Signature [] false [go.bool]))), (go!"Less", (some (go.signature.Signature [Addr.ty] false [go.bool]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Next", (some (go.signature.Signature [] false [Addr.ty]))), (go!"Prefix", (some (go.signature.Signature [go.int] false [Prefix.ty, go.error]))), (go!"Prev", (some (go.signature.Signature [] false [Addr.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"StringExpanded", (some (go.signature.Signature [] false [go.string]))), (go!"Unmap", (some (go.signature.Signature [] false [Addr.ty]))), (go!"WithZone", (some (go.signature.Signature [go.string] false [Addr.ty]))), (go!"Zone", (some (go.signature.Signature [] false [go.string]))), (go!"net/netip.appendTo4", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo4In6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.hasZone", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.marshalBinarySize", (some (go.signature.Signature [] false [go.int]))), (go!"net/netip.v4", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6u16", (some (go.signature.Signature [go.uint8] false [go.uint16]))), (go!"net/netip.withoutZone", (some (go.signature.Signature [] false [Addr.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Addr.ty) [(go!"AppendBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"As16", (some (go.signature.Signature [] false [(go.GoType.ArrayType 16 go.byte)]))), (go!"As4", (some (go.signature.Signature [] false [(go.GoType.ArrayType 4 go.byte)]))), (go!"AsSlice", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"BitLen", (some (go.signature.Signature [] false [go.int]))), (go!"Compare", (some (go.signature.Signature [Addr.ty] false [go.int]))), (go!"Is4", (some (go.signature.Signature [] false [go.bool]))), (go!"Is4In6", (some (go.signature.Signature [] false [go.bool]))), (go!"Is6", (some (go.signature.Signature [] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"IsValid", (some (go.signature.Signature [] false [go.bool]))), (go!"Less", (some (go.signature.Signature [Addr.ty] false [go.bool]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Next", (some (go.signature.Signature [] false [Addr.ty]))), (go!"Prefix", (some (go.signature.Signature [go.int] false [Prefix.ty, go.error]))), (go!"Prev", (some (go.signature.Signature [] false [Addr.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"StringExpanded", (some (go.signature.Signature [] false [go.string]))), (go!"Unmap", (some (go.signature.Signature [] false [Addr.ty]))), (go!"UnmarshalBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"WithZone", (some (go.signature.Signature [go.string] false [Addr.ty]))), (go!"Zone", (some (go.signature.Signature [] false [go.string]))), (go!"net/netip.appendTo4", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo4In6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.hasZone", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.marshalBinarySize", (some (go.signature.Signature [] false [go.int]))), (go!"net/netip.v4", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6u16", (some (go.signature.Signature [go.uint8] false [go.uint16]))), (go!"net/netip.withoutZone", (some (go.signature.Signature [] false [Addr.ty])))]
+  Is4_unfold : MethodUnfold Addr.ty go!"Is4" Addr.Is4.impl
+  ptr_Is4_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Is4" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"Is4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
 
 attribute [instance] Addr.TypeAssumptions.type_repr
   Addr.TypeAssumptions.underlying
   Addr.TypeAssumptions.isUnderlying
   Addr.TypeAssumptions.method_set
   Addr.TypeAssumptions.ptr_method_set
+  Addr.TypeAssumptions.Is4_unfold
+  Addr.TypeAssumptions.ptr_Is4_unfold
 
 opaque addrDetail.nonempty_type : NonemptyType.{0}
 def addrDetail : Type := addrDetail.nonempty_type.type
@@ -312,6 +327,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Prefix_instance : Prefix.TypeAssumptions
   parsePrefixError_instance : parsePrefixError.TypeAssumptions
   uint128_instance : uint128.TypeAssumptions
+  ParseAddr_unfold : FuncUnfold ParseAddr [] ParseAddr.impl
 
 attribute [instance] Assumptions.Addr_instance
   Assumptions.addrDetail_instance
@@ -320,6 +336,7 @@ attribute [instance] Assumptions.Addr_instance
   Assumptions.Prefix_instance
   Assumptions.parsePrefixError_instance
   Assumptions.uint128_instance
+  Assumptions.ParseAddr_unfold
 
 end net.netip
 
