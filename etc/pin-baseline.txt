@@ -595,17 +595,6 @@ unpinned sync.Map.Delete.wp_proof *sync.Map.Delete
 unpinned sync.Map.Load.wp_proof *sync.Map.Load
 unpinned sync.Map.Store.wp_proof *sync.Map.Store
 unpinned time.Time.Format.wp_proofBroken time.Time.Format
-dyn traceutil.Tracer.Start.implOk .AddEvent
-dyn traceutil.Tracer.Start.implOk .Deadline
-dyn traceutil.Tracer.Start.implOk .Done
-dyn traceutil.Tracer.Start.implOk .End
-dyn traceutil.Tracer.Start.implOk .Err
-dyn traceutil.Tracer.Start.implOk .IsRecording
-dyn traceutil.Tracer.Start.implOk .RecordError
-dyn traceutil.Tracer.Start.implOk .SetAttributes
-dyn traceutil.Tracer.Start.implOk .SetStatus
-dyn traceutil.Tracer.Start.implOk .Value
-dyn traceutil.Tracer.Start.implOk .cancel
 dyn transport.NewTimeoutTransport.implOk .Error
 dyn transport.NewTimeoutTransport.implOk .Is
 dyn transport.NewTimeoutTransport.implOk .Unwrap

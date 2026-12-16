@@ -19,8 +19,8 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
 axiom storage.NewBackendQuota.wp_proof 9352762109055105194
 axiom strings.ToLower.wp_proof 9617650465646616630
-axiom txn.WarnOfExpensiveRequest.implOk 6755787913332877814
-axiom txn.WarnOfFailedRequest.implOk 15116514925460460216
+axiom txn.WarnOfExpensiveRequest.implOk 15018683130617297212
+axiom txn.WarnOfFailedRequest.implOk 6260171847126770786
 axiom zap.Stack.implOk 17178004246278870118
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl

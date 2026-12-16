@@ -19,7 +19,7 @@ axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
 axiom strings.ToLower.wp_proof 9617650465646616630
-axiom traceutil.Tracer.Start.implOk 16875699260120412736
+axiom traceutil.Tracer.Start.implOk 17568304584847082710
 axiom zap.Stack.implOk 17178004246278870118
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
