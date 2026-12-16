@@ -57,7 +57,7 @@ axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
 axiom rafthttp.addPeerToProber.implOk 13511085496356184933
 axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom semver.NewVersion.wp_proof 7161549788123714328
-axiom snap.NewMessage.implOk 9536346195345344705
+axiom snap.NewMessage.implOk 5427618124658198524
 axiom snap.Snapshotter.DBFilePath.implOk 9421723755969869756
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
 axiom storage.NewBackendQuota.wp_proof 17460387759300693095

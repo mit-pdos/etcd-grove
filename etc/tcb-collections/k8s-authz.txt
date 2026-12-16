@@ -15,7 +15,7 @@ axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
-axiom validation.IsDomainPrefixedKey.implOk 13942158064586850835
+axiom validation.IsDomainPrefixedKey.implOk 2919131336980004630
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.validation.IsDNS1123Subdomain.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey.impl

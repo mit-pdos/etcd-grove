@@ -86,7 +86,7 @@ axiom RangeRequest.String.implOk 960913599424836683
 axiom WithRequireLeader.implOk 7104032779903974695
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom apimeta.GetItemsPtr.implOk 702546897904439790
+axiom apimeta.GetItemsPtr.implOk 1115638559231312814
 axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 16202875141330789141
 axiom appsv1.Resource.implOk 7885823859934622506
@@ -113,7 +113,7 @@ axiom cmp.Diff.implOk_eventRefs 5338217514209847196
 axiom context.WithCancelValCtx.wp_proof 6281051266031337475
 axiom context.WithValue.wp_proof 3687124216415926683
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom conversion.EnforcePtr.implOk 1733859852429331705
+axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom corev1.Node.DeepCopyObject.implOk 4020664835887433383
 axiom corev1.Pod.DeepCopyObject.implOk 2421203024398907068
 axiom corev1.Resource.implOk 2417886620718223606
@@ -291,7 +291,7 @@ axiom reflect.Value.Set.wp_proof 17104731038723303021
 axiom reflect.Zero.wp_proof 1155389930975063570
 axiom reflect.rtype.String.wp_proof 4611601370349327130
 axiom semver.NewVersion.wp_proof 7161549788123714328
-axiom snap.NewMessage.implOk 9536346195345344705
+axiom snap.NewMessage.implOk 5427618124658198524
 axiom snap.Snapshotter.DBFilePath.implOk 9421723755969869756
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 10871737983603295757
 axiom snap.Snapshotter.SaveDBFrom.implOk 17647041421607690923
@@ -326,7 +326,7 @@ axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 15715068675925605808
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
-axiom validation.IsDomainPrefixedKey.implOk 13942158064586850835
+axiom validation.IsDomainPrefixedKey.implOk 2919131336980004630
 axiom wait.Jitter.implOk 12862567208245482866
 axiom withVersion.implOk 13194976925977118119
 axiom zap.Stack.implOk 57401958424476983
