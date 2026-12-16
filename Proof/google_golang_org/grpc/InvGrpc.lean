@@ -704,6 +704,26 @@ instance ctxCanceledIs_persistent (ctx : GoInterfaceOk) :
     Persistent (ctxCanceledIs (GF := GF) ctx) := by
   unfold ctxCanceledIs; infer_instance
 
+/-- **The error of a call that fails at once** (persistent; #94 dyn, 2026-12-15: `grpcInvokerDone`'s
+error, out of its post so that the post can state it at its dynamic type): a non-nil status error
+(`hasGRPCStatus`) grpc's `status` accepts (`statusErrOk`), of code `Canceled`. -/
+def grpcCanceledErr (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∗
+    go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err (W32 1))
+
+instance grpcCanceledErr_persistent (err : GoInterface) : Persistent (grpcCanceledErr (GF := GF) err) := by
+  unfold grpcCanceledErr; infer_instance
+
+omit peer_sem in
+/-- `grpcInvokerDone`'s error, at its dynamic type, is a `grpcCanceledErr`. -/
+theorem grpcCanceledErr_of_typed (err : GoInterface) :
+    (∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+      grpcCanceledErr (GF := GF) (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)) ⊢
+    grpcCanceledErr err := by
+  iintro ⟨%l, %He, H⟩
+  subst He
+  iexact H
+
 /-- **A call grpc's `invoke` fails at once, with `codes.Canceled`** (persistent; grpc-trusted-T, T4,
 2026-11-24; interim, retired with `grpcInvokerOk` by S3's proof of `invoke` over the model; what
 `ClientConn.Invoke`'s axiom promises of its final invoker beside `grpcInvokerOk`): a call of `inv` on
@@ -731,7 +751,12 @@ a `WithTimeout`, which may give `DeadlineExceeded` first; `grpcResolverAt`'s con
 `notes/axiom-review/grpc-driver-interim.md`. As the attempt contract (`grpcInvokerOk`), the call is
 lent a resource `R` of the connection's family `Ok` and gives it back untouched (merge of decision 1b's
 `clientRes`, 2026-11-25: an invoker reached through a chain at the connection's resource, e.g. etcd's
-`levelTok 0`, meets it only so; at grpc's own `invoke` the frame rule gives it). -/
+`levelTok 0`, meets it only so; at grpc's own `invoke` the frame rule gives it). (#94 dyn, 2026-12-15)
+The error is a `*status.Error` (stated at that dynamic type, so that its `Error`/`Is` are the translated
+methods of `internal/status`, not an instance's choice): each source above is `status.Error` or
+`status.FromContextError(...).Err()` (`(*Status).Err` returns `&Error{s: s}`, grpc-go v1.84.0
+`internal/status/status.go:125-130`), `ErrClientConnClosing` (`clientconn.go:70`) or
+`errContextCanceled` (`rpc_util.go:1129`), both `status.Error`. -/
 def grpcInvokerDone (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (method : GoString)
       (req reply : GoInterface) (opts : GoSlice) (vs : List GoInterface) (ps : List Loc) (R : IProp GF),
@@ -739,12 +764,57 @@ def grpcInvokerDone (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) : IProp
         ctxOk ctx cd ∗ opts ↦*□ vs ∗ ⌜∀ v ∈ vs, grpcOptOk ps v⌝ ∗ ([∗list] p ∈ ps, grpcPeerBuf p) }}
       (invokerCall inv #(GoInterface.ok ctx) #method #req #reply #conn #opts)
     {{ (err : GoInterface), RET #err; R ∗ ([∗list] p ∈ ps, grpcPeerBuf p) ∗
-        ⌜err ≠ GoInterface.nil ∧ go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∗
-        go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err (W32 1) }})
+        ∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+          grpcCanceledErr (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l) }})
 
 instance grpcInvokerDone_persistent (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) :
     Persistent (grpcInvokerDone (GF := GF) conn Ok inv) := by
   unfold grpcInvokerDone; infer_instance
+
+/-- **An attempt's error outcome** (#94 dyn, 2026-12-15: `grpcInvokerOk`'s error arm, out of its post,
+its text unchanged, so that the post can state it at the error's dynamic type, `grpcAttemptErr`): a
+non-nil client error grpc's `status` accepts, no caller's `errors.New` value, `out` back, not etcd's
+learner error, a status error or `io.EOF`, whose description `d` is no refusal when the connection's
+addresses or the method's entries say so, and the caller's `Ψe d` for a handler's description. -/
+def grpcAttemptErrArm (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+    go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
+    (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
+    ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+    ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
+      d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
+    (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
+    (⌜d ∈ handlerDescs⌝ -∗ Ψe d))
+
+/-- **An attempt's error outcome at its dynamic type** (#94 dyn, 2026-12-15; `grpcInvokerOk`'s error
+arm): `grpcAttemptErrArm` of a `*status.Error` or of a `*errors.errorString` (`io.EOF`'s value), the
+error stated as that value so that the methods its facts call (`Error`, `Is`, `GRPCStatus`) are the
+translated ones of `internal/status` and `errors`, not whatever an instance's method table holds.
+True of grpc-go v1.84.0 under the bounds `grpcInvokerOk` names: `invoke` (`call.go:69-97`) returns
+`newClientStream`'s, `SendMsg`'s, `CloseSend`'s and `RecvMsg`'s errors, or `status.Error(codes.Internal,
+...)` (`:94`); each is a status error grpc makes (`status.Error`/`Errorf`/`FromContextError(...).Err()`,
+all `&Error{s: s}`, `internal/status/status.go:125-130`) or `toRPCErr`'s (`rpc_util.go:1133-1157`), which
+passes only `nil` and `io.EOF` (`io.go:44`, `errors.New("EOF")`, an `*errorString`, `errors.go:64-66`)
+through, turns the rest into `status.Error`s, and returns unchanged an error `status.FromError` accepts,
+which under those bounds (no per-RPC credentials error, no retry policy) is grpc's own `*status.Error`;
+the model (`models/grpc/call.go:69-97`, `rpc_util.go:1132-1156`) likewise. -/
+def grpcAttemptErr (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop((∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+      grpcAttemptErrArm method addrs Rep out Ψe (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)) ∨
+    (∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l⌝ ∗
+      grpcAttemptErrArm method addrs Rep out Ψe (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l)))
+
+omit peer_sem in
+/-- An attempt's error at its dynamic type is its error outcome (`grpcInvokerOk`'s error arm as it
+was stated until #94 dyn). -/
+theorem grpcAttemptErr_arm (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) :
+    grpcAttemptErr method addrs Rep out Ψe err ⊢ grpcAttemptErrArm method addrs Rep out Ψe err := by
+  iintro H
+  iunfold grpcAttemptErr at H
+  icases H with (⟨%l, %He, H⟩ | ⟨%l, %He, H⟩) <;> (subst He; iexact H)
 
 /-- **One attempt** (persistent; the contract of grpc's `invoke`, the final invoker of a
 connection's interceptor chain; unit P3a): a call of a method registered at every address `addrs`
@@ -869,14 +939,7 @@ def grpcInvokerOk (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop) 
         #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface) #conn #opts)
     {{ (err : GoInterface), RET #err; R ∗ Req.send inp m ∗ ([∗list] p ∈ ps, grpcPeerBuf p) ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
-          (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
-            (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
-            ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-            ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
-              d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
-            (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
-            (⌜d ∈ handlerDescs⌝ -∗ Ψe d))) }}) ∗
+          grpcAttemptErr method addrs Rep out Ψe err) }}) ∗
     grpcInvokerDone conn Ok inv)
 
 instance grpcInvokerOk_persistent (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop)

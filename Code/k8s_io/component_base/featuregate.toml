@@ -9,6 +9,16 @@ imports = ["!*", "context", "github.com/spf13/pflag", "k8s.io/apimachinery/pkg/u
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
+# (etcd-grove#94 dyn, 2026-12-15) `(*featureGate).Enabled` and `Set`, the two methods
+# `k8s.io/apiserver/pkg/features`' registration axiom claims of the default gate (`featureGateOk`), trusted,
+# each modelled by an `opaque` body independent of the semantics instance
+# (TrustedCode/k8s_io/component_base/featuregate.lean), so that goose's `Assumptions` pin the method table
+# to them (`ptr_Enabled_unfold`, `ptr_Set_unfold`) and that axiom is about those bodies, not about table
+# entries every instance was free to bind. Not translated: their closure (versioned specs, dependency
+# checks, `SetFromMapWithLogger`, klog) and the registration that fills the gate (`features`' `init`, over
+# the skipped `defaultVersionedKubernetesFeatureGates`) would have to be proved to give `featureGateOk`.
+trusted = ["featureGate.Enabled", "featureGate.Set"]
+
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from

@@ -93,10 +93,16 @@ instance lsOwn_persistent (ls : Loc) (S : Option SelV) : Persistent (lsOwn (GF :
   cases S <;> unfold lsOwn <;> infer_instance
 
 open Classical in
-/-- **A built selector's contract** for `S`: `Empty()` returns `selEmpty S`, and `Matches` on a
-`labels.Set` map holding `L` (read only) returns whether `S` selects `L`. -/
+/-- **A built selector's contract** for `S`: a `labels.nothingSelector` or `labels.internalSelector`
+(what `LabelSelectorAsSelector` returns: `labels.Nothing()`, `labels.Everything()` or
+`NewSelector().Add(...)`, `helpers.go:36-77`, `selector.go:96-118,134` at apimachinery `ef23adaea1b3`; the
+dynamic type pinned since etcd-grove#94 dyn, 2026-12-15, so that `Empty`/`Matches` are those types'
+methods); `Empty()` returns `selEmpty S`, and `Matches` on a `labels.Set` map holding `L` (read only)
+returns whether `S` selects `L`. -/
 def selOk (sel : GoInterface) (S : Option SelV) : IProp GF :=
   iprop(∃ i : GoInterfaceOk, ⌜sel = interface.ok i⌝ ∗
+    ⌜i.ty = k8s_io.apimachinery.pkg.labels.nothingSelector.ty ∨
+      i.ty = k8s_io.apimachinery.pkg.labels.internalSelector.ty⌝ ∗
     {{ True }} (App (Val #(methods i.ty go!"Empty" i.v)) (Val #())) {{ RET #(selEmpty S); True }} ∗
     □ (∀ (lm : Loc) (L : GMap GoString GoString), {{ lm ↦${DFrac.discard} L }}
         (App (Val #(methods i.ty go!"Matches" i.v))

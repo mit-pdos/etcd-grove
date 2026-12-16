@@ -23,12 +23,16 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
+opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl
 opaque Perennial.k8s_io.client_go.util.consistencydetector.init.«0».impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Enabled.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Set.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVec.WithContext.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVecWithContext.WithLabelValues.impl
 opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl

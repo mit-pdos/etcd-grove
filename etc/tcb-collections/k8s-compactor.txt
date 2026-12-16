@@ -8,7 +8,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
+axiom grpc.ClientConn.Invoke.wp_proof 6655181565991429788
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.Infof.implOk 11012820727328690850
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -75,9 +75,11 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
+opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.NewEtcdMetricsTracker.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.OperationLatencyTracker.Record.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark.impl
@@ -86,6 +88,8 @@ opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdRequest.im
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordListLatency.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordStorageListMetrics.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Enabled.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Set.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVec.WithContext.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVecWithContext.WithLabelValues.impl
 opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl

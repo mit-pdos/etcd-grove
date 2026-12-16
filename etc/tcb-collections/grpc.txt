@@ -55,9 +55,9 @@ axiom bridge.bridge.DropConnections.wp_proof 14226059399679549714
 axiom bridge.bridge.Unblackhole.wp_proof 14115981843518471204
 axiom bridge.bridgeAt 15049005131196096463
 axiom etcd_noRefusal 17670591164998360002
-axiom grpc.ClientConn.Close.wp_proof 131694465174950262
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
-axiom grpc.ClientConn.NewStream.wp_proof 2269799223915660426
+axiom grpc.ClientConn.Close.wp_proof 13502192234235682475
+axiom grpc.ClientConn.Invoke.wp_proof 6655181565991429788
+axiom grpc.ClientConn.NewStream.wp_proof 10088729633273846560
 axiom grpc.Server.Serve.wp_proof 8200746982188282754
 axiom grpc.WithKeepaliveParams.wp_proof 6659407028640946020
 axiom grpcCliPI_preface 8398850085999165189
@@ -96,7 +96,7 @@ axiom http.reqURL_ok 17630709597659343795
 axiom http.respReadAny_of_ok 16149065846400434813
 axiom http.respWriteHeader_ok 9940197448996681860
 axiom http.respWrite_ok 1396518125846946021
-axiom otelgrpc.NewServerHandler.wp_proof 8140810940544214073
+axiom otelgrpc.NewServerHandler.wp_proof 17155395554905082790
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -128,7 +128,7 @@ axiom pbRangeResponseT_reg 12064044941462686315
 axiom pbTxnRequestT_reg 10169320547021492315
 axiom pbTxnResponseT_reg 12988445844586903476
 axiom probing.NewHandler.wp_proof 6817209201985531103
-axiom probing.NewProber.wp_proof 14456813405236288711
+axiom probing.NewProber.wp_proof 5245714995154253186
 axiom promSrvMetrics 4585396797406462534
 axiom promSrvMetrics_persistent 14354266788525264603
 axiom rafthttp.netErrNotRemoved_ok 7309284123473053854

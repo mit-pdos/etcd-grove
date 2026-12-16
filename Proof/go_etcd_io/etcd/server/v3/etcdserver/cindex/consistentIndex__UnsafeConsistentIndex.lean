@@ -74,7 +74,7 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
   icases Hbe with ⟨%bi, %Hbi, #HReadTx⟩
   subst Hbi
   dsimp only
-  wp_apply HReadTx as %rt ⟨-, #Hrd⟩
+  wp_apply HReadTx as %rt ⟨-, #Hrd, -⟩
   (try wp_auto)
   wp_apply_core (hR rt E View (fun _ => iprop(True)) BL) $$ [HBL] [HΦ Hown Hrtm ci «$res0»]
   · iframe Hsch Hrd HBL

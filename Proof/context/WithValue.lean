@@ -1,5 +1,5 @@
 /-
-The trust boundary: `context.WithValue` (Perennial translates `context` without `WithValue`'s body).
+The trust boundary: `context.WithValue`'s context facts (Perennial proves `WithValue` with a post giving the new `*valueCtx`'s fields; see the spec's file).
 -/
 module
 

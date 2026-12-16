@@ -222,6 +222,8 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     isplitr
     · ipureintro; rfl
     isplitr
+    · ipureintro; rfl
+    isplitr
     · iintro !> %st !> %Ψ #Hst HΨ
       wp_apply wp_UpdateState $$ [$Hccr $Hdok $Hst]
       iapply HΨ; itrivial
@@ -470,6 +472,8 @@ theorem grpc.ClientConn.exitIdleMode.wp_proofCore
       (interface.mkOk (go.GoType.PointerType ccResolverWrapper.ty) #ccr) addrs $$ []
   · iunfold grpcResolverCCOk
     iexists ⟨go.GoType.PointerType ccResolverWrapper.ty, #ccr⟩
+    isplitr
+    · ipureintro; rfl
     isplitr
     · ipureintro; rfl
     isplitr

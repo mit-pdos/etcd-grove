@@ -12,9 +12,9 @@ roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom Client.Close.implOk 7923379757727451288
 axiom WithRequireLeader.implOk 7104032779903974695
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom conversion.EnforcePtr.implOk 1733859852429331705
+axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
+axiom grpc.ClientConn.Invoke.wp_proof 6655181565991429788
 axiom grpc.WithKeepaliveParams.wp_proof 6659407028640946020
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
@@ -110,9 +110,11 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
+opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.NewEtcdMetricsTracker.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.OperationLatencyTracker.Record.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark.impl
@@ -121,6 +123,8 @@ opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdRequest.im
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordListLatency.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordStorageListMetrics.impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Enabled.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Set.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVec.WithContext.impl
 opaque Perennial.k8s_io.component_base.metrics.HistogramVecWithContext.WithLabelValues.impl
 opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl

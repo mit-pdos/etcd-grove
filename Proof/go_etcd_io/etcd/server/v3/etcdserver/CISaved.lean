@@ -1057,7 +1057,7 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
   · ipureintro; rfl
   iintro !> %rtxL %rvL
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
@@ -1093,8 +1093,10 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
       iapply HΦ''
       iunfold metaSlot
       iframe Hrd Ho
+  isplitr
   · iapply metaReader_rdTrue hURB hID hName hSafe (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  · ipureintro; rfl
 
 /-- I-B, I-L. `bootOpenLawRP` parameterized over CI predicate `CP` (taking `gBoot` and `γA`)
 and lock-data predicate `TM` (generic in `TM`, avoiding any reverse import of `m1`). -/

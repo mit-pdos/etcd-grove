@@ -198,8 +198,8 @@ theorem bootstrapNewClusterNoWAL.wp_proof
     omega
   wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet⟩
   iunfold transport.peerRtOk at Hrt
-  icases Hrt with ⟨%Hprt, #HrtAll⟩
-  obtain ⟨t, rfl⟩ := Hprt
+  icases Hrt with ⟨%t, %Hprt, #HrtAll⟩
+  subst Hprt
   iunfold bootNetOk at Hnet
   icases Hnet with ⟨%HnetU, #HnetP⟩
   iunfold bootCfgRO at Hro

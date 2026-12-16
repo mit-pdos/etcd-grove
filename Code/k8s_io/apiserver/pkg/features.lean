@@ -3,6 +3,7 @@ module
 
 public import Code.k8s_io.apiserver.pkg.util.feature
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apiserver.pkg.features
 
 @[expose] public section
 
@@ -142,9 +143,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.k8s_io.apiserver.pkg.util.feature.initialize') (Val #()))))))))
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   import_feature_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.feature.Assumptions
 
-attribute [instance] Assumptions.import_feature_Assumption
+attribute [instance] Assumptions.«init.0_unfold»
+  Assumptions.import_feature_Assumption
 
 end k8s_io.apiserver.pkg.features
 

@@ -21,7 +21,8 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-axiom bcrypt.GenerateFromPassword.wp_proof : bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG)
+axiom bcrypt.GenerateFromPassword.wp_proof [_root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions] :
+    bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG)
 
 end proof
 

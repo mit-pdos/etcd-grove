@@ -93,10 +93,10 @@ theorem echo.wp_proof (wp_ReadAll : io.ReadAll.spec (GF := GF) (hG := hG))
   iStructNamedPrefix Hu2 "U"
   ihave #Hops2 := Hops
   iunfold net.http.respOps at Hops2
-  icases Hops2 with ⟨%wi, %Hw, -, -, -⟩
+  icases Hops2 with ⟨%wi, %Hw, -, -, -, -⟩
   subst Hw
   iunfold net.http.bodyOps at Hbody
-  icases Hbody with ⟨%ri, %Hri, #Hrd, #Hev⟩
+  icases Hbody with ⟨%ri, %Hri, -, #Hrd, #Hev⟩
   subst Hri
   wp_func_call
   wp_auto

@@ -3,7 +3,7 @@
 2026-11-08, the design approved by etcd-grove-81, `/shared/tmp/sweep-repairs-1/b5-r1.md`).
 Lean-first. The trust boundary: `k8s.io/component-base/featuregate` is names-only, so the gate's
 `Enabled` and `Set` are specified here, inside the persistent `featureGateOk g`, which only
-`k8s.io/apiserver/pkg/features`' registration (`features.init_0_ok`, its `Init.lean`) gives.
+`k8s.io/apiserver/pkg/features`' registration (`features.init_0_implOk`, its `Init.lean`; `init_0_ok` until etcd-grove#94 dyn) gives.
 
 What Go does (`component-base/featuregate/feature_gate.go` at the pin): `util/feature`'s
 `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` and `DefaultFeatureGate =

@@ -166,7 +166,12 @@ theorem qp_Invoke
   iapply HΦk
   iframe Hsend
   unfold invokeOut
-  iexact Hout
+  icases Hout with (Hn | He)
+  · ileft; iexact Hn
+  · iright
+    ihave He := grpcAttemptErr_arm _ _ _ _ _ err $$ He
+    iunfold grpcAttemptErrArm at He
+    iexact He
 
 /-- The stubs' call options: none. -/
 theorem nil_opts : ⊢@{IProp GF} slice.nil ↦*□ ([] : List GoInterface) := by

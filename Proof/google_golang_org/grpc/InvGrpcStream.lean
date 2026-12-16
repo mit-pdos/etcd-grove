@@ -719,7 +719,9 @@ client's content `Up i m` for its position `i` grows the sender's token, or fail
 delivered or not (the token at the old or the new list); `RecvMsg(&out)` into an owned message
 (`Rep.own out`) decodes the next response into it (`Rep.recv out m`) with the server's content
 `Dn j m` for its position `j`, or returns `io.EOF` once the server's handler returned after the
-responses received (`downClosed`), or another error (`out` back owned); `CloseSend()` closes the
+responses received (`downClosed`), or another error (`out` back owned, the receiver's token at a list
+extending the old one: #94 7753660214, 2026-12-15, the wrapper `defaultStreamInterceptor` makes may have
+received one or two responses before failing on a client-streaming descriptor, `grpcStreamerOk`); `CloseSend()` closes the
 up queue after the requests sent (`upClosed`); `Context()` returns the stream's context, of the
 descriptor `cd` (derived from the caller's: done when it is, or when the stream ends).
 
@@ -759,7 +761,8 @@ def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
             cliRecvTok (Rep := Rep) γ (L ++ [m])) ∨
           (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ cliRecvTok (Rep := Rep) γ L ∗
             downClosed (Rep := Rep) γ L ∗ Rep.own out) ∨
-          (cliStreamErr err E ∗ cliRecvTok (Rep := Rep) γ L ∗ Rep.own out)) }}) ∗
+          (cliStreamErr err E ∗ (∃ L' : List Rep.M, ⌜L <+: L'⌝ ∗ cliRecvTok (Rep := Rep) γ L') ∗
+            Rep.own out)) }}) ∗
     □ (∀ (L : List Req.M) (R : IProp GF),
       {{ ⌜Ok R⌝ ∗ R ∗ cliSendTok (Req := Req) γ L }}
         (App (Val #(methods ci.ty go!"CloseSend" ci.v)) (Val #()))
@@ -805,7 +808,8 @@ def cliBidiStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
             cliRecvTok (Rep := Rep) γ (L ++ [m])) ∨
           (⌜resp = null⌝ ∗ eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ cliRecvTok (Rep := Rep) γ L ∗
             downClosed (Rep := Rep) γ L) ∨
-          (⌜resp = null⌝ ∗ cliStreamErr err E ∗ cliRecvTok (Rep := Rep) γ L)) }}) ∗
+          (⌜resp = null⌝ ∗ cliStreamErr err E ∗
+            ∃ L' : List Rep.M, ⌜L <+: L'⌝ ∗ cliRecvTok (Rep := Rep) γ L')) }}) ∗
     □ (∀ (L : List Req.M) (R : IProp GF),
       {{ ⌜Ok R⌝ ∗ R ∗ cliSendTok (Req := Req) γ L }}
         (App (Val #(methods ci.ty go!"CloseSend" ci.v)) (Val #()))

@@ -156,7 +156,7 @@ theorem bootstrapBackend.metaSnap_rdTrue
   · ipureintro; rfl
   iintro !> %rtxL %rvL
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
@@ -192,8 +192,10 @@ theorem bootstrapBackend.metaSnap_rdTrue
       iapply HΦ''
       iunfold metaSlot
       iframe Hrd Ho
+  isplitr
   · iapply metaReader_rdTrue hURB hID hName hSafe (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  · ipureintro; rfl
 
 /-! ### Guarded meta-snap law (`isBackendG`) -/
 
@@ -551,7 +553,7 @@ theorem bootstrapBackend.metaSnap_rdTrueG
   · ipureintro; rfl
   iintro !> %rtxL %rvL
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
@@ -587,8 +589,10 @@ theorem bootstrapBackend.metaSnap_rdTrueG
       iapply HΦ''
       iunfold metaSlot
       iframe Hrd Ho
+  isplitr
   · iapply metaReader_rdTrueG hURB hID hName hSafe G (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  · ipureintro; rfl
 
 /-! ### Guarded TM-generic meta-snap law (`isBackendG`, arbitrary lock-data predicate `TM`) -/
 
@@ -662,7 +666,7 @@ theorem bootstrapBackend.metaSnap_rdTrueG_TM
   · ipureintro; rfl
   iintro !> %rtxL %rvL
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
@@ -698,8 +702,10 @@ theorem bootstrapBackend.metaSnap_rdTrueG_TM
       iapply HΦ''
       iunfold metaSlot
       iframe Hrd Ho
+  isplitr
   · iapply metaReader_rdTrueG hURB hID hName hSafe G (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  · ipureintro; rfl
 
 end laws
 
