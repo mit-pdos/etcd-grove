@@ -25,6 +25,8 @@ NAMES = re.compile(r'\b(errDesc|statusCode|statusErrOk|errorMsgIs|grpcErrMethods
 
 # file (and axiom name, for an axiom declared in a proof file): why it is true of Go
 REVIEWED = {
+    'etc/pin-tests/PinCheckTests.lean:*':
+        'the pin gate\'s own test axioms (etc/pin-check.py --selftest): never imported, not assumptions',
     'Spec/google_golang_org/grpc/status/FromError.lean':
         'the description and code from a stable Error()/GRPCStatus() (the premise statusErrOk)',
     'Spec/google_golang_org/grpc/status/Error.lean':

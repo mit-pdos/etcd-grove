@@ -14,10 +14,12 @@ no `dyn`; `closure_*` with `--no-closure` none.
 
 The `flag_` axioms are the negative tests of the rules that clear rows: each is a `clear_` axiom with
 the one thing changed that makes the rule inapplicable (no class fixing the entry or the method set,
-no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide).
+no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide;
+for G-3, a type fact in one disjunct only or on a sibling wand's left side).
 Not part of the lakefile; never imported. These axioms are tests of the tool, not assumptions.
 -/
 import Perennial.Proof.errors.Base
+import Spec.fmt.ErrorfWrap
 
 noncomputable section
 
@@ -208,6 +210,52 @@ axiom clear_cl_opaque [FuncUnfold ptop [] popq.impl] :
 /-- `ptop` itself unpinned: its body is not followed (only the `unpinned` row) -/
 axiom unpin_cl_top :
   ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-! ### G-3: a held method-set condition contradicted by a type fact found later on the path -/
+
+abbrev unwrapSig : go.signature := go.Signature [] false [go.error]
+
+/-- the guard comes first, the type fact later (an inner wand's left side): `grpcErrMethodsOk`'s shape -/
+axiom clear_g3_later [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗ ⌜ii.ty = esTy⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- the type fact comes from one alternative of a disjunction on the path (`descIs`'s shape): that
+alternative pruned, the other has no method claim -/
+axiom clear_g3_disjpath [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    ((⌜ii.ty = esTy⌝ ∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) ∨ emp)) : IProp GF)
+
+/-- `fmt.wrapErrIs`, which asserts `methodSet ii.ty !! "Unwrap" = some _`, of an `ii` of type
+`*errors.errorString` (no `Unwrap`): the scope is contradictory -/
+axiom clear_g3_wraperr [errors.Assumptions] :
+  ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString), ⌜ii.ty = esTy⌝ ∗
+    EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
+
+/-- the type fact holds in one disjunct only, beside the guarded claim: the other path stays -/
+axiom flag_Is_g3_disj [errors.Assumptions] :
+  ⊢ (iprop(∃ ii : GoInterfaceOk, (⌜ii.ty = esTy⌝ ∨ emp) ∗ (⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }})) : IProp GF)
+
+/-- the type fact is on the left side of a sibling wand: not in force -/
+axiom flag_Is_g3_wandside [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    ((⌜ii.ty = esTy⌝ -∗ emp) ∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }})) : IProp GF)
+
+/-- the held condition names a method the type has (`Error`) -/
+axiom flag_Is_g3_present [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Error" = some (go.Signature [] false [go.string])⌝ -∗
+    ⌜ii.ty = esTy⌝ -∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- no class fixes `*errors.errorString`'s method set -/
+axiom flag_Is_g3_noclass :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗ ⌜ii.ty = esTy⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- `fmt.wrapErrIs` of an `ii` whose type is not fixed: its `Unwrap` claim stays -/
+axiom flag_Unwrap_g3_wraperr_untyped [errors.Assumptions] :
+  ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString),
+    EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
 
 end PinTest
 end Perennial

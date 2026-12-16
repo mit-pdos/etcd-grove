@@ -51,7 +51,8 @@ include sem in
 /-- The trust boundary of `snap.NewMessage` (until etcd-grove#94 N4 the axiom `snap.NewMessage.wp_proof`,
 over the table entry); see `NewMessage.lean`'s docstring and the spec's
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`). -/
-axiom snap.NewMessage.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] [_root_.Perennial.errors.Assumptions] :
+axiom snap.NewMessage.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] [_root_.Perennial.errors.Assumptions]
+    [_root_.Perennial.go_etcd_io.raft.v3.Assumptions] :
   snap.NewMessage.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 

@@ -49,7 +49,7 @@ axiom RangeRequest.String.implOk 960913599424836683
 axiom WithRequireLeader.implOk 7104032779903974695
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom apimeta.GetItemsPtr.implOk 702546897904439790
+axiom apimeta.GetItemsPtr.implOk 1115638559231312814
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom auth.authStore.AuthInfoFromTLS.implOk 8662505840416126599
 axiom auth.newTokenProviderJWT.implOk 3256797091412179681
@@ -66,7 +66,7 @@ axiom bridge.bridgeAt 15049005131196096463
 axiom cmp.Diff.implOk_eventRefs 5338217514209847196
 axiom context.WithCancelValCtx.wp_proof 763390667914343911
 axiom context.WithValue.wp_proof 16513716143957745207
-axiom conversion.EnforcePtr.implOk 1733859852429331705
+axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
@@ -183,7 +183,7 @@ axiom reflect.Value.Set.wp_proof 17104731038723303021
 axiom reflect.Zero.wp_proof 1155389930975063570
 axiom reflect.rtype.String.wp_proof 4611601370349327130
 axiom semver.NewVersion.wp_proof 7161549788123714328
-axiom snap.NewMessage.implOk 9536346195345344705
+axiom snap.NewMessage.implOk 5427618124658198524
 axiom snap.Snapshotter.DBFilePath.implOk 9421723755969869756
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 10871737983603295757
 axiom snap.Snapshotter.SaveDBFrom.implOk 17647041421607690923
