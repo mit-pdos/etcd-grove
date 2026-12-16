@@ -5281,6 +5281,18 @@ translated initializers (zap-z1, 2026-11-23: zap's `Logger.check` reads `Get`): 
                       'try wp_auto']},
     imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
 )
+# (pinC zap, 2026-12-16, etcd-grove#94) zap's stack traces: `_stackPool` translated (until then skipped), since
+# `Capture` and `Stack.Free`, translated so that `zap.Logger.check`'s closure is pinned, read it
+SPECIAL['go_uber_org.zap.internal.stacktrace'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
+translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
+pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).''',
+    alloc_types={'_stackPool': 'Loc'},
+    before={'_stackPool': ['try wp_auto', 'rw [recv_eq_func_mk BAnon BAnon]',
+                           'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst -',
+                           'try wp_auto']},
+    imports=['Proof.go_uber_org.zap.internal.pool.New'],
+)
 # (zap-z2, 2026-11-23) zap's `internal/exit`: `_exit = os.Exit`, held by its fact (`zapcore.WriteThenFatal`'s
 # hook calls `With`, which calls it)
 SPECIAL['go_uber_org.zap.internal.exit'] = dict(
@@ -5294,8 +5306,8 @@ calls it; only the test helpers `Stub`/`WithStub`/`Unstub`, not translated, writ
 # (zap-z2, 2026-11-23) `multierr` (zapcore's `CheckedEntry.Write` names its `Append`): its variables
 _ME_BYTES = ['try wp_auto', 'wp_apply wp_string_to_bytes _ as %_ ⟨_, -⟩', 'try wp_auto']
 SPECIAL['go_uber_org.multierr'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes` and `sync` and runs their
-translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
+    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes`, `sync` and `sync/atomic` (pinC zap, 2026-12-16:
+`Append` translated) and runs their translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
 constants) and `_bufferPool` (a `sync.Pool` literal whose `New` is a function literal, not called).''',
     alloc_types={'_singlelineSeparator': 'GoSlice', '_multilinePrefix': 'GoSlice',
                  '_multilineSeparator': 'GoSlice', '_multilineIndent': 'GoSlice',
