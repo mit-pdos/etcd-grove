@@ -76,6 +76,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.io.fs, isPkgInit (PROP := IProp GF) pkg_id.io.fs),
    (pkg_id.iter, isPkgInit (PROP := IProp GF) pkg_id.iter),
    (pkg_id.log, isPkgInit (PROP := IProp GF) pkg_id.log),
+   (pkg_id.maps, isPkgInit (PROP := IProp GF) pkg_id.maps),
    (pkg_id.math, isPkgInit (PROP := IProp GF) pkg_id.math),
    (pkg_id.math.bits, isPkgInit (PROP := IProp GF) pkg_id.math.bits),
    (pkg_id.mime.multipart, isPkgInit (PROP := IProp GF) pkg_id.mime.multipart),
@@ -291,7 +292,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
   have h45 : GetIsPkgInitProp pkg_id.net.textproto (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact True.intro
+    exact ⟨h10, True.intro⟩
   have h46 : GetIsPkgInitProp pkg_id.mime.multipart (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -308,91 +309,95 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h4, h25, h43, True.intro⟩
-  have h50 : GetIsPkgInitProp pkg_id.internal.runtime.sys (getIsPkgInit (GF := GF)) := by
+  have h50 : GetIsPkgInitProp pkg_id.maps (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h35, True.intro⟩
+  have h51 : GetIsPkgInitProp pkg_id.internal.runtime.sys (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h51 : GetIsPkgInitProp pkg_id.internal.runtime.atomic (getIsPkgInit (GF := GF)) := by
+  have h52 : GetIsPkgInitProp pkg_id.internal.runtime.atomic (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h52 : GetIsPkgInitProp pkg_id.runtime (getIsPkgInit (GF := GF)) := by
+  have h53 : GetIsPkgInitProp pkg_id.runtime (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h50, h51, h2, True.intro⟩
-  have h53 : GetIsPkgInitProp pkg_id.net.http (getIsPkgInit (GF := GF)) := by
+    exact ⟨h51, h52, h2, True.intro⟩
+  have h54 : GetIsPkgInitProp pkg_id.net.http (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h21, h33, h5, h37, h11, h19, h38, h41, h43, h17, h10, h6, h20, h44, h32, h46, h45, h34, h47, h48, h49, h18, h52, True.intro⟩
-  have h54 : GetIsPkgInitProp pkg_id.go.token (getIsPkgInit (GF := GF)) := by
+    exact ⟨h21, h33, h5, h37, h11, h19, h38, h41, h43, h17, h10, h6, h20, h44, h32, h46, h45, h34, h47, h48, h49, h18, h50, h53, True.intro⟩
+  have h55 : GetIsPkgInitProp pkg_id.go.token (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h2, True.intro⟩
-  have h55 : GetIsPkgInitProp pkg_id.net.rpc (getIsPkgInit (GF := GF)) := by
+  have h56 : GetIsPkgInitProp pkg_id.net.rpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h18, h5, h11, h19, h32, h53, h10, h54, True.intro⟩
-  have h56 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.check (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact True.intro
-  have h57 : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (getIsPkgInit (GF := GF)) := by
+    exact ⟨h18, h5, h11, h19, h32, h54, h10, h55, True.intro⟩
+  have h57 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.check (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h58 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h5, h37, h11, h34, h10, h6, h20, h12, h21, h17, h57, True.intro⟩
-  have h59 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.snapstore (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h11, h5, h34, h10, h58, True.intro⟩
-  have h60 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.service (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h11, h34, h10, h20, h58, h59, True.intro⟩
-  have h61 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h5, h11, h32, h55, h10, h20, h58, h59, True.intro⟩
-  have h62 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h58, h56, h11, h60, h20, h61, h10, h5, True.intro⟩
-  have h63 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.collector (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h5, h10, h56, h62, True.intro⟩
-  have h64 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (getIsPkgInit (GF := GF)) := by
+  have h58 : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h65 : GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine (getIsPkgInit (GF := GF)) := by
+  have h59 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h37, h11, h34, h10, h6, h20, h12, h21, h17, h58, True.intro⟩
+  have h60 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.snapstore (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h11, h5, h34, h10, h59, True.intro⟩
+  have h61 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.service (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h11, h34, h10, h20, h59, h60, True.intro⟩
+  have h62 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h11, h32, h56, h10, h20, h59, h60, True.intro⟩
+  have h63 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h59, h57, h11, h61, h20, h62, h10, h5, True.intro⟩
+  have h64 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis.collector (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h5, h10, h57, h63, True.intro⟩
+  have h65 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact True.intro
+  have h66 : GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h21, h49, h20, h37, h17, True.intro⟩
-  have h66 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
+  have h67 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h6, h20, h65, True.intro⟩
-  have h67 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
+    exact ⟨h10, h6, h20, h66, True.intro⟩
+  have h68 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h20, h65, h66, True.intro⟩
-  have h68 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
+    exact ⟨h10, h20, h66, h67, True.intro⟩
+  have h69 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h32, h20, h65, h57, h66, h67, True.intro⟩
-  have h69 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet (getIsPkgInit (GF := GF)) := by
+    exact ⟨h32, h20, h66, h58, h67, h68, True.intro⟩
+  have h70 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h64, h11, h32, h6, h20, h65, h57, h61, h60, h68, h5, h58, h55, h34, h59, True.intro⟩
-  have h70 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis (getIsPkgInit (GF := GF)) := by
+    exact ⟨h65, h11, h32, h6, h20, h66, h58, h62, h61, h69, h5, h59, h56, h34, h60, True.intro⟩
+  have h71 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h55, h20, h56, h62, h63, h69, h34, h64, h60, h5, h58, h61, True.intro⟩
-  exact h70
+    exact ⟨h56, h20, h57, h63, h64, h70, h34, h65, h61, h5, h59, h62, True.intro⟩
+  exact h71
 
 end table
 

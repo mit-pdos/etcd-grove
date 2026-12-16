@@ -121,6 +121,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
   e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_bufio : G pkg_id.bufio = isPkgInit (PROP := IProp GF) pkg_id.bufio
+  e_maps : G pkg_id.maps = isPkgInit (PROP := IProp GF) pkg_id.maps
   e_internal_runtime_sys : G pkg_id.internal.runtime.sys = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.sys
   e_internal_runtime_atomic : G pkg_id.internal.runtime.atomic = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.atomic
   e_runtime : G pkg_id.runtime = isPkgInit (PROP := IProp GF) pkg_id.runtime
@@ -319,7 +320,7 @@ theorem wf_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h 
 
 theorem wf_net_textproto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.textproto G :=
-  And.intro h.e_net_textproto True.intro
+  And.intro h.e_net_textproto ⟨wf_sync h, True.intro⟩
 
 theorem wf_mime_multipart {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.mime.multipart G :=
@@ -345,6 +346,10 @@ theorem wf_bufio {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bufio G :=
   And.intro h.e_bufio ⟨wf_bytes h, wf_errors h, wf_io h, wf_strings h, True.intro⟩
 
+theorem wf_maps {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.maps G :=
+  And.intro h.e_maps ⟨wf_iter h, True.intro⟩
+
 theorem wf_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.runtime.sys G :=
   And.intro h.e_internal_runtime_sys True.intro
@@ -359,7 +364,7 @@ theorem wf_runtime {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net_http {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.http G :=
-  And.intro h.e_net_http ⟨wf_context h, wf_crypto_tls h, wf_errors h, wf_fmt h, wf_io h, wf_log h, wf_net_http_internal_ascii h, wf_net_url h, wf_slices h, wf_strings h, wf_sync h, wf_sync_atomic h, wf_time h, wf_vendor_golang_org_x_net_http_httpguts h, wf_net h, wf_mime_multipart h, wf_net_textproto h, wf_strconv h, wf_math h, wf_path h, wf_sort h, wf_bufio h, wf_runtime h, True.intro⟩
+  And.intro h.e_net_http ⟨wf_context h, wf_crypto_tls h, wf_errors h, wf_fmt h, wf_io h, wf_log h, wf_net_http_internal_ascii h, wf_net_url h, wf_slices h, wf_strings h, wf_sync h, wf_sync_atomic h, wf_time h, wf_vendor_golang_org_x_net_http_httpguts h, wf_net h, wf_mime_multipart h, wf_net_textproto h, wf_strconv h, wf_math h, wf_path h, wf_sort h, wf_bufio h, wf_maps h, wf_runtime h, True.intro⟩
 
 theorem wf_go_token {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.go.token G :=
@@ -644,7 +649,7 @@ theorem wfO_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h
 theorem wfO_net_textproto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.textproto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.textproto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_textproto) True.intro
+    h.e_net_textproto) ⟨wfO_sync h S hS, True.intro⟩
 
 theorem wfO_mime_multipart {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.mime.multipart (gOff S G) :=
@@ -675,6 +680,11 @@ theorem wfO_bufio {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bufio (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bufio ∉ ownedPkgs) (hS _ hm))).trans
     h.e_bufio) ⟨wfO_bytes h S hS, wfO_errors h S hS, wfO_io h S hS, wfO_strings h S hS, True.intro⟩
+
+theorem wfO_maps {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.maps (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.maps ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_maps) ⟨wfO_iter h S hS, True.intro⟩
 
 theorem wfO_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.runtime.sys (gOff S G) :=

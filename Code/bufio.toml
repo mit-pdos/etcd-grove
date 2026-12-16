@@ -19,6 +19,8 @@ translate = ["!*", "Reader", "Writer", "ReadWriter",
   "NewWriter", "NewWriterSize", "Writer.Flush", "Writer.Available", "Writer.Buffered",
   "Writer.Size", "Writer.Write", "Writer.WriteByte", "Writer.WriteString", "NewReadWriter",
   "Reader.Reset", "Writer.Reset",
+  # (#94 pinC http, 2026-12-16) the net/http model's translated `conn.readRequest` calls it
+  "Reader.Discard",
   "defaultBufSize", "minReadBufferSize", "maxConsecutiveEmptyReads",
   "errNegativeRead", "ErrInvalidUnreadByte", "ErrInvalidUnreadRune", "ErrBufferFull",
   "ErrNegativeCount", "errNegativeWrite", "ErrTooLong", "ErrNegativeAdvance", "ErrAdvanceTooFar",
