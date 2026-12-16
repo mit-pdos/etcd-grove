@@ -78,6 +78,11 @@ theorem modelErr_deErr : ⊢ modelErr (GF := GF) deErr := by
   exact ⟨_, rfl, by unfold _root_.Perennial.context.deadlineExceededError.ty; rfl⟩
 
 omit [GooseSemantics] [GooseInterp] in
+/-- The model error is not `nil`. -/
+theorem deErr_ne_nil : deErr ≠ GoInterface.nil := by
+  simp
+
+omit [GooseSemantics] [GooseInterp] in
 /-- `modelErr`'s type is `deadlineExceededError`'s. -/
 theorem modelErr_ty (e : GoInterface) :
     modelErr (GF := GF) e ⊢

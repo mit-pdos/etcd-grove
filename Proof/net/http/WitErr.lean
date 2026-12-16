@@ -10,7 +10,7 @@ Untrusted; the witnesses use Perennial's `errors.wp_Is_leaf` (the translated `er
 -/
 module
 
-public import Proof.net.http.InterpAll
+public import Proof.net.http.WitClientGet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.NetErr
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
 public import Perennial.Proof.errors.Results
@@ -32,28 +32,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- An interpreted `netErr` is of `deadlineExceededError`'s type. -/
-theorem http.netErrP_interp_ty (e : GoInterface) :
-    http.netErrP (httpPredsInterp : http.HttpPreds GF) e ⊢
-      ⌜∃ ii : GoInterfaceOk, e = GoInterface.ok ii ∧ ii.ty = _root_.Perennial.context.deadlineExceededError.ty⌝ := by
-  unfold http.netErrP
-  dsimp only
-  unfold http.netErrRaw.interp
-  iintro #H
-  iapply http.modelErr_ty
-  iexact H
-
-/-- An interpreted `transportErr` is of `deadlineExceededError`'s type. -/
-theorem http.transportErrP_interp_ty (ctx : GoInterfaceOk) (e : GoInterface) :
-    http.transportErrP (httpPredsInterp : http.HttpPreds GF) ctx e ⊢
-      ⌜∃ ii : GoInterfaceOk, e = GoInterface.ok ii ∧ ii.ty = _root_.Perennial.context.deadlineExceededError.ty⌝ := by
-  unfold http.transportErrP
-  dsimp only
-  unfold http.transportErrRaw.interp
-  iintro #H
-  iapply http.modelErr_ty
-  iexact H
 
 omit [GooseSemantics] [GooseInterp] in
 /-- An error of `deadlineExceededError`'s type is no `*errorString` sentinel. -/
@@ -154,6 +132,3 @@ end witnesses
 
 end EtcdGrove
 end Perennial
-
-#print axioms Perennial.EtcdGrove.rafthttp.netErrNotRemoved_okP_witness
-#print axioms Perennial.EtcdGrove.leasehttp.transportErr_notLeaseNotFoundP_witness
