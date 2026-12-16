@@ -58406,3 +58406,39 @@ changes. The rows from the caller-supplied preconditions (`watchClientAt`, `watc
 `memberUpL`/`memberUpOnL`, the package facts) are left, E's (i): `notes/axiom-review/pindist.md`.
 
 Decision: pending (coordinator-E, #94).
+
+### 2026-12-16 — Perennial `strings.Fields.spec`: `splitFields` was false on non-ASCII input (axiom retired by proof)
+
+Spec: Perennial `Perennial/Spec/strings/Fields.lean`, `strings.Fields.spec` (the result `splitFields s`), and the
+definition `strings.splitFields` (`Perennial/Proof/strings/Base.lean`); `strings.Fields.wp_proof` was an axiom.
+
+Defect: `splitFields` split at the six ASCII white-space bytes, byte by byte, for every `s`. Go's `Fields`
+(go1.26.11 `strings.go:384`) falls back to `FieldsFunc(s, unicode.IsSpace)` once a byte is `>= 0x80`, and
+`unicode.IsSpace` also holds of U+0085, U+00A0 and the White_Space table's code points (U+1680, U+2000-U+200A,
+U+2028, U+2029, U+202F, U+205F, U+3000). The axiom was false: `if len(strings.Fields("a b")) != 1 { panic(...) }`
+panics in Go (two fields) and the axiom proved it does not (one field). Also: the capacity was stated as
+`ownSliceCap w8` for a `[]string` result.
+
+Evidence: the axiom's own FIXME; go1.26.11 run of `strings.Fields` on "a b", "a\u0085b", "a　b c".
+Now proved: `Fields`, `FieldsFunc`, `unicode.IsSpace`, `isExcludingLatin`, `is16`, `is32`, `linearMax`,
+`White_Space`/`_White_Space` translated with bodies (Code/strings.toml, Code/unicode.toml);
+`strings.Fields.wp_proof` is a theorem over `FieldsFunc.spec` and `unicode.IsSpace.spec`, both proved.
+
+Change:
+- `splitFields s := fieldsFunc unicode.isSpace s` (the fields between runs of White_Space runes, as a range loop
+  decodes `s`: an invalid byte is U+FFFD, not a space); the old byte-wise function is `splitFieldsAscii`, equal on
+  ASCII strings (`splitFields_ascii : (∀ b ∈ s, uint.Z b < 128) → splitFields s = splitFieldsAscii s`).
+- `Fields.spec`'s statement otherwise unchanged; its capacity is `ownSliceCap GoString`.
+- New specs: `strings.FieldsFunc.spec` (for an `f` computing a pure `p` on every rune: result `fieldsFunc p s`),
+  `unicode.IsSpace.spec` (result `unicode.isSpace r`), `unicode.isExcludingLatin.spec`, `unicode.is16.spec`.
+- `strings.isPkgInit` now holds `asciiSpace ↦□ asciiSpaceVal`; `unicode.isPkgInit` gains `White_Space`.
+
+Polarity: the post changes from a false value to the true one; on ASCII input (every etcd-grove use: grpc's
+`parseServiceConfig` compacts one of three fixed ASCII JSON strings) the two are equal (`splitFields_ascii`, or
+`decide`). No premise added. No top-level statement changes. Callers: Perennial's workq `Worker__process` (uses
+`splitFields` only as an opaque word count) and etcd-grove `grpc.parseServiceConfig` (its `decide` on fixed strings).
+
+Decision: coordinator-E #94 7757960341 item 3 ("prove it"); the restated `splitFields` is the spec fix that
+proof needs (the old one was false).
+
+Decision: approved, coordinator-E for Upamanyu (perennial#748, landed on Perennial lean as `02603731b`); etcd-grove pin bump `p2-pinP-fields/2026-12-16`.
