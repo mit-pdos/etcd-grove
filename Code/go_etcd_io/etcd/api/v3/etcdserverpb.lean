@@ -9,6 +9,21 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk4
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk5
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk6
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk7
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk8
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk9
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk10
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk11
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk12
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk13
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk14
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk15
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk16
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk17
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk18
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk19
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk20
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk21
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 
 @[expose] public section
 

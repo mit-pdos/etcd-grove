@@ -8,7 +8,7 @@ models, whose `wp_initialize'` is hand-written: net/http's an interim trust-boun
 module
 
 public import Proof.runtime.PkgInitExt
-public import Net.Code.net.http.chunk0
+public import Net.Code.net.http
 public import Net.Code.net.rpc
 
 @[expose] public section

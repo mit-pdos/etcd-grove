@@ -2,6 +2,8 @@
 module
 
 public import Gryff.Code.gryff.src.gryffproto.chunk0
+public import Gryff.Code.gryff.src.gryffproto.chunk6
+public import Gryff.Code.gryff.src.gryffproto.chunk7
 
 @[expose] public section
 

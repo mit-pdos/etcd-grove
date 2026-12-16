@@ -273,7 +273,14 @@ def goose_functions(pkgs):
                              path.replace(".", "_").replace("-", "_") + ".lean")
             if not os.path.exists(f):
                 sys.exit(f"verified-code: no translation of {pkg} at {f}")
+            # with its chunks (`<package>/chunk<k>.lean`) when Goose split the translation: the
+            # bodies are in chunks of their own
             text = read(f)
+            d = f[: -len(".lean")]
+            if os.path.isdir(d):
+                for g in sorted(os.listdir(d)):
+                    if re.fullmatch(r"chunk\d+\.lean", g):
+                        text += read(os.path.join(d, g))
             for m in re.finditer(r"^(?:noncomputable )?def (\S+)\.impl ", text, re.M):
                 parts = [lean_ident(x) for x in m.group(1).split(".")]
                 recv, name = (parts[0], parts[1]) if len(parts) == 2 else ("", parts[0])

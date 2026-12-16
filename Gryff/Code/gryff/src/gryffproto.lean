@@ -5,6 +5,10 @@ public import Gryff.Code.gryff.src.gryffproto.chunk0
 public import Gryff.Code.gryff.src.gryffproto.chunk1
 public import Gryff.Code.gryff.src.gryffproto.chunk2
 public import Gryff.Code.gryff.src.gryffproto.chunk3
+public import Gryff.Code.gryff.src.gryffproto.chunk4
+public import Gryff.Code.gryff.src.gryffproto.chunk5
+public import Gryff.Code.gryff.src.gryffproto.chunk6
+public import Gryff.Code.gryff.src.gryffproto.chunk7
 
 @[expose] public section
 

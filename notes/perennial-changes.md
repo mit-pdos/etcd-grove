@@ -2999,6 +2999,26 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### Standard-library pins for the translate-closure rows (2026-12-16, #94 batch C; landed `9e6ea567a`, perennial#754)
+
+Names-only std-lib entries that a pinned translated body calls (the pin gate's `closure` rows), pinned: translated
+`strings.CutPrefix`/`trimLeftUnicode` (+ `internal/stringslite.CutPrefix`, `ContainsRune`), `slices.Contains`/`Index`,
+`math.Float32bits`, `sync.poolCleanup` (+ `allPools`/`oldPools`), `strconv.AppendInt`/`AppendUint`; opaque bodies that
+claim nothing for `sync/atomic.OrUint64` (assembly), `runtime.Stack`, `encoding/binary.dataSize`/`(*encoder).value`.
+Approved by coordinator-E for Upamanyu; review-trusted OK (3 NOTEs). Pin moved to it on `p2-pinC/2026-12-16`.
+
+### Goose puts a large package's function bodies in chunks of their own (2026-12-16, #91 chunksplit; landed `8b95b37c5`, perennial#750)
+
+- **Change.** Goose's `leanChunks` split only the `TypeAssumptions` classes out of a large package; every `.impl`
+  body stayed in `chunk0`, checked one declaration after another (etcdserverpb's: 8.2 MB, 45s idle, 93s on the cold
+  build's critical path). Now a package whose bodies take more than 512 KiB of Lean puts them in chunks of about that
+  size (at most 16), each importing `chunk0`; class chunks import the body chunks they name. Layout only: every
+  declaration's name and text unchanged (56 packages re-split here; the proof fingerprint identical).
+- **Here.** `etc/gen-init.py` reads a package's chunks and imports a package's module (not the chunk with `info'`);
+  `etc/cachedsize-check.py` keys code by package module; `etc/verified-code.py` reads the chunks (it missed the bodies
+  of every split package). Measured: etcdserverpb done 4.3 min instead of 7.7 into a cold build, client/v3 6.2 instead
+  of 9.5; the wall waits on the Fs -> os Crash -> bbolt -> backend -> mvcc chain, of the same length.
+- Status: landed (`ac0e089f9` merged with lean `a17c65a4e` as `8b95b37c5`; approved by coordinator-E for Upamanyu).
 ### `wp_load`/`wp_store` ran one `Access` search per hypothesis: ~0.5s per `wp_apply` in large contexts (2026-12-16, #91 wpapply)
 
 - **Gap.** `wp_auto` (and so every `wp_apply`'s continuation) takes a load or store by trying
