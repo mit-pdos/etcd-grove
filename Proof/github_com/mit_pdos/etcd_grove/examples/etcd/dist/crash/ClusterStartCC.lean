@@ -108,7 +108,7 @@ names `c` the start chooses and the member `i`:
   (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
 `KeepB`/`KeepBc` (T10's open and closed backend keeps) are binders, at which `hcrash`, `hNSF` and `hNSC` are stated. -/
-theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem clusterStartDCC [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]

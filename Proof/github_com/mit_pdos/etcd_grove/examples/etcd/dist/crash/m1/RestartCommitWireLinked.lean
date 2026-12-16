@@ -262,7 +262,7 @@ theorem obsInX_postSwap_prePub_metaIdx_eq
 
 /-- I-L. Twin of `SnapshotRow.readSaved` over `crLink` preserving `srvPrI γr k0 γ.ph.ls v`
 unchanged. -/
-theorem SnapshotRow.readSavedI
+theorem SnapshotRow.readSavedI [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (E : CoPset) (ht : ↑SnapshotRow.timerN ⊆ E) (hk : ↑kvsN ⊆ E ∖ ↑SnapshotRow.timerN)
     (hm : ↑mvccN ⊆ (E ∖ ↑SnapshotRow.timerN) ∖ ↑kvsN)
@@ -466,7 +466,7 @@ arms of `restartWireGuard`, calls `SnapshotRow.readSavedI` (preserving `srvPrI`)
 `lentAt nm s` using `ghostVar nm.γlend (1/4) false`, eliminates `applyRetired` via
 `restartWireGuard_hook`, and returns `srvRetired ρ ∨ hkSavedRows γr k0 S` at mask
 `(⊤ \ ↑bk.γB.db.ns) \ ↑cmtN` with zero later credits. -/
-theorem restartPublished_obsInX_hkSavedRows
+theorem restartPublished_obsInX_hkSavedRows [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ : GName) (γs : KVSNames)
@@ -675,7 +675,7 @@ theorem restartWireInv_handoff (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBR
       $$ Hst Hst' with %h; exact absurd h (by intro h; cases h)
 
 /-- Stage 1 -> Stage 2 (`kvStoreInv` + `□ SnapshotRow.timer`) transition for `restartWireInv`. -/
-theorem restartWireInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartWireInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (lw : GName)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
@@ -739,7 +739,7 @@ invariant's `dghostVar lw (1/4) none` with the caller's `dghostVar lw (1/4) none
 `dghostVar lw (1/2) none` for `crPublishAtQ`, transitions `restartWireInv` to `restartPublished (some lw)`,
 and returns the split `lendHalf` shares (`1/4` for the apply thread, `1/4` for `restartWireGuard`)
 along with the remaining log, revision, and claim shares. -/
-theorem restartWireInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartWireInv_crPublish [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A : List EntryModel) (lw : GName)
     (q : Qp) (Rw : TRow GF) (k0 : Nat) (γi : GName) (s : ApplyState)
@@ -843,7 +843,7 @@ theorem restartWireInv_access (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBRe
    from `Pr` on the raw map), frames out `Ir`/`Q`/`heldAt`, and calls `restartPrePubBody_obsInX_hkSavedRows`.
 3. On the published arm: closes `restartPrePubN` immediately and calls `restartPublished_obsInX_hkSavedRows`
    (driving `SnapshotRow.readSavedI` over `crLink`). -/
-theorem restartWireInv_obsInX_hkSavedRows
+theorem restartWireInv_obsInX_hkSavedRows [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName) (γs : KVSNames)
@@ -949,7 +949,7 @@ pre-pub `lw = none` exclusion witness (`□ (restartPrePubBody ... -∗ dghostVa
 avoided by passing `restartWireGuard` on the pre-swap/pre-pub arms and handling a published
 `restartWireGuard` directly if `□ restartPublished` is also available; here we state the exact
 pre-pub/published split directly over `restartPrePubInv ... (some lw)`). -/
-theorem restartPrePubInv_obs_wired_lc
+theorem restartPrePubInv_obs_wired_lc [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName) (γs : KVSNames)
@@ -1110,7 +1110,7 @@ combines `restartWireInv_obsInX_hkSavedRows`, `restartWireGuard_hook`, `obsInX_f
 `srvPrI`, `wireKB` (`Timeless`), `openSeedHkI`, and `savedLast` across all 4 restart phases
 (Interval 1/2A pre-New, Interval 2B pending-writer across `u = true` `compactLockfree`, Interval 3
 post-New pre-publish, and post-publish live `crLink`). -/
-theorem restartCommitLaw_wired_lc
+theorem restartCommitLaw_wired_lc [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γc γb ρ : GName) (tag : Option Nat)
     (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
@@ -1284,7 +1284,7 @@ theorem restartLendInv_retire_prePub (γA : ApplyNames) (ρ γret lw : GName)
 atomically publishes the writer link, moves `restartPrePubInv` to `□ restartPublished (some lw)`,
 moves `restartLendInv` to Arm 3, and hands the apply thread
 `token γret ∗ ghostVar nm.γlend (1/4) false` (ready for `restartLendInv_retire_postPub` before `crSwap`). -/
-theorem restartPrePubLend_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartPrePubLend_crPublish [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (bk : mvcc.KBReal) (ρ γst γret : GName)
     (γs : KVSNames) (D : backend.Data) (A : List EntryModel) (lw : GName)
     (q : Qp) (Rw : TRow GF) (k0 : Nat) (γi : GName) (s : ApplyState)
@@ -1451,7 +1451,7 @@ theorem restartPendingGuard_hook (γA : ApplyNames) (π : ApplyPhys) (Rw : TRow 
 
 /-- Post-publication observer over `restartPublished (some lw)` at arbitrary mask `E` containing
 `applyN`, `SnapshotRow.timerN`, `kvsN`, and `mvccN` (used inside `restartLendInv` open). -/
-private theorem restartPublished_readSaved_E
+private theorem restartPublished_readSaved_E [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ : GName) (γs : KVSNames)
@@ -1627,7 +1627,7 @@ private theorem restartPublished_readSaved_E
   `restartPrePubN`, opens `restartLendInv` (0 later credits, timeless), refutes Arm 2 via `latePub`
   vs `dghostVar lw (1/8) none`, returns `srvRetired ρ` on Arm 1, and runs `restartPublished_readSaved_E`
   (`SnapshotRow.readSavedI`) on Arm 3. -/
-theorem restartPrePubLend_obsInX_hkSavedRows
+theorem restartPrePubLend_obsInX_hkSavedRows [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst γret : GName) (γs : KVSNames)
@@ -1776,7 +1776,7 @@ theorem restartPrePubLend_obsInX_hkSavedRows
 `restartLendInv` + `restartPendingGuard` directly into Option B's `cmtLastLawRLC` at `Pkh`
 (`rtMeta ... ∗ heldAt ... (batchWrites ...) (savedWrites ...)`), `srvPrI`, `openSeedHkI`, and
 `savedLast`. -/
-theorem restartCommitLaw_rt_lc
+theorem restartCommitLaw_rt_lc [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γc γb ρ : GName) (tag : Option Nat)
     (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
@@ -2597,7 +2597,7 @@ theorem restartOpenGateInv_handoff (γr : ReadNames) (γA : ApplyNames) (π0 : A
       grind
 
 /-- Stage 1 -> Stage 2 (`kvStoreInv` + `□ SnapshotRow.timer`) for `restartOpenGateInv`. -/
-theorem restartOpenGateInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartOpenGateInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
     (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A0 : List EntryModel)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
@@ -2671,7 +2671,7 @@ theorem restartOpenGateInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
 combines `restartPrePubLw (1/4)` + `restartLendInv`'s `1/8` + caller's `1/8` into `dghostVar lw (1/2) none`,
 runs `crPublishAtQ`, deposits `1/4` of `nm.γlend` into `restartLendInv`, and returns `1/4` of `nm.γlend`
 for the apply thread (`lendHalf_of_quarters`). -/
-theorem restartOpenGateInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartOpenGateInv_crPublish [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
     (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A : List EntryModel)
     (q : Qp) (Rw : TRow GF) (k0 : Nat) (γi : GName) (s : ApplyState)
@@ -2874,7 +2874,7 @@ theorem obsInX_preGate_hkSavedRows
 
 /-- **Full-lifecycle restart observer** (Interval 1A through post-publication) over flat single-invariant
 `restartOpenGateInv` + `restartPendingGuard` + `restartPreGate`: uses Option B's single `£ 1` once! -/
-theorem restartGate_obsInX_hkSavedRows
+theorem restartGate_obsInX_hkSavedRows [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
     (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal) (ρ γpre γcl : GName)
@@ -3192,7 +3192,7 @@ theorem restartGate_obsInX_hkSavedRows
 /-- **Full-lifecycle Option B `cmtLastLawRLC` producer** over `restartOpenGateInv` +
 `restartPendingKB` + `openSeedHkI ∗ restartPreGate` + `Pkh` + `srvPrI` + `savedLast`:
 usable directly inside `openPreRGH` at `OpenBackend.specInGH` / `RecoverSnapshotBackend.specPrInGH`! -/
-theorem restartGate_commitLaw_rt_lc
+theorem restartGate_commitLaw_rt_lc [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (c : DataNU) (γc γb ρ : GName) (tag : Option Nat)
     (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)

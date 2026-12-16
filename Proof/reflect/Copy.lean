@@ -1,12 +1,14 @@
 /-
 The trust boundary of `reflect.Copy` (see its spec).
-(etcd-grove#94 pinP, 2026-12-16) Perennial pins the function table entry to an `opaque` body
-(`Perennial/TrustedCode/reflect.lean`, goose `trusted`; `reflect.Assumptions.Copy_unfold`): the axiom is
-`reflect.Copy.implOk`, of that body, and `reflect.Copy.wp_proof` is a theorem from it. No witness: its
-post is over the opaque `reflSliceV` (`Proof/reflect/Values.lean`, shared with the `MakeSlice`/`Append`
-axioms) and copies typed elements between slices, so a witness needs a shared model of a slice's
-`reflect.Value` and of `typedslicecopy` (#94 option (a), coordinator-E 7742572960;
-`notes/axiom-review/pinP-e2.md`).
+(etcd-grove#94 pinP, 2026-12-16) Perennial pinned the function table entry to an `opaque` body; the axiom is
+`reflect.Copy.implOk`, of that body, and `reflect.Copy.wp_proof` is a theorem from it.
+(etcd-grove#94 pinP2, 2026-12-16) Perennial now models `Copy` on slices (`goose/model/overlay/reflect/copy.go`,
+translated: `reflect.Copy.impl` is its translation, no longer an opaque), so the axiom is a statement about a
+translated body. It is not proved yet: its premise `reflSliceV w Obj sd` is opaque (`Proof/reflect/Values.lean`,
+shared with the `MakeSlice`/`Append`/`Value.Set` axioms), and the model's `Copy` reads the destination slice through
+the `Value`'s box (`w.ptr`, a pointer-any to a variable holding `sd`), which a pure `reflSliceV` cannot describe:
+the proof needs `reflSliceV` defined over Perennial's model as that box's persistent points-to (a spec-vocabulary
+change of `MakeSlice`, `Append`, `Value.Set`, `Copy` and their k8s callers; `notes/axiom-review/pinP2-refl.md`).
 -/
 module
 

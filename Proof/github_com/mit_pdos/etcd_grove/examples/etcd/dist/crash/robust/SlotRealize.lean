@@ -148,7 +148,7 @@ theorem slot_memberFirstL (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   iexact Hw
 
 /-- **`srvCrashImageAt` splits** into the vacancy, the registry and the rest. -/
-theorem srvCrashImageAt_slot (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
+theorem srvCrashImageAt_slot [HasExt reflectExt] (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) :
     srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ⊢
@@ -158,7 +158,7 @@ theorem srvCrashImageAt_slot (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   iintro ⟨Hnv, Hrs, Hp1, Hlb, Hp2, Hu, Hci, Hca, Hcw, Hwi, Hreg, Hfs, Hsn⟩
   iframe
 
-theorem slot_srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
+theorem slot_srvCrashImageAt [HasExt reflectExt] (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) :
     raftState γ.cl id S ∗ nodeVacant γ.cl id ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
@@ -169,7 +169,7 @@ theorem slot_srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   iframe
 
 /-- **`memberRestart` splits** into an image's disk and protocol state, at the image's registry name. -/
-theorem memberRestart_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+theorem memberRestart_slot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     memberRestart (GF := GF) C id cfg.DataDir' ⊢
       ∃ (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState),
         slotDiskI C cfg id γm σ D S ∗ slotProtoI C id γm S := by
@@ -189,7 +189,7 @@ theorem memberRestart_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.confi
     iexact Hrest
   · iframe
 
-theorem slot_memberRestart (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+theorem slot_memberRestart [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState) :
     slotDiskI (GF := GF) C cfg id γm σ D S ∗ slotProtoI C id γm S ⊢ memberRestart C id cfg.DataDir' := by
   unfold memberRestart srvCrashImage slotDiskI slotProtoI
@@ -204,7 +204,7 @@ theorem slot_memberRestart (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.confi
   iframe
 
 /-- **`memberGen` is the cluster's facts and a disk with its protocol state, at some name and abstract state.** -/
-theorem memberGen_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+theorem memberGen_slot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     memberGen (GF := GF) C cfg id ⊢
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
         ∃ (γm : GName) (ds : MemberDur), slotDisk C cfg id γm ds ∗ slotProto C id γm ds := by
@@ -223,7 +223,7 @@ theorem memberGen_slot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     simp only [slotDisk, slotProto]
     iframe
 
-theorem slot_memberGen (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+theorem slot_memberGen [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (γm : GName) (ds : MemberDur) :
     etcdstart.clusterFacts (GF := GF) C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
         slotDisk C cfg id γm ds ∗ slotProto C id γm ds ⊢
@@ -315,7 +315,7 @@ abbrev I_slotD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : N
 
 /-- **(1) first, proved** from `memberFirst_of_share.law` (proved: `memberFirst_of_share_law_holds`): today's
 `memberPcD` is `memberPcRD` at `I_slot` (`memberGen_slot`). -/
-theorem I_slot_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_first [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hFirst : memberFirst_of_share.law c d boot i) :
     MemberDiskI.first.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
@@ -354,7 +354,7 @@ abbrev slotCrashLaw (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
 
 /-- **(5) restCrash, proved** from today's crash law at `memberKeepS`'s pre-boot arm (the cluster's facts and
 `▷ memberGen`; `slot_memberGen` under the later), then `memberGen_slot` at the next generation. -/
-theorem I_slot_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_restCrash [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hcrash : slotCrashLaw c d boot i KeepB KeepBc) :
     MemberDiskI.restCrash.law (I_slotD c d boot i KeepB KeepBc) (memberClD c d boot) etcdCQ := by
@@ -387,7 +387,7 @@ theorem I_slot_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEnt
 
 /-- **(3) crash, proved** from the keep slot's crash step (`memberKeepS_of_srvKeepInv`: the slot's credits pay it)
 and today's crash law, then `memberGen_slot` at the next generation. -/
-theorem I_slot_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_crash [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hcrash : slotCrashLaw c d boot i KeepB KeepBc) :
     MemberDiskI.crash.law (I_slotD c d boot i KeepB KeepBc) etcdCQ := by
@@ -421,7 +421,7 @@ say which arm, which `code`'s `slotDirOf` needs):
   credits), `idKeyFact_pfxOk`.
 In both the keep is the slot's booted arm's and the rows left are `code`'s (`srvMemberDir (.gen …)` at the key
 `srvKeyF ρ …`/`srvKeyR ρo γm D`, `srvReqIds_intro`, `MemberDir.kvMember_intro`). -/
-theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk C)
     (hm : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -676,7 +676,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
 
 /-- **(2) boot, proved** (`slot_boot` at member `i`), its marshalling from `wp_MarshalBoot` and the bootstrap log's
 wire facts (`bootMarshal_of_spec`). (P3's boot is inlined per arm in `slot_boot`.) -/
-theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_boot [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot)) (Hbf : BootFacts d boot)
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
@@ -691,7 +691,7 @@ theorem I_slot_boot (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
 `hCrashC` with `crashLawFacts_dist`), `NewServer` by `hNSF` (`.fresh`) or `hNSC` (`.crashed`) at `code`'s custody,
 and the post into `memberBuiltLK true` (`isServerBuiltC`, `srvStop.slot_intro`, `srvLeaseRd_of_srvInvAt`,
 `srvMonitorsOff`). `Hγb` (the cluster's bootstrap log and rule) as today. -/
-theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_newServer [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
@@ -733,7 +733,7 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
 
 /-- **`I_slot`'s laws** from today's: (1), (3), (5) over `memberFirst_of_share.law` and the crash law; (2) over
 `wp_MarshalBoot` and the bootstrap log's facts; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's deployment facts. -/
-theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+theorem I_slot_laws [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hok : MemberDiskI.StartOk c d boot)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -784,7 +784,7 @@ set_option maxHeartbeats 1600000 in
 for word): its hypotheses are what `I_slot_laws` takes of today's pieces. `hcrash` is A's own (P6 from `hF0e`, `hR` and
 the proved F/FTP/backend laws); (1) from the proved `memberFirst_of_share_law_holds`; (2) over lean's
 `wp_MarshalBootConfChange`; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's `Hd`, `Hcls`, `Hfips`, `Hp`'s `EtcdEnv`. -/
-theorem etcdBootCOff_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]

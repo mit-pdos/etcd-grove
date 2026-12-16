@@ -70,7 +70,7 @@ theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : 
 
 /-- The read-only applier fields identify the exact quota and backend
 objects under the auth store. The lessor in the options is the server's. -/
-theorem apply.uberKVL_revoke (E : apply.AEnv GF) (ua au : GoInterface) (li : GoInterfaceOk)
+theorem apply.uberKVL_revoke [HasExt reflectExt] (E : apply.AEnv GF) (ua au : GoInterface) (li : GoInterfaceOk)
     (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberBaseAuth ua E Ch au (.ok li) ∗ apply.isAuthStoreL au E.RD E.authMode L ∗
@@ -116,7 +116,7 @@ theorem apply.uberKVL_revoke (E : apply.AEnv GF) (ua au : GoInterface) (li : GoI
   unfold apply.baseChain
   iapply apply.applierKVL_revoke E (.quota .backend) _ pa L $$ [$Hpkg $Hai $HaL $Hin $Hqc]
 
-theorem srvUberOn_revoke_win (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin)
+theorem srvUberOn_revoke_win [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin)
     (γa : auth.AuthNames) (ua : GoInterface) (hM : E.authMode = .on γa)
     (hmode : E.lm = .revocable) (γc : auth.AuthBkNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

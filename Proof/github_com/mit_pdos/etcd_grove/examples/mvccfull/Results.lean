@@ -46,7 +46,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **Every check of mvcc's full tester passes** (`Link.lean`'s `mvccfull.wp_Main`; see the file
 header). -/
-theorem mvccfull_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem mvccfull_Main [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvccfull.Main.spec (GF := GF) (hG := hG) :=
   mvccfull.wp_Main
 
@@ -59,7 +59,7 @@ variable [go_gctx : GoGlobalContext]
 
 /-- **mvcc's full tester passes, in the operational semantics** (`mvccfull_adequate`, see the file
 header and `Adequacy.lean`). -/
-theorem mvccfull_safe [lctx : GoLocalContext] [sem : go.Semantics]
+theorem mvccfull_safe [HasExt reflectExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumptions]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (r : GoString)

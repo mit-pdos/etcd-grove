@@ -80,7 +80,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
 
 /-- Establish the selected owner's running file state for either an
 existing pre-create file or an absent file created by this invocation. -/
-theorem dataU.bootstrapBackend_freshWriter
+theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)

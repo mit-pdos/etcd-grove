@@ -29,7 +29,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 
 
-theorem dataU.Finalize_freshWalk (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (lw γl gr : GName) (γs : srvApi.KVSNames) (WLb : GName → Nat → IProp GF)
     [∀ γf j, Timeless (WLb γf j)]

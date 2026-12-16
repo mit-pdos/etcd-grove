@@ -127,7 +127,7 @@ instance freshBootSeed_persistent (gBoot lw : GName) (γ : ApplyNames) (γn : RN
     Persistent (freshBootSeed (GF := GF) gBoot lw γ γn) := by
   unfold freshBootSeed; infer_instance
 
-theorem freshBootSeed_runSeedLaw (gBoot lw : GName) :
+theorem freshBootSeed_runSeedLaw [HasExt reflectExt] (gBoot lw : GName) :
     runSeedLaw (GF := GF) (savedFreshMirK gBoot lw) (freshBootSeed gBoot lw) := by
   intro γ γn A hpre
   iintro ⟨Hloop, #Hseed⟩

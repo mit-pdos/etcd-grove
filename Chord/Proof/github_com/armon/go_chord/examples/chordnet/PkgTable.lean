@@ -122,7 +122,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.armon.go_chord.exam
   have h7 : GetIsPkgInitProp pkg_id.internal.race (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact True.intro
+    exact ⟨h1, True.intro⟩
   have h8 : GetIsPkgInitProp pkg_id.internal.sync (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -210,7 +210,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.armon.go_chord.exam
   have h29 : GetIsPkgInitProp pkg_id.reflect (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h3, h28, h27, h1, True.intro⟩
+    exact ⟨h2, h3, h1, h28, h27, True.intro⟩
   have h30 : GetIsPkgInitProp pkg_id.fmt (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -294,7 +294,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.armon.go_chord.exam
   have h50 : GetIsPkgInitProp pkg_id.sort (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h19, h43, True.intro⟩
+    exact ⟨h4, h19, h43, True.intro⟩
   have h51 : GetIsPkgInitProp pkg_id.github_com.armon.go_chord (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

@@ -16,7 +16,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-B. The real restore call performs the requested observation while locked. -/
-theorem EtcdServer.wp_restoreAlarmsObs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem EtcdServer.wp_restoreAlarmsObs [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.restoreAlarms.specObs (GF := GF) (hG := hG) :=
   EtcdServer.restoreAlarms.wp_proofObs schema.wp_NewAlarmBackend
     (v3alarm.NewAlarmStore.wp_proofObs
@@ -44,7 +44,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- I-B, I-F. At NewServer's alarm restore, spend the born store's stage-2
 run token under the actual writer and recover the same run with bootClosed. -/
-theorem dataBorn_restoreAlarms (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+theorem dataBorn_restoreAlarms [HasExt reflectExt] (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (g : DataGB)
     (x : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (d : mvcc.KBReal) (cl : Cluster) (γA : ApplyNames) (Ir : IProp GF)

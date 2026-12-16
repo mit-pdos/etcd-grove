@@ -26,7 +26,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
   [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-theorem revokeClauseClose_of_real (secured : Bool)
+theorem revokeClauseClose_of_real [HasExt reflectExt] (secured : Bool)
     (E : AEnv GF) (d : mvcc.KBReal) (al ast lp cl : Loc) {u : w64 → Option (List GoString)}
     (htie : E.BkTie = srvBkTie d) (hlp : mvcc.leaseParams d.P)
     (hro : E.RO = srvRestOwnAtH secured E.authMode d.γB cl (srvObjsOn al ast lp cl d.be u)) :
@@ -80,7 +80,7 @@ theorem revokeClauseClose_of_real (secured : Bool)
   iapply Hcl $$ %bk %hother %hpresent [$Hrb $Hle]
 
 /-- The active backend call, with the ordinary options available to newHeader. -/
-theorem revokeCall_backend (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
+theorem revokeCall_backend [HasExt reflectExt] (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       backendRevokeIs E Ch p ⊢
     revokeCall E Ch .backend (interface.mkOk (go.GoType.PointerType

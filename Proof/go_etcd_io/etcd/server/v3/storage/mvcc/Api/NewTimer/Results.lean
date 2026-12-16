@@ -63,7 +63,7 @@ theorem mvcc_wp_NewT :
 
 /-- Linked additive timer-handoff proof of `mvcc.api.New.specT`, using real `mvcc.Link` and
 `backend.Link` proofs with zero `sorry` and zero new axioms. -/
-theorem mvccApi_New_wp_proofT :
+theorem mvccApi_New_wp_proofT [HasExt reflectExt] :
     mvcc.api.New.specT (GF := GF) (hG := hG) :=
   mvcc.api.New.wp_proofT
     mvcc_wp_NewT backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx

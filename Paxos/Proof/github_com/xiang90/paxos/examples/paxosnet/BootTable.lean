@@ -138,7 +138,7 @@ theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race True.intro
+  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_gomodel {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.gomodel G :=
@@ -202,7 +202,7 @@ theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sort G :=
-  And.intro h.e_sort ⟨wf_math_bits h, wf_slices h, True.intro⟩
+  And.intro h.e_sort ⟨wf_internal_reflectlite h, wf_math_bits h, wf_slices h, True.intro⟩
 
 theorem wf_internal_bytealg {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.bytealg G :=
@@ -230,7 +230,7 @@ theorem wf_io {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_reflect {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.reflect G :=
-  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_iter h, wf_strconv h, wf_unsafe h, True.intro⟩
+  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_unsafe h, wf_iter h, wf_strconv h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -350,7 +350,7 @@ theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) True.intro
+    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_gomodel {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.gomodel (gOff S G) :=
@@ -430,7 +430,7 @@ theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_sort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sort) ⟨wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
+    h.e_sort) ⟨wfO_internal_reflectlite h S hS, wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
 
 theorem wfO_internal_bytealg {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.bytealg (gOff S G) :=
@@ -465,7 +465,7 @@ theorem wfO_io {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.reflect (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.reflect ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_iter h S hS, wfO_strconv h S hS, wfO_unsafe h S hS, True.intro⟩
+    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_unsafe h S hS, wfO_iter h S hS, wfO_strconv h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=

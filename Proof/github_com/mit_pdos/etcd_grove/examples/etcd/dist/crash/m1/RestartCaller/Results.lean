@@ -30,13 +30,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem backend.wp_newBackendInGH :
+theorem backend.wp_newBackendInGH [HasExt reflectExt] :
     backend.newBackend.specInGH (GF := GF) (hG := hG) :=
   backend.newBackend.wp_proofInGH backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize
     backend.zap.wp_NewNop backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
     backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open
 
-theorem backend.wp_NewInGH :
+theorem backend.wp_NewInGH [HasExt reflectExt] :
     backend.New.specInGH (GF := GF) (hG := hG) :=
   backend.New.wp_proofInGH backend.wp_newBackendInGH
 

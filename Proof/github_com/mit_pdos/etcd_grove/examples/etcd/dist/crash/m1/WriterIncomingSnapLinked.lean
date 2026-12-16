@@ -28,7 +28,7 @@ variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 section guard
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-theorem incomingTM_claimLaw (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName)
+theorem incomingTM_claimLaw [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName)
     (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
     tmClaimLaw (GF := GF) (incomingTM fresh cl tag lw Ir Q)
       (if fresh then latePublished lw else iprop(True)) := by
@@ -36,7 +36,7 @@ theorem incomingTM_claimLaw (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw
   · exact rtClaimRow_claimLaw cl tag lw Ir Q
   · exact freshClaimRow_claimLaw cl tag lw Ir Q
 
-theorem incomingTM_guard (fresh : Bool) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) :
+theorem incomingTM_guard [HasExt reflectExt] (fresh : Bool) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) :
     srvLatePub lw γr E ⊢ □ (if fresh then latePublished lw else iprop(True)) := by
   cases fresh
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -48,7 +48,7 @@ end guard
 /-- Publish the restored server with the same held writer at both the live
 hook and the stop channels. The timer and lending rights go into the guarded
 backend through incomingApplyKV. -/
-theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
@@ -338,7 +338,7 @@ variable (L : GooseLocalGS etcdDistGF)
 /-- Restore the selected member's incoming lease records and pin both rows of
 the new writer at the received index. Movements of live leases use the prefix
 of the committed log and the lessor's record of ids it has already seen. -/
-theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

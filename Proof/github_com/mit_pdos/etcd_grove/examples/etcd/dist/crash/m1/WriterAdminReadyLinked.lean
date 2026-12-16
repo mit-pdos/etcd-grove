@@ -105,7 +105,7 @@ theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.Au
 
 /-- Prepare one authorized call, or restore the original resources on
 permission failure. No method assumes the decision in advance. -/
-theorem admin_ready [HasExt idIssueExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (d : mvcc.KBReal) (hdB : E.BkTie = srvBkTie d)

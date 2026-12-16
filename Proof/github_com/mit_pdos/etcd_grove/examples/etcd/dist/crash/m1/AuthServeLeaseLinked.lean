@@ -52,7 +52,7 @@ abbrev localLeaseRuns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (client.etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)))
 
-theorem localLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
+theorem localLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
     (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
@@ -333,7 +333,7 @@ theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
     imodintro; iframe Hnc
     iapply Hk $$ %r %hid Hchk Hkeys
 
-theorem authLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
+theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)

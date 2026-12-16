@@ -98,7 +98,7 @@ variable (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (lw γl gr : GName) (γs : srvApi.KVSNames) (WLb : GName → Nat → IProp GF)
 
-theorem dataU.bootstrapBackend_freshWalk
+theorem dataU.bootstrapBackend_freshWalk [HasExt reflectExt]
     [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
     [∀ γf j, Timeless (WLb γf j)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -139,7 +139,7 @@ theorem dataU.bootstrapBackend_freshWalk
     iExactEq HB; rfl
   · iright; ipureintro; exact He
 
-theorem dataU.backendClose_freshWalk :
+theorem dataU.backendClose_freshWalk [HasExt reflectExt] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     dataU.backendClose.spec (freshWalkData c img eqD p L lw γl gr γs WLb) := by
   letI : GooseLocalGS GF := atCtxD L

@@ -22,7 +22,7 @@ variable [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- The Restore callback takes back the image shares at the update
 that installs the new writer. Close with the same store's timer rule
 and the state returned by the restore AU. -/
-theorem incomingRestore_exchange (M : CoPset) (hN : ↑incomingN ⊆ M)
+theorem incomingRestore_exchange [HasExt reflectExt] (M : CoPset) (hN : ↑incomingN ⊆ M)
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (γm : MvccName) (ρ : GName) :
@@ -51,7 +51,7 @@ theorem incomingRestore_exchange (M : CoPset) (hN : ↑incomingN ⊆ M)
 
 /-- The returned wand is precisely the withdrawal used by
 SnapshotRow.packGuarded. The next successful open releases the quarter. -/
-theorem incomingRelink (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
+theorem incomingRelink [HasExt reflectExt] (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γr : ReadNames) (A : List EntryModel) (lw : GName) (t : ApplyState) (ρ : GName)
     (k0 : Nat) (γil : GName) (E : apply.AEnv GF) (nm : SrvLate) (n : Nat)
     (hnm : nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0)

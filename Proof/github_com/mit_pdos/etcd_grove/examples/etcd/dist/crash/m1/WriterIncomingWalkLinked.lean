@@ -46,7 +46,7 @@ abbrev incomingCIP (fresh : Bool) (g lw : GName) (cl : Cluster) :=
 abbrev incomingTrip (fresh : Bool) (lw : GName) :=
   if fresh then freshCITriple (GF := GF) lw else srvCITriple
 
-theorem incomingCreate_mode (fresh : Bool) (cl : Cluster) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
+theorem incomingCreate_mode [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
     (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF) (Lk : TLink GF)
     (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF)
     (Pr : GMap GoString BktData → IProp GF)
@@ -63,7 +63,7 @@ theorem incomingCreate_mode (fresh : Bool) (cl : Cluster) (lw : GName) (γr : Re
     iExactEq Hcr; rfl
   · exact incomingCreate_fresh cl lw γr E γA π0 P D W Lk IrB QB Pr hMS hrd hm hr hP hc hrs
 
-theorem incomingTM_access (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName) (IrB : BNames → IProp GF)
+theorem incomingTM_access [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName) (IrB : BNames → IProp GF)
     (QB : BNames → w64 → IProp GF) (γ : ApplyNames) (γB : BNames) (P : BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (mm : MetaCI) :
     incomingTM fresh cl r lw IrB QB γ.ph γB P Ir Q mm ⊢
@@ -73,7 +73,7 @@ theorem incomingTM_access (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : G
   · exact rtClaimRow_access cl r lw IrB QB γ γB P Ir Q mm
   · exact freshClaimRow_access cl r lw IrB QB γ γB P Ir Q mm
 
-theorem wp_compactionPostLock_mode (fresh : Bool) (g : GName) (q : Qp)
+theorem wp_compactionPostLock_mode [HasExt reflectExt] (fresh : Bool) (g : GName) (q : Qp)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
     (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
@@ -86,7 +86,7 @@ theorem wp_compactionPostLock_mode (fresh : Bool) (g : GName) (q : Qp)
   · exact EtcdServer.wp_compactionPostLock g q s γ ci cl TM γr lw k0 γil hTM
   · exact EtcdServer.wp_compactionPostLockFresh g q s γ ci cl TM γr lw k0 γil hTM
 
-theorem incomingCIP_reload (fresh : Bool) (g lw : GName) (cl : Cluster)
+theorem incomingCIP_reload [HasExt reflectExt] (fresh : Bool) (g lw : GName) (cl : Cluster)
     (greg gdn : GName) (j tI rt : w64) (hrt : rt ≠ W64 0) (γr : ReadNames) (E : apply.AEnv GF) :
     □ srvCIPair (GF := GF) cl j tI ∗ srvRtCert cl j rt ∗ srvLatePub lw γr E ⊢
       incomingCIP fresh g lw cl greg gdn j tI rt := by
@@ -132,7 +132,7 @@ variable (L : GooseLocalGS etcdDistGF)
 /-- Install an incoming snapshot with the selected member's store. The timer
 and apply thread share the pin across the backend swap. The registry belongs
 to this boot, while the image and crash obligation use the cluster names. -/
-theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applySnapshot_walkPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

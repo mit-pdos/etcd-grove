@@ -217,7 +217,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **The bridge, linked**: `mvcc.isKeyBackendG_of_backend` with the backend's results
 (`backend/Link.lean`) and schema's `bucket` methods' (mvcc's `Link.lean`). -/
-theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] {P : backend.BParams} (hP : mvcc.bridgeParams P)
+theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] {P : backend.BParams} (hP : mvcc.bridgeParams P)
     (γ : backend.BNames) (W Pk : IProp GF) (b : Loc)
     (Del : GoString → IProp GF) (Cmp : Prop) (hC : ¬ Cmp) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -263,7 +263,7 @@ the backend's results): every store of the instance `d` (unit N4, D14b: before t
 is installed; its `LockInsideApply` runs the hook frozen at the call), which does not compact
 (`hcm`: question 5's core stage, part (4); a compacting store's contract is
 `storeBackend_of_backendC`'s, over the registration `NewStore_backend` makes). -/
-theorem mvcc_storeBackend_of_backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P)
+theorem mvcc_storeBackend_of_backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P)
     (hcm : d.cm = false) (Pk : IProp GF) (γb : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗

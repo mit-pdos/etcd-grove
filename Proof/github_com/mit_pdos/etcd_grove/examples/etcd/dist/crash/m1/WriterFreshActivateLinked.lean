@@ -117,7 +117,7 @@ theorem freshRestPr_rbUpdS_alarm (γr : ReadNames) (k0 : Nat) (γls lw gr : GNam
       · subst n; rw [hv1, hv0]
     rw [heq]; exact hI) $$ Hg
 
-private theorem fresh_crAuth {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v : GMap GoString backend.BktData}
+private theorem fresh_crAuth [HasExt reflectExt] {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v : GMap GoString backend.BktData}
     (hv : restImgI γr k0 A v) : restImgI γr k0 A (authReal.crAuth v) := by
   have hl : crKeep v (authReal.crAuth v) := by
     have hm : ∀ i, i < 3 → authReal.crNames.getD i [] ∈ authReal.authBktL := by
@@ -147,7 +147,7 @@ private theorem fresh_crAuth {γr : ReadNames} {k0 : Nat} {A : List EntryModel} 
     unfold authBucketsAt at ha ⊢
     rw [hdo]; exact ha
 
-private theorem fresh_saveRev1 {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v : GMap GoString backend.BktData}
+private theorem fresh_saveRev1 [HasExt reflectExt] {γr : ReadNames} {k0 : Nat} {A : List EntryModel} {v : GMap GoString backend.BktData}
     {st : auth.AuthState} {x : w64} (hst : authReal.authAt st (backend.bktOf v go!"auth")) (h0 : st.revision = 0)
     (hx : uint.nat x = 1) (hv : restImgI γr k0 A v) :
     restImgI γr k0 A (authReal.rbWr v (authReal.authWrRb (.saveRev x))) := by
@@ -167,7 +167,7 @@ private theorem fresh_saveRev1 {γr : ReadNames} {k0 : Nat} {A : List EntryModel
   rw [hdec] at h1
   word
 
-theorem freshRestPr_authKitWin (γr : ReadNames) (k0 : Nat) (γls lw gr : GName) :
+theorem freshRestPr_authKitWin [HasExt reflectExt] (γr : ReadNames) (k0 : Nat) (γls lw gr : GName) :
     ⊢ authKitWin (GF := GF) (freshRestPr γr k0 γls lw gr) := by
   unfold freshRestPr
   iunfold authKitWin

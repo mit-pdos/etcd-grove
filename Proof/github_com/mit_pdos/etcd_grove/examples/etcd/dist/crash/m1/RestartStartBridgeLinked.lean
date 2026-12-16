@@ -115,7 +115,7 @@ instance restartBootSeed_persistent (gBoot : GName) (γ : ApplyNames) (γn : RNN
 
 /-- I-L, I-B. `restartBootSeed gBoot` discharges `runSeedLaw (savedMirK gBoot)` for every prefix
 `A <+: γn.a0` of the backend's ghost log. -/
-theorem restartBootSeed_runSeedLaw (gBoot : GName) :
+theorem restartBootSeed_runSeedLaw [HasExt reflectExt] (gBoot : GName) :
     runSeedLaw (GF := GF) (savedMirK gBoot) (restartBootSeed gBoot) := by
   intro γ γn A hpre
   iintro ⟨Hloop, #Hseed⟩

@@ -75,7 +75,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueE
 /-- The installed backend supports both GetUser and the writer's batch session.
 The frozen hook can be borrowed persistently, so the session takes only the
 auth write token and preserves the backend's actual predicate `Pr`. -/
-theorem real_sessionAt_linked (hRB : receiptBound GF ≤ 2 ^ 48)
+theorem real_sessionAt_linked [HasExt reflectExt] (hRB : receiptBound GF ≤ 2 ^ 48)
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF)
     (Pr : backend.Data → IProp GF) (f : GoFunc) (hP : schema.authHas d.P) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗

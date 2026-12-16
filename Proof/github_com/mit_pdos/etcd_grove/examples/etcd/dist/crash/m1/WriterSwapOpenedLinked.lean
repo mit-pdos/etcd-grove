@@ -27,7 +27,7 @@ variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- Use the opening receipt twice. First extract its persistent retirement
 fact to recover the loan, then consume the receipt at the swap. The next
 ticket gets one half of the updated pin and publication gets the other. -/
-theorem wp_ci_swapOpened (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+theorem wp_ci_swapOpened [HasExt reflectExt] (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (CP : w64 → w64 → w64 → IProp GF)
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)

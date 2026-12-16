@@ -69,41 +69,41 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
-theorem backend.wp_newBackendIn :
+theorem backend.wp_newBackendIn [HasExt reflectExt] :
     backend.newBackend.specIn (GF := GF) (hG := hG) :=
   backend.newBackend.wp_proofIn backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize
     zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic backend.wp_newBatchTxBuffered
     backend.backend.wp_run bbolt.wp_Open
 
-theorem backend.wp_NewIn :
+theorem backend.wp_NewIn [HasExt reflectExt] :
     backend.New.specIn (GF := GF) (hG := hG) :=
   backend.New.wp_proofIn backend.wp_newBackendIn
 
-theorem storage.wp_newBackendIn :
+theorem storage.wp_newBackendIn [HasExt reflectExt] :
     storage.newBackend.specIn (GF := GF) (hG := hG) :=
   storage.newBackend.wp_proofIn backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
     zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_NewIn
 
-theorem storage.wp_OpenBackendIn :
+theorem storage.wp_OpenBackendIn [HasExt reflectExt] :
     storage.OpenBackend.specIn (GF := GF) (hG := hG) :=
   storage.OpenBackend.wp_proofIn config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
     _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration
     zap.Logger.wp_Info storage.wp_newBackendIn
 
-theorem storage.wp_OpenSnapshotBackendIn :
+theorem storage.wp_OpenSnapshotBackendIn [HasExt reflectExt] :
     storage.OpenSnapshotBackend.specIn (GF := GF) (hG := hG) :=
   storage.OpenSnapshotBackend.wp_proofIn raftpb.SnapshotMetadata.wp_GetIndexCC
     snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath
     filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackendIn
 
-theorem storage.wp_RecoverSnapshotBackendPrIn :
+theorem storage.wp_RecoverSnapshotBackendPrIn [HasExt reflectExt] :
     storage.RecoverSnapshotBackend.specPrIn (GF := GF) (hG := hG) :=
   storage.RecoverSnapshotBackend.wp_proofPrIn schema.wp_ReadConsistentIndex
     raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
     config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendIn
 
 /-- Linked `bootstrapBackend.specVse` at `rd = true` over any abstract `wal.ValidSnapshotEntries.specVse`. -/
-theorem wp_bootstrapBackendVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem wp_bootstrapBackendVse [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
     (XE : Bool → IProp GF)
     (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
@@ -158,7 +158,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- I-B, I-S, I-W, I-F. `dataR.bootstrapBackend.spec` at the born data store (`restartDMB`),
 proved over `bootstrapBackend.specVse`, `existHalfIff.law`, `bornRestartBootOpenLaw`
 (the RT0 observation is the rows' `#HbootRT0`, W68 lead 3), and `bornRestartRec_bundle` (with `hRec` completely discharged). -/
-theorem dataR.bootstrapBackend_holdsB
+theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -630,7 +630,7 @@ proves the exact `hBackend` hypothesis of `X04.restart_after_snapshot` (`Restart
 `rd = true` on `W* := codeLbStar c d i (pinInputs a)`, discharging the clean `newestRR` arm via `codeW_newest_walLbF`
 (`ileft`) and the torn `tornLbR` arm via `codeW_tornNR` (`iright`); the RT0 observation is the rows' `#HbootRT0`
 (W68 lead 3), the recovery step `bornRestartRec_bundle`. -/
-theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_backend [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -733,7 +733,7 @@ variable [π : NetProtoGS]
 mechanically verifying exact type-equality of `hBackend` and discharging `imgRestart.law` down to
 `hso`, `hBootOpen`, and `hInstall` (NO WAL scan premises, NO `hTornWlb`, NO `hTornNR`, NO `hRec`; the RT0
 observation is the rows' `#HbootRT0`, W68 lead 3; osmodel's `hWE` is proved on lean, `1da71c58252`). -/
-theorem restart_after_backend (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+theorem restart_after_backend [HasExt reflectExt] (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hBootOpen : ∀ (L : GooseLocalGS etcdDistGF) cfg, bornRestartBootOpenLaw (memberDataNU c d bl i) L cfg)
     (hInstall : bornInstall c d bl i) :

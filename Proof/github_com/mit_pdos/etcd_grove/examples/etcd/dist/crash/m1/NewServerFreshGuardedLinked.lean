@@ -233,7 +233,7 @@ set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 set_option maxHeartbeats 0
 
-theorem NewServer.wp_proofFreshGuarded
+theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (a : X04.Inputs)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD dep i)) (memberDataNU cn dep bl i).γsd L γw γf h)

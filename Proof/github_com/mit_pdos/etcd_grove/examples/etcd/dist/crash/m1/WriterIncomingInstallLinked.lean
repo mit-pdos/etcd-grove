@@ -38,7 +38,7 @@ theorem incomingLend (s : Loc) (E : apply.AEnv GF) (lw : GName) :
   iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hread Hub
   ipureintro; exact Hd
 
-theorem wp_ci_swapIncomingWith (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+theorem wp_ci_swapIncomingWith [HasExt reflectExt] (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (CP : w64 → w64 → w64 → IProp GF)
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π : ApplyPhys) (γB : BNames) (j : Nat) (γc : GName)
@@ -134,7 +134,7 @@ theorem wp_ci_swapIncomingWith (hSBNC : consistentIndex.SetBackend.specNC (GF :=
   isplitr; · ipureintro; exact himg
   iExactEq Hstate; rfl
 
-theorem wp_ci_swapIncoming (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+theorem wp_ci_swapIncoming [HasExt reflectExt] (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (CP : w64 → w64 → w64 → IProp GF)
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π : ApplyPhys) (γB : BNames) (j : Nat) (γc : GName)
