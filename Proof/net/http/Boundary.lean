@@ -1114,6 +1114,21 @@ def netErr (e : GoInterface) : IProp GF := iprop(□ netErrRaw e)
 instance netErr_persistent (e : GoInterface) : Persistent (netErr (GF := GF) e) := by
   unfold netErr; infer_instance
 
+/-- `transportOk`'s fact, raw (opaque). -/
+opaque transportOkRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (tr : Loc) : IProp GF
+
+/-- **An `*http.Transport` etcd built at `tr`** (persistent; etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396):
+`tr` is the `&http.Transport{...}` that `transport.NewTimeoutTransport` returned (`client/pkg/transport/transport.go`
+`NewTransport`, `timeout_transport.go:27`), a live transport whose methods may be called from any goroutine (go1.27.3
+`net/http/transport.go`: a `Transport` is safe for concurrent use). Produced only by `NewTimeoutTransport`'s spec,
+through `roundTripperOk`; what `CloseIdleConnections` needs of its receiver. Until then `CloseIdleConnections` read
+its receiver off `roundTripperOk` alone, which holds vacuously of any value at a network none of whose requests is
+sendable: that axiom proved `False` (`notes/axiom-review/`, pinH H1v). -/
+def transportOk (tr : Loc) : IProp GF := iprop(□ transportOkRaw tr)
+
+instance transportOk_persistent (tr : Loc) : Persistent (transportOk (GF := GF) tr) := by
+  unfold transportOk; infer_instance
+
 /-- **A round tripper of the network `H`** (persistent; what rafthttp's names-only
 `NewRoundTripper`/`newStreamRoundTripper` return): `RoundTrip` of a request built for `R`, with
 its ticket `γk`, the protocol registered for its host (`httpProtoAt`) and
@@ -1127,9 +1142,13 @@ the right to close the body (`respCloser`, 2026-10-23, stage 5e-3); the request 
 again (`RoundTrip` must not modify it). (k8s 7f-4, Addendum T-i, the fix of a refutation:
 `notes/roundtripper-ctx-refuted.md`) The request's context is a `*cancelCtx` child of `Background()`
 (`reqCtxBg`): without it, a context whose `Value` panics at `httptrace`'s key, or holds a
-`*ClientTrace`, made `RoundTrip` panic, and a done context's own error came back. -/
+`*ClientTrace`, made `RoundTrip` panic, and a done context's own error came back. (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) A round tripper of
+dynamic type `*http.Transport` holds a pointer `tr` with `transportOk tr`: its only producer is `NewTimeoutTransport`,
+whose `&http.Transport{...}` it is; `CloseIdleConnections` takes it. -/
 def roundTripperOk (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜rt = GoInterface.ok ti⌝ ∗
+    □ (⌜ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty⌝ -∗
+      ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗ transportOk tr) ∗
     □ (∀ (r : Loc) (R : HReq) (γk : GName) (K : Body),
       {{ reqOwn r R ∗ reqStream r K ∗ reqCtxBg r ∗ reqSendOk H R γk K ∗ reqTicket γk ∗
           httpProtoAt R.host (H.proto R.host) ∗ □ (H.proto R.host).req R γk }}
@@ -1910,14 +1929,16 @@ def RespCloseAny_spec : Prop :=
         (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
       {{ (err : GoInterface), RET #err; errStrOk err }}
 
-/-- (`rafthttp.Transport.Stop`'s; stage 6c) `tr.CloseIdleConnections()` of a round tripper of
-`roundTripperOk` whose dynamic type is `*http.Transport`: its value is a pointer `tr` (Go's typing:
-a value of a pointer type), and closing `tr`'s idle connections returns. Go's
-`CloseIdleConnections` is safe concurrently with requests; a `*http.Transport` round tripper is
-not `nil` (`RoundTrip` of a `nil` one panics, which `roundTripperOk`'s `RoundTrip` does not). -/
-def CloseIdleConnections_spec (H : HttpNet GF) : Prop :=
-  ∀ ti : GoInterfaceOk, ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
-    ⊢ roundTripperOk H (GoInterface.ok ti) -∗ ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗
+/-- (`rafthttp.Transport.Stop`'s; stage 6c) `tr.CloseIdleConnections()` of a transport etcd built (`transportOk tr`,
+which a `roundTripperOk` round tripper of dynamic type `*http.Transport` gives): it returns. Go's
+`CloseIdleConnections` (go1.27.3 `net/http/transport.go:949-969`) is safe concurrently with requests.
+(etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) Until then of any `ti` of type `*http.Transport` with
+`roundTripperOk H (ok ti)`, concluding `∃ tr, ti.v = #tr`: false (it proves `False`: `roundTripperOk` holds vacuously
+at a network none of whose requests is sendable, of any value, `PanicV #()` included; and of `#null`, whose
+`CloseIdleConnections` panics, `transport.go:950`). -/
+def CloseIdleConnections_spec : Prop :=
+  ∀ tr : Loc,
+    ⊢ transportOk (GF := GF) tr -∗
       {{ True }}
         (App (Val (tr @!! go.GoType.PointerType _root_.Perennial.net.http.Transport.ty @!!
           go!"CloseIdleConnections")) (Val #()))
@@ -2380,45 +2401,9 @@ theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : Go
 
 end defs
 
-/-! **The representations of `http.Request` and `http.Response`** (rafthttp stage 6f). Their
-types are axiomatized (Goose translates `net/http` names-only), so their generated
-`IntoValTyped` instances are `sorry -- axiomatized type`; a field access (`req.Header`, a `StructFieldRef` of the
-struct type) needs only `TypeRepr`, which instance search would take from those `sorry`s
-(`IntoValTyped.type_repr`). These take it from the translation's own type assumptions
-(`Request.TypeAssumptions.type_repr`, in `net.http.Assumptions`) instead: no `sorry`, no axiom. -/
-section typeRepr
-variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
-variable [package_sem : _root_.Perennial.net.http.Assumptions]
-
-instance (priority := high) Request_typeRepr :
-    TypeRepr _root_.Perennial.net.http.Request.ty _root_.Perennial.net.http.Request :=
-  haveI : go.IsUnderlying _root_.Perennial.net.http.Request.ty _root_.Perennial.net.http.Request.underlying :=
-    ⟨(go.underlying_unfold (t := _root_.Perennial.net.http.Request.ty)).trans go.is_underlying⟩
-  haveI := _root_.Perennial.net.http.Request.TypeAssumptions.type_repr
-  go.type_repr_underlying (u := _root_.Perennial.net.http.Request.underlying)
-
-/-- (The struct type itself: what a field reference `StructFieldRef` names.) -/
-instance (priority := high) Request_underlying_typeRepr :
-    TypeRepr _root_.Perennial.net.http.Request.underlying _root_.Perennial.net.http.Request :=
-  haveI := _root_.Perennial.net.http.Request.TypeAssumptions.isUnderlying
-  haveI := _root_.Perennial.net.http.Request.TypeAssumptions.type_repr
-  go.type_repr_underlying (u := _root_.Perennial.net.http.Request.underlying)
-
-instance (priority := high) Response_typeRepr :
-    TypeRepr _root_.Perennial.net.http.Response.ty _root_.Perennial.net.http.Response :=
-  haveI : go.IsUnderlying _root_.Perennial.net.http.Response.ty _root_.Perennial.net.http.Response.underlying :=
-    ⟨(go.underlying_unfold (t := _root_.Perennial.net.http.Response.ty)).trans go.is_underlying⟩
-  haveI := _root_.Perennial.net.http.Response.TypeAssumptions.type_repr
-  go.type_repr_underlying (u := _root_.Perennial.net.http.Response.underlying)
-
-/-- (The struct type itself: what a field reference `StructFieldRef` names.) -/
-instance (priority := high) Response_underlying_typeRepr :
-    TypeRepr _root_.Perennial.net.http.Response.underlying _root_.Perennial.net.http.Response :=
-  haveI := _root_.Perennial.net.http.Response.TypeAssumptions.isUnderlying
-  haveI := _root_.Perennial.net.http.Response.TypeAssumptions.type_repr
-  go.type_repr_underlying (u := _root_.Perennial.net.http.Response.underlying)
-
-end typeRepr
+/-! (The representations of `http.Request` and `http.Response`, rafthttp stage 6f, were instances here taking
+`TypeRepr` from the translation's type assumptions while the types were axiomatized; since 2026-12-16, etcd-grove#94
+pinH, both are translated struct types, `Code/net/http.toml`, and their generated `IntoValTyped` instances give it.) -/
 
 end http
 end EtcdGrove

@@ -5,7 +5,9 @@
 etcd's `getClusterFromRemotePeers` returns it from its `CheckRedirect`). net/http is otherwise translated
 names-only but for its constants, `StatusText`, `Header.Set`/`Get`, `NotFound`, `HandlerFunc.ServeHTTP`
 and (T1) the type `Client`; its translated imports are `net/textproto` (`Proof/net/textproto/Base.lean`)
-and `time` (Perennial's) and `net/url` (T1), whose facts `isPkgInit pkg_id.net.http` carries.
+and `time` (Perennial's) and `net/url` (T1), and (etcd-grove#94 pinH, 2026-12-16: imported so that the type `Request`
+is translated) `context`, `io` (Perennial's), `crypto/tls` and `mime/multipart` (names only), whose facts
+`isPkgInit pkg_id.net.http` carries.
 -/
 module
 
@@ -14,6 +16,10 @@ public import Proof.net.textproto.Base
 public import Proof.errors.NewVar
 public import Perennial.Proof.time.Base
 public import Proof.net.url.PkgInit
+public import Perennial.Proof.context.Base
+public import Perennial.Proof.io.Base
+public import Proof.crypto.tls.PkgInit
+public import Proof.mime.multipart.PkgInit
 
 @[expose] public section
 

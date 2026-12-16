@@ -91,11 +91,15 @@ def readErrOfRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (rd er
 
 /-! ### A request being built, a mux -/
 
-/-- `reqRestRaw`: the request at `r` has a parsed URL (persistent). Go: `NewRequestWithContext` sets `URL: u`, the
-`*url.URL` `url.Parse` returned (go1.27.3 `net/http/request.go:899-925`), and nothing in the unit writes it after
-(`reqURL_okP` reads it). The method, host, path and body are read only by `RoundTrip`, which fails before reading them. -/
+/-- `reqRestRaw`: the request at `r`, whole and read-only (persistent), with a URL. Go: `NewRequestWithContext` allocates
+the `*Request` (go1.27.3 `net/http/request.go:917-925`, `req := &Request{...}`) with `URL: u`, the `*url.URL` `url.Parse`
+returned, and etcd writes none of its fields after (it calls `Header.Set`, which writes the header map, not the
+field; `WithContext` copies the struct into a new one, `request.go:373-381`, which reads all of it, hence the whole
+struct here, not only the `URL` field; `reqURL_okP` reads the URL). The method, host, path and body are read only by
+`RoundTrip`, which fails before reading them. (etcd-grove#94 pinH H1v, 2026-12-16: until then the `URL` field only,
+which a faithful `WithContext` copy cannot load the struct from.) -/
 def reqRestRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
-  iprop(∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u)
+  iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL), r ↦□ v ∗ v.URL' ↦□ u)
 
 /-- `reqCtxRaw`, consistency-only: no fact. Only `RoundTrip` reads a client request's context (`transport.go:613`,
 `ctx := req.Context()`), and it fails before using it. -/
@@ -109,6 +113,11 @@ def reqStreamRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : L
 `ServeMux.ServeHTTP` on a request the server handed it, and there is none (`srvHandedRaw.interp`); `Handle`'s
 preconditions are the axioms' own. -/
 def muxOwn.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF := iprop(True)
+
+/-- `transportOkRaw`, consistency-only: no fact. Go: what `CloseIdleConnections` needs of its receiver is that it is a
+`*Transport` built by `NewTimeoutTransport` (go1.27.3 `net/http/transport.go:949-969` reads and writes only the
+transport's own fields, under its own locks); the witness of `CloseIdleConnections_implOk` holds whatever the reading. -/
+def transportOkRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (tr : Loc) : IProp GF := iprop(True)
 
 end defs
 

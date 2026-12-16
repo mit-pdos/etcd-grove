@@ -29,25 +29,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 set_option hygiene false in
 /-- `if tr, ok := rt.(*http.Transport); ok { tr.CloseIdleConnections() }` of a round tripper of
-`roundTripperOk` (`Hrtk`, cleared): two goals, as its dynamic type is `*http.Transport` or not. -/
+`roundTripperOk` (`Hrtk`, cleared): two goals, as its dynamic type is `*http.Transport` or not; in the first,
+`roundTripperOk` gives the transport's `transportOk` (etcd-grove#94 pinH, 2026-12-16), which `CloseIdleConnections` takes. -/
 local macro "close_rt" : tactic => `(tactic| (
   ihave Hrt' := Hrtk
   iunfold http.roundTripperOk at Hrt'
-  icases Hrt' with ⟨%rti, %Hrti, -⟩
+  icases Hrt' with ⟨%rti, %Hrti, #Hstop, -⟩
   subst Hrti
   by_cases hty : rti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty
   all_goals first
     | (have hty' : rti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty := hty
-       ihave ⟨%tr, %Htv, #HCI⟩ := http.CloseIdleConnections_ok (raftHttpNet Rh) rti hty' $$ Hrtk
+       ihave ⟨%tr, %Htv, #Htok⟩ := Hstop $$ %hty'
+       ihave #HCI := http.CloseIdleConnections_ok tr $$ Htok
        simp only [hty', ↓reduceIte, decide_true]
        rw [Htv]
        (try wp_auto)
        wp_apply HCI
        (try wp_auto)
-       iclear Hrtk HCI)
+       iclear Hrtk HCI Hstop Htok)
     | (simp only [hty, ↓reduceIte, decide_false]
        (try wp_auto)
-       iclear Hrtk)))
+       iclear Hrtk Hstop)))
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 8000000 in

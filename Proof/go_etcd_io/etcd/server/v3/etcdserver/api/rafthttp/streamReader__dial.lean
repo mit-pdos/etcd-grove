@@ -434,7 +434,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     (try wp_auto)
     -- `cr.tr.streamRt.RoundTrip(req)`, with a fresh ticket registered as the stream's
     iunfold http.roundTripperOk at Hrt
-    icases Hrt with ⟨%ti, %Hti, #HRT⟩
+    icases Hrt with ⟨%ti, %Hti, -, #HRT⟩
     subst Hti
     simp only
     imod stream_ticket_alloc Rh ty lid ⊤ CoPset.subseteq_top $$ Hreg with ⟨%γk, %γw, Htk, #Hsreg, Hrd⟩

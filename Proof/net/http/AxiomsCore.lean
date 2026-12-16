@@ -133,9 +133,9 @@ def HandleFunc_implSpec (impl : val) : Prop :=
         (App (App (App (Val impl) (Val #m)) (Val #pat)) (Val #f))
       {{ RET #(); muxOwn m (regs ++ [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)]) }}
 
-def CloseIdleConnections_implSpec (impl : val) (H : HttpNet GF) : Prop :=
-  ∀ ti : GoInterfaceOk, ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
-    ⊢ roundTripperOk H (GoInterface.ok ti) -∗ ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗
+def CloseIdleConnections_implSpec (impl : val) : Prop :=
+  ∀ tr : Loc,
+    ⊢ transportOk (GF := GF) tr -∗
       {{ True }} (App (App (Val impl) (Val #tr)) (Val #())) {{ RET #(); True }}
 
 /-! ### The server-side consumer axioms, typed (etcd-grove#94 batch S http2, 2026-12-16)
@@ -346,9 +346,9 @@ def HandleFunc_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
         (App (App (App (Val impl) (Val #m)) (Val #pat)) (Val #f))
       {{ RET #(); Q.muxOwn m (regs ++ [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)]) }}
 
-def CloseIdleConnections_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
-  ∀ ti : GoInterfaceOk, ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
-    ⊢ roundTripperOkP Q H (GoInterface.ok ti) -∗ ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗
+def CloseIdleConnections_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
+  ∀ tr : Loc,
+    ⊢ transportOkP Q tr -∗
       {{ True }} (App (App (Val impl) (Val #tr)) (Val #())) {{ RET #(); True }}
 
 def respWrite_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
@@ -811,12 +811,14 @@ axiom RespCloseAny_implOk [_root_.Perennial.net.http.Assumptions] :
       (httpPredsLit : HttpPreds GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
-connections (`CloseIdleConnections_spec`).
+connections (`CloseIdleConnections_spec`). (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) Of a transport
+etcd built, `transportOk tr`; until then of any `roundTripperOk` value of type `*http.Transport`, which proved `False`
+(`/shared/tmp/ps2/pinH/cli/ScratchCICFalse.lean`, `notes/specs-only/ledger.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `CloseIdleConnections_implOk_lit`. -/
-axiom CloseIdleConnections_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
-    CloseIdleConnections_implSpecP _root_.Perennial.net.http.Transport.CloseIdleConnections.impl (httpPredsLit : HttpPreds GF) H
+axiom CloseIdleConnections_implOk [_root_.Perennial.net.http.Assumptions] :
+    CloseIdleConnections_implSpecP _root_.Perennial.net.http.Transport.CloseIdleConnections.impl (httpPredsLit : HttpPreds GF)
 
 /-- (stage 6c: `rafthttp.Transport.Handler`) `http.NewServeMux()` (`NewServeMux_spec`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
@@ -1356,8 +1358,8 @@ theorem ClientGet_implOk_lit (H : HttpNet GF) : ClientGet_implSpec (GF := GF) _r
   ClientGet_implOk H
 
 /-- `CloseIdleConnections_implOk`'s old statement, `CloseIdleConnections_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
-theorem CloseIdleConnections_implOk_lit (H : HttpNet GF) : CloseIdleConnections_implSpec (GF := GF) _root_.Perennial.net.http.Transport.CloseIdleConnections.impl H :=
-  CloseIdleConnections_implOk H
+theorem CloseIdleConnections_implOk_lit : CloseIdleConnections_implSpec (GF := GF) _root_.Perennial.net.http.Transport.CloseIdleConnections.impl :=
+  CloseIdleConnections_implOk
 
 /-- `NewServeMux_implOk`'s old statement, `NewServeMux_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem NewServeMux_implOk_lit : NewServeMux_implSpec (GF := GF) _root_.Perennial.net.http.NewServeMux.impl :=
@@ -1430,17 +1432,14 @@ theorem HandleFunc_ok : HandleFunc_spec (GF := GF) := by
   iexact HΦ
 
 /-- `CloseIdleConnections_spec` from the axiom on the body the `Assumptions` pin the method to. -/
-theorem CloseIdleConnections_ok (H : HttpNet GF) : CloseIdleConnections_spec H := by
-  intro ti hty
-  iintro Hrt
-  ihave ⟨%tr, %Htv, #Ht⟩ := CloseIdleConnections_implOk_lit H ti hty $$ Hrt
-  iexists tr
-  isplitr
-  · ipureintro; exact Htv
-  · wp_start
-    wp_apply Ht
-    iapply HΦ
-    itrivial
+theorem CloseIdleConnections_ok : CloseIdleConnections_spec (GF := GF) := by
+  intro tr
+  iintro #Htok
+  ihave #Ht := CloseIdleConnections_implOk_lit tr $$ Htok
+  wp_start
+  wp_apply Ht
+  iapply HΦ
+  itrivial
 
 end derived
 

@@ -11,3 +11,4 @@ public import Proof.net.http.WitLead
 public import Proof.net.http.WitSrv
 public import Proof.net.http.WitClientGet
 public import Proof.net.http.WitURL
+public import Proof.net.http.WitCli

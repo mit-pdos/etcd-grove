@@ -45,7 +45,9 @@ abbrev transport.NewTimeoutTransport.implSpec (impl : val) : Prop :=
 
 /-- `transport.NewTimeoutTransport.implSpec` over the predicates `Q` (`http.HttpPreds`, etcd-grove#94 pinH H0), with the
 returned transport's `RoundTrip` body `rtImpl` applied to it in place of the method table's entry (`http.transportRtOkP`;
-`http.roundTripperOk_of_transportRtOk` at `Transport.RoundTrip.impl`, which net/http's `Assumptions` pin the entry to). -/
+`http.roundTripperOk_of_transportRtOk` at `Transport.RoundTrip.impl`, which net/http's `Assumptions` pin the entry to),
+and (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `http.transportOkP Q tr`: the transport is the one it built
+(`timeout_transport.go:27`, `NewTransport`'s `&http.Transport{...}`), which `CloseIdleConnections` takes. -/
 abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
   ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
@@ -53,7 +55,7 @@ abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.Htt
     (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
   {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        □ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr }}
+        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
 include sem in
 /-- **Trust boundary**: `transport.NewTimeoutTransport.spec` of the `opaque` body
@@ -90,7 +92,7 @@ theorem transport.NewTimeoutTransport.implOk_lit :
   wp_start
   wp_apply (transport.NewTimeoutTransport.implOk info dt rd wr hinfo) as %tr %err Hpost
   iapply HΦ
-  icases Hpost with (%h | ⟨%h, #Ht⟩)
+  icases Hpost with (%h | ⟨%h, #Ht, #Htok⟩)
   · ileft; ipureintro; exact h
   · iright
     isplitr
@@ -98,7 +100,10 @@ theorem transport.NewTimeoutTransport.implOk_lit :
     imodintro
     iintro %H
     iapply http.roundTripperOk_of_transportRtOk
-    iapply Ht
+    isplitr
+    · iapply Ht
+    · rw [← http.transportOkP_lit]
+      iexact Htok
 
 /-- `transport.NewTimeoutTransport.spec` from the axiom on the body the `Assumptions` pin the entry to. -/
 theorem transport.NewTimeoutTransport.wp_proof :
