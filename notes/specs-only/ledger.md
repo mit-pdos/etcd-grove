@@ -58349,6 +58349,22 @@ consumers, the two `daemonSetLister` proofs, take one more `%-`); labels' toml t
 
 No top-level statement changes. Decision: pending.
 
+### 2026-12-16, #94 pinP (coordinator-E 7760013850), zeldovich-proving-2 (helper pinP-iow), `io.Pipe`'s `Write` error: the true disjunction
+
+Spec: `io.Pipe.spec` (`Spec/io/Pipe.lean`, axiom `io.Pipe.wp_proof`, `Proof/io/Pipe.lean`); vocabulary `Proof/io/Defs.lean`.
+
+Defect: the writer's contract `io.writerOk pw (pipeW pw Φ T) http.errStrOk` claimed every non-nil `Write` error is `fmtErrorOk`/`errStrOk` of some unfixed type, which is the pin rows `dyn io.Pipe.wp_proof .Error/.Is/.Unwrap`. The narrowing proposed by helper e2 ("every returned error is `ErrClosedPipe`") was rejected by coordinator-E as false of Go: `pipe.write` returns `p.writeCloseError()` (go1.27.3 = go1.26.11 `io/pipe.go:79, 92`), which returns the reader's close error `rerr` when the writer has not closed and `rerr != nil` (`:117-120`), and `rerr` is whatever the reader's `CloseWithError(err)` stored (`:148-150`, `:67-74`; nil stored as `ErrClosedPipe`, `:68-70`).
+
+Evidence: `examples/axiomcx/pipewriteerr` (`TestReaderCloseWithErrorIsAnyError`: after the reader's `CloseWithError(isAll{})`, `Write` returns `isAll{}`; the other tests: `ErrClosedPipe` after the reader's `Close`, the writer's own close, a blocked or partial `Write`).
+
+Change:
+- `io.Pipe.spec` quantifies `R : GoInterface → Prop` (after `Φ T`): the errors the reader end may be closed with. The post gives the reader, for `T`, beside `readerStreams` and `rcCloseOk`, `io.rcCloseWithErrOk pr R`: `pr.CloseWithError(e)` returns nil for `R e` (`:148-150`, `:67-74`).
+- The writer's contract is `io.writerOkErr pw (pipeW pw Φ T) (io.pipeWriteErr R)`: `io.writerOk`'s triple without its `fmtErrorOkOrNil err` clause, the non-nil error being `pipeWriteErr R err := globalAddr io.ErrClosedPipe ↦□ err ∨ ⌜err ≠ nil ∧ R err⌝`.
+- Caller `newSnapshotReaderCloser.wp_proof` takes `R := fun _ => False` (its reader goes to `snap.NewMessage`, which closes it only through `rcCloseOk`, `Close`), and gets back the old `io.writerOk … http.errStrOk` by `io.pipeWriteErr_ok` (io's package fact `errors.newVar ErrClosedPipe "io: read/write on closed pipe"`: an `*errorString`, `errorString_fmtErrorOk`, `errorString_errStrOk`) and `io.writerOkErr_writerOk`. Its spec is unchanged.
+
+Polarity: the axiom's post claims more (the error's exact value, and the reader's `CloseWithError` contract), each true of Go at the lines above; at `R` empty it implies the old post (given io's package fact, `pipeWriteErr_ok`). No caller's statement and no top-level statement changes. The post names no method of the error any more, so the three `dyn` rows clear.
+
+Decision: approved, coordinator-E 7760888091 (branch `p2-pinP-iow/2026-12-16` @ `424b2efeefb`, landed with `p2-pinP`).
 ### 2026-12-16, #94 7757790827 (the interim `etcd_dist` axioms, (ii)), zeldovich-proving-2 (pindist), the client errors' dynamic types, at the value (branch `p2-pindist/2026-12-16`)
 
 Spec: `closeErrOk` (`Proof/go_etcd_io/etcd/client/v3/ClientErr.lean`), hence the posts of `etcd_dist.Watch_dist.spec`

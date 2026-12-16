@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.internal.poll
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.internal.syscall.unix
 public import Perennial.GeneratedProof.sync
