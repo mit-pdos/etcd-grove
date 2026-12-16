@@ -1,14 +1,12 @@
 /-
 The memory of `sync.Map` and of `ClientBatchStore` (the lab's `StoreInst.lean`), sorry-free.
 
-Perennial's generated `TypedPointsto`/`IntoValTypedUnderlying` instances of `sync.Map` go through
-those of `internal/sync.HashTrieMap`, an axiomatized type, which are `sorry`
-(`Perennial/GeneratedProof/internal/sync.lean`, `HashTrieMap_typed_pointsto`,
-`HashTrieMap_into_val_typed`; notes/perennial-changes.md), and so do the generated instances of
-`ClientBatchStore` (`raxos/replica/src`, whose one field is a `sync.Map`). Here, of high priority:
-`sync.Map`'s are the main tree's (`Proof/sync/MapDefs.lean`, over its axioms `syncMapHtm_tp`,
-`syncMapHtm_ivt`); `ClientBatchStore`'s are the generated definitions restated over them, so that every proof that allocates, splits or calls into a store
-uses these and no `sorry`.
+Perennial's generated `TypedPointsto`/`IntoValTypedUnderlying` instances of `ClientBatchStore`
+(`raxos/replica/src`, whose one field is a `sync.Map`) take `sync`'s package assumptions. Here, of high
+priority: `sync.Map`'s are the main tree's (`Proof/sync/MapDefs.lean`, restated over Perennial's model of
+`sync.Map`, an `atomic.Pointer` to an immutable list; until 2026-12-16 over the axioms `syncMapHtm_tp`,
+`syncMapHtm_ivt`, on the axiomatized `internal/sync.HashTrieMap`); `ClientBatchStore`'s are the generated
+definitions restated over them, so that every proof that allocates, splits or calls into a store uses these.
 -/
 module
 

@@ -407,18 +407,6 @@ trunc Perennial.github_com.go_redis.redis.v8.wp_initialize'
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): swiftpaxos's gob axioms
 entry Perennial.encoding.gob.Decoder.Decode.implOk 3:E:produced1/consumed0  E is the reader's error predicate, `∃`-bound inside the consumed (persistent) `bufio.readsOk rd I`; it occurs produced only in the post of the reader's own `Read` contract (`io.readerOk ri Pre I E`), which `Decode` calls; the axiom's post holds no `E` (review notes/axiom-review/dsv-fix4/encoding-gob.md)
 
-# (quepaxa-port, 2026-12-02) `sync.Map`'s three method axioms (Proof/sync/Map__{Delete,Load,Store}.lean;
-# quepaxa-plain plan §9 axioms 11-17, approved by coordinator-E, mit-pdos/etcd-grove#76 7331884252, and
-# re-reviewed sound): each takes the caller's logically atomic update `AU <{ ∃∃ M, syncMapOwn m M }> …
-# <{ syncMapOwn m M', COMM Φ … }>` and returns only through it. The walk truncates (`depth: ULift.down`)
-# inside the atomic update's encoding (`atomic_update`'s telescope, past `--depth`), as the other
-# AU-taking axioms' walks stop at its fixpoint; the pre and post hold no token, thread resource or
-# IProp-valued opaque but `syncMapOwn` (given and returned inside the update). (etcd-grove#94 pinP, 2026-12-16:
-# restated as `sync.Map.{Delete,Load,Store}.implOk` over the opaque bodies; the `wp_proof`s are theorems.)
-trunc Perennial.EtcdGrove.sync.Map.Delete.implOk
-trunc Perennial.EtcdGrove.sync.Map.Load.implOk
-trunc Perennial.EtcdGrove.sync.Map.Store.implOk
-
 # (#81 group D, 2026-12-03) the axioms whose statements name `grpcConn` (defined since) and had no entry
 entry Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof 7:Q:Option(GMapGoStringGoString)→IPropGF  (#81 group D, 2026-12-03, `grpcConn` defined) rule 7 binders inside `grpcConn`/`grpcConnFresh`/`credsYield`'s definitions (`InvDial.lean`, `InvGrpc.lean`), each bound with the only handles that use it, rule 7's first case: `∃ S : IProp` the resolver builder's state, named only by the builder's `Build` contract (`connBuilderOk`) and `cc.idleMu`'s invariant (`connIdleInv`); `∃ Q : GrpcMd → IProp` the per-RPC credential's contract, bound with `perRPCCredsOk pc Ok Q` and its saved copy; `∃ Q : Option (GMap …) → IProp` the saved predicate of `credsYieldRaw`, bound with `savedPredOwn γ.creds` at names pinned to the connection (`grpcConnPin`): a client reads `□ Q c` only through agreement with that saved predicate (`connCredsOk`)
 

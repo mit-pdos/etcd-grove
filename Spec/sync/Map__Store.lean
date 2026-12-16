@@ -1,10 +1,9 @@
 /-
-`(*sync.Map).Store` for a string key (quepaxa-plain plan §9 axiom 16,
-`/shared/tmp/quepaxa-grpc/PLAN.md` §1e, 2026-12-01): over the map's fixed opaque ownership
-`syncMapOwn` (`Proof/sync/MapDefs.lean`). Until then the hypothesis `MapHyp.Store` of quepaxa's
-`Dsverify/Proof/raxos/Hyp.lean` (`Map.Store.spec`, this statement over its vocabulary's `own`).
-Proof: a trust-boundary axiom (`Proof/sync/Map__Store.lean`): Perennial translates no `sync.Map`
-method.
+`(*sync.Map).Store` for a string key (quepaxa-plain plan §9 axiom 16, `/shared/tmp/quepaxa-grpc/PLAN.md`
+§1e, 2026-12-01): over the map's ownership `syncMapOwn` (`Proof/sync/MapDefs.lean`). Proof:
+`Proof/sync/Map__Store.lean`, over the translated body of Perennial's Go model of `sync.Map`
+(`goose/model/overlay/sync/map.go`; until 2026-12-16 a trust-boundary axiom over an opaque body,
+`notes/axiom-review/pinP2-syncmap.md`).
 -/
 module
 
