@@ -11,8 +11,8 @@ what Go's `fmt` does with each). Until dsv-fix6 the statement premise `LogHyp` o
 `Logger.TypeAssumptions.ptr_Printf_unfold`/`ptr_Println_unfold`): the axioms are `LogDefault.implOk`,
 `LoggerPrintf.implOk` and `LoggerPrintln.implOk`, of those bodies and of the opaque `StdLogger` (a
 parameter of each `implSpec`, so that a witness may interpret it), each with a model witness
-(`*.implOk_witness`: `Default` a fresh `Logger` with `StdLogger` anything; `Printf`/`Println` return, with
-`StdLogger` kept opaque, as the pin gate's val-only witness rule requires), and the
+(`*.implOk_witness`: `Default` a fresh `Logger`, with `StdLogger` read as its shared interpretation
+`StdLogger.interp`; `Printf`/`Println` return, with `StdLogger` kept opaque: they only assume it), and the
 old `*.wp_proof` are theorems from them. Retirement: `*Logger`'s methods translated over `fmt`'s model
 (`notes/dsv-fix6.md`, craq).
 -/
@@ -75,17 +75,28 @@ include sem log_sem store_sem transport_sem in
 axiom LoggerPrintln.implOk :
   LoggerPrintln.implSpec (GF := GF) _root_.Perennial.log.Logger.Println.impl StdLogger
 
-/-- **A model of `log.Default.impl`**: a fresh `Logger` (not nil), with any `std` that holds of it. -/
+/-- **The shared interpretation of `StdLogger`** (etcd-grove#94 pinA, pin gate rule G-6): the one reading
+of the sealed predicate under which every axiom naming it is witnessed (`LogDefault.implOk_witness` below;
+the `Printf`/`Println` witnesses keep `StdLogger` itself, which they only assume), so that the three axioms
+hold together under one model. `StdLogger l` means "`l` is `log`'s standard logger `std`" (go1.26.11
+`log/log.go:87`, `var std = New(os.Stderr, "", LstdFlags)`, set only by the package initializer;
+`:90`, `func Default() *Logger { return std }`); `std` is `New`'s `new(Logger)` (`:72`), so it is not nil.
+That is the part of the meaning a pure `Prop` of the address can state: which object `std` is, and that
+its `out` is the non-nil `os.Stderr` (what `Printf`/`Println` need, `:266`, `:274`), are facts of the heap.
+-/
+def StdLogger.interp : Loc → Prop := fun l => l ≠ null
+
+/-- **A model of `log.Default.impl`**: a fresh `Logger`, not nil, so `StdLogger.interp` holds of it. -/
 theorem LogDefault.implOk_witness :
     LogDefault.implSpec (GF := GF)
       (λ: <>, let: "l" := (GoAlloc log.Logger.ty) (GoZeroVal log.Logger.ty #()) in "l" : val)
-      (fun _ => True) := by
+      StdLogger.interp := by
   wp_start
   wp_auto
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ l
   iapply HΦ
   ipureintro
-  exact ⟨Hnn, trivial⟩
+  exact ⟨Hnn, Hnn⟩
 
 /-- **A model of `log.Logger.Printf.impl`**: it returns (the operands untouched), whatever `StdLogger`
 is (kept opaque: the pin gate's witnesses replace only `val` bodies, #94 7761352652). -/

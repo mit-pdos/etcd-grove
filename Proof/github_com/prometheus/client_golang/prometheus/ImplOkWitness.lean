@@ -2,9 +2,13 @@
 **The witnesses of prometheus's constructor axioms** (etcd-grove#94 N1, 2026-12-15). For each
 trust-boundary axiom `X.implOk : X.implSpec X.impl …` of `ImplOk.lean` (over the `opaque` body
 `X.impl` of a goose-`trusted` function), `X.implOk_witness` proves `X.implSpec` of a concrete
-hand-written model body, with the opaque `Prop` parameters (`vecLabels`, `histogramOk`) read as
-`True`, in every instance: interpreting `X.impl` as the model (and the parameters as `True`) turns the
-axiom into a theorem. The models are models only (never trusted, never run): as simple as makes the
+hand-written model body, with the sealed opaque `Prop`s the statements share read by their **shared
+interpretations** (`prometheus.vecLabels.interp`, `prometheus.metric.histogramOk.interp`, defined
+here: what the real Go gives of them that a pure fact about a pointer can say), in every instance:
+interpreting `X.impl` as the model and each sealed opaque as its interpretation turns the axiom into a
+theorem. The interpretations are shared by every axiom naming the opaque (etcd-grove#94 rule G-6, the
+"unit rule": all of them are witnessed under one reading, so no axiom's model is chosen alone; until
+2026-12-16 the witnesses read both as `True`, which the gate's val-only rule rejected). The models are models only (never trusted, never run): as simple as makes the
 triple true. A witness takes as hypotheses only the specs of translated methods (proved over their
 real bodies, the `Proof/…/prometheus/<T>__<M>.lean` files), never an axiom.
 -/
@@ -146,6 +150,39 @@ def newHistogramVecImpl : val := LamV "o" (Lam "ls" (newVecE HistogramOpts.under
 
 end models
 
+/-! ### The shared interpretations (#94 G-6)
+
+A sealed opaque `Prop` over a `Loc` can state only what is pure: no heap fact. Each interpretation is
+the strongest pure reading that the real Go gives and that every axiom naming the opaque establishes
+(the constructors' posts) under its model; the axioms that only take it (the methods' premises) hold
+under any reading. The axioms naming `vecLabels`: `NewCounterVec`, `NewGaugeVec`, `NewHistogramVec`
+(post), `CounterVec`/`GaugeVec`/`HistogramVec.WithLabelValues`, `GaugeVec.With` (premise), and
+`etcdserver`'s `init_0_implOk` (premise; its witness keeps `vecLabels` itself). Naming `histogramOk`:
+`NewHistogram`, `HistogramVec.WithLabelValues` (post), `histogram.Observe` (premise). -/
+
+/-- **The shared interpretation of `prometheus.vecLabels v ls`**: `v` is not nil and the label
+names `ls` are valid and pairwise distinct (`labelNamesOk`). Go (client_golang v1.24.1): the vector
+constructors return the address of a fresh composite literal, never nil (`counter.go:214`
+`return &CounterVec{`, `gauge.go:169`, `histogram.go:1199`), and a vector's label names are the ones
+its `V2.NewDesc` accepted without recording an error (`desc.go:104-160`: `checkLabelName`,
+`labels.go:186-187`, and "duplicate label names", `desc.go:156`), which is the constructors'
+premise `labelNamesOk`. What it leaves out of the opaque's documented meaning (`Labels.lean`) is not
+pure (that `v`'s `metricMap` holds a descriptor of those labels, uncurried) or not shared by the three
+kinds of vector (no label `le`, `histogram.go:545`: only `NewHistogramVec` takes it, so a reading
+claiming it would make `NewCounterVec`'s post unprovable). -/
+def prometheus.vecLabels.interp (v : Loc) (ls : List GoString) : Prop :=
+  v ≠ null ∧ prometheus.labelNamesOk ls
+
+/-- **The shared interpretation of `prometheus.metric.histogramOk l`**: `l` is not nil. Go
+(client_golang v1.24.1): every histogram the package builds is `newHistogram`'s `h := &histogram{`
+(`histogram.go:562`, returned at `histogram.go:614`), the address of a fresh composite literal, both
+for `NewHistogram` (`histogram.go:526-532`) and for a vector's lazily built metrics
+(`histogram.go:1199-1203`, `newHistogram(desc, opts.HistogramOpts, lvs...)`). The rest of what
+`Observe` relies on (sorted `upperBounds`, `len(counts) = len(upperBounds)+1`, `histogram.go:562-614`)
+is about the heap, which a pure fact about `l` cannot state. -/
+def prometheus.metric.histogramOk.interp (l : Loc) : Prop :=
+  l ≠ null
+
 section modelWps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -193,7 +230,7 @@ variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptio
 /-- `histogram.Observe`'s model: it returns. -/
 theorem prometheus.histogram.Observe.implOk_witness :
     prometheus.histogram.Observe.implSpec (GF := GF) (hG := hG)
-      (λ: "h", λ: "x", #() : val) (fun _ => True) := by
+      (λ: "h", λ: "x", #() : val) prometheus.metric.histogramOk.interp := by
   intro l x _
   wp_start
   iapply HΦ
@@ -205,15 +242,16 @@ theorem prometheus.HistogramVec.WithLabelValues.implOk_witness :
       (λ: "hv", λ: "lvs",
         let: "h" := (GoAlloc histogram.ty) (GoZeroVal histogram.ty #()) in
         (Convert (go.GoType.PointerType histogram.ty) go.any) "h" : val)
-      (fun _ _ => True) (fun _ => True) := by
+      prometheus.vecLabels.interp prometheus.metric.histogramOk.interp := by
   intro hv lvs ls vs dq
   wp_start as ⟨_, Hs⟩
   wp_auto
+  icases typedPointsto_not_null_dup _ _ _ $$ h with ⟨h, %Hnn⟩
   iapply HΦ
   iexists h_ptr
   iframe Hs
   ipureintro
-  exact ⟨rfl, trivial⟩
+  exact ⟨rfl, Hnn⟩
 
 /-- `CounterVec.WithLabelValues`'s model: a fresh zero `counter`, as a `*counter`; its value cells
 go into invariants (`counterCells`), and `Inc`/`Add` (translated) return on them. -/
@@ -224,7 +262,7 @@ theorem prometheus.CounterVec.WithLabelValues.implOk_witness
       (λ: "cv", λ: "lvs",
         let: "c" := (GoAlloc counter.ty) (GoZeroVal counter.ty #()) in
         (Convert (go.GoType.PointerType counter.ty) go.any) "c" : val)
-      (fun _ _ => True) := by
+      prometheus.vecLabels.interp := by
   intro cv lvs ls vs dq
   wp_start as ⟨_, Hs⟩
   iapply wp_fupd
@@ -273,7 +311,7 @@ theorem prometheus.GaugeVec.WithLabelValues.implOk_witness
       (λ: "gv", λ: "lvs",
         let: "g" := (GoAlloc gauge.ty) (GoZeroVal gauge.ty #()) in
         (Convert (go.GoType.PointerType gauge.ty) go.any) "g" : val)
-      (fun _ _ => True) := by
+      prometheus.vecLabels.interp := by
   intro gv lvs ls vs dq
   wp_start as ⟨_, Hs⟩
   iapply wp_fupd
@@ -314,7 +352,7 @@ theorem prometheus.GaugeVec.With.implOk_witness
       (λ: "gv", λ: "labels",
         let: "g" := (GoAlloc gauge.ty) (GoZeroVal gauge.ty #()) in
         (Convert (go.GoType.PointerType gauge.ty) go.any) "g" : val)
-      (fun _ _ => True) := by
+      prometheus.vecLabels.interp := by
   intro gv labels ls M dq
   wp_start as ⟨_, Hm⟩
   iapply wp_fupd
@@ -717,13 +755,14 @@ theorem prometheus.NewGaugeFunc.implOk_witness
 theorem prometheus.NewHistogram.implOk_witness
     (wp_Desc : prometheus.histogram.Desc.spec (GF := GF) (hG := hG))
     (wp_Describe : prometheus.selfCollector.Describe.spec (GF := GF) (hG := hG)) :
-    prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) newHistogramImpl (fun _ => True) := by
+    prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) newHistogramImpl prometheus.metric.histogramOk.interp := by
   intro o ns sub name help s bs dq Ho _ _
   subst Ho
   wp_start as _
   iapply wp_fupd
   wp_apply wp_fqNameImpl
   wp_apply wp_descNewImpl as %p #Hp
+  icases typedPointsto_not_null_dup _ _ _ $$ m with ⟨m, %Hnn⟩
   iStructNamed m
   iStructNamed selfCollector
   ipersist self
@@ -741,15 +780,15 @@ theorem prometheus.NewHistogram.implOk_witness
   iapply HΦ
   iexists m_ptr
   isplitr
-  · ipureintro; exact ⟨rfl, trivial⟩
+  · ipureintro; exact ⟨rfl, Hnn⟩
   iapply prometheus.histogram.collectorName_of_selfRep wp_Desc wp_Describe $$ [Hrep]
   iexact Hrep
 
 /-- `NewCounterVec`'s model (`newCounterVecImpl`): a fresh `*CounterVec` with its descriptor. -/
 theorem prometheus.NewCounterVec.implOk_witness
     (wp_Describe : prometheus.MetricVec.Describe.spec (GF := GF) (hG := hG)) :
-    prometheus.NewCounterVec.implSpec (GF := GF) (hG := hG) newCounterVecImpl (fun _ _ => True) := by
-  intro o ns sub name help ls s dq Ho _ _
+    prometheus.NewCounterVec.implSpec (GF := GF) (hG := hG) newCounterVecImpl prometheus.vecLabels.interp := by
+  intro o ns sub name help ls s dq Ho _ Hls
   subst Ho
   wp_start as _
   iapply wp_fupd
@@ -757,6 +796,7 @@ theorem prometheus.NewCounterVec.implOk_witness
   wp_apply wp_descNewImpl as %p #Hp
   iStructNamed mmap
   iStructNamed mvec
+  icases typedPointsto_not_null_dup _ _ _ $$ vec with ⟨vec, %Hnn⟩
   iStructNamed vec
   ipersist desc
   ipersist metricMap
@@ -768,15 +808,15 @@ theorem prometheus.NewCounterVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; trivial
+  · ipureintro; exact ⟨Hnn, Hls⟩
   iapply prometheus.CounterVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 
 /-- `NewGaugeVec`'s model (`newGaugeVecImpl`): a fresh `*GaugeVec` with its descriptor. -/
 theorem prometheus.NewGaugeVec.implOk_witness
     (wp_Describe : prometheus.MetricVec.Describe.spec (GF := GF) (hG := hG)) :
-    prometheus.NewGaugeVec.implSpec (GF := GF) (hG := hG) newGaugeVecImpl (fun _ _ => True) := by
-  intro o ns sub name help ls s dq Ho _ _
+    prometheus.NewGaugeVec.implSpec (GF := GF) (hG := hG) newGaugeVecImpl prometheus.vecLabels.interp := by
+  intro o ns sub name help ls s dq Ho _ Hls
   subst Ho
   wp_start as _
   iapply wp_fupd
@@ -784,6 +824,7 @@ theorem prometheus.NewGaugeVec.implOk_witness
   wp_apply wp_descNewImpl as %p #Hp
   iStructNamed mmap
   iStructNamed mvec
+  icases typedPointsto_not_null_dup _ _ _ $$ vec with ⟨vec, %Hnn⟩
   iStructNamed vec
   ipersist desc
   ipersist metricMap
@@ -795,15 +836,15 @@ theorem prometheus.NewGaugeVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; trivial
+  · ipureintro; exact ⟨Hnn, Hls⟩
   iapply prometheus.GaugeVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 
 /-- `NewHistogramVec`'s model (`newHistogramVecImpl`): a fresh `*HistogramVec` with its descriptor. -/
 theorem prometheus.NewHistogramVec.implOk_witness
     (wp_Describe : prometheus.MetricVec.Describe.spec (GF := GF) (hG := hG)) :
-    prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) newHistogramVecImpl (fun _ _ => True) := by
-  intro o ns sub name help bk bs ls s dq dq' Ho _ _ _ _
+    prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) newHistogramVecImpl prometheus.vecLabels.interp := by
+  intro o ns sub name help bk bs ls s dq dq' Ho _ Hls _ _
   subst Ho
   wp_start as _
   iapply wp_fupd
@@ -811,6 +852,7 @@ theorem prometheus.NewHistogramVec.implOk_witness
   wp_apply wp_descNewImpl as %p #Hp
   iStructNamed mmap
   iStructNamed mvec
+  icases typedPointsto_not_null_dup _ _ _ $$ vec with ⟨vec, %Hnn⟩
   iStructNamed vec
   ipersist desc
   ipersist metricMap
@@ -822,7 +864,7 @@ theorem prometheus.NewHistogramVec.implOk_witness
   imodintro
   iapply HΦ
   isplitr
-  · ipureintro; trivial
+  · ipureintro; exact ⟨Hnn, Hls⟩
   iapply prometheus.HistogramVec.collectorName_of_vecRep wp_Describe $$ [Hrep]
   iexact Hrep
 

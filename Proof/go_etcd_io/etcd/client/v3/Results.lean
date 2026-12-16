@@ -97,6 +97,9 @@ public import Proof.go_etcd_io.etcd.client.v3.KVServiceOn
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
+-- the main tree's interpretation of grpc's message registries and the registrations' witnesses (#94, G-6),
+-- loaded in the pin check's run of every registration axiom
+public import Proof.google_golang_org.grpc.RegistryInterp
 
 @[expose] public section
 
