@@ -2,6 +2,7 @@
 module
 
 public import Code.k8s_io.api.core.v1.chunk0
+public import Code.k8s_io.api.core.v1.chunk8
 
 @[expose] public section
 

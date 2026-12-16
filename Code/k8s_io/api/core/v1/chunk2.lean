@@ -2,6 +2,8 @@
 module
 
 public import Code.k8s_io.api.core.v1.chunk0
+public import Code.k8s_io.api.core.v1.chunk8
+public import Code.k8s_io.api.core.v1.chunk9
 
 @[expose] public section
 

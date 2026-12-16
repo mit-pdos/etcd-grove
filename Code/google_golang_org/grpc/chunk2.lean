@@ -2,6 +2,8 @@
 module
 
 public import Code.google_golang_org.grpc.chunk0
+public import Code.google_golang_org.grpc.chunk5
+public import Code.google_golang_org.grpc.chunk6
 
 @[expose] public section
 

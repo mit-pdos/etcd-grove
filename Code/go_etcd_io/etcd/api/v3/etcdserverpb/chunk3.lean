@@ -2,6 +2,11 @@
 module
 
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk0
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk15
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk16
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk17
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk21
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 
 @[expose] public section
 

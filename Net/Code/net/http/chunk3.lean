@@ -2,6 +2,7 @@
 module
 
 public import Net.Code.net.http.chunk0
+public import Net.Code.net.http.chunk6
 
 @[expose] public section
 

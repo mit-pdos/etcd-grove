@@ -2,6 +2,8 @@
 module
 
 public import Code.k8s_io.client_go.tools.cache.chunk0
+public import Code.k8s_io.client_go.tools.cache.chunk7
+public import Code.k8s_io.client_go.tools.cache.chunk8
 
 @[expose] public section
 
