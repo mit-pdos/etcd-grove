@@ -9,6 +9,7 @@ public import Code.go_opentelemetry_io.otel.trace
 public import Code.google_golang_org.grpc.stats
 public import Code.google_golang_org.grpc.metadata
 public import Perennial.Golang.Defn
+public import TrustedCode.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 
 @[expose] public section
 
@@ -261,6 +262,36 @@ noncomputable def WithTracerProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- TagConn can attach some information to the given context.
+
+    go: stats_handler.go:95:23 -/
+noncomputable def serverHandler.TagConn.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam "ctx"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0")))))))
+
+/-- HandleConn processes the Conn stats.
+
+    go: stats_handler.go:100:23 -/
+noncomputable def serverHandler.HandleConn.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #())))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc where
   pkgImportedPkgs := [pkg_id.context, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.metric, pkg_id.go_opentelemetry_io.otel.propagation, pkg_id.go_opentelemetry_io.otel.trace, pkg_id.google_golang_org.grpc.stats, pkg_id.google_golang_org.grpc.metadata]
@@ -677,12 +708,20 @@ class serverHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   isUnderlying : go.IsUnderlying serverHandler.underlying serverHandler.underlying
   method_set : go.MethodSetIs serverHandler.ty [(go!"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.handleRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty, _root_.Perennial.go_opentelemetry_io.otel.metric.Float64Histogram.ty, _root_.Perennial.go_opentelemetry_io.otel.metric.Float64Histogram.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"google.golang.org/grpc/internal/status.Status" []))] false [(go.GoType.Named go!"go.opentelemetry.io/otel/codes.Code" []), go.string]))] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType serverHandler.ty) [(go!"HandleConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.ConnStats.ty] false []))), (go!"HandleRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty] false []))), (go!"TagConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.ConnTagInfo.ty)] false [_root_.Perennial.context.Context.ty]))), (go!"TagRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.RPCTagInfo.ty)] false [_root_.Perennial.context.Context.ty]))), (go!"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.handleRPC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty, _root_.Perennial.go_opentelemetry_io.otel.metric.Float64Histogram.ty, _root_.Perennial.go_opentelemetry_io.otel.metric.Float64Histogram.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"google.golang.org/grpc/internal/status.Status" []))] false [(go.GoType.Named go!"go.opentelemetry.io/otel/codes.Code" []), go.string]))] false [])))]
+  ptr_HandleConn_unfold : MethodUnfold (go.GoType.PointerType serverHandler.ty) go!"HandleConn" serverHandler.HandleConn.impl
+  ptr_HandleRPC_unfold : MethodUnfold (go.GoType.PointerType serverHandler.ty) go!"HandleRPC" serverHandler.HandleRPC.impl
+  ptr_TagConn_unfold : MethodUnfold (go.GoType.PointerType serverHandler.ty) go!"TagConn" serverHandler.TagConn.impl
+  ptr_TagRPC_unfold : MethodUnfold (go.GoType.PointerType serverHandler.ty) go!"TagRPC" serverHandler.TagRPC.impl
 
 attribute [instance] serverHandler.TypeAssumptions.type_repr
   serverHandler.TypeAssumptions.underlying
   serverHandler.TypeAssumptions.isUnderlying
   serverHandler.TypeAssumptions.method_set
   serverHandler.TypeAssumptions.ptr_method_set
+  serverHandler.TypeAssumptions.ptr_HandleConn_unfold
+  serverHandler.TypeAssumptions.ptr_HandleRPC_unfold
+  serverHandler.TypeAssumptions.ptr_TagConn_unfold
+  serverHandler.TypeAssumptions.ptr_TagRPC_unfold
 
 opaque clientHandler.nonempty_type : NonemptyType.{0}
 def clientHandler : Type := clientHandler.nonempty_type.type
@@ -721,6 +760,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   clientHandler_instance : clientHandler.TypeAssumptions
   WithPropagators_unfold : FuncUnfold WithPropagators [] WithPropagators.impl
   WithTracerProvider_unfold : FuncUnfold WithTracerProvider [] WithTracerProvider.impl
+  NewServerHandler_unfold : FuncUnfold NewServerHandler [] NewServerHandler.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
   import_metric_Assumption : _root_.Perennial.go_opentelemetry_io.otel.metric.Assumptions
@@ -746,6 +786,7 @@ attribute [instance] Assumptions.InterceptorFilter_instance
   Assumptions.clientHandler_instance
   Assumptions.WithPropagators_unfold
   Assumptions.WithTracerProvider_unfold
+  Assumptions.NewServerHandler_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_attribute_Assumption
   Assumptions.import_metric_Assumption
