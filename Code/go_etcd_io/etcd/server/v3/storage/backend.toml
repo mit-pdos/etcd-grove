@@ -64,7 +64,11 @@ translate = ["!*",
   "verifyLockEnabled", "EnvVerifyValueLock",
   # (etcdstorage, 2026-11-20) the consistency check, over `verify.Verify`'s spec with assertions off: its
   # closure is not run (`unsafeVerifyTxConsistency`, `go-cmp`'s `Diff`, stays names only)
-  "VerifyBackendConsistency"]
+  "VerifyBackendConsistency",
+  # (pinS boot, 2026-12-16, etcd-grove#94) `newBoltLoggerZap` (until then names-only, the trust-boundary
+  # axiom `backend.newBoltLoggerZap.wp_proof` over the table entry) and its logger's `Warningf` (the
+  # other methods bbolt calls, `Debugf`/`Errorf`/`Infof`, are the embedded `*zap.SugaredLogger`'s)
+  "newBoltLoggerZap", "zapBoltLogger.Warningf", "zapBoltLogger.Debugf", "zapBoltLogger.Errorf", "zapBoltLogger.Infof"]
 imports = ["!*", "bytes", "encoding/hex", "errors", "fmt", "io", "math", "sort", "sync", "sync/atomic", "syscall", "time",
   "go.uber.org/zap", "go.etcd.io/bbolt", "go.etcd.io/bbolt/errors",
   "go.etcd.io/etcd/client/pkg/v3/verify",

@@ -1151,6 +1151,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Version_instance : Version.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
+  NewVersion_unfold : FuncUnfold NewVersion [] NewVersion.impl
   New_unfold : FuncUnfold New [] New.impl
   MustParse_unfold : FuncUnfold MustParse [] MustParse.impl
   compareSegment_unfold : FuncUnfold compareSegment [] compareSegment.impl
@@ -1168,6 +1169,7 @@ attribute [instance] Assumptions.Collection_instance
   Assumptions.Version_instance
   Assumptions.«init.0_unfold»
   Assumptions.«init.1_unfold»
+  Assumptions.NewVersion_unfold
   Assumptions.New_unfold
   Assumptions.MustParse_unfold
   Assumptions.compareSegment_unfold

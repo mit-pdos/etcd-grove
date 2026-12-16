@@ -206,6 +206,13 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   environment variable is set, which the covered deployments guarantee (no proxy; etcd's client also dials
   with a custom dialer, which takes the direct branch in grpc-go too). With a proxy set, grpc-go's behaviors
   are outside the claim.
+- **No config selector / xDS client interceptors** (2026-12-16, coordinator-E #94 7761264727; known limitation,
+  not a `MODEL:` change): grpc-go v1.84.0's `newClientStream` (`stream.go:378-391`) runs a config selector's
+  `rpcConfig.Interceptor` (xDS) when the channel has one, and that interceptor supplies its own `ClientStream`,
+  whose `Context()` may be of any type. The model has no `SelectConfig`, so its client streams are always
+  grpc's own, whose `Context()` is a `*valueCtx`, `*cancelCtx` or `*timerCtx` (`cliStreamCtxTy`,
+  `Proof/google_golang_org/grpc/InvGrpcStreamer.lean`). The covered deployments configure no xDS. If the model
+  gains config selectors, the exclusion becomes a premise, as `srvOptsIs` is on the server side.
 
 **The trusted claim:** every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams

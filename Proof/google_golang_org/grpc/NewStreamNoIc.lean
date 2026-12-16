@@ -96,6 +96,7 @@ theorem grpc.ClientConn.NewStreamNoIc_of
   iframe HRr
   icases Hres with (⟨%Herr, %l, %γ, %Dn, %cd', %Hcsl, #Hcs, Hst, Hrt, #Hsp⟩ | Herr)
   · subst Hcsl
+    ihave #HcsF := cliStreamIs_forgetCx _ _ _ _ _ _ _ _ _ _ _ $$ Hcs
     ileft
     isplitr
     · ipureintro; exact Herr
@@ -103,7 +104,7 @@ theorem grpc.ClientConn.NewStreamNoIc_of
     iframe Hst Hrt
     isplitl []
     · iapply (cliStreamIs_mono _ γ Req.toStreamMsg Rep.toStreamMsg Up _ _ Dn cd' Ok grpcErrShape
-        grpcErrShape) $$ [] [] Hcs
+        grpcErrShape) $$ [] [] HcsF
       · iintro !> %a %md ⟨%Ha, #Hmd⟩
         isplitr
         · ipureintro; exact Ha

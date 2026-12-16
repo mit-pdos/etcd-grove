@@ -12,7 +12,6 @@ is `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is 
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewRaftLoggerZap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorClusterVersions
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorStorageVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeStream
@@ -35,13 +34,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- `NewRaftLoggerZap.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
-abbrev NewRaftLoggerZap.implSpec (impl : val) : Prop :=
-  ∀ (lg : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerN lg }}
-    (App (Val impl) (Val #lg))
-  {{ (l : GoInterface), RET #l; ∃ lok : GoInterfaceOk, ⌜l = interface.ok lok⌝ ∗ isLogger lok }}
 
 /-- `EtcdServer.monitorClusterVersions.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
 abbrev EtcdServer.monitorClusterVersions.implSpec (impl : val) : Prop :=
@@ -116,10 +108,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- The trust boundary of `NewRaftLoggerZap` (until etcd-grove#94 N3 the axiom `NewRaftLoggerZap.wp_proof`, over the table entry);
-see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewRaftLoggerZap.lean`). -/
-axiom NewRaftLoggerZap.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : NewRaftLoggerZap.implSpec (GF := GF) (hG := hG) NewRaftLoggerZap.impl
 
 include sem in
 /-- The trust boundary of `EtcdServer.monitorClusterVersions` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorClusterVersions.wp_proof`, over the table entry);

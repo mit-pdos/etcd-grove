@@ -29,11 +29,11 @@ variable [package_sem : context.Assumptions]
 (the triple of `traceutil.Tracer.Start.spec` with the premise's left disjunct, and its span fact
 `trace.spanValOk` from the library values `context.libCtxOk` the request path carries). -/
 theorem traceutil.Tracer.Start.spec_txn (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG)) :
-  ∀ (tr ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
+  ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
-  {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok tr ∗
+  {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok (interface.mk go_opentelemetry_io.otel.trace.noop.Tracer.ty #t) ∗
       mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx }}
-    (App (App (App (Val #(methods tr.ty go!"Start" tr.v)) (Val #(GoInterface.ok ctx))) (Val #name))
+    (App (App (App (Val #(methods go_opentelemetry_io.otel.trace.noop.Tracer.ty go!"Start" #t)) (Val #(GoInterface.ok ctx))) (Val #name))
       (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
       (∃ vs : GMap GoInterface GoInterface, mvcc.txnCtx ctx' { cd with Values := vs } ∗
@@ -45,12 +45,12 @@ theorem traceutil.Tracer.Start.spec_txn (hTS : traceutil.Tracer.Start.spec (GF :
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗
       □ (v3rpc.ctxCauseOk ctx -∗ v3rpc.ctxCauseOk ctx') }} := by
-  intro tr ctx cd name opts
+  intro t ctx cd name opts
   iintro %Φ ⟨#Htr, #Htxn, #Hlib⟩ HΦ
   ihave #Hlib' := Hlib
   iunfold context.libCtxOk at Hlib'
   icases Hlib' with ⟨-, -, -, #Hsp⟩
-  iapply (hTS tr ctx cd name opts) $$ []
+  iapply (hTS t ctx cd name opts) $$ []
   · iframe #
   iintro !> %ctx' %sp ⟨⟨%vs, #Ht, Hw⟩, -, #Hrest⟩
   iapply HΦ

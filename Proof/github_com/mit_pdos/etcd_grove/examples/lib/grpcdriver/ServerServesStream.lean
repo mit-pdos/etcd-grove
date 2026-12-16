@@ -140,7 +140,7 @@ theorem serverStream_runOk (wp_M : server.ServerStream.spec (GF := GF) (hG := hG
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := serverStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc - Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
@@ -168,7 +168,7 @@ theorem clientStream_runOk (wp_M : server.ClientStream.spec (GF := GF) (hG := hG
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := clientStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc - Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
@@ -196,7 +196,7 @@ theorem bidi_runOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := bidi_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc - Hraw HRt HSt HAux Hinfo
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw

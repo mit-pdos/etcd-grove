@@ -383,7 +383,8 @@ abbrev srvReqInit : IProp GF :=
       go_etcd_io.etcd.server.v3.storage.mvcc.counterSpec c) ∗
     (∃ g : GoInterfaceOk, globalAddr proposalsPending ↦□ GoInterface.ok g ∗
       go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec g) ∗
-    (∃ tr : GoInterfaceOk, globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok tr) ∗
+    (∃ tr : _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer, globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□
+      GoInterface.ok (interface.mk _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.ty #tr)) ∗
     srvErrVars)
 
 /-- A prometheus `Gauge` as the raft wrapper uses it: `Set(x)` returns. -/

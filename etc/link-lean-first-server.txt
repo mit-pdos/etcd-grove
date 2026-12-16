@@ -349,7 +349,18 @@ IsEmptySnap: @
 SetLogger: @
 # (premises to axioms, 2026-11-24) `newRaftNode`'s names-only callees, trust-boundary axioms (until then
 # the contracts `rnLoggerZapOk`, `rnTimeoutDetectorOk`, premises of every closed theorem)
-NewRaftLoggerZap:
+# (pinS boot, 2026-12-16, etcd-grove#94) `NewRaftLoggerZap` proved over its body (until then the axiom
+# `NewRaftLoggerZap.implOk`), over zap's `AddCallerSkip`, `WithOptions`, `Sugar` and the sugared formatting
+# methods, proved over zap's code
+zap_AddCallerSkip:
+zap_Logger__WithOptions:
+zap_Logger__Sugar:
+zap_SugaredLogger__log:
+zap_SugaredLogger__Debugf: zap_SugaredLogger__log
+zap_SugaredLogger__Infof: zap_SugaredLogger__log
+zap_SugaredLogger__Warnf: zap_SugaredLogger__log
+zap_SugaredLogger__Errorf: zap_SugaredLogger__log
+NewRaftLoggerZap: zap_AddCallerSkip zap_Logger__WithOptions zap_Logger__Sugar zap_SugaredLogger__Debugf zap_SugaredLogger__Infof zap_SugaredLogger__Warnf zap_SugaredLogger__Errorf
 contention_NewTimeoutDetector:
 zap_Duration:
 zap_Time:
