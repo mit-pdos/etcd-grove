@@ -3,6 +3,7 @@ module
 
 public import Code.syscall
 public import Perennial.Golang.Defn
+public import TrustedCode.internal.syscall.unix
 
 @[expose] public section
 
@@ -369,11 +370,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   GetRandomFlag_instance : GetRandomFlag.TypeAssumptions
   SiginfoChild_instance : SiginfoChild.TypeAssumptions
   siErrnoCode_instance : siErrnoCode.TypeAssumptions
+  KernelVersionGE_unfold : FuncUnfold KernelVersionGE [] KernelVersionGE.impl
   import_syscall_Assumption : _root_.Perennial.syscall.Assumptions
 
 attribute [instance] Assumptions.GetRandomFlag_instance
   Assumptions.SiginfoChild_instance
   Assumptions.siErrnoCode_instance
+  Assumptions.KernelVersionGE_unfold
   Assumptions.import_syscall_Assumption
 
 end internal.syscall.unix
