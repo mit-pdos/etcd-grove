@@ -414,7 +414,14 @@ whose `parentCancelCtx` finds a `*cancelCtx`). (errors-is-deadline, 2026-11-23, 
 An error of dynamic type `deadlineExceededError` holds `deadlineExceededError{}`. Go guarantees this
 by typing (the type's only value), but the model has no typing of interface values. It is what
 `errors.Is(err, context.DeadlineExceeded)` needs to compare the error with its target
-(`errors.IsDeadlineExceeded`, the client's `contextErrToGRPCErr`). -/
+(`errors.IsDeadlineExceeded`, the client's `contextErrToGRPCErr`). (pinE ctxerr, 2026-12-16; etcd-grove#94 `dyn`)
+A non-nil error is of one of the two dynamic types Go's two context errors have: `*errors.errorString`
+(`context.Canceled`, `errors.New("context canceled")`, go1.27.3 `context/context.go:168`) or
+`deadlineExceededError` holding `{}` (`context.DeadlineExceeded`, `context.go:172`); and `statusErrOk err` is
+stated beside that fact (inside the non-nil case; `statusErrOk nil` holds, `ctxErrRet_split` gives the
+former shape), so that the methods it claims (`Error`, `Is`) are those types'. Every producer returns
+`Canceled` or `DeadlineExceeded`: Perennial's context model (`context.ErrAny`, `ctxErrClientAllW_of`),
+k8s's `channelContext.Err` (`Canceled`, `chanCtx_ok`), quiet contexts and `TODO`/`Background` (`nil`). -/
 def ctxErrsErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IProp GF :=
   iprop(□ ∀ (cl : Broadcast) (Φ : val → IProp GF),
     (match cl with
@@ -425,19 +432,52 @@ def ctxErrsErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IPro
          | .Done => iprop(⌜err ≠ interface.nil⌝)
          | _ => if err = interface.nil then iprop(True)
                 else context.ContextClosed cd.Done_gn) -∗
-        ⌜clientErr err⌝ -∗ go_etcd_io.etcd.cache.v3.statusErrOk err -∗
-        go_etcd_io.etcd.cache.v3.errCellOk err -∗
+        ⌜clientErr err⌝ -∗ go_etcd_io.etcd.cache.v3.errCellOk err -∗
         (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
           ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
             go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
-            (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
-              e.v = #(zero_val _root_.Perennial.context.deadlineExceededError))⌝ ∗
-          go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
+            (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+              (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+                e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+          go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
     WP (App (Val #(methods ci.ty go!"Err" ci.v)) (Val #())) {{ Φ }})
 
 instance ctxErrsErr_persistent (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     Persistent (ctxErrsErr (GF := GF) ci cd) := by
   unfold ctxErrsErr; infer_instance
+
+/-- **`ctxErrsErr`'s error, in the form it had until 2026-12-16** (pinE ctxerr): `statusErrOk err`, and a
+non-nil error is a context error whose `deadlineExceededError`-typed value is `{}`. For the consumers
+of `ctxErrsErr`/`ctxErrClient`, which until then took `statusErrOk err` as a premise of its own. -/
+theorem ctxErrRet_split (err : GoInterface) :
+    (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
+      ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
+        go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
+        (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+          (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+            e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) ⊢
+    go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+    (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
+      ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
+        go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
+        (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
+          e.v = #(zero_val _root_.Perennial.context.deadlineExceededError))⌝ ∗
+      go_etcd_io.etcd.cache.v3.errorMsgIs e m) := by
+  iintro (%Hn | ⟨%e, %m, %H, Hs, Hm⟩)
+  · subst Hn
+    isplitl []
+    · iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
+    · ileft; ipureintro; rfl
+  · iframe Hs
+    iright; iexists e, m
+    iframe Hm
+    ipureintro
+    obtain ⟨h1, h2, h3, h4⟩ := H
+    refine ⟨h1, h2, h3, fun hd => ?_⟩
+    rcases h4 with h4 | h4
+    · exact absurd (hd.symm.trans h4) (_root_.Perennial.context.deadlineExceededError_ne_ptr _)
+    · exact h4.2
 
 /-- **`ch` is a Done channel of a context described by `cd`** (persistent; premise fixes 5,
 2026-11-10, approved by etcd-grove-81): the nil channel (a receive from it never proceeds), or a
