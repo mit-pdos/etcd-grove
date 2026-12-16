@@ -7,7 +7,7 @@ module
 
 public import Spec.google_golang_org.grpc.metadata.NewOutgoingContext
 public import Perennial.Spec.context.WithValue
-public import Proof.google_golang_org.grpc.metadata.AppendToOutgoingContext
+public import Proof.google_golang_org.grpc.metadata.OutView
 
 @[expose] public section
 

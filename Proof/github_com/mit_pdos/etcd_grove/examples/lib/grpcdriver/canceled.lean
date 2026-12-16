@@ -83,7 +83,6 @@ theorem canceled.wp_proof (wp_freshValue : freshValue.spec (GF := GF) (hG := hG)
   ihave #Hfrom := _root_.Perennial.context.ctxValueFrom_cancel cc _root_.Perennial.context.backgroundCtxVal $$ Hfield
   ihave #Hom := metadata.outMD_bgFrom _ $$ Hfrom
   ihave #Hog := metadata.outgoingCtxOkC_bgFrom _ $$ Hfrom
-  ihave #Hinn := _root_.Perennial.context.innerCancelCtx_cancelCtx _ cd $$ Hcc'
   ihave #Hok : ctxOk (interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #cc) cd $$ []
   · iapply ctxOk_of_isContext
     iframe #

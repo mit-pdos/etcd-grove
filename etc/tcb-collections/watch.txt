@@ -30,16 +30,16 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_core 9481053514684789253
+axiom context.WithCancelValCtx.wp_core 10085915540606461869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.NewStream.wp_proof 11064569337216757225
+axiom grpc.ClientConn.NewStream.wp_proof 13175984019990152374
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 11496273947506125442
+axiom streamKeyFromCtx.implOk 10263385079965547685
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
@@ -76,10 +76,8 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl

@@ -113,7 +113,7 @@ theorem put.wp_proof
   -- `ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
   wp_apply wp_Background
   (try wp_auto)
-  wp_apply hWT $$ [] as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom, -⟩
+  wp_apply hWT $$ [] as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom⟩
   · iframe #
   ihave ⟨#Hlib, #Hspan, -⟩ := bgCtx_facts ctx $$ []
   · iframe #

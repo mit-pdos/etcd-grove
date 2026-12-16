@@ -10,6 +10,7 @@ module
 
 public import Proof.context.LibKeys
 public import Proof.strings.Lower
+public import Perennial.Spec.context.WithValue
 
 @[expose] public section
 
@@ -227,6 +228,18 @@ theorem metadata.outView_add (m : GMap GoString GoSlice) (g : GoString → Optio
     · iexists _; iframe; ipureintro; simp [metadata.viewAdd, Hg0]
     iapply metadata.outView_mono_ne (GMap.delete x m) g _ x (GMap.lookup_delete m x)
       (fun k hk => by simp [metadata.viewAdd, hk]) $$ Hrest
+
+/-- (moved from `AppendToOutgoingContext.lean`, pinEb) grpc's key `mdOutgoingKey{}` (an empty struct) is comparable. -/
+theorem metadata.mdOutgoingKey_comparableN [google_golang_org.grpc.metadata.Assumptions] :
+    reflect.comparableN 2 google_golang_org.grpc.metadata.mdOutgoingKey.ty = some true := by
+  have hu : underlying google_golang_org.grpc.metadata.mdOutgoingKey.ty =
+      go.GoType.StructType google_golang_org.grpc.metadata.mdOutgoingKey.fields := go.is_underlying
+  have hf : google_golang_org.grpc.metadata.mdOutgoingKey.fields = [] := by
+    unfold google_golang_org.grpc.metadata.mdOutgoingKey.fields; rfl
+  have hm : go.layoutModelled google_golang_org.grpc.metadata.mdOutgoingKey.ty = false := by
+    unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty
+    simp [go.layoutModelled, go.layoutModelledNames]
+  simp [reflect.comparableN, hu, hf, hm, reflect.allTrue]
 
 end iris
 

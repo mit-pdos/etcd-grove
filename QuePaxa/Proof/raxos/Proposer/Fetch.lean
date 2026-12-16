@@ -205,10 +205,10 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     unfold peerOk
     icases Hpr with ⟨%l, %cc, ⟨%Hj, %Hprc⟩, #Hl, #Hccc⟩
     wp_apply context.wp_Background
-    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, #Hinner⟩
+    wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
     ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
     ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
-    ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hinner $Hoc]
+    ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
     rw [Hprc]
     wp_auto
     ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
@@ -431,10 +431,10 @@ theorem wp_handleDecisionRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   icases Hd with ⟨#Hd, -⟩
   wp_auto
   wp_apply context.wp_Background
-  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, #Hinner⟩
+  wp_apply context.wp_WithTimeout_Background as %ctx %γctx %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
   ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
   ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
-  ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hinner $Hoc]
+  ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
   wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen, %Hdsok⟩
   · iframe #
   imod prop_decideds_idsShort γ ds $$ Hinv Hdec with %Hdshort

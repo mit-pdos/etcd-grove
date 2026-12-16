@@ -556,21 +556,17 @@ the client's token fetch (`getToken`, `refreshToken`) also takes `ctxErrClient` 
 `ContextError`). (Premise fixes 8, approved by etcd-grove-81) In every case, its outgoing
 metadata is grpc's (`metadata.outgoingCtxOkC`, the chain form, `Proof/context/LibKeysChain.lean`):
 grpc reads it on every call (`stream.go:322,513`, `http2_client.go:579,940`), and etcd's
-`withVersion` itself. (pinEb, 2026-12-16, approved by coordinator-E on etcd-grove#94) A context with the
-model also has its innermost `*cancelCtx` (`context.innerCancelCtx`), which a `*valueCtx` built on it
-(`withVersion`'s) needs for its own `isContext` (`context.isContext_valueCtx_notIntPtr_of`). -/
+`withVersion` itself. -/
 def ctxOk (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IProp GF :=
-  iprop(((context.isContext ci cd ∗ context.innerCancelCtx ci cd) ∨ ctxQuiet ci ∨ ctxErrs ci cd) ∗
-    metadata.outgoingCtxOkC ci)
+  iprop((context.isContext ci cd ∨ ctxQuiet ci ∨ ctxErrs ci cd) ∗ metadata.outgoingCtxOkC ci)
 
 instance ctxOk_persistent (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     Persistent (ctxOk (GF := GF) ci cd) := by
   unfold ctxOk; infer_instance
 
 theorem ctxOk_of_isContext (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
-    context.isContext (GF := GF) ci cd ∗ context.innerCancelCtx ci cd ∗ metadata.outgoingCtxOkC ci ⊢
-      ctxOk ci cd := by
-  iintro ⟨#H, #Hi, #Ho⟩; unfold ctxOk; iframe Ho; ileft; iframe #
+    context.isContext (GF := GF) ci cd ∗ metadata.outgoingCtxOkC ci ⊢ ctxOk ci cd := by
+  iintro ⟨#H, #Ho⟩; unfold ctxOk; iframe Ho; ileft; iexact H
 
 theorem ctxOk_of_errs (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     ctxErrs (GF := GF) ci cd ∗ metadata.outgoingCtxOkC ci ⊢ ctxOk ci cd := by

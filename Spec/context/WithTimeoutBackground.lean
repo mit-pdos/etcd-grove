@@ -44,8 +44,7 @@ abbrev context.WithTimeoutBackground.spec : Prop :=
       RET (PairV #(interface.ok ctx') #cancel);
       □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗
         WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
-      context.isContext ctx' cd ∗ _root_.Perennial.context.ctxValueFrom context.backgroundCtxVal ctx' ∗
-      _root_.Perennial.context.innerCancelCtx ctx' cd }}
+      context.isContext ctx' cd ∗ _root_.Perennial.context.ctxValueFrom context.backgroundCtxVal ctx' }}
 
 end spec
 
