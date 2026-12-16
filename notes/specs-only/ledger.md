@@ -57958,3 +57958,17 @@ Proposed change:
 Polarity: the precondition of the axiom gains premises (claims less); `NewProber`'s post gains an opaque pure fact (claims more, of one fixed function, true of its code); the package fact gains a conjunct already proved. No top-level statement changes. The axiom is then pinned (N batch: goose `trusted`, opaque `addPeerToProber.impl`, `addPeerToProber.implOk` with a witness).
 
 Decision: proposed, goes to coordinator-E with the N batch.
+
+### 2026-12-15, #94 N batch (coordinator-E 7754372658), zeldovich-proving-2 (helper pinProber2), `addPeerToProber`'s axiom still false for an empty URL list
+
+Spec: `rafthttp.addPeerToProber.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/addPeerToProber.lean`) and its `implSpec` (`Proof/.../rafthttp/ImplOk.lean`, axiom `rafthttp.addPeerToProber.implOk`), as fixed by the entry above.
+
+Defect: with `ss = []` (the premise `∀ s ∈ ss, types.plainPeerURL s` is then vacuous) the axiom still claims the call returns without a later panic, but `addPeerToProber` passes `hus` (empty) to `p.AddHTTP` (`probing_status.go:47`), whose goroutine, at its first tick (`proberInterval`), runs `http.NewRequest("GET", endpoints[pinned], nil)` with `pinned = 0` (github.com/xiang90/probing `prober.go:56-59`): an index out of range, a panic. Our spec's defect (etcd never calls it so), not an issue of the code.
+
+Evidence: `probing` `prober.go:59` (`endpoints[pinned]`, `pinned` starting at 0, no length check in `AddHTTP`); etcd's caller `Transport.AddPeer` (`transport.go:314-315`) passes the member's peer URLs, which `AddPeer_core` already takes non-empty (`Hne : ss ≠ []`, from `Transport.AddPeer.spec`, which `types.NewURLs`' spec needs too).
+
+Proposed change: `addPeerToProber.spec` and `implSpec` take `ss ≠ []` (first pure premise). Discharged in `Transport.AddPeer_core` by its own premise `Hne`; the witness (the model returns) is unchanged but for one more ignored premise.
+
+Polarity: a premise added (the axiom claims less). No caller's statement changes; no top-level statement changes.
+
+Decision: proposed, goes to coordinator-E with the N batch.

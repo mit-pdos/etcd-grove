@@ -37,7 +37,7 @@ batch). -/
 abbrev rafthttp.addPeerToProber.implSpec (impl : val) : Prop :=
   ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (name : GoString) (h : Loc),
-  (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
+  ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val impl) (Val #lg)) (Val #p))

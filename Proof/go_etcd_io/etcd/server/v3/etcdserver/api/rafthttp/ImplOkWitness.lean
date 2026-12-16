@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 theorem rafthttp.addPeerToProber.implOk_witness :
     rafthttp.addPeerToProber.implSpec (GF := GF) (hG := hG)
       (λ: "lg", λ: "p", λ: "id", λ: "us", λ: "name", λ: "h", #() : val) := by
-  intro lg p id us dq ss name h _ _ _
+  intro lg p id us dq ss name h _ _ _ _
   wp_start as ⟨-, -, Hus⟩
   iapply HΦ
   iexact Hus

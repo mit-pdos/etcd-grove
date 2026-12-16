@@ -31,11 +31,13 @@ prober's background `GET <u >/raft/probing` always has path `/raft/probing` and 
 until then false, of any `p` and `h`) Takes a prober `NewProber` returned (`probing.proberOk p`:
 `p.AddHTTP`/`p.Status` panic on a nil `p`, `probing_status.go:47-49`), and, for
 `monitorProbingStatus`'s `rttSecProm.WithLabelValues(id)` (`:92`), a vector of the one label `To`
-(`prometheus.vecLabels h`: not nil, built by `NewHistogramVec`) and a valid UTF-8 `id`. -/
+(`prometheus.vecLabels h`: not nil, built by `NewHistogramVec`) and a valid UTF-8 `id`. (#94
+7754372658, 2026-12-15) And at least one URL (`ss ≠ []`): the prober's goroutine `GET`s
+`endpoints[pinned]` (`probing` `prober.go:59`), which panics on an empty list after the first tick. -/
 abbrev rafthttp.addPeerToProber.spec : Prop :=
   ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (name : GoString) (h : Loc),
-  (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
+  ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))
