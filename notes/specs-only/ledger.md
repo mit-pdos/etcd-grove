@@ -58557,3 +58557,115 @@ changes.
 
 Decision: pending (E).
 
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper ctx), `v3rpc.wp_WithTimeout_weak`'s post gives the child's parent field (branch `p2-pinS-ctx/2026-12-16`)
+
+Spec: `v3rpc.wp_WithTimeout_weak` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`, a
+trust-boundary axiom).
+
+Defect: the post's `context.ctxValueFrom parent ctx'` claims `Value` of the parent chain's root, of no fixed type (pin
+gate `dyn v3rpc.wp_WithTimeout_weak .Value`, through Perennial's `ctxChain` root case).
+
+Evidence: go1.27.3 `src/context/context.go`: `WithTimeout` is `WithDeadline` -> `WithDeadlineCause` (:637-657),
+which returns `WithCancel(parent)` (:637-640, a `*cancelCtx` from `withCancel`, :278) or a `&timerCtx` (:641-643);
+`propagateCancel` (:279, :644) first stores `c.Context = parent` (:477).
+
+Change: the post states the child's type (`*timerCtx`, its `cancelCtx.Context` field `↦□ parent`, or `*cancelCtx`,
+its `Context` field `↦□ parent`) in place of `ctxValueFrom parent ctx'`; `v3rpc.withTimeoutWeak_valueFrom` (a
+theorem, Perennial's `ctxValueFrom_timer`/`_cancel`) gives the old fact back; its one caller
+(`EtcdServer__LeaseRenew`) applies it. Polarity: the post is at least as strong (the old fact derives from it).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `context.WithValue.wp_proof` proved from a core axiom stating the `*valueCtx` (same branch)
+
+Spec: `context.WithValue.spec` unchanged; the axiom `context.WithValue.wp_proof` becomes the theorem, from the new
+axiom `context.WithValue.wp_core` (`Proof/context/WithValue.lean`).
+
+Defect: the axiom's post `□ ∀ md, ctxInMD parent md -∗ ctxInMD c' md` claims `Value` of the parent chain's root (pin
+gate `dyn context.WithValue.wp_proof .Value`).
+
+Evidence: go1.27.3 `context.go:728-739`, `WithValue` returns `&valueCtx{parent, key, val}` (:738).
+
+Change: `wp_core`'s post states `c' = *valueCtx q` with its three fields `↦□` (parent, key, val) in place of the
+metadata transfer; `wp_proof` derives the transfer from etcd-grove's `metadata.ctxInMD_valueCtx` and
+`WithValue.key_ne_mdIncoming` (the five key types are not grpc's `mdIncomingKey`). The rest of the post is unchanged
+(`isContext`'s transfer still needs `innerCancelCtx`, which Perennial's `isContext_valueCtx_of` takes: not proved).
+`etc/axiom-tok-allow.txt`: `WithValue.wp_proof` -> `WithValue.wp_core`.
+
+No caller or top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `context.WithCancelValCtx.wp_proof` proved from a core axiom stating the `*cancelCtx` over the `*valCtx` (same branch)
+
+Spec: `context.WithCancelValCtx.spec` unchanged; the axiom becomes the theorem, from the new axiom
+`context.WithCancelValCtx.wp_core` (`Proof/context/WithCancelValCtx.lean`).
+
+Defect: the post's `metadata.outMD ctx' md ∗ metadata.outgoingCtxOkC ctx'` claim `Value` of the chain's root (pin
+gate `dyn ... .Value`).
+
+Evidence: go1.27.3 `context.go:274-281` (`withCancel`: `c := &cancelCtx{}`, :278; `propagateCancel`, :279, stores
+`c.Context = parent`, :477); client/v3 `ctx.go` `valCtx` embeds the context and is built by `WithCancel(&valCtx{...})`.
+
+Change: `wp_core`'s post states `ctx' = *cancelCtx c` with `c.Context ↦□ *valCtx p` in place of the two facts; the
+theorem derives them (`context.valCtx_outMD`, over the translated promoted `valCtx.Value`, and Perennial's
+`ctxValue_cancel`, then `outgoingCtxOkC_of_outMD`). client/v3's toml translates `valCtx.Value` (a promoted wrapper,
+with its body: not trusted).
+
+No caller or top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, Perennial `context.childCancelSpec` states the child's type (Perennial branch `ctx-childcancel-type`, `da2030983`, off `4ff4a82b6`; not pushed)
+
+Spec: Perennial `context.childCancelSpec` (`Perennial/Proof/context/Base.lean`), inside `isContext`/`isCancelCtxOf`.
+
+Defect: the `.ok ki` case claims `methods ki.ty "cancel"` of an unknown type (pin gate `dyn ... .cancel` of every axiom
+whose post states `isContext`: WithValue, WithCancelValCtx, WithRequireLeader, withVersion, Tracer.Start, ReqContext).
+
+Evidence: go1.27.3 `context.go`: `canceler` (:418-421) has the unexported `cancel`; `p.children[child]` is set only at
+:502, in `propagateCancel`, called only from `withCancel` (:279, `*cancelCtx`), `WithDeadlineCause` (:644,
+`*timerCtx`) and `AfterFunc` (:330, `*afterFuncCtx`).
+
+Change: the case is `⌜ki.ty = ptr cancelCtx ∨ ki.ty = ptr timerCtx ∨ ki.ty = ptr afterFuncCtx⌝ ∗ □ (...)`
+(stronger); Perennial's own proofs adjusted (constructors prove the type; `propagateCancel`, `cancel` drop it).
+Built: `Perennial.Proof.context` and etcd-grove's `v3rpc.WrapperMd` (the only etcd-grove module unfolding it) against
+it. Needs landing in Perennial and a pin bump (coordinator).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `traceutil.Tracer.Start`: the tracer is the no-op one, the axiom over `noop.Tracer.Start`'s opaque body (same branch)
+
+Spec: `traceutil.Tracer.Start.spec` (`Spec/go_etcd_io/etcd/pkg/v3/traceutil/Tracer__Start.lean`), `spec_txn`
+(`StartLaws.lean`), the fact `traceutilInit` (`storage/mvcc/Base.lean`) and its copies in `srvReqInit`
+(`etcdserver/BaseApply.lean`) and `watchPkgVars` (`v3rpc/Base.lean`).
+
+Defect: the axiom `traceutil.Tracer.Start.wp_proof` claimed the triple of `methods tr.ty "Start"` for a tracer of no
+fixed type, with a post (`isContext`, `isSpan`, ...) claiming methods of unfixed types (12 pin-gate rows).
+
+Evidence: etcd `pkg/traceutil/trace.go:32` `var Tracer trace.Tracer = noop.NewTracerProvider().Tracer(...)`; otel
+v1.47.0 `trace/noop/noop.go:36-43` (`TracerProvider.Tracer` returns `Tracer{}`), `:54-73` (`Start`), `:87-103` (the
+no-op `Span`'s methods); `traceutil.Init` (`trace.go:34-36`) has no spec and the fact is `↦□`.
+
+Change: the spec quantifies a `t : noop.Tracer` (the variable holds `interface.mk noop.Tracer.ty #t`) in place of
+any `tr` (callers unchanged in shape: they take `t` from the strengthened facts); noop's toml translates the no-op
+`Span`'s six methods and trusts `Tracer.Start` (NEW trusted entry: `TrustedCode/go_opentelemetry_io/otel/trace/noop.lean`,
+`noop.go:54-73`); the axiom is `traceutil.Tracer.Start.implOk` over that body, with the witness
+`traceutil.Tracer.Start.implOk_witness` (returns `ctx` and a no-op `Span{}`); `wp_proof` is a theorem. The facts gain
+the tracer's type (proved by the translated initializer, gen-init's finish unchanged). Polarity: the spec's premise
+is stronger (the tracer is the no-op one), discharged from the facts; the facts are stronger, proved.
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `NewLoggableTxnRequest` proved over its body, `txnRequestStringer.String` trusted (same branch)
+
+Spec: `NewLoggableTxnRequest.spec` unchanged; the axiom `NewLoggableTxnRequest.wp_proof` becomes a theorem over the
+translated body, from the new axiom `txnRequestStringer.String.implOk` (premise: the stringer's `↦□` and
+`txnRequestIs` of its request) with the witness `txnRequestStringer.String.implOk_witness`.
+
+Defect: an axiom over a names-only function (pin gate: unpinned `etcdserverpb.NewLoggableTxnRequest`, `.String`).
+
+Evidence: etcd `api/etcdserverpb/raft_internal_stringer.go:81-83` (`return &txnRequestStringer{request}`), `:85-121`
+(`String`, reads `as.Request`: panics on a nil request).
+
+Change: etcdserverpb's toml translates `NewLoggableTxnRequest` and trusts `txnRequestStringer.String` (NEW trusted
+entry, `TrustedCode/go_etcd_io/etcd/api/v3/etcdserverpb.lean`).
+
+No caller or top-level statement changes. Decision: pending.
