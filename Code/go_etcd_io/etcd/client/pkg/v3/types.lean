@@ -7,6 +7,7 @@ public import Perennial.Code.sort
 public import Perennial.Code.fmt
 public import Code.net.url
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.client.pkg.v3.types
 
 @[expose] public section
 
@@ -594,6 +595,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   URLs_instance : URLs.TypeAssumptions
   URLsMap_instance : URLsMap.TypeAssumptions
   IDFromString_unfold : FuncUnfold IDFromString [] IDFromString.impl
+  NewURLs_unfold : FuncUnfold NewURLs [] NewURLs.impl
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
@@ -610,6 +612,7 @@ attribute [instance] Assumptions.ID_instance
   Assumptions.URLs_instance
   Assumptions.URLsMap_instance
   Assumptions.IDFromString_unfold
+  Assumptions.NewURLs_unfold
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_sort_Assumption

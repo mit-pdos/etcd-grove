@@ -222,4 +222,94 @@ axiom pbEmptyT_repReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Per
 
 end regs
 
+/-! ## Witnesses of the registrations (etcd-grove#94 batch S, 2026-12-16)
+
+Each registration axiom is an equation over the `opaque` registry (`grpcReqModelOf`/`grpcRepModelOf`), whose
+record's fields name package facts (`isPkgInit` of the `src` package and what it imports) that the pin gate reads as
+claims both ways (`dyn-cb`). The witnesses show the equations hold whatever those facts say: read the registry as
+the closed function that maps each of the service's message types to its record (one function per role, the same
+for the three axioms of the role, so the three registrations hold together), and each axiom is a theorem. -/
+
+section witness
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
+
+private theorem ty_ne_PM_DReq : ProposerMessage.ty ≠ DecideRequest.ty := by
+  intro h; rw [ProposerMessage.ty.eq_1, DecideRequest.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_PM_Decs : ProposerMessage.ty ≠ Decisions.ty := by
+  intro h; rw [ProposerMessage.ty.eq_1, Decisions.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_DReq_Decs : DecideRequest.ty ≠ Decisions.ty := by
+  intro h; rw [DecideRequest.ty.eq_1, Decisions.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_RR_DResp : RecorderResponse.ty ≠ DecideResponse.ty := by
+  intro h; rw [RecorderResponse.ty.eq_1, DecideResponse.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_RR_Empty : RecorderResponse.ty ≠ Empty.ty := by
+  intro h; rw [RecorderResponse.ty.eq_1, Empty.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_DResp_Empty : DecideResponse.ty ≠ Empty.ty := by
+  intro h; rw [DecideResponse.ty.eq_1, Empty.ty.eq_1] at h; injection h with h; revert h; decide
+
+/-- **A model of the request registry** for the `Consensus` service: `ProposerMessage`, `DecideRequest` and
+`Decisions` to their records, every other type to none (at `HasLC.hasLC`, the records' instance; none otherwise).
+Same arguments as `grpcReqModelOf`. -/
+def consensusReqModel {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
+  match hlc, hG, sem with
+  | .hasLC, h, s => fun T =>
+    if T = ProposerMessage.ty then some (pbProposerMessageT (GF := GF) (hG := h) (sem := s))
+    else if T = DecideRequest.ty then some (pbDecideRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = Decisions.ty then some (pbDecisionsT (GF := GF) (hG := h) (sem := s))
+    else none
+  | _, _, _ => fun _ => none
+
+/-- **A model of the reply registry** for the `Consensus` service: `RecorderResponse`, `DecideResponse` and `Empty`
+to their records, every other type to none. Same arguments as `grpcRepModelOf`. -/
+def consensusRepModel {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
+  match hlc, hG, sem with
+  | .hasLC, h, s => fun T =>
+    if T = RecorderResponse.ty then some (pbRecorderResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = DecideResponse.ty then some (pbDecideResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = Empty.ty then some (pbEmptyT (GF := GF) (hG := h) (sem := s))
+    else none
+  | _, _, _ => fun _ => none
+
+variable [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- `pbProposerMessageT_reqReg` with the registry read as `consensusReqModel`. -/
+theorem pbProposerMessageT_reqReg_witness :
+    consensusReqModel GF ProposerMessage.ty = some (pbProposerMessageT (GF := GF)) := by
+  simp only [consensusReqModel, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecideRequestT_reqReg` with the registry read as `consensusReqModel`. -/
+theorem pbDecideRequestT_reqReg_witness :
+    consensusReqModel GF DecideRequest.ty = some (pbDecideRequestT (GF := GF)) := by
+  simp only [consensusReqModel, ty_ne_PM_DReq.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecisionsT_reqReg` with the registry read as `consensusReqModel`. -/
+theorem pbDecisionsT_reqReg_witness :
+    consensusReqModel GF Decisions.ty = some (pbDecisionsT (GF := GF)) := by
+  simp only [consensusReqModel, ty_ne_PM_Decs.symm, ty_ne_DReq_Decs.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbRecorderResponseT_repReg` with the registry read as `consensusRepModel`. -/
+theorem pbRecorderResponseT_repReg_witness :
+    consensusRepModel GF RecorderResponse.ty = some (pbRecorderResponseT (GF := GF)) := by
+  simp only [consensusRepModel, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecideResponseT_repReg` with the registry read as `consensusRepModel`. -/
+theorem pbDecideResponseT_repReg_witness :
+    consensusRepModel GF DecideResponse.ty = some (pbDecideResponseT (GF := GF)) := by
+  simp only [consensusRepModel, ty_ne_RR_DResp.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbEmptyT_repReg` with the registry read as `consensusRepModel`. -/
+theorem pbEmptyT_repReg_witness :
+    consensusRepModel GF Empty.ty = some (pbEmptyT (GF := GF)) := by
+  simp only [consensusRepModel, ty_ne_RR_Empty.symm, ty_ne_DResp_Empty.symm, if_true, if_false, eq_self_iff_true]
+
+end witness
+
 end Perennial.raxos.msg
