@@ -21,9 +21,10 @@ premises, to be discharged when each piece comes as one shared change:
   `AtoiSpec.lean` (imported here, so the proofs see them), proved in `AtoiProof.lean` over
   Perennial's translation.
 * **`sync.Map`** is no longer a hypothesis (quepaxa-port, notes/quepaxa-plain-plan.md §8 step 5):
-  the main tree's `syncMapOwn` (`Proof/sync/MapDefs.lean`, axioms 11-14 of the plan's §9) and specs
-  (`Spec/sync/Map__{Load,Store,Delete}.lean`, axioms 15-17), bundled as `MapSpecs` and built in the
-  top-level proof.
+  the main tree's `syncMapOwn` (`Proof/sync/MapDefs.lean`) and specs
+  (`Spec/sync/Map__{Load,Store,Delete}.lean`), bundled as `MapSpecs` and built in the top-level proof;
+  since 2026-12-16 all proved over Perennial's Go model of `sync.Map` (axioms 11-17 of the plan's §9
+  retired, `notes/axiom-review/pinP2-syncmap.md`).
 
 
 **dsv-fix4** (mit-pdos/etcd-grove#49 fix 4; `PbHyp` since dsv-fix6, after its review in fix 4 refuted it and `Msg.lean`'s representation was narrowed: an owned message's `state` unset or its type's own `MessageInfo`, `stateOk`; a shared message's runtime fields in a sealed invariant) no longer a statement premise: `PbHyp` (until quepaxa-port item 7, which replaced it by the main tree's specs, `PbSpecs`), `RandHyp`, `UtcHyp`, `SortHyp` and `PrintlnHyp` are built in the top-level proof from per-function trust-boundary axioms (`Dsverify/Proof/google_golang_org/protobuf/proto/{Marshal,Unmarshal}.lean` until item 7, `math/rand/Seed.lean`, `time/Time__UTC.lean`, `sort/Ints.lean`, `fmt/Println.lean`); `GrpcHyp`, `GrpcWorldHyp` and the vocabulary `QpVocab` stayed premises until the switch to the main tree's gRPC (quepaxa-port, plan §8 step 5), which removed them.

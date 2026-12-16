@@ -1,12 +1,14 @@
 /-
-The proof of `Spec/sync/Map__Store.lean`: a trust-boundary axiom (quepaxa-plain plan §9 axiom
-16, 2026-12-01; needs the trust-base reviewer's approval): Perennial translates no
-`sync.Map` method (`notes/perennial-changes.md`, "`sync.Map`"). Retired when Perennial specifies
-`sync.Map` over its model.
+The proof of `Spec/sync/Map__Store.lean`, over the translated body of Perennial's Go model of `Store`
+(`goose/model/overlay/sync/map.go`): `h := m.head.Load(); mapCheckKey(key)`, then
+`for !m.head.CompareAndSwap(h, &mapEntry{key: key, value: value, next: h}) { h = m.head.Load() }`. It
+takes effect at the compare-and-swap that succeeds, where the atomic update commits with `M[k := v]`
+(the new entry heads the list); a load or a failed compare-and-swap aborts it.
 -/
 module
 
 public import Spec.sync.Map__Store
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -15,65 +17,65 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- `sync.Map.Store.spec` (`Spec/sync/Map__Store.lean`) of a body `impl` in place of the method table entry
-(applied to the receiver, as `MethodUnfold` gives it). -/
-abbrev sync.Map.Store.implSpec (impl : val) : Prop :=
-  ∀ (m : Loc) (k : GoString) (v : GoInterface) (Φ : val → IProp GF),
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.sync -∗
-  (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (hG := hG) m M }> @ ⊤, ∅
-    <{ syncMapOwn (hG := hG) m (M.insert k v), COMM Φ #() }>) -∗
-  WP (App (App (App (Val impl) (Val #m)) (Val #(strKey k))) (Val #v)) {{ Φ }}
-
-include sem in
-/-- **Trust boundary**. Go's `sync.Map` (go1.27.3 `sync/map.go`, over
-`internal/sync/hashtriemap.go`'s `HashTrieMap[any, any]`) is "like a Go map[any]any but is safe for concurrent use by
-multiple goroutines without additional locking or coordination" (its documentation), each operation taking effect at
-one point between its call and its return ("Map arranges that a write operation 'synchronizes before'
-any read operation that observes the effect of the write"): the logically atomic update at
-`syncMapOwn`. A string key is comparable and hashable, so the hashing that panics on an unhashable key
-(`hash of unhashable type`) never does; the value is stored, never compared (only `CompareAndSwap`
-and `CompareAndDelete` compare values). `HashTrieMap`'s own panics (`ran out of hash bits`) are
-invariant violations, unreachable without `unsafe`, cgo or a data race on the map's memory (a
-full-hash collision goes to an entry's overflow list, `expand`), and the map's memory is owned by
-`syncMapOwn` alone once it is in use (`syncMap_own_zero` consumes the points-to). `Store(k, v)` sets the key's value to
-`v`, any interface value (`nil` included), whether or not the key had one. Go test
-`examples/stdlib/syncmap`.
-
-(etcd-grove#94 pinP, 2026-12-16) Stated of the `opaque` body `sync.Map.Store.impl` (Perennial's
-`TrustedCode/sync.lean`, goose `trusted`), to which `sync`'s `Assumptions` pin the method table entry
-(`Map.TypeAssumptions.ptr_Store_unfold`); until then the axiom `sync.Map.Store.wp_proof` over the entry itself,
-which an instance could bind to another body. No witness: a model must keep the map's contents, so it needs
-a shared model of `syncMapOwn` (option (a), `notes/axiom-review/pinP-e1.md`). -/
-axiom sync.Map.Store.implOk [_root_.Perennial.sync.Assumptions] :
-  sync.Map.Store.implSpec (GF := GF) (hG := hG) _root_.Perennial.sync.Map.Store.impl
-
-end proof
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.sync.Assumptions]
 
-/-- `sync.Map.Store.spec` from the axiom on the body the `Assumptions` pin the entry to (`method_unfold`, then
-the call step of the method value). -/
 theorem sync.Map.Store.wp_proof : sync.Map.Store.spec (GF := GF) (hG := hG) := by
   intro m k v Φ
-  iintro Hinit HAU
+  iintro #Hinit HAU
   rw [method_unfold]
   wp_call
-  iapply (sync.Map.Store.implOk m k v Φ) $$ Hinit HAU
+  wp_auto
+  wp_apply_core (sync.atomic.Pointer.wp_Load (T' := _root_.Perennial.sync.mapEntry) _ (syncMapHead m)
+    (DFrac.own 1)) $$ [] [-]
+  · iPkgInit
+  iapply (syncMap_load_abort m (fun M => M.insert k v) Φ) $$ HAU
+  iintro %h HAU
+  wp_auto
+  wp_apply wp_mapCheckKey
+  ihave HI : (∃ h : Loc, "h" ∷ h_ptr ↦ h ∗
+      "HAU" ∷ (AU <{ ∃∃ (M : GMap GoString GoInterface), syncMapOwn (hG := hG) m M }> @ ⊤, ∅
+        <{ syncMapOwn (hG := hG) m (M.insert k v), COMM Φ #() }>) : IProp GF) $$ [h HAU]
+  · iexists h
+    iframe
+  wp_for HI
+  ipersist «$a1»
+  wp_apply_core (sync.atomic.Pointer.wp_CompareAndSwap (T' := _root_.Perennial.sync.mapEntry) _
+    (syncMapHead m) h «$a1_ptr») $$ [] [-]
+  · iPkgInit
+  iapply (syncMap_cas m h «$a1_ptr» ⟨k, v, false⟩ (fun M => M.insert k v)
+    (fun es => by simp [mapDenote]) Φ) $$ HAU
+  · simp only [mapEntVal]
+    iexact «$a1»
+  · iintro HΦ
+    simp only [_root_.decide_true]
+    wp_auto
+    simp only [intoVal_eq_iff, Bool.false_eq_true, decide_false, _root_.decide_true, ↓reduceIte]
+    wp_auto
+    iexact HΦ
+  · iintro HAU %h' %Hne
+    simp only [Hne, decide_false]
+    wp_auto
+    simp only [_root_.decide_true, ↓reduceIte]
+    wp_auto
+    wp_apply_core (sync.atomic.Pointer.wp_Load (T' := _root_.Perennial.sync.mapEntry) _ (syncMapHead m)
+      (DFrac.own 1)) $$ [] [-]
+    · iPkgInit
+    iapply (syncMap_load_abort m (fun M => M.insert k v) Φ) $$ HAU
+    iintro %h'' HAU
+    wp_auto
+    wp_for_post
+    iframe
+    iexists h''
+    iframe
 
-end link
+end proof
 
 end EtcdGrove
 end Perennial
