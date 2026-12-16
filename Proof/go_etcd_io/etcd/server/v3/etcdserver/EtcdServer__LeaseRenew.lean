@@ -177,8 +177,9 @@ local macro "renew_forward" : tactic => `(tactic| (
   · iframe #
   (try wp_auto)
   wp_apply v3rpc.wp_WithTimeout_weak ctx1 cd tmo $$ [Hetok]
-    as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcvf, #Hccause⟩
+    as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
   · iframe #; iframe Hetok; try iPkgInit
+  ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom ctx1 cctx $$ Hcfld
   (try wp_auto)
   ihave #Hnetw' : http.netCtxOk cctx $$ []
   · iapply http.netCtxOk_of_netCtxOkC

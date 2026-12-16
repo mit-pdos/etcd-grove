@@ -7,6 +7,7 @@ public import Code.go_opentelemetry_io.otel.codes
 public import Code.go_opentelemetry_io.otel.trace
 public import Code.go_opentelemetry_io.otel.trace.embedded
 public import Perennial.Golang.Defn
+public import TrustedCode.go_opentelemetry_io.otel.trace.noop
 
 @[expose] public section
 
@@ -77,6 +78,80 @@ noncomputable def TracerProvider.Tracer.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.trace.Tracer.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Tracer.ty))) (Var "$res0")))))))
+
+/-- IsRecording always returns false.
+
+    go: noop.go:88:13 -/
+noncomputable def Span.IsRecording.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- SetStatus does nothing.
+
+    go: noop.go:91:13 -/
+noncomputable def Span.SetStatus.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #())))))
+
+/-- SetAttributes does nothing.
+
+    go: noop.go:94:13 -/
+noncomputable def Span.SetAttributes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- End does nothing.
+
+    go: noop.go:97:13 -/
+noncomputable def Span.End.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- RecordError does nothing.
+
+    go: noop.go:100:13 -/
+noncomputable def Span.RecordError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #())))))
+
+/-- AddEvent does nothing.
+
+    go: noop.go:103:13 -/
+noncomputable def Span.AddEvent.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #())))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.trace.noop where
   pkgImportedPkgs := [pkg_id.context, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.codes, pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_opentelemetry_io.otel.trace.embedded]
@@ -177,6 +252,9 @@ class Tracer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Tracer : ∀ (x : Tracer) (y : _root_.Perennial.go_opentelemetry_io.otel.trace.embedded.Tracer), go.IsGoStepPureDetTagged under (StructFieldSet Tracer.underlying go!"Tracer") (PairV #x #y) (Val #(({ x with Tracer' := y } : Tracer)))
   method_set : go.MethodSetIs Tracer.ty [(go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartOption.ty)] true [_root_.Perennial.context.Context.ty, _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty]))), (go!"go.opentelemetry.io/otel/trace/embedded.tracer", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Tracer.ty) [(go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartOption.ty)] true [_root_.Perennial.context.Context.ty, _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty]))), (go!"go.opentelemetry.io/otel/trace/embedded.tracer", (some (go.signature.Signature [] false [])))]
+  Start_unfold : MethodUnfold Tracer.ty go!"Start" Tracer.Start.impl
+  ptr_Start_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"Start" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Tracer.ty go!"Start"))) (App (Val (GoInstruction (GoLoad Tracer.ty))) (Var "$r"))))
 
 attribute [instance] Tracer.TypeAssumptions.type_repr
   Tracer.TypeAssumptions.underlying
@@ -184,6 +262,8 @@ attribute [instance] Tracer.TypeAssumptions.type_repr
   Tracer.TypeAssumptions.set_Tracer
   Tracer.TypeAssumptions.method_set
   Tracer.TypeAssumptions.ptr_method_set
+  Tracer.TypeAssumptions.Start_unfold
+  Tracer.TypeAssumptions.ptr_Start_unfold
 
 structure Span [GooseExts] where
   mk ::
@@ -216,6 +296,24 @@ class Span.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_sc : ∀ (x : Span) (y : _root_.Perennial.go_opentelemetry_io.otel.trace.SpanContext), go.IsGoStepPureDetTagged under (StructFieldSet Span.underlying go!"sc") (PairV #x #y) (Val #(({ x with sc' := y } : Span)))
   method_set : go.MethodSetIs Span.ty [(go!"AddEvent", (some (go.signature.Signature [go.string, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)] true []))), (go!"AddLink", (some (go.signature.Signature [_root_.Perennial.go_opentelemetry_io.otel.trace.Link.ty] false []))), (go!"End", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.SpanEndOption.ty)] true []))), (go!"IsRecording", (some (go.signature.Signature [] false [go.bool]))), (go!"RecordError", (some (go.signature.Signature [go.error, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)] true []))), (go!"SetAttributes", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)] true []))), (go!"SetName", (some (go.signature.Signature [go.string] false []))), (go!"SetStatus", (some (go.signature.Signature [_root_.Perennial.go_opentelemetry_io.otel.codes.Code.ty, go.string] false []))), (go!"SpanContext", (some (go.signature.Signature [] false [_root_.Perennial.go_opentelemetry_io.otel.trace.SpanContext.ty]))), (go!"TracerProvider", (some (go.signature.Signature [] false [_root_.Perennial.go_opentelemetry_io.otel.trace.TracerProvider.ty]))), (go!"go.opentelemetry.io/otel/trace/embedded.span", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Span.ty) [(go!"AddEvent", (some (go.signature.Signature [go.string, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)] true []))), (go!"AddLink", (some (go.signature.Signature [_root_.Perennial.go_opentelemetry_io.otel.trace.Link.ty] false []))), (go!"End", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.SpanEndOption.ty)] true []))), (go!"IsRecording", (some (go.signature.Signature [] false [go.bool]))), (go!"RecordError", (some (go.signature.Signature [go.error, (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)] true []))), (go!"SetAttributes", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)] true []))), (go!"SetName", (some (go.signature.Signature [go.string] false []))), (go!"SetStatus", (some (go.signature.Signature [_root_.Perennial.go_opentelemetry_io.otel.codes.Code.ty, go.string] false []))), (go!"SpanContext", (some (go.signature.Signature [] false [_root_.Perennial.go_opentelemetry_io.otel.trace.SpanContext.ty]))), (go!"TracerProvider", (some (go.signature.Signature [] false [_root_.Perennial.go_opentelemetry_io.otel.trace.TracerProvider.ty]))), (go!"go.opentelemetry.io/otel/trace/embedded.span", (some (go.signature.Signature [] false [])))]
+  AddEvent_unfold : MethodUnfold Span.ty go!"AddEvent" Span.AddEvent.impl
+  End_unfold : MethodUnfold Span.ty go!"End" Span.End.impl
+  IsRecording_unfold : MethodUnfold Span.ty go!"IsRecording" Span.IsRecording.impl
+  RecordError_unfold : MethodUnfold Span.ty go!"RecordError" Span.RecordError.impl
+  SetAttributes_unfold : MethodUnfold Span.ty go!"SetAttributes" Span.SetAttributes.impl
+  SetStatus_unfold : MethodUnfold Span.ty go!"SetStatus" Span.SetStatus.impl
+  ptr_AddEvent_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"AddEvent" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"AddEvent"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
+  ptr_End_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"End" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"End"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
+  ptr_IsRecording_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"IsRecording" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"IsRecording"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
+  ptr_RecordError_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"RecordError" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"RecordError"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
+  ptr_SetAttributes_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"SetAttributes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"SetAttributes"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
+  ptr_SetStatus_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"SetStatus" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Span.ty go!"SetStatus"))) (App (Val (GoInstruction (GoLoad Span.ty))) (Var "$r"))))
 
 attribute [instance] Span.TypeAssumptions.type_repr
   Span.TypeAssumptions.underlying
@@ -225,6 +323,18 @@ attribute [instance] Span.TypeAssumptions.type_repr
   Span.TypeAssumptions.set_sc
   Span.TypeAssumptions.method_set
   Span.TypeAssumptions.ptr_method_set
+  Span.TypeAssumptions.AddEvent_unfold
+  Span.TypeAssumptions.End_unfold
+  Span.TypeAssumptions.IsRecording_unfold
+  Span.TypeAssumptions.RecordError_unfold
+  Span.TypeAssumptions.SetAttributes_unfold
+  Span.TypeAssumptions.SetStatus_unfold
+  Span.TypeAssumptions.ptr_AddEvent_unfold
+  Span.TypeAssumptions.ptr_End_unfold
+  Span.TypeAssumptions.ptr_IsRecording_unfold
+  Span.TypeAssumptions.ptr_RecordError_unfold
+  Span.TypeAssumptions.ptr_SetAttributes_unfold
+  Span.TypeAssumptions.ptr_SetStatus_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   TracerProvider_instance : TracerProvider.TypeAssumptions

@@ -96,13 +96,20 @@ T-k) Its causes are context errors or etcd's no-leader error if `ctx`'s are (`v3
 `ContextWithSpan(ctx, s)` is a `*valueCtx` (two `WithValue` links over `ctx` with the SDK tracer and Go's
 execution tracer on: `runtime/trace.NewTask`'s, then otel's), whose `Err()` is `ctx.Err()` and whose
 `Value(&cancelCtxKey)` is `ctx`'s (neither key is `&cancelCtxKey`), so `Cause` of it finds what
-`Cause(ctx)` finds; or it is `ctx` itself (the no-op tracer). -/
+`Cause(ctx)` finds; or it is `ctx` itself (the no-op tracer).
+(#94 batch S, helper ctx, 2026-12-16) The tracer is otel's no-op one (a `noop.Tracer` value `t`, the
+variable holding it as a `trace.Tracer`): `traceutil.Tracer`'s initializer stores `noop.NewTracerProvider().Tracer(instrumentationScope)`
+(etcd `pkg/traceutil/trace.go:32`; otel v1.47.0 `trace/noop/noop.go:36-43`, `TracerProvider.Tracer` returns
+`Tracer{}`), the package fact `traceutilInit` says so, and the variable's points-to is read-only for good
+(`traceutil.Init`, `trace.go:34-36`, which would store another tracer, has no spec: the SDK tracer is
+outside the claim). So the `Start` called is `noop.Tracer.Start`, to which `noop.Assumptions` pins the
+entry (goose `trusted`, an `opaque` body); the claim is the axiom `traceutil.Tracer.Start.implOk` over it. -/
 abbrev traceutil.Tracer.Start.spec : Prop :=
-  ∀ (tr ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
+  ∀ (t : go_opentelemetry_io.otel.trace.noop.Tracer) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (name : GoString)
     (opts : GoSlice),
-  {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok tr ∗
+  {{ globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok (interface.mk go_opentelemetry_io.otel.trace.noop.Tracer.ty #t) ∗
       (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗ trace.spanValOk ctx }}
-    (App (App (App (Val #(methods tr.ty go!"Start" tr.v)) (Val #(GoInterface.ok ctx))) (Val #name))
+    (App (App (App (Val #(methods go_opentelemetry_io.otel.trace.noop.Tracer.ty go!"Start" #t)) (Val #(GoInterface.ok ctx))) (Val #name))
       (Val #opts))
   {{ (ctx' : GoInterfaceOk) (sp : GoInterface), RET (PairV #(GoInterface.ok ctx') #sp);
       (∃ vs : GMap GoInterface GoInterface,

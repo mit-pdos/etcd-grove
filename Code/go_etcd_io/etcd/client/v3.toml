@@ -221,6 +221,9 @@ translate = [
   "valCtx.Deadline",
   "valCtx.Done",
   "valCtx.Err",
+  # (#94 pinS ctx, 2026-12-16) `valCtx`'s promoted `Value` (embedded `context.Context`): the outgoing
+  # metadata of `WithCancel(&valCtx{inctx})` is a theorem over it (`Proof/context/WithCancelValCtx.lean`)
+  "valCtx.Value",
   "watcher.newWatcherGRPCStream",
   "watcher.Watch",
   "watcher.Close",
