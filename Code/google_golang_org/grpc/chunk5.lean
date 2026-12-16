@@ -4384,7 +4384,15 @@ noncomputable def serverTransportStream.Write.impl [GooseExts] [GoGlobalContext]
 /-- ReadMessageHeader reads the next message's 5-byte header (recvBufferReader.readMessageHeader for
     the server: a done context's error at once).
 
-    go: model_transport.go:1483:33 -/
+    MODEL: a done context may win over a queued item, at the model's choice (modelChoose; in Go the
+    queued item, as before), as in grpc-go v1.84.0, whose readMessageHeader is a select on ctxDone and
+    the receive buffer, either of which Go may pick when both are ready
+    (internal/transport/transport.go:280-287): so a handler whose stream was canceled (a client's
+    RST_STREAM, its connection's failure: Close) may see status Canceled while requests are still
+    queued. Until 2026-12-16 the model returned every queued item first.
+    internal/grpcdifftest/servercancel_test.go, TestServerRecvCanceledWithQueued.
+
+    go: model_transport.go:1491:33 -/
 noncomputable def serverTransportStream.ReadMessageHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "header"
@@ -4394,6 +4402,7 @@ noncomputable def serverTransportStream.ReadMessageHeader.impl [GooseExts] [GoGl
   (Let "header" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "header"))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType recvQueue.ty) go!"take"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType recvQueue.ty)))) (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"recv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))))) (Val #()))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
@@ -4460,13 +4469,26 @@ noncomputable def serverTransportStream.ReadMessageHeader.impl [GooseExts] [GoGl
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore recvMsg.ty))) (Pair (Var "m") (Var "$r0")))))))))))))))))
+  (Let "$ch0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Done"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))))) (Val #()))
+  (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses (some (App (Val doExecute)
+  (Val #()))) [(CommClause (RecvCase (go.GoType.StructType []) (Var "$ch0")) (Lam "$recvVal"
+  (If (App (App (Val (GoInstruction (FuncResolve modelChoose []))) (Val #())) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Err"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef serverTransportStream.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "s"))))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve contextErr []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))]))))))
   (Lam BAnon
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- Read returns the payload of the message whose header ReadMessageHeader read.
 
-    go: model_transport.go:1504:33 -/
+    go: model_transport.go:1519:33 -/
 noncomputable def serverTransportStream.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "n"

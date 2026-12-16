@@ -192,6 +192,15 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   grpc-go's `Serve` never has (only `ServeHTTP`'s handler transport returns it, which the model makes
   stuck). Evidence: `internal/grpcdifftest/servercancel_test.go` (a cut, malformed bytes, `Stop`
   under an open stream; fails on the old model).
+- **Fixed to be grpc-go's again** (2026-12-16, coordinator-E #94; a `MODEL:` note at
+  `serverTransportStream.ReadMessageHeader`): a server stream's read may return its done context's
+  status (`Canceled`, or `DeadlineExceeded`) while requests are still queued, at the model's choice
+  (`modelChoose`; in Go the queued request, as before), as grpc-go v1.84.0's
+  `recvBufferReader.readMessageHeader`, a `select` on `ctxDone` and the receive buffer, either of which
+  Go picks when both are ready (`internal/transport/transport.go:280-287`). The model returned every
+  queued item first. Evidence: `internal/grpcdifftest/servercancel_test.go`'s
+  `TestServerRecvCanceledWithQueued` (both outcomes reached; against the model with its choices random,
+  in `run.sh`; fails on the old model: only queued requests).
 - **A dial without the context's cancellation** (2026-12-03, #81 group C, C-F3; a `MODEL:` note in
   `model_clientconn.go`, `dialAddr`): the default dialer is `net.DialTimeout(network, address,
   minConnectTimeout)` (which has the net extension's spec) in place of grpc-go v1.84.0's `dial`

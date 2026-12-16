@@ -46,10 +46,8 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl

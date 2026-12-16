@@ -59523,3 +59523,80 @@ only; the other seven stay (through `srvPeerRt`): their fix is the statement ove
 and the transport's over `Q`), not done. No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (pinH lead).
+## 2026-12-16: `withVersion`/`WithRequireLeader` trust-boundary specs not provable over their bodies (pinE)
+
+Spec: `Proof/go_etcd_io/etcd/client/v3/ImplOk.lean`, `withVersion.implSpec` (axiom `withVersion.implOk`) and
+`WithRequireLeader.implSpec` (axiom `WithRequireLeader.implOk`); `ctxOk`'s `ctxErrs` case (`ctxWithCancelOk`).
+
+Defect: not false of Go, but not provable over the bodies as stated. Both build `&valueCtx{ctx, key, val}` (go1.27.3
+`context.go` `WithValue`; grpc v1.84.0 `metadata.go:243-245`; etcd `client/v3/ctx.go:27-38`), whose `Value(k)` and
+`parentCancelCtx` run `context.value(ctx, k)`, a type switch over ctx's dynamic type that reads the fields of
+`*valueCtx`/`*cancelCtx`/`*timerCtx`/`withoutCancelCtx` parents. The specs' facts about ctx are WP facts about
+`ctx.Value` (`valueAt`) and `parentCancelCtx(ctx)`, which do not cross `value()`: `withVersion`'s `ctxOk ci` fails in the
+`isContext` and `ctxErrs` cases; `WithRequireLeader`'s watchCtx case fails in three WP-to-WP transfers.
+
+Evidence: the ctxerr helper's proof attempts (/shared/tmp/ps2/pinE/ctxerr/UNPROVABLE.md).
+
+Change (proposed, option (b)): the chain form. `ctxWithCancelOk` as `context.ctxValue ci cancelCtxKeyAny (not
+*cancelCtx)` instead of `valueAt`; `WithRequireLeader`'s three transfers as `ctxValue ctx k R -∗ ctxValue c k R`
+(`ctxValue_valueCtx`); producers of a foreign context get the chain form from their WP form by a `_raw` law over
+Perennial's `foreignCtxValue` root (perennial#753). Then both `implOk` axioms are proved over the translated bodies.
+Alternatives: (a) `ctxOk`'s `isContext` case carries `innerCancelCtx` (18 files); (c) extra premises on
+`withVersion.spec` (moves the requirement into the interceptors' `ctxOk`). No top-level statement changes.
+
+Decision: (b) approved by coordinator-E (#91 7783639975); the restated premises/posts with their polarity and the two proofs' `#print axioms` go to E before landing.
+
+Addendum (2026-12-16, pinEb, the proof attempt under (b)): (b) alone does not make either proof go through.
+(1) `withVersion`: `ctxOk`'s `isContext` case (UNPROVABLE.md case 1) is untouched by (b). `isContext ctx cd`
+does not give `isContext ci cd` of the new `*valueCtx`: its `"#HValue"` post (`isCancelCtxAny`, not pure) and
+`"#HParentCC"` (a WP fact about `parentCancelCtx(ctx)`) do not cross `context.value(ctx, ·)`. Perennial's only lemmas
+(`isContext_valueCtx[_notIntPtr]`) take `innerCancelCtx ctx cd`. So (a) is needed as well as (b): `ctxOk`'s first
+disjunct becomes `isContext ci cd ∗ innerCancelCtx ci cd`. That means 26 uses of `ctxOk_of_isContext` in 21 files
+(3 in `QuePaxa/`). About half build the context themselves (`WithCancel`/`WithTimeout`/`WithValue`:
+`innerCancelCtx_cancelCtx`/`_timer`/`_valueCtx`). The others (`KMGet`, `ServerKVGet`, `LeaseClient`,
+`openWatchClient`, `CacheWorkDefs`, k8s `watcher.Watch`, `watchChan.syncPaginated`/`startWatching`) take
+`isContext` from their own premise, which then gains `innerCancelCtx` up to where the context is built.
+(2) `WithRequireLeader`: its one user, k8s `store.Watch.wp_proof`, needs `isContext c' cd` (`isContext_of_post`,
+which uses the `Value(&cancelCtxKey)` and `parentCancelCtx` WP transfers) and the WP form `valueAt c'
+flowcontrol.initSignalKeyAny`, both from WP facts about `ci`. The chain transfer (already in the spec) cannot give
+them. Provable in their place: `isContext ctx s ∗ innerCancelCtx ctx s -∗ isContext c s ∗ innerCancelCtx c s`
+(`isContext_valueCtx_notIntPtr`). The three WP transfers are dropped, and the chain transfer stays.
+`store.Watch.spec` gains the premises `innerCancelCtx ci cd` and `ctxValue ci flowcontrol.initSignalKeyAny
+initSignalRes`. Its one caller (`examples/k8s/etcd3` `watchEvents`: `WithCancel(Background())`) discharges both,
+from `isCancelCtxCtx` (`innerCancelCtx_cancelCtx`) and `ctxValueFrom backgroundCtxVal ctx` (`ctxValue_background`).
+`WithRequireLeader.watchCtx_of_post` has no user and goes. Polarity: every added premise claims less. No top-level
+statement changes (`store.Watch.spec` is an intermediate spec, a premise of `watchEvents.wp_proof` only).
+Decision (coordinator-E, #94 7785211878): (A) (`ctxOk`'s `isContext` case carrying `innerCancelCtx`) declined: it
+weakens the cache's and client's contracts (`isEtcdKV`, `isEtcdKVE`, `isEtcdLease`, whose methods take `isContext`)
+and needs a local `WithDeadlineCause` with `innerCancelCtx` for `newClient`'s `WithTimeout(WithCancel(TODO()))`.
+(P), a chain form of Perennial's `isContext` (so a `*valueCtx` over any `isContext` context is one), pending in
+Perennial. Interim, landed by branch `p2-pinEb/2026-12-16`: (b) (`ctxWithCancelOk` in chain form, `ctxWithCancelOk_raw`,
+`ChanCtx`), goose translating `withVersion`, `WithRequireLeader` and grpc's `Pairs`, `NewOutgoingContext`, `MD.Set`
+(no longer `trusted`/names-only), and their metadata specs and proofs; `withVersion.implOk` and
+`WithRequireLeader.implOk` stay axioms, unchanged in text, now over the translated bodies
+(`Code/go_etcd_io/etcd/client/v3/chunk4.lean`) instead of opaque ones. The `WithRequireLeader.spec` restatement and the
+`store.Watch` premises wait for (P).
+
+### 2026-12-16, #94 pinEb, zeldovich-proving-2, `metadata.FromOutgoingContext.spec`: the result map related to the context's metadata (branch `p2-pinEb/2026-12-16`)
+
+Spec: `Spec/google_golang_org/grpc/metadata/FromOutgoingContext.lean` (proved over the body,
+`Proof/google_golang_org/grpc/metadata/FromOutgoingContext.lean`; new helper module `OutView.lean`).
+
+Defect: the post gave only `out ↦$ m ∗ [∗map] sl ∈ m, ∃ vs, sl ↦* vs`, nothing relating the map to the context's
+outgoing metadata `md`; `withVersion`'s post (`outMD ci (mdSet md "client-api-version" [v])`) needs it once
+`withVersion` is proved over its body (`md.Copy()` of this map, `ctx.go:41-51`).
+
+Evidence: grpc v1.84.0 `metadata/metadata.go:331-361`: `raw, ok := ctx.Value(mdOutgoingKey{}).(rawMD)` (332), `nil,
+false` if not (333-335); `out[strings.ToLower(k)] = copyOf(v)` for each `k, v` of `raw.md` (343-349), then for each
+pair of `raw.added`, `out[strings.ToLower(added[i])] = append(out[key], added[i+1])` (350-359; the odd-length panic at
+352 is excluded by `rawOk`); `return out, ok` (360).
+
+Change: the premise is `outgoingCtxOk` unfolded (`valueAt ctx mdOutgoingKeyAny (· = v) ∗ outgoingHeld v md`, for the
+caller's `v md`), without the old `context.isContext ctx cd` (unused: the body only calls `ctx.Value`), and the post is `⌜ok = false ∧ md = none⌝ ∨ ∃ m V, ⌜ok = true ∧ md = some (fun k => (m !! k).map
+fun _ => V k) ∧ ∀ k, (m !! k).isSome → rawKeyLower k⌝ ∗ out ↦$ m ∗ [∗map] k ↦ sl ∈ m, sl ↦* V k`. Polarity: the
+premise neutral for `outgoingCtxOk` (`∃ v md, …` of the same facts) and weaker by `isContext` (the spec, proved, is
+stronger); the post claims more (the map's view
+is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd `client/v3/lease.go:390`), destructures
+`outgoingCtxOk` and reads its `V k`; it still proves.
+
+Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).

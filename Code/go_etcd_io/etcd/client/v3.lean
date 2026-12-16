@@ -231,6 +231,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_keepalive_Assumption : _root_.Perennial.google_golang_org.grpc.keepalive.Assumptions
   import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
+  import_version_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.version.Assumptions
   import_logutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
   import_v3_credentials_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.credentials.Assumptions
   import_endpoint_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Assumptions
@@ -452,6 +453,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_keepalive_Assumption
   Assumptions.import_status_Assumption
   Assumptions.import_rpctypes_Assumption
+  Assumptions.import_version_Assumption
   Assumptions.import_logutil_Assumption
   Assumptions.import_v3_credentials_Assumption
   Assumptions.import_endpoint_Assumption

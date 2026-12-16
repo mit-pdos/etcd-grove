@@ -248,14 +248,14 @@ theorem lessor.closeRequireLeader.wp_proof
       icases Hco with ⟨%ci, %cdi, %Hcieq, #Hci, -, #HciO⟩
       rw [Hcieq]
       (try wp_auto)
-      wp_apply wp_FromOutgoing ci cdi $$ [$Hmd $Hci $HciO] as %md %ok Hres
-      icases Hres with (%Hok | ⟨%mdm, Hmdm, Hvs⟩)
+      iunfold metadata.outgoingCtxOk at HciO
+      icases HciO with ⟨%ov, %omd, #HovV, #HovH⟩
+      wp_apply wp_FromOutgoing ci ov omd $$ [$Hmd $HovV $HovH] as %md %ok Hres
+      icases Hres with (⟨%Hok, -⟩ | ⟨%mdm, %V, %Hp, Hmdm, Hvs⟩)
       · subst Hok
         (try wp_auto)
         crl_keep_tac
-      cases ok
-      · (try wp_auto)
-        crl_keep_tac
+      obtain ⟨rfl, -, -⟩ := Hp
       (try wp_auto)
       wp_apply wp_map_lookup1 go.string _ md mdm kl (DFrac.own 1) $$ [$Hmdm] as Hmdm
       (try wp_auto)
@@ -264,8 +264,11 @@ theorem lessor.closeRequireLeader.wp_proof
         (try wp_auto)
         crl_keep_tac
       simp only [Option.getD_some]
-      ihave ⟨%vs, Hvsl⟩ := BigSepM.bigSepM_lookup (Φ := fun (_ : GoString) (sl : GoSlice) =>
-        iprop(∃ vs : List GoString, sl ↦* vs)) Hks $$ Hvs
+      ihave Hvsl := BigSepM.bigSepM_lookup (Φ := fun (k : GoString) (sl : GoSlice) =>
+        iprop(sl ↦* V k)) Hks $$ Hvs
+      irevert Hvsl
+      generalize V kl = vs
+      iintro Hvsl
       ihave %Hvsl' := ownSlice_len $$ Hvsl
       wp_if_destruct
       · (try wp_auto)

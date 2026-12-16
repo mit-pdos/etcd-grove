@@ -357,9 +357,14 @@ none), and the dynamic type is not in `afterFuncer`'s type set (the assertion fa
 `type_assert2_interface_step` decides it by `typeSetContains`, which `go_type_set` evaluates from the
 type's method set; Go's own rule, an `AfterFunc` of another signature does not satisfy it). Then
 `propagateCancel` starts its goroutine, which only calls `Done()`, `Err()` and `Cause` (`ctxDone`,
-`ctxErrsErr`, this). -/
+`ctxErrsErr`, this). (pinE fix (b), 2026-12-16, approved by coordinator-E, #91 7783639975) The `Value`
+fact in Perennial's chain form (`context.ctxValue`: both `ci.Value(k)` and `context.value(ci, k)`), not
+the WP form of `ci.Value` alone: a `*valueCtx` over `ci` (`withVersion`, `WithRequireLeader`) answers
+through `context.value(ci, k)`, which the WP form does not describe (`ctxValue_valueCtx` carries the
+chain form across it). A producer of a type `value()` does not special-case gets it from its own
+`Value` spec (`ctxWithCancelOk_raw`). -/
 def ctxWithCancelOk (ci : GoInterfaceOk) : IProp GF :=
-  iprop(EtcdGrove.context.valueAt ci _root_.Perennial.context.cancelCtxKeyAny
+  iprop(_root_.Perennial.context.ctxValue ci _root_.Perennial.context.cancelCtxKeyAny
       (fun v => ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
         vi.ty ≠ go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) ∗
     ⌜go.typeSetContains ci.ty _root_.Perennial.context.afterFuncer.ty = false⌝)
@@ -367,6 +372,25 @@ def ctxWithCancelOk (ci : GoInterfaceOk) : IProp GF :=
 instance ctxWithCancelOk_persistent (ci : GoInterfaceOk) :
     Persistent (ctxWithCancelOk (GF := GF) ci) := by
   unfold ctxWithCancelOk; infer_instance
+
+/-- **`ctxWithCancelOk` of a context of a type `context.value()` does not special-case** (k8s's
+`channelContext`), from the WP form of its own `Value` (through Perennial's `foreignCtxValue` root). -/
+theorem ctxWithCancelOk_raw (ci : GoInterfaceOk)
+    (hty : ci.ty ∉ _root_.Perennial.context.valueSpecialTypes)
+    (haf : go.typeSetContains ci.ty _root_.Perennial.context.afterFuncer.ty = false) :
+    EtcdGrove.context.valueAt (GF := GF) ci _root_.Perennial.context.cancelCtxKeyAny
+      (fun v => ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
+        vi.ty ≠ go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) ⊢
+      ctxWithCancelOk ci := by
+  iintro #Hv
+  unfold ctxWithCancelOk
+  isplitl
+  · iapply _root_.Perennial.context.ctxValue_foreign
+    iapply _root_.Perennial.context.foreignCtxValue_intro
+    isplitl []
+    · ipureintro; exact hty
+    · iunfold EtcdGrove.context.valueAt at Hv; iexact Hv
+  · ipureintro; exact haf
 
 /-- **A context that is never done: its `Done()` returns the nil channel and its `Err()` returns
 `nil`** (persistent; the vertical slice's unit V2): `context.TODO()` and `context.Background()` (an
