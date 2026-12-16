@@ -24,6 +24,9 @@ opaque Splice.impl [GooseExts] [GoGlobalContext] : val
 /-- `newPoolPipe() any` (`internal/poll/splice_linux.go`): a pipe from `pipe2`, with a cleanup. `splicePipePool`'s literal only stores it as its `New`. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (pin gate, etcd-grove#94). Nothing is claimed about it: no initializer runs it (see the goose configuration's comment), and a client that calls it would state what it relies on as its own trust-boundary assumption. Until 2026-12-16 names-only (the entry free). -/
 opaque newPoolPipe.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `(*FD).SetBlocking() error` (go1.27.3 `internal/poll/fd_unix.go:121`): `fd.incref()`, an atomic store of `1` to `fd.isBlocking`, then `syscall.SetNonblock(fd.Sysfd, false)` (the `fcntl` system call), and `fd.decref()`. `os`'s translated `File.fd` calls it when the file is non-blocking (`os/file_unix.go:81`). **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the method table (its `_unfold` field), so that no instance can bind the method to another body (pin gate, etcd-grove#94 pinC boot). Nothing is claimed about it. Until 2026-12-16 names-only (the entry free). -/
+opaque FD.SetBlocking.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end internal.poll
 

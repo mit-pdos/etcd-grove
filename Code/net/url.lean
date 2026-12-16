@@ -3,6 +3,8 @@ module
 
 public import Perennial.Code.errors
 public import Perennial.Code.fmt
+public import Code.internal.godebug
+public import Code.net.netip
 public import Perennial.Code.strings
 public import Perennial.Golang.Defn
 public import TrustedCode.net.url
@@ -2798,7 +2800,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/url.urlmaxqueryparams", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var urlmaxqueryparams = godebug.New(\"urlmaxqueryparams\")"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.url where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.strings]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.internal.godebug, pkg_id.net.netip, pkg_id.strings]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -2806,6 +2808,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.url)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2906,6 +2910,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.internal.godebug.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.net.netip.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -3204,6 +3212,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   stringContainsCTLByte_unfold : FuncUnfold stringContainsCTLByte [] stringContainsCTLByte.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_godebug_Assumption : _root_.Perennial.internal.godebug.Assumptions
+  import_netip_Assumption : _root_.Perennial.net.netip.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
 
 attribute [instance] Assumptions.encoding_instance
@@ -3233,6 +3243,8 @@ attribute [instance] Assumptions.encoding_instance
   Assumptions.stringContainsCTLByte_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_fmt_Assumption
+  Assumptions.import_godebug_Assumption
+  Assumptions.import_netip_Assumption
   Assumptions.import_strings_Assumption
 
 end net.url
