@@ -170,7 +170,7 @@ theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race True.intro
+  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.sync G :=
@@ -439,7 +439,7 @@ theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoSt
 theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) True.intro
+    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=

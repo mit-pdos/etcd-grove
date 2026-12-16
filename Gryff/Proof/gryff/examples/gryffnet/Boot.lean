@@ -81,7 +81,7 @@ theorem wf_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (getIsPkgInit (GF :
 theorem wf_internal_race : GetIsPkgInitProp pkg_id.internal.race (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact True.intro
+  exact ⟨wf_unsafe, True.intro⟩
 
 theorem wf_internal_sync : GetIsPkgInitProp pkg_id.internal.sync (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -476,7 +476,7 @@ theorem wfNo_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gNo (getIsPkgIni
 theorem wfNo_internal_race : GetIsPkgInitProp pkg_id.internal.race (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
+  exact ⟨wfNo_unsafe, True.intro⟩
 
 theorem wfNo_internal_sync : GetIsPkgInitProp pkg_id.internal.sync (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -861,7 +861,7 @@ theorem wfS2_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS2 (ge
 theorem wfS2_internal_race : GetIsPkgInitProp pkg_id.internal.race (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
+  exact ⟨wfS2_unsafe, True.intro⟩
 
 theorem wfS2_internal_sync : GetIsPkgInitProp pkg_id.internal.sync (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1241,7 +1241,7 @@ theorem wfS1_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS1 (ge
 theorem wfS1_internal_race : GetIsPkgInitProp pkg_id.internal.race (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
+  exact ⟨wfS1_unsafe, True.intro⟩
 
 theorem wfS1_internal_sync : GetIsPkgInitProp pkg_id.internal.sync (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1611,7 +1611,7 @@ theorem wfS0_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS0 (ge
 theorem wfS0_internal_race : GetIsPkgInitProp pkg_id.internal.race (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
+  exact ⟨wfS0_unsafe, True.intro⟩
 
 theorem wfS0_internal_sync : GetIsPkgInitProp pkg_id.internal.sync (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
