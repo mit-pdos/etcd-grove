@@ -96,6 +96,6 @@ packages, at this branch (log `/shared/tmp/ps2/pinE/adopt/full1.log`). Against `
   patch), `snap.DBFilePath .Error` and `grpc.ClientConn.Invoke .Error` stale (prod, isclause), `withVersion .Error`
   `dyn` -> `dyn-cb`, `withVersion .Is` stale.
 
-`etc/tcb-report.py --check`: no axiom or `sorry` added or removed; fingerprints of the axioms reaching the PR's
+`etc/tcb-report.py --check`: no axiom or `sorry` added or removed (44 fingerprint changes, with the base's own commits); fingerprints of the axioms reaching the PR's
 definitions or the run contracts changed (definitional: `callerSupplied P = P`, `foreignCtxValue_eq` by `rfl`). Baselines
 are the lead's to regenerate.
