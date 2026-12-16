@@ -49,3 +49,19 @@ Translation only (no trusted change). It needs a pin bump; until then `strconv.A
 ## Trusted changes
 
 None.
+
+## Other files the change moves
+
+- `etc/gen-init.py`: `SPECIAL['go_uber_org.zap.internal.stacktrace']` (the `_stackPool` initializer), multierr's doc
+  (it now initializes `sync/atomic`); regenerated `Init`/`InitLinked`/`PkgTable` files.
+- `Proof/go_uber_org/zap/PkgInit.lean`: `buffer`'s instances moved before `stacktrace`'s (now its import);
+  imports of `Perennial.Proof.strconv.Base` and `Perennial.Proof.sync.atomic.Base`.
+- `SpecPlan/Spec/PkgInit/` regenerated (`etc/gen-specs-pkginit.py`).
+- `etc/tcb-report.py --check`: **CHANGED meaning of `zap.Stack.implOk`** (fingerprint 3764663076461876240 ->
+  15027917478265373791): it takes `zap.Assumptions`, whose content now has the unfold lemmas of the newly
+  translated `stacktrace`/`buffer`/`strconv` functions. Statement unchanged; the baseline needs `--check --update`.
+
+## Last full run (VM, worktree at Perennial `f802639c9`)
+
+Build completed (78401 jobs); tcb: only the `zap.Stack.implOk` fingerprint above; pin-check: 0 new findings,
+the 110 rows of this group stale (cleared).
