@@ -29,9 +29,12 @@ statement depends on, and calls a dependency
   `TrustedCode`, not an `opaque`), and that no class of the axiom pins: an instance binding it to
   another body changes the pinned function, so the pin does not fix it. Followed through pinned
   translated bodies, transitively (`etc/PinCheck.lean`, "The translate-closure rule"); `via` names the
-  pinned function whose body calls it. Informational (a section of the report, not baseline lines)
-  while `CLOSURE_GATING` is off; `--no-closure` leaves it out;
-- `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
+  pinned function whose body calls it. Gating since 2026-12-16 (coordinator-E #94 7758430221: the rule
+  became gating after the Perennial batch that pinned the high-volume internals, with what was left as
+  `closure AXIOM KEY` baseline lines, the baseline only shrinking from there); `CLOSURE_GATING = False`
+  makes it a report section again; `--no-closure` leaves it out;
+- `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete; `closure-trunc`, the
+  same of the translate-closure walk (while the rule gates).
 
 `MethodResolve t m` with `t` a named type that a class of the axiom gives an interface underlying type
 (`go.UnderlyingDirectedEq t (InterfaceType …)`, a goose `TypeAssumptions`' `underlying`) is a call
@@ -105,10 +108,10 @@ LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofR
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
 HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
-KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "closure", "trunc")
+KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "closure", "trunc", "closure-trunc")
 # whether the translate-closure rule's findings gate (`closure` lines of the baseline) or are only
 # reported (an informational section); see the docstring
-CLOSURE_GATING = False
+CLOSURE_GATING = True
 
 
 def lean_env():
@@ -247,6 +250,8 @@ def finding_lines(axs, closure=None):
         if closure:
             for c in closure_findings(o):
                 lines.add(f"closure {short(n)} {c['key']}")
+            if o.get("closureTrunc"):
+                lines.add(f"closure-trunc {short(n)} -")
         if o.get("trunc"):
             lines.add(f"trunc {short(n)} -")
     return lines
@@ -266,7 +271,7 @@ def read_baseline(path):
 
 def write_baseline(path, lines):
     head = ("# The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per\n"
-            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb AXIOM KEY`, or `trunc AXIOM -`.\n"
+            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, or `trunc|closure-trunc AXIOM -`.\n"
             "# It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.\n")
     order = {k: i for i, k in enumerate(KINDS)}
     with open(path, "w", encoding="utf-8") as f:
