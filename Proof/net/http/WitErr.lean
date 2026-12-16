@@ -5,7 +5,7 @@
 `context.deadlineExceededError` (`modelErr`, `InterpErr.lean`), a leaf without an `Is` method; the sentinels the laws
 compare it with are `*errorString` pointers (the strengthened premises: their package initializers' values), so
 `errors.Is` compares two errors of different dynamic types, which Go's `==` tells apart (go1.27.3
-`errors/wrap.go:44-62`, `Is`/`is`: `err == target`, then `Is` and `Unwrap` methods, of which the leaf has none).
+`errors/wrap.go:45-80`, `Is`/`is`: `err == target`, then `Is` and `Unwrap` methods, of which the leaf has none).
 Untrusted; the witnesses use Perennial's `errors.wp_Is_leaf` (the translated `errors.Is`, proved over its body).
 -/
 module
