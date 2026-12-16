@@ -163,9 +163,9 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
   · icases Hbe with ⟨#Hbe, HRT, #Hacc⟩
     iunfold isMetaBackend at Hbe
     icases Hbe with ⟨%bi, %Hbi, #HReadTx⟩
-    simp only [rsbBe, interface.mkOk, GoInterface.ok.injEq] at Hbi
+    simp only [rsbBe, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Hbi
     subst Hbi
-    dsimp only
+    try dsimp only
     (try wp_auto)
     wp_apply HReadTx as %rt ⟨#Hrt, -⟩
     (try wp_auto)

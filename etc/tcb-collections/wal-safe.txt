@@ -12,23 +12,23 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 3126327712708823713
-axiom Perennial.runtime.init_0_implOk 1826516768447594204
-axiom Perennial.runtime.init_1_implOk 6800558939145117807
-axiom Perennial.runtime.init_2_implOk 5656502263473519989
-axiom Perennial.runtime.init_3_implOk 13501467422921029709
-axiom Perennial.runtime.init_4_implOk 14691960782323200395
-axiom Perennial.runtime.init_5_implOk 17325883398916983782
-axiom Perennial.runtime.init_6_implOk 8296636763046924183
-axiom Perennial.runtime.init_7_implOk 17045065455593334413
-axiom Perennial.runtime.init_8_implOk 14560803107469189001
-axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
-axiom fmt.SscanfWalName.implOk 1721552954577139686
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 2493260743425913504
+axiom Perennial.runtime.init_0_implOk 8835672041909455760
+axiom Perennial.runtime.init_1_implOk 3709136534119178378
+axiom Perennial.runtime.init_2_implOk 17161017815258510232
+axiom Perennial.runtime.init_3_implOk 1251056501841348958
+axiom Perennial.runtime.init_4_implOk 17359466306699613573
+axiom Perennial.runtime.init_5_implOk 3248830324303841361
+axiom Perennial.runtime.init_6_implOk 2609875115332720993
+axiom Perennial.runtime.init_7_implOk 17614649628726903692
+axiom Perennial.runtime.init_8_implOk 15918245157645201989
+axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
+axiom fmt.SscanfWalName.wp_proof 18255759091157858522
 axiom prometheus.NewGauge.implOk 254835783266427343
 axiom prometheus.NewHistogram.implOk 3373839627032689476
-axiom prometheus.histogram.Observe.implOk 1858075515303067207
-axiom strings.ToLower.implOk 14179716517871294689
-axiom time.Time.Format.implOkBroken 15260306610824272553
+axiom prometheus.histogram.Observe.implOk 4316732424193412503
+axiom strings.ToLower.wp_proof 9617650465646616630
+axiom time.Time.Format.wp_proofBroken 4618445846721919935
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -45,17 +45,5 @@ opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_uber_org.zap.Stack.impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.poll.CopyFileRange.impl
-opaque Perennial.internal.poll.Splice.impl
-opaque Perennial.internal.poll.newPoolPipe.impl
-opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
-opaque Perennial.os.checkPidfd.impl
-opaque Perennial.syscall.Accept.impl
-opaque Perennial.syscall.Accept4.impl
-opaque Perennial.syscall.Close.impl
-opaque Perennial.syscall.Faccessat.impl
-opaque Perennial.syscall.Getpagesize.impl
-opaque Perennial.syscall.mmap.impl
-opaque Perennial.syscall.munmap.impl
 opaque prometheus.metric.histogramOk

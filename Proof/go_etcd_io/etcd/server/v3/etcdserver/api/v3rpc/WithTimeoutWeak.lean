@@ -96,6 +96,13 @@ cause error by `ctxCauseOk parent`. `c.Value(&cancelCtxKey)` returns its embedde
 (`:446-457, 550-575`), and `Cause` reads `cause` under `c.mu` after that `Err()` returned (ii). Go evidence: `TestCauseCancellable` (a `WithTimeout` child of the
 wrapper and of a `WithValue` of it: `Cause` is `ErrGRPCNoLeader`, `Canceled` or `DeadlineExceeded`).
 
+(#94 `dyn`, 2026-12-15) `ctx'`'s type: a `*timerCtx` or a `*cancelCtx` (`ctx'.ty`, a disjunction):
+`WithDeadlineCause` returns `WithCancel(parent)` when the parent's deadline is earlier
+(`:637-640`), a `*cancelCtx` (`:241-243`, `withCancel` `:274-281`), else `c := &timerCtx{...}`
+(`:641-643`), returned at `:648` and `:657`; so the methods `ctxChildErr ctx'` claims (`Deadline`,
+`Done`, `Err`, `Value`) are those of one of the two types, which `context.Assumptions` pins to their
+translated bodies.
+
 Not claimed: anything of `parent` beyond `srvCtxWeak`; the child's `Err` before `Done` is not
 claimed nil (its timer or a cancel may have stored the error first). -/
 axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
@@ -106,6 +113,8 @@ axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent :
         (Val #(timeout)))
     {{ (ctx' : GoInterfaceOk) (γ' : context.ContextNames) (cancel : GoFunc) (d : time.Time),
         RET (PairV #(interface.ok ctx') #cancel);
+        ⌜ctx'.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty ∨
+          ctx'.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
         levelTok v3rpc.ctxErrLvl ∗
         □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗
           WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗

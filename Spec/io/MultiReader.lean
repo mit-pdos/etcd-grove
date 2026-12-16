@@ -37,16 +37,19 @@ variable [sem : go.Semantics]
 
 /-- `io.MultiReader(buf, rc)` of a buffer holding `pre` (as an `io.Reader`) and a reader of
 complete streams in `Φ` (both taken): a reader of the stream `pre ++ t`, `t` a complete stream of
-`rc`'s (see the file header). -/
+`rc`'s (see the file header). (#94 `dyn`, 2026-12-15) The reader is a `*multiReader` (go1.27.3
+`src/io/multi.go:73-77`, `return &multiReader{r}`): the post pins its type, so that its `Read` is
+Perennial's translated `multiReader.Read` (pinned by `io.Assumptions`, which the axiom takes); until then
+the reader's dynamic type was unconstrained and its `Read` any table entry. -/
 abbrev io.MultiReader.spec : Prop :=
   ∀ (sl : GoSlice) (dq : DFrac) (b : Loc) (pre : List w8) (rc : GoInterface)
     (Φ : List w8 → Prop),
   {{ sl ↦*{dq} [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #b, rc] ∗
       bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ }}
     (App (Val (@! _root_.Perennial.io.MultiReader)) (Val #sl))
-  {{ (mr : GoInterface), RET #mr;
-      http.streamReads mr (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t)
-        http.errStrOk }}
+  {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l);
+      http.streamReads (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l)
+        (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t) http.errStrOk }}
 
 end spec
 

@@ -197,6 +197,16 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `plainEndpoint`). Evidence: `grpcdifftest`'s `TestCloseDuringDial` (a dial to a listener that never
   accepts, closed during the dial) and the rest of `grpcdifftest` (with `--etcd`).
 
+- **No proxy resolution** (2026-12-15, coordinator-E #94 7753660214; known limitation, not a `MODEL:`
+  change): grpc-go v1.84.0's `ccResolverWrapper.start` (`resolver_wrapper.go:84-95`) builds the target's
+  resolver directly only when a custom dialer is set or proxies are disabled (`WithNoProxy`); otherwise it
+  builds a `delegatingresolver` wrapper (`internal/resolver/delegatingresolver`), which consults
+  `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY` and, with a proxy set, resolves through it. The model has no proxy
+  support: its resolver is always built directly, as with a custom dialer. Same behavior when no proxy
+  environment variable is set, which the covered deployments guarantee (no proxy; etcd's client also dials
+  with a custom dialer, which takes the direct branch in grpc-go too). With a proxy set, grpc-go's behaviors
+  are outside the claim.
+
 **The trusted claim:** every behavior of grpc-go v1.84.0 over Linux TCP, as the program observes it
 (what handlers run with which requests, metadata, deadlines and contexts; what calls and streams
 return; which program callbacks run: dialers, resolvers, credentials, interceptors, codecs), is a

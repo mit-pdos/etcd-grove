@@ -37,8 +37,8 @@ theorem rafthttp.NewRoundTripper.wp_proof
   · ileft; ipureintro; exact Hne
   · iright; isplitl
     · ipureintro; exact He
-    · iunfold transport.peerRtOk; isplitl
-      · ipureintro; exact ⟨tr, rfl⟩
+    · iunfold transport.peerRtOk; iexists tr; isplitr
+      · ipureintro; rfl
       · iexact Hrt
 
 end proof

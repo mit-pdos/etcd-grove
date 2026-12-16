@@ -818,11 +818,16 @@ class noBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   underlying : go.UnderlyingDirectedEq noBody.ty noBody.underlying
   method_set : go.MethodSetIs noBody.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
+  Read_unfold : MethodUnfold noBody.ty go!"Read" noBody.Read.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noBody.ty go!"Read"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
 
 attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.underlying
   noBody.TypeAssumptions.method_set
   noBody.TypeAssumptions.ptr_method_set
+  noBody.TypeAssumptions.Read_unfold
+  noBody.TypeAssumptions.ptr_Read_unfold
 
 class PushOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying PushOptions.underlying PushOptions

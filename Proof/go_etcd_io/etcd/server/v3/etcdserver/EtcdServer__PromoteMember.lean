@@ -139,7 +139,9 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
   iunfold transport.peerRtOk at Hrt
-  icases Hrt with ⟨%Hrt, -⟩
+  icases Hrt with ⟨%t0, %Hrt0, -⟩
+  have Hrt : ∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ :=
+    ⟨t0, Hrt0⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, -, #HsEV⟩, ⟨-, -, -, -, ⟨%cS, #HcS, #HcSs⟩, ⟨%hvF, #HhvF, %HhvFl⟩, -⟩⟩

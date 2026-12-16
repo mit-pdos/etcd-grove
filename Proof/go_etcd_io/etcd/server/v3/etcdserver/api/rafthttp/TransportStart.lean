@@ -101,7 +101,8 @@ theorem rafthttp.Transport.Start_core
   subst Heq2
   ihave #HprtH : http.roundTripperOk H prt $$ []
   · iunfold transport.peerRtOk at Hprtok
-    icases Hprtok with ⟨-, #Hall⟩
+    icases Hprtok with ⟨%_, %Ht, #Hall⟩
+    rw [Ht]
     iexact Hall
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Loc) _ _) as %rm Hrmm

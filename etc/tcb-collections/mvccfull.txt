@@ -9,46 +9,46 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-10: no baseline yet,
 # the build of record not up to date when the collection was added.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
-axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 17132857654028914276
-axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 1560303858235137648
-axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 9153139547735459149
-axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 6345381243723181952
-axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 3545535824027500262
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 12951564798558906101
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6644468750637266209
-axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 18214714515900046864
-axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 8660294155216221330
-axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 3126327712708823713
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
+axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 6644108820981460987
+axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 10830744037830406215
+axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 9380603555587623397
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 14372905199424143505
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6308255292063390230
+axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
+axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 2493260743425913504
 axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
 axiom Perennial.runtime.GOOS_linux 7995385772255439103
-axiom Perennial.runtime.init_0_implOk 1826516768447594204
-axiom Perennial.runtime.init_1_implOk 6800558939145117807
-axiom Perennial.runtime.init_2_implOk 5656502263473519989
-axiom Perennial.runtime.init_3_implOk 13501467422921029709
-axiom Perennial.runtime.init_4_implOk 14691960782323200395
-axiom Perennial.runtime.init_5_implOk 17325883398916983782
-axiom Perennial.runtime.init_6_implOk 8296636763046924183
-axiom Perennial.runtime.init_7_implOk 17045065455593334413
-axiom Perennial.runtime.init_8_implOk 14560803107469189001
+axiom Perennial.runtime.init_0_implOk 8835672041909455760
+axiom Perennial.runtime.init_1_implOk 3709136534119178378
+axiom Perennial.runtime.init_2_implOk 17161017815258510232
+axiom Perennial.runtime.init_3_implOk 1251056501841348958
+axiom Perennial.runtime.init_4_implOk 17359466306699613573
+axiom Perennial.runtime.init_5_implOk 3248830324303841361
+axiom Perennial.runtime.init_6_implOk 2609875115332720993
+axiom Perennial.runtime.init_7_implOk 17614649628726903692
+axiom Perennial.runtime.init_8_implOk 15918245157645201989
 axiom backend.newBoltLoggerZap.wp_proof 260472185906034745
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
-axiom os.Getpagesize.implOk 12657583907710482116
+axiom os.Getpagesize.implOk 6133761064333032502
 axiom prometheus.NewCounter.implOk 5136524437488083559
 axiom prometheus.NewGauge.implOk 254835783266427343
 axiom prometheus.NewGaugeFunc.implOk 11230738497605685534
 axiom prometheus.NewGaugeVec.implOk 15876568089228235921
 axiom prometheus.NewHistogram.implOk 3373839627032689476
-axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom rand.Float64.implOk 7655886293047999035
-axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom rand.Float64.wp_proof 10881888483786137868
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom semver.NewVersion.wp_proof 7161549788123714328
-axiom sort.SliceIsSorted.implOk 8378477235256374625
-axiom strings.ToLower.implOk 14179716517871294689
-axiom zap.Stack.implOk 5409931862271994357
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom strings.ToLower.wp_proof 9617650465646616630
+axiom zap.Stack.implOk 57401958424476983
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
@@ -101,10 +101,6 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegex
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.poll.CopyFileRange.impl
-opaque Perennial.internal.poll.Splice.impl
-opaque Perennial.internal.poll.newPoolPipe.impl
-opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -121,14 +117,6 @@ opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.os.Getpagesize.impl
-opaque Perennial.os.checkPidfd.impl
-opaque Perennial.syscall.Accept.impl
-opaque Perennial.syscall.Accept4.impl
-opaque Perennial.syscall.Close.impl
-opaque Perennial.syscall.Faccessat.impl
-opaque Perennial.syscall.Getpagesize.impl
-opaque Perennial.syscall.mmap.impl
-opaque Perennial.syscall.munmap.impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

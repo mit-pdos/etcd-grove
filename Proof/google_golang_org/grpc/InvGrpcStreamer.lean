@@ -3,9 +3,11 @@
 `notes/phase7-endstate.md` §1.4, SpecPlan's `streamerOk`). Lean-first (no Rocq counterpart).
 
 `(*ClientConn).NewStream` (grpc-go v1.84 `stream.go`) calls the connection's stream interceptor, if
-one was dialed, with grpc's `newClientStream` as the streamer, and the streamer itself otherwise
-(`ClientConn.NewStream`'s axiom, interceptor-generic since this branch, like `Invoke`'s). This
-module states:
+one was dialed, with grpc's streamer, and the streamer itself otherwise (`ClientConn.NewStream`'s
+axiom, interceptor-generic since this branch, like `Invoke`'s). (#94 7753660214, 2026-12-15) grpc's
+streamer is the interceptor chain's last, `defaultStreamInterceptor` over `newClientStream`, whose
+stream is a `*clientStreamWrapper` (`grpcStreamerOk`'s docstring; `notes/axiom-review/
+grpc-streamer-wrapper.md`). This module states:
 
 * `grpcStreamerOk Opts conn addrs Ok str`: what grpc's streamer `str` of the connection `conn` does
   (trusted text, the claim `NewStream`'s axiom makes of the streamer it passes): it opens one client
@@ -144,8 +146,9 @@ theorem cliStreamIs_mono (cs : GoInterface) (γ : StreamNames) (Req Rep : Stream
   iexact Hx
 
 /-- **grpc's streamer `str` of the connection `conn`** (persistent; trusted text, what
-`ClientConn.NewStream`'s axiom claims of the streamer, grpc's `newClientStream`, it passes the
-connection's stream interceptor, or calls itself; phase7-s3-interceptor, 2026-11-26): called with a
+`ClientConn.NewStream`'s axiom claims of the streamer it passes the connection's stream interceptor,
+or calls itself: the chain's last, `defaultStreamInterceptor` over `newClientStream`, below;
+phase7-s3-interceptor, 2026-11-26): called with a
 context (`ctxOk`, outgoing metadata `om`), a client- or server-streaming descriptor, a streaming
 method registered at every address of `addrs` with one client content `Up` and a stream
 specification per address (`isGrpcStreamsMd`), and call options it accepts (`Opts`), lent the
@@ -163,7 +166,39 @@ metadata, not only at the attempts': the content `Dn a md` is the address's tabl
 dispatch (`grpcStreamSvcAt`'s `dn₀ md γ`), which meets its specification at every `md`
 (`grpcStreamSvcAt`'s `□ ∀ md γ, spec₀ md γ (dn₀ md γ)`); until this branch the axiom stated it only
 at the attempts' metadata, which a stream interceptor whose metadata is known up to a relation
-(etcd's `withVersion`: some API version) cannot carry over to the caller's. -/
+(etcd's `withVersion`: some API version) cannot carry over to the caller's.
+
+**The stream is a `*clientStreamWrapper`** (#94 7753660214, 2026-12-15; until then the text said the
+streamer was `newClientStream`, and the stream's type was not fixed). `NewClient` always chains the
+stream interceptors (grpc-go v1.84.0 `clientconn.go:223`), and the chain always ends with
+`defaultStreamInterceptor` (`clientconn.go:549-567`): with no interceptor dialed, `NewStream` calls
+`defaultStreamInterceptor` with `newClientStream`; with one, `si`, it calls `si` with the streamer
+`getChainStreamer(…, 0, newClientStream)`, which calls `defaultStreamInterceptor` over
+`newClientStream`. That interceptor returns `&clientStreamWrapper{ClientStream: cs, desc: desc}` on
+every success (`stream.go:225-237`). The model is the same (`models/grpc/clientconn.go:358-376`, called
+at `:161`; `models/grpc/stream.go:151-237`, v1.84.0's text), so the stream is stated as that value: the
+four methods `cliStreamIs` calls are the model's translated `(*clientStreamWrapper)` methods
+(`clientStreamWrapper.TypeAssumptions`, in `grpc.Assumptions`), `Context` promoted from the embedded
+`*clientStream` (`newClientStream`'s, `stream.go:465`). Why `cliStreamIs` holds of the wrapper
+(`stream.go:151-223`), per descriptor kind, the inner stream being `clientStream` (`stream.go:1053-1181`,
+`:1262-1300`):
+* client-streaming (`desc.ClientStreams`): `SendMsg` is the inner's;
+* not client-streaming (a server-streaming RPC): an inner `io.EOF` is returned as `nil` (the inner's
+  failed send leaves the token at the old or the new list, the transport's choice: here the new one,
+  the stream being dead, its server seeing an error), and an inner success is followed by the wrapper's
+  `CloseSend`, which closes the up queue after `L ++ [m]` (`upClosed γ (L ++ [m])`); the client keeps
+  its token at `L ++ [m]`, from which a further `SendMsg` fails without delivering (the inner set
+  `sentLast` at the first: `SendMsg called after CloseSend`, the token at the old list) and a `CloseSend`
+  returns `nil` (`closeSendCalled`; the inner's repeated `CloseSend` is `nil` too) with `upClosed` at the
+  token's list;
+* server-streaming (`desc.ServerStreams`): `RecvMsg` is the inner's;
+* not server-streaming (a client-streaming RPC): `RecvMsg` receives twice; after a first response, an
+  `io.EOF` second receive decodes nothing (`out` keeps the first) and returns `nil`, the first's arm; a
+  second response, or an error, returns an error with one or two responses consumed, whence the receiver's
+  token at a list extending the old one in `cliStreamIs`'s error arm (grpc's server does not stop a handler
+  from sending two responses on such a method);
+* `CloseSend` calls the inner's once (`closeSendCalled.Swap`); a second call is reachable only after the
+  wrapper's own (above), the caller's token having been consumed by its own call. -/
 def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)
     (Ok : IProp GF → Prop) (str : GoFunc) : IProp GF :=
   iprop(□ ∀ (method : GoString) (Req Rep : StreamMsgT GF)
@@ -178,9 +213,11 @@ def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : 
         opts ↦*□ vs ∗ Opts vs }}
       (streamerCall str #(GoInterface.ok ctx) #desc #conn #method #opts)
     {{ (cs err : GoInterface), RET (PairV #cs #err); R ∗
-        ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames)
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (l : Loc) (γ : StreamNames)
             (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF) (cd' : context.ContextDesc (IProp GF)),
-          cliStreamIs cs γ Req.toStreamMsg Rep.toStreamMsg Up
+          ⌜cs = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l⌝ ∗
+          cliStreamIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l)
+            γ Req.toStreamMsg Rep.toStreamMsg Up
             (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' Ok grpcErrShape ∗
           cliSendTok (Req := Req.toStreamMsg) γ [] ∗ cliRecvTok (Rep := Rep.toStreamMsg) γ [] ∗
           □ (∀ a md, ⌜a ∈ addrs⌝ -∗ Spec a md γ (Dn a md))) ∨

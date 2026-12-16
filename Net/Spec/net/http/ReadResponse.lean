@@ -32,7 +32,10 @@ reader), or a response with `ρ`'s status, its header lines (`hdrOwn`, the clien
 `io.EOF` of it comes with `Q ρ` of a response `ρ` with that head whose body is the bytes read (one
 delimited by its `Content-Length`) or extends them (a close-delimited one, read to the stream's end),
 and gives back the reader, past the response (`D ++` its head `++` the body read), for the next
-`ReadResponse` on the connection. The model's head parser, `readTransfer` and its body reader
+`ReadResponse` on the connection. The body reader is a `*body` or `NoBody` (`noBody`), the two types
+`readTransfer` sets (Go 1.27.3 `net/http/transfer.go:574-589`; the model's
+`models/net/http/transfer.go:571-587`), both of whose `Read` are translated (2026-12-15, #94 dyn:
+producer-pins-type). The model's head parser, `readTransfer` and its body reader
 (`body` over `io.LimitReader`, or over the reader itself to its end). Interim trust-boundary axiom
 (`Net/Proof/net/http/ReadResponse.lean`), retired by phase 7's S5 (the client half: `ReadResponse` on
 general heads).
@@ -93,7 +96,8 @@ abbrev ReadResponse.spec_resp : Prop :=
       (⌜err = interface.nil⌝ ∗ ∃ (rv : net.http.Response) (st : w64) (reason : List w8)
           (hc : List HdrLine) (cl : Bool) (hm : Loc) (bi : GoInterfaceOk)
           (SB : List w8 → IProp GF) (EB : List w8 → GoInterface → IProp GF),
-        resp ↦ rv ∗ ⌜rv.StatusCode' = st ∧ rv.Header' = hm ∧ rv.Body' = interface.ok bi⌝ ∗
+        resp ↦ rv ∗ ⌜rv.StatusCode' = st ∧ rv.Header' = hm ∧ rv.Body' = interface.ok bi ∧
+          (bi.ty = go.GoType.PointerType net.http.body.ty ∨ bi.ty = net.http.noBody.ty)⌝ ∗
         hdrOwn hm (dropConn hc) ∗ io.readerOk bi (fun _ _ => True) SB EB ∗ SB [] ∗
         ⌜∀ x, SB x ⊢ iprop(⌜x.length < 2 ^ 60⌝)⌝ ∗
         (□ ∀ (x : List w8) (e : GoInterface), EB x e -∗ ⌜e = eof⌝ -∗

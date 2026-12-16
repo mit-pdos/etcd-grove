@@ -24,7 +24,9 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 /-- **Trust-boundary axiom, interim**: `(*ServeMux).ServeHTTP` meets its spec. Interim, retired by
-phase 7's S5 (the mux's dispatch proved, `MuxDefs` refined). -/
+phase 7's S5 (the mux's dispatch proved, `MuxDefs` refined). The writer and body it passes on to the
+routed handler are those it is given, whose types `servePre` fixes (`respOps`, `bodyOps`: net/http's
+translated methods, pinned by `net.http.Assumptions`; 2026-12-15, #94 dyn). -/
 axiom ServeMux.ServeHTTP.wp_proof [_root_.Perennial.net.http.Assumptions] : ServeMux.ServeHTTP.spec (GF := GF) (hG := hG)
 
 end proof

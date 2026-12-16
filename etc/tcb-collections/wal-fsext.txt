@@ -12,9 +12,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/wal/Link\.lean
-axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
-axiom fmt.SscanfWalName.implOk 1721552954577139686
-axiom time.Time.Format.implOkBroken 15260306610824272553
+axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
+axiom fmt.SscanfWalName.wp_proof 18255759091157858522
+axiom time.Time.Format.wp_proofBroken 4618445846721919935
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -31,16 +31,4 @@ opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_uber_org.zap.Stack.impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.poll.CopyFileRange.impl
-opaque Perennial.internal.poll.Splice.impl
-opaque Perennial.internal.poll.newPoolPipe.impl
-opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
-opaque Perennial.os.checkPidfd.impl
-opaque Perennial.syscall.Accept.impl
-opaque Perennial.syscall.Accept4.impl
-opaque Perennial.syscall.Close.impl
-opaque Perennial.syscall.Faccessat.impl
-opaque Perennial.syscall.Getpagesize.impl
-opaque Perennial.syscall.mmap.impl
-opaque Perennial.syscall.munmap.impl
