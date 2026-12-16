@@ -13,8 +13,6 @@ public import Perennial.Proof.sync.Link
 public import Rabia.Proof.rabia.internal.config.Init
 public import Rabia.Proof.rabia.internal.message.Init
 public import Proof.runtime.PkgInitExt
-public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
-public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
 
 @[expose] public section
 

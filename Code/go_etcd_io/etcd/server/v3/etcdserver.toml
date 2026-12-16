@@ -282,4 +282,9 @@ translate_types = true
 # (`init.«0»_unfold`) and the trust-boundary axiom is about that body (`init_0_implOk`, which consumes
 # the 19 metrics' registration rights; Proof/go_etcd_io/etcd/server/v3/etcdserver/Init.lean), not about
 # the table entry (until then names-only, `initFuncsOk`, whose `{True}` pre consumed no right)
-trusted = ["init.0", "init.1", "init.2"]
+# (etcd-grove#94 N3, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted the same way: each an `opaque X.impl`
+# (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver.lean) to which the `Assumptions` pin the entry, the
+# axioms restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean)
+trusted = ["init.0", "init.1", "init.2", "NewRaftLoggerZap", "EtcdServer.monitorClusterVersions",
+  "EtcdServer.monitorStorageVersion", "EtcdServer.rangeStream", "EtcdServer.leaseTimeToLive"]

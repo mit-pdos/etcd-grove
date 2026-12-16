@@ -16485,6 +16485,7 @@ class ConfState.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType ConfState.ty) go!"PbModelSize" ConfState.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType ConfState.ty) go!"PbModelUnmarshal" ConfState.PbModelUnmarshal.impl
   ptr_ProtoMessage_unfold : MethodUnfold (go.GoType.PointerType ConfState.ty) go!"ProtoMessage" ConfState.ProtoMessage.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType ConfState.ty) go!"String" ConfState.String.impl
 
 attribute [instance] ConfState.TypeAssumptions.type_repr
   ConfState.TypeAssumptions.underlying
@@ -16530,6 +16531,7 @@ attribute [instance] ConfState.TypeAssumptions.type_repr
   ConfState.TypeAssumptions.ptr_PbModelSize_unfold
   ConfState.TypeAssumptions.ptr_PbModelUnmarshal_unfold
   ConfState.TypeAssumptions.ptr_ProtoMessage_unfold
+  ConfState.TypeAssumptions.ptr_String_unfold
 
 structure ConfChange [GooseExts] where
   mk ::

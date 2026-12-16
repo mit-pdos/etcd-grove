@@ -13,3 +13,10 @@ imports = ["!*", "google.golang.org/grpc", "google.golang.org/grpc/reflection",
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+# (etcd-grove#94 N5, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted: each an `opaque X.impl`
+# (TrustedCode/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus.lean) to which the
+# `Assumptions` pin the entry, the axioms restated over the bodies (`X.implOk`,
+# Proof/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ImplOk.lean)
+trusted = ["NewServerMetrics", "ServerMetrics.InitializeMetrics", "ServerMetrics.UnaryServerInterceptor",
+  "ServerMetrics.StreamServerInterceptor"]

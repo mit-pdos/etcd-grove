@@ -8,6 +8,7 @@ public import Code.k8s_io.utils.clock
 public import Perennial.Code.errors
 public import Perennial.Code.math.rand
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.util.wait
 
 @[expose] public section
 
@@ -1139,6 +1140,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   waitWithContextFunc_instance : waitWithContextFunc.TypeAssumptions
   ExponentialBackoff_unfold : FuncUnfold ExponentialBackoff [] ExponentialBackoff.impl
   ErrorInterrupted_unfold : FuncUnfold ErrorInterrupted [] ErrorInterrupted.impl
+  Jitter_unfold : FuncUnfold Jitter [] Jitter.impl
   ContextForChannel_unfold : FuncUnfold ContextForChannel [] ContextForChannel.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -1166,6 +1168,7 @@ attribute [instance] Assumptions.Backoff_instance
   Assumptions.waitWithContextFunc_instance
   Assumptions.ExponentialBackoff_unfold
   Assumptions.ErrorInterrupted_unfold
+  Assumptions.Jitter_unfold
   Assumptions.ContextForChannel_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_sync_Assumption

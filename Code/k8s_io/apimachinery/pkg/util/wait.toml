@@ -16,3 +16,8 @@ imports = ["!*", "time", "context", "k8s.io/utils/clock", "sync", "errors", "mat
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94 N9b, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/apimachinery/pkg/util/wait.lean) to which the `Assumptions`
+# pin the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies (`X.implOk`, Proof/k8s_io/apimachinery/pkg/util/wait/ImplOk.lean)
+trusted = ["Jitter"]

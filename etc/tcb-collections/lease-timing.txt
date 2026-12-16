@@ -71,14 +71,14 @@ nomention ClockStallStep
 # semantics in use satisfies `R`", which names no modified semantics; the 21 axioms that mention it reach it through
 # `leaseAnchor`'s `∃ S, ClockSemOk S` (Perennial's `bootReading`), sound for every `ClockSemOk` semantics.
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
-axiom EtcdServer.leaseTimeToLive.wp_proof 15345692036584829621
-axiom http.ReqContext_implOk 14895235557742570541
+axiom EtcdServer.leaseTimeToLive.implOk 1647268770580879847
+axiom http.ReqContext_implOk 10141307625670322166
 axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
-axiom leasehttp.ClientDo.implOk 8356410737552327714
-axiom leasehttp.RenewHTTP.wp_proof 3981624174271991634
+axiom leasehttp.ClientDo.implOk 11333514957447869189
+axiom leasehttp.RenewHTTP.wp_proof 3043413698704356005
 axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
-mention EtcdServer.leaseTimeToLive.wp_proof leasesNoExpiry
-mention EtcdServer.rangeStream.wp_proof leasesNoExpiry
+mention EtcdServer.leaseTimeToLive.implOk leasesNoExpiry
+mention EtcdServer.rangeStream.implOk leasesNoExpiry
 mention etcd_dist.RequestProgress_dist.wp_proof leasesNoExpiry
 mention etcd_dist.Serve_dist.wp_proof leasesNoExpiry
 mention etcd_dist.Watch_dist.wp_proof leasesNoExpiry
@@ -88,4 +88,5 @@ mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof leasesNoExpiry
 mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof leasesNoExpiry
 mention etcd_dist.authd.WatchOn_dist.wp_proof leasesNoExpiry
 mention lease.leasesNoExpiryUntil.wp_proof leasesNoExpiry
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque lease.leasesNoExpiry

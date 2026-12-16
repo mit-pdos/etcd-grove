@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.os.signal
 public import GeneratedProof.os
 public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory

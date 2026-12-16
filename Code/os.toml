@@ -92,6 +92,10 @@ imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "s
 # fsExt each (models/os/stubs.go; GooseLang/Ext/Fs/Impl.lean), with their GooseLang models in
 # TrustedCode/os.lean. Until then `file`, `fileStat` and the functions were hand-written GooseLang
 # (TrustedCode/os.lean), the layouts with hand-stated field facts (`os.file.FieldAssumptions`).
+# (etcd-grove#94 N8, 2026-12-15) `Getpagesize` trusted: an `opaque` body (TrustedCode/os.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
 trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose", "fsDirClose", "fsOutClose",
   "fsFstat", "fsFtruncate", "fsFsync", "fsDirSync", "fsOutSync", "fsLstatDir", "fsRename",
   "fsUnlink", "fsRmdir", "fsDirReadNext", "fsPathKind", "fsWithCall",
@@ -110,7 +114,9 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   "Stdin", "Stdout", "Stderr",
   # (zap-z2, 2026-11-23, as Perennial's os.toml) `runtime_beforeExit` (a `go:linkname` into the
   # runtime's `os_beforeExit`, which `Exit` calls): nothing (TrustedCode/os.lean)
-  "runtime_beforeExit"]
+  "runtime_beforeExit",
+  # (etcd-grove#94 N8) `Getpagesize`: see the comment above `trusted`
+  "Getpagesize"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the `var _ I = ...`
 # assertions convert to interface types

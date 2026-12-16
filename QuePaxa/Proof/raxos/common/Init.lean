@@ -9,11 +9,10 @@ module
 
 public import QuePaxa.Proof.raxos.common.Base
 public import Perennial.Proof.bytes.Link
-public import Proof.encoding.gob.Init
 public import Perennial.Proof.time.Link
+public import Proof.encoding.gob.Init
 public import QuePaxa.Proof.raxos.proto.Init
 public import Proof.runtime.PkgInitExt
-public import QuePaxa.Proof.runtime.PkgInitDsv
 
 @[expose] public section
 
@@ -55,8 +54,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (_root_.Perennial.raxos.proto.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
-  wp_apply (EtcdGrove.initLb_of_spec pkg_id.encoding.gob _root_.Perennial.encoding.gob.initialize'
-      EtcdGrove.ExternalInit.encoding_gob _root_.Perennial.encoding.gob.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.encoding.gob.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.bytes _root_.Perennial.bytes.initialize'
       EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   iframe Hown

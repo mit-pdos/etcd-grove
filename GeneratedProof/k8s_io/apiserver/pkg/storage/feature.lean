@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.apiserver.pkg.storage.feature
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.k8s_io.apiserver.pkg.storage

@@ -120,6 +120,38 @@ said it returns). -/
 def init.«2».impl : val :=
   λ: <>, #()
 
+/-! ### The names-only functions and methods etcd's axioms speak of (etcd-grove#94 N3, 2026-12-15)
+
+Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
+`Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold (ptr EtcdServer)`). **Not models**: the
+claim made about each is its trust-boundary axiom `X.implOk`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). -/
+
+/-- `zap_raft.go:39` (etcd fork `8b012706e4ed`) `func NewRaftLoggerZap(lg *zap.Logger) raft.Logger`:
+`skipCallerLg := lg.WithOptions(zap.AddCallerSkip(1)); return &zapRaftLogger{lg: skipCallerLg, sugar:
+skipCallerLg.Sugar()}`. Claim: `NewRaftLoggerZap.implOk`. -/
+opaque NewRaftLoggerZap.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
+first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
+NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/
+opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:2296-2309` `func (s *EtcdServer) monitorStorageVersion()`: until `s.stopping`, on each
+`monitorVersionInterval` or cluster version change, `monitor.UpdateStorageVersionIfNeeded()`. Claim:
+`EtcdServer.monitorStorageVersion.implOk`. -/
+opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `v3_server.go:198-274` `func (s *EtcdServer) rangeStream(ctx context.Context, r *pb.RangeRequest, rs
+pb.KV_RangeStreamServer) error`: the range in pages (`adjustChunkLimit`), each sent by `rs.Send`. Claim:
+`EtcdServer.rangeStream.implOk`. -/
+opaque EtcdServer.rangeStream.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
+*pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
+forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claim: `EtcdServer.leaseTimeToLive.implOk`. -/
+opaque EtcdServer.leaseTimeToLive.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

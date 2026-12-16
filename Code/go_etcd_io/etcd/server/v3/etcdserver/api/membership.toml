@@ -77,5 +77,10 @@ imports = ["!*", "models.lab/jsoncodec", "errors", "path", "sort", "sync", "go.u
   # (bootstrap restart S4-A) `Recover`'s server version (`version.Version`, `version.Cluster`)
   "go.etcd.io/etcd/api/v3/version"]
 
+# (etcd-grove#94 N8, 2026-12-15) `RaftCluster.String` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/membership.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+trusted = ["RaftCluster.String"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

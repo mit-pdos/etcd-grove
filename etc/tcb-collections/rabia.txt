@@ -17,17 +17,22 @@
 # (`github_com.go_redis.redis.v8.wp_initialize'`, notes/axiom-review/go-redis-init-fips.md).
 roots ^Rabia/Proof/rabia/
 axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 11423282763602389516
-axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize' 6337927497118010132
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType 5891351218657216483
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof 13289445413486992562
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof 1134900655066746315
-axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize' 8975049222629774233
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 10957279409460905828
-axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 7451110078380097640
-axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 15564688218872963605
-axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 15768440413656773096
-axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 5546251973064343821
-axiom Perennial.os.signal.Notify.wp_proofQuietSigs 7636812126118280910
+axiom Perennial.github_com.gogo.protobuf.gogoproto.init_0_implOk 13141683841874192501
+axiom Perennial.github_com.gogo.protobuf.gogoproto.init_1_implOk 4840106663591097264
+axiom Perennial.github_com.gogo.protobuf.gogoproto.opaqueInitsOk 11530947246608292631
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType 12425118287214752629
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.implOk 5321007067443254365
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.implOk 7371098900660466031
+axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 9940090090833245597
+axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 5906134712731681383
+axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 14665097859275133682
+axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4878537748418754569
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 5407617717739285827
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 17494675264163980803
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 5549857225285670426
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 4686883294885895187
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 2406399432420721690
+axiom Perennial.os.signal.Notify.implOkQuietSigs 4226526801785789919
 axiom Perennial.runtime.init_0_implOk 12988533992991919253
 axiom Perennial.runtime.init_1_implOk 2199744767097696870
 axiom Perennial.runtime.init_2_implOk 11007551638308378591
@@ -37,3 +42,13 @@ axiom Perennial.runtime.init_5_implOk 5373674988745054825
 axiom Perennial.runtime.init_6_implOk 706120392563945126
 axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
+opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«0».impl
+opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«1».impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterEnum.impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterFile.impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterType.impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«0».impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«1».impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«2».impl
+opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.signal.Notify.impl

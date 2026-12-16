@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.grpc.reflection

@@ -374,9 +374,11 @@ attribute [instance] RelTimeMagnitude.TypeAssumptions.type_repr
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   RelTimeMagnitude_instance : RelTimeMagnitude.TypeAssumptions
+  Bytes_unfold : FuncUnfold Bytes [] Bytes.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
 
 attribute [instance] Assumptions.RelTimeMagnitude_instance
+  Assumptions.Bytes_unfold
   Assumptions.«init.0_unfold»
 
 end github_com.dustin.go_humanize

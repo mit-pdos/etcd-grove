@@ -22,14 +22,24 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **`p` is a prober `probing.NewProber` returned** (opaque, pure, so persistent; #94 N batch,
+2026-12-15, `notes/specs-only/ledger.md`): the `*prober` `NewProber` allocates (`prober.go:31`), as an
+interface value. Only `NewProber`'s trust-boundary spec states it (through `probing.proberOk`); what
+it is for: `rafthttp.addPeerToProber`'s spec claims the prober's `AddHTTP` and `Status` (and the
+returned status's methods) return only of such a prober, not of any `Prober`. -/
+opaque probing.newProberRet (p : GoInterface) : Prop
+
 /-- **A prober** (`probing.Prober`, an interface): its `RemoveAll()` returns (`Transport.Stop`'s),
 and (D43 M5a, 2026-10-26, the user's decision) its `Remove(id)` returns some error
-(`Transport.removePeer`'s, which ignores it). `probing.NewProber` returns one. -/
+(`Transport.removePeer`'s, which ignores it). `probing.NewProber` returns one. (#94 N batch,
+2026-12-15) And it is one `NewProber` returned (`probing.newProberRet`), what
+`rafthttp.addPeerToProber` takes. -/
 def probing.proberOk (p : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜p = GoInterface.ok ti⌝ ∗
     {{ True }} (App (Val #(methods ti.ty go!"RemoveAll" ti.v)) (Val #())) {{ RET #(); True }} ∗
-    ∀ id : GoString, {{ True }} (App (Val #(methods ti.ty go!"Remove" ti.v)) (Val #id))
-      {{ (e : GoInterface), RET #e; True }})
+    (∀ id : GoString, {{ True }} (App (Val #(methods ti.ty go!"Remove" ti.v)) (Val #id))
+      {{ (e : GoInterface), RET #e; True }}) ∗
+    ⌜probing.newProberRet p⌝)
 
 instance probing.proberOk_persistent (p : GoInterface) : Persistent (probing.proberOk (GF := GF) p) := by
   unfold probing.proberOk; infer_instance

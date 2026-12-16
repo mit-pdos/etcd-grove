@@ -9,8 +9,6 @@ do not edit.
 module
 
 public import Rabia.Proof.rabia.examples.rabianet.Init
-public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
-public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
 public import Proof.github_com.go_redis.redis.v8.Init
 
 @[expose] public section
