@@ -10,7 +10,11 @@
 # (m1-adv, 2026-12-11) `URLs.Sort` (`advertiseMatchesCluster`'s `urls.Sort()`) and the `sort.Interface` methods
 # `sort.Sort` calls on a `URLs` (there and in `netutil.urlsEqual`)
 translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.String", "IDSlice.Len",
-  "IDSlice.Less", "IDSlice.Swap", "IDFromString", "URLs.Less", "URLs.Swap", "URLs.Sort"]
+  "IDSlice.Less", "IDSlice.Swap", "IDFromString", "URLs.Less", "URLs.Swap", "URLs.Sort",
+  # (etcd-grove#94 pinC boot, 2026-12-16) `NewURLsMap` (`bootstrapNewClusterNoWAL`'s, on the discovery
+  # branch) and the parser it calls, `parse` (urlsmap.go:29, :88), over `strings.IndexAny`/`Index`
+  # (Perennial's, translated) and the trusted `NewURLs`: until then names-only, a translate-closure row
+  "NewURLsMap", "parse"]
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings"]
 

@@ -301,10 +301,19 @@ def implKind (env : Environment) (impl : Expr) : String :=
     | _ => "translated"
   | _ => "translated"
 
+/-- An underlying-type fact a class contains ("Named interface types"): a named type whose underlying
+type is an interface type (`iface key`), a generic named type whose every instantiation's is
+(`gen name arity`), or a named type with the same underlying type as another (`edge key key'`). -/
+inductive UlyFact where
+  | iface (key : String)
+  | gen (name : String) (arity : Nat)
+  | edge (src dst : String)
+deriving Inhabited
+
 /-- A class type's own pins (its `FuncUnfold`/`MethodUnfold` fields, or itself if it is one)
 and the classes of its other fields (the classes it contains: imported packages' `Assumptions`,
 types' `TypeAssumptions`); memoized by the class's name. -/
-abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name × Array (String × Array String) × Array String))
+abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name × Array (String × Array String) × Array UlyFact))
 
 def stripForalls : Expr → Expr
   | .forallE _ _ b _ => stripForalls b
@@ -353,22 +362,82 @@ def methodSetFact? (env : Environment) (ty : Expr) : Option (String × Array Str
       if x.isAppOfArity ``Prod.mk 4 then strOf? env (x.getArg! 2) else none
     if ids.any (·.isNone) then none else some (key, (ids.filterMap id).toArray)
 
+/-- The type `e` unfolds to, if it is a named type `go.GoType.Named n ts` with `n` a string literal and
+`ts` a list literal: `(n, ts)` (definitions unfolded as `renderType` does). -/
+partial def namedArgs? (env : Environment) (e : Expr) (fuel : Nat := 12) : Option (String × List Expr) :=
+  let e := e.consumeMData
+  if e.isAppOf `Perennial.go.GoType.Named then
+    let args := e.getAppArgs
+    if args.size < 2 then none else do
+    let n ← strOf? env args[args.size - 2]!
+    let ts ← listElems? args[args.size - 1]!
+    some (n, ts)
+  else if fuel = 0 then none
+  else (unfoldHead? env e).bind (namedArgs? env · (fuel - 1))
+
+/-- The key `PinSet.ifaces` holds for a generic named type `n` with `k` type parameters whose every
+instantiation has an interface underlying type (`UlyFact.gen`): `n[∀k]` (no rendered key has `∀`). -/
+def genIfaceKey (n : String) (k : Nat) : String := n ++ "[∀" ++ toString k ++ "]"
+
+/-- The `genIfaceKey` of a rendered key `n[T1, ..., Tk]` (`k ≥ 1`, no `?`): its name and the number
+of its top-level type arguments. -/
+def genKeyOf? (key : String) : Option String :=
+  if key.contains '?' then none else
+  let cs := key.toList
+  let n := cs.takeWhile (· != '[')
+  if n.length == cs.length || cs.getLast? != some ']' then none else
+  let inner := (cs.drop (n.length + 1)).dropLast
+  let (_, commas) := inner.foldl (fun (dc : Int × Nat) ch =>
+    let (d, c) := dc
+    if ch == '[' || ch == '(' then (d + 1, c) else if ch == ']' || ch == ')' then (d - 1, c)
+    else if ch == ',' && d == 0 then (d, c + 1) else (d, c)) (0, 0)
+  some (genIfaceKey (String.ofList n) (commas + 1))
+
 /-- An underlying-type fact (a goose `underlying` field: `go.UnderlyingDirectedEq t u`, or
-`go.UnderlyingEq t u` / `go.IsUnderlying t u`) whose `u` is an interface type: `t`'s key (as
-`renderType`, without `?`). `MethodResolve t m` on such a `t` is a dynamic dispatch
-(`go.InterfaceSemantics.method_interface_ok`, "Named interface types"). -/
-def ulyIfaceFact? (env : Environment) (ty : Expr) : Option String :=
-  let ty := stripForalls ty
-  let ok := ty.isAppOf `Perennial.go.UnderlyingDirectedEq || ty.isAppOf `Perennial.go.UnderlyingEq ||
-    ty.isAppOf `Perennial.go.IsUnderlying
+`go.UnderlyingEq t u` / `go.IsUnderlying t u`; all three are equations on `underlying`), as a
+`UlyFact`. `MethodResolve t m` on a `t` whose underlying type is an interface type is a dynamic
+dispatch (`go.InterfaceSemantics.method_interface_ok`, "Named interface types"):
+- `iface`: `u` an interface type, `t`'s key (as `renderType`) without `?`;
+- `gen`: `∀ (x₁ … xₖ : go.GoType), t' x₁ … xₖ ≤ u` with `t'` unfolding to `go.GoType.Named n [xᵢ…]`, its
+  arguments distinct variables of the `∀` (so every instantiation `n[T₁, …, Tₖ]` is one of the fact's
+  instances), and `u` an interface type (`grpc.BidiStreamingClient[Req, Res]`);
+- `edge`: no binder, `go.UnderlyingDirectedEq t u` or `go.UnderlyingEq t u` (`underlying t =
+  underlying u`; not `IsUnderlying`, which says `underlying t = u`) with `t` and `u` keys without `?`
+  and `u` not an interface type (`type DepthLoggerV2 internal.DepthLoggerV2`): `t` is a named interface
+  type if `u` is (`PinSet.ifaces`, resolved in `pinSet`). -/
+def ulyIfaceFact? (env : Environment) (ty0 : Expr) : Option UlyFact :=
+  let rec binders (e : Expr) (acc : Array Expr) : Array Expr × Expr :=
+    match e with
+    | .forallE _ d b _ => binders b (acc.push d)
+    | .mdata _ e => binders e acc
+    | e => (acc, e)
+  let (bs, ty) := binders ty0 #[]
+  let directed := ty.isAppOf `Perennial.go.UnderlyingDirectedEq
+  let eq := directed || ty.isAppOf `Perennial.go.UnderlyingEq
+  let ok := eq || ty.isAppOf `Perennial.go.IsUnderlying
   if !ok || ty.getAppNumArgs < 2 then none else
   let args := ty.getAppArgs
-  let key := renderType env args[args.size - 2]!
-  if key.contains '?' || key.startsWith "InterfaceType" then none
-  else if (renderType env args[args.size - 1]!).startsWith "InterfaceType" then some key else none
+  let l := args[args.size - 2]!; let r := args[args.size - 1]!
+  let key := renderType env l
+  let rkey := renderType env r
+  let rIface := rkey.startsWith "InterfaceType"
+  if key.startsWith "InterfaceType" then none
+  else if !key.contains '?' then
+    if rIface then some (.iface key)
+    else if eq && bs.isEmpty && !rkey.contains '?' then some (.edge key rkey)
+    else none
+  else if !rIface || bs.isEmpty || !bs.all (·.consumeMData.isConstOf `Perennial.go.GoType) then none
+  else match namedArgs? env l with
+    | some (n, xs@(_ :: _)) =>
+      let ids := xs.filterMap fun x => match x.consumeMData with
+        | .bvar i => if i < bs.size then some i else none
+        | _ => none
+      if ids.length == xs.length && ids.eraseDups.length == ids.length then some (.gen n xs.length)
+      else none
+    | _ => none
 
 def classDirect (env : Environment) (memo : ClassMemo) (c : Name) :
-    IO (Array Pin × Array Name × Array (String × Array String) × Array String) := do
+    IO (Array Pin × Array Name × Array (String × Array String) × Array UlyFact) := do
   if let some r := (← memo.get)[c]? then return r
   let mut pins := #[]; let mut subs := #[]; let mut msets := #[]; let mut ifaces := #[]
   if isStructure env c then
@@ -386,7 +455,7 @@ def classDirect (env : Environment) (memo : ClassMemo) (c : Name) :
               | some f => msets := msets.push f
               | none =>
                 match ulyIfaceFact? env d with
-                | some k => ifaces := ifaces.push k
+                | some f => ifaces := ifaces.push f
                 | none =>
                   if let some c' := classHead? d then
                     if isStructure env c' then subs := subs.push c'
@@ -406,7 +475,8 @@ structure PinSet where
   wildImpl : Std.HashMap String String := {}  -- `kind base` of a generic pin → its body's kind
   /-- the exact method sets the classes fix (`go.MethodSetIs` facts): type key → method ids -/
   msets : Std.HashMap String (Array String) := {}
-  /-- the named types whose underlying type the classes fix to an interface type (`ulyIfaceFact?`) -/
+  /-- the named types whose underlying type the classes fix to an interface type (`ulyIfaceFact?`:
+  directly, through `edge` facts, or a generic type's `genIfaceKey`) -/
   ifaces : Std.HashSet String := {}
   /-- `kind key` → the head constant of its body (the translate-closure rule) -/
   body : Std.HashMap String Name := {}
@@ -414,10 +484,58 @@ structure PinSet where
 
 def baseOf (key : String) : String := (key.splitOn "[").head!
 
+/-- The longest chain of `UlyFact.edge`s `resolveUly` follows. -/
+def maxUlyChain : Nat := 16
+
+/-- Whether `t` is a named type `PinSet.ifaces` gives an interface underlying type: its key, or, for
+an instantiation `n[T₁, …, Tₖ]` of a generic type (its arguments as written, whether or not the walk
+can render them), `n`'s `genIfaceKey`. -/
+def isUlyIface (env : Environment) (ifs : Std.HashSet String) (t : Expr) : Bool :=
+  ifs.contains (renderType env t) ||
+    match namedArgs? env t with
+    | some (n, xs@(_ :: _)) => ifs.contains (genIfaceKey n xs.length)
+    | _ => false
+
+/-- The `PinSet.ifaces` of the classes' underlying-type facts: the `iface` keys, the `gen` facts'
+`genIfaceKey`s, and every `edge` source whose chain of `edge`s (at most `maxUlyChain`, never revisiting
+a key) reaches one of those (a key of the first kind, or a rendered instantiation of a generic one,
+`genKeyOf?`). Each step is an equation `underlying t = underlying u`, so the chain gives `underlying t`
+= the interface type; a chain ending at a type no fact makes an interface adds nothing. -/
+def resolveUly (fs : Array UlyFact) : Std.HashSet String := Id.run do
+  let mut base : Std.HashSet String := {}
+  let mut edges : Std.HashMap String (Array String) := {}
+  for f in fs do
+    match f with
+    | .iface k => base := base.insert k
+    | .gen n k => base := base.insert (genIfaceKey n k)
+    | .edge a b => edges := edges.insert a ((edges.getD a #[]).push b)
+  let isIface (b : Std.HashSet String) (k : String) : Bool :=
+    b.contains k || ((genKeyOf? k).map b.contains).getD false
+  let mut out := base
+  for (src, _) in edges do
+    if isIface base src then continue
+    -- breadth-first along the edges, bounded and without revisiting a key
+    let mut seen : Std.HashSet String := ({} : Std.HashSet String).insert src
+    let mut front : Array String := #[src]
+    let mut found := false
+    for _ in [0:maxUlyChain] do
+      if found || front.isEmpty then break
+      let mut next := #[]
+      for k in front do
+        for d in edges.getD k #[] do
+          if isIface base d then found := true
+          else if !seen.contains d then
+            seen := seen.insert d
+            next := next.push d
+      front := next
+    if found then out := out.insert src
+  return out
+
 def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet := do
   let mut ps : PinSet := {}
   let mut seen : Std.HashSet Name := {}
   let mut todo : Array Name := #[]
+  let mut ulys : Array UlyFact := #[]
   for t in tys do
     match unfoldPin? env t with
     | some p =>
@@ -430,7 +548,7 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
       | some (k, ids) => unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
       | none =>
         match ulyIfaceFact? env t with
-        | some k => ps := { ps with ifaces := ps.ifaces.insert k }
+        | some f => ulys := ulys.push f
         | none => if let some c := classHead? t then todo := todo.push c
   while !todo.isEmpty do
     let c := todo.back!
@@ -440,7 +558,7 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
     let (pins, subs, msets, ifaces) ← classDirect env memo c
     for (k, ids) in msets do
       unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
-    for k in ifaces do ps := { ps with ifaces := ps.ifaces.insert k }
+    ulys := ulys ++ ifaces
     for p in pins do
       let b := p.kind ++ " " ++ baseOf p.key
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key), base := ps.base.insert b,
@@ -451,7 +569,7 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
                       wildBody := if p.key.contains '?' then ps.wildBody.insert b p.body else ps.wildBody }
     for c' in subs do
       unless seen.contains c' do todo := todo.push c'
-  return ps
+  return { ps with ifaces := resolveUly ulys }
 
 /-- Whether the set pins an entry: its key exactly, or its name by a generic pin (`?` type
 arguments: a `∀ T, FuncUnfold f [T] (impl T)` field), or any pin of the name for an entry whose
@@ -964,7 +1082,18 @@ one is. Only when a class the axiom takes fixes `t`'s underlying type to an inte
 directly or contained, as pins are: `PinSet.ifaces`): without it an instance may give `t` another
 underlying type, where the step is the table's. The `methods t m` an occurrence produces is
 `methods i.ty m`, already a `dyn` dependency; a `methods t m` written with such a `t` stays the entry
-it names. `--no-uly-iface` turns the rule off, for comparison. -/
+it names. `--no-uly-iface` turns the rule off, for comparison.
+
+Two more forms of the classes' facts give a named type an interface underlying type (pinC, helper
+grpc's 11 rows): a **chain** of named types, each fact `t ≤ u` (`UnderlyingDirectedEq`/`UnderlyingEq`:
+`underlying t = underlying u`) with `u` named, ending at an interface type (`type DepthLoggerV2
+internal.DepthLoggerV2`, `models/grpc/grpclog/loggerv2.go:97`: goose's fact is `grpclog.DepthLoggerV2.ty <u
+internal.DepthLoggerV2.ty`, the interface one step further), followed at most `maxUlyChain` steps
+without revisiting a type; and a **generic** type, `∀ (x₁ … xₖ : go.GoType), n[x₁, …, xₖ] ≤ u` with
+distinct `xᵢ` and `u` an interface type, which covers every instantiation `n[T₁, …, Tₖ]`
+(`grpc.BidiStreamingClient[Req, Res]`). Every fact of a chain comes from a class the axiom takes, as
+for one fact; a chain ending at a type no fact makes an interface, or at a non-interface type, leaves the
+entry (`ulyIfaceFact?`, `resolveUly`, `isUlyIface`). -/
 
 /-! ### Substituting an interface value's type (G-1; coordinator-E, #94 7753516603)
 
@@ -1185,7 +1314,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
     let t := if cx.tyeq then normTy eqs t0 else t0
     let ms := (strOf? env m).getD "?"
     if isInterfaceType env t then add "dyn" ("." ++ ms) .anonymous
-    else if resolve && cx.uly && (← cx.ifaces.get).contains (renderType env t) then
+    else if resolve && cx.uly && isUlyIface env (← cx.ifaces.get) t then
       add "dyn" ("." ++ ms) .anonymous (ulyTy := renderType env t)
     else if cx.tyeq && t != t0 && isInterfaceType env t0 then
       add "dynT" (methKey env t m) (methImplName env t m) ms
@@ -1804,7 +1933,10 @@ of the axiom pins to a **translated** body (not `TrustedCode`, not an `opaque`: 
 (its head constant's value) is walked like a statement, polarity ignored (all a body calls is claimed),
 and every function or method entry it names that no class of the axiom pins is a `closure`
 dependency, with the pinned function whose body names it (`via`). An entry pinned to a translated body
-is followed in turn (each body once per axiom); calls through an interface (`dyn`) are not entries.
+is followed in turn (each body once per axiom); calls through an interface (`dyn`, the statement walk's
+recognition, the named-interface rule included) are not entries: they are reported, not gated, as the
+axiom's `dynClosure` (`dyn-closure` in `etc/pin-check.py`: the method, `.M` or `T.M` for a named interface
+type `T`, and `via`, the pinned function whose body calls it; coordinator-E #94 7780689502 item 2).
 A body's walk is cached across axioms (`Ctx.bcache`, by the `PinSet.ifaces` it ran under) and bounded
 by `--fuel` per body; `maxClosureBodies` bodies per axiom (then `closureTrunc`). `--no-closure` turns it
 off. -/
@@ -1828,15 +1960,18 @@ def bodyDeps (cx : Ctx) (fuel : Nat) (b : Name) : IO (Array ((String × String) 
   let mut out := #[]
   for ((kind, key), di) in (← acc.get) do
     if kind == "func" || kind == "method" then out := out.push ((kind, key), di.impl)
+    -- an interface call (`dyn-closure`, a report): `.M`, or `T.M` for a named interface type `T`
+    else if kind == "dyn" then out := out.push (("dyn", di.ulyTy ++ key), .anonymous)
   let r := (out.qsort (fun a b => a.1.2 < b.1.2), tr)
   cx.bcache.modify (·.insert (b, ifp) r)
   return r
 
 /-- The translate-closure rule's findings for an axiom: `(kind, key, via, implName)` for each entry a
-translated body pinned by the axiom's classes names (transitively) that they do not pin; the number of
-bodies walked; whether it was truncated. -/
+translated body pinned by the axiom's classes names (transitively) that they do not pin; `(method, via)`
+for each call through an interface in those bodies (`dynClosure`); the number of bodies walked; whether
+it was truncated. -/
 def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × String)) :
-    IO (Array (String × String × String × Name) × Nat × Bool) := do
+    IO (Array (String × String × String × Name) × Array (String × String) × Nat × Bool) := do
   let follow (kind key : String) : Option Name :=
     if pins.pinImpl kind key == some "translated" then
       match pins.pinBody kind key with
@@ -1849,6 +1984,8 @@ def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × 
   let mut visited : Std.HashSet Name := {}
   let mut found : Std.HashSet (String × String) := {}
   let mut rows := #[]
+  let mut dyns : Array (String × String) := #[]
+  let mut dynSeen : Std.HashSet (String × String) := {}
   let mut tr := false
   while !todo.isEmpty do
     let (b, via) := todo.back!
@@ -1859,13 +1996,17 @@ def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × 
     let (ds, t) ← bodyDeps cx fuel b
     if t then tr := true
     for ((kind, key), impl) in ds do
-      if pins.pins kind key then
+      if kind == "dyn" then
+        unless dynSeen.contains (key, via) do
+          dynSeen := dynSeen.insert (key, via)
+          dyns := dyns.push (key, via)
+      else if pins.pins kind key then
         if let some b' := follow kind key then
           unless visited.contains b' do todo := todo.push (b', key)
       else unless found.contains (kind, key) do
         found := found.insert (kind, key)
         rows := rows.push (kind, key, via, impl)
-  return (rows, visited.size, tr)
+  return (rows, dyns, visited.size, tr)
 
 /-- An axiom's walk, before its witness is decided (G-6: witnesses are decided per run, as a unit,
 once every axiom is walked): its JSON fields, and whether it needs a witness (an interface-method
@@ -1979,7 +2120,7 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
       if wh == "concl" && d.pos && (kind == "func" || kind == "method") then some (kind, key) else none) ++
     (infoC.filterMap fun ((kind, key), d) =>
       if d.pos then some ("method", if kind == "csT" then (splitCs key).1 else key) else none)
-  let (crows, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], 0, false)
+  let (crows, cdyns, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], #[], 0, false)
   return .ok { name := n, needWit, fields := [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
     ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
     ("pinClasses", Json.arr ((inst.filterMap fun t => match t.getAppFn with
@@ -1987,6 +2128,7 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
     ("opaqueVals", Json.arr (opaques.toArray.map (Json.str ·.toString))),
     ("closure", Json.arr (crows.map fun (kind, key, via, impl) => Json.mkObj [("kind", kind), ("key", key),
       ("via", via), ("impl", implOf env impl), ("implName", impl.toString)])),
+    ("dynClosure", Json.arr (cdyns.map fun (key, via) => Json.mkObj [("key", key), ("via", via)])),
     ("closureBodies", toJson cbodies), ("closureTrunc", ctrunc),
     ("ms", toJson ((← IO.monoMsNow) - t0))] }
 

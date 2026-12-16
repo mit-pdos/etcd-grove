@@ -120,7 +120,13 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   # runtime's `os_beforeExit`, which `Exit` calls): nothing (TrustedCode/os.lean)
   "runtime_beforeExit",
   # (etcd-grove#94 N8) `Getpagesize`: see the comment above `trusted`
-  "Getpagesize"]
+  "Getpagesize",
+  # (etcd-grove#94 pinC boot, 2026-12-16) `setStickyBit` (file.go:351: `Stat`, then `Chmod`, names only), which the
+  # translated `Mkdir` calls only when `!supportsCreateWithStickyBit` (file.go:338; false on Linux,
+  # sticky_notbsd.go:9), and `Getwd` (getwd.go:26: `$PWD` checked against `.` by `stat`, else `syscall.Getwd`), which
+  # `path/filepath`'s translated `unixAbs` calls: `opaque` bodies (TrustedCode/os.lean); nothing is claimed about
+  # them. Until then names-only, translate-closure rows.
+  "setStickyBit", "Getwd"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the `var _ I = ...`
 # assertions convert to interface types

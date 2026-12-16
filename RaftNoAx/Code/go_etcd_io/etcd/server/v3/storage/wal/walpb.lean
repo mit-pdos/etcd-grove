@@ -530,6 +530,7 @@ class Snapshot.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_GetIndex_unfold : MethodUnfold (go.GoType.PointerType Snapshot.ty) go!"GetIndex" Snapshot.GetIndex.impl
   ptr_GetTerm_unfold : MethodUnfold (go.GoType.PointerType Snapshot.ty) go!"GetTerm" Snapshot.GetTerm.impl
   ptr_ProtoMessage_unfold : MethodUnfold (go.GoType.PointerType Snapshot.ty) go!"ProtoMessage" Snapshot.ProtoMessage.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType Snapshot.ty) go!"String" Snapshot.String.impl
 
 attribute [instance] Snapshot.TypeAssumptions.type_repr
   Snapshot.TypeAssumptions.underlying
@@ -552,6 +553,7 @@ attribute [instance] Snapshot.TypeAssumptions.type_repr
   Snapshot.TypeAssumptions.ptr_GetIndex_unfold
   Snapshot.TypeAssumptions.ptr_GetTerm_unfold
   Snapshot.TypeAssumptions.ptr_ProtoMessage_unfold
+  Snapshot.TypeAssumptions.ptr_String_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Record_instance : Record.TypeAssumptions

@@ -402,6 +402,7 @@ class ServeMux.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"ServeHTTP" ServeMux.ServeHTTP.impl
   ptr_findHandler_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"findHandler" ServeMux.findHandler.impl
   ptr_matchOrRedirect_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"matchOrRedirect" ServeMux.matchOrRedirect.impl
+  ptr_matchingMethods_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"matchingMethods" ServeMux.matchingMethods.impl
   ptr_register_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"register" ServeMux.register.impl
   ptr_registerErr_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"registerErr" ServeMux.registerErr.impl
 
@@ -423,6 +424,7 @@ attribute [instance] ServeMux.TypeAssumptions.type_repr
   ServeMux.TypeAssumptions.ptr_ServeHTTP_unfold
   ServeMux.TypeAssumptions.ptr_findHandler_unfold
   ServeMux.TypeAssumptions.ptr_matchOrRedirect_unfold
+  ServeMux.TypeAssumptions.ptr_matchingMethods_unfold
   ServeMux.TypeAssumptions.ptr_register_unfold
   ServeMux.TypeAssumptions.ptr_registerErr_unfold
 
@@ -662,29 +664,44 @@ class Header.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   underlying : go.UnderlyingDirectedEq Header.ty Header.underlying
   method_set : go.MethodSetIs Header.ty [(go!"Add", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Clone", (some (go.signature.Signature [] false [Header.ty]))), (go!"Del", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"Set", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Values", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteSubset", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.MapType go.string go.bool)] false [go.error]))), (go!"net/http.get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"net/http.has", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"net/http.sortedKeyValues", (some (go.signature.Signature [(go.GoType.MapType go.string go.bool)] false [(go.GoType.SliceType keyValues.ty), (go.GoType.PointerType headerSorter.ty)]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error]))), (go!"net/http.writeSubset", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.MapType go.string go.bool), (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Header.ty) [(go!"Add", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Clone", (some (go.signature.Signature [] false [Header.ty]))), (go!"Del", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"Set", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Values", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteSubset", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.MapType go.string go.bool)] false [go.error]))), (go!"net/http.get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"net/http.has", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"net/http.sortedKeyValues", (some (go.signature.Signature [(go.GoType.MapType go.string go.bool)] false [(go.GoType.SliceType keyValues.ty), (go.GoType.PointerType headerSorter.ty)]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error]))), (go!"net/http.writeSubset", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.MapType go.string go.bool), (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error])))]
+  Add_unfold : MethodUnfold Header.ty go!"Add" Header.Add.impl
+  Clone_unfold : MethodUnfold Header.ty go!"Clone" Header.Clone.impl
   Del_unfold : MethodUnfold Header.ty go!"Del" Header.Del.impl
   Get_unfold : MethodUnfold Header.ty go!"Get" Header.Get.impl
   Set_unfold : MethodUnfold Header.ty go!"Set" Header.Set.impl
+  WriteSubset_unfold : MethodUnfold Header.ty go!"WriteSubset" Header.WriteSubset.impl
   get_unfold : MethodUnfold Header.ty go!"get" Header.get.impl
+  ptr_Add_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Add" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Header.ty go!"Add"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
+  ptr_Clone_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Clone" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Header.ty go!"Clone"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
   ptr_Del_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Del" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"Get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
   ptr_Set_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Set" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"Set"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
+  ptr_WriteSubset_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"WriteSubset" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Header.ty go!"WriteSubset"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
   ptr_get_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
 
 attribute [instance] Header.TypeAssumptions.underlying
   Header.TypeAssumptions.method_set
   Header.TypeAssumptions.ptr_method_set
+  Header.TypeAssumptions.Add_unfold
+  Header.TypeAssumptions.Clone_unfold
   Header.TypeAssumptions.Del_unfold
   Header.TypeAssumptions.Get_unfold
   Header.TypeAssumptions.Set_unfold
+  Header.TypeAssumptions.WriteSubset_unfold
   Header.TypeAssumptions.get_unfold
+  Header.TypeAssumptions.ptr_Add_unfold
+  Header.TypeAssumptions.ptr_Clone_unfold
   Header.TypeAssumptions.ptr_Del_unfold
   Header.TypeAssumptions.ptr_Get_unfold
   Header.TypeAssumptions.ptr_Set_unfold
+  Header.TypeAssumptions.ptr_WriteSubset_unfold
   Header.TypeAssumptions.ptr_get_unfold
 
 class stringWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

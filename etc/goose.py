@@ -1118,8 +1118,9 @@ PROJECTS = [
             "internal/nettrace",
             # names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): the names `url.parseHost`'s body
             # refers to (`godebug.Setting` and its `Value`/`IncNonDefault`, `netip.ParseAddr`,
-            # `netip.Addr.Is4`), on branches `url.Parse.spec`'s premise excludes; `net/url` does
-            # not import them (`Code/net/url.toml`), so their initializers never run
+            # `netip.Addr.Is4`), on branches `url.Parse.spec`'s premise excludes; since etcd-grove#94
+            # pinC boot (2026-12-16) `net/url` imports them, those four trusted `opaque` bodies
+            # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
         ],

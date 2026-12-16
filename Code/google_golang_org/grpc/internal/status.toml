@@ -5,9 +5,13 @@
 # `IsRestrictedControlPlaneCode` (the client attempt's `createHeaderFields` calls it on a per-RPC
 # credentials' status error), over `Status.Code`'s spec. (grpc-s0, 2026-12-03, #81 group S stage 0) `RawStatusProto` (the server
 # transport's `writeEarlyAbort` and `WriteStatus`).
+# (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) `FromProto`, `Status.Proto` (a
+# `proto.Clone` of the message, status.go:86, :117) and `NewWithProto` (status.go:49: a
+# `proto.Unmarshal` of the details header, `fmt.Sprintf` on a mismatch), which grpc's translated
+# `status.FromError` and the client transport's `operateHeaders` call; until then names only.
 translate = ["!*", "Status", "Error", "New", "Status.Code", "Status.Message", "Status.Err",
   "Status.String", "Error.Error", "Error.GRPCStatus", "Error.Is", "IsRestrictedControlPlaneCode",
-  "RawStatusProto"]
+  "RawStatusProto", "FromProto", "Status.Proto", "NewWithProto"]
 imports = ["!*", "fmt", "google.golang.org/genproto/googleapis/rpc/status",
   "google.golang.org/grpc/codes", "google.golang.org/protobuf/proto"]
 

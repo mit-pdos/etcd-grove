@@ -6,6 +6,9 @@
 # net/http's `Header.Del` runs (readTransfer's `fixLength` deletes "Content-Length").
 # `MIMEHeader.Get`/`Set` (2026-11-25): net/http's `Header.Get`/`Set` (httpdriver's handlers and checks).
 # `ProtocolError.Error` (2026-11-23): net/http's `readRequestLimit` calls `Error()` on the header reader's errors.
-translate = ["!*", "CanonicalMIMEHeaderKey", "validHeaderFieldByte", "MIMEHeader.Del", "MIMEHeader.Get", "MIMEHeader.Set", "ProtocolError.Error"]
-imports = ["!*"]
+translate = ["!*", "CanonicalMIMEHeaderKey", "validHeaderFieldByte", "MIMEHeader.Del", "MIMEHeader.Get", "MIMEHeader.Set", "ProtocolError.Error",
+             # (#94 pinC http, 2026-12-16) the translate closure of net/http's translated bodies
+             "canonicalMIMEHeaderKey", "toLower", "commonHeader", "commonHeaderOnce", "initCommonHeader",
+             "TrimString", "isASCIISpace", "MIMEHeader.Add"]
+imports = ["!*", "sync"]
 translate_types = true

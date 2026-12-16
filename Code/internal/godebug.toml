@@ -1,5 +1,13 @@
 # Names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): what `net/url.parseHost`'s body names, on the
-# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`). No package
-# translated here imports this one, so its initializer never runs.
+# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`).
+# (etcd-grove#94 pinC boot, 2026-12-16) `net/url` imports it (`Code/net/url.toml`), so that its
+# `Assumptions` pin the two methods `parseHost` calls, `Setting.Value` (godebug.go:157) and
+# `Setting.IncNonDefault` (godebug.go:121): `opaque` bodies (TrustedCode/internal/godebug.lean), the same in
+# every semantics instance; nothing is claimed about them. Until then names-only, translate-closure rows of
+# every axiom whose classes pin `parseHost`. The package's `init` (godebug.go:217: the runtime hooks
+# `setUpdate(update)`, `setNewIncNonDefault(newIncNonDefault)`, `go:linkname`s with no Go body), which
+# importing it now runs, is trusted too: a model that does nothing (the same file says why that is faithful).
+# The package variables (`cache`, `empty`, `updateMu`, `stderr`) have no initializer.
 translate = ["!*"]
 imports = ["!*"]
+trusted = ["Setting.Value", "Setting.IncNonDefault", "init.0"]
