@@ -7,11 +7,18 @@ model body, proved in every semantics instance with Lean's three axioms only, so
   do when they return at `s.stopping` (`server.go:2280`, `2302`).
 - `rangeStream`: the model returns `nil` having sent nothing; the post gives back the readers, the trace,
   and the request's mutable fields (`rangeRequestBack_of_own`).
-`NewRaftLoggerZap` and `leaseTimeToLive` have none (`notes/axiom-review/pinN3-etcdserver.md`).
+- `leaseTimeToLive` (etcd-grove#94 S, 2026-12-16): the model returns `nil, errors.ErrTimeout`, what the
+  real follower path returns once its request timeout expires (`v3_server.go:663-664`); the post's error
+  arm: `ErrTimeout` an `errors.New` error (`applyErrIs`), whose `errors.Is` against `lease.ErrLeaseNotFound`
+  is false (two leaves of different messages, `errIsTrue_leaf_ne`), so the not-found clause holds vacuously
+  (`notes/axiom-review/pinS-lease.md`).
+`NewRaftLoggerZap` has none (`notes/axiom-review/pinN3-etcdserver.md`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImplOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 
 @[expose] public section
 
@@ -62,6 +69,66 @@ theorem EtcdServer.rangeStream.implOk_witness :
   ileft
   ipureintro
   rfl
+
+/-- `leaseTimeToLive`'s model: `return nil, errors.ErrTimeout` (the follower path's request timeout,
+`v3_server.go:663-664`). -/
+def EtcdServer.leaseTimeToLive.implModel : val :=
+  LamV "s" (Lam "ctx" (Lam "r"
+    (Pair (Val #(null : Loc))
+      (App (Val (GoInstruction (GoLoad go.error)))
+        (App (Val (GoInstruction (GlobalVarAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout)))
+          (Val #()))))))
+
+/-- `leaseTimeToLive`'s model meets the axiom's statement: the error arm, `ErrTimeout`. -/
+theorem EtcdServer.leaseTimeToLive.implOk_witness :
+    EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.implModel := by
+  intro _ s E ρ γr γl ctx cd r dq v m
+  wp_start as ⟨-, -, -, -, -, -, -, -, Htk, -, -, Hr⟩
+  -- `ErrTimeout`: an `errors.New` error with its message cell (the errors package's facts)
+  ihave #Herr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Herr
+  icases Hei with ⟨-, #Hev, #HEC⟩
+  ihave #NTO := EtcdGrove.errorsNewVars_mem
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout)
+    (m := go!"etcdserver: request timed out")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
+  ihave #CTO := EtcdGrove.errVarCells_mem
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout)
+    (m := go!"etcdserver: request timed out")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ HEC
+  ihave #LTO := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NTO
+  iunfold errVarLeaf at LTO
+  icases LTO with ⟨%eTO, #HeTO, %HlTO, #HmTO⟩
+  -- `ErrLeaseNotFound`'s message cell (the lease package's facts)
+  ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hlp
+  icases Hli with ⟨-, -, -, -, -, -, -, #CLNF, -⟩
+  ihave #Hap := EtcdGrove.errVarApart_of go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout
+    go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"etcdserver: request timed out"
+    go!"lease not found" (by decide) $$ CTO CLNF
+  iunfold errVarApart at Hap
+  icases Hap with ⟨%e1, %e2, #H1, #H2, %Hne⟩
+  icombine HeTO H1 gives %h1
+  cases h1
+  try unfold EtcdServer.leaseTimeToLive.implModel
+  wp_auto
+  iapply HΦ
+  iframe Htk Hr
+  iright
+  isplitr
+  · ipureintro; exact ⟨rfl, by simp⟩
+  isplitr
+  · iapply applyErrIs_leaf eTO HlTO $$ HmTO
+  imodintro
+  iintro %e #He Hi -
+  icombine H2 He gives %h2
+  cases h2
+  iexfalso
+  iapply errIsTrue_leaf_ne eTO _ HlTO Hne $$ Hi
 
 end witnesses
 
