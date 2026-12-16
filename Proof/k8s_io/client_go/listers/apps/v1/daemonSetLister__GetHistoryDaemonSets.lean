@@ -174,7 +174,7 @@ theorem daemonSetLister.GetHistoryDaemonSets.wp_proof
         · iexists ls0; iframe #
     · obtain ⟨rfl, hval⟩ := Herr
       iunfold selOk at Hsel1
-      icases Hsel1 with ⟨%i1, %hi1, #Hemp, #Hmat⟩
+      icases Hsel1 with ⟨%i1, %hi1, %-, #Hemp, #Hmat⟩
       subst hi1
       wp_auto
       wp_bind (App (Val #(methods i1.ty go!"Empty" i1.v)) (Val #()))

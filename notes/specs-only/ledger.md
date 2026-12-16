@@ -58327,3 +58327,24 @@ Change:
 Polarity: preconditions gain premises (claims less), discharged at every caller from facts they already had; no post changes; no top-level statement changes (every result above the changed Links already took `[HasExt reflectExt]`).
 
 Decision: approved by coordinator-E #94 7754372658 (the kind premise "or the equivalent form the post needs"); the `layoutModelled` premise and the `[HasExt reflectExt]` binder are what the body's `Value.Elem` needs (above), reported to the N lead for E.
+
+### 2026-12-15, #94 7746664961, zeldovich-proving-2 (dyn helper prod), `LabelSelectorAsSelector`'s selector is a `nothingSelector` or an `internalSelector` (branch `p2-pinlabels/2026-12-16`, after N9b landed)
+
+Spec: `selOk` (`Proof/k8s_io/apimachinery/pkg/apis/meta/v1/SelDefs.lean`), hence `LabelSelectorAsSelector.spec`'s and
+N9b's `implSpec`'s post.
+
+Defect: `selOk sel S` claims `Empty`/`Matches` of a selector of no fixed type (pin gate `dyn
+labels.LabelSelectorAsSelector.wp_proof .Empty`/`.Matches`).
+
+Evidence: `LabelSelectorAsSelector` (apimachinery `ef23adaea1b3` of the fork, `pkg/apis/meta/v1/helpers.go:36-77`)
+returns `labels.Nothing()` (`sharedNothingSelector`, a `nothingSelector{}`, `pkg/labels/selector.go:113-118`),
+`labels.Everything()` (`sharedEverythingSelector`, an `internalSelector{}`, `:96-98`), or `NewSelector().Add(...)`
+(an `internalSelector`, `:134`, `Add` returns `internalSelector`), or `nil` with an error.
+
+Change: `selOk` gains `⌜i.ty = labels.nothingSelector.ty ∨ i.ty = labels.internalSelector.ty⌝` (stronger; its only
+consumers, the two `daemonSetLister` proofs, take one more `%-`); labels' toml translates
+`nothingSelector.Empty`/`Matches` and trusts `internalSelector.Matches` (opaque body,
+`TrustedCode/k8s_io/apimachinery/pkg/labels.lean`, `selector.go:422-429`; NEW trusted entry); the axiom
+(`implOk`, N9b) also takes `[k8s_io.apimachinery.pkg.labels.Assumptions]` (besides meta/v1's). N9b gave it no witness.
+
+No top-level statement changes. Decision: pending.
