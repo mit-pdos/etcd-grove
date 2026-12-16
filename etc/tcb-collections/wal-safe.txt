@@ -12,21 +12,21 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 3126327712708823713
-axiom Perennial.runtime.init_0_implOk 2073597028867437181
-axiom Perennial.runtime.init_1_implOk 15652516644263370511
-axiom Perennial.runtime.init_2_implOk 12904811012962445282
-axiom Perennial.runtime.init_3_implOk 11405850961360547074
-axiom Perennial.runtime.init_4_implOk 9269803476589998276
-axiom Perennial.runtime.init_5_implOk 8520621303373712997
-axiom Perennial.runtime.init_6_implOk 14790977979257234402
-axiom Perennial.runtime.init_7_implOk 17592556157448232472
-axiom Perennial.runtime.init_8_implOk 17599075784069135901
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 2493260743425913504
+axiom Perennial.runtime.init_0_implOk 8835672041909455760
+axiom Perennial.runtime.init_1_implOk 3709136534119178378
+axiom Perennial.runtime.init_2_implOk 17161017815258510232
+axiom Perennial.runtime.init_3_implOk 1251056501841348958
+axiom Perennial.runtime.init_4_implOk 17359466306699613573
+axiom Perennial.runtime.init_5_implOk 3248830324303841361
+axiom Perennial.runtime.init_6_implOk 2609875115332720993
+axiom Perennial.runtime.init_7_implOk 17614649628726903692
+axiom Perennial.runtime.init_8_implOk 15918245157645201989
 axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
 axiom fmt.SscanfWalName.wp_proof 18255759091157858522
 axiom prometheus.NewGauge.implOk 254835783266427343
 axiom prometheus.NewHistogram.implOk 3373839627032689476
-axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom time.Time.Format.wp_proofBroken 4618445846721919935
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl

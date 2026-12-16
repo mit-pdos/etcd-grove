@@ -20,9 +20,9 @@ axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
 axiom Perennial.encoding.gob.NewEncoder.implOk 15045627609289315735
-axiom Perennial.encoding.gob.init_0_implOk 1331779374977457459
-axiom Perennial.encoding.gob.init_1_implOk 11228785158456942220
-axiom Perennial.encoding.gob.init_2_implOk 15761110668360542440
+axiom Perennial.encoding.gob.init_0_implOk 15297889163606527244
+axiom Perennial.encoding.gob.init_1_implOk 5466348003712202968
+axiom Perennial.encoding.gob.init_2_implOk 15958830696512056718
 axiom Perennial.encoding.gob.opaqueInitsOk 8634308199381388914
 axiom Perennial.encoding.gob.wireBytes_exists 7103369809988275534
 axiom Perennial.encoding.gob.wireBytes_peel 15891221797887876713
