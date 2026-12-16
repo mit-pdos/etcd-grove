@@ -73,3 +73,48 @@ renames `unpinned AX T.M` to `dyn AX .M`, for a statement's own `MethodResolve`)
 statement's own walk changed either: the raw output's `ulyType` dependencies are the old ones only
 (`grpc.ServerStream` 12, `internal/reflectlite.Type` 14). Whether the interface calls in a pinned body should
 themselves be reported (`dyn` lines of the closure) is the closure rule's design, not this change: for E.
+
+## `dyn-closure`: interface calls inside pinned translated bodies (a report, not gating)
+
+Coordinator-E (#94 7780689502 item 2) approved the change above and ruled that the interface calls inside
+pinned translated bodies be **reported**, non-gating first, measured, gating decided later.
+
+- `etc/PinCheck.lean`: `bodyDeps` keeps the body walk's `dyn` dependencies (the statement walk's recognition:
+  an interface type, a type the walk cannot name, or the named-interface rule, chains and generics included)
+  as `("dyn", T.M)` (`.M` when the receiver type is an interface written out or unnamed, `T.M` for a named
+  interface type `T`); `closureOf` collects them, once per `(method, via)`, `via` the pinned function whose
+  body makes the call (as the `closure` rows' `via`), into the axiom's JSON field `dynClosure`. Not a
+  dependency of the statement, so no finding, no witness need, no baseline line.
+- `etc/pin-check.py`: a report section `dyn-closure (informational, not gating)`: totals, by axiom, by method
+  (`-v`: all, and the rows `axiom: method (via F)`); `--no-closure` drops it with the closure rows.
+- Selftests: `dyncl_Close_iface` (an interface type in a pinned body), `dyncl_Flush_named` (a named interface
+  type, by a class's fact) give a `dyn-closure` entry and no finding; `closure_dyncl_nofact` (the same named
+  type, no fact: a `closure` row, no `dyn-closure`), `clear_cl_direct` (a direct pinned method call) and every
+  other `clear_cl_*`/`closure_*` give none. `--selftest`: 154/154.
+
+Not covered (pre-existing, unchanged): a method call in a body that a type fact in force makes a fixed
+entry (`dynT`) is neither a `closure` entry nor a `dyn-closure` one (bodies rarely carry type facts).
+
+### Measurement (VM, 2026-12-16; p2-pinC 51f66d403f4 + this change, Perennial pinC-a17 9daefd174, uncommitted pin as the lead's integ1)
+
+`lake build` green (78439 jobs); selftest 154/154; `pin-check --check`: 0 new, 306 stale (all the closure
+rows, as integ1). The `tcb: NEW` lines (`net.netip.ParseAddr`, `os.Getwd`, `os.setStickyBit` opaques ...) are
+the integration's, as in integ1.
+
+**dyn-closure: 2239 (axiom, method, via) rows on 84 axioms; 231 distinct methods, 514 distinct (method, via).**
+
+By axiom (top): `bootstrap.wp_proof{One,Restart,Unserved,_dist}` 207 each, `etcd_dist.Serve_dist` 132,
+`EtcdServer.leaseTimeToLive.implOk` 110, `grpc.Server.Serve` 98, `grpc.ClientConn.NewStream` 80,
+`grpc.ClientConn.Invoke` 79, `etcd_dist.RequestProgress_dist` 76, `etcd_dist.Watch_dist`/`authd.WatchOn_dist` 75,
+`net.http.Serve` 53, `authd.Lease_*On_dist` 50 each, `EtcdServer.rangeStream.implOk` 45.
+
+By method (axioms x callers, top): `reflect.Type.String` 149, `.Error` 134, `context.Context.Value` 87,
+`context.Context.Done` 76, `context.Context.Err` 72, `context.canceler.cancel` 53, `bbolt.Logger.Errorf` 52,
+`net.Conn.Close` 47, `sort.Interface.Swap` 40, `fmt.{Formatter.Format,GoStringer.GoString,Stringer.String}`
+37 each, `io.Writer.Write` 37, `.Unwrap` 34, `sort.Interface.Less` 32, `context.Context.Deadline` 31. Only 7
+of the 231 methods are on an unnamed/written-out interface (`.Error`, `.Unwrap`, `.String`, `.As`, `.Is`,
+`.testEmbeddedByValue`, `.Temporary`); the rest are named interface types.
+
+By caller (`via`, among the printed rows): `fmt.pp.handleMethods` dominates (40), then `zap.Logger.check`,
+`context.parentCancelCtx`, `fmt.pp.{printArg,fmtPointer,doPrintf,badVerb}`, `zapcore.CheckedEntry.Write`.
+Full output: `/shared/tmp/ps2/pinC/gate/full2b-keep.out` (the `-v` rows cut at 600 lines) and `full2.out`.

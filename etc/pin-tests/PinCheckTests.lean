@@ -361,6 +361,41 @@ axiom clear_cl_opaque [FuncUnfold ptop [] popq.impl] :
 axiom unpin_cl_top :
   ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
 
+/-! #### Interface calls inside pinned translated bodies (`dyn-closure`, a report; coordinator-E #94
+7780689502 item 2): `pdyn`'s body calls `Close` through an interface type, `pdynN`'s `Flush` on a named type
+(`pintest.J`) a class may give an interface underlying type, `pdir`'s `M` directly on `pT` -/
+
+noncomputable def pdyn : GoString := go!"pintest.dyn"
+noncomputable def pdyn.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve (go.GoType.InterfaceType []) go!"Close"))) (Var "x")) (Val #())))
+abbrev jTy : go.GoType := go.GoType.Named go!"pintest.J" []
+noncomputable def pdynN : GoString := go!"pintest.dynN"
+noncomputable def pdynN.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve jTy go!"Flush"))) (Var "x")) (Val #())))
+noncomputable def pdir : GoString := go!"pintest.dir"
+noncomputable def pdir.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve pT.ty go!"M"))) (Var "x")) (Val #())))
+
+/-- a pinned body calling through an interface type: a `dyn-closure` entry `.Close` via `pintest.dyn`,
+no finding -/
+axiom dyncl_Close_iface [FuncUnfold pdyn [] pdyn.impl] :
+  ⊢ (WP (App (Val #(functions pdyn [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- through a named interface type (the named-interface rule, in a body): `pintest.J.Flush` -/
+axiom dyncl_Flush_named [FuncUnfold pdynN [] pdynN.impl]
+    [go.UnderlyingDirectedEq jTy (go.GoType.InterfaceType [])] :
+  ⊢ (WP (App (Val #(functions pdynN [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the same with no class fixing `pintest.J`'s underlying type: the method is an entry, unpinned
+(`closure`), and no `dyn-closure` -/
+axiom closure_dyncl_nofact [FuncUnfold pdynN [] pdynN.impl] :
+  ⊢ (WP (App (Val #(functions pdynN [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a direct call of a pinned method: no finding and no `dyn-closure` -/
+axiom clear_cl_direct [FuncUnfold pdir [] pdir.impl] [MethodUnfold pT.ty go!"M" pT.M.impl]
+    [FuncUnfold pleaf [] pleaf.impl] :
+  ⊢ (WP (App (Val #(functions pdir [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
 /-! ### G-3: a held method-set condition contradicted by a type fact found later on the path -/
 
 abbrev unwrapSig : go.signature := go.Signature [] false [go.error]
