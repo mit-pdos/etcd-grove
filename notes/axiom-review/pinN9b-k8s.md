@@ -38,7 +38,7 @@ Translating instead (brief step 1): none of the 14 is a small proof over its bod
 | `apimeta.GetItemsPtr.implOk` | `.wp_proof` | `api/meta/help.go:80` | `implOk_witness`: the model asserts the argument to `*ObjList` (`TypeAssert`), takes `Items`'s address (`StructFieldRef`), converts it to `interface{}` and returns it with `nil`: the post exactly, which is what the real one returns for a `*ObjList` |
 | `meta.SetList.implOk_objList` | `.wp_proof_objList` | `api/meta/help.go:294` | none: the post sets `Items` to a fresh non-nil slice of the objects' structs (`deepRep`). A model would copy each `*Obj`'s struct into a new slice. That is possible, but it needs the `deepRep` of `Obj`: a follow-up |
 | `labels.LabelSelectorAsSelector.implOk` | `.wp_proof` | `apis/meta/v1/helpers.go:36` | none, and a `dyn` G1 case (the dyn agent's): `selOk sel S` claims the `Empty`/`Matches` methods of the returned `labels.Selector`, whose type it does not fix. The fix pins the type (`internalSelector`, or `nothingSelector` for nil) in the post, in the Spec and in this `implSpec` |
-| `conversion.EnforcePtr.implOk` | `.wp_proof` | `conversion/helper.go:27` | none: see "EnforcePtr" below |
+| `conversion.EnforcePtr.implOk` | `.wp_proof` | `conversion/helper.go:27` | `implOk_witness` (2026-12-15, after a spec change): the model `reflect.ValueOf(obj).Elem()`, nil error; see "EnforcePtr" below |
 
 ## `storage/feature`'s checker (item 2; a spec change, ledger entry)
 
@@ -69,14 +69,28 @@ string, so the fact claims less. This is a slip in this repository's spec, not a
 ## `EnforcePtr`
 
 The function translates (`reflect.ValueOf`, `Kind`, `IsNil`, `Elem`; Perennial's `Proof/reflect` proves
-their specs), but the proof needs a spec change:
-- `Value.Elem`'s spec requires `[go.NotLayoutModelled T]` and `go.kindOf (underlying T) = some k`.
-- The axiom's post `reflElem v T p` itself requires the kind to exist, and claims it for every `T`.
+their specs), but N9b's statement had no model:
+- `Value.Elem`'s spec requires `[go.NotLayoutModelled T]` and `go.kindOf (underlying T) = some k`, and its
+  linked result `[HasExt reflectExt]`.
+- The axiom's post `reflElem v T p` itself requires the kind to exist, and claimed it for every `T`.
 
-No closed model can produce `reflElem` for a `T` without a kind, so there is no witness. The fix is a
-proof over the body with those two premises added to the spec, discharged by its two callers (etcd3's
-`Link`, the k8s etcd3 example's `Link`) at concrete types. That is a spec change with a ledger entry,
-not done in N9b.
+No closed model can produce `reflElem` for a `T` without a kind. Fixed 2026-12-15 (helper pinEnforce,
+coordinator-E #94 7754372658; ledger "`conversion.EnforcePtr`'s post for every `GoType`"):
+- `EnforcePtr.spec`/`implSpec` take `go.layoutModelled T = false` and `∃ k, go.kindOf (underlying T) = some k`;
+  the axiom and `wp_proof` take `[HasExt reflectExt]` (the axiom also `include sem in`).
+- `runtime.SetZeroValue.spec` takes the same two premises, which its proof passes on.
+- The callers discharge them from facts they had: etcd3's `DeleteG`/`GuaranteedUpdateG` from the store's
+  `ObjSpec` (`objTy_kind`, `objTy_notLayoutModelled`), `GetList` at `[]objTy` (`rfl`; kind 23 by `simp
+  [go.kindOf]`), the k8s etcd3 driver's `driver_zeroOk` (`SetZeroValue` at `objTyD`) from
+  `objTyD_kind`/`objTyD_notLayoutModelled`. The Links' `conversion.wp_EnforcePtr`/`runtime.wp_SetZeroValue`
+  gain `[HasExt reflectExt]`; every result applying them already had it. No top-level statement changes.
+- Witness `conversion.EnforcePtr.implOk_witness` (`ImplOkWitness.lean`, imported by `EnforcePtr.lean`): the
+  model is the body's success path without the checks, `reflect.ValueOf(obj).Elem()` and a nil error, proved
+  with `reflect.wp_ValueOf_reflPtr` and `reflect.Value.wp_Elem_reflPtr` (Perennial `Proof/reflect/Results.lean`).
+
+The body could now be proved instead of pinned (brief step 1: `ValueOf`, `Kind`, `IsNil`, `Elem` all have
+results), which would drop the axiom; not done here (the package is names-only, and translating
+`EnforcePtr` brings `fmt.Errorf` into its error paths).
 
 ## Not in N9b
 

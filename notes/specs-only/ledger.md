@@ -57958,3 +57958,21 @@ Proposed change:
 Polarity: the precondition of the axiom gains premises (claims less); `NewProber`'s post gains an opaque pure fact (claims more, of one fixed function, true of its code); the package fact gains a conjunct already proved. No top-level statement changes. The axiom is then pinned (N batch: goose `trusted`, opaque `addPeerToProber.impl`, `addPeerToProber.implOk` with a witness).
 
 Decision: proposed, goes to coordinator-E with the N batch.
+
+### 2026-12-15, #94 N batch (N9b row `EnforcePtr`), zeldovich-proving-2 (helper pinEnforce), `conversion.EnforcePtr`'s post for every `GoType`
+
+Spec: `conversion.EnforcePtr.spec` (`Spec/k8s_io/apimachinery/pkg/conversion/EnforcePtr.lean`) and `conversion.EnforcePtr.implSpec` (`Proof/k8s_io/apimachinery/pkg/conversion/ImplOk.lean`, axiom `conversion.EnforcePtr.implOk`, N9b's restatement of the old axiom `conversion.EnforcePtr.wp_proof`); with them `runtime.SetZeroValue.spec` (`Spec/k8s_io/apimachinery/pkg/runtime/SetZeroValue.lean`), whose proof calls `EnforcePtr` at its own `T`.
+
+Defect: the post `reflElem v T p` is claimed for every Lean `go.GoType` `T`, but `reflElem v T p` contains `∃ k, go.kindOf (underlying T) = some k` (`Perennial/Proof/reflect/Values.lean`), false for a `T` the model gives no kind: the axiom is unsatisfiable at such a `T`, so no closed model of the body exists (`notes/axiom-review/pinN9b-k8s.md`). Second, the real body (apimachinery `0b7d352f711c` `pkg/conversion/helper.go:27`: `reflect.ValueOf(obj)`, `Kind`, `IsNil`, `v.Elem()`) runs on Perennial's model of `reflect`, translated with its bodies over the reflection extension: `Value.Elem` (`Perennial/Spec/reflect/Value__Elem.lean`) reads `T`'s kind (`internal/reflectcore.TypeKind`), which is stuck on a `go.layoutModelled` `T` (`Perennial/GooseLang/Ext/Reflect/Impl.lean`, "The `layoutModelled` guard"), and needs the extension (`[HasExt reflectExt]`) at all. So the claim was also false of the real code at a layout-modelled `T` and in an instance without the extension.
+
+Evidence: `reflect.Value.Elem.spec` takes `[go.NotLayoutModelled T]` and `go.kindOf (underlying T) = some k`; `reflect.Value.wp_Elem` (Perennial `Proof/reflect/Link.lean`) takes `[HasExt reflectExt]`. Every caller passes a `T` with both: etcd3's store (`DeleteG`, `GuaranteedUpdateG`: the store's object type `c.S.objTy`, whose `ObjSpec` already has `objTy_kind` and `objTy_notLayoutModelled`; `GetList`: `[]objTy`, kind `Slice` (23), not a named type) and `SetZeroValue`'s one caller (the k8s etcd3 driver's `driver_zeroOk`, at `objTyD`: `objTyD_kind`, `objTyD_notLayoutModelled`).
+
+Change:
+- `EnforcePtr.spec`/`implSpec` take two premises after `T p`: `go.layoutModelled T = false` and `∃ k : Nat, go.kindOf (underlying T) = some k`.
+- The axiom `conversion.EnforcePtr.implOk` and the theorem `conversion.EnforcePtr.wp_proof` take `[HasExt reflectExt]` (and the axiom `include sem in`, as the batch's witnessed axioms); the generated Links' `conversion.wp_EnforcePtr` and `runtime.wp_SetZeroValue` get it (`etc/link_exts.py`), and every result that applies them already had it.
+- `runtime.SetZeroValue.spec` takes the same two premises (after `x`), passed to `EnforcePtr`.
+- Witness `conversion.EnforcePtr.implOk_witness` (`ImplOkWitness.lean`): the model `reflect.ValueOf(obj).Elem()` with a nil error, over Perennial's `reflect`.
+
+Polarity: preconditions gain premises (claims less), discharged at every caller from facts they already had; no post changes; no top-level statement changes (every result above the changed Links already took `[HasExt reflectExt]`).
+
+Decision: approved by coordinator-E #94 7754372658 (the kind premise "or the equivalent form the post needs"); the `layoutModelled` premise and the `[HasExt reflectExt]` binder are what the body's `Value.Elem` needs (above), reported to the N lead for E.
