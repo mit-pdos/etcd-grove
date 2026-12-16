@@ -131,7 +131,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       · imodintro; iintro -; iexact Hn
   ihave Hout := Rep.blank_own out $$ Hblank
   (try wp_auto)
-  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc', #Hctx', %vver, #Hver⟩
+  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc', -, #Hctx', %vver, #Hver⟩
   subst Hc'
   (try wp_auto)
   wp_apply wp_filter opts vs retryApplyOk (fun _ => inferInstance) $$ [$Hopts]
@@ -205,9 +205,12 @@ theorem Client.unaryClientInterceptor.wp_proof
       itrivial
     iapply HΨ
     iframe
-    icases Hres with (⟨%He, Hm⟩ | ⟨%He, #Hse, #Hcl, -, -, -, %d, #Hd, -, -, Heo⟩)
+    icases Hres with (⟨%He, Hm⟩ | Hres)
     · ileft; iframe; ipureintro; exact He
-    · iright; iframe Hcl Hse
+    · ihave Hres := grpcAttemptErr_arm method addr Rep out Ψe err $$ Hres
+      iunfold grpcAttemptErrArm at Hres
+      icases Hres with ⟨%He, #Hse, #Hcl, -, -, -, %d, #Hd, -, -, Heo⟩
+      iright; iframe Hcl Hse
       isplitl []
       · ipureintro; exact He
       · iapply ifcErrOut_of_attempt $$ Hd Heo
@@ -313,13 +316,16 @@ theorem Client.unaryClientInterceptor.wp_proof
         iapply BigSepL.bigSepL_nil.2
         itrivial
       icases Hpbs with ⟨Hpb, -⟩
-      icases Hres with (⟨%He, Hm⟩ | ⟨%He, #Hse, #Hcl, Hout, #Hnl, -, %d, #Hd, %Hnr, HnrW, Heo'⟩)
+      icases Hres with (⟨%He, Hm⟩ | Hres)
       · subst He
         (try wp_auto)
         wp_for_post
         iapply HΨ
         iframe
         ileft; iframe; ipureintro; rfl
+      ihave Hres := grpcAttemptErr_arm method addr Rep out Ψe err $$ Hres
+      iunfold grpcAttemptErrArm at Hres
+      icases Hres with ⟨%He, #Hse, #Hcl, Hout, #Hnl, -, %d, #Hd, %Hnr, HnrW, Heo'⟩
       obtain ⟨Hne, Hce⟩ := He
       -- (stage B′) a write's connection refuses it at no endpoint: refusal-free endpoints
       -- (`noRefusalAt`) or flagged entries (`isGrpcRpcsNR`)

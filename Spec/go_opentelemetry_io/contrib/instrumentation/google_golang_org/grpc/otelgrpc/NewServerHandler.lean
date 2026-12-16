@@ -34,13 +34,18 @@ under otel's key, its tracer's `Start`'s, an SDK or no-op span, is a span, `grpc
 triples, in place of an opaque `Prop`; the post was `⌜h ≠ nil ∧ grpcStatsHandlerOk h⌝`. 2026-12-04, #81
 grpc-otelopt, ledger: the premise `[∗list] o ∈ os, otelSrvOptOk o`, `Defs.lean`; without it the axiom
 was false: `NewServerHandler(nil)` panics in `newConfig`'s `o.apply(c)`, and an option carrying user
-code makes the handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`.) -/
+code makes the handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`.) (#94 dyn,
+2026-12-15) The handler is stated at its dynamic type, a `*serverHandler` (otelgrpc v0.71.0
+`stats_handler.go:55,91`: `h := &serverHandler{config: c}`, `return h`), so that `grpcStatsHandlerOk`'s
+four triples are about `*serverHandler`'s methods (names only today: `notes/axiom-review/pindyn-grpc.md`),
+not an instance's choice. -/
 abbrev otelgrpc.NewServerHandler.spec : Prop :=
   ∀ (sl : GoSlice) (os : List GoInterface),
   {{ (sl ↦*□ os ∗ [∗list] o ∈ os, otelSrvOptOk o : IProp GF) }}
     (App (Val (@! go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler))
       (Val #sl))
-  {{ (h : GoInterface), RET #h; grpcStatsHandlerOk h }}
+  {{ (h : GoInterface), RET #h; ∃ l : Loc, ⌜h = interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l⌝ ∗
+      grpcStatsHandlerOk (interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l) }}
 
 end spec
 

@@ -92,7 +92,7 @@ theorem Client.streamClientInterceptor.wp_proof
   iunfold retryClientOk at Hc'
   icases Hc' with ⟨%Hcn, #Hlg, -⟩
   (try wp_auto)
-  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc'', #Hctx', %vver, #Hver⟩
+  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc'', -, #Hctx', %vver, #Hver⟩
   subst Hc''
   (try wp_auto)
   ihave #Hec : iprop(▷ isEtcdConn cconn ceps) $$ []

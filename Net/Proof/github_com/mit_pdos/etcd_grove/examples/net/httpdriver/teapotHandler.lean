@@ -49,7 +49,7 @@ theorem teapotHandler.wp_proof : teapotHandler.spec (GF := GF) (hG := hG) := by
   icases Hhreq with ⟨%B, -, #HgB⟩
   ihave #Hops2 := Hops
   iunfold net.http.respOps at Hops2
-  icases Hops2 with ⟨%wi, %Hw, -, -, -⟩
+  icases Hops2 with ⟨%wi, %Hw, -, -, -, -⟩
   subst Hw
   wp_func_call
   wp_auto

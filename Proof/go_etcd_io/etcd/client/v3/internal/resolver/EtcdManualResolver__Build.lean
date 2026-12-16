@@ -47,7 +47,7 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
   iunfold etcdResolverSt at Hst
   icases Hst with ⟨%mr, %sl, %sc, %cc0, %ls, %Hrnn, HR, Hend, #Hsl, Hsc, #Hsco, #Hfix, Hcc0, Hls⟩
   iunfold grpcResolverCCOk at Hcc
-  icases Hcc with ⟨%ii, %Hccv, #HUpd, #HParse⟩
+  icases Hcc with ⟨%ii, %Hccv, %_, #HUpd, #HParse⟩
   subst Hccv
   wp_auto
   wp_apply HParse $$ [] as %p ⟨%Hpnn, #Hp⟩

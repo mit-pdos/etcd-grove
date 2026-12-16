@@ -40,7 +40,10 @@ theorem apply.newQuotaApplierV3.wp_withQuota
   intro lg cfg be base Hbuq
   wp_start as ⟨#Hlg, #HB⟩
   wp_auto
-  wp_apply hNBQ _ _ _ _ Hbuq $$ [$Hlg $HB] as %q #Hq
+  wp_apply hNBQ _ _ _ _ Hbuq $$ [$Hlg $HB] as %q #Hq0
+  ihave #Hq : apply.isQuota q $$ []
+  · icases Hq0 with ⟨%l, (⟨%Hql, #H⟩ | ⟨%Hql, #H⟩)⟩ <;> (subst Hql; iexact H)
+  iclear Hq0
   wp_alloc p as Hp
   iStructNamed Hp
   ipersist applierV3
