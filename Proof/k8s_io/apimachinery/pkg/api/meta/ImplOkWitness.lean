@@ -28,8 +28,10 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.api.«meta».Assumptions]
-variable [dpkg : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+variable [objListRepr : go.TypeReprUnderlying github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList.underlying
+    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList]
 
+include objListRepr in
 /-- `GetItemsPtr`'s model on a `*ObjList`: `&list.(*ObjList).Items`, as an `interface{}`, and `nil`. -/
 theorem apimeta.GetItemsPtr.implOk_witness :
     apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG)
@@ -37,7 +39,7 @@ theorem apimeta.GetItemsPtr.implOk_witness :
         Pair (App (Val (GoInstruction (Convert
                 (go.GoType.PointerType (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty))
                 (go.GoType.InterfaceType []))))
-              (App (Val (GoInstruction (StructFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList.ty go!"Items")))
+              (App (Val (GoInstruction (StructFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList.underlying go!"Items")))
                 (App (Val (GoInstruction (TypeAssert
                   (go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList.ty)))) (Var "list"))))
           (Val #GoInterface.nil) : val) := by

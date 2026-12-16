@@ -20,7 +20,7 @@ roots ^backend\.snapshot\.wp_WriteTo$
 roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
-axiom DescribeConfChange.wp_proof 1235282686744098514
+axiom DescribeConfChange.wp_proof 14028667838809238144
 axiom backend.newBoltLoggerZap.wp_proof 260472185906034745
 axiom binary.WriteUint8.wp_proof 5659800279973249773
 axiom context.WithValue.wp_proof 16513716143957745207
@@ -38,8 +38,8 @@ axiom http.reqURL_ok 17630709597659343795
 axiom http.respReadAny_of_ok 16149065846400434813
 axiom http.respWrite_ok 1396518125846946021
 axiom httputil.GracefulClose.implOk 12298250196529029199
-axiom io.Pipe.wp_proof 5422688041554464011
-axiom io.PipeWriter.CloseWithError.wp_proof 10224810408854008951
+axiom io.Pipe.wp_proof 7456660889421495535
+axiom io.PipeWriter.CloseWithError.wp_proof 2435796327869550968
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
 axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
@@ -54,16 +54,16 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 11842967627423935043
-axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom rafthttp.addPeerToProber.implOk 13511085496356184933
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom semver.NewVersion.wp_proof 7161549788123714328
-axiom snap.NewMessage.implOk 14052867613292409959
-axiom snap.Snapshotter.DBFilePath.implOk 17951113349852040610
-axiom sort.SliceIsSorted.implOk 8378477235256374625
-axiom storage.NewBackendQuota.wp_proof 1916002114114220481
-axiom strings.ToLower.implOk 14179716517871294689
+axiom snap.NewMessage.implOk 5427618124658198524
+axiom snap.Snapshotter.DBFilePath.implOk 9421723755969869756
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom storage.NewBackendQuota.wp_proof 11285219194103502195
+axiom strings.ToLower.wp_proof 9617650465646616630
 axiom types.NewURLs.wp_proof 7581241202306322177
-axiom zap.Stack.implOk 5409931862271994357
+axiom zap.Stack.implOk 57401958424476983
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
@@ -109,10 +109,6 @@ opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.poll.CopyFileRange.impl
-opaque Perennial.internal.poll.Splice.impl
-opaque Perennial.internal.poll.newPoolPipe.impl
-opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -129,14 +125,6 @@ opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.os.Getpagesize.impl
-opaque Perennial.os.checkPidfd.impl
-opaque Perennial.syscall.Accept.impl
-opaque Perennial.syscall.Accept4.impl
-opaque Perennial.syscall.Close.impl
-opaque Perennial.syscall.Faccessat.impl
-opaque Perennial.syscall.Getpagesize.impl
-opaque Perennial.syscall.mmap.impl
-opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

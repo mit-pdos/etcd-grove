@@ -47,8 +47,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The trust boundary of `LabelSelectorAsSelector` (until etcd-grove#94 N9b the axiom `LabelSelectorAsSelector.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/apimachinery/pkg/apis/meta/v1/LabelSelectorAsSelector.lean`) and its proof file. -/
-axiom LabelSelectorAsSelector.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions] : LabelSelectorAsSelector.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorAsSelector.impl
+it takes labels' `Assumptions`, which pin the methods `selOk` claims of the selector, of its two possible dynamic types
+(`nothingSelector.Empty`/`Matches` translated, `internalSelector.Empty` translated, `internalSelector.Matches` trusted:
+etcd-grove#94 dyn, 2026-12-15); see its spec (`Spec/k8s_io/apimachinery/pkg/apis/meta/v1/LabelSelectorAsSelector.lean`) and its proof file. -/
+axiom LabelSelectorAsSelector.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions]
+    [_root_.Perennial.k8s_io.apimachinery.pkg.labels.Assumptions] : LabelSelectorAsSelector.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorAsSelector.impl
 
 end axioms
 

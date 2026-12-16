@@ -14,7 +14,7 @@ axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.Resource.implOk 7885823859934622506
 axiom cache.wp_Errorf_setArgs 1289193606912384819
 axiom corev1.Resource.implOk 2417886620718223606
-axiom labels.LabelSelectorAsSelector.implOk 16073593535666415230
+axiom labels.LabelSelectorAsSelector.implOk 5632883824795583616
 axiom labels.reqsValid 9108706694665027454
 axiom trace.Trace.LogIfLong.implOk 10954538350914976877
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
@@ -32,6 +32,7 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl
