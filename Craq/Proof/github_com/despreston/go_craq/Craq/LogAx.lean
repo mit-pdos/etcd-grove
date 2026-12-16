@@ -11,7 +11,8 @@ what Go's `fmt` does with each). Until dsv-fix6 the statement premise `LogHyp` o
 `Logger.TypeAssumptions.ptr_Printf_unfold`/`ptr_Println_unfold`): the axioms are `LogDefault.implOk`,
 `LoggerPrintf.implOk` and `LoggerPrintln.implOk`, of those bodies and of the opaque `StdLogger` (a
 parameter of each `implSpec`, so that a witness may interpret it), each with a model witness
-(`*.implOk_witness`: `Default` a fresh `Logger`, `Printf`/`Println` return, `StdLogger` anything), and the
+(`*.implOk_witness`: `Default` a fresh `Logger` with `StdLogger` anything; `Printf`/`Println` return, with
+`StdLogger` kept opaque, as the pin gate's val-only witness rule requires), and the
 old `*.wp_proof` are theorems from them. Retirement: `*Logger`'s methods translated over `fmt`'s model
 (`notes/dsv-fix6.md`, craq).
 -/
@@ -86,17 +87,19 @@ theorem LogDefault.implOk_witness :
   ipureintro
   exact ⟨Hnn, trivial⟩
 
-/-- **A model of `log.Logger.Printf.impl`**: it returns (the operands untouched). -/
+/-- **A model of `log.Logger.Printf.impl`**: it returns (the operands untouched), whatever `StdLogger`
+is (kept opaque: the pin gate's witnesses replace only `val` bodies, #94 7761352652). -/
 theorem LoggerPrintf.implOk_witness :
-    LoggerPrintf.implSpec (GF := GF) (λ: "l", λ: "format", λ: "v", #() : val) (fun _ => True) := by
+    LoggerPrintf.implSpec (GF := GF) (λ: "l", λ: "format", λ: "v", #() : val) StdLogger := by
   intro l msg arg xs dq _ _
   wp_start as ⟨Hsl, Hok⟩
   iapply HΦ
   iframe
 
-/-- **A model of `log.Logger.Println.impl`**: it returns (the operands untouched). -/
+/-- **A model of `log.Logger.Println.impl`**: it returns (the operands untouched), whatever `StdLogger`
+is (kept opaque, as `LoggerPrintf.implOk_witness`). -/
 theorem LoggerPrintln.implOk_witness :
-    LoggerPrintln.implSpec (GF := GF) (λ: "l", λ: "v", #() : val) (fun _ => True) := by
+    LoggerPrintln.implSpec (GF := GF) (λ: "l", λ: "v", #() : val) StdLogger := by
   intro l arg xs dq _
   wp_start as ⟨Hsl, Hok⟩
   iapply HΦ
