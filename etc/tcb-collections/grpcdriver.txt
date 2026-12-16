@@ -23,9 +23,8 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
 axiom grpc.ClientConn.Close.wp_proof 711071808440763845
 axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
-axiom grpc.ClientConn.NewStream.wp_proof 11398479325878753138
-axiom grpc.Server.Serve.wp_proof 14690589263959313652
-axiom grpcProtoCodec 7794370145637553488
+axiom grpc.ClientConn.NewStream.wp_proof 15842281097992392869
+axiom grpc.Server.Serve.wp_proof 12447616750687296710
 axiom grpcSrvAtLis 3754164526864640788
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
@@ -56,6 +55,7 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque grpcCliPI
+opaque grpcProtoCodec
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
