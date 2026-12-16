@@ -40,6 +40,8 @@ dyn bootstrap.wp_proof_dist .OnPreCommitUnsafe
 dyn bootstrap.wp_proof_dist .Unwrap
 dyn-cb bootstrap.wp_proof_dist .String
 interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
+cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
+cs context.WithValue.wp_core .Value via context.foreignCtxValue
 dyn etcd_dist.RequestProgress_dist.wp_proof .?
 dyn etcd_dist.RequestProgress_dist.wp_proof .BatchTx
 dyn etcd_dist.RequestProgress_dist.wp_proof .ConcurrentReadTx
@@ -433,6 +435,7 @@ dyn-cb etcd_noRefusal .Value
 cs etcd_noRefusal .Value via context.foreignCtxValue
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
+cs grpc.ClientConn.NewStream.wp_proof .Value via context.foreignCtxValue
 dyn-cb grpc.Server.Serve.wp_proof .AddEvent
 dyn-cb grpc.Server.Serve.wp_proof .End
 dyn-cb grpc.Server.Serve.wp_proof .IsRecording
@@ -456,6 +459,7 @@ dyn http.ReadAll_resp_ok .Unwrap
 dyn http.ReqBodyClose_implOk .Error
 dyn http.ReqBodyClose_implOk .Is
 dyn http.ReqBodyClose_implOk .Unwrap
+cs http.ReqContext_implOk .Value via context.foreignCtxValue
 dyn http.RespCloseAny_implOk .Error
 dyn http.RespCloseAny_implOk .Is
 dyn http.RespCloseAny_implOk .Unwrap
