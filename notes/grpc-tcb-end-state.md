@@ -244,6 +244,11 @@ axiom pb<Msg>C_reg : pbModelOf GF <Msg>.ty = some pb<Msg>C   -- one per message 
 - **Recommended for D5, for `url.Parse` (grpc's `parseTarget`):** a Perennial change translating
   `internal/godebug` and `net/netip`'s initializers. If D5 is instead (a), it is two new initializer
   axioms; see §4.
+  - **Reversed in part (etcd-grove#94 batch C, 2026-12-16, coordinator-E 7780689502):** D5 as landed kept
+    `internal/godebug` and `net/netip` out of `net/url`'s `imports` (size). `Code/net/url.toml` now imports
+    them, so that `net/url`'s `Assumptions` pin `parseHost`'s four callees (opaque `godebug.Setting.Value`/
+    `IncNonDefault`, `netip.ParseAddr`/`Addr.Is4`): godebug's `init.0` is a trusted no-op model, netip's
+    `z4`/`z6noz` are `[[skip]]`ped (`notes/axiom-review/pinC-boot.md`).
 - **D4:** `strings.EqualFold` with `unicode.SimpleFold` (grpclog's init), as a Perennial change. It
   is real Go, proved, so it adds no trust once landed.
 
