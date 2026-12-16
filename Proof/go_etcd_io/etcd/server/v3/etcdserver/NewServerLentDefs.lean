@@ -43,7 +43,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapAuthRecover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLaw
-public import Spec.go_etcd_io.bbolt.DB__validMetaOverPages
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__createMergedSnapshotMessage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__sendMergedSnap
