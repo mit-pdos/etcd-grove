@@ -36,6 +36,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `srvReqCtx`'s fact, raw (opaque). -/
+include hG sem in
 opaque srvReqCtxRaw (ctx : GoInterfaceOk) : IProp GF
 
 /-- **`ctx` is the context of a request net/http's server handed a handler** (persistent; trusted,

@@ -49,44 +49,55 @@ variable [sem : go.Semantics]
 /-- `respWriterOpq`, consistency-only: no response writer exists. Go hands a writer only to the handler of a request
 `Serve` read off an accepted connection (`server.go:2157`, `serverHandler{c.server}.ServeHTTP(w, w.req)`), and `Serve`
 returns at its listener's `Accept` error before any (`server.go:3574-3592`). -/
+include hG sem in
 def respWriterOpq.interp (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
     (st : Option w64) (w : List w8) : IProp GF := iprop(False)
 
 /-- `respHdrsOpq`, consistency-only: a writer's header map; no writer exists (`respWriterOpq.interp`). -/
+include hG sem in
 def respHdrsOpq.interp (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF := iprop(False)
 
 /-- `bodyReaderOpq`, consistency-only: a server request's body (`transfer.go:576-586`, set by `readRequest`, `server.go:1032`); no request is
 read (`respWriterOpq.interp`). -/
+include hG sem in
 def bodyReaderOpq.interp (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF := iprop(False)
 
 /-- `bodyFailedOpq`, consistency-only: as `bodyReaderOpq.interp`. -/
+include hG sem in
 def bodyFailedOpq.interp (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF := iprop(False)
 
 /-- `bodyStreamOpq`, consistency-only: as `bodyReaderOpq.interp`. -/
+include hG sem in
 def bodyStreamOpq.interp (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF := iprop(False)
 
 /-- `srvHandedRaw`, consistency-only: a request the server handed a handler; none (`respWriterOpq.interp`). -/
+include hG sem in
 def srvHandedRaw.interp (r : Loc) : IProp GF := iprop(False)
 
 /-- `srvReqCtxRaw`, consistency-only: the context of a request the server handed a handler (`server.go:1089-1090`,
 `req.ctx = ctx` in `readRequest`); none (`respWriterOpq.interp`). -/
+include hG sem in
 def srvReqCtxRaw.interp (ctx : GoInterfaceOk) : IProp GF := iprop(False)
 
 /-! ### The client's responses: never inhabited (`RoundTrip` never returns one) -/
 
 /-- `respReaderOpq`, consistency-only: the body of a response `RoundTrip` returned (`transport.go:2454`, `2578`:
 `persistConn.readLoop`'s `bodyEOFSignal`); `RoundTrip` returns its dial's error instead (`transport.go:611`). -/
+include hG sem in
 def respReaderOpq.interp (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
     (r : List w8) : IProp GF := iprop(False)
 
 /-- `respCloserRaw`, consistency-only: as `respReaderOpq.interp`. -/
+include hG sem in
 def respCloserRaw.interp (rd : GoInterface) : IProp GF := iprop(False)
 
 /-- `respReadAnyRaw`, consistency-only: as `respReaderOpq.interp`. -/
+include hG sem in
 def respReadAnyRaw.interp (rd : GoInterface) : IProp GF := iprop(False)
 
 /-- `readErrOfRaw`, consistency-only: an error a response body's `Read` returned; no response body exists
 (`respReaderOpq.interp`). -/
+include hG sem in
 def readErrOfRaw.interp (rd err : GoInterface) : IProp GF := iprop(False)
 
 /-! ### A request being built, a mux -/
@@ -94,20 +105,24 @@ def readErrOfRaw.interp (rd err : GoInterface) : IProp GF := iprop(False)
 /-- `reqRestRaw`: the request at `r` has a parsed URL (persistent). Go: `NewRequestWithContext` sets `URL: u`, the
 `*url.URL` `url.Parse` returned (go1.27.3 `net/http/request.go:899-925`), and nothing in the unit writes it after
 (`reqURL_okP` reads it). The method, host, path and body are read only by `RoundTrip`, which fails before reading them. -/
+include hG sem in
 def reqRestRaw.interp (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
   iprop(∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u)
 
 /-- `reqCtxRaw`, consistency-only: no fact. Only `RoundTrip` reads a client request's context (`transport.go:613`,
 `ctx := req.Context()`), and it fails before using it. -/
+include hG sem in
 def reqCtxRaw.interp (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(True)
 
 /-- `reqStreamRaw`, consistency-only: no fact. Only `RoundTrip` reads a request's streamed body (`transport.go:2836`,
 `persistConn.writeLoop`'s `wr.req.Request.write`), and it fails before writing. -/
+include hG sem in
 def reqStreamRaw.interp (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF := iprop(True)
 
 /-- `muxOwn`, consistency-only: no fact. Go's `ServeMux` table (`server.go:2647-2652`) is read only by
 `ServeMux.ServeHTTP` on a request the server handed it, and there is none (`srvHandedRaw.interp`); `Handle`'s
 preconditions are the axioms' own. -/
+include hG sem in
 def muxOwn.interp (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF := iprop(True)
 
 end defs

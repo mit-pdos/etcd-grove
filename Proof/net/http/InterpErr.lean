@@ -27,12 +27,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The consistency-only reading's error (STUB): a non-nil error whose `Error()` returns. -/
+include hG sem in
 def modelErr (e : GoInterface) : IProp GF := iprop(⌜e ≠ GoInterface.nil⌝ ∗ errStrOk e)
 
 /-- `netErrRaw`'s interpretation: the transport's dial error (`modelErr`). -/
+include hG sem in
 def netErrRaw.interp (e : GoInterface) : IProp GF := modelErr e
 
 /-- `transportErrRaw`'s interpretation: `Client.Do`'s error is the transport's (go1.27.3 `client.go:603`). -/
+include hG sem in
 def transportErrRaw.interp (ctx : GoInterfaceOk) (e : GoInterface) : IProp GF := modelErr e
 
 end defs
