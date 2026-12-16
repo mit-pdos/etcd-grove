@@ -1,7 +1,7 @@
 /-
-`newBoltLoggerZap` (`backend.go`): the trust boundary (names-only: its body is zap's
-`Named("bbolt")`, `WithOptions(zap.AddCallerSkip(1))` and `Sugar()`, wrapped as a
-`*zapBoltLogger`, a `bolt.Logger`). Go: on a non-nil logger it returns a logger whose methods log
+`newBoltLoggerZap` (`backend.go:1135-1138`; its body is zap's `Named("bbolt")`,
+`WithOptions(zap.AddCallerSkip(1))` and `Sugar()`, wrapped as a `*zapBoltLogger`, a `bolt.Logger`).
+Proved over its body (pinS boot, 2026-12-16, etcd-grove#94; until then the trust boundary, names-only). Go: on a non-nil logger it returns a logger whose methods log
 through zap (`Fatal`/`Panic` stop the process or panic, as bbolt expects of its logger): what
 `boltLogger` names, the logger bbolt's `Open` takes. Lean-first (no Rocq counterpart);
 2026-10-17, branch `construct` (the backend's constructor).

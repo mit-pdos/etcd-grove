@@ -935,6 +935,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.wait.waitWithResponse__Trigger
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.walMetaAppendVarint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.walMetaReadVarint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.walMetaSkipFixed
+public import Proof.go_uber_org.zap.AddCallerSkip
 public import Proof.go_uber_org.zap.Bool
 public import Proof.go_uber_org.zap.ByteString
 public import Proof.go_uber_org.zap.Int32
@@ -942,8 +943,15 @@ public import Proof.go_uber_org.zap.Logger__Check
 public import Proof.go_uber_org.zap.Logger__Debug
 public import Proof.go_uber_org.zap.Logger__Fatal
 public import Proof.go_uber_org.zap.Logger__Named
+public import Proof.go_uber_org.zap.Logger__Sugar
+public import Proof.go_uber_org.zap.Logger__WithOptions
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.Strings
+public import Proof.go_uber_org.zap.SugaredLogger__Debugf
+public import Proof.go_uber_org.zap.SugaredLogger__Errorf
+public import Proof.go_uber_org.zap.SugaredLogger__Infof
+public import Proof.go_uber_org.zap.SugaredLogger__Warnf
+public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.Time
 public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.Uint64
@@ -2070,6 +2078,38 @@ theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
+
+theorem zap.wp_AddCallerSkip :
+    zap.AddCallerSkip.spec (GF := GF) (hG := hG) :=
+  zap.AddCallerSkip.wp_proof
+
+theorem zap.Logger.wp_WithOptions :
+    zap.Logger.WithOptions.spec (GF := GF) (hG := hG) :=
+  zap.Logger.WithOptions.wp_proof
+
+theorem zap.Logger.wp_Sugar :
+    zap.Logger.Sugar.spec (GF := GF) (hG := hG) :=
+  zap.Logger.Sugar.wp_proof
+
+theorem zap.SugaredLogger.wp_log :
+    zap.SugaredLogger.log.spec (GF := GF) (hG := hG) :=
+  zap.SugaredLogger.log.wp_proof
+
+theorem zap.SugaredLogger.wp_Debugf :
+    zap.SugaredLogger.Debugf.spec (GF := GF) (hG := hG) :=
+  zap.SugaredLogger.Debugf.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Infof :
+    zap.SugaredLogger.Infof.spec (GF := GF) (hG := hG) :=
+  zap.SugaredLogger.Infof.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Warnf :
+    zap.SugaredLogger.Warnf.spec (GF := GF) (hG := hG) :=
+  zap.SugaredLogger.Warnf.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Errorf :
+    zap.SugaredLogger.Errorf.spec (GF := GF) (hG := hG) :=
+  zap.SugaredLogger.Errorf.wp_proof zap.SugaredLogger.wp_log
 
 theorem membership.RaftCluster.wp_SetDowngradeInfo :
     membership.RaftCluster.SetDowngradeInfo.spec (GF := GF) (hG := hG) :=
@@ -4101,7 +4141,7 @@ theorem EtcdServer.wp_revokeExpiredLeases [ExtSemantics clockExt] [ClockSemOk] [
 
 theorem wp_NewRaftLoggerZap :
     NewRaftLoggerZap.spec (GF := GF) (hG := hG) :=
-  NewRaftLoggerZap.wp_proof
+  NewRaftLoggerZap.wp_proof zap.wp_AddCallerSkip zap.Logger.wp_WithOptions zap.Logger.wp_Sugar zap.SugaredLogger.wp_Debugf zap.SugaredLogger.wp_Infof zap.SugaredLogger.wp_Warnf zap.SugaredLogger.wp_Errorf
 
 theorem membership.RaftCluster.wp_SetVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.SetVersion.spec (GF := GF) (hG := hG) :=

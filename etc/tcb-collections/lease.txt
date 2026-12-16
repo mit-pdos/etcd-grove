@@ -12,9 +12,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
-axiom context.WithValue.wp_proof 16513716143957745207
+axiom context.WithValue.wp_core 8582682164233571869
 axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
-axiom grpc.ClientConn.NewStream.wp_proof 11398479325878753138
+axiom grpc.ClientConn.NewStream.wp_proof 15842281097992392869
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
@@ -22,6 +22,7 @@ axiom pbLeaseKeepAliveResponseT_reg 13665506746556823630
 axiom pbLeaseRevokeRequestT_reg 624920990870723410
 axiom pbLeaseRevokeResponseT_reg 14512106565954194341
 axiom strings.ToLower.implOk 14179716517871294689
+opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
@@ -39,7 +40,15 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
+opaque Perennial.github_com.xiang90.probing.NewHandler.impl
+opaque Perennial.github_com.xiang90.probing.NewProber.impl
+opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
+opaque Perennial.github_com.xiang90.probing.prober.Remove.impl
+opaque Perennial.github_com.xiang90.probing.prober.RemoveAll.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
+opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
+opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
@@ -54,7 +63,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.NewRaftLoggerZap.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
@@ -67,8 +75,14 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
 opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl
+opaque Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.Start.impl
 opaque Perennial.go_uber_org.zap.Stack.impl
 opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.GenerateFromPassword.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.Error.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
@@ -87,10 +101,21 @@ opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.Serve.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
+opaque Perennial.net.http.ServeMux.ServeHTTP.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
+opaque Perennial.net.http.Transport.RoundTrip.impl
+opaque Perennial.net.http.body.Close.impl
+opaque Perennial.net.http.body.Read.impl
+opaque Perennial.net.http.expectContinueReader.Close.impl
+opaque Perennial.net.http.expectContinueReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
+opaque Perennial.net.http.noBody.Read.impl
+opaque Perennial.net.http.response.Flush.impl
+opaque Perennial.net.http.response.Header.impl
+opaque Perennial.net.http.response.Write.impl
+opaque Perennial.net.http.response.WriteHeader.impl
 opaque Perennial.os.Getpagesize.impl
 opaque Perennial.os.checkPidfd.impl
 opaque Perennial.syscall.Accept.impl

@@ -127,11 +127,6 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 claim made about each is its trust-boundary axiom `X.implOk`
 (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). -/
 
-/-- `zap_raft.go:39` (etcd fork `8b012706e4ed`) `func NewRaftLoggerZap(lg *zap.Logger) raft.Logger`:
-`skipCallerLg := lg.WithOptions(zap.AddCallerSkip(1)); return &zapRaftLogger{lg: skipCallerLg, sugar:
-skipCallerLg.Sugar()}`. Claim: `NewRaftLoggerZap.implOk`. -/
-opaque NewRaftLoggerZap.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
 first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
 NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/

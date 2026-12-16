@@ -1,6 +1,6 @@
 /-
-`etcdserverpb.NewLoggableTxnRequest`: the trust boundary (`api/etcdserverpb/raft_internal_stringer.go`,
-names-only). Lean-first (no Rocq counterpart); unit P4 (2026-10-14), for the server's read-only
+`etcdserverpb.NewLoggableTxnRequest` (`api/etcdserverpb/raft_internal_stringer.go`; with its body since #94
+batch S, 2026-12-16, its stringer's `String` the trust boundary: `txnRequestStringer.String.implOk`). Lean-first (no Rocq counterpart); unit P4 (2026-10-14), for the server's read-only
 `Txn` (`txn.WarnOfExpensiveReadOnlyTxnRequest` logs the request through it).
 
 `NewLoggableTxnRequest(r)` returns `&txnRequestStringer{r}` as a `fmt.Stringer`, whose `String()`

@@ -99447,6 +99447,21 @@ noncomputable def WatchResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType WatchResponse.ty)))) (Pair (Var "o") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- go: raft_internal_stringer.go:81:6 -/
+noncomputable def NewLoggableTxnRequest.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "request"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.fmt.Stringer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.fmt.Stringer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "request" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TxnRequest.ty)))) (Var "request"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType txnRequestStringer.ty) _root_.Perennial.fmt.Stringer.ty))) (App (Val (GoInstruction (GoAlloc txnRequestStringer.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxnRequest.ty)))) (Var "request"))
+  (App (Val (GoInstruction (CompositeLiteral txnRequestStringer.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType TxnRequest.ty) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.fmt.Stringer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.fmt.Stringer.ty))) (Var "$res0")))))
+
 /-- go: rpc.pb.go:488:26 -/
 noncomputable def ResponseHeader.GetClusterId.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"

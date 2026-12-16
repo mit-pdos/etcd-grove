@@ -178,7 +178,11 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # into the overlay: etc/goose.py's jsonmodel_roots; notes/json-codecs-85.md)
   "HashKVRequest", "HashKVResponse",
   "*.JSONModelMarshal", "*.JSONModelMarshalPtr", "*.JSONModelUnmarshal", "jenc*", "jdec*",
-  "jsonSetErr", "jsonDepthErr", "jsonUserErr", "jsonCycleDepth", "jencValue", "jencRaw", "jdecRaw"]
+  "jsonSetErr", "jsonDepthErr", "jsonUserErr", "jsonCycleDepth", "jencValue", "jencRaw", "jdecRaw",
+  # (#94 batch S, helper ctx, 2026-12-16) the txn request's redacting stringer's constructor, with its body
+  # (`raft_internal_stringer.go:81-83`, `return &txnRequestStringer{request}`); until then names-only,
+  # the axiom `NewLoggableTxnRequest.wp_proof`
+  "NewLoggableTxnRequest"]
 imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/membershippb",
   "go.etcd.io/etcd/api/v3/authpb",
   "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context",
@@ -198,8 +202,11 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
 # it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
 # (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+# (#94 batch S, helper ctx, 2026-12-16) `txnRequestStringer.String` trusted, the same way (an `opaque` body,
+# the claim `txnRequestStringer.String.implOk` with a model witness,
+# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean)
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "RangeRequest.String"]
+  "RangeRequest.String", "txnRequestStringer.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

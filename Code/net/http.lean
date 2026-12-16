@@ -1936,6 +1936,20 @@ noncomputable def Header.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- go: http.go:195:15 -/
+noncomputable def noBody.Close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- ServeHTTP calls f(w, r).
 
     go: server.go:2357:22 -/
@@ -3853,11 +3867,21 @@ class noBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   underlying : go.UnderlyingDirectedEq noBody.ty noBody.underlying
   method_set : go.MethodSetIs noBody.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
+  Close_unfold : MethodUnfold noBody.ty go!"Close" noBody.Close.impl
+  Read_unfold : MethodUnfold noBody.ty go!"Read" noBody.Read.impl
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noBody.ty go!"Close"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noBody.ty go!"Read"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
 
 attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.underlying
   noBody.TypeAssumptions.method_set
   noBody.TypeAssumptions.ptr_method_set
+  noBody.TypeAssumptions.Close_unfold
+  noBody.TypeAssumptions.Read_unfold
+  noBody.TypeAssumptions.ptr_Close_unfold
+  noBody.TypeAssumptions.ptr_Read_unfold
 
 structure PushOptions [GooseExts] where
   mk ::
@@ -5043,12 +5067,20 @@ class response.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   isUnderlying : go.IsUnderlying response.underlying response.underlying
   method_set : go.MethodSetIs response.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType response.ty) [(go!"CloseNotify", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly go.bool)]))), (go!"EnableFullDuplex", (some (go.signature.Signature [] false [go.error]))), (go!"Flush", (some (go.signature.Signature [] false []))), (go!"FlushError", (some (go.signature.Signature [] false [go.error]))), (go!"Header", (some (go.signature.Signature [] false [Header.ty]))), (go!"Hijack", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), (go.GoType.PointerType (go.GoType.Named go!"bufio.ReadWriter" [])), go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteHeader", (some (go.signature.Signature [go.int] false []))), (go!"WriteString", (some (go.signature.Signature [go.string] false [go.int, go.error]))), (go!"net/http.bodyAllowed", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.closeNotify", (some (go.signature.Signature [] false []))), (go!"net/http.closedRequestBodyEarly", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.declareTrailer", (some (go.signature.Signature [go.string] false []))), (go!"net/http.disableWriteContinue", (some (go.signature.Signature [go.bool] false []))), (go!"net/http.finalTrailers", (some (go.signature.Signature [] false [Header.ty]))), (go!"net/http.finishRequest", (some (go.signature.Signature [] false []))), (go!"net/http.requestTooLarge", (some (go.signature.Signature [] false []))), (go!"net/http.sendExpectationFailed", (some (go.signature.Signature [] false []))), (go!"net/http.shouldReuseConnection", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.byte), go.string] false [go.int, go.error])))]
+  ptr_Flush_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Flush" response.Flush.impl
+  ptr_Header_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Header" response.Header.impl
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Write" response.Write.impl
+  ptr_WriteHeader_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"WriteHeader" response.WriteHeader.impl
 
 attribute [instance] response.TypeAssumptions.type_repr
   response.TypeAssumptions.underlying
   response.TypeAssumptions.isUnderlying
   response.TypeAssumptions.method_set
   response.TypeAssumptions.ptr_method_set
+  response.TypeAssumptions.ptr_Flush_unfold
+  response.TypeAssumptions.ptr_Header_unfold
+  response.TypeAssumptions.ptr_Write_unfold
+  response.TypeAssumptions.ptr_WriteHeader_unfold
 
 opaque writerOnly.nonempty_type : NonemptyType.{0}
 def writerOnly : Type := writerOnly.nonempty_type.type
@@ -5153,12 +5185,16 @@ class expectContinueReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   isUnderlying : go.IsUnderlying expectContinueReader.underlying expectContinueReader.underlying
   method_set : go.MethodSetIs expectContinueReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType expectContinueReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType expectContinueReader.ty) go!"Close" expectContinueReader.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType expectContinueReader.ty) go!"Read" expectContinueReader.Read.impl
 
 attribute [instance] expectContinueReader.TypeAssumptions.type_repr
   expectContinueReader.TypeAssumptions.underlying
   expectContinueReader.TypeAssumptions.isUnderlying
   expectContinueReader.TypeAssumptions.method_set
   expectContinueReader.TypeAssumptions.ptr_method_set
+  expectContinueReader.TypeAssumptions.ptr_Close_unfold
+  expectContinueReader.TypeAssumptions.ptr_Read_unfold
 
 structure extraHeader [GooseExts] where
   mk ::
@@ -5386,6 +5422,7 @@ class ServeMux.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServeMux.ty) [(go!"Handle", (some (go.signature.Signature [go.string, Handler.ty] false []))), (go!"HandleFunc", (some (go.signature.Signature [go.string, (go.GoType.FunctionType (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false []))] false []))), (go!"Handler", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [Handler.ty, go.string]))), (go!"ServeHTTP", (some (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false []))), (go!"net/http.findHandler", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [Handler.ty, go.string, (go.GoType.PointerType pattern.ty), (go.GoType.SliceType go.string)]))), (go!"net/http.matchOrRedirect", (some (go.signature.Signature [go.string, go.string, go.string, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [(go.GoType.PointerType routingNode.ty), (go.GoType.SliceType go.string), (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)]))), (go!"net/http.matchingMethods", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.string)]))), (go!"net/http.register", (some (go.signature.Signature [go.string, Handler.ty] false []))), (go!"net/http.registerErr", (some (go.signature.Signature [go.string, Handler.ty] false [go.error])))]
   ptr_Handle_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"Handle" ServeMux.Handle.impl
   ptr_HandleFunc_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"HandleFunc" ServeMux.HandleFunc.impl
+  ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType ServeMux.ty) go!"ServeHTTP" ServeMux.ServeHTTP.impl
 
 attribute [instance] ServeMux.TypeAssumptions.type_repr
   ServeMux.TypeAssumptions.underlying
@@ -5394,6 +5431,7 @@ attribute [instance] ServeMux.TypeAssumptions.type_repr
   ServeMux.TypeAssumptions.ptr_method_set
   ServeMux.TypeAssumptions.ptr_Handle_unfold
   ServeMux.TypeAssumptions.ptr_HandleFunc_unfold
+  ServeMux.TypeAssumptions.ptr_ServeHTTP_unfold
 
 opaque Server.nonempty_type : NonemptyType.{0}
 def Server : Type := Server.nonempty_type.type
@@ -5943,12 +5981,16 @@ class body.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   isUnderlying : go.IsUnderlying body.underlying body.underlying
   method_set : go.MethodSetIs body.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType body.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.bodyRemains", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.didEarlyClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.discardTrailer", (some (go.signature.Signature [] false []))), (go!"net/http.readLocked", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.readTrailer", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.registerOnHitEOF", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"net/http.unreadDataSizeLocked", (some (go.signature.Signature [] false [go.int64])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"Close" body.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"Read" body.Read.impl
 
 attribute [instance] body.TypeAssumptions.type_repr
   body.TypeAssumptions.underlying
   body.TypeAssumptions.isUnderlying
   body.TypeAssumptions.method_set
   body.TypeAssumptions.ptr_method_set
+  body.TypeAssumptions.ptr_Close_unfold
+  body.TypeAssumptions.ptr_Read_unfold
 
 structure bodyLocked [GooseExts] where
   mk ::
@@ -6052,6 +6094,7 @@ class Transport.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   method_set : go.MethodSetIs Transport.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Transport.ty) [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType Transport.ty)]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.PointerType ClientConn.ty), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, RoundTripper.ty] false []))), (go!"RoundTrip", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [RoundTripper.ty]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [Protocols.ty] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty)] false [connectMethod.ty, go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [connectMethodKey.ty] false []))), (go!"net/http.dial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), connectMethod.ty, go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType persistConn.ty), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty), connectMethod.ty] false [(go.GoType.PointerType persistConn.ty), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, (go.GoType.Named go!"net.Conn" [])] false [RoundTripper.ty, go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), connectMethod.ty] false [RoundTripper.ty, go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" []), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [genericClientConn.ty, go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" [])] false [(go.GoType.PointerType ClientConn.ty), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType Request.ty), (go.GoType.Named go!"context.CancelCauseFunc" [])] false [(go.GoType.Named go!"context.CancelCauseFunc" [])]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [Protocols.ty]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, RoundTripper.ty] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType wantConn.ty)] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
   ptr_CloseIdleConnections_unfold : MethodUnfold (go.GoType.PointerType Transport.ty) go!"CloseIdleConnections" Transport.CloseIdleConnections.impl
+  ptr_RoundTrip_unfold : MethodUnfold (go.GoType.PointerType Transport.ty) go!"RoundTrip" Transport.RoundTrip.impl
 
 attribute [instance] Transport.TypeAssumptions.type_repr
   Transport.TypeAssumptions.underlying
@@ -6059,6 +6102,7 @@ attribute [instance] Transport.TypeAssumptions.type_repr
   Transport.TypeAssumptions.method_set
   Transport.TypeAssumptions.ptr_method_set
   Transport.TypeAssumptions.ptr_CloseIdleConnections_unfold
+  Transport.TypeAssumptions.ptr_RoundTrip_unfold
 
 opaque dialClientConner.nonempty_type : NonemptyType.{0}
 def dialClientConner : Type := dialClientConner.nonempty_type.type

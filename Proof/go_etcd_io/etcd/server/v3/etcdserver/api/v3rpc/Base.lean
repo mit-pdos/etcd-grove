@@ -433,7 +433,8 @@ def _root_.Perennial.EtcdGrove.v3rpc.watchPkgVars : IProp GF :=
     EtcdGrove.v3rpc.histVar watchSendLoopWatchStreamDurationPerEvent ∗
     EtcdGrove.v3rpc.histVar watchSendLoopControlStreamDuration ∗
     EtcdGrove.v3rpc.histVar watchSendLoopProgressDuration ∗
-    (∃ tr : GoInterfaceOk, globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□ GoInterface.ok tr) ∗
+    (∃ tr : _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer, globalAddr go_etcd_io.etcd.pkg.v3.traceutil.Tracer ↦□
+      GoInterface.ok (interface.mk _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.ty #tr)) ∗
     ctxCanceledPtr ∗
     EtcdGrove.v3rpc.intervalPool)
 

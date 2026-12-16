@@ -8,8 +8,11 @@ model body, proved in every semantics instance with Lean's three axioms only, so
   handler(srv, ss) }`, the real one without its counting (`interceptors.StreamServerInterceptor` hands the
   handler a `monitoredServerStream` over `ss`, which the spec's `cd'` allows; here `ss` itself, `cd' = cd`).
 `NewServerMetrics` and `UnaryServerInterceptor` have none (`notes/axiom-review/pinN5-grpc-prometheus.md`):
-their posts name opaque predicates (`promSrvMetrics`, an axiom; `promUnaryIc`, an `opaque` `Prop`) that no model
-can produce.
+their posts name opaque predicates (`promSrvMetrics`, `□` of an `opaque`; `promUnaryIc`, an `opaque` `Prop`) that no
+model can produce. (etcd-grove#94 pinS mw, 2026-12-16) The two witnesses rested on the `axiom` predicates their
+statements name, `promSrvMetrics` and `grpcProtoCodec` (through `grpcSrvNew`), so the pin gate rejected them;
+both are now `opaque`-based (`InvGrpcProm.lean`, `InvGrpcServer.lean`) and the witnesses rest on Lean's three
+axioms only.
 -/
 module
 

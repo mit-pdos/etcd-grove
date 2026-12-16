@@ -7,5 +7,10 @@ translate = ["!*",
 # (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
 imports = ["!*", "crypto/tls", "errors", "go.uber.org/zap", "strings"]
 
+# (etcd-grove#94 batch S, 2026-12-16) `NewTimeoutTransport` (timeout_transport.go:27) trusted: an `opaque`
+# body (TrustedCode/go_etcd_io/etcd/client/pkg/v3/transport.lean) to which the `Assumptions` pin the table
+# entry; the claim made about it is `transport.NewTimeoutTransport.implOk` (notes/axiom-review/pinS-http.md).
+trusted = ["NewTimeoutTransport"]
+
 # translate the definitions of all type declarations goose supports
 translate_types = true

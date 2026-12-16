@@ -55,9 +55,8 @@ axiom Perennial.raxos.msg.pbEmptyT_repReg 7113383591308457277
 axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 7935397700152312460
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 6342965845594064212
 axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
-axiom grpc.Server.Serve.wp_proof 14690589263959313652
+axiom grpc.Server.Serve.wp_proof 12447616750687296710
 axiom grpcCliPI_preface 8398850085999165189
-axiom grpcProtoCodec 7794370145637553488
 axiom grpcSrvAtLis 3754164526864640788
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689
@@ -101,6 +100,7 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque grpcCliPI
+opaque grpcProtoCodec
 opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf

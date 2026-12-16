@@ -2,21 +2,18 @@
 `NewRaftLoggerZap(lg)` (`zap_raft.go` at the etcd pin `edc800c6f`: `&zapRaftLogger{lg: lg, sugar:
 lg.Sugar()}` as a `raft.Logger`). Claim #34, stage 4 (2026-11-25). Lean-first.
 
-**Not proved: the trust-boundary axiom** `NewRaftLoggerZap.wp_proof` (`Proof/.../NewRaftLoggerZap.lean`;
-premises to axioms, item C, 2026-11-24: until then the closed theorems took the weaker premise
-`rnLoggerZapOk`, any interface, no contract; claim #34 then stated this stronger triple as a hypothesis of
-`raftConfig`): etcd's `zap_raft.go` and zap's `SugaredLogger` are names-only. It holds of Go for a logger
-as `zap.NewNop()` builds it (`zapLoggerOk`, the only kind this repository's specs give): the body is
-`skipCallerLg := lg.WithOptions(zap.AddCallerSkip(1)); return &zapRaftLogger{lg: skipCallerLg, sugar:
-skipCallerLg.Sugar()}` (`WithOptions` and `Sugar` clone the non-nil logger, keeping its core);
-`zapRaftLogger`'s `Infof`, `Debugf`, `Warningf`, `Errorf` call the sugared logger's, whose `log` returns at
+**Proved over its body** (pinS boot, 2026-12-16, etcd-grove#94: `Proof/.../NewRaftLoggerZap.lean`, over zap's
+`AddCallerSkip`, `WithOptions`, `Sugar` and the sugared `Debugf`/`Infof`/`Warnf`/`Errorf`, all proved over
+zap's code; until then the trust-boundary axiom `NewRaftLoggerZap.implOk` over an `opaque` body, etcd-grove#94
+N3, and before that `NewRaftLoggerZap.wp_proof` over the table entry; premises to axioms, item C, 2026-11-24:
+until then the closed theorems took the weaker premise `rnLoggerZapOk`). It holds for a logger as
+`zap.NewNop()` builds it: `WithOptions` and `Sugar` clone the non-nil logger, keeping its core; the
+`*zapRaftLogger`'s `Infof`, `Debugf`, `Warningf`, `Errorf` call the sugared logger's, whose `log` returns at
 once when the core (`nopCore`) is not enabled at the level (zap v1.28.0 `sugar.go`, `log`: `lvl <
 DPanicLevel && !s.base.Core().Enabled(lvl)`), so each returns with no effect: `isLogger` (raft's logger
-contract). Interim: retired once zap's `WithOptions`, `AddCallerSkip` and `Sugar` have specs and the body
-is translated (plan item C, claim #40). (i85-zapnamed, 2026-12-10, ledger 2026-12-10, coordinator-E #85
-7597331824) The logger is a `zapLoggerN` (what `Logger.Named` returns: as `zapLoggerOk`, its name shorter
-than `2^41` instead of `2^40`): a weaker premise, the same argument (`WithOptions` and `Sugar` never read the
-name, `zap_raft.go:39-42`, and a `nopCore` never encodes it).
+contract). (i85-zapnamed, 2026-12-10, ledger 2026-12-10, coordinator-E #85 7597331824) The logger is a
+`zapLoggerN` (what `Logger.Named` returns: as `zapLoggerOk`, its name shorter than `2^41` instead of
+`2^40`).
 -/
 module
 
