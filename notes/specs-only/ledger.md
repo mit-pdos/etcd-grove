@@ -59161,3 +59161,59 @@ more. Proved in the generated `InitLinked.lean` (`etc/gen-init.py`). The users i
 patterns updated. No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (pinE review post).
+
+### 2026-12-16, #94 pinE (helper grpcerr), zeldovich-proving-2, the dynamic types of grpc's own errors in `grpcDecOk`, `srvRawStreamIs`, `rpcEvIs`, `streamErr`, `grpcErrShape` (branch `p2-pinE-grpcerr/2026-12-16`)
+
+Spec: `Proof/google_golang_org/grpc/InvGrpcBase.lean` (`grpcDecOk`, new `srvStreamErrTy`),
+`Proof/google_golang_org/grpc/InvGrpcStream.lean` (`srvRawStreamIs`, `streamErr`, `grpcErrShape`),
+`Proof/google_golang_org/grpc/InvGrpcStats.lean` (`rpcEvIs`). These are definitions in the statements of
+`grpc.Server.Serve.wp_proof` and `grpc.ClientConn.NewStream.wp_proof` (both trust-boundary axioms over the model
+`models/grpc`), and through `rpcEvIs` of `otelgrpc.NewServerHandler.implOk` (precondition) and `etcd_noRefusal`.
+
+Defect: none in what is claimed. The errors grpc itself produces were described without a dynamic type
+(`statusErrOk err`, `descIs err`, an error tree `∃ S, errorIsTree S M target`), so the pin gate could not fix the
+methods these claim (`Error`, `Is`, `Unwrap`): rows `dyn-cb grpc.Server.Serve.wp_proof .Error/.Is/.Unwrap` and
+`dyn-cb grpc.ClientConn.NewStream.wp_proof .Error/.Is/.Unwrap` (traces `/shared/tmp/ps2/pinE/grpcerr/m0.out`).
+
+Evidence (the model `models/grpc`, which the axioms' `grpc.Assumptions` pin; full list in
+`notes/axiom-review/pinE-grpcerr.md` and the docstrings):
+- `dec`, `serverStream.RecvMsg`/`SendMsg`. `dec` is `wrapUnaryHandler`'s `RecvMsg` (`server.go:1165-1168`) on
+  `processRPC`'s `*serverStream` (`:1188`). `RecvMsg` (`stream.go:1140-1194`) returns `status.Error`s, `io.EOF`,
+  `toRPCErr` of `recv`'s error, or the second `recv`'s error raw. `recv`'s raw errors are `status.Errorf`s,
+  `io.ErrUnexpectedEOF` (`rpc_util.go:806-808`, `model_transport.go:1487-1490`), and the stream queue's
+  `io.EOF`/`connectionError`/`contextErr` (`model_transport.go:890,945,952,959,972,977,979,1144,1429`).
+  `toRPCErr` (`rpc_util.go:1132-1156`) turns everything but `nil`/`io.EOF`/`*status.Error` into a `*status.Error`.
+  `SendMsg` (`stream.go:1088-1138`) returns only `*status.Error`s. Hence the types are `*status.Error`,
+  `*errors.errorString`, `connectionError`.
+- `stats.End.Error` (`server.go:1203-1210`) is `toRPCErr(err)` of `processRPC`'s result. That result is a status
+  error grpc made, or the handler's `appErr` passed through when `status.FromError` accepts it (`:1277`, `:1285`).
+  The pass-through is caller-supplied, but under the run contracts' `srvErrOk` such an error is a `*status.Error`
+  (a leaf with `GRPCStatus` is a `*status.Error` by `grpcErrMethodsOk`; a `ctxWrapErr` chain is refused by
+  `FromError`). `toRPCErr` keeps a `*status.Error` and maps everything else to one.
+- Every stream error is a leaf (no `Unwrap`): `internal/status/status.go:207-229`, go1.27.3
+  `src/errors/errors.go:69-75`, `model_transport.go:108-116`; the client's by `clientErr`.
+- `grpcErrShape`: in the model `*status.Error` is the only type with `GRPCStatus` (`internal/status/status.go:216`),
+  and `io.EOF = errors.New("EOF")` (go1.27.3 `src/io/io.go:44`).
+
+Change:
+- `grpcDecOk`'s error arm and `srvRawStreamIs`'s `RecvMsg`/`SendMsg` error arms gain, first, `⌜srvStreamErrTy err⌝`
+  (`err` is `mkOk *status.Error #l`, `mkOk *errors.errorString #l` or `mkOk connectionError #v`).
+- `rpcEvIs`'s `End`: `End.Error = nil ∨ statusErrOk End.Error` becomes
+  `End.Error = nil ∨ ∃ l, End.Error = mkOk *status.Error #l ∗ statusErrOk (mkOk *status.Error #l)`.
+- `streamErr`: its tree is the error alone, `errorIsTree (Eq err) M target` (was `∃ S, … ∗ ⌜S err⌝`).
+  `streamErr_tree` gives the former shape.
+- `grpcErrShape`: `hasGRPCStatus err ∨ eofIs err` becomes
+  `(∃ l, err = mkOk *status.Error #l ∧ hasGRPCStatus err) ∨ ((∃ l, err = mkOk *errors.errorString #l) ∗ eofIs err)`.
+  `grpcErrShape_old` gives the former shape.
+
+Polarity: these are posts of grpc's model (and premises of its callbacks' contracts) that now claim more,
+the dynamic types. The predicates sit in the claims of the two grpc axioms and, as a precondition (weaker
+assumption), in otelgrpc's `HandleRPC` contract. Consumers adjusted mechanically through `srvRawStreamIs_old`,
+`streamErr_tree`, `grpcErrShape_old` and three `icases` patterns (`UnaryHandlerLemmas`, `UnaryHandlerNR`, QuePaxa `Replica/UnaryHandler`).
+No axiom, `sorry`, class binder or top-level statement changes.
+
+Rows (measured with `pinone.sh`, `/shared/tmp/ps2/pinE/grpcerr/m3.out`): Serve `.Error`, `.Is`, `.Unwrap` cleared
+(only `pre` findings left); NewStream `.Error`, `.Is`, `.Unwrap` cleared; `etcd_noRefusal`'s `rpcEvIs` part is now
+typed, but its rows stay (the apply thread's errors); otelgrpc rows unchanged (were `pre`).
+
+Decision: pending: coordinator-E on #94 (pinE review post; model-fidelity question raised there).
