@@ -21,10 +21,10 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_ini
 axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6308255292063390230
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
-axiom grpc.ClientConn.Close.wp_proof 2443615208787510265
-axiom grpc.ClientConn.Invoke.wp_proof 11565980108437088766
-axiom grpc.ClientConn.NewStream.wp_proof 11805569527964159249
-axiom grpc.Server.Serve.wp_proof 12735501529837631334
+axiom grpc.ClientConn.Close.wp_proof 13766279816633466222
+axiom grpc.ClientConn.Invoke.wp_proof 1361476321187732809
+axiom grpc.ClientConn.NewStream.wp_proof 16427555855921568245
+axiom grpc.Server.Serve.wp_proof 15260750986127371081
 axiom grpcSrvAtLis 3754164526864640788
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
@@ -32,7 +32,11 @@ axiom pbStringValueST_reqReg 300267207319182426
 axiom pbStringValueT_reqReg 11464589301866510295
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689
+opaque Perennial.compress.gzip.Reader.Close.impl
+opaque Perennial.compress.gzip.Reader.Reset.impl
+opaque Perennial.google_golang_org.grpc.credentials.NewTLS.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.grpc.internal.backoff.Exponential.Backoff.impl
 opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto.init
@@ -41,12 +45,19 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRe
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
 opaque Perennial.internal.poll.newPoolPipe.impl
 opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.net.netip.Addr.Is4.impl
+opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
 opaque Perennial.syscall.Accept.impl
 opaque Perennial.syscall.Accept4.impl
 opaque Perennial.syscall.Close.impl

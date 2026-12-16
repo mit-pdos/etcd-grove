@@ -36,6 +36,12 @@ statement depends on, and calls a dependency
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete; `closure-trunc`, the
   same of the translate-closure walk (while the rule gates).
 
+Not a finding, a report only (no baseline line, not in `--check`): `dyn-closure`, a call through an
+interface (the statement walk's `dyn` recognition, the named-interface rule included) inside a translated
+body the translate-closure rule follows, with `via`, the pinned function whose body makes it
+(coordinator-E #94 7780689502 item 2: measured first, gating decided later). Counted by axiom, by method,
+distinct; `-v` lists the rows.
+
 `MethodResolve t m` with `t` a named type that a class of the axiom gives an interface underlying type
 (`go.UnderlyingDirectedEq t (InterfaceType …)`, a goose `TypeAssumptions`' `underlying`) is a call
 through an interface (`go.InterfaceSemantics.method_interface_ok`): a `dyn` dependency, as for an
@@ -49,7 +55,16 @@ so that it reaches the `GoInterfaceOk` a predicate binds inside (`∃ ei, ⌜err
 some sig then … else …`, `⌜methodSet T !! m = some sig⌝ → …`) is not claimed when a `go.MethodSetIs`
 fact of a class the axiom takes says `T`'s method set has no `m`. **G-5** (#94 batch S): an extension's
 `ExtSemantics` instance (declared in a `GooseLang.Ext` module: trusted semantics) is not unfolded, as
-an abstract semantics binder is not. `--selftest` runs the gate's own
+an abstract semantics binder is not. **G-7** (#94 7777268758, family 2): a hypothesis `S (ok ii)` under
+a fact `errors.TreeTypes S Ts` in force on the path (as a type fact must be: not from one disjunct for
+another, nor from a sibling wand's left side), `Ts` a list literal, is walked once per `T ∈ Ts` with the
+type fact `ii.ty = T`, so G-2/G-3 decide `Is`/`Unwrap` per type. **G-8** (same comment, families 3 and
+4b): an interface method inside `Perennial.callerSupplied P` (a value the caller supplied, passed on) is
+a `cs` finding instead of `dyn`/`dyn-cb`, its baseline line `cs AXIOM .M via PREDICATE` naming the
+innermost definition enclosing the marker (`-`: the statement itself), so the tag cannot hide a
+producer-side claim; `cs` lines are judged as `dyn` lines (the baseline only shrinks) and listed apart
+(`--md`: under `(caller-supplied)`). `--no-treetypes`, `--no-cs` turn them off, for comparison.
+`--selftest` runs the gate's own
 tests (`etc/pin-tests/PinCheckTests.lean`: rows these rules clear, and the negative cases that must
 stay flagged).
 
@@ -91,7 +106,8 @@ collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
                      [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [--no-uly-iface]
-                     [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit] [-v]
+                     [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit] [--no-treetypes]
+                     [--no-cs] [-v]
     etc/pin-check.py --selftest
 
 `--seed-interp-reach` adds the current `interp-reach` findings to the baseline and changes nothing else
@@ -105,7 +121,8 @@ finding still fails), and renames a line `unpinned AX T.M` that the named-interf
 `--no-msguard` (method-set guards not decided), `--no-witness` (witnesses ignored), `--no-uly-iface`
 and `--no-closure` (also with `--reuse-raw`: the kept closure findings dropped), `--no-extstep` (G-5
 off: extensions' `ExtSemantics` unfolded) and `--witness-any-opaque` (a witness may replace any opaque,
-not only `val` bodies) and `--no-unit` (G-6's unit rule off) show what those rules
+not only `val` bodies), `--no-unit` (G-6's unit rule off), `--no-treetypes` (G-7 off) and `--no-cs` (G-8
+off) show what those rules
 change; never with `--check --update`. A valid witness that takes a class its axiom does not is
 listed (informational: "a witness takes no class its axiom lacks", #94).
 
@@ -137,7 +154,9 @@ LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofR
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
 HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
-KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "closure", "trunc", "closure-trunc", "interp-reach")
+KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "cs", "closure", "trunc", "closure-trunc", "interp-reach")
+# the interface-method kinds of a dependency the Lean run emits (`cs`: inside `callerSupplied`, G-8)
+IFACE = ("dyn", "cs")
 # whether the translate-closure rule's findings gate (`closure` lines of the baseline) or are only
 # reported (an informational section); see the docstring
 CLOSURE_GATING = True
@@ -224,6 +243,8 @@ def collections_reach():
 
 def package_of(kind, key):
     """The Go package of a dependency key (`pkg/path.Name[...]`, `*pkg/path.T.M`, `.M`)."""
+    if kind == "cs":
+        return "(caller-supplied)"
     if kind.startswith("dyn"):
         return "(interface)"
     k = key.lstrip("*").split("[", 1)[0]
@@ -237,18 +258,30 @@ USE_WITNESS = True
 
 def category(d, o=None):
     """The finding a dependency of the axiom `o` is (`None`: pinned, or not gated)."""
-    if d["pinned"] or d["kind"] == "dyn-typed":
+    if d["pinned"] or d["kind"] in ("dyn-typed", "cs-typed"):
         return None  # `dyn-typed`: a method a type fact fixed (informational; unpinned, it is a `dyn` line)
     w = d.get("where", "concl")
     if w == "concl":
-        if d["kind"] != "dyn":
+        if d["kind"] not in IFACE:
             return "unpinned"
         if USE_WITNESS and o is not None and o.get("witness"):
             return None  # a valid witness: no table choice refutes the axiom
+        if d["kind"] == "cs":
+            return "cs"  # G-8: inside `callerSupplied`, judged as a `dyn` row
         return "dyn" if d.get("direct", True) else "dyn-cb"
-    if w == "hyp" and d["kind"] != "dyn":
+    if w == "hyp" and d["kind"] not in IFACE:
         return "hyp"
     return None  # a precondition (`pre`), or an interface method named in a hypothesis
+
+
+def dep_key(d):
+    """A dependency's key on its baseline line: a `cs` row's (G-8) names the caller-supplied predicate
+    it passes through, `.M via D` (`D`: the innermost definition enclosing the `callerSupplied`
+    occurrence; `-`, the statement itself)."""
+    if d["kind"] in ("cs", "cs-typed"):
+        v = d.get("csVia") or "-"
+        return f"{d['key']} via {short(v) if v != '-' else '-'}"
+    return d["key"]
 
 
 def findings(objs):
@@ -340,7 +373,7 @@ def finding_lines(axs, closure=None, objs=()):
         for d in o["deps"]:
             kind = category(d, o)
             if kind:
-                lines.add(f"{kind} {short(n)} {d['key']}")
+                lines.add(f"{kind} {short(n)} {dep_key(d)}")
         if closure:
             for c in closure_findings(o):
                 lines.add(f"closure {short(n)} {c['key']}")
@@ -365,7 +398,8 @@ def read_baseline(path):
 
 def write_baseline(path, lines):
     head = ("# The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per\n"
-            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, or `trunc|closure-trunc AXIOM -`;\n"
+            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, `cs AXIOM .M via PREDICATE`,\n"
+            "# or `trunc|closure-trunc AXIOM -`;\n"
             "# `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).\n"
             "# It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.\n")
     order = {k: i for i, k in enumerate(KINDS)}
@@ -396,11 +430,11 @@ def report(axs, reach, colls, verbose):
         h, c = reach_of(n, reach, colls)
         ds = [d for d in o["deps"] if category(d, o)]
         print(f"{short(n)} | " + "; ".join(
-            f"{category(d, o)} {d['impl']} {d['key']}" + (f" (via {short(d['via'])})" if verbose else "")
+            f"{category(d, o)} {d['impl']} {dep_key(d)}" + (f" (via {short(d['via'])})" if verbose else "")
             for d in ds) + (" ; TRUNC" if o.get("trunc") else "")
               + f" | {','.join(h) or '-'} | {len(c)}" + (f" ({','.join(c)})" if verbose else ""))
     wit = sorted(n for n, o in axs.items() if o.get("witness")
-                 and any(d["kind"] == "dyn" and not d["pinned"] and d.get("where") == "concl"
+                 and any(d["kind"] in IFACE and not d["pinned"] and d.get("where") == "concl"
                          for d in o["deps"]))
     if wit:
         print(f"\n{PROG}: {len(wit)} axioms whose interface-method findings a valid witness clears:")
@@ -421,13 +455,14 @@ def report(axs, reach, colls, verbose):
         for n in nowit:
             print(f"    {short(n)}  ({', '.join(short(x) for x in axs[n]['opaqueVals'])})")
     report_closure(axs, verbose)
+    report_dyn_closure(axs, verbose)
     if verbose:
         typed = [(n, d) for n, o in sorted(axs.items()) for d in o["deps"]
-                 if d["kind"] == "dyn-typed" and not d["pinned"] and d.get("where") == "concl"]
+                 if d["kind"] in ("dyn-typed", "cs-typed") and not d["pinned"] and d.get("where") == "concl"]
         if typed:
-            print(f"\n{PROG}: interface methods a type fact fixes, unpinned (their `dyn` lines):")
+            print(f"\n{PROG}: interface methods a type fact fixes, unpinned (their `dyn`/`cs` lines):")
             for n, d in typed:
-                print(f"    {short(n)}: {d['key']} ({d['impl']}{'' if d.get('direct') else ', through a callback'})")
+                print(f"    {short(n)}: {dep_key(d)} ({d['impl']}{'' if d.get('direct') else ', through a callback'})")
         rej = [(n, w, why) for n, o in sorted(axs.items()) if not o.get("witness")
                for w, why in o.get("witnessRejected") or []]
         if rej:
@@ -464,6 +499,31 @@ def report_closure(axs, verbose):
         print(f"  truncated (--fuel, or more than the body limit): {', '.join(tr)}")
 
 
+def report_dyn_closure(axs, verbose):
+    """Interface calls inside the pinned translated bodies the translate-closure rule follows
+    (`dynClosure`): a report, not a finding (coordinator-E #94 7780689502 item 2)."""
+    rows = [(short(n), d["key"], d["via"]) for n, o in sorted(axs.items()) for d in o.get("dynClosure") or []]
+    if not rows:
+        return
+    per_ax = collections.Counter(a for a, _, _ in rows)
+    per_m = collections.Counter(m for _, m, _ in rows)
+    pairs = {(m, v) for _, m, v in rows}
+    print(f"\n{PROG}: dyn-closure (informational, not gating): {len(rows)} interface calls (method, via) on "
+          f"{len(per_ax)} axioms inside the translated bodies their classes pin; {len(per_m)} distinct methods, "
+          f"{len(pairs)} distinct (method, via)")
+    lim = None if verbose else 15
+    print("  by axiom:")
+    for a, k in per_ax.most_common(lim):
+        print(f"    {k:5d}  {a}")
+    print("  by method (axioms x callers):")
+    for m, k in per_m.most_common(lim):
+        print(f"    {k:5d}  {m}")
+    if verbose:
+        print("  rows (axiom: method, via):")
+        for a, m, v in rows:
+            print(f"    {a}: {m} (via {v})")
+
+
 def write_md(path, axs, reach, colls):
     """The full list, grouped by the package of the unpinned function."""
     by_pkg = collections.defaultdict(lambda: collections.defaultdict(set))
@@ -474,7 +534,7 @@ def write_md(path, axs, reach, colls):
             if not kind:
                 continue
             p = package_of(d["kind"], d["key"])
-            by_pkg[p][n].add((kind, d["key"], d["impl"]))
+            by_pkg[p][n].add((kind, dep_key(d), d["impl"]))
             impls[(d["kind"], d["key"])] = d["impl"]
 
     def pkg_reach(p):
@@ -494,7 +554,9 @@ def write_md(path, axs, reach, colls):
                 "Kinds: `unpinned` (named in the conclusion, no `FuncUnfold`/`MethodUnfold` in a class "
                 "the axiom takes), `hyp` (only in an explicit hypothesis), `dyn` (an interface method "
                 "the conclusion claims directly), `dyn-cb` (one claimed only through a callback's or "
-                "a precondition's own hypothesis). "
+                "a precondition's own hypothesis), `cs` (an interface method of a value the caller "
+                "supplied, inside `callerSupplied`: listed apart, under `(caller-supplied)`, with the "
+                "predicate it passes through). "
                 "Impl: how the function is translated anywhere in the environment.\n\n")
         f.write("| package | axioms | entries | impl | headline results |\n|---|---|---|---|---|\n")
         for p in order:
@@ -547,13 +609,21 @@ G6_WANT_UNIT = {
     "g6Reg": (True, []),
 }
 G6_WANT_BAD = ["g6S"]
+# G-8's selftest expectations: the predicate a `cs_*` test's row names (its baseline key's `via` part)
+CS_WANT_VIA = {
+    "cs_Error_g8_untyped": "PinTest.passOn",
+    "cs_Error_g8_stmt": "-",
+    "cs_Error_g8_nested": "PinTest.passOn",
+    "cs_Error_g8_typedunpinned": "PinTest.passOn",
+}
 
 
 def selftest():
     """The gate's own tests: every axiom of `etc/pin-tests/PinCheckTests.lean` named `clear_*` has no
     finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`, every `unpin_*` an `unpinned` one
     and no `dyn`, every `closure_*` a `closure` one (the translate-closure rule's findings count here,
-    gating or not). And the controls, which show the tests are not vacuous: with the rule off
+    gating or not), every `dyncl_<M>_*` no finding and a `dyn-closure` entry for `.M` (none for a
+    `clear_cl_*` or `closure_*`). And the controls, which show the tests are not vacuous: with the rule off
     (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
     `clear_g1_*` also with `--no-subst` (G-1's substitution alone off: the type-fact rule before it
     does not clear them); `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` finding and no `dyn`;
@@ -561,7 +631,9 @@ def selftest():
     `clear_w3_*` a `dyn`/`dyn-cb` finding when witnesses are ignored; `flag_*_w3_*` with
     `--witness-any-opaque` no finding (its witness, which replaces an opaque predicate, is what the
     val-only restriction rejects); `flag_*_g6u_*` with `--no-unit` no finding (G-6: rejected by the
-    unit rule alone). And `G6_WANT`: the reasons G-6's negative tests are rejected for, and its
+    unit rule alone); `clear_g7_*` with `--no-treetypes` a `dyn`/`dyn-cb` finding; every `cs_<M>_*` a
+    `cs` finding for `.M` and no `dyn`, its line naming the predicate of `CS_WANT_VIA`, and with `--no-cs`
+    a `dyn`/`dyn-cb` finding for `.M` and no `cs`. And `G6_WANT`: the reasons G-6's negative tests are rejected for, and its
     `interpUnit`/`interpBad` records."""
     def run(*flags):
         r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"),
@@ -573,11 +645,13 @@ def selftest():
             sys.exit(f"{PROG}: selftest: etc/PinCheck.lean exited {r.returncode}")
         objs = [json.loads(l) for l in r.stdout.splitlines() if l.startswith("{")]
         axs = findings(objs)
-        run.objs, run.axs = objs, axs
-        out, nowit = {}, {}
+        out, nowit, dyncl = {}, {}, {}
+        run.objs, run.axs, run.dyncl = objs, axs, dyncl
         for name, o in axs.items():
             rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
+            rows += [("cs-line", dep_key(d)) for d in o["deps"] if category(d, o) == "cs"]
             rows += [("closure", c["key"]) for c in closure_findings(o)]
+            dyncl[name.rsplit(".", 1)[-1]] = [d["key"] for d in o.get("dynClosure") or []]
             if o.get("trunc") or o.get("closureTrunc"):
                 rows.append(("trunc", "-"))
             out[name.rsplit(".", 1)[-1]] = rows
@@ -586,6 +660,7 @@ def selftest():
             out.setdefault(a.rsplit(".", 1)[-1], []).append(("interp-reach", c.rsplit(".", 1)[-1]))
         return out, nowit
     res, nowit = run()
+    dyncl0 = run.dyncl
     bad, n = [], 0
     # G-6: the rejection reasons, and the unit records
     last_ax = {k.rsplit(".", 1)[-1]: o for k, o in run.axs.items()}
@@ -630,17 +705,41 @@ def selftest():
             n += 1
             if not any(k == "closure" for k, _ in rows):
                 bad.append(f"{last}: expected a closure finding, got {rows}")
+        elif last.startswith("dyncl_"):
+            n += 1
+            m = "." + last.split("_")[1]
+            dc = dyncl0.get(last, [])
+            if rows or not any(k.endswith(m) for k in dc):
+                bad.append(f"{last}: expected no finding and a dyn-closure entry {m}, got {rows}, dyn-closure {dc}")
+        if last.startswith(("clear_cl_", "closure_")):
+            n += 1
+            if dyncl0.get(last):
+                bad.append(f"{last}: expected no dyn-closure entry, got {dyncl0[last]}")
         elif last.startswith("ireach_"):
             n += 1
             if not any(k == "interp-reach" for k, _ in rows):
                 bad.append(f"{last}: expected an interp-reach finding, got {rows}")
+        elif last.startswith("cs_"):
+            n += 1
+            m = "." + last.split("_")[1]
+            if not any(k == "cs" and key == m for k, key in rows) or any(k in ("dyn", "dyn-cb") for k, _ in rows):
+                bad.append(f"{last}: expected a cs finding {m} and no dyn, got {rows}")
+            if last in CS_WANT_VIA:
+                n += 1
+                want = f"{m} via {CS_WANT_VIA[last]}"
+                if not any(k == "cs-line" and key == want for k, key in rows):
+                    bad.append(f"{last}: expected the cs line key '{want}', got {rows}")
+    for last in CS_WANT_VIA:
+        if last not in res:
+            n += 1
+            bad.append(f"{last}: missing from {TESTS}")
     for last, rows in sorted(nowit.items()):
         if last.startswith("clear_w3_"):
             n += 1
             if not any(k in ("dyn", "dyn-cb") for k, _ in rows):
                 bad.append(f"{last} without its witness (control): expected a dyn finding, got {rows}")
     for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard"),
-                       ("g5", "--no-extstep")):
+                       ("g5", "--no-extstep"), ("g7", "--no-treetypes")):
         ctl, _ = run(flag)
         want = ("unpinned",) if rule == "g5" else ("dyn", "dyn-cb")
         for last, rows in sorted(ctl.items()):
@@ -672,6 +771,13 @@ def selftest():
             n += 1
             if rows:
                 bad.append(f"{last} with --no-closure (control): expected no finding, got {rows}")
+    ctl, _ = run("--no-cs")
+    for last, rows in sorted(ctl.items()):
+        if last.startswith("cs_"):
+            n += 1
+            m = "." + last.split("_")[1]
+            if not any(k in ("dyn", "dyn-cb") and key == m for k, key in rows) or any(k == "cs" for k, _ in rows):
+                bad.append(f"{last} with --no-cs (control): expected a dyn finding {m} and no cs, got {rows}")
     if n == 0:
         sys.exit(f"{PROG}: selftest: no tests found in {TESTS}")
     for b in bad:
@@ -700,6 +806,8 @@ def main():
     ap.add_argument("--no-extstep", action="store_true")
     ap.add_argument("--witness-any-opaque", action="store_true")
     ap.add_argument("--no-unit", action="store_true")
+    ap.add_argument("--no-treetypes", action="store_true")
+    ap.add_argument("--no-cs", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
@@ -708,9 +816,9 @@ def main():
     global USE_WITNESS
     USE_WITNESS = not a.no_witness
     if (a.no_tyeq or a.no_witness or a.no_msguard or a.no_uly_iface or a.no_closure or a.no_extstep
-            or a.witness_any_opaque or a.no_unit) and (a.update or a.init):
+            or a.witness_any_opaque or a.no_unit or a.no_treetypes or a.no_cs) and (a.update or a.init):
         sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness/--no-uly-iface/--no-closure/--no-extstep/"
-                 "--witness-any-opaque/--no-unit are for "
+                 "--witness-any-opaque/--no-unit/--no-treetypes/--no-cs are for "
                  "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
@@ -741,7 +849,8 @@ def main():
         extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
             + (["--no-msguard"] if a.no_msguard else []) + (["--no-uly-iface"] if a.no_uly_iface else []) \
             + (["--no-closure"] if a.no_closure else []) + (["--no-extstep"] if a.no_extstep else []) \
-            + (["--witness-any-opaque"] if a.witness_any_opaque else []) + (["--no-unit"] if a.no_unit else [])
+            + (["--witness-any-opaque"] if a.witness_any_opaque else []) + (["--no-unit"] if a.no_unit else []) \
+            + (["--no-treetypes"] if a.no_treetypes else []) + (["--no-cs"] if a.no_cs else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")
@@ -777,6 +886,7 @@ def main():
         for o in objs:
             o.pop("closure", None)
             o.pop("closureTrunc", None)
+            o.pop("dynClosure", None)
     axs = findings(objs)
     absent = [n for n in names if n not in axs]
     report(axs, reach, colls, a.v)

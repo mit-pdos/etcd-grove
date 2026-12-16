@@ -58836,6 +58836,387 @@ Impl/hashMap/hashMap__Init.lean`), discharges both (its precondition has `isPkgI
 `Hxl.2` from `ownSlice_len` of the ids slice). No top-level statement changes.
 
 Decision: pending: coordinator-E on #94.
+
+### 2026-12-16, #94 pinE (helper isclause), zeldovich-proving-2, `grpcErrMethodsOk`'s `Is` clause: the target's description asked only of a `*status.Error` target (branch `p2-pinE-isclause/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/cache/v3/Base.lean`, `go_etcd_io.etcd.cache.v3.grpcErrMethodsOk` (a defs predicate in
+`statusErrOk`, reached from rpctypes' package invariant, the context errors and most client/server error posts);
+its one producer of the clause `status.wp_Error_Is` (`Proof/google_golang_org/grpc/internal/status/ErrorMethods.lean`),
+its one consumer `errors.IsStatusErr.wp_proof` (`Proof/errors/IsStatusErr.lean`).
+
+Defect: the clause took `descIs target m'` for any `target`. `descIs`'s third disjunct asserts `errorMsgIs`, i.e. the
+behaviour of `methods target.ty "Error"` of a target whose type nothing fixes: the pin gate's `dyn-cb .Error` rows of
+`WithRequireLeader.implOk`, `context.WithCancelValCtx.wp_core`, `grpc.ClientConn.Invoke.wp_proof`,
+`otelgrpc.NewServerHandler.implOk`, `storage.NewBackendQuota.wp_proof` had only this source
+(`/shared/tmp/ps2/pinE/t1/paths.txt`). The producer reads the target's description only when the target is a
+`*status.Error` (grpc v1.84.0 `internal/status/status.go:222-228`: `tse, ok := target.(*Error); if !ok { return false }`).
+
+Evidence: `status.wp_Error_Is`'s proof (it used `descIs target m'` only in the `ii.ty = *status.Error` branch, via
+`descIs_GRPC`); every other error `grpcErrMethodsOk` is proved of (`EtcdError`, `*errors.errorString`, the client
+errors of `clientErrTys`, the context errors) has no `Is` method, so the clause is vacuous for it.
+
+Change: the hypothesis `descIs target m'` becomes
+`∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧ tii.ty = *status.Error⌝ -∗ descIs target m'`.
+Polarity: the clause's hypothesis is weaker, so the clause claims more (a non-`*status.Error` target must get
+`false`): true of `*status.Error` (status.go:222-228, proved by `status.wp_Error_Is` over the translated body) and
+vacuous for the rest. The consumer had `descIs target m'` in hand and passes it under the premise.
+`errors.IsStatusErr.spec` (its precondition still takes `∃ m', descIs target m'`) and every other statement are
+unchanged. No top-level statement changes.
+
+Producers (every proof of `grpcErrMethodsOk`, `grep -rn grpcErrMethodsOk Proof`), each error's type and why its
+`Is` answers `false` for a non-`*status.Error` target:
+- `*status.Error` (`Proof/google_golang_org/grpc/status/Error.lean`, `status.Error`'s post, through
+  `status.wp_Error_Is`): has `Is`; grpc v1.84.0 `internal/status/status.go:222-228`, `tse, ok := target.(*Error);
+  if !ok { return false }`, proved over the translated body (the `hty` false branch of `wp_Error_Is`).
+- `rpctypes.EtcdError` (`Proof/go_etcd_io/etcd/api/v3/v3rpc/rpctypes/Error.lean:49`): no `Is` method (etcd
+  `api/v3rpc/rpctypes/error.go:248,252`: only `Code()` and `Error()`); the clause is vacuous (`hty.2.2.1`, the
+  method set fact).
+- `*errors.errorString` (`errors.New`; `Proof/go_etcd_io/etcd/client/v3/ErrorsNewOk.lean:167`,
+  `Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/svc/StreamDefs.lean:114`,
+  `Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean:567`; `context.Canceled` is one): no `Is` (go1.27
+  `src/errors/errors.go:73`, only `Error()`); vacuous (`ErrorStringLeaf.noIs` / `hIs`).
+- leaf errors of any type given `methodSet e.ty !! "Is" ≠ some _` as a hypothesis
+  (`statusErrOk_of_leafMsg`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Base.lean:417`; the client errors of
+  `clientErrTys`, `Proof/go_etcd_io/etcd/client/v3/ErrorsNewOk.lean:220`, whose types are `*status.Error`'s
+  excluded by the hypothesis, `EtcdError`, `*errorString`, `context.deadlineExceededError`): vacuous by the
+  hypothesis (`exact absurd h hIs`); `deadlineExceededError` has no `Is` (go1.27 `src/context/context.go:176-178`:
+  `Error`, `Timeout`, `Temporary`).
+No other proof unfolds `grpcErrMethodsOk` (the other mentions, `Proof/errors/IsStatusErr.lean`,
+`cache/v3/Base.lean:1536,2213`, `etcd3/ErrOk.lean:288`, only consume it). All of these proofs build unchanged but the
+`*status.Error` one, adapted.
+
+Decision: approved by coordinator-E (#94 7777268758), with the producers' list above as its requirement.
+
+### 2026-12-16, #94 pinE (helper selfdesc), zeldovich-proving-2, `grpcErrMethodsOk`'s `Is` clause: the error's own status given by the clause, the target's asked as its status (branch `p2-pinE-selfdesc/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/cache/v3/Base.lean`, `go_etcd_io.etcd.cache.v3.grpcErrMethodsOk` (the defs predicate in
+`statusErrOk`); its one producer of the clause `status.wp_Error_Is`
+(`Proof/google_golang_org/grpc/internal/status/ErrorMethods.lean`, assembled in
+`Proof/google_golang_org/grpc/status/Error.lean`), its one consumer `errors.IsStatusErr.wp_proof`
+(`Proof/errors/IsStatusErr.lean`).
+
+Defect: after pinE isclause, the clause still took `descIs (GoInterface.ok e) m`, the error's own description, from
+the caller of `Is`. `descIs`'s third disjunct asserts `errorMsgIs e m`, the behaviour of `methods e.ty "Error"` of an
+`e` whose type nothing fixes (the guard `methodSet e.ty !! "Is" = some _` fixes no type): a positive occurrence in every
+axiom that calls `err.Is` on an error it was given, the pin gate's `dyn-cb otelgrpc.NewServerHandler.implOk .Error`
+(`rpcEvIs`'s `stats.End` error) and `dyn-cb grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Error`
+(`srvInterceptorPass > srvErrOk > statusErrOk > grpcErrMethodsOk > descIs > errorMsgIs`,
+`notes/axiom-review/pinE-intc.md`). The target's premise (isclause's typed `descIs target m'`) also left an unpinned
+typed `*status.Error.Error`.
+
+Evidence: among the errors `grpcErrMethodsOk` is proved of (isclause's producer list), only `*status.Error` has an
+`Is(error) bool` method; it also has `GRPCStatus() *Status` and holds a read-only status (grpc v1.84.0
+`internal/status/status.go:216` `GRPCStatus`, `:222-228` `Is`: `tse, ok := target.(*Error); if !ok { return false }`,
+then `proto.Equal(e.s.s, tse.s.s)`). `rpctypes.EtcdError` (etcd `api/v3rpc/rpctypes/error.go:248,252`), `*errors.errorString`
+(go1.27 `src/errors/errors.go:73`), `context.deadlineExceededError` (go1.27 `src/context/context.go:176-178`) have no
+`Is`; the leaf errors of `statusErrOk_of_leafMsg` and `clientErrTys` are given `methodSet e.ty !! "Is" ≠ some _`.
+
+Change: under the guard `methodSet e.ty !! "Is" = some (Is(error) bool)`, the clause was
+`□ ∀ target m m' Φ, descIs (ok e) m -∗ (∀ tii, ⌜target = ok tii ∧ tii.ty = *status.Error⌝ -∗ descIs target m') -∗
+▷ (∀ b, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗ WP (e.Is target) {{Φ}}`; it is now
+`⌜e.ty = *status.Error⌝ ∗ ⌜methodSet e.ty !! "GRPCStatus" = some (GRPCStatus() *Status)⌝ ∗
+∃ s c m, status.grpcStatusIs e s c m ∗ □ ∀ target m' Φ,
+(∀ tii, ⌜target = ok tii ∧ tii.ty = *status.Error⌝ -∗ ∃ s' c', status.grpcStatusIs tii s' c' m') -∗
+▷ (∀ b, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗ WP (e.Is target) {{Φ}}`.
+Polarity: the clause claims more of producers (an error with `Is` is a `*status.Error` with `GRPCStatus` holding a
+read-only status, whose message `m` is the clause's): true of `*status.Error` (`status.Error`'s proof has all three,
+`hGS` and `grpcStatusIs` of the `&Error{s}` it allocates, `status.go:125-130`) and vacuous for every other producer
+(no `Is`). The target's premise asks `grpcStatusIs` instead of `descIs` (of a `*status.Error` target the same
+information: `descIs`'s last case); `status.wp_Error_Is` used only that (it converted `descIs` through
+`descIs_GRPC`). Neither premise mentions `errorMsgIs`, so no `methods _ "Error"` remains in the clause.
+The consumer `errors.IsStatusErr.wp_proof` turns the caller's `descIs err m` and `descIs target m'` into
+`grpcStatusIs` (`descIs_statusError`, new, from the clause's type and `GRPCStatus` facts) and gets `m = m'` through
+`status.grpcStatusIs_agree`; `errors.IsStatusErr.spec` is unchanged. No axiom, no top-level statement changed.
+
+Decision: approved by coordinator-E (#94 7781974149).
+(no new producer of an `Is`-having `statusErrOk` error).
+
+### 2026-12-16, #94 pinE (helper ctxerr), zeldovich-proving-2, `ctxErrsErr`/`ctxErrClient`: the context error's dynamic type, beside `statusErrOk` (branch `p2-pinE-ctxerr/2026-12-16`)
+
+Spec: `Proof/google_golang_org/grpc/InvGrpc.lean`, `ctxErrsErr` (the `Err()` half of `ctxOk`'s `ctxErrs` case),
+and its copy `Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean`, `ctxErrClient` (`ctxErrClient_eq_errs`, `rfl`).
+
+Defect: the post of `ci.Err()` claimed `statusErrOk err` and `errorMsgIs e m` with no dynamic type for `err`, so
+`methods e.ty "Error"`/`"Is"` (inside `statusErrOk`'s `grpcErrMethodsOk`/`errorMsgIs`) were untyped `dyn`
+occurrences (etcd-grove#94 rows `dyn withVersion.implOk .Error`, `dyn-cb withVersion.implOk .Is` and every axiom
+whose statement reaches `ctxOk`). The docstring already said the error is `Canceled` or `DeadlineExceeded`; only
+`deadlineExceededError`'s value was stated (`e.ty = deadlineExceededError → e.v = {}`).
+
+Evidence: go1.27.3 `context/context.go:168` (`var Canceled = errors.New("context canceled")`, an
+`*errors.errorString`), `:172` (`var DeadlineExceeded error = deadlineExceededError{}`). Every producer returns
+one of them or `nil`: Perennial's context model (`context.ErrAny`; `ctxErrClientAllW_of`, from `context`'s package
+fact on `Canceled`'s cell and `DeadlineExceeded`'s value), k8s's `channelContext.Err` (`wait.go`, returns
+`context.Canceled`; `chanCtx_ok`), quiet contexts, `TODO()`, `Background()` (`nil`). The pin gate does not
+reach a type fact in a sibling wand's left side, nor in a `nil` alternative: hence the restructure below.
+
+Change: (1) claim more: a non-nil error's disjunct now states `e.ty = *errors.errorString ∨ (e.ty =
+deadlineExceededError ∧ e.v = {})` (replacing the implication, which it implies); (2) shape: the premise
+`statusErrOk err` moves from its own wand into that non-nil disjunct, beside the type fact (for `nil` it held
+trivially, `statusErrOk_nil`; `ctxErrRet_split` gives back the former shape). `⌜clientErr err⌝` and `errCellOk err`
+stay where they were. Polarity: the post claims more (the producers prove it, Go evidence above); the consumers
+get the same facts (through `ctxErrRet_split`) and more. Producers re-proved: `ErrorsNewOk.lean`, `ChanCtx.lean`,
+`InvServerKV.lean` (`ctxErrClient_todo`, `_background`), `InvClientAuth.lean` (`ctxErrClient_quiet`). Consumers
+adjusted: `ContextError.lean`, `watchGRPCStream__openWatchClient.lean`, `waitRetryBackoff.lean`,
+`canceledByCaller.lean`, `Client__unaryClientInterceptor.lean`, `lessor__recvKeepAliveLoop.lean`, `watcher__RequestProgress.lean`. No top-level
+statement changes.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper prod), zeldovich-proving-2, `snap.Snapshotter.DBFilePath.implSpec`: the error's type pinned (branch `p2-pinE-prod/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/snap/ImplOk.lean`, `snap.Snapshotter.DBFilePath.implSpec`
+(the axiom `snap.Snapshotter.DBFilePath.implOk`).
+
+Defect: the error arm claimed `fmtErrorOk err` (the `Error` of `err`'s dynamic type) with no type: any table
+entry for `methods err.ty "Error"` could refute it (pin gate row `dyn snap.Snapshotter.DBFilePath.implOk .Error`).
+
+Evidence: etcd `319645612` `server/etcdserver/api/snap/db.go:103-104` returns `fileutil.ReadDir`'s error,
+`client/pkg/fileutil/read_dir.go:47-56` `os.Open`'s or `Readdirnames(-1)`'s; go1.27.3 `os/file_unix.go:264-265`
+and `os/dir_unix.go:89` make both a `*PathError` on every path (`os/dir.go:69-80`: `ErrInvalid` only for a nil
+receiver; `io.EOF` only for `n > 0`). `notes/axiom-review/pinE-prod.md`, 1.
+
+Change: the error arm adds `∃ pe, ⌜err = interface.mkOk (ptr io.fs.PathError.ty) #pe⌝`; the axiom takes
+`[io.fs.Assumptions]` (premise only). Polarity: the post claims more (true of Go, above); `DBFilePath.spec`
+(what callers see) unchanged, `DBFilePath.wp_proof` drops the fact. Clears the row (pinone).
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper marshal), zeldovich-proving-2, `proto.MarshalIRR.spec`: proved from a narrowed boundary over the model's `*pbcodec.Error` (branch `p2-pinE-marshal/2026-12-16`; replaces helper prod's MarshalIRR entry)
+
+Spec: `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`, `proto.MarshalIRR.spec` (until now the axiom
+`proto.MarshalIRR.wp_proof`).
+
+Defect: the error arm claimed `applyErrIs`/`notCtxTree`/`errMsgP` of the nodes of an existential error tree, with no
+type for the error (pin gate rows `dyn proto.MarshalIRR.wp_proof .Error/.Is/.Unwrap`). Helper prod's attempted fix
+(4831fa742a6, pinning `err = impl.errInvalidUTF8{}`) was false of the Lean `proto.Marshal`, which is the protobuf
+model's body (`models/protobuf-go`, D1: the error's class, not its value), whose error is a `*models_lab.pbcodec.Error`;
+it was reverted on p2-pinE (d8d9cf303de) and never landed (`/shared/tmp/ps2/pinE/marshal/FALSE.md`).
+
+Evidence: `models/protobuf-go/proto/encode.go:105-118`, `model.go` (`modelMarshal`; `PbModelIsInit` is `return true`
+for every etcd API message); the generated `PbModelAppend` coders' only error returns are sub-message errors passed
+up, `&pbcodec.Error{Msg: "string field contains invalid UTF-8"}` (`Code/go_etcd_io/etcd/api/v3/authpb.lean:2314`,
+`membershippb.lean:233,267`, `etcdserverpb/chunk0.lean`, 48 sites in all) and `&pbcodec.Error{Msg: "size mismatch"}`
+(excluded by the precondition, F2, as before); `ptr_PbModelAppend_unfold` in `etcdserverpb.Assumptions`
+(`etcdserverpb/chunk1.lean:216`); go1.27.3 `src/context/context.go:168,172`. `notes/axiom-review/pinE-marshal.md`.
+
+Change: the axiom becomes `proto.MarshalIRR.coreOk : proto.MarshalIRR.coreSpec`
+(`Proof/google_golang_org/protobuf/proto/MarshalIRRCore.lean`), whose error arm is only
+`¬ irrUtf8Ok rq ∗ ∃ l, err = mkOk (ptr pbcodec.Error.ty) #l ∗ l ↦□ {Msg := "string field contains invalid UTF-8"}`
+and that neither `context.Canceled`'s nor `context.DeadlineExceeded`'s value is `err`; the success arm as before.
+`proto.MarshalIRR.wp_proof : proto.MarshalIRR.spec` is a theorem from it and `pbcodec.Error.Error.spec` (proved).
+Polarity: the spec callers see is unchanged; the axiom claims no method of any value (pinone: no finding), and of the
+model a type, a message and two inequalities its code has (the inequalities were already inside `notCtxTree`).
+Axiom count unchanged (one replaced by one). No translation or trusted-code change.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper prod), zeldovich-proving-2, `io.MultiReader.spec`: the error predicate passed through (applied by the lead, 9bcc8b31a9d; #16's claim on the backend closed)
+
+Spec: `Spec/io/MultiReader.lean`, `io.MultiReader.spec` (the axiom `io.MultiReader.wp_proof`).
+
+Defect: the post claims `http.errStrOk` of the reader's errors, which are `rc`'s errors passed on unchanged, of
+unknown type (pin gate rows `dyn io.MultiReader.wp_proof .Error/.Is/.Unwrap`).
+
+Evidence: go1.27.3 `io/multi.go:26-38` (errors other than a non-final `io.EOF` returned as is).
+
+Change: `backend.readerStreams` gains a
+parameter `(E : GoInterface → IProp GF := http.errStrOk)`; `io.MultiReader.spec` quantifies `E`, takes
+`readerStreams rc Φ E`, posts `http.streamReads … E`. Polarity: the precondition is the same at `E := errStrOk`
+(the default, every existing use); the post claims of the reader's errors only what the caller's
+`readerStreams` gives of `rc`'s. Measured with the patch: row cleared, every `readerStreams` user and the server
+`Link` build.
+
+Exposed: `io.Pipe`'s post then stated `readerStreams pr Φ http.errStrOk` visibly (three new rows): see helper pipe's entry.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper pipe), zeldovich-proving-2, `io.Pipe.spec` / `io.PipeWriter.CloseWithError.spec`: the reader's error predicate is the caller's `E` (branch `p2-pinE-pipe/2026-12-16`)
+
+Spec: `Spec/io/Pipe.lean` (`EtcdGrove.io.Pipe.spec`, axiom `io.Pipe.wp_proof`), `Spec/io/PipeWriter__CloseWithError.lean`
+(`EtcdGrove.io.PipeWriter.CloseWithError.spec`, axiom `io.PipeWriter.CloseWithError.wp_proof`), the opaque `io.pipeW`
+(`Proof/io/Defs.lean`).
+
+Defect: since 9bcc8b31a9d (`backend.readerStreams r Φ E`, E's ruling (4a), 7777268758) `io.Pipe`'s post visibly claims
+`readerStreams pr Φ http.errStrOk` (the default argument): `errStrOk` (a claim of `.Error`/`.Is`/`.Unwrap`) of every
+error the pipe's reader returns, values of no fixed type (the writer's `CloseWithError` argument), so three new gate
+rows `dyn io.Pipe.wp_proof .Error/.Is/.Unwrap`. The claim was true (a pass-through: `CloseWithError`'s premise asked
+`errStrOk` of its argument) but stated by the axiom instead of by the caller.
+
+Evidence: go1.27.3 `src/io/pipe.go`: `(*PipeReader).Read` (`:133-135`) is `pipe.read` (`:50-65`), which returns
+`nil` (`:61`) or `p.readCloseError()` (`:53`, `:63`); `readCloseError` (`:108-114`) returns the writer's stored
+error `werr` when the reader end has not closed (`:110-111`), else `ErrClosedPipe` (`:113`, `errors.New`, `:36`);
+`werr` is what the writer's first `CloseWithError(err)` (`:176-178`, `closeWrite` `:98-105`) stored, a nil `err`
+(`Close`, `:166-168`) stored as `EOF` (`:99-101`). So the reader's errors are `io.EOF`'s value, `io.ErrClosedPipe`'s
+value, or a non-nil error the writer closed with.
+
+Change: `io.Pipe.spec` gains `∀ E : GoInterface → IProp GF`, the premises `□ (∀ e, globalAddr io.EOF ↦□ e -∗ E e)` and
+`□ (∀ e, globalAddr io.ErrClosedPipe ↦□ e -∗ E e)` (pinned to the typed package variables), and its post gives
+`readerStreams pr Φ E` (and `pipeW pw Φ E T`); `pipeW` gains the parameter `E` (after `Φ`); `CloseWithError.spec`
+gains `∀ E` and takes `⌜err = nil⌝ ∨ □ E err` instead of `http.errStrOk err`. The axioms now claim no method of any
+error. New lemma `io.pipeOwnErrs_errStrOk` (`Proof/io/Defs.lean`, proved from `io`'s package facts): `http.errStrOk`
+meets the two premises. Polarity: premises added to `io.Pipe` (discharged by its one caller), `CloseWithError`'s
+premise weakened for `E := errStrOk` (nil needs nothing now), post of `io.Pipe` at `E := errStrOk` unchanged. The one
+caller, `newSnapshotReaderCloser.wp_proof`, instantiates `E := http.errStrOk`; its spec and every top-level statement
+are unchanged. Gate (pinone): `io.Pipe.wp_proof`, `io.PipeWriter.CloseWithError.wp_proof`, `io.MultiReader.wp_proof`
+have no `dyn` finding.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper intc), zeldovich-proving-2, `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk`: a pass-through contract (`srvInterceptorPass`) for the returned interceptor (branch `p2-pinE-intc/2026-12-16`)
+
+Spec: `Proof/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ImplOk.lean`,
+`grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implSpec` (the axiom `…implOk`). The function's spec
+`grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec` (`Spec/.../ServerMetrics__UnaryServerInterceptor.lean`) is
+unchanged.
+
+Defect: the axiom's post said `srvInterceptorOk ic True Q` and `srvInterceptorNR ic True Q` of the returned interceptor:
+both contracts have an early-error branch, in which the interceptor answers `(nil, err)` with `srvErrOk err` (and
+`notDescIn refusalDescs err`) of an error of its own. grpc-prometheus's interceptor makes no error of its own, so the
+axiom claimed the behaviour of methods (`Error`, `Is`, `Unwrap`; `EtcdError`'s `Error`/`Is` typed) of an untyped error
+it never returns (pin gate rows `dyn …implOk .Error/.Is/.Unwrap`, coordinator-E's ruling (4a), #94 7777268758).
+
+Evidence: go-grpc-middleware v2.3.4 `interceptors/server.go:16-28`: the closure's only return is `return resp, err`
+after `resp, err := handler(newCtx, req)`; providers/prometheus v1.1.0 `reporter.go:84-86,92,130`: `newCtx` is the
+`ctx` passed in. The reporter reads the handler's error (`reporter.go:24-27`, `options.go:14-21`:
+`status.FromError(err)`, else `status.FromContextError(err)`, which call `err`'s `GRPCStatus`/`Unwrap`/`Is`/`Error`):
+the dependency stays, on the handler's side (its call's post `srvErrOk err`).
+
+Change: new `srvInterceptorPass ic R Q` (`Proof/google_golang_org/grpc/InvGrpcProm.lean`): `srvInterceptorOk` without
+the early-error branch (the interceptor calls the handler once, same context and request, and returns its result;
+the handler's call gives `srvErrOk err` as before). `implSpec`'s post is `(□ ∀ Q, srvInterceptorPass ic True Q) ∗
+⌜promUnaryIc ic⌝`. `srvInterceptorPass_ok`/`srvInterceptorPass_nr` (theorems) give the two former contracts, so
+`…UnaryServerInterceptor.wp_proof` proves the unchanged `.spec` and no caller changes. Polarity: the post claims less
+(strictly: it is the former post's handler branch alone, and both former contracts follow from it); an
+`E`-parametrized form (as `io.MultiReader`'s) gains nothing here: `E` would have to give what `status.FromError` needs,
+i.e. `srvErrOk`, in the same (negative) position. Rows: `.Is`, `.Unwrap`, `T:rpctypes.EtcdError.Error`,
+`T:rpctypes.EtcdError.Is` clear (pinone); `.Error` stays, through `srvErrOk > statusErrOk > grpcErrMethodsOk >
+descIs > errorMsgIs`: `grpcErrMethodsOk`'s `Is` contract takes `descIs e m` of the error itself as a premise, which
+the interceptor would supply (from the handler's own `statusErrOk`) when `FromContextError` calls `err.Is`: a
+caller-supplied claim (family (4b)), unless `grpcErrMethodsOk` itself changes (its self-description given by the
+producer instead of asked of the caller). No top-level statement changes.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, `wal.errVar`: the WAL's error variables typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/server/v3/storage/wal/PkgInit.lean`, `EtcdGrove.wal.errVar X` (a conjunct of the
+WAL's package fact `wal.walInit`, ten times).
+
+Defect: the fact claimed `∃ e, globalAddr X ↦□ e ∗ errOk e ∗ errIsTerm e ∗ errTreeTerm e` of an `e` with no
+type: the claims about `e`'s `Error`, `Is` and `Unwrap` methods (`errTreeTerm`'s existential tree) are not tied to
+any type, so the pin gate (#94) reports them as `dyn` rows of every axiom whose statement reaches the WAL's
+package fact (`bootstrap.wp_proof{One,Restart,Unserved}`: `.Is`, `.Unwrap`). True of the code, but weaker
+than what the code fixes.
+
+Evidence: every variable it is stated of is `errors.New(...)` at the fork's `319645612` (project `etcd`):
+`server/storage/wal/util.go:28` (`errBadWALName`), `wal.go:74-80` (`ErrMetadataConflict`, `ErrFileNotFound`,
+`ErrCRCMismatch = walpb.ErrCRCMismatch`, `ErrSnapshotMismatch`, `ErrSnapshotNotFound`, `ErrSliceOutOfRange`,
+`ErrDecoderNotFound`), `wal.go:996` (`errSnapDropData`), `wal.go:1484` (`ErrSaveBatchTooLarge`);
+`wal/walpb/record.go:24` (`walpb.ErrCRCMismatch = errors.New("walpb: crc mismatch")`).
+
+Change: `wal.errVar X := ∃ msg, errVarCell X msg` (`X ↦□ interface.mkOk (ptr errors.errorString) #x` with the
+`errorString`'s message cell). The old body is the lemma `wal.errVar_ok [errors.Assumptions] :
+isPkgInit errors ⊢ wal.errVar X -∗ ∃ e, X ↦□ e ∗ errOk e ∗ errIsTerm e ∗ errTreeTerm e` (from
+`errorString_errOk`, the new `errStrCell_Error` in `Proof/errors/NewVarCell.lean`, `errIsTerm_errorString`,
+`errTreeTerm_errorString`). Polarity: the fact claims more (a type and a message cell; `errVarCell` implies the old
+body). Proved in the generated `InitLinked.lean` (`etc/gen-init.py`, `_walErrVar`) from `errors.New`'s and walpb's
+cells. Users: the seven WAL proofs that read an error variable now go through `wal.errVar_ok`. No spec a caller
+sees changes; no top-level statement changes.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, the `os` and `io/fs` package facts: `ErrClosed` typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
+
+Spec: `Proof/os/PkgInit.lean`, `io.fs.isPkgInit_inst` and `os.os_is_pkg_init_inst`, the `ErrClosed` conjunct.
+
+Defect: `∃ e : GoInterface, fmtErrorOk e ∗ ErrClosed ↦□ e` of an `e` with no type: its `Error` method claim
+(`fmt.stringMethodSpec`) is a `dyn .Error` row of every axiom whose statement reaches `os`'s or `io/fs`'s package
+fact (traced for `bootstrap.wp_proofOne` through the WAL's fact: `wal → fileutil → os/io.fs/path.filepath/zap`).
+True of the code, but weaker than what the code fixes.
+
+Evidence (go1.27.3, `etc/goose.py`'s `GO_TOOLCHAIN`): `io/fs/fs.go:162` `ErrClosed = errClosed()`, `:168`
+`func errClosed() error { return oserror.ErrClosed }`, `internal/oserror/errors.go:17` `ErrClosed =
+errors.New("file already closed")`, `os/error.go:24` `ErrClosed = fs.ErrClosed`.
+
+Change: the conjunct becomes `∃ x : Loc, fmtErrorOk (interface.mkOk (ptr errors.errorString) #x) ∗ ErrClosed ↦□
+interface.mkOk (ptr errors.errorString) #x` in both facts (the form `ErrNotExist`'s conjunct already has).
+`os.errClosed_of_pkgInit`'s statement is unchanged (derived). Proved in the generated `io/fs` and `os` `Init.lean`
+(`etc/gen-init.py`, `_lfs_fs_cl_ok`; the parts' copies regenerated). Polarity: the facts claim more. No spec a
+caller sees changes; no top-level statement changes.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, `fileutil.fileutilInit`: `ErrLocked` typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/PkgInit.lean`, `EtcdGrove.fileutil.fileutilInit`, the `ErrLocked` conjunct.
+
+Defect: `∃ e, ErrLocked ↦□ e ∗ errOk e` of an `e` with no type. Its `Error` claim is a `dyn .Error` row of every
+axiom whose statement reaches fileutil's package fact (traced for `bootstrap.wp_proofOne` through the WAL's fact).
+The conjunct is true of the code, but weaker than what the code fixes.
+
+Evidence: `client/pkg/fileutil/lock.go:22` (fork `319645612`): `var ErrLocked = errors.New("fileutil: file already locked")`.
+
+Change: `∃ e x, ⌜e = ⟨ptr errors.errorString, #x⟩⌝ ∗ ErrLocked ↦□ e ∗ errOk e`. Polarity: the fact now claims
+more. Proved in the generated `InitLinked.lean` (`etc/gen-init.py`). The users in `TryLockFile.lean` only had their
+patterns updated. No top-level statement changes.
+
+Decision: approved by coordinator-E (#94 7781974149).
+
+### 2026-12-16, #94 pinE (helper grpcerr), zeldovich-proving-2, the dynamic types of grpc's own errors in `grpcDecOk`, `srvRawStreamIs`, `rpcEvIs`, `streamErr`, `grpcErrShape` (branch `p2-pinE-grpcerr/2026-12-16`)
+
+Spec: `Proof/google_golang_org/grpc/InvGrpcBase.lean` (`grpcDecOk`, new `srvStreamErrTy`),
+`Proof/google_golang_org/grpc/InvGrpcStream.lean` (`srvRawStreamIs`, `streamErr`, `grpcErrShape`),
+`Proof/google_golang_org/grpc/InvGrpcStats.lean` (`rpcEvIs`). These are definitions in the statements of
+`grpc.Server.Serve.wp_proof` and `grpc.ClientConn.NewStream.wp_proof` (both trust-boundary axioms over the model
+`models/grpc`), and through `rpcEvIs` of `otelgrpc.NewServerHandler.implOk` (precondition) and `etcd_noRefusal`.
+
+Defect: none in what is claimed. The errors grpc itself produces were described without a dynamic type
+(`statusErrOk err`, `descIs err`, an error tree `∃ S, errorIsTree S M target`), so the pin gate could not fix the
+methods these claim (`Error`, `Is`, `Unwrap`): rows `dyn-cb grpc.Server.Serve.wp_proof .Error/.Is/.Unwrap` and
+`dyn-cb grpc.ClientConn.NewStream.wp_proof .Error/.Is/.Unwrap` (traces `/shared/tmp/ps2/pinE/grpcerr/m0.out`).
+
+Evidence (the model `models/grpc`, which the axioms' `grpc.Assumptions` pin; full list in
+`notes/axiom-review/pinE-grpcerr.md` and the docstrings):
+- `dec`, `serverStream.RecvMsg`/`SendMsg`. `dec` is `wrapUnaryHandler`'s `RecvMsg` (`server.go:1165-1168`) on
+  `processRPC`'s `*serverStream` (`:1188`). `RecvMsg` (`stream.go:1140-1194`) returns `status.Error`s, `io.EOF`,
+  `toRPCErr` of `recv`'s error, or the second `recv`'s error raw. `recv`'s raw errors are `status.Errorf`s,
+  `io.ErrUnexpectedEOF` (`rpc_util.go:806-808`, `model_transport.go:1487-1490`), and the stream queue's
+  `io.EOF`/`connectionError`/`contextErr` (`model_transport.go:890,945,952,959,972,977,979,1144,1429`).
+  `toRPCErr` (`rpc_util.go:1132-1156`) turns everything but `nil`/`io.EOF`/`*status.Error` into a `*status.Error`.
+  `SendMsg` (`stream.go:1088-1138`) returns only `*status.Error`s. Hence the types are `*status.Error`,
+  `*errors.errorString`, `connectionError`.
+- `stats.End.Error` (`server.go:1203-1210`) is `toRPCErr(err)` of `processRPC`'s result. That result is a status
+  error grpc made, or the handler's `appErr` passed through when `status.FromError` accepts it (`:1277`, `:1285`).
+  The pass-through is caller-supplied, but under the run contracts' `srvErrOk` such an error is a `*status.Error`
+  (a leaf with `GRPCStatus` is a `*status.Error` by `grpcErrMethodsOk`; a `ctxWrapErr` chain is refused by
+  `FromError`). `toRPCErr` keeps a `*status.Error` and maps everything else to one.
+- Every stream error is a leaf (no `Unwrap`): `internal/status/status.go:207-229`, go1.27.3
+  `src/errors/errors.go:69-75`, `model_transport.go:108-116`; the client's by `clientErr`.
+- `grpcErrShape`: in the model `*status.Error` is the only type with `GRPCStatus` (`internal/status/status.go:216`),
+  and `io.EOF = errors.New("EOF")` (go1.27.3 `src/io/io.go:44`).
+
+Change:
+- `grpcDecOk`'s error arm and `srvRawStreamIs`'s `RecvMsg`/`SendMsg` error arms gain, first, `⌜srvStreamErrTy err⌝`
+  (`err` is `mkOk *status.Error #l`, `mkOk *errors.errorString #l` or `mkOk connectionError #v`).
+- `rpcEvIs`'s `End`: `End.Error = nil ∨ statusErrOk End.Error` becomes
+  `End.Error = nil ∨ ∃ l, End.Error = mkOk *status.Error #l ∗ statusErrOk (mkOk *status.Error #l)`.
+- `streamErr`: its tree is the error alone, `errorIsTree (Eq err) M target` (was `∃ S, … ∗ ⌜S err⌝`).
+  `streamErr_tree` gives the former shape.
+- `grpcErrShape`: `hasGRPCStatus err ∨ eofIs err` becomes
+  `(∃ l, err = mkOk *status.Error #l ∧ hasGRPCStatus err) ∨ ((∃ l, err = mkOk *errors.errorString #l) ∗ eofIs err)`.
+  `grpcErrShape_old` gives the former shape.
+
+Polarity: these are posts of grpc's model (and premises of its callbacks' contracts) that now claim more,
+the dynamic types. The predicates sit in the claims of the two grpc axioms and, as a precondition (weaker
+assumption), in otelgrpc's `HandleRPC` contract. Consumers adjusted mechanically through `srvRawStreamIs_old`,
+`streamErr_tree`, `grpcErrShape_old` and three `icases` patterns (`UnaryHandlerLemmas`, `UnaryHandlerNR`, QuePaxa `Replica/UnaryHandler`).
+No axiom, `sorry`, class binder or top-level statement changes.
+
+Rows (measured with `pinone.sh`, `/shared/tmp/ps2/pinE/grpcerr/m3.out`): Serve `.Error`, `.Is`, `.Unwrap` cleared
+(only `pre` findings left); NewStream `.Error`, `.Is`, `.Unwrap` cleared; `etcd_noRefusal`'s `rpcEvIs` part is now
+typed, but its rows stay (the apply thread's errors); otelgrpc rows unchanged (were `pre`).
+
+Decision: approved by coordinator-E (#94 7781974149).
 ### 2026-12-16, #94 batch B (helper r3), zeldovich-proving-2, a client response body is a `noBody`, `*body`, `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody` (branch `p2-pinB-r3/2026-12-16`)
 
 Spec: the client-side predicates of `Proof/net/http/Boundary.lean`, `respReader` (until now `opaque`) and `respCloser`

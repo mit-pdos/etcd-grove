@@ -69,7 +69,7 @@ theorem fileutil.wp_ofdTryLockFile
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   ihave #Hdef := fileutil.pkgInit_fact $$ Hpkg
-  icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, #HeL, #HeLok⟩
+  icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, %xL, %heL, #HeL, #HeLok⟩
   wp_auto
   unfold fileutil.OpenTriple at hopen
   wp_apply hopen $$ HP as %f %err Hr
@@ -199,7 +199,7 @@ theorem fileutil.wp_flockTryLockFile
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   ihave #Hdef := fileutil.pkgInit_fact $$ Hpkg
-  icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, #HeL, #HeLok⟩
+  icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, %xL, %heL, #HeL, #HeLok⟩
   wp_auto
   unfold fileutil.OpenTriple at hopen
   wp_apply hopen $$ HP as %f %err Hr

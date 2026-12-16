@@ -1,15 +1,19 @@
 /-
 Package initialization of `go_uber_org.zap.internal.stacktrace`
-(item 8, 2026-10-17): its `wp_initialize'`.
+(item 8, 2026-10-17): its facts and trust-boundary axioms; its `wp_initialize'` is in
+`InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
+functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
+translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
+pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).
 -/
 module
 
 public import Proof.go_uber_org.zap.PkgInit
+public import Proof.go_uber_org.zap.buffer.Init
+public import Proof.go_uber_org.zap.internal.pool.Init
 public import Proof.runtime.Init
-public import Proof.runtime.PkgInitExt
 
 @[expose] public section
 
@@ -27,43 +31,5 @@ local macro "mem_tac" : tactic =>
   `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-
-section init
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : _root_.Perennial.go_uber_org.zap.internal.stacktrace.Assumptions]
-
-namespace go_uber_org.zap.internal.stacktrace
-
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
-    (Hinit : GetIsPkgInitProp pkg_id.go_uber_org.zap.internal.stacktrace get_is_pkg_init) (σ0 : GMap GoString Bool) :
-    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
-      (App (Val initialize') (Val #()))
-    {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace }} := by
-  wp_start as Hown
-  iapply EtcdGrove.wp_package_init_lb (heq := Hinit.1) $$ [Hown] HΦ
-  iframe Hown
-  iintro Hown
-  wp_auto
-  wp_apply (_root_.Perennial.runtime.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
-  iframe Hown
-  is_pkg_init_finish
-
-/-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
-    (Hinit : GetIsPkgInitProp pkg_id.go_uber_org.zap.internal.stacktrace get_is_pkg_init) :
-    {{ ownInitializing get_is_pkg_init }}
-      (App (Val initialize') (Val #()))
-    {{ RET #(); ownInitializing get_is_pkg_init ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace }} :=
-  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb get_is_pkg_init Hinit)
-
-
-end go_uber_org.zap.internal.stacktrace
-
-end init
 
 end Perennial

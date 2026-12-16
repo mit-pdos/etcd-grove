@@ -242,6 +242,12 @@ opaque Getpagesize.impl [GooseExts] [GoGlobalContext] : val
 /-- `checkPidfd() error` (go1.27.3 `os/pidfd_linux.go:154`): probes `pidfd_open`, `waitid` and `pidfd_send_signal` on the process itself. The initializer only passes it to `sync.OnceValue` (`checkPidfdOnce`, `pidfd_linux.go:145`), which does not call it. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (pin gate, etcd-grove#94). Nothing is claimed about it: no initializer runs it (see the goose configuration's comment), and a client that calls it would state what it relies on as its own trust-boundary assumption. Until 2026-12-16 names-only (the entry free). -/
 opaque checkPidfd.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `setStickyBit(name string) error` (go1.27.3 `os/file.go:351`): `Stat(name)`, then `Chmod(name, fi.Mode()|ModeSticky)`. The translated `Mkdir` calls it only when `!supportsCreateWithStickyBit && perm&ModeSticky != 0` (`file.go:338`), and `supportsCreateWithStickyBit` is `true` on Linux (`sticky_notbsd.go:9`). Not translated: `Chmod` is names only. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (pin gate, etcd-grove#94 pinC boot). Nothing is claimed about it. Until 2026-12-16 names-only (the entry free). -/
+opaque setStickyBit.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `Getwd() (dir string, err error)` (go1.27.3 `os/getwd.go:26`): `$PWD` when it names the same file as `.` (`statNolog` of both), else `syscall.Getwd` (the `getcwd` system call), with a cache and a fallback walk up the tree for long paths. `path/filepath`'s translated `unixAbs` calls it on a relative path. Not translated: its `stat`s and `syscall.Getwd` are names only. **An `opaque` body, not a model**, as `setStickyBit`'s: nothing here says what it does, and nothing is claimed about it. Until 2026-12-16 names-only (the entry free). -/
+opaque Getwd.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end os
 

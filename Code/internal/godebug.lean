@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import TrustedCode.internal.godebug
 
 @[expose] public section
 
@@ -114,12 +115,16 @@ class Setting.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   isUnderlying : go.IsUnderlying Setting.underlying Setting.underlying
   method_set : go.MethodSetIs Setting.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Setting.ty) [(go!"IncNonDefault", (some (go.signature.Signature [] false []))), (go!"Name", (some (go.signature.Signature [] false [go.string]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Undocumented", (some (go.signature.Signature [] false [go.bool]))), (go!"Value", (some (go.signature.Signature [] false [go.string]))), (go!"internal/godebug.register", (some (go.signature.Signature [] false [])))]
+  ptr_IncNonDefault_unfold : MethodUnfold (go.GoType.PointerType Setting.ty) go!"IncNonDefault" Setting.IncNonDefault.impl
+  ptr_Value_unfold : MethodUnfold (go.GoType.PointerType Setting.ty) go!"Value" Setting.Value.impl
 
 attribute [instance] Setting.TypeAssumptions.type_repr
   Setting.TypeAssumptions.underlying
   Setting.TypeAssumptions.isUnderlying
   Setting.TypeAssumptions.method_set
   Setting.TypeAssumptions.ptr_method_set
+  Setting.TypeAssumptions.ptr_IncNonDefault_unfold
+  Setting.TypeAssumptions.ptr_Value_unfold
 
 opaque setting.nonempty_type : NonemptyType.{0}
 def setting : Type := setting.nonempty_type.type
@@ -183,11 +188,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   setting_instance : setting.TypeAssumptions
   value_instance : value.TypeAssumptions
   runtimeStderr_instance : runtimeStderr.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
 
 attribute [instance] Assumptions.Setting_instance
   Assumptions.setting_instance
   Assumptions.value_instance
   Assumptions.runtimeStderr_instance
+  Assumptions.«init.0_unfold»
 
 end internal.godebug
 

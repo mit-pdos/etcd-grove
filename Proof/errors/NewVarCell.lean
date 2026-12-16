@@ -162,6 +162,20 @@ theorem wp_New_errorString_cell (msg : GoString) :
   · unfold errStrCell
     iexact s
 
+/-- **An `*errorString`'s `Error()` returns its cell's message** (`errors.go`: `return e.s`). -/
+theorem errStrCell_Error (x : Loc) (msg : GoString) :
+    errStrCell (GF := GF) x msg ⊢
+      □ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+        WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
+          go!"Error" #x)) (Val #())) {{ Φ }} := by
+  iintro #s
+  iunfold errStrCell at s
+  imodintro
+  iintro %Φ HΦ
+  rw [method_unfold]
+  wp_auto
+  iexact HΦ
+
 end wp
 
 end EtcdGrove

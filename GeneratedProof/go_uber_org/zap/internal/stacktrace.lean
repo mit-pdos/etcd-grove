@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.go_uber_org.zap.buffer
+public import GeneratedProof.go_uber_org.zap.internal.pool
 public import Perennial.GeneratedProof.runtime
 public import Perennial.Golang.Theory
 public import Code.go_uber_org.zap.internal.stacktrace
@@ -100,12 +102,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_uber_org.zap.internal.stacktrace.Assumptions]
 
 noncomputable instance Formatter_typed_pointsto :
-    TypedPointsto (GF := GF) go_uber_org.zap.internal.stacktrace.Formatter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_uber_org.zap.internal.stacktrace.Formatter where
+  typedPointstoDef l v dq := iprop(
+    "b" ∷ typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"b" l) v.b' dq ∗
+    "nonEmpty" ∷ typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"nonEmpty" l) v.nonEmpty' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Formatter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.internal.stacktrace.Formatter go_uber_org.zap.internal.stacktrace.Formatter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.internal.stacktrace.Formatter go_uber_org.zap.internal.stacktrace.Formatter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Formatter_access_load_b (l : Loc) (v : go_uber_org.zap.internal.stacktrace.Formatter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"b" l) v.b' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"b" l) v.b' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Formatter_access_store_b (l : Loc) (v : go_uber_org.zap.internal.stacktrace.Formatter) (b' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"b" l) v.b' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"b" l) b' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with b' := b' } : go_uber_org.zap.internal.stacktrace.Formatter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Formatter_access_load_nonEmpty (l : Loc) (v : go_uber_org.zap.internal.stacktrace.Formatter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"nonEmpty" l) v.nonEmpty' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"nonEmpty" l) v.nonEmpty' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Formatter_access_store_nonEmpty (l : Loc) (v : go_uber_org.zap.internal.stacktrace.Formatter) (nonEmpty' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"nonEmpty" l) v.nonEmpty' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.internal.stacktrace.Formatter go!"nonEmpty" l) nonEmpty' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nonEmpty' := nonEmpty' } : go_uber_org.zap.internal.stacktrace.Formatter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Formatter

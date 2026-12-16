@@ -159,6 +159,37 @@ noncomputable def GetCompressor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Compressor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Compressor.ty))) (Var "$res0")))))
 
+/-- GetCodec gets a registered Codec by content-subtype, or nil if no Codec is
+    registered for the content-subtype.
+
+    The content-subtype is expected to be lowercase.
+
+    go: encoding.go:147:6 -/
+noncomputable def GetCodec.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "contentSubtype"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Codec.ty))) (App (Val (GoInstruction (GoZeroVal Codec.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "contentSubtype" (App (Val (GoInstruction (GoAlloc go.string))) (Var "contentSubtype"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 Codec.ty))) (App (App (Val (map.lookup1 go.string go.any)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.any)))) (App (Val (GoInstruction (GlobalVarAddr registeredCodecs))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "contentSubtype"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "c" (App (Val (GoInstruction (GoAlloc Codec.ty))) (App (Val (GoInstruction (GoZeroVal Codec.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Codec.ty))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Codec.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Codec.ty))) (Pair (Var "c") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad Codec.ty))) (Var "$res0")))))
+
 /-- RegisterCodecV2 registers the provided CodecV2 for use with all gRPC clients and
     servers.
 
@@ -206,6 +237,37 @@ noncomputable def RegisterCodecV2.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (Val #())))
+
+/-- GetCodecV2 gets a registered CodecV2 by content-subtype, or nil if no CodecV2 is
+    registered for the content-subtype.
+
+    The content-subtype is expected to be lowercase.
+
+    go: encoding_v2.go:78:6 -/
+noncomputable def GetCodecV2.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "contentSubtype"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc CodecV2.ty))) (App (Val (GoInstruction (GoZeroVal CodecV2.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "contentSubtype" (App (Val (GoInstruction (GoAlloc go.string))) (Var "contentSubtype"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 CodecV2.ty))) (App (App (Val (map.lookup1 go.string go.any)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.any)))) (App (Val (GoInstruction (GlobalVarAddr registeredCodecs))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "contentSubtype"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "c" (App (Val (GoInstruction (GoAlloc CodecV2.ty))) (App (Val (GoInstruction (GoZeroVal CodecV2.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad CodecV2.ty))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CodecV2.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CodecV2.ty))) (Pair (Var "c") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad CodecV2.ty))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.encoding where
   pkgImportedPkgs := [pkg_id.io, pkg_id.slices, pkg_id.strings, pkg_id.google_golang_org.grpc.encoding.internal, pkg_id.google_golang_org.grpc.internal.grpcutil, pkg_id.google_golang_org.grpc.mem]
@@ -299,7 +361,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   CodecV2_instance : CodecV2.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   GetCompressor_unfold : FuncUnfold GetCompressor [] GetCompressor.impl
+  GetCodec_unfold : FuncUnfold GetCodec [] GetCodec.impl
   RegisterCodecV2_unfold : FuncUnfold RegisterCodecV2 [] RegisterCodecV2.impl
+  GetCodecV2_unfold : FuncUnfold GetCodecV2 [] GetCodecV2.impl
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_slices_Assumption : _root_.Perennial.slices.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -312,7 +376,9 @@ attribute [instance] Assumptions.Compressor_instance
   Assumptions.CodecV2_instance
   Assumptions.«init.0_unfold»
   Assumptions.GetCompressor_unfold
+  Assumptions.GetCodec_unfold
   Assumptions.RegisterCodecV2_unfold
+  Assumptions.GetCodecV2_unfold
   Assumptions.import_io_Assumption
   Assumptions.import_slices_Assumption
   Assumptions.import_strings_Assumption

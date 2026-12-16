@@ -2,9 +2,11 @@
 # importing it, as zapcore does, needs no trust-boundary axiom): the byte-slice separators and the
 # `bytes.Buffer` pool. `Append`, which `zapcore.CheckedEntry.Write` calls on its cores' errors, is
 # names only: a `NewNop` logger's entries have no core, so no proof reaches it.
+# (pinC zap, 2026-12-16, etcd-grove#94 closure rows) `Append` with its body (`CheckedEntry.Write`'s
+# body, pinned, calls it), over `fromSlice`, `inspect` and `atomic.Bool.Swap`.
 translate = ["!*", "_singlelineSeparator", "_multilinePrefix", "_multilineSeparator",
-  "_multilineIndent", "_bufferPool", "_"]
-imports = ["!*", "bytes", "sync"]
+  "_multilineIndent", "_bufferPool", "_", "Append", "fromSlice", "inspect"]
+imports = ["!*", "bytes", "sync", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

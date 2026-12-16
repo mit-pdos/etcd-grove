@@ -1189,8 +1189,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave #Hwi : (wal.walInit : IProp GF) $$ []
             · iapply isPkgInit_access $$ Hpkg
             ihave #HeX := wal.walInit_ErrSnapshotNotFound $$ Hwi
-            iunfold wal.errVar at HeX
-            icases HeX with ⟨%eX, #HeX, -, #Hterm, -⟩
+            ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+            · iPkgInit
+            ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+            icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
             (try wp_auto)
             -- `w.state = proto.Clone(state)`
             wp_apply wp_CloneSt stp st.hs $$ [Hhs] as %m ⟨%p', %hm', -, Hhs, -⟩
@@ -2025,8 +2027,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   ihave #Hwi : (wal.walInit : IProp GF) $$ []
                   · iapply isPkgInit_access $$ Hpkg
                   ihave #HeX := wal.walInit_ErrSliceOutOfRange $$ Hwi
-                  iunfold wal.errVar at HeX
-                  icases HeX with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
+                  ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+                  · iPkgInit
+                  ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+                  icases HeX_ok with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
                   (try wp_auto)
                   wp_apply wp_SnapIndex sp s $$ Hsp
                   wp_apply wp_SnapTerm sp s $$ Hsp
@@ -2646,8 +2650,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               ihave #Hwi : (wal.walInit : IProp GF) $$ []
               · iapply isPkgInit_access $$ Hpkg
               ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hwi
-              iunfold wal.errVar at HeX
-              icases HeX with ⟨%eX, #HeX, -, #Hterm, -⟩
+              ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+              · iPkgInit
+              ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+              icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
               wp_auto
               wp_for_post
               ihave Hst := streams_loop fs fsD kD k hkD $$ [Hleft Hdec]
@@ -2835,8 +2841,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               ihave #Hwi : (wal.walInit : IProp GF) $$ []
               · iapply isPkgInit_access $$ Hpkg
               ihave #HeX := wal.walInit_ErrSnapshotMismatch $$ Hwi
-              iunfold wal.errVar at HeX
-              icases HeX with ⟨%eX, #HeX, -, #Hterm, -⟩
+              ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+              · iPkgInit
+              ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+              icases HeX_ok with ⟨%eX, #HeX, -, #Hterm, -⟩
               (try wp_auto)
               wp_for_post
               ihave Hst := streams_loop fs fsD kD k hkD $$ [Hleft Hdec]
