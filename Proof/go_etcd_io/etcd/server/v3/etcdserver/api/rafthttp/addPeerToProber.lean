@@ -34,9 +34,9 @@ then this was the axiom, documented above, and false of any prober and vector:
 theorem rafthttp.addPeerToProber.wp_proof
     [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions] :
     rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) := by
-  intro lg p id us dq ss name h Hpl Hid Hh
+  intro lg p id us dq ss name h Hne Hpl Hid Hh
   wp_start as Hpre
-  wp_apply (rafthttp.addPeerToProber.implOk lg p id us dq ss name h Hpl Hid Hh) $$ [$Hpre]
+  wp_apply (rafthttp.addPeerToProber.implOk lg p id us dq ss name h Hne Hpl Hid Hh) $$ [$Hpre]
   iexact HΦ
 
 end proof
