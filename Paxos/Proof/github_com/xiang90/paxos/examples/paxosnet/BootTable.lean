@@ -74,8 +74,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_sync_atomic : G pkg_id.sync.atomic = isPkgInit (PROP := IProp GF) pkg_id.sync.atomic
   e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
-  e_internal_race : G pkg_id.internal.race = isPkgInit (PROP := IProp GF) pkg_id.internal.race
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
+  e_internal_race : G pkg_id.internal.race = isPkgInit (PROP := IProp GF) pkg_id.internal.race
   e_internal_sync : G pkg_id.internal.sync = isPkgInit (PROP := IProp GF) pkg_id.internal.sync
   e_internal_synctest : G pkg_id.internal.synctest = isPkgInit (PROP := IProp GF) pkg_id.internal.synctest
   e_sync : G pkg_id.sync = isPkgInit (PROP := IProp GF) pkg_id.sync
@@ -136,13 +136,13 @@ theorem wf_unsafe {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.«unsafe» G :=
   And.intro h.e_unsafe True.intro
 
-theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
-
 theorem wf_internal_gomodel {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.gomodel G :=
   And.intro h.e_internal_gomodel ⟨wf_unsafe h, True.intro⟩
+
+theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.race G :=
+  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.sync G :=
@@ -154,7 +154,7 @@ theorem wf_internal_synctest {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sync G :=
-  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_sync h, wf_internal_gomodel h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
+  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_gomodel h, wf_internal_sync h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
 
 theorem wf_math_rand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.rand G :=
@@ -347,15 +347,15 @@ theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.«unsafe» ∉ ownedPkgs) (hS _ hm))).trans
     h.e_unsafe) True.intro
 
-theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
-
 theorem wfO_internal_gomodel {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.gomodel (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.gomodel ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_gomodel) ⟨wfO_unsafe h S hS, True.intro⟩
+
+theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=
@@ -370,7 +370,7 @@ theorem wfO_internal_synctest {G : GoString → IProp GF} (h : BootG G) (S : Lis
 theorem wfO_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_sync h S hS, wfO_internal_gomodel h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
+    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_gomodel h S hS, wfO_internal_sync h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
 
 theorem wfO_math_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.rand (gOff S G) :=

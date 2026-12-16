@@ -96,7 +96,7 @@ theorem wf_internal_synctest : GetIsPkgInitProp pkg_id.internal.synctest (getIsP
 theorem wf_sync : GetIsPkgInitProp pkg_id.sync (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_sync_atomic, wf_internal_sync, wf_internal_gomodel, wf_internal_race, wf_internal_synctest, True.intro⟩
+  exact ⟨wf_sync_atomic, wf_internal_gomodel, wf_internal_sync, wf_internal_race, wf_internal_synctest, True.intro⟩
 
 theorem wf_io : GetIsPkgInitProp pkg_id.io (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -491,7 +491,7 @@ theorem wfNo_internal_synctest : GetIsPkgInitProp pkg_id.internal.synctest (gNo 
 theorem wfNo_sync : GetIsPkgInitProp pkg_id.sync (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_sync_atomic, wfNo_internal_sync, wfNo_internal_gomodel, wfNo_internal_race, wfNo_internal_synctest, True.intro⟩
+  exact ⟨wfNo_sync_atomic, wfNo_internal_gomodel, wfNo_internal_sync, wfNo_internal_race, wfNo_internal_synctest, True.intro⟩
 
 theorem wfNo_io : GetIsPkgInitProp pkg_id.io (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -876,7 +876,7 @@ theorem wfS2_internal_synctest : GetIsPkgInitProp pkg_id.internal.synctest (gEx 
 theorem wfS2_sync : GetIsPkgInitProp pkg_id.sync (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_sync_atomic, wfS2_internal_sync, wfS2_internal_gomodel, wfS2_internal_race, wfS2_internal_synctest, True.intro⟩
+  exact ⟨wfS2_sync_atomic, wfS2_internal_gomodel, wfS2_internal_sync, wfS2_internal_race, wfS2_internal_synctest, True.intro⟩
 
 theorem wfS2_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1256,7 +1256,7 @@ theorem wfS1_internal_synctest : GetIsPkgInitProp pkg_id.internal.synctest (gEx 
 theorem wfS1_sync : GetIsPkgInitProp pkg_id.sync (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_sync_atomic, wfS1_internal_sync, wfS1_internal_gomodel, wfS1_internal_race, wfS1_internal_synctest, True.intro⟩
+  exact ⟨wfS1_sync_atomic, wfS1_internal_gomodel, wfS1_internal_sync, wfS1_internal_race, wfS1_internal_synctest, True.intro⟩
 
 theorem wfS1_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1626,7 +1626,7 @@ theorem wfS0_internal_synctest : GetIsPkgInitProp pkg_id.internal.synctest (gEx 
 theorem wfS0_sync : GetIsPkgInitProp pkg_id.sync (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_sync_atomic, wfS0_internal_sync, wfS0_internal_gomodel, wfS0_internal_race, wfS0_internal_synctest, True.intro⟩
+  exact ⟨wfS0_sync_atomic, wfS0_internal_gomodel, wfS0_internal_sync, wfS0_internal_race, wfS0_internal_synctest, True.intro⟩
 
 theorem wfS0_io : GetIsPkgInitProp pkg_id.io (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
