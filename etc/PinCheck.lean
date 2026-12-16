@@ -4,11 +4,17 @@
     lake env lean --run etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE...
     lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
 
-(`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
-`--witness-any-opaque`, `--no-unit`: the walk without type facts, without G-1's substitutions, without
-G-2's guards, with `MethodResolve` on a named interface type a table entry, without the translate-closure
-rule, with extensions' `ExtSemantics` unfolded (G-5 off), with witnesses free to replace any `opaque`,
-without G-6's unit rule, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
+(`--trace`, for debugging and never judged: each interface-method occurrence the walk cannot fix to a
+pinned entry printed with the definitions unfolded to reach it (at most `traceCap` per cached term and
+finding; positive occurrences only), a `trace` line per axiom; an occurrence inside `callerSupplied`
+(G-8) is printed as `cs`/`csT` with its key `.M via D` / `T.M via D`, and the occurrences of a scope G-7
+split are printed per type (`dynT`/`csT`, the alternatives a type does not decide); `--no-tyeq`,
+`--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
+`--witness-any-opaque`, `--no-unit`, `--no-treetypes`, `--no-cs`: the walk without type facts, without
+G-1's substitutions, without G-2's guards, with `MethodResolve` on a named interface type a table entry,
+without the translate-closure rule, with extensions' `ExtSemantics` unfolded (G-5 off), with witnesses
+free to replace any `opaque`, without G-6's unit rule, without G-7's `TreeTypes` split, without G-8's
+caller-supplied tag, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
 gate's tests: `etc/pin-check.py --selftest`)
 
 normally through `etc/pin-check.py`, which takes the axioms from `.lake/tcb.json` and the module
@@ -51,8 +57,11 @@ type a fixed one ("Type facts" below); `MethodResolve` on a named type a class o
 interface underlying type is one too ("Named interface types" below). An entry the conclusion claims
 that a class pins to a translated body brings in the entries that body calls: those no class of the
 axiom pins are `closure` dependencies ("The translate-closure rule" below). An extension's
-`ExtSemantics` instance is not unfolded ("Extension step relations" below). Past `--fuel` unfoldings of uncached terms the walk stops
-and notes `trunc`.
+`ExtSemantics` instance is not unfolded ("Extension step relations" below). A hypothesis `S (ok ii)` under
+a fact `errors.TreeTypes S Ts` in force is split into one scope per type of `Ts` (G-7, "TreeTypes case
+split" below). An interface method inside `callerSupplied P` is reported as `cs`, naming the definition
+it passes through, instead of `dyn` (G-8, "Caller-supplied values" below). Past `--fuel` unfoldings of
+uncached terms the walk stops and notes `trunc`.
 
 Keys: a function is its Go name (the string its constant unfolds to; both branches of an `if`) and
 its type arguments; a method is its receiver type (`*pkg.T`, a `Named` type's Go name) and its name.
@@ -499,9 +508,10 @@ variable of the walk; `T` a type the walk can name). -/
 abbrev Eqs := List (Expr × Expr)
 
 /-- The cache's key: a closed term (its bound variables renamed canonically, `canon`), the polarity,
-the flip stack, the type facts about the term's variables, and the fingerprint of the method sets the
-axiom's classes fix (`Ctx.msets`: the guards they decide, "Method-set guards"). -/
-abbrev CacheKey := Expr × Bool × List UInt8 × Eqs × UInt64
+the flip stack, the type facts about the term's variables, the fingerprint of the method sets the
+axiom's classes fix (`Ctx.msets`: the guards they decide, "Method-set guards"), and the caller-supplied
+predicate the term is inside (`Ctx.csVia`, G-8). -/
+abbrev CacheKey := Expr × Bool × List UInt8 × Eqs × UInt64 × String
 
 structure Ctx where
   env : Environment
@@ -539,11 +549,29 @@ structure Ctx where
   /-- the translate-closure rule's walks of translated bodies: (body, `ifaces` fingerprint) → the
   entries the body names (with their body constants) and whether the walk was truncated -/
   bcache : IO.Ref (Std.HashMap (Name × UInt64) (Array ((String × String) × Name) × Bool))
+  /-- `--trace` (debugging, not judged by `etc/pin-check.py`): every interface-method occurrence the walk
+  cannot fix to a pinned entry (`dyn`, `dynT`) is recorded with the definitions unfolded to reach it
+  (a cached term's occurrences kept relative to it and prefixed where it is used), emitted as a `trace`
+  line after the axiom's -/
+  trace : Bool := false
+  /-- the definitions unfolded since the current cached term's root, innermost first -/
+  stack : IO.Ref (List String)
+  /-- the occurrences found since the current cached term's root: (finding, path from that root) -/
+  traces : IO.Ref (Array (String × List String))
+  /-- the occurrences of a cached term, relative to it (at most `traceCap`) -/
+  tcache : IO.Ref (Std.HashMap CacheKey (Array (String × List String)))
   /-- G-6: per non-`val` opaque `c`, its interpretation `c.interp` if it has a valid one (`ok`), why
   not (`error`), or `none` (no `c.interp` in the environment) -/
   interps : IO.Ref (Std.HashMap Name (Option (Except String Name)))
   /-- `--no-unit`: G-6's unit rule off (for comparison) -/
   unit : Bool := true
+  /-- `--no-treetypes`: G-7's case split off (for comparison) -/
+  tree : Bool := true
+  /-- `--no-cs`: G-8's caller-supplied tag off, its occurrences `dyn`/`dyn-cb` again (for comparison) -/
+  csTag : Bool := true
+  /-- G-8: inside `callerSupplied P`, the innermost named definition enclosing that occurrence (`-`: the
+  axiom's statement itself); empty outside -/
+  csVia : IO.Ref String
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -643,7 +671,20 @@ where
     | .forallE _ d b _ => (i ≥ np && needsNameP env d (fuel - 1)) || go b np (i + 1)
     | _ => false
 
+/-- A predicate over interface values (`S : GoError → Prop`, `GoInterface → Prop`, `GoInterfaceOk →
+Prop`): named by a fresh variable under G-7, so that a `TreeTypes S Ts` fact is about that `S` and no
+other ("TreeTypes case split"). -/
+def predNeedsName (env : Environment) (ty : Expr) : Bool :=
+  match ty.consumeMData with
+  | .forallE _ d b _ =>
+    !b.hasLooseBVars && b.consumeMData.isProp &&
+      (needsNameP env d || match unfoldHead? env d.consumeMData with
+        | some d' => needsNameP env d'
+        | none => false)
+  | _ => false
+
 def needsName (cx : Ctx) (ty : Expr) : IO Bool := do
+  if cx.tyeq && cx.tree && predNeedsName cx.env ty then return true
   match ty.consumeMData.getAppFn with
   | .const c _ =>
     if let some b := (← cx.nmemo.get)[c]? then return b
@@ -724,6 +765,90 @@ def eqOf? (env : Environment) (a b : Expr) : Option (Expr × Expr) :=
 
 def maxAlts : Nat := 32
 
+/-! ### TreeTypes case split (G-7; coordinator-E, #94 7777268758, family 2)
+
+An error tree is stated over a predicate `S` the producer chooses (`∃ S, errorIsTree S M t ∗ ⌜S e⌝`):
+`errors.errorWalkTree`'s `□ ∀ ii, ⌜S (ok ii)⌝ -∗ errorWalkNode … ii` then claims `methods ii.ty "Is"` /
+`"Unwrap"` of an `ii` whose type no fact fixes. A fact `Perennial.errors.TreeTypes S Ts` (`∀ ii, S (ok
+ii) → ii.ty ∈ Ts`, matched by name: its last two arguments) with `Ts` a list literal of types (after at
+most `factFuel` head unfoldings of a definition: the same list) makes the hypothesis `S (ok ii)` the
+disjunction `ii.ty = T₁ ∨ … ∨ ii.ty = Tₙ`, and the scope of the hypothesis is walked once per `Tᵢ`
+with the type fact `ii.ty = Tᵢ` (so that G-2/G-3's guards decide `Is`/`Unwrap` per type, and a typed
+method is pinned or not per type). The `TreeTypes` fact must be in force on the path, exactly as a type
+fact must be (G-3's condition: a conjunct beside the hypothesis' scope or an enclosing one, the left side
+of an enclosing wand or implication, the axiom's own hypotheses; in a disjunction, only in the
+alternative being walked; never from a sibling wand's left side): `flag_*_g7_disj`, `flag_*_g7_wandside`.
+It may come before or after the hypothesis `S (ok ii)` on the path (a hypothesis met first is held as a
+fact `(ii, _pinMem S)` until a `TreeTypes` fact about the same `S` joins it). `S` must be a variable of
+the walk: a binder of a predicate over interface values is a fresh variable of its own under this rule
+(`predNeedsName`), so a fact is about that `S` and no other (`flag_*_g7_otherS`). `Ts` not a literal list
+(a variable, a term the walk cannot reduce to one) gives no fact (`flag_*_g7_nonlit`); an element that is
+an interface type or does not render gives its alternative no type fact (the occurrence stays a `dyn`
+there); `Ts = []` makes the hypothesis false, its scope unwalked. The split is an equivalence under the
+fact (`TreeTypes S Ts ∗ (S (ok ii) → P) ⊣⊢ TreeTypes S Ts ∗ ∧ᵢ (ii.ty = Tᵢ → S (ok ii) → P)`), so it
+neither adds nor hides a claim. `--no-treetypes` turns the rule off (and the predicate binders are the
+dummy again), for comparison. -/
+
+def nTreeTypes : Name := `Perennial.errors.TreeTypes
+/-- The markers of G-7's facts in an `Eqs` (never a type: `isTyFact`): `(S, _pinTT Ts)` for `TreeTypes S
+Ts`, `(ii, _pinMem S)` for a hypothesis `S (ok ii)`. -/
+def mTT : Name := `_pinTT
+def mMem : Name := `_pinMem
+
+/-- Whether a fact of an `Eqs` is a type fact `(x, T)` (not one of G-7's markers). -/
+def isTyFact (f : Expr × Expr) : Bool := !(f.2.isAppOf mTT || f.2.isAppOf mMem)
+
+/-- The list literal a term denotes (up to `factFuel` head unfoldings). -/
+partial def listLit? (env : Environment) (e : Expr) (fuel : Nat := 3) : Option (List Expr) :=
+  match listElems? e with
+  | some xs => some xs
+  | none => if fuel = 0 then none else (unfoldHead? env e.consumeMData).bind (listLit? env · (fuel - 1))
+
+/-- G-7's fact of a `Prop`: `TreeTypes S Ts` (`S` a variable of the walk, `Ts` a closed list literal),
+or a hypothesis `S (ok ii)` (`ii` a term a type fact may be about). -/
+def treeFact? (env : Environment) (p : Expr) : Option (Expr × Expr) :=
+  let p := p.consumeMData
+  if p.isAppOf nTreeTypes && p.getAppNumArgs ≥ 2 then
+    let sV := (p.getArg! (p.getAppNumArgs - 2)).consumeMData
+    let ts := p.getArg! (p.getAppNumArgs - 1)
+    if sV.isFVar && !ts.hasFVar && !ts.hasLooseBVars then
+      match listLit? env ts with
+      | some xs => some (sV, mkApp (mkConst mTT) (xs.foldr (fun x l => mkApp2 (mkConst `_pinCons) x l) (mkConst `_pinNil)))
+      | none => none
+    else none
+  else if p.getAppFn.isFVar && p.getAppNumArgs == 1 then
+    match okArg? p.appArg! with
+    | some ii => if validX ii then some (ii, mkApp (mkConst mMem) p.getAppFn) else none
+    | none => none
+  else none
+
+/-- The types of a `_pinTT` marker. -/
+partial def ttTypes (m : Expr) : List Expr :=
+  let rec go (l : Expr) : List Expr :=
+    if l.isAppOfArity `_pinCons 2 then l.getArg! 0 :: go (l.getArg! 1) else []
+  go m.appArg!
+
+/-- G-7: the alternatives of a scope's facts `alt` (under the facts `eqs` in force), each hypothesis
+`S (ok ii)` (of `alt`, or held in `eqs`) of an `ii` no type fact fixes split by a `TreeTypes S Ts` fact in
+force into one alternative per element of `Ts` (`ii.ty = T` added; no fact for an element that is not a
+fixed type). -/
+def treeSplit (env : Environment) (eqs alt : Eqs) : List Eqs := Id.run do
+  let all := eqs ++ alt
+  let tts := all.filter fun (_, m) => m.isAppOf mTT
+  if tts.isEmpty then return [alt]
+  let mut out : List Eqs := [alt]
+  let mut done : List Expr := []
+  for (x, m) in all do
+    unless m.isAppOf mMem do continue
+    if done.contains x || all.any (fun f => isTyFact f && f.1 == x) then continue
+    let sV := m.appArg!
+    let some (_, tm) := tts.find? (·.1 == sV) | continue
+    done := x :: done
+    let choices : List Eqs := (ttTypes tm).map fun t => if okTy env t then [(x, t)] else []
+    out := (out.flatMap fun a => choices.map (a ++ ·)).eraseDups
+    if out.length > maxAlts then return [[]]
+  return out
+
 /-- The alternatives of a conjunction of two scopes (`[[]]`, no fact, if more than `maxAlts`). -/
 def prodAlts (a b : List Eqs) : List Eqs :=
   let r := (a.flatMap fun x => b.map (x ++ ·)).eraseDups
@@ -751,6 +876,7 @@ mutual
 /-- The type facts a `Prop` gives, as alternatives (`∨` splits). -/
 partial def propAlts (env : Environment) (p : Expr) (fuel : Nat := factFuel) : List Eqs :=
   let p := p.consumeMData
+  if let some f := treeFact? env p then [[f]] else
   if p.isAppOfArity ``And 2 then prodAlts (propAlts env (p.getArg! 0) fuel) (propAlts env (p.getArg! 1) fuel)
   else if p.isAppOfArity ``Or 2 then sumAlts (propAlts env (p.getArg! 0) fuel) (propAlts env (p.getArg! 1) fuel)
   else if p.isAppOfArity ``Eq 3 then
@@ -809,7 +935,7 @@ def normTy (eqs : Eqs) (t : Expr) : Expr :=
   match ifaceOf? t with
   | some x => match mkTy? x with
     | some ty => ty
-    | none => match eqs.find? (fun (y, _) => y == x) with
+    | none => match eqs.find? (fun f => isTyFact f && f.1 == x) with
       | some (_, ty) => ty
       | none => t
   | none => t
@@ -821,8 +947,10 @@ def canon (e : Expr) (eqs : Eqs) : Expr × Eqs :=
   let st := collectFVars {} e
   let olds := st.fvarIds.map mkFVar
   let news := (Array.range st.fvarIds.size).map fun i => mkFVar ⟨.num `_pinC i⟩
-  let rel := eqs.filter fun (x, _) => !x.hasAnyFVar (fun f => !st.fvarSet.contains f)
-  (e.replaceFVars olds news, rel.map fun (x, t) => (x.replaceFVars olds news, t))
+  -- (a G-7 marker `_pinMem S` names a variable on its right side too)
+  let rel := eqs.filter fun (x, t) => !x.hasAnyFVar (fun f => !st.fvarSet.contains f) &&
+    !t.hasAnyFVar (fun f => !st.fvarSet.contains f)
+  (e.replaceFVars olds news, rel.map fun (x, t) => (x.replaceFVars olds news, t.replaceFVars olds news))
 
 /-! ### Named interface types (etcd-grove#94, coordinator-E 7757960341 item 4)
 
@@ -864,7 +992,7 @@ def extendScope (eqs alt : Eqs) (es : List Expr) : Eqs × List Expr :=
     if acc.any (·.1 == x) then acc else
     if (mkOkTy? r).isSome then acc ++ [(x, r)] else
     match okArg? r with
-    | some y => match eqs'.find? (·.1 == y) with
+    | some y => match eqs'.find? (fun f => isTyFact f && f.1 == y) with
       | some (_, t) => acc ++ [(x, okOfTy r.consumeMData t y)]
       | none => acc
     | none => acc) []
@@ -1000,15 +1128,55 @@ def runMeta (env : Environment) (x : MetaM α) (hb : Nat := 0) : IO α := do
   let (a, _) ← (x.run' {} {}).toIO ctx { env }
   return a
 
+/-! ### Caller-supplied values (G-8; coordinator-E, #94 7777268758, families 3 and 4b)
+
+A library function passing on a value its caller supplied (a context's `Value`, a handler's error)
+states, about that value, the WP of a method of the value's own type: a claim the axiom makes only
+because the caller made it. `Perennial.callerSupplied P` (`:= P`, matched by name: its last argument)
+marks such a `P`. An interface-method occurrence the walk reaches inside it is reported with the kind
+`cs` instead of `dyn`/`dyn-cb`, its key `.M via D`, where `D` is the innermost named definition
+enclosing the `callerSupplied` occurrence (the walk's provenance there; `-` when the statement itself
+writes it), so that each `cs` row names the caller-supplied predicate it passes through and the tag
+cannot hide a producer-side claim: a method outside the marker stays `dyn` (`flag_*_g8_outside`). Only
+the kind changes: a type fact in force still fixes the method, pinned (no finding) or not (`cs`, listed
+with its type as `cs-typed`), and G-1..G-3, G-7 and witnesses apply as to `dyn`. Nested markers: the
+innermost names `D`. `cs` rows are judged as `dyn` rows (`etc/pin-check.py`: the baseline only
+shrinks), listed apart. `--no-cs` turns the tag off (`dyn`/`dyn-cb` again), for comparison. -/
+
+def nCallerSupplied : Name := `Perennial.callerSupplied
+/-- The separator of a `cs` key's method and predicate. -/
+def csSep : String := " via "
+
+/-- A `cs`/`csT` key's method part and predicate. -/
+def splitCs (key : String) : String × String :=
+  match key.splitOn csSep with
+  | [k, v] => (k, v)
+  | k :: rest => (k, csSep.intercalate rest)
+  | [] => (key, "")
+
+/-- `--trace`: the paths kept per cached term and finding. -/
+def traceCap : Nat := 12
+
 abbrev SeenKey := Expr × Bool × UInt64
 
 partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet SeenKey))
     (prov : String) (pos : Bool) (fl : List UInt8) (eqs : Eqs) (gs : List Expr) (e : Expr) : IO Unit := do
-  let sk : SeenKey := (e, pos, mixHash (mixHash (hash fl) (hash eqs)) (hash gs))
+  let csVia ← cx.csVia.get
+  let sk : SeenKey := (e, pos, mixHash (mixHash (mixHash (hash fl) (hash eqs)) (hash gs)) (hash csVia))
   if (← seen.get).contains sk then return
   seen.modify (·.insert sk)
   let env := cx.env
-  let add (kind key : String) (impl : Name) (meth : String := "") (ulyTy : String := "") : IO Unit :=
+  let add (kind0 key0 : String) (impl : Name) (meth : String := "") (ulyTy : String := "") : IO Unit := do
+    -- G-8: inside `callerSupplied`, an interface method is `cs` (a typed one `csT`), its key naming the
+    -- caller-supplied predicate
+    let (kind, key) :=
+      if csVia.isEmpty then (kind0, key0)
+      else if kind0 == "dyn" then ("cs", key0 ++ csSep ++ csVia)
+      else if kind0 == "dynT" then ("csT", key0 ++ csSep ++ csVia)
+      else (kind0, key0)
+    if cx.trace && pos && (kind == "dyn" || kind == "dynT" || kind == "cs" || kind == "csT") then
+      let st ← cx.stack.get
+      cx.traces.modify (·.push (s!"{kind} {key} pos={pos} direct={pos && fl.isEmpty}", st.reverse))
     acc.modify (·.add (kind, key) { prov, impl, pos, direct := pos && fl.isEmpty, meth, ulyTy })
   -- a method call: through an interface (`dyn`), on a type a type fact fixed (`dynT`), or on a
   -- named type; `MethodResolve` on a named type whose underlying type the axiom's classes fix to an
@@ -1030,12 +1198,14 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
     return b.instantiate1 dummy
   -- a scope under the facts of `alt` (type facts added, substitutions applied: G-1), holding the
   -- method-set conditions `gs'`: not walked if one is false under its type facts (G-3)
-  let under (alt : Eqs) (gs' : List Expr) (es : List Expr) : IO Unit := do
-    let (eqs', es') := extendScope eqs (if cx.subst then alt else alt.filter (!isSubstFact ·)) es
-    if cx.guards && !gs'.isEmpty then
-      let ms ← cx.msets.get
-      if gs'.any (guardFalse ms env eqs') then return
-    for x in es' do walkAt pos fl eqs' gs' x
+  -- (G-7: split by the `TreeTypes` facts in force)
+  let under (alt0 : Eqs) (gs' : List Expr) (es : List Expr) : IO Unit := do
+    for alt in (if cx.tree then treeSplit env eqs alt0 else [alt0]) do
+      let (eqs', es') := extendScope eqs (if cx.subst then alt else alt.filter (!isSubstFact ·)) es
+      if cx.guards && !gs'.isEmpty then
+        let ms ← cx.msets.get
+        if gs'.any (guardFalse ms env eqs') then continue
+      for x in es' do walkAt pos fl eqs' gs' x
   -- a method-set guard the axiom's classes decide false (G-2)
   let gFalse (cond : Expr) : IO Bool := do
     if !cx.guards then return false
@@ -1104,6 +1274,13 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       if (c == nForall || c == nExists) then
         for a in args do go a
         return
+      -- G-8: `callerSupplied P`: `P` walked with its interface methods tagged `cs`, naming the innermost
+      -- definition enclosing this occurrence (`prov`; `-`: the statement itself)
+      if c == nCallerSupplied && cx.csTag && n ≥ 1 then
+        for a in args[:n-1] do go a
+        cx.csVia.set (if prov.isEmpty then "-" else prov)
+        try go args[n-1]! finally cx.csVia.set csVia
+        return
       if c == nFunctions && n ≥ 4 then
         for f in branches args[2]! do add "func" (funcKey env f args[3]!) (funcImplName f)
       else if c == nMethods && n ≥ 4 then
@@ -1125,7 +1302,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
             | none => pure false
             | some e' =>
               cx.stats.modify fun m => m.insert c (m.getD c 0 + 1)
-              let key : CacheKey := (ce, pos, fl, ceqs, ← cx.msetFp.get)
+              let key : CacheKey := (ce, pos, fl, ceqs, ← cx.msetFp.get, ← cx.csVia.get)
               let found ← match (← cx.cache.get)[key]? with
                 | some r => pure (some r)
                 | none =>
@@ -1136,12 +1313,24 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
                     let seen' ← IO.mkRef ({} : Std.HashSet SeenKey)
                     let t0 ← cx.trunc.get
                     cx.trunc.set false
+                    -- `--trace`: the occurrences of this term, relative to it
+                    let (st0, tr0) := (← cx.stack.get, ← cx.traces.get)
+                    if cx.trace then cx.stack.set []; cx.traces.set #[]
                     walk cx acc' seen' c.toString pos fl ceqs [] e'.headBeta
+                    if cx.trace then
+                      let mine := (← cx.traces.get).foldl (fun a t =>
+                        if a.contains t || (a.filter (·.1 == t.1)).size ≥ traceCap then a else a.push t) #[]
+                      cx.tcache.modify (·.insert key mine)
+                      cx.stack.set st0; cx.traces.set tr0
                     let r := (← acc'.get, ← cx.trunc.get)
                     cx.trunc.set (t0 || r.2)
                     -- a truncated walk is not cached (a later walk may have fuel left)
                     unless r.2 do cx.cache.modify (·.insert key r)
                     pure (some r)
+              if cx.trace then
+                let pre := (← cx.stack.get).reverse ++ [c.toString]
+                for (h, rel) in (← cx.tcache.get).getD key #[] do
+                  cx.traces.modify (·.push (h, pre ++ rel))
               match found with
               | some (ds, tr) =>
                 if tr then cx.trunc.set true
@@ -1156,7 +1345,10 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
               if (← cx.fuel.get) = 0 then cx.trunc.set true; pure false
               else
                 cx.fuel.modify (· - 1)
-                walk cx acc seen c.toString pos fl eqs [] e'.headBeta; pure true
+                if cx.trace then cx.stack.modify (c.toString :: ·)
+                walk cx acc seen c.toString pos fl eqs [] e'.headBeta
+                if cx.trace then cx.stack.modify List.tail
+                pure true
         else pure false
       unless unfolded do
         for a in args do go a
@@ -1170,7 +1362,7 @@ the conclusion; a hypothesis `x ∈ [a, ...]` on a binder `x` is not a hypothesi
 others and the conclusion are given once per element (`∀ f ∈ [init.«0»], ...`). A binder whose type
 can hold an interface value (`needsNameP`) is a free variable of its own (`_pinA.i`), the others
 the dummy. -/
-def splitBinders (env : Environment) (tyeq : Bool) (ty : Expr) :
+def splitBinders (env : Environment) (tyeq : Bool) (tree : Bool) (ty : Expr) :
     IO (Array Expr × List (Array Expr × Array Expr × Expr)) :=
   runMeta env do
     forallTelescope ty fun xs concl => do
@@ -1195,7 +1387,8 @@ def splitBinders (env : Environment) (tyeq : Bool) (ty : Expr) :
       let mut ds := #[]
       for x in xs, i in [0:xs.size] do
         let d ← x.fvarId!.getDecl
-        ds := ds.push (if tyeq && !d.binderInfo.isInstImplicit && needsNameP env d.type
+        ds := ds.push (if tyeq && !d.binderInfo.isInstImplicit &&
+            (needsNameP env d.type || (tree && predNeedsName env d.type))
           then mkFVar ⟨.num `_pinA i⟩ else dummy)
       let cl (e : Expr) := e.replaceFVars xs ds
       return (inst, insts.map fun (h, o, c) => (h.map cl, o.map cl, cl c))
@@ -1513,7 +1706,7 @@ def checkSpecHyp (cx : Ctx) (cmemo : ClassMemo) (pinTys : Array Expr) (t : Expr)
   cx.fuel.set f0
   for ((kind, key), d) in (← acc.get) do
     unless d.pos do continue
-    if kind == "dyn" then return some s!"{hc} claims the interface method {key}"
+    if kind == "dyn" || kind == "cs" then return some s!"{hc} claims the interface method {key}"
     match ps.pinImpl kind key with
     | some "translated" => pure ()
     | some i => return some s!"{hc}: {key} is pinned to a {i} body"
@@ -1701,7 +1894,7 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
   let env := cx.env
   let some ci := env.find? n | return .error (Json.mkObj [("t", "absent"), ("name", n.toString)])
   let t0 ← IO.monoMsNow
-  let (inst, insts) ← splitBinders env cx.tyeq ci.type
+  let (inst, insts) ← splitBinders env cx.tyeq cx.tree ci.type
   let pins ← pinSet env cmemo inst
   cx.fuel.set fuel; cx.trunc.set false; cx.opaqueVals.set {}
   cx.msets.set pins.msets
@@ -1719,7 +1912,9 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
     for h in hyps do walk cx accH seenH "" true [] [] [] h
     for o in other do walk cx accC seenC "" false [] [] [] o
     -- the hypotheses' type facts hold in the conclusion
-    let alts := if cx.tyeq then hyps.foldl (fun a h => prodAlts a (eqAlts env h)) [[]] else [[]]
+    let alts0 := if cx.tyeq then hyps.foldl (fun a h => prodAlts a (eqAlts env h)) [[]] else [[]]
+    -- (G-7: split by the hypotheses' `TreeTypes` facts)
+    let alts := if cx.tree then alts0.flatMap (treeSplit env []) else alts0
     for alt in alts do
       let (eqs', cs) := extendScope [] (if cx.subst then alt else alt.filter (!isSubstFact ·)) [concl]
       -- the hypotheses' method-set conditions held in the conclusion (G-3)
@@ -1736,6 +1931,11 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
       if kind == "dynT" then
         info := info.push ((kind, key), d)
         unless pins.pins "method" key do out := out.add ("dyn", "." ++ d.meth) d
+      else if kind == "csT" then
+        -- G-8: `T.m via D`, unpinned: `cs .m via D`
+        let (k, via) := splitCs key
+        info := info.push ((kind, key), d)
+        unless pins.pins "method" k do out := out.add ("cs", "." ++ d.meth ++ csSep ++ via) d
       else out := out.add (kind, key) d
     return (out, info)
   let (dC, infoC) := typed (← accC.get)
@@ -1751,26 +1951,34 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
   for (k, d) in dH do
     unless dC.contains k do all := all.push (k, d, "hyp")
   let mut deps := #[]
-  for ((_, key), d) in infoC do
-    deps := deps.push (Json.mkObj [("kind", "dyn-typed"), ("key", key), ("where", if d.pos then "concl" else "pre"),
-      ("pinned", pins.pins "method" key), ("direct", d.direct), ("impl", implOf env d.impl),
-      ("implName", d.impl.toString), ("via", d.prov)])
+  for ((kind, key0), d) in infoC do
+    let (key, csv) := if kind == "csT" then splitCs key0 else (key0, "")
+    deps := deps.push (Json.mkObj (([("kind", Json.str (if kind == "csT" then "cs-typed" else "dyn-typed")),
+      ("key", Json.str key), ("where", Json.str (if d.pos then "concl" else "pre")),
+      ("pinned", toJson (pins.pins "method" key)), ("direct", toJson d.direct), ("impl", Json.str (implOf env d.impl)),
+      ("implName", Json.str d.impl.toString), ("via", Json.str d.prov)] : List (String × Json)) ++
+      (if kind == "csT" then [("csVia", Json.str csv)] else [])))
   let mut needWit := !(← cx.opaqueVals.get).isEmpty
-  for ((kind, key), d, wh) in all.qsort (fun a b => a.1.2 < b.1.2) do
-    let pinned := kind != "dyn" && pins.pins kind key
-    let impl := if kind == "dyn" then "dyn" else implOf env d.impl
-    if kind == "dyn" && wh == "concl" then needWit := true
+  for ((kind, key0), d, wh) in all.qsort (fun a b => a.1.2 < b.1.2) do
+    let iface := kind == "dyn" || kind == "cs"
+    -- a `cs` row: its key `.M`, the caller-supplied predicate apart (`csVia`)
+    let (key, csv) := if kind == "cs" then splitCs key0 else (key0, "")
+    let pinned := !iface && pins.pins kind key
+    let impl := if iface then "dyn" else implOf env d.impl
+    if iface && wh == "concl" then needWit := true
     deps := deps.push (Json.mkObj (([("kind", kind), ("key", key), ("where", wh),
       ("pinned", pinned), ("direct", d.direct),
       ("impl", impl), ("implName", d.impl.toString), ("via", d.prov)] : List (String × Json)) ++
-      (if d.ulyTy.isEmpty then [] else [("ulyType", Json.str d.ulyTy)])))
+      (if d.ulyTy.isEmpty then [] else [("ulyType", Json.str d.ulyTy)]) ++
+      (if kind == "cs" then [("csVia", Json.str csv)] else [])))
   let trunc ← cx.trunc.get
   let opaques ← cx.opaqueVals.get
   -- the translate-closure rule, from the claimed entries (and the typed methods) a class pins
   let roots : Array (String × String) :=
     (all.filterMap fun ((kind, key), d, wh) =>
       if wh == "concl" && d.pos && (kind == "func" || kind == "method") then some (kind, key) else none) ++
-    (infoC.filterMap fun ((_, key), d) => if d.pos then some ("method", key) else none)
+    (infoC.filterMap fun ((kind, key), d) =>
+      if d.pos then some ("method", if kind == "csT" then (splitCs key).1 else key) else none)
   let (crows, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], 0, false)
   return .ok { name := n, needWit, fields := [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
     ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
@@ -1984,7 +2192,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   -- is elaborated (its imports built), and its own axioms checked
   let interpsOnly := args.contains "--interps"
   if testFile.isNone && ((axFile.isNone && !interpsOnly) || mods.isEmpty) then
-    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE | --interps MODULE...) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit]"
+    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE | --interps MODULE...) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit] [--no-treetypes] [--no-cs] [--trace]"
     return 2
   let (env, names) ← match testFile, axFile with
     | some tf, _ => do
@@ -2024,7 +2232,11 @@ unsafe def main (args : List String) : IO UInt32 := do
                     closure := !args.contains "--no-closure", bcache := ← IO.mkRef {},
                     extStep := !args.contains "--no-extstep",
                     wval := !args.contains "--witness-any-opaque",
-                    interps := ← IO.mkRef {}, unit := !args.contains "--no-unit" }
+                    trace := args.contains "--trace", stack := ← IO.mkRef [], traces := ← IO.mkRef #[],
+                    tcache := ← IO.mkRef {},
+                    interps := ← IO.mkRef {}, unit := !args.contains "--no-unit",
+                    tree := !args.contains "--no-treetypes", csTag := !args.contains "--no-cs",
+                    csVia := ← IO.mkRef "" }
   -- `--interps`: every interpretation of the environment, its status and dependencies (G-6), only
   if interpsOnly then
     -- (with `--axioms=FILE`: the unit's vocabulary from those axioms present that name the opaque)
@@ -2056,6 +2268,11 @@ unsafe def main (args : List String) : IO UInt32 := do
     | .ok r =>
       rs := rs.push r
       emit (Json.mkObj [("t", "walked"), ("name", nm.toString)])
+    if cx.trace then
+      let ps : Std.HashSet String := (← cx.traces.get).foldl (fun a (h, p) => a.insert s!"{h} :: {" > ".intercalate p}") {}
+      emit (Json.mkObj [("t", "trace"), ("name", nm.toString),
+        ("paths", Json.arr (ps.toArray.qsort (· < ·) |>.map Json.str))])
+      cx.traces.set #[]; cx.stack.set []
     if args.contains "--stats" then
       let top := (← cx.stats.get).toArray.qsort (fun a b => a.2 > b.2)
       emit (Json.mkObj [("t", "stats"), ("name", nm.toString),

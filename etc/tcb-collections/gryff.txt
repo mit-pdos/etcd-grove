@@ -15,8 +15,8 @@
 # `axiom X`/`sorry X`: the baseline (`--check --update`).
 roots ^Gryff/Proof/gryff/
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
-axiom Perennial.net.http.wp_init_first 15805233910697388972
-axiom Perennial.net.http.wp_initialize' 15767300527159174535
+axiom Perennial.net.http.wp_init_first 1086649738660949007
+axiom Perennial.net.http.wp_initialize' 4890372900199546692
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.Splice.impl
 opaque Perennial.internal.poll.newPoolPipe.impl

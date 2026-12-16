@@ -47,6 +47,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 public import Proof.io.SectionReader
+public import Proof.errors.ErrStr
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
 @[expose] public section
@@ -106,8 +107,12 @@ which `newSnapshotReaderCloser` calls only when `WriteTo` succeeded: S-h) makes 
 `io.EOF` is `http.errStrOk` (its `Error()` returns, its tree is well formed): the pipe's reader
 returns `ErrClosedPipe` (an `errors.New` error) or its writer's `CloseWithError` value, which that
 axiom's premise asks `errStrOk` of; `snap.NewMessage`'s exact-size reader (`Message.fields`) adds
-`ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`s). `io.MultiReader` takes it so. -/
-opaque readerStreams (r : GoInterface) (Φ : List w8 → Prop) : IProp GF
+`ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`s). `io.MultiReader` takes it so.
+(#94 pinE, 2026-12-16) The error predicate is the parameter `E`, `http.errStrOk` by default (every maker
+and taker above), so that `io.MultiReader`, which passes `r`'s errors on unchanged, states the same `E` of
+its own reader's errors instead of claiming `errStrOk` itself. -/
+opaque readerStreams (r : GoInterface) (Φ : List w8 → Prop)
+    (E : GoInterface → IProp GF := http.errStrOk) : IProp GF
 
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 

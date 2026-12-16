@@ -44,7 +44,10 @@ writer whose `Write` has returned can take `T` (`CloseWithError`'s spec), which 
 before. What would discharge it: a model of `io/pipe.go` (its mutex, its two
 unbuffered channels and its `onceError`s) and a proof of `Write`, `Read` and `CloseWithError` over
 it, with `readerStreams` and `pipeW` the halves of the stream's ghost state and `T` kept in it
-from the reader's first operation to the writer's. -/
+from the reader's first operation to the writer's. (#94 pinE, 2026-12-16) The reader's errors satisfy
+the caller's `E` (`readerStreams pr Φ E`): its own (`io.EOF`'s and `io.ErrClosedPipe`'s values, the
+premises) or a non-nil error the writer closed with (`CloseWithError` takes `E` of it): every return of
+`(*PipeReader).Read` (go1.27.3 `io/pipe.go:50-65, 98-114`; `notes/axiom-review/pinE-pipe.md`). -/
 axiom io.Pipe.wp_proof [_root_.Perennial.io.Assumptions] : io.Pipe.spec (GF := GF) (hG := hG)
 
 end proof

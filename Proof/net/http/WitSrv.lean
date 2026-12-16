@@ -15,8 +15,8 @@ handler triples assume a `reqAt`, which holds `srvHanded` (read `False`). `NewSe
 -/
 module
 
-public import Proof.net.http.Axioms
-public import Proof.net.http.ReqContextInterim
+public import Proof.net.http.AxiomsCore
+public import Proof.net.http.ReqContextInterimCore
 public import Proof.net.http.InterpAll
 
 @[expose] public section

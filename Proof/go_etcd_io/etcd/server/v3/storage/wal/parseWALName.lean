@@ -30,8 +30,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.parseWALName.wp_proof
   ihave #Hi : (wal.walInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   ihave Heb := wal.walInit_errBadWALName $$ Hi
-  iunfold wal.errVar at Heb
-  icases Heb with ⟨%eb, #Heb, -⟩
+  ihave #Herrs_Heb : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+  · iPkgInit
+  ihave #Heb_ok := wal.errVar_ok _ $$ Herrs_Heb Heb
+  icases Heb_ok with ⟨%eb, #Heb, -⟩
   wp_auto
   wp_apply HSuf str (go!".wal")
   wp_if_destruct

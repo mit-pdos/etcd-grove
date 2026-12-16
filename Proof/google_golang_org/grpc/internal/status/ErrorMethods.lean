@@ -143,19 +143,24 @@ theorem status.errorMsgIs_Error
   iexact HΦ
 
 /-- **`Is(target)` of a `*status.Error` holding a read-only status of message `m` returns `true` only
-for a target whose description is `m`** (`internal/status/status.go:222-228`: a target that is no
-`*Error` gives `false`; one that is, `proto.Equal` of the two `*spb.Status`, which is `true` only for
-equal messages): the `Is` clause of `grpcErrMethodsOk`. -/
+for a `*status.Error` target holding a status of message `m`** (`internal/status/status.go:222-228`: a
+target that is no `*Error` gives `false`; one that is, `proto.Equal` of the two `*spb.Status`, which is
+`true` only for equal messages): the `Is` clause of `grpcErrMethodsOk`. The target's status is used, and
+asked for, only when the target is a `*Error` (pinE selfdesc, 2026-12-16: as `grpcStatusIs`; until then
+its `descIs`). -/
 theorem status.wp_Error_Is [proto_sem : google_golang_org.protobuf.proto.Assumptions]
     (wp_Equal : proto.EqualStatus.spec (GF := GF) (hG := hG))
     (l s : Loc) (c : w32) (m : GoString) (target : GoInterface) (m' : GoString)
     (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       l.[google_golang_org.grpc.internal.status.Error, go!"s"] ↦□ s ∗ status.statusAt s c m ⊢
-    go_etcd_io.etcd.cache.v3.descIs target m' -∗ ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
+    (∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+      tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+      ∃ (s' : Loc) (c' : w32), status.grpcStatusIs tii s' c' m') -∗
+    ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
     WP (App (Val #(methods (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty)
       go!"Is" #l)) (Val #target)) {{ Φ }} := by
-  iintro ⟨#Hp, #Hl, #Hs⟩ #Ht HΦ
+  iintro ⟨#Hp, #Hl, #Hs⟩ Ht HΦ
   rw [method_unfold]
   wp_auto
   cases target with
@@ -165,14 +170,9 @@ theorem status.wp_Error_Is [proto_sem : google_golang_org.protobuf.proto.Assumpt
     ipureintro; intro h; cases h
   | ok ii =>
     by_cases hty : ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty
-    · have hg : methodSet ii.ty !! go!"GRPCStatus" = some grpcStatusSig := by
-        have h := go.method_set_is
-          (t := go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) go!"GRPCStatus"
-        simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at h
-        rw [hty, h]
-      have hne : ii.ty ≠ go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := by
-        rw [hty]; unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty; nofun
-      ihave ⟨%s', %c', #Hg⟩ := descIs_GRPC ii m' hg hne $$ Ht
+    · have htt : GoInterface.ok ii = GoInterface.ok ii ∧
+          ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty := ⟨rfl, hty⟩
+      ihave ⟨%s', %c', #Hg⟩ := Ht $$ %ii %htt
       unfold status.grpcStatusIs
       icases Hg with ⟨-, %l', %hl', #Hl', #Hs'⟩
       obtain ⟨ty, v⟩ := ii

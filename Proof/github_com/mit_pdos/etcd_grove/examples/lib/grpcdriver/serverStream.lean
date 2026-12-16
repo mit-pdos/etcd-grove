@@ -181,13 +181,14 @@ theorem serverStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
       ihave #Hce' := Hce
       iunfold cliStreamErr at Hce'
       icases Hce' with ⟨%Hne, #Hso, -, #Hse, #Hsh⟩
-      isimp only [streamErrShape, hnone, grpcErrShape] at Hsh
+      isimp only [streamErrShape, hnone] at Hsh
+      ihave #Hsh2 := grpcErrShape_old _ $$ Hsh
       try rw [hshape]
       cases err2 with
       | nil => exact absurd rfl Hne.1
       | ok ei =>
-        iunfold streamErr at Hse
-        icases Hse with ⟨-, #Htree⟩
+        ihave HseX := streamErr_tree _ $$ Hse
+        icases HseX with ⟨-, #Htree⟩
         ihave ⟨%Sx, %Mx, -, %HS⟩ := Htree $$
           %(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
         have htt := HS.2 (fun tii h => by cases h; exact ⟨_, x, rfl, rfl⟩)
@@ -235,7 +236,8 @@ theorem serverStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
     ihave #Herr' := Herr
     iunfold cliStreamErr at Herr'
     icases Herr' with ⟨%Hne, #Hso, -, -, #Hsh⟩
-    isimp only [streamErrShape, hnone, grpcErrShape] at Hsh
+    isimp only [streamErrShape, hnone] at Hsh
+    ihave #Hsh2 := grpcErrShape_old _ $$ Hsh
     try rw [hshape]
     subst Hcs
     cases err with

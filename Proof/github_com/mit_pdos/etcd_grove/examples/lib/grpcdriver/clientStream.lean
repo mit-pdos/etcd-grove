@@ -230,7 +230,8 @@ theorem clientStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
             itrivial
           · iunfold cliStreamErr at Hce2
             icases Hce2 with ⟨-, #Hso, -, -, #Hsh⟩
-            isimp only [streamErrShape, hnone, grpcErrShape] at Hsh
+            isimp only [streamErrShape, hnone] at Hsh
+            ihave #Hsh2 := grpcErrShape_old _ $$ Hsh
             try rw [hshape]
             wp_auto
             wp_apply wp_checkErr _ $$ []
@@ -241,7 +242,8 @@ theorem clientStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
   · ihave #Herr' := Herr
     iunfold cliStreamErr at Herr'
     icases Herr' with ⟨%Hne, #Hso, -, -, #Hsh⟩
-    isimp only [streamErrShape, hnone, grpcErrShape] at Hsh
+    isimp only [streamErrShape, hnone] at Hsh
+    ihave #Hsh2 := grpcErrShape_old _ $$ Hsh
     try rw [hshape]
     subst Hcsn
     cases err with
