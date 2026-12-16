@@ -21,7 +21,7 @@ namespace http
 scoped notation "httpPredsInterp" => HttpPreds.mk respWriterOpq.interp respHdrsOpq.interp bodyReaderOpq.interp
   bodyFailedOpq.interp bodyStreamOpq.interp respReaderOpq.interp respCloserRaw.interp netErrRaw.interp
   readErrOfRaw.interp respReadAnyRaw.interp reqRestRaw.interp reqCtxRaw.interp reqStreamRaw.interp srvHandedRaw.interp
-  srvReqCtxRaw.interp muxOwn.interp transportErrRaw.interp httpCliP httpSrvP urlOf.interp
+  srvReqCtxRaw.interp muxOwn.interp transportErrRaw.interp httpCliP httpSrvP urlOf.interp transportOkRaw.interp
 
 end http
 end EtcdGrove

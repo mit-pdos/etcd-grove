@@ -89,8 +89,12 @@ theorem transport.NewTimeoutTransport.implOk_witness
   iright
   isplitr
   · ipureintro; rfl
-  iintro !> %H
-  iapply http.transportRtOkP_interp_rtModel
+  isplitr
+  · iintro !> %H
+    iapply http.transportRtOkP_interp_rtModel
+  · dsimp only [http.transportOkP, http.transportOkRaw.interp]
+    iintro !>
+    itrivial
 
 /-- **`leasehttp.ClientDo.implOk` under the shared reading**, of the model `http.clientFailModel`: `Do` fails with
 the dial's error, a `transportErr` of the reading. -/
