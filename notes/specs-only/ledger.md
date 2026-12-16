@@ -57880,3 +57880,61 @@ Polarity: the axiom's pre gains resources (the rights and the global facts), so 
 Closure check: the 19 names are registered nowhere else (etcd fork `8b012706e4ed` and the Go module cache: each name occurs only in `server/etcdserver/metrics.go`; `etcd_cluster_version` (membership) differs from `etcd_server_version`); the default registry starts with only the Go and process collectors (`builtinNames`/`builtinKeys`); `regQsOk` decides distinctness from every other registering package of each closure; and the real etcd binary, whose closure holds etcdserver, runs this `init` at startup without panicking.
 
 Decision: approved in principle, E #94 7740193200 (ruling (a)); the exact text goes to E (cc upamanyus) before landing.
+
+### 2026-12-15, #94 dyn (E 7753660214), zeldovich-proving-2 (dyn helper wrap), grpc's streamer returns a `*clientStreamWrapper`; a failed `RecvMsg` may have consumed responses
+
+Spec: `grpcStreamerOk`'s success arm (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`), claimed by
+`grpc.ClientConn.NewStream.wp_proof` of the streamer it hands the stream interceptor (its `dyn .SendMsg`/
+`.RecvMsg`/`.CloseSend`/`.Context` rows through `cliStreamIs`); `cliStreamIs`'s and `cliBidiStreamIs`'s
+receive error arms (`Proof/google_golang_org/grpc/InvGrpcStream.lean`).
+
+Defect: (1) `cliStreamIs cs ...` claimed `SendMsg`/`RecvMsg`/`CloseSend`/`Context` of `methods ci.ty` for an
+unfixed `ci` (the dyn batch's `*clientStream` pin, which would have fixed it, was false and is dropped:
+`notes/axiom-review/grpc-streamer-wrapper.md`). (2) The stream the streamer returns is the wrapper
+`defaultStreamInterceptor` makes, whose `RecvMsg`, on a descriptor without `ServerStreams` (a client-streaming
+RPC), receives twice; when the second receive returns a message (a server that sends two responses on such a
+method: grpc's server does not stop it) it returns a status error with both responses consumed, and when it
+returns an error, that error with the first consumed. `cliStreamIs`'s error arm gave the receiver's token back at
+the old list `L`, from which a further `RecvMsg` (the inner stream is not finished after the cardinality error)
+would claim the third response is the `|L|`-th, with `Dn a md |L|`, and its `io.EOF` `downClosed γ L`: false.
+
+Evidence: grpc-go v1.84.0 `clientconn.go:223` (`NewClient` calls `chainStreamClientInterceptors`),
+`clientconn.go:549-567` (the chain always ends with `defaultStreamInterceptor`, so `dopts.streamInt` is always
+set: with no user interceptor it is `defaultStreamInterceptor`, with one `si` the interceptor `si` receives the
+streamer `getChainStreamer(..., 0, newClientStream)`, which calls `defaultStreamInterceptor` over
+`newClientStream`), `stream.go:225-237` (`defaultStreamInterceptor` returns `&clientStreamWrapper{ClientStream:
+cs, desc: desc}` on every success), `stream.go:151-223` (the wrapper's `CloseSend`/`SendMsg`/`RecvMsg`;
+`Context` promoted from the embedded stream). The model is the same: `models/grpc/clientconn.go:358-376`
+(called at `:161`), `models/grpc/stream.go:151-237` (identical to v1.84.0's lines 151-236); its translation
+`Code/google_golang_org/grpc/chunk3.lean:309-334` (`clientStreamWrapper.TypeAssumptions`: `ptr_SendMsg_unfold`,
+`ptr_RecvMsg_unfold`, `ptr_CloseSend_unfold` the translated bodies, `ptr_Context_unfold` the promotion), part of
+`google_golang_org.grpc.Assumptions` (`clientStreamWrapper_instance`). The inner stream's behaviour the other arms
+rest on: `stream.go:1053-1181` (`clientStream.SendMsg` sets `sentLast` on a non-client-streaming descriptor and
+fails `SendMsg called after CloseSend` after it; `CloseSend` returns `nil` on repeated calls), `stream.go:1262-1300`
+(`csAttempt.recvMsg`: `io.EOF` decodes nothing, so `out` keeps the first response).
+
+Proposed change:
+- `grpcStreamerOk`'s success arm: `⌜err = nil⌝ ∗ ∃ l γ Dn cd', ⌜cs = mkOk (ptr clientStreamWrapper.ty) #l⌝ ∗
+  cliStreamIs (mkOk (ptr clientStreamWrapper.ty) #l) ...` (the rest unchanged).
+- `cliStreamIs`'s `RecvMsg` error arm: `cliStreamErr err E ∗ cliRecvTok γ L ∗ Rep.own out` becomes
+  `cliStreamErr err E ∗ (∃ L', ⌜L <+: L'⌝ ∗ cliRecvTok γ L') ∗ Rep.own out`; `cliBidiStreamIs`'s `Recv` error arm
+  likewise (it is derived from the raw end, `cliBidiStreamIs_of_raw`).
+- The other clauses are unchanged; why each holds of the wrapper, per descriptor kind, is in `grpcStreamerOk`'s
+  docstring: on a client-streaming descriptor `SendMsg` is the inner's; on a non-client-streaming one an inner
+  `io.EOF` becomes `nil` (the transport's choice of list in the inner's failed-send arm is the new list, the
+  stream being dead) and a success closes the up queue after `L ++ [m]` (`upClosed γ (L ++ [m])`), the client
+  keeping its token, from which a further `SendMsg` fails without delivering (`sentLast`) and a `CloseSend`
+  returns `nil` with `upClosed` at that list; `RecvMsg` on a server-streaming descriptor is the inner's; a second
+  `CloseSend` is reachable only after one of those, and returns `nil`.
+- `ClientConn.NewStream.spec`'s docstring: the streamer is the chain's last, `defaultStreamInterceptor` over
+  `newClientStream`; with no user interceptor `NewStream` calls `defaultStreamInterceptor` with `newClientStream`,
+  which is that streamer's call, so the spec's `none` arm (the streamer's call) stays, true as stated.
+
+Polarity: (1) a strengthening of the streamer's post (claimed by the `NewStream` axiom only; no proof makes
+it). (2) a weakening of the receive error arm, in a definition the `NewStream` axiom claims (the trusted text
+claims less) and its consumers read: every consumer drops the token on a receive error (the grpcdriver stubs and
+loops, `lessor.recvKeepAliveLoop`, `watchGRPCStream.serveWatchClient`: the loop ends), so no proof's statement
+changes. Callers adjusted: `NewStreamNoIc`, `Client.streamClientInterceptor` (destructuring the pin),
+`cliBidiStreamIs_of_raw` (unchanged proof text if `iframe` takes the arm whole). No top-level statement changes.
+
+Decision: (for the lead / E)
