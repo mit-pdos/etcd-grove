@@ -551,7 +551,7 @@ interim, retired with the stream contract by S3's proofs over the model): no val
 `EOF` arm, with `upClosed`): grpc-go v1.84 and the model (`models/grpc/stream.go`, `serverStream.RecvMsg`:
 `recv`'s `io.EOF` is returned only from the stream's reader, which the transport gives it only for the
 client's END_STREAM, `model_transport.go`'s `frameClose`; every other end of the stream is a
-`connectionError`, a context status or `io.ErrUnexpectedEOF` (a message cut short), each a value of
+context status (a connection's failure included, since 2026-12-16, as grpc-go's `Close` cancels) or `io.ErrUnexpectedEOF` (a message cut short), each a value of
 another type than `io.EOF`, mostly made a status by `toRPCErr` (the internal second read of a
 non-client-streaming method returns its error unconverted, and maps `io.EOF` to `nil`); real grpc-go
 v1.84 queues `io.EOF` only on END_STREAM, `http2_server.go` `operateHeaders`, `handleData`). So a

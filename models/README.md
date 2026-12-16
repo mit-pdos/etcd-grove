@@ -180,6 +180,27 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   failed partial write on the wire (grpc-go's loopy writer drops a stream's data frames once it is
   cleaned up, `controlbuf.go`'s `cleanupStreamHandler`; its `bufWriter` keeps its first error). Evidence:
   `grpcdifftest` (with `--etcd`).
+- **Fixed to be grpc-go's again** (2026-12-16, coordinator-E #94 7781974149; `MODEL:` notes in
+  `model_transport.go`, at `serverTransport.Close`): a server stream that ends for its connection's
+  failure (a read error, a malformed frame, `Server.Stop`'s or `serveStreams`' `Close`, a failed write)
+  ends canceled, its handler's `RecvMsg` returning status `Canceled` "context canceled"
+  (`contextErr(context.Canceled)`), as grpc-go v1.84.0's: `http2Server.HandleStreams` answers a read
+  error or a connection-level frame error with `Close` (`internal/transport/http2_server.go:651-677`),
+  which cancels every active stream and queues nothing (`http2_server.go:1291-1313`), so the reader
+  returns `ContextErr(ctx.Err())` (`internal/transport/transport.go:280-296`). The model ended the
+  stream with a `connectionError` (Unavailable, the connection's error as its message), an outcome
+  grpc-go's `Serve` never has (only `ServeHTTP`'s handler transport returns it, which the model makes
+  stuck). Evidence: `internal/grpcdifftest/servercancel_test.go` (a cut, malformed bytes, `Stop`
+  under an open stream; fails on the old model).
+- **Fixed to be grpc-go's again** (2026-12-16, coordinator-E #94; a `MODEL:` note at
+  `serverTransportStream.ReadMessageHeader`): a server stream's read may return its done context's
+  status (`Canceled`, or `DeadlineExceeded`) while requests are still queued, at the model's choice
+  (`modelChoose`; in Go the queued request, as before), as grpc-go v1.84.0's
+  `recvBufferReader.readMessageHeader`, a `select` on `ctxDone` and the receive buffer, either of which
+  Go picks when both are ready (`internal/transport/transport.go:280-287`). The model returned every
+  queued item first. Evidence: `internal/grpcdifftest/servercancel_test.go`'s
+  `TestServerRecvCanceledWithQueued` (both outcomes reached; against the model with its choices random,
+  in `run.sh`; fails on the old model: only queued requests).
 - **A dial without the context's cancellation** (2026-12-03, #81 group C, C-F3; a `MODEL:` note in
   `model_clientconn.go`, `dialAddr`): the default dialer is `net.DialTimeout(network, address,
   minConnectTimeout)` (which has the net extension's spec) in place of grpc-go v1.84.0's `dial`

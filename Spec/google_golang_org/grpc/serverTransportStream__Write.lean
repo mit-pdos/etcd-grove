@@ -6,7 +6,7 @@ message `bs` (its header `hdr` read at `grpcMsgHdr bs`, its payload the buffers 
 `srvBlockUpd … Qh` used when it writes the header); sent, the stream done gives `streamContextErr`'s error.
 Then, the stream done, `streamContextErr`'s error; else the data frame `dataFrame bs` with `write` (its
 update `srvFrameUpd … (.data bs) Qd`, used whenever `write` runs), a write error ending the stream
-(`closeStream`) and returned. Every error is an end error (`srvEndErr`). Each update comes back unused when its
+(`closeStream`, canceled) and returned. Every error is an end error (`srvEndErr`). Each update comes back unused when its
 frame was not written (the data update then with a non-nil error); the header's can also be unused on success
 (another call sent the header).
 -/
