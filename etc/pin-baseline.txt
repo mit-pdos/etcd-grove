@@ -469,4 +469,3 @@ dyn otelgrpc.NewServerHandler.implOk .SetStatus
 cs otelgrpc.NewServerHandler.implOk .Value via context.foreignCtxValue
 interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels
 cs withVersion.implOk .Value via context.foreignCtxValue
-cs http.ReqContext_implOk .Value via context.foreignCtxValue
