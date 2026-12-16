@@ -106,6 +106,10 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need
   # the real arguments.
   "runtime_args",
+  # (etcd-grove#94 pinP, 2026-12-16) `checkPidfd`: an `opaque` body (TrustedCode/os.lean); nothing is
+  # claimed about it. The initializer only passes it to `sync.OnceValue` (`checkPidfdOnce`), which
+  # does not call it; its body probes `pidfd_open`/`waitid`/`pidfd_send_signal` (raw system calls).
+  "checkPidfd",
   # (2026-11-07) the initializer's standard streams, the user's decisions (Perennial fix-semantics
   # Case 33; TrustedCode/os.lean): `Stdin`/`Stdout` do nothing (variables not allocated); `Stderr`
   # allocates its variable and stores an arbitrary in-range address with no cell, not reserved

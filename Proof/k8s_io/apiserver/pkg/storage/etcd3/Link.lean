@@ -405,7 +405,7 @@ theorem reflect.wp_ValueOf [HasExt reflectExt] :
     EtcdGrove.reflect.ValueOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.ValueOf.wp_proof
 
-theorem reflect.Value.wp_Addr :
+theorem reflect.Value.wp_Addr [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Addr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Addr.wp_proof
 

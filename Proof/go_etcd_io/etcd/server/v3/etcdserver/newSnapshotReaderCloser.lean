@@ -64,9 +64,16 @@ theorem newSnapshotReaderCloser.wp_proof
   ihave #Phum : isPkgInit (PROP := IProp GF) pkg_id.github_com.dustin.go_humanize $$ []
   · iPkgInit
   wp_auto
+  ihave #Pio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
+  -- (#94 pinP) the reader end is closed only by `Close` (`snap.NewMessage`'s `rcCloseOk`): no
+  -- `CloseWithError` error (`R` empty), so every `Write` error is `io.ErrClosedPipe`'s
   wp_apply hPipe (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)
-      (backend.snapOpenQ sp D γ (1 : Qp).half)
-    as %pr %pw ⟨#Hwok, Hpw, Hrs⟩
+      (backend.snapOpenQ sp D γ (1 : Qp).half) (fun _ => False)
+    as %pr %pw ⟨#Hwok0, Hpw, Hrs⟩
+  ihave #HEok := io.pipeWriteErr_ok $$ Pio
+  ihave #Hwok := io.writerOkErr_writerOk _ _ _ http.errStrOk $$ [Hwok0 HEok]
+  · iframe #
   (try wp_auto)
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the caller; the
   -- goroutine exits with the one `snapshot.Close` gives back
@@ -127,7 +134,9 @@ theorem newSnapshotReaderCloser.wp_proof
     iframe Htok
     iexists T
     iframe HT
-    iexact Hrs
+    iintro Hh
+    icases Hrs $$ Hh with ⟨Hrs, Hcl, -⟩
+    iframe Hrs Hcl
 
 end proof
 

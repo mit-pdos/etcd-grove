@@ -7,6 +7,12 @@
 // `Write` return `e` itself, any error, even one whose `Is` claims a foreign sentinel or panics; so
 // the axiom's claim rests on the reader's close contract offering only `Close` (coordinator-E's
 // question on #89 7440891435).
+//
+// (#94 pinP, coordinator-E 7760013850, 2026-12-16) The spec now states the true disjunction
+// (`io.pipeWriteErr R`, `Proof/io/Defs.lean`): `ErrClosedPipe`, or an error `e != nil` the reader
+// was closed with, the reader's `CloseWithError(e)` given for the errors `R` the pipe's creator
+// chooses (`io.rcCloseWithErrOk`); the last test is that second disjunct, and the etcd caller
+// (`newSnapshotReaderCloser`) chooses `R` empty, so its `Write` errors are `ErrClosedPipe` only.
 package pipewriteerr
 
 import (
@@ -114,7 +120,8 @@ func TestWritePartialThenReaderClose(t *testing.T) {
 	errStrLeaf(t, "partial Write, reader Close", r.err)
 }
 
-// TestReaderCloseWithErrorIsAnyError: the case the model excludes. The reader's CloseWithError(e)
+// TestReaderCloseWithErrorIsAnyError: the second disjunct of `io.pipeWriteErr` (before #94 pinP: the
+// case the model excluded). The reader's CloseWithError(e)
 // makes Write return e itself: a custom Is claiming a foreign sentinel, or panicking in errors.Is.
 func TestReaderCloseWithErrorIsAnyError(t *testing.T) {
 	pr, pw := io.Pipe()
