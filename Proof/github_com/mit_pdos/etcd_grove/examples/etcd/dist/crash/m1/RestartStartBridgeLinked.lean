@@ -46,12 +46,13 @@ Contents:
 Linking tier (`*Linked`). -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCallerLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCommitWireLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.NewServerRestartCoreSelRtSpec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RunCrRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterTimerReturnLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingHooks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SavedHookRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISavedGH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results

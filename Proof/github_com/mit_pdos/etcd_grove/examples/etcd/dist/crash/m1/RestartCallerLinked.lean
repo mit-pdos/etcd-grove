@@ -1116,16 +1116,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ExtSemantics clockExt] [
 variable [go.BasicIntoValInj] [HasExt idIssueExt] [HasExt reflectExt]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- Guarded `srvHkRowPropI` for `Hk S := openSeedHkI ... S ∗ restartPreGate P D γpre S`:
-once `γpre = true` is persisted (at `NewServer`), `□ ilCertI ... ⊢ □ Hk S`, and `hookLastStep`
-preserves `□ Hk` unconditionally. -/
-def srvHkRowPropIG (P : BParams) (γr : ReadNames) (k0 : Nat) (m0 : w64) (γpre : GName)
-    (Hk : Data → IProp GF) : Prop :=
-  (⊢ iprop(□ (dghostVar γpre DFrac.discard true -∗
-      ∀ (S : Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
-        □ ilCertI γr k0 (uint.nat m0) (rbData P S) mm.1 -∗ □ Hk S))) ∧
-  (⊢ iprop(□ (∀ (st1 st' : BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S)))
-
 theorem srvHkRowPropIG_openSeedPreGate
     (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams)
     (hH : storage.hooksParams P) (m0 : w64) (hm0 : m0 = π0.m0.1)

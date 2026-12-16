@@ -29,6 +29,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartInterval2Linked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSelRt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBhLinked
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeSaveConfStateToBackend
 
 @[expose] public section
@@ -3289,6 +3290,16 @@ theorem restartGate_commitLaw_rt_lc
     imodintro
     iframe Hnext Ho Hpr
     iunfold restartPendingKB; iright; iframe HG HK
+
+/-- Guarded `srvHkRowPropI` for `Hk S := openSeedHkI ... S ∗ restartPreGate P D γpre S`:
+once `γpre = true` is persisted (at `NewServer`), `□ ilCertI ... ⊢ □ Hk S`, and `hookLastStep`
+preserves `□ Hk` unconditionally. -/
+def srvHkRowPropIG (P : BParams) (γr : ReadNames) (k0 : Nat) (m0 : w64) (γpre : GName)
+    (Hk : Data → IProp GF) : Prop :=
+  (⊢ iprop(□ (dghostVar γpre DFrac.discard true -∗
+      ∀ (S : Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
+        □ ilCertI γr k0 (uint.nat m0) (rbData P S) mm.1 -∗ □ Hk S))) ∧
+  (⊢ iprop(□ (∀ (st1 st' : BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S)))
 
 end restartWire
 
