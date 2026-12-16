@@ -373,6 +373,8 @@ theorem rafthttp.streamReader.dial.wp_proof
   wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %_ -
   · iframe #
   wp_apply hZString as %_ -
+  ihave #Hurlp : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
+  · iPkgInit
   wp_apply hURLString uu_ptr _ { u with Path' := streamPath ty lid } hu1 hu2 hu3 hu4 hu5 hu6 hu7 hu8 hu9 $$ [$uu] as uu
   zap_log
   -- `http.NewRequest("GET", uu.String(), nil)`: no error

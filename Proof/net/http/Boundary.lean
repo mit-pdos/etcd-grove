@@ -82,6 +82,7 @@ public import Proof.bytes.Reader
 public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
 public import GeneratedProof.net.url
+public import Proof.net.url.PkgInit
 public import Perennial.Code.io
 public import Perennial.Code.bytes
 public import Perennial.Proof.bytes.BufferBasics
@@ -2115,13 +2116,15 @@ def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
 /-! ### URLs -/
 
 /-- `p.String()` of a `url.URL` at `p` (`String` has a pointer receiver; 2026-10-23, stage 5e-3,
-was stated of the value) with only `Scheme = "http"`, `Host` and `Path` set: `urlOf`. -/
+was stated of the value) with only `Scheme = "http"`, `Host` and `Path` set: `urlOf`. (etcd-grove#94 pinH H1v,
+2026-12-16: with net/url's package initialization, whose character table `String`'s `escape` reads, go1.27.3
+`net/url/url.go:80-82`; without it no reading of `urlOf` makes the triple hold of the translated body.) -/
 def URLString_spec : Prop :=
   ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
     u.Scheme' = go!"http" → u.Opaque' = "" → u.User' = null → u.Fragment' = "" →
     u.RawQuery' = "" → u.RawPath' = "" → u.RawFragment' = "" → u.ForceQuery' = false →
     u.OmitHost' = false →
-    ⊢ {{ (p ↦{dq} u : IProp GF) }}
+    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
         (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
           (Val #()))
       {{ RET #(urlOf u.Host' u.Path'); p ↦{dq} u }}

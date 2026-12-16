@@ -505,7 +505,7 @@ def URLString_specP (Q : HttpPreds GF) : Prop :=
     u.Scheme' = go!"http" → u.Opaque' = "" → u.User' = null → u.Fragment' = "" →
     u.RawQuery' = "" → u.RawPath' = "" → u.RawFragment' = "" → u.ForceQuery' = false →
     u.OmitHost' = false →
-    ⊢ {{ (p ↦{dq} u : IProp GF) }}
+    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
         (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
           (Val #()))
       {{ RET #(Q.urlOf u.Host' u.Path'); p ↦{dq} u }}
