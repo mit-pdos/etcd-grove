@@ -42,3 +42,11 @@ growth, 7761352652). The other ten have no interface-method row; they lose the w
 `opaque` body only (listed by `etc/pin-check.py -v` among the axioms over an opaque body without a
 valid witness). Witnesses that keep the predicate unchanged (`etcdserver.init_0_implOk`'s, with
 `vecLabels`) or replace a `val` opaque (`runtime.GOOS_linux`, `GOARCH_amd64`) are still accepted.
+
+## After p2-pinP (lean c4f74b13815): go_craq's log witnesses
+pinP's `go_craq.LoggerPrintf.implOk_witness` and `LoggerPrintln.implOk_witness` replaced the opaque
+predicate `StdLogger` by `True`; the rule rejected them and their `dyn .Error` rows returned. `StdLogger`
+is only a premise of those specs, so the witnesses now state them of `StdLogger` itself (same model, same
+proof: `Craq/.../LogAx.lean`); both rows clear, no growth. `LogDefault.implOk_witness` still sets
+`StdLogger := True` (its post produces `StdLogger l`, so a model needs a fact about it: option (a), a
+shared model of `StdLogger`); it is rejected, with no row (its axiom has no interface-method claim).
