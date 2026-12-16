@@ -1,5 +1,6 @@
 # The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per
-# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, or `trunc|closure-trunc AXIOM -`.
+# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, or `trunc|closure-trunc AXIOM -`;
+# `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
 closure EtcdServer.leaseTimeToLive.implOk *go.uber.org/zap/buffer.Buffer.Free
 closure EtcdServer.leaseTimeToLive.implOk *go.uber.org/zap/buffer.Buffer.String
@@ -62,6 +63,7 @@ closure bootstrap.wp_proofOne internal/filepathlite.replaceStringByte
 closure bootstrap.wp_proofOne net/netip.ParseAddr
 closure bootstrap.wp_proofOne os.Getwd
 closure bootstrap.wp_proofOne os.setStickyBit
+interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
 dyn bootstrap.wp_proofRestart .Add
 dyn bootstrap.wp_proofRestart .Error
@@ -98,6 +100,7 @@ closure bootstrap.wp_proofRestart internal/filepathlite.replaceStringByte
 closure bootstrap.wp_proofRestart net/netip.ParseAddr
 closure bootstrap.wp_proofRestart os.Getwd
 closure bootstrap.wp_proofRestart os.setStickyBit
+interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
 dyn bootstrap.wp_proofUnserved .Add
 dyn bootstrap.wp_proofUnserved .Error
@@ -134,6 +137,7 @@ closure bootstrap.wp_proofUnserved internal/filepathlite.replaceStringByte
 closure bootstrap.wp_proofUnserved net/netip.ParseAddr
 closure bootstrap.wp_proofUnserved os.Getwd
 closure bootstrap.wp_proofUnserved os.setStickyBit
+interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
 dyn bootstrap.wp_proof_dist .Add
 dyn bootstrap.wp_proof_dist .Error
@@ -170,6 +174,7 @@ closure bootstrap.wp_proof_dist internal/filepathlite.replaceStringByte
 closure bootstrap.wp_proof_dist net/netip.ParseAddr
 closure bootstrap.wp_proof_dist os.Getwd
 closure bootstrap.wp_proof_dist os.setStickyBit
+interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
 closure bridge.New.wp_proof sync/atomic.OrUint64
 dyn-cb context.WithCancelValCtx.wp_core .Error
 dyn etcd_dist.RequestProgress_dist.wp_proof .?
@@ -329,6 +334,7 @@ closure etcd_dist.Serve_dist.wp_proof google.golang.org/grpc/grpclog.DepthLogger
 closure etcd_dist.Serve_dist.wp_proof google.golang.org/grpc/internal/status.FromProto
 closure etcd_dist.Serve_dist.wp_proof strings.CutPrefix
 closure etcd_dist.Serve_dist.wp_proof sync/atomic.OrUint64
+interp-reach etcd_dist.Serve_dist.wp_proof prometheus.vecLabels
 dyn etcd_dist.Watch_dist.wp_proof .?
 dyn etcd_dist.Watch_dist.wp_proof .BatchTx
 dyn etcd_dist.Watch_dist.wp_proof .ConcurrentReadTx
@@ -634,6 +640,8 @@ closure grpc.ClientConn.Invoke.wp_proof google.golang.org/grpc/encoding.GetCodec
 closure grpc.ClientConn.Invoke.wp_proof google.golang.org/grpc/internal/metadata.Validate
 closure grpc.ClientConn.Invoke.wp_proof google.golang.org/grpc/internal/status.FromProto
 closure grpc.ClientConn.Invoke.wp_proof google.golang.org/grpc/internal/status.NewWithProto
+interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
+interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Error
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Is
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Unwrap
@@ -668,6 +676,8 @@ closure grpc.Server.Serve.wp_proof google.golang.org/grpc/mem.NewWriter
 closure grpc.Server.Serve.wp_proof google.golang.org/grpc/mem.ReadAll
 closure grpc.Server.Serve.wp_proof strings.CutPrefix
 closure grpc.Server.Serve.wp_proof sync/atomic.OrUint64
+interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
+interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
 closure grpc.WithKeepaliveParams.wp_proof google.golang.org/grpc/grpclog.DepthLoggerV2.Warningf
 dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Error
 dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Is
@@ -683,26 +693,20 @@ dyn http.ReadAll_any_ok .Unwrap
 dyn http.ReadAll_resp_ok .Error
 dyn http.ReadAll_resp_ok .Is
 dyn http.ReadAll_resp_ok .Unwrap
-dyn http.ReadFull_resp_ok .Error
-dyn http.ReadFull_resp_ok .Is
-dyn http.ReadFull_resp_ok .Unwrap
 dyn http.ReqBodyClose_typedOk .Error
 dyn http.ReqBodyClose_typedOk .Is
 dyn http.ReqBodyClose_typedOk .Unwrap
-dyn http.RespCloseAny_ok .Close
-dyn http.RespCloseAny_ok .Error
-dyn http.RespCloseAny_ok .Is
-dyn http.RespCloseAny_ok .Unwrap
-dyn http.RespClose_ok .Close
+dyn http.RespCloseAny_typedOk .Error
+dyn http.RespCloseAny_typedOk .Is
+dyn http.RespCloseAny_typedOk .Unwrap
 dyn http.bodyRead_typedOk .As
 dyn http.bodyRead_typedOk .Unwrap
 dyn http.bodyStreamRead_typedOk .Error
 dyn http.bodyStreamRead_typedOk .Is
 dyn http.bodyStreamRead_typedOk .Unwrap
-dyn http.respRead_ok .Error
-dyn http.respRead_ok .Is
-dyn http.respRead_ok .Read
-dyn http.respRead_ok .Unwrap
+dyn http.respRead_typedOk .Error
+dyn http.respRead_typedOk .Is
+dyn http.respRead_typedOk .Unwrap
 dyn http.respWrite_typedOk .Error
 dyn http.respWrite_typedOk .Is
 dyn http.respWrite_typedOk .Unwrap
@@ -715,6 +719,7 @@ dyn leasehttp.ClientDo.implOk .Unwrap
 dyn leasehttp.RenewHTTP.wp_proof .Error
 dyn leasehttp.RenewHTTP.wp_proof .Is
 dyn leasehttp.RenewHTTP.wp_proof .Unwrap
+interp-reach leasehttp.RenewHTTP.wp_proof prometheus.vecLabels
 dyn leasehttp.transportErr_notLeaseNotFound .Is
 dyn leasehttp.transportErr_notLeaseNotFound .Unwrap
 closure net.http.ReadResponse.wp_proof_resp *net/http.Header.Add
@@ -804,6 +809,7 @@ closure storage.NewBackendQuota.wp_proof *go.uber.org/zap/internal/stacktrace.St
 closure storage.NewBackendQuota.wp_proof go.uber.org/multierr.Append
 closure storage.NewBackendQuota.wp_proof go.uber.org/zap/internal/stacktrace.Capture
 closure storage.NewBackendQuota.wp_proof go.uber.org/zap/internal/stacktrace.NewFormatter
+interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels
 dyn transport.NewTimeoutTransport.implOk .Error
 dyn transport.NewTimeoutTransport.implOk .Is
 dyn transport.NewTimeoutTransport.implOk .Unwrap

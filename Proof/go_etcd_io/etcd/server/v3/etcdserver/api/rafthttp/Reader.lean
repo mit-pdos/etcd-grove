@@ -117,19 +117,33 @@ theorem stream_known (Rh : RaftHttp GF) (R : http.HReq) (γk γw : GName) (ty : 
   simp only [Hown]
   iapply streamSent_prefix _ _ _ _ w bs Hp $$ Hs
 
-/-- **A response body is a reader** (`readFullAt`) of what the response's protocol allows. -/
+/-- **A response body is a reader** (`readFullAt`) of what the response's protocol allows: its state the reader
+and what has been read a prefix of an answer (#94 pinB r1, 2026-12-16: `ReadFull_resp_spec` takes the latter, and
+`io`'s package initialization and a non-`nil` body). -/
 theorem respReader_readFullAt (H : http.HttpNet GF) (hRF : http.ReadFull_resp_spec H)
-    (rd : GoInterface) (R : http.HReq) (γk : GName) (st : w64) :
-    ⊢ readFullAt rd (fun rs => http.respReader H rd R γk st rs)
+    (rd : GoInterface) (R : http.HReq) (γk : GName) (st : w64) (hnn : rd ≠ GoInterface.nil) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.io -∗
+      readFullAt rd (fun rs => iprop(http.respReader H rd R γk st rs ∗
+        □ ∃ w, ⌜rs <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
       (fun bs => iprop(□ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w)) := by
+  iintro #Hio
   unfold readFullAt
-  iintro !> %p %xs %rs %Φ !> ⟨Hp, Hr⟩ HΦ
-  wp_apply hRF rd R γk st rs p xs $$ [$Hr $Hp] as %n %err ⟨%ys, %Hys, #HB, Hp, Hr, #Herr⟩
+  iintro !> %p %xs %rs %Φ !> ⟨Hp, Hr, #Hw⟩ HΦ
+  wp_apply hRF rd R γk st rs p xs hnn $$ [$Hr $Hp] as %n %err ⟨%ys, %Hys, #HB, Hp, Hr, #Herr⟩
+  · iframe #
   iapply HΦ
   iexists ys
-  iframe; iframe #
-  ipureintro
-  exact Hys
+  isplitl [Hp]
+  · iexact Hp
+  isplitl [Hr]
+  · isplitl [Hr]
+    · iexact Hr
+    · iexact HB
+  isplitr
+  · iexact HB
+  isplitr
+  · ipureintro; exact Hys
+  iexact Herr
 
 /-- The message codec's next frame, known to be a stream's bytes, is of an encoding. -/
 theorem streamSent_msgFrame (N : NetPayload GF) (γw : GName) (rid : w64)

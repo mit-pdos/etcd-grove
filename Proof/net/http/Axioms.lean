@@ -4,7 +4,8 @@ of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration 
 protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
 statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
-here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
+here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`, and (#94 pinB r1, 2026-12-16) `ReadFull_resp_ok` over it
+and `respRead_ok`; `Header.Set` and `Get`'s
 (`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
 `Proof/net/http/Proved.lean`, over net/http's and net/textproto's code.
 
@@ -213,6 +214,37 @@ def bodyStreamRead_typedSpec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err ∗
           ⌜_root_.Perennial.io.ptrTyped err⌝ }}
 
+/-! The client-side consumer specs, typed (etcd-grove#94 batch B r3, 2026-12-16): `X_spec` with the response body's
+type (`cliBodyTyOk`) as a premise; the `Assumptions` pin its methods. -/
+
+def respRead_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
+    (p : GoSlice) (xs : List w8) (eof : GoInterface),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
+        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
+          errStrOk err ∗ readErrOf rd err ∗ ⌜io.ptrTyped err⌝ ∗
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
+            □ (H.proto R.host).resp R γk st (r ++ ys)) }}
+
+def RespClose_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; True }}
+
+def RespCloseAny_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respCloser (GF := GF) rd }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
+
 end implSpecs
 
 section axioms
@@ -329,8 +361,11 @@ axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] : WithContext_i
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
 
-/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`). -/
-axiom respRead_ok (H : HttpNet GF) : respRead_spec H
+/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`).
+(etcd-grove#94 batch B r3, 2026-12-16) Typed (`respRead_typedSpec`): its body a `noBody`, `*body`, `*bodyEOFSignal`,
+`*gzipReader` or `*cancelTimerBody` (`cliBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`); `respRead_ok`
+is a theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom respRead_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respRead_typedSpec H
 
 /-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d). -/
 axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
@@ -338,8 +373,10 @@ axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
 /-- `io.ReadAll` of a response body read without a guarantee (`ReadAll_any_spec`; stage 7d). -/
 axiom ReadAll_any_ok [_root_.Perennial.io.Assumptions] : ReadAll_any_spec (GF := GF)
 
-/-- A response body's `Close` (`RespClose_spec`). -/
-axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
+/-- A response body's `Close` (`RespClose_spec`). (etcd-grove#94 batch B r3, 2026-12-16) Typed (`RespClose_typedSpec`):
+its body of `cliBodyTyOk`, whose method the `Assumptions` pin (goose `trusted`, `noBody.Close` translated);
+`RespClose_ok` is a theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom RespClose_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : RespClose_typedSpec H
 
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
 `urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
@@ -371,12 +408,11 @@ Typed (`respWrite_typedSpec`): its writer a `*response`, whose method the `Assum
 `respWrite_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
 axiom respWrite_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respWrite_typedSpec H
 
-/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`). -/
-axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
-
 /-- (stage 5f: the stream reader's `stop`) a response body's `Close` from any goroutine
-(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). -/
-axiom RespCloseAny_ok : RespCloseAny_spec (GF := GF)
+(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). (etcd-grove#94 batch B r3, 2026-12-16)
+Typed (`RespCloseAny_typedSpec`): its body of `cliBodyTyOk`, whose method the `Assumptions` pin; `RespCloseAny_ok` is a
+theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom RespCloseAny_typedOk [_root_.Perennial.net.http.Assumptions] : RespCloseAny_typedSpec (GF := GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
 connections (`CloseIdleConnections_spec`). -/
@@ -467,6 +503,30 @@ theorem bodyStreamRead_ok : bodyStreamRead_spec (GF := GF) := by
   iapply (bodyStreamRead_typedOk rd ri Pre Φs r p xs e hr (srvBodyTy_ok ht hr)) $$ [$Hs $Hp $He]
   iexact HΦ
 
+/-! The client-side consumer specs from the typed axioms (etcd-grove#94 batch B r3, 2026-12-16): the body's type from
+the pre's predicate. -/
+
+theorem respRead_ok (H : HttpNet GF) : respRead_spec H := by
+  intro rd ri R γk st r p xs eof hr
+  iintro %Φ !> ⟨Hr, Hp, He⟩ HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (respRead_typedOk H rd ri R γk st r p xs eof hr (cliBodyTy_ok ht hr)) $$ [$Hr $Hp $He]
+  iexact HΦ
+
+theorem RespClose_ok (H : HttpNet GF) : RespClose_spec H := by
+  intro rd ri R γk st r hr
+  iintro %Φ !> Hr HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (RespClose_typedOk H rd ri R γk st r hr (cliBodyTy_ok ht hr)) $$ [$Hr]
+  iexact HΦ
+
+theorem RespCloseAny_ok : RespCloseAny_spec (GF := GF) := by
+  intro rd ri hr
+  iintro %Φ !> #Hc HΦ
+  ihave %ht := respCloser_ty $$ Hc
+  iapply (RespCloseAny_typedOk rd ri hr (cliBodyTy_ok ht hr)) $$ [$Hc]
+  iexact HΦ
+
 end typedDerived
 
 section readFull
@@ -550,6 +610,75 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
     · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn, Hpre'.1⟩
     isplitr
     · ipureintro; exact Hpre'
+    by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+    · rw [He'.2.2.1 h]
+      iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM
+    · rw [He'.2.2.2 h]
+      iexact HE
+
+/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`): Perennial's `io.ReadFull`
+(#94 pinB r1, 2026-12-16; until then an axiom) over the body's `Read`s (`respRead_ok`), the reader's contract
+`io.readerOk` with its state the reader and the prefix fact, its errors' `errStrOk`; `io.ErrUnexpectedEOF` is an
+`errors.New` error. -/
+theorem ReadFull_resp_ok (H : HttpNet GF) : ReadFull_resp_spec H := by
+  intro rd R γk st r p xs hnn
+  iintro %Φ !> ⟨#Hpkg, Hr, #Hw, Hp⟩ HΦ
+  cases rd with
+  | nil => exact absurd rfl hnn
+  | ok ri =>
+  ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
+  unfold _root_.Perennial.io.isInit
+  iNamed Hi
+  iunfold _root_.Perennial.errors.newVar at HEOF HErrUnexpectedEOF
+  icases HEOF with ⟨%xe, #He, -⟩
+  icases HErrUnexpectedEOF with ⟨%xu, #Hu, #_, #HuM⟩
+  ihave #Hrd : _root_.Perennial.io.readerOk ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) $$ []
+  · unfold _root_.Perennial.io.readerOk
+    iintro !> %r' %p' %xs' %Ψ !> ⟨-, ⟨Hr', -⟩, Hp'⟩ HΨ
+    iapply (respRead_ok H _ ri R γk st r' p' xs' _ rfl) $$ [$Hr' $Hp']
+    · iexact He
+    iintro !> %n %err ⟨%ys, %Hy, #Hw', Hp', Hr', #Herr, -, %Hpt, -⟩
+    iapply HΨ
+    iexists ys
+    isplitr
+    · ipureintro; exact Hy
+    isplitl [Hp']
+    · iexact Hp'
+    isplitl [Hr']
+    · isplitl [Hr']
+      · iexact Hr'
+      · iexact Hw'
+    isplitr
+    · unfold _root_.Perennial.io.errAt
+      cases err with
+      | nil => ileft; ipureintro; rfl
+      | ok ei => iright; imodintro; iexact Herr
+    · ipureintro; exact Hpt
+  wp_apply (_root_.Perennial.io.wp_ReadFull ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) r p xs _ _) $$ [Hr Hp]
+    as %n %err ⟨%ys, %Hys, Hp, ⟨Hr, #Hw'⟩, #Hres⟩
+  · try simp only []
+    iframe Hrd He Hu Hp Hr Hw
+    ipureintro; intro _ _; trivial
+  iapply HΦ
+  iexists ys
+  iframe Hp Hr Hw'
+  unfold _root_.Perennial.io.readFullRes
+  icases Hres with (%Hok | ⟨%e, %He', #HE⟩)
+  · isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun _ => Hok.1⟩
+    rw [Hok.2]; iapply errStrOk_nil
+  · have hnn' : err ≠ GoInterface.nil := by
+      by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+      · rw [He'.2.2.1 h]; intro h'; cases h'
+      · rw [He'.2.2.2 h]; exact He'.2.1
+    isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn'⟩
     by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
     · rw [He'.2.2.1 h]
       iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM
