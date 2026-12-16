@@ -157,11 +157,9 @@ theorem createJ_claims {E : CoPset} (R : Roots) (J : Ino) (w0 : GoString) (hJ : 
   isplitl [Ht0 Ht1]
   · unfold walTmpsRes walTmps
     iframe Ht0 Ht1
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   isplitl [Hh0 Hh1]
   · unfold walTmpsHalf walTmps
     iframe Hh0 Hh1
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   ipureintro
   exact ⟨hlt, hcur⟩
 

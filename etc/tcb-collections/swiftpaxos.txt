@@ -16,17 +16,17 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline.
 roots ^SwiftPaxos/Proof/github_com/imdea_software/swiftpaxos/
-axiom Perennial.encoding.gob.Decoder.Decode.wp_proof 15120119367458195684
-axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof 7418526691016961516
-axiom Perennial.encoding.gob.NewDecoder.wp_proof 3392184810895921286
-axiom Perennial.encoding.gob.NewEncoder.wp_proof 6061431791797852943
-axiom Perennial.encoding.gob.wireBytes_exists 15751669672236007030
-axiom Perennial.encoding.gob.wireBytes_peel 11150195397310190538
-axiom Perennial.encoding.gob.wireFits_of 16356678360700595919
-axiom Perennial.encoding.gob.wp_initialize' 16040096397435865450
-axiom Perennial.net.http.wp_init_first 16999961806531322471
-axiom Perennial.net.http.wp_initialize' 12658710720025810752
-axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs 10658553347433666158
+axiom Perennial.encoding.gob.Decoder.Decode.wp_proof 2420419940011206540
+axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof 16210990095669612045
+axiom Perennial.encoding.gob.NewDecoder.wp_proof 4447248451822737710
+axiom Perennial.encoding.gob.NewEncoder.wp_proof 15198526334355700307
+axiom Perennial.encoding.gob.wireBytes_exists 7103369809988275534
+axiom Perennial.encoding.gob.wireBytes_peel 15891221797887876713
+axiom Perennial.encoding.gob.wireFits_of 11756192190419557718
+axiom Perennial.encoding.gob.wp_initialize' 8943565610393093827
+axiom Perennial.net.http.wp_init_first 15853422456062834879
+axiom Perennial.net.http.wp_initialize' 17765479078445145116
+axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs 17851691167385348722
 opaque Perennial.encoding.gob.decoderTok
 opaque Perennial.encoding.gob.encoderTok
 opaque Perennial.encoding.gob.wireBytes

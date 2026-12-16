@@ -2999,6 +2999,19 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### Lean v4.37.0 (2026-12-15, zeldovich's request, #95; landed `4ff4a82b6`, perennial#744)
+
+- **Change.** Perennial `baf78d48b` + `4ff4a82b6`: toolchain `leanprover/lean4:v4.36.0` -> `v4.37.0`; iris-lean
+  `40e64184` -> **`086bb5c0`**, the head of iris-lean's branch `v4.37.0-rc1` (our previous pin + #749 "Missing
+  instances" + a one-line `OFE.lean` proof fix): iris-lean has no `v4.37.0` release (its master is still on v4.36.0).
+  Move the pin to the release once it is tagged. batteries (`18769424`) and Qq (`18f91fdf`) at `v4.37.0`, required
+  directly in Perennial's `lakefile.toml` so that the root's version wins over iris's `v4.37.0-rc1`. In Perennial:
+  the names v4.37.0 deprecates renamed (same statements), `GoStringOrderTest`'s axiom list gains
+  `Classical.choice` (v4.37.0's `omega` proofs use it).
+- **Here.** iris #749's frame instances (`frame_bigSepL_singleton`, `intoAnd_bigSepL_cons`) change what `iframe`
+  does to a singleton or empty `[∗list]`; the proof scripts that relied on the old behaviour are fixed (STATUS,
+  2026-12-15). The deprecated names are not yet renamed here (warnings; a mechanical pass, #95).
+
 ### `time`: `Duration.Seconds` is strictly above `sec` off whole seconds; `int64(math.Ceil(d.Seconds()))` exact (2026-12-10, #90 ruling (b); landed `4905c17aa`)
 
 - **Limitation.** `time.Duration.Seconds.spec` gave `d.Seconds()` within a second of `sec = d / Second`, exact at whole

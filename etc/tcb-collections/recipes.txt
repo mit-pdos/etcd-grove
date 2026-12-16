@@ -7,17 +7,17 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
-axiom fmt.Sscanf.wp_proof 11889587505916394951
-axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
-axiom pbDeleteRangeRequestT_reg 16976528564264494080
-axiom pbDeleteRangeResponseT_reg 7409490869152864787
-axiom pbPutRequestT_reg 15458087354548748996
-axiom pbPutResponseT_reg 15615434814767575098
-axiom pbRangeRequestT_reg 15182432202141484587
-axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 18256044683274968493
-axiom pbTxnResponseT_reg 12345864164884906319
-axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom fmt.Sscanf.wp_proof 3063580226905523731
+axiom grpc.ClientConn.Invoke.wp_proof 18293159425285839809
+axiom pbDeleteRangeRequestT_reg 10836479560183946450
+axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbPutRequestT_reg 3317330525982002370
+axiom pbPutResponseT_reg 6176237473032052259
+axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeResponseT_reg 12064044941462686315
+axiom pbTxnRequestT_reg 10706320152699222675
+axiom pbTxnResponseT_reg 5108396674834555052
+axiom proto.EqualStatus.wp_proof 1565255803338756672
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

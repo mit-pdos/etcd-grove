@@ -90,7 +90,6 @@ theorem rafthttp.pipeline.start.wp_proof
     · ipureintro; decide
     simp only [show 4 - sint.nat (W64 0) = 4 by decide, List.replicate_succ, List.replicate_zero]
     iframe
-    iapply BigSepL.bigSepL_nil.2; iempintro
   wp_for HI
   wp_if_destruct
   · have Hlt : sint.Z k < 4 := by have := Hif; word

@@ -721,7 +721,6 @@ theorem NewEPaxosRMWHandler_wp (k : Fin nR) (r gR : Loc) (id : w64) (nodes : Lis
       BigSepL.bigSepL_nil, hRegOwn]
     iframe
     iframe #
-    iapply BigSepL.bigSepL_nil.2; iempintro
   isplitl [Horec]
   · iunfold hChanRaw; iexists crec; iframe; iframe #
   isplitl [Hoeo]

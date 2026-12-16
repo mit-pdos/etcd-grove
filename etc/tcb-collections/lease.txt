@@ -12,16 +12,16 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
-axiom context.WithValue.wp_proof 13373486472089185988
-axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
-axiom grpc.ClientConn.NewStream.wp_proof 8857069508531034979
-axiom pbLeaseGrantRequestT_reg 15030233785281608849
-axiom pbLeaseGrantResponseT_reg 542167341946238475
-axiom pbLeaseKeepAliveRequestT_reg 10725650881423363490
-axiom pbLeaseKeepAliveResponseT_reg 6761661731836783442
-axiom pbLeaseRevokeRequestT_reg 13399882343743720180
-axiom pbLeaseRevokeResponseT_reg 2519472764874470208
-axiom strings.ToLower.wp_proof 16457426576493060671
+axiom context.WithValue.wp_proof 3687124216415926683
+axiom grpc.ClientConn.Invoke.wp_proof 18293159425285839809
+axiom grpc.ClientConn.NewStream.wp_proof 7549666988930038681
+axiom pbLeaseGrantRequestT_reg 11504986262412392970
+axiom pbLeaseGrantResponseT_reg 4837653371430637960
+axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
+axiom pbLeaseKeepAliveResponseT_reg 13665506746556823630
+axiom pbLeaseRevokeRequestT_reg 624920990870723410
+axiom pbLeaseRevokeResponseT_reg 14512106565954194341
+axiom strings.ToLower.wp_proof 9617650465646616630
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

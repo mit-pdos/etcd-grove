@@ -113,8 +113,6 @@ theorem leaseCache.LockWriteOps.wp_proof
           iexists (n + W64 1), v, rsl', cs ++ [wc]
           simp only [named]
           iframe
-          isplitl []
-          · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
           ipureintro; constructor <;> word
       · wp_apply (hLockRange lc γ pfx X (fun _ => iprop(True)) o.key o.base.rangeEnd)
           $$ [$Hlc $Hpeek $Hstep] as %lsl ⟨%st, %ks, %cs2, Hlsl, Hlcap, Hcs2, -, -⟩

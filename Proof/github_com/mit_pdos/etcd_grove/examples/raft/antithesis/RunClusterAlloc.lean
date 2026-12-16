@@ -288,9 +288,7 @@ theorem antRaft_alloc (R : AntSim.RunCfg) (Hfits : antRunFits GF) :
     iframe Hcb Hrecs
     isplitr; · iapply (BigSepL.bigSepL_nil).2; iempintro
     isplitr; · iapply (BigSepL.bigSepL_nil).2; iempintro
-    isplitr
-    · isplitr; · ipureintro; rw [Hboot]; exact bootLog_idx R
-      iapply (BigSepL.bigSepL_nil).2; iempintro
+    isplitr; · ipureintro; rw [Hboot]; exact bootLog_idx R
     isplitr; · iapply (BigSepL.bigSepL_nil).2; iempintro
     iapply (BigSepL.bigSepL_nil).2; iempintro
   irevert Hfs
