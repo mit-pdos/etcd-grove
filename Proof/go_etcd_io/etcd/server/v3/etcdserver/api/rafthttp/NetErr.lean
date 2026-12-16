@@ -25,14 +25,17 @@ variable [sem : go.Semantics]
 
 /-- `netErrNotRemoved_spec` over the predicates `Q` (`http.HttpPreds`, etcd-grove#94 pinH H0). -/
 def netErrNotRemoved_specP (Q : http.HttpPreds GF) : Prop :=
-  ∀ (e eR : GoInterface),
+  ∀ (e : GoInterface) (xR : Loc),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.errors ∗ http.netErrP Q e ∗
-          globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.errMemberRemoved ↦□ eR }}
-        (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #e)) (Val #eR))
+          globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.errMemberRemoved ↦□
+            interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xR }}
+        (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #e))
+          (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xR)))
       {{ RET #false; True }}
 
 /-- **Trust boundary** (see `netErrNotRemoved_spec`): `errors.Is` of an error net/http made
-against rafthttp's `errMemberRemoved` is `false`. The snapshot sender's `send` asks it of every
+against rafthttp's `errMemberRemoved` (the `*errorString` its initializer stores: etcd-grove#94 pinH H1v,
+2026-12-16, premise strengthened, see `netErrNotRemoved_spec`) is `false`. The snapshot sender's `send` asks it of every
 error its `post` returns; the server's error channel receives none (its predicate is `False`: a
 static cluster's member is never removed).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit`), so that
