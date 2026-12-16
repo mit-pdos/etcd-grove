@@ -32,7 +32,7 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
     (hWKV : mvcc.kvHasher.WriteKeyValue.spec (GF := GF) (hG := hG))
     (hHash : mvcc.kvHasher.Hash.spec (GF := GF) (hG := hG)) :
     mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) := by
-  intro tx Tok es prev rev keep dq K
+  intro tx Tok es prev rev keep exactKeep dq K
   wp_start as ⟨#Hfe, %Hks, Htok, Hkeep⟩
   iunfold mvcc.keyForEach at Hfe
   icases Hfe with ⟨%ti, %Htx, #Hfe⟩
@@ -46,33 +46,44 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   · iapply isPkgInit_access $$ Hsch
   icases Hsi with ⟨-, -, -, ⟨%bK, #HKeyG, -⟩, -⟩
   wp_auto
-  ihave #Hfe2 := Hfe $$ %bK %(fun (_ : Nat) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
+  -- the hasher value, `h.exactKeep` set (its digest and `keep` unchanged)
+  ihave #Hfe2 := Hfe $$ %bK %(fun (_ : Nat) => iprop(∃ hv' : kvHasher,
+      h_ptr ↦ hv' ∗ mvcc.kvHasherOk hv' ∗ ⌜hv'.keep' = keep⌝ ∗ ownMap keep dq K))
     %(fun (_ : Nat) (_ : GoInterface) => iprop(⌜False⌝))
-  wp_apply Hfe2 $$ [$HKeyG $Htok h Hok Hkeep] as %err ⟨Htok, Hr⟩
+  ihave HI : iprop(∃ hv' : kvHasher,
+      h_ptr ↦ hv' ∗ mvcc.kvHasherOk hv' ∗ ⌜hv'.keep' = keep⌝ ∗ ownMap keep dq K) $$ [h Hok Hkeep]
+  · iexists _
+    iframe h Hkeep
+    isplitl [Hok]
+    · iExactEq Hok; unfold mvcc.kvHasherOk; rfl
+    ipureintro; exact Hhv.2.2
+  wp_apply Hfe2 $$ [$HKeyG $Htok HI] as %err ⟨Htok, Hr⟩
   · simp only
     iframe
     iintro !> %i %k %v %ks %vs %dk %dv %Hi
     iclear Hfe Hfe2
-    wp_start as ⟨⟨Hh, Hok, Hkeep⟩, Hk, Hv⟩
+    wp_start as ⟨⟨%hv', Hh, Hok, %Hk', Hkeep⟩, Hk, Hv⟩
     have Hkb : mvcc.bucketKeyOk k := Hks (k, v) (List.mem_of_getElem? Hi)
     wp_auto
-    wp_apply (hWKV h_ptr hv keep dq K ks vs k v dk dv) $$ [$Hh $Hok $Hkeep $Hk $Hv]
+    wp_apply (hWKV h_ptr hv' keep dq K ks vs k v dk dv) $$ [$Hh $Hok $Hkeep $Hk $Hv]
       as ⟨Hh, Hok, Hkeep, Hk, Hv⟩
-    · ipureintro; exact ⟨Hkb, Hhv.2.2⟩
+    · ipureintro; exact ⟨Hkb, Hk'⟩
     (try wp_auto)
     iapply HΦ
     iframe Hk Hv
     ileft
     isplitr
     · ipureintro; rfl
+    iexists hv'
     iframe
+    ipureintro; exact Hk'
   -- the visitor never fails (its error `nil`), so neither does the walk
-  icases Hr with (⟨%Herr, Hh, Hok, Hkeep⟩ | ⟨%i, -, %hf⟩)
+  icases Hr with (⟨%Herr, %hv', Hh, Hok, -, Hkeep⟩ | ⟨%i, -, %hf⟩)
   rotate_left
   · exact hf.elim
   iclear Hfe Hfe2
   (try wp_auto)
-  wp_apply (hHash h_ptr hv) $$ [$Hh $Hok] as %r ⟨Hh, Hok⟩
+  wp_apply (hHash h_ptr hv') $$ [$Hh $Hok] as %r ⟨Hh, Hok⟩
   (try wp_auto)
   iapply HΦ
   isplitr
