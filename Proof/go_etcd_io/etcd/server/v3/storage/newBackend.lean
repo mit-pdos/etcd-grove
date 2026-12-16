@@ -113,13 +113,16 @@ private theorem storage.newBackend.wp_proofAt
   (try wp_auto)
   icases Hg with (%Hn | Hfg)
   · rw [Hn]
-    repeat (any_goals (first
-      | (wp_apply wp_Duration as %_ -)
-      | (wp_apply wp_Int as %_ -)
+    -- `repeat'` steps each path until it is stuck (at `backend.New`), and tries the steps on a
+    -- stuck path once, not again on every round; the rare calls go last (a failing `wp_apply` costs
+    -- ~0.1s here). Build performance 2026-12-16: 308s -> 88s of CPU for the file.
+    repeat' ((first
+      | wp_if_destruct
       | (wp_apply wp_Info $$ [$Hzl])
       | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
          iintro %_ -)
-      | wp_if_destruct); all_goals (try wp_auto))
+      | (wp_apply wp_Int as %_ -)
+      | (wp_apply wp_Duration as %_ -)); all_goals (try wp_auto))
     all_goals
       wp_apply (wp_New _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
@@ -152,14 +155,14 @@ private theorem storage.newBackend.wp_proofAt
   · iunfold isFeatureGate at Hfg
     icases Hfg with ⟨%fi, %Kf, %Hfi, ⟨%HKs, -⟩, #HE, -⟩
     rw [Hfi]
-    repeat (any_goals (first
-      | (wp_apply wp_Duration as %_ -)
-      | (wp_apply wp_Int as %_ -)
+    repeat' ((first
+      | wp_if_destruct
       | (wp_apply wp_Info $$ [$Hzl])
       | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
          iintro %_ -)
       | (wp_apply HE $$ [] as %_ - <;> try (ipureintro; exact HKs _ (by simp [serverFeatures])))
-      | wp_if_destruct); all_goals (try wp_auto))
+      | (wp_apply wp_Int as %_ -)
+      | (wp_apply wp_Duration as %_ -)); all_goals (try wp_auto))
     all_goals
       wp_apply (wp_New _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
@@ -278,13 +281,13 @@ private theorem storage.newBackend.wp_proofGuarded
   (try wp_auto)
   icases Hg with (%Hn | Hfg)
   · rw [Hn]
-    repeat (any_goals (first
-      | (wp_apply wp_Duration as %_ -)
-      | (wp_apply wp_Int as %_ -)
+    repeat' ((first
+      | wp_if_destruct
       | (wp_apply wp_Info $$ [$Hzl])
       | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
          iintro %_ -)
-      | wp_if_destruct); all_goals (try wp_auto))
+      | (wp_apply wp_Int as %_ -)
+      | (wp_apply wp_Duration as %_ -)); all_goals (try wp_auto))
     all_goals
       wp_apply (wp_New _) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
@@ -317,14 +320,14 @@ private theorem storage.newBackend.wp_proofGuarded
   · iunfold isFeatureGate at Hfg
     icases Hfg with ⟨%fi, %Kf, %Hfi, ⟨%HKs, -⟩, #HE, -⟩
     rw [Hfi]
-    repeat (any_goals (first
-      | (wp_apply wp_Duration as %_ -)
-      | (wp_apply wp_Int as %_ -)
+    repeat' ((first
+      | wp_if_destruct
       | (wp_apply wp_Info $$ [$Hzl])
       | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
          iintro %_ -)
       | (wp_apply HE $$ [] as %_ - <;> try (ipureintro; exact HKs _ (by simp [serverFeatures])))
-      | wp_if_destruct); all_goals (try wp_auto))
+      | (wp_apply wp_Int as %_ -)
+      | (wp_apply wp_Duration as %_ -)); all_goals (try wp_auto))
     all_goals
       wp_apply (wp_New _) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
