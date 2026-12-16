@@ -294,13 +294,6 @@ axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 68295782844
 axiom streamKeyFromCtx.implOk 12142863218032708855
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
-axiom sync.Map.Delete.implOk 4011866764995253170
-axiom sync.Map.Load.implOk 49365369839249596
-axiom sync.Map.Store.implOk 2835006041195197643
-axiom syncMapHtm_ivt 7516068780606668613
-axiom syncMapHtm_tp 1403741162041051626
-axiom syncMapOwn_timeless 2418889099970359621
-axiom syncMap_own_zero 15179187006679560492
 axiom time.Time.Format.implOkBroken 15260306610824272553
 axiom trace.Trace.LogIfLong.implOk 10954538350914976877
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
@@ -556,7 +549,6 @@ opaque reflectM.reflZero
 opaque snap.dirReadOk
 opaque streamRepModelOf
 opaque streamReqModelOf
-opaque syncMapOwn
 opaque trace.otelSpan
 opaque utiltrace.builtTrace
 opaque v3rpc.ctxCauseOkRaw
