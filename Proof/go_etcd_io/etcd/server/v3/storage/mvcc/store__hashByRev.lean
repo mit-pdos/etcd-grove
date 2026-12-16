@@ -183,80 +183,98 @@ theorem mvcc.store.hashByRev.wp_proof
        ihave HcrevM : mvcc.crevUB (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
        · rw [mvcc.crevUB_withPhys]; iexact HcrevM
        wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM]
-         as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+         as %keep ⟨HtiR, Hkn, HcrevM, %K, Hkeep, -⟩
        · iframe #
          rw [mvcc.idxKnows_cert]
          iframe #
          isplitl []
          · rw [mvcc.idxCert_withPhys]; iexact Hcert
          ipureintro; exact HcM
-       ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
-       · iExactEq HcrevM; rfl
        (try wp_auto)
-       -- `s.b.ReadTx()`, the walking read transaction
-       rw [Hbi]
-       wp_apply HW as %rt #Hwalk
-       (try wp_auto)
-       iunfold mvcc.keyWalkTx at Hwalk
-       -- `tx.RLock()`: the open share back at once
-       wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, %Hes, #Hfe⟩, #HRU⟩
-       (try wp_auto)
-       -- the slot left late (its index slot and the open share in the pool), then `s.mu.RUnlock()`
-       ihave Hls : mvcc.lateSlot (γ.withPhys p) o $$ [HtiR Ho]
-       · iunfold mvcc.lateSlot; iframe Ho; iExactEq HtiR; rfl
-       ihave Htko : ownToks (γ.withPhys p).tko 1 $$ [Htko]
-       · iExactEq Htko; rfl
-       ihave #Hpool2 : mvcc.readerPool (γ.withPhys p) $$ []
-       · rw [mvcc.readerPool_withPhys]; iexact Hpool
-       imod mvcc.readerPool_detach (γ.withPhys p) _ o $$ Hlc1 Hpool2 Hcur Hls Htko
-         with ⟨⟨%e, %g, Htkt⟩, Hwr2, Hcur⟩
-       ihave Hfs : mvcc.fieldShareAt s (γ.withPhys p) sync.rfrac.half o $$ [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
-       · iunfold mvcc.fieldShareAt
-         simp only [named]
-         withPhys_simp
-         iframe Hcur Hfrst
-         isplitl
-         · iunfold mvcc.storeFields; simp only [named]; rw [Hbi]; iframe Hfb Hfidx Hfsch Hfstop
-         iunfold mvcc.physOk
-         iexists Ph, Dep
-         simp only [named]
-         withPhys_simp
+       -- `exactKeep := false`; if `len(keep) == 0 && compactRev > 0`, `keep, exactKeep =
+       -- s.kvindex.Keep(compactRev), true` (etcd-io/etcd#22515), under the same index slot
+       wp_apply (wp_map_len keep K (DFrac.own 1)) $$ [$Hkeep] as Hkeep
+       wp_if_destruct
+       all_goals (try wp_auto)
+       all_goals (try wp_if_destruct)
+       all_goals (try wp_auto)
+       all_goals first
+         | (iclear Hkeep
+            wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+            · iframe #
+              isplitl []
+              · iExactEq Hti; rfl
+              ipureintro; exact HcM
+            (try wp_auto))
+         | skip
+       all_goals
+        (ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
+         · iExactEq HcrevM; rfl
+         (try wp_auto)
+         -- `s.b.ReadTx()`, the walking read transaction
          rw [Hbi]
-         iframe #
-         ipureintro; simpa using Hcmt
-       wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hmul HcmpM HcrevM HwcM Hwr Hwr2 Hfs] as HmuR
-       · inext
-         iunfold mvcc.muInv
-         iexists cm
-         isplitl [HcmpM HcrevM HwcM]
-         · iunfold mvcc.muInvAt; simp only [named]; iframe HcmpM HcrevM HwcM; iframe #
-           ipureintro; exact HcM
-         isplitl [Hwr Hwr2]
-         · iapply (mvcc.wDep_halves γ).2; iframe Hwr; iExactEq Hwr2; rfl
-         iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
-       (try wp_auto)
-       -- `unsafeHashByRev(tx, compactRev, rev, keep)`: no error
-       wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
-         as %h %err ⟨%Herr, Htok, -⟩
-       · ipureintro; exact Hes
-       (try wp_auto)
-       -- `hashRevSec.Observe(time.Since(start).Seconds())`
-       wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
-       (try wp_auto)
-       wp_apply hSeconds as %f -
-       (try wp_auto)
-       wp_apply HhrS
-       (try wp_auto)
-       -- the deferred `tx.RUnlock()`, then the late reader back
-       wp_apply +noauto HRU $$ [$Htok] as Hrd
-       imod mvcc.readerPool_lateIn γ p e g RD $$ Hlc2 Hpool Htkt Hrd Hback with Htk
-       wp_auto
-       iapply HΦ
-       iunfold mvcc.storeReaderC
-       simp only [named]
-       iframe HmuR HrevMuR Htk
-       iunfold mvcc.hashErrOk
-       ileft; ipureintro; exact Herr)
+         wp_apply HW as %rt #Hwalk
+         (try wp_auto)
+         iunfold mvcc.keyWalkTx at Hwalk
+         -- `tx.RLock()`: the open share back at once
+         wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, %Hes, #Hfe⟩, #HRU⟩
+         (try wp_auto)
+         -- the slot left late (its index slot and the open share in the pool), then `s.mu.RUnlock()`
+         ihave Hls : mvcc.lateSlot (γ.withPhys p) o $$ [HtiR Ho]
+         · iunfold mvcc.lateSlot; iframe Ho; iExactEq HtiR; rfl
+         ihave Htko : ownToks (γ.withPhys p).tko 1 $$ [Htko]
+         · iExactEq Htko; rfl
+         ihave #Hpool2 : mvcc.readerPool (γ.withPhys p) $$ []
+         · rw [mvcc.readerPool_withPhys]; iexact Hpool
+         imod mvcc.readerPool_detach (γ.withPhys p) _ o $$ Hlc1 Hpool2 Hcur Hls Htko
+           with ⟨⟨%e, %g, Htkt⟩, Hwr2, Hcur⟩
+         ihave Hfs : mvcc.fieldShareAt s (γ.withPhys p) sync.rfrac.half o $$ [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+         · iunfold mvcc.fieldShareAt
+           simp only [named]
+           withPhys_simp
+           iframe Hcur Hfrst
+           isplitl
+           · iunfold mvcc.storeFields; simp only [named]; rw [Hbi]; iframe Hfb Hfidx Hfsch Hfstop
+           iunfold mvcc.physOk
+           iexists Ph, Dep
+           simp only [named]
+           withPhys_simp
+           rw [Hbi]
+           iframe #
+           ipureintro; simpa using Hcmt
+         wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hmul HcmpM HcrevM HwcM Hwr Hwr2 Hfs] as HmuR
+         · inext
+           iunfold mvcc.muInv
+           iexists cm
+           isplitl [HcmpM HcrevM HwcM]
+           · iunfold mvcc.muInvAt; simp only [named]; iframe HcmpM HcrevM HwcM; iframe #
+             ipureintro; exact HcM
+           isplitl [Hwr Hwr2]
+           · iapply (mvcc.wDep_halves γ).2; iframe Hwr; iExactEq Hwr2; rfl
+           iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
+         (try wp_auto)
+         -- `unsafeHashByRev(tx, compactRev, rev, keep, exactKeep)`: no error
+         wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep _ (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
+           as %h %err ⟨%Herr, Htok, -⟩
+         · ipureintro; exact Hes
+         (try wp_auto)
+         -- `hashRevSec.Observe(time.Since(start).Seconds())`
+         wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
+         (try wp_auto)
+         wp_apply hSeconds as %f -
+         (try wp_auto)
+         wp_apply HhrS
+         (try wp_auto)
+         -- the deferred `tx.RUnlock()`, then the late reader back
+         wp_apply +noauto HRU $$ [$Htok] as Hrd
+         imod mvcc.readerPool_lateIn γ p e g RD $$ Hlc2 Hpool Htkt Hrd Hback with Htk
+         wp_auto
+         iapply HΦ
+         iunfold mvcc.storeReaderC
+         simp only [named]
+         iframe HmuR HrevMuR Htk
+         iunfold mvcc.hashErrOk
+         ileft; ipureintro; exact Herr))
 
 end proof
 
