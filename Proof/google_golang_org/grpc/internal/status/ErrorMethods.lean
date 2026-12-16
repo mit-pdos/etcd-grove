@@ -145,17 +145,21 @@ theorem status.errorMsgIs_Error
 /-- **`Is(target)` of a `*status.Error` holding a read-only status of message `m` returns `true` only
 for a target whose description is `m`** (`internal/status/status.go:222-228`: a target that is no
 `*Error` gives `false`; one that is, `proto.Equal` of the two `*spb.Status`, which is `true` only for
-equal messages): the `Is` clause of `grpcErrMethodsOk`. -/
+equal messages): the `Is` clause of `grpcErrMethodsOk`. The target's description is used, and asked
+for, only when the target is a `*Error`. -/
 theorem status.wp_Error_Is [proto_sem : google_golang_org.protobuf.proto.Assumptions]
     (wp_Equal : proto.EqualStatus.spec (GF := GF) (hG := hG))
     (l s : Loc) (c : w32) (m : GoString) (target : GoInterface) (m' : GoString)
     (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       l.[google_golang_org.grpc.internal.status.Error, go!"s"] ↦□ s ∗ status.statusAt s c m ⊢
-    go_etcd_io.etcd.cache.v3.descIs target m' -∗ ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
+    (∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+      tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+      go_etcd_io.etcd.cache.v3.descIs target m') -∗
+    ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
     WP (App (Val #(methods (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty)
       go!"Is" #l)) (Val #target)) {{ Φ }} := by
-  iintro ⟨#Hp, #Hl, #Hs⟩ #Ht HΦ
+  iintro ⟨#Hp, #Hl, #Hs⟩ Ht HΦ
   rw [method_unfold]
   wp_auto
   cases target with
@@ -172,6 +176,9 @@ theorem status.wp_Error_Is [proto_sem : google_golang_org.protobuf.proto.Assumpt
         rw [hty, h]
       have hne : ii.ty ≠ go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := by
         rw [hty]; unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty; nofun
+      have htt : GoInterface.ok ii = GoInterface.ok ii ∧
+          ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty := ⟨rfl, hty⟩
+      ihave #Ht := Ht $$ %ii %htt
       ihave ⟨%s', %c', #Hg⟩ := descIs_GRPC ii m' hg hne $$ Ht
       unfold status.grpcStatusIs
       icases Hg with ⟨-, %l', %hl', #Hl', #Hs'⟩

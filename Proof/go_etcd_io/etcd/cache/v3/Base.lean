@@ -1324,7 +1324,14 @@ and never writes it after, as grpc and etcd do (`examples/premisefix/grpcstatusr
 holding that status (`status.grpcStatusIs`: its field `s`, read-only), not one whose `GRPCStatus()` has a
 WP returning it: one WP per fact, which no proof calling `GRPCStatus()` once can make agree
 (`status.FromError`'s code and message); the WP follows (`grpcStatusIs_wp`). True of grpc and of the
-code translated here, where `*status.Error` is the only type with that method. -/
+code translated here, where `*status.Error` is the only type with that method.
+(pinE isclause, 2026-12-16, #94) The target's description `m'` is given only for a `*status.Error`
+target (one conjunctive premise `target = ok tii ∧ tii.ty = *status.Error`), so a non-`*status.Error`
+target must get `false`: true of every error this is proved of, `*status.Error` (grpc v1.84.0
+`internal/status/status.go:222-228`: `target.(*Error)` fails, `return false`; `status.wp_Error_Is`) and
+the errors without an `Is` method (`EtcdError`, `*errors.errorString`, the client and context errors:
+vacuous). Until then `descIs target m'` of any target, which put `methods target.ty "Error"` (through
+`descIs`'s `errorMsgIs`) of an untyped target in every statement reaching this. -/
 def grpcErrMethodsOk (e : GoInterfaceOk) : IProp GF :=
   iprop((⌜methodSet e.ty !! go!"GRPCStatus" =
       some (go.Signature [] false
@@ -1332,7 +1339,10 @@ def grpcErrMethodsOk (e : GoInterfaceOk) : IProp GF :=
     ∃ (s : Loc) (c : w32) (m : GoString), EtcdGrove.status.grpcStatusIs e s c m) ∗
     (⌜methodSet e.ty !! go!"Is" = some (go.Signature [go.error] false [go.bool])⌝ →
     □ ∀ (target : GoInterface) (m m' : GoString) (Φ : val → IProp GF),
-      descIs (GoInterface.ok e) m -∗ descIs target m' -∗
+      descIs (GoInterface.ok e) m -∗
+      (∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+        tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+        descIs target m') -∗
       ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
       WP (App (Val #(methods e.ty go!"Is" e.v)) (Val #target)) {{ Φ }}))
 
