@@ -67,7 +67,8 @@ axiom IsDNS1123Subdomain.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.v
 include sem in
 /-- The trust boundary of `IsDomainPrefixedKey` (until etcd-grove#94 N9b the axiom `IsDomainPrefixedKey.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/util/validation/IsDomainPrefixedKey.lean`) and its proof file. -/
-axiom IsDomainPrefixedKey.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.validation.Assumptions] : IsDomainPrefixedKey.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey.impl
+axiom IsDomainPrefixedKey.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.validation.Assumptions]
+    [_root_.Perennial.k8s_io.apimachinery.pkg.util.validation.field.Assumptions] : IsDomainPrefixedKey.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey.impl
 
 end axioms
 

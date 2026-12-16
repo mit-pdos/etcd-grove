@@ -54,7 +54,8 @@ include sem in
 see its spec (`Spec/k8s_io/apimachinery/pkg/conversion/EnforcePtr.lean`) and its proof file. It takes the reflection
 extension (`[HasExt reflectExt]`): the real body's `reflect.ValueOf` and `Value.Elem` run on it. Witness:
 `conversion.EnforcePtr.implOk_witness` (`ImplOkWitness.lean`). -/
-axiom conversion.EnforcePtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.conversion.Assumptions] [HasExt reflectExt] : conversion.EnforcePtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+axiom conversion.EnforcePtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.conversion.Assumptions] [HasExt reflectExt]
+    [_root_.Perennial.reflect.Assumptions] : conversion.EnforcePtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 
 end axioms
 

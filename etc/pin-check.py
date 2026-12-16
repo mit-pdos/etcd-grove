@@ -420,7 +420,7 @@ def selftest():
     finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`, every `unpin_*` an `unpinned` one
     and no `dyn`, every `closure_*` a `closure` one (the translate-closure rule's findings count here,
     gating or not). And the controls, which show the tests are not vacuous: with the rule off
-    (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
+    (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
     `clear_g1_*` also with `--no-subst` (G-1's substitution alone off: the type-fact rule before it
     does not clear them); `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` finding and no `dyn`;
     `closure_*` with `--no-closure` no finding."""
@@ -461,7 +461,7 @@ def selftest():
             n += 1
             if not any(k == "closure" for k, _ in rows):
                 bad.append(f"{last}: expected a closure finding, got {rows}")
-    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard")):
+    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard")):
         ctl = run(flag)
         for last, rows in sorted(ctl.items()):
             if last.startswith(f"clear_{rule}_"):
