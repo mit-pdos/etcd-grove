@@ -58836,3 +58836,48 @@ Impl/hashMap/hashMap__Init.lean`), discharges both (its precondition has `isPkgI
 `Hxl.2` from `ownSlice_len` of the ids slice). No top-level statement changes.
 
 Decision: pending: coordinator-E on #94.
+### 2026-12-16, #94 batch B (helper r3), zeldovich-proving-2, a client response body is a `noBody`, `*body`, `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody` (branch `p2-pinB-r3/2026-12-16`)
+
+Spec: the client-side predicates of `Proof/net/http/Boundary.lean`, `respReader` (until now `opaque`) and `respCloser`
+(until now `□ respCloserRaw rd`), hence `roundTripperOk`, `ClientGet_spec`, `leasehttp.doResp` and every spec naming
+them; and the consumer axioms `respRead_ok`, `RespClose_ok`, `RespCloseAny_ok` (`Proof/net/http/Axioms.lean`).
+
+Defect: each consumer axiom claims `methods ri.ty "Read"` (`"Close"`) of a response body of no fixed type: an instance
+binding those entries of some type to a panicking body refutes it (pin gate `dyn http.respRead_ok .Read`,
+`dyn http.RespClose_ok .Close`, `dyn http.RespCloseAny_ok .Close`; SCOPE route R3, `/shared/tmp/ps2/pinA/http/SCOPE.md`).
+
+Evidence (go1.27.3 `src/net/http`; etcd fork `client/pkg/transport`): every `respReader`/`respCloser` is produced by
+`RoundTrip` of a round tripper of `roundTripperOk` (whose only producer is `transport.NewTimeoutTransport.implOk`, an
+etcd `NewTransport` `*http.Transport`), or by `Client.Get`/`Client.Do` over such a round tripper. That transport has
+`TLSClientConfig` and `DialContext` set, `Protocols`, `TLSNextProto` nil, `ForceAttemptHTTP2` false
+(`transport.go:41-52,62-72` of etcd; `timeout_transport.go:27-51`), so `protocols()` is HTTP/1 only
+(`transport.go:476-500`), `onceSetNextProtoDefaults` does not configure HTTP/2 (`:466-468`), and `dialConn` never sets
+`pconn.alt` (`:1841` HTTP/3 needs `Protocols`; `:1878` `h2Config` nil; `:2061,2081,2095,2108` HTTP/2 needs
+`h2Transport`, `isClientConn`, `Protocols` or a `TLSNextProto` entry). Its registered protocols `unix`/`unixs`
+(`unixTransport`, etcd `transport.go:75-86`) call another such `*http.Transport` and return its response as is. So the
+body is the HTTP/1 `persistConn.readLoop`'s: `ReadResponse`'s `noBody`/`*body` (`readTransfer`, `transfer.go:571-589`)
+when `!hasBody` (`transport.go:2547-2575`), else `&bodyEOFSignal{...}` (`:2578-2598`) or `&gzipReader{...}` over it
+(`:2599-2600`); `readWriteCloserBody` (`:2732-2733`) only on a `101` with `Upgrade` and `Connection: Upgrade`, which no
+response at a registered address has (a handler's status is >= 200, `respWriteHeader_spec`, `Error_spec`; the server's
+own are `srvStatuses` and the mux's 404/307; `Upgrade` is in `respNoKeys`). `Client.send` returns the round tripper's
+body, wrapped in `&cancelTimerBody{...}` when the client has a `Timeout` (`client.go:261-308`); its
+`io.NopCloser(strings.NewReader(""))` (`client.go:299`) only of a nil body, which no `cliBodyTy` body is. `Client.do`
+returns that response as is (`client.go:609-767`, `CheckRedirect` answering `ErrUseLastResponse`).
+
+Change:
+- `respReader` becomes a definition: the old opaque predicate (renamed `respReaderOpq`) and the type fact
+  `cliBodyTy rd` (`rd = GoInterface.ok ri` with `cliBodyTyOk ri.ty`: `noBody.ty`, `ptr body.ty`, `ptr bodyEOFSignal.ty`,
+  `ptr gzipReader.ty`, `ptr cancelTimerBody.ty`); `respCloser rd` becomes `□ respCloserRaw rd ∗ ⌜cliBodyTy rd⌝`
+  (stronger wherever produced; their producers are all axioms: `NewTimeoutTransport.implOk` through `roundTripperOk`,
+  `ClientGet_implOk`, `leasehttp.ClientDo.implOk`, and the consumer axioms' posts, of the value of their pre).
+- the three consumer axioms are restated as `respRead_typedOk`, `RespClose_typedOk`, `RespCloseAny_typedOk`, with
+  `cliBodyTyOk ri.ty →` as a premise, taking `[net.http.Assumptions]`, whose `MethodUnfold` fields pin the methods
+  (NEW goose `trusted` entries `bodyEOFSignal.{Read,Close}`, `gzipReader.{Read,Close}`, `cancelTimerBody.{Read,Close}`;
+  `body.{Read,Close}`, `noBody.Read` trusted and `noBody.Close` translated already).
+- `respRead_ok`, `RespClose_ok`, `RespCloseAny_ok` (statements unchanged) become theorems from them, now taking
+  `[net.http.Assumptions]` (the server's `Link.lean`, their only user, has it).
+
+Polarity: the predicates are stronger where produced (axioms only) and give more where consumed; the consumer
+statements callers see are unchanged. No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (NEW trusted entries need approval).
