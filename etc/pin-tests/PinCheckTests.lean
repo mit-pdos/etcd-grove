@@ -6,7 +6,9 @@ compared with its name:
 - `clear_*`: no finding;
 - `flag_<M>_*`: a `dyn`/`dyn-cb` finding for the interface method `.M` (other findings allowed);
 - `unpin_*`: an `unpinned` finding and no `dyn`;
-- `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`.
+- `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`;
+- `ireach_*`: an `interp-reach` finding (G-6: reaches an interpreted opaque only through definitions,
+  without a witness).
 
 G-6 (shared interpretations): `flag_<M>_g6u_*` with `--no-unit` has no finding; the rejection reasons
 and the `interpUnit`/`interpBad` records of some are checked too (`etc/pin-check.py`, `G6_WANT`).
@@ -55,10 +57,34 @@ opaque g6V : Nat → Prop
 def g6V.interp : Nat → Prop := fun n => n = n
 def g6PDef (n : Nat) : Prop := g6P n
 
+/-! G-6, interpretations depending on opaques (#94 7776002453 ruling 3): `g6W.interp` names `g6X`,
+which has no interpretation; `g6W2.interp` reaches it through a definition; `g6Y.interp` names `g6Z`,
+whose interpretation is a unit; `g6C1.interp` and `g6C2.interp` name each other's opaque. -/
+
+opaque g6X : Nat → Prop
+def g6XDef (n : Nat) : Prop := g6X n
+opaque g6W : Nat → Prop
+def g6W.interp : Nat → Prop := fun n => g6X n
+opaque g6W2 : Nat → Prop
+def g6W2.interp : Nat → Prop := fun n => g6XDef n
+opaque g6Z : Nat → Prop
+def g6Z.interp : Nat → Prop := fun n => n = n
+opaque g6Y : Nat → Prop
+def g6Y.interp : Nat → Prop := fun n => g6Z n ∧ n = n
+opaque g6C1 : Nat → Prop
+opaque g6C2 : Nat → Prop
+def g6C1.interp : Nat → Prop := fun n => g6C2 n
+def g6C2.interp : Nat → Prop := fun n => g6C1 n
+
 /-- G-6: an axiom naming `g6P` with no finding (its witness, keeping `g6P`, is looked for all the same:
 it is part of `g6P`'s unit; here, so that the theorem takes no section instance) -/
 axiom clear_g6_nodyn : ∀ n : Nat, g6P n → n = n
 theorem clear_g6_nodyn_witness : ∀ n : Nat, g6P n → n = n := fun _ _ => rfl
+/-- G-6, axioms reaching `g6P` only through a definition (#94 7776002453 ruling 1): without a witness,
+an `interp-reach` finding (`ireach_`); with one (which keeps `g6P`, so holds for every reading), none -/
+axiom ireach_g6_reach : ∀ n : Nat, g6PDef (n + 1) → n = n
+axiom clear_g6_reachw : ∀ n : Nat, g6PDef n → n = n
+theorem clear_g6_reachw_witness : ∀ n : Nat, g6PDef n → n = n := fun _ _ => rfl
 
 /-! Functions for the translate-closure rule's tests: `ptop` calls `pmid`, which calls `pleaf`
 (translated bodies: definitions outside `TrustedCode`); `popq.impl` an `opaque` body; `pT.M` a method
@@ -369,8 +395,8 @@ theorem clear_w3_g6pre_witness : ∀ ei : GoInterfaceOk, g6P 2 → ((#() : val) 
   fun _ _ => Or.inr trivial
 /- ... one with no finding, whose witness (keeping `g6P`) is looked for all the same
 (`clear_g6_nodyn`, above the section's variables), ... -/
-/-- ... and one reaching `g6P` only through a definition: reported (`interpReach`), not gated -/
-axiom clear_g6_reach : ∀ n : Nat, g6PDef n → n = n
+/- ... and two reaching `g6P` only through a definition (`ireach_g6_reach`, `clear_g6_reachw`, above the
+section's variables). -/
 
 /-- (a) `g6Q`'s unit is broken by an unwitnessed axiom naming it: the other's witness is rejected -/
 axiom flag_Error_g6u_a [GooseSemantics] : ∀ ei : GoInterfaceOk, g6Q 0 ∨ wImpl = #(methods ei.ty go!"Error" ei.v)
@@ -402,6 +428,31 @@ axiom flag_Error_g6u_fix2 [GooseSemantics] : ∀ ei : GoInterfaceOk, g6V 1 ∨ w
 theorem flag_Error_g6u_fix2_witness : ∀ ei : GoInterfaceOk, g6V.interp 1 ∨ (#() : val) = #(methods ei.ty go!"Error" ei.v) :=
   fun _ => Or.inl rfl
 axiom flag_Error_g6_fix_nowit [GooseSemantics] : ∀ ei : GoInterfaceOk, g6U 1 ∨ wImpl = #(methods ei.ty go!"Error" ei.v)
+
+/-- an interpretation naming an opaque whose interpretation is a unit (`g6Z`, read by
+`clear_w3_g6z`'s witness): accepted -/
+axiom clear_w3_g6dep [GooseSemantics] : ∀ ei : GoInterfaceOk, g6Y 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem clear_w3_g6dep_witness : ∀ ei : GoInterfaceOk, g6Y.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
+axiom clear_w3_g6z [GooseSemantics] : ∀ ei : GoInterfaceOk, g6Z 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem clear_w3_g6z_witness : ∀ ei : GoInterfaceOk, g6Z.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
+
+/-- an interpretation naming an opaque without an interpretation (`g6X`): rejected -/
+axiom flag_Error_g6u_dep [GooseSemantics] : ∀ ei : GoInterfaceOk, g6W 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem flag_Error_g6u_dep_witness : ∀ ei : GoInterfaceOk, g6W.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
+/-- the same through a definition (`g6XDef`): rejected -/
+axiom flag_Error_g6u_depdef [GooseSemantics] : ∀ ei : GoInterfaceOk, g6W2 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem flag_Error_g6u_depdef_witness : ∀ ei : GoInterfaceOk, g6W2.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
+/-- two interpretations depending on each other (both units otherwise): rejected -/
+axiom flag_Error_g6u_cyc1 [GooseSemantics] : ∀ ei : GoInterfaceOk, g6C1 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem flag_Error_g6u_cyc1_witness : ∀ ei : GoInterfaceOk, g6C1.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
+axiom flag_Error_g6u_cyc2 [GooseSemantics] : ∀ ei : GoInterfaceOk, g6C2 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
+theorem flag_Error_g6u_cyc2_witness : ∀ ei : GoInterfaceOk, g6C2.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
+  fun _ _ => Or.inr trivial
 
 end PinTest
 end Perennial

@@ -59,18 +59,99 @@ run's environment (the run imports the result's root module), so the axioms a re
 name `c` are among those the unit covers; and `etc/pin-check.py` keeps an axiom's witness only if it
 is valid in every run that walked it.
 
-## Not covered, for E to rule on
+## Follow-ups after E's review (#94 7776002453; batch B)
 
-1. **Reaching `c` through definitions.** An axiom whose statement names a definition (or a
-   structure, a class) whose body names `c`, but not `c` itself, is not part of the unit: its
-   statement does constrain `c`, and no witness for it is required. Reported per opaque
-   (`interpReach`, with whether each such axiom has a witness), not gated. Making it gating means
-   requiring a witness for each, which is the stronger, clearly sound rule.
+E approved batch A with rulings; two are implemented here (branch `p2-pinA-gate`, for batch B).
+
+### Ruling 3: an interpretation that names another opaque
+
+*Rule.* `interpDeps c` is the set of non-`val` opaques that `c.interp`'s value names: directly, or
+through the values of definitions, transitively. The walk enters Perennial's definitions but not
+Lean's, Std's, Batteries', Qq's or Iris's; it does not enter inductive types, theorems, axioms or
+opaques. During the fixpoint, `c` (read as `c.interp` by some accepted witness) is banned, exactly
+like a broken unit, in two cases:
+- `c.interp` names an opaque `d` that is not itself read in the run as an interpretation forming a
+  unit (`c.interp names the opaque d, which has no accepted interpretation`);
+- the dependencies among the interpretations of the run have a cycle (`c.interp's reading is
+  cyclic`): one member is banned, and the next round bans the rest through the first case.
+`val` opaques (function bodies) are allowed. `interpUnit` records list `interpDeps`.
+
+*Why this reading.* The model of a unit reads `c` as `c.interp`'s value. If that value names `d`, the
+reading of `c` is only fixed once `d`'s is. Requiring `d` to be an accepted interpretation, with no
+cycles, gives the composite model: read the opaques in dependency order, `d := d.interp` first. Every
+axiom naming `d` holds under that reading (`d`'s unit). Every axiom naming `c` holds under
+`c := c.interp[d := d.interp]`. The witnesses use no axiom about `d` (they rest only on Lean's three
+axioms), so a proof about `c.interp` with `d` opaque holds for every value of `d`, `d.interp`
+included. (That same parametricity argument means a dependency on an uninterpreted `d` does not
+falsify `c`'s witnesses either. It only leaves `c`'s reading as undetermined as `d`'s, which is what E
+asked to exclude: an interpretation leaning on an unwitnessed opaque.) A cycle (`c.interp` names `d`
+and `d.interp` names `c`) has no such order, and the readings need not have a joint fixpoint
+(`c := ¬d`, `d := c`), so it is refused.
+
+*Measured on the real interpretations* (`etc/PinCheck.lean --interps` over `RegistryInterp` and both
+`ImplOkWitness` modules, 2026-12-16): all seven (`grpcReqModelOf`, `grpcRepModelOf`,
+`streamReqModelOf`, `streamRepModelOf`, `prometheus.vecLabels`, `prometheus.metric.histogramOk`,
+`metrics.latencyTrackerOk`) are valid, with empty `interpDeps`. No false positive.
+
+*Selftests:*
+- `flag_Error_g6u_dep`: the interpretation names `g6X`, which has no interpretation;
+- `flag_Error_g6u_depdef`: the same, through a definition;
+- `flag_Error_g6u_cyc1`/`cyc2`: a cycle; one of the two is rejected as cyclic;
+- `clear_w3_g6dep`: names `g6Z`, whose interpretation is a unit (`clear_w3_g6z`); accepted.
+
+### Ruling 1: axioms reaching `c` only through definitions
+
+*Rule.* An axiom that, in a run where `c`'s interpretation is a unit, reaches `c` only through
+definitions (`interpReach`) must have a valid witness in that run. Otherwise it is a finding
+`interp-reach AXIOM c` of `etc/pin-check.py` (kind `interp-reach`), gated through
+`etc/pin-baseline.txt` like the other kinds: shrink-only, stale lines removed by `--check --update`,
+the same update guards. The Lean side only reports (`interpReach` entries with their witnesses).
+Pairs come from every run's `interpUnit` records; a pair counts if any run lacks the witness.
+
+*Why a witness, and what counts.* The witness is searched as for any axiom (`<ax>_witness`, or a
+theorem of a neighbouring module). `c` does not occur syntactically in such an axiom's statement, so
+a valid witness keeps `c`. It is a closed proof that uses no axiom about `c`, so it holds for every
+reading of `c`, `c.interp` included. That makes it both of E's options at once: "a witness", and a
+reading-independence proof (a separate `<ax>_anyReading` theorem would state the same thing). A
+witness that reads `c` as `c.interp` *through* a definition is not supported: the matching would have
+to δ-unfold the definitions down to `c` before substituting. This can be added if some axiom needs
+it.
+
+*No cheap syntactic check.* I found no sound syntactic or polarity check of reading-independence.
+- A premise-side occurrence is not enough: `D c → Q` is refuted by a reading making `D c` true and
+  `Q` false.
+- A conclusion-side occurrence is not enough either.
+- Only a statement in which `c` cancels out is independent, and deciding that is a proof.
+So the gate requires a proof.
+
+*Baseline.* Gating these now would fail on the known unwitnessed ones:
+- `grpc.ClientConn.Invoke.wp_proof`, `grpc.Server.Serve.wp_proof` (the registries);
+- `bootstrap.wp_proof{One,Restart,Unserved,_dist}`, `etcd_dist.Serve_dist.wp_proof`,
+  `leasehttp.RenewHTTP.wp_proof` (`vecLabels`), as the lead lists them.
+
+`etc/pin-check.py --seed-interp-reach` adds the current `interp-reach` findings to the baseline and
+changes nothing else. It is for this rule's introduction only, with the same build guards as
+`--update`, and the lead runs it on the full VM run. From then on a new one fails `--check`.
+
+*Selftests:*
+- `ireach_g6_reach`: reaches `g6P` through `g6PDef`, no witness; an `interp-reach` finding;
+- `clear_g6_reachw`: the same with a witness; none.
+
+## TODO
+
+- Ruling 1, next steps: write witnesses for the baselined `interp-reach` axioms, or support witnesses
+  that read `c` as `c.interp` through a definition (δ-unfolding in the match). Each baseline line
+  goes when its axiom gets a witness or is proved.
+
+## Not covered at batch A (E's rulings, #94 7776002453: 1 and 3 implemented above)
+
+1. **Reaching `c` through definitions.** Gated since ruling 1 (above): `interp-reach` findings
+   against the baseline.
 2. **`val` opaques across witnesses.** The unit fixes one reading of each sealed opaque, but two
    witnesses of the unit may still replace the same `val` opaque (`X.impl`) by different bodies; that
    is the pre-G-6 per-axiom rule for bodies, unchanged here. Reported (`interpUnit`'s
    `valConflicts`: the `val` opaques the unit's witnesses replace by different terms), not gated.
-3. **An interpretation naming other opaques.** `c.interp`'s body may name another sealed opaque `d`
+3. **An interpretation naming other opaques.** Checked since ruling 3 (above). Before that: `c.interp`'s body may name another sealed opaque `d`
    (kept as itself). Then the witnesses under `c.interp` hold for every reading of `d` only if they
    keep `d`; if `d` is also interpreted, the readings compose (`d := d.interp` inside `c.interp`).
    Nothing checks that `c.interp` names no opaque, nor that the composite reading is coherent beyond
