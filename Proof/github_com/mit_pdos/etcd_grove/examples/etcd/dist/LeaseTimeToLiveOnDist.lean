@@ -51,7 +51,7 @@ the info's user the principal, as `etcdLeaseTTLSpecMdW`'s `else` under `principa
 
 Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
 change. -/
-axiom Lease_TimeToLiveOn_dist.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] : Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG)
+axiom Lease_TimeToLiveOn_dist.wp_proof : Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG)
 
 end proof
 

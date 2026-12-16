@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
-axiom leasehttp.RenewHTTP.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions] : leasehttp.RenewHTTP.spec (GF := GF) (hG := hG)
+axiom leasehttp.RenewHTTP.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions] : leasehttp.RenewHTTP.spec (GF := GF) (hG := hG)
 
 end proof
 

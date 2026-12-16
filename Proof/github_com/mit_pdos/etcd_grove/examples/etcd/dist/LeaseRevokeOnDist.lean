@@ -57,7 +57,7 @@ has, and this copy has not: `client_lease_revoke_on`'s `□ (⌜E.authOn = false
 
 Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
 change. -/
-axiom Lease_RevokeOn_dist.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] : Lease_RevokeOn_dist.spec (GF := GF) (hG := hG)
+axiom Lease_RevokeOn_dist.wp_proof : Lease_RevokeOn_dist.spec (GF := GF) (hG := hG)
 
 end proof
 

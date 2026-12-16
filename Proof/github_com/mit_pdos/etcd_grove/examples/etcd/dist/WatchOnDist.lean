@@ -90,7 +90,7 @@ docstring names `WatchOn_dist`'s streams) applied with the full line's round 3 (
 **Margin.** The row is cluster-level only (no member-local check at `Γ.au mid`): what the auth workload's
 refused watch needs. The watcher's lock: as `Watch_dist` (this axiom locks `w.mu` and says nothing of it in
 its post; `WatchDist.lean`'s header, trigger (4): reviewed with this axiom). -/
-axiom WatchOn_dist.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] : WatchOn_dist.spec (GF := GF) (hG := hG)
+axiom WatchOn_dist.wp_proof : WatchOn_dist.spec (GF := GF) (hG := hG)
 
 end proof
 
