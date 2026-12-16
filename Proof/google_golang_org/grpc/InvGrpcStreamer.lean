@@ -158,7 +158,13 @@ returns the committed attempt's transport stream's context if it has one, else `
 * `cs.ctx` is `context.WithCancel(ctx)` (a `*cancelCtx`, `context.go:241-243,274-281`) or, with a method
   config timeout, `context.WithTimeout(ctx, …)` (a `*timerCtx`, or `WithCancel`'s `*cancelCtx` when the
   parent's deadline is earlier: `WithDeadlineCause`) (v1.84.0 `stream.go:398-` `newClientStreamWithParams`;
-  the model's `stream.go:337-342`, whose method config is empty: `WithCancel` only); never reassigned. -/
+  the model's `stream.go:337-342`, whose method config is empty: `WithCancel` only); never reassigned.
+
+It holds because the client stream has no config-selector interceptor: in grpc-go v1.84.0
+(`stream.go:378-391`) an xDS `rpcConfig.Interceptor` supplies its own `ClientStream`, whose `Context()` may be
+of any type. The model (`models.lab` grpc) has no `SelectConfig`, so the claim is true of the code verified
+(`models/README.md`, "No config selector"); if the model gains config selectors, the exclusion must become a
+premise, as `srvOptsIs` is on the server side (coordinator-E #94 7761264727). -/
 def cliStreamCtxTy [GooseExts] [GoGlobalContext] (cx : GoInterfaceOk) : Prop :=
   cx.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty ∨
     cx.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty ∨
