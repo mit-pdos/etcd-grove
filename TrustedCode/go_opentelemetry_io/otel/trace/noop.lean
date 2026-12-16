@@ -33,7 +33,7 @@ one, it returns `ctx, span` when `span` is not recording, else `trace.ContextWit
 and that span; with no span context, `trace.ContextWithSpan(ctx, noopSpanInstance)` and `noopSpanInstance`
 (`ContextWithSpan` is `context.WithValue(parent, currentSpanKey, span)`, `trace/context.go:13-15`).
 Claim: `traceutil.Tracer.Start.implOk`. -/
-opaque Tracer.Start.impl : val
+opaque Tracer.Start.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

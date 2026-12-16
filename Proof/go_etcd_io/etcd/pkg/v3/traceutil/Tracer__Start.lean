@@ -49,6 +49,18 @@ abbrev traceutil.Tracer.Start.implSpec (impl : val) : Prop :=
 
 end stmt
 
+section models
+variable [GooseExts] [GoGlobalContext]
+
+/-- **A model of `go_opentelemetry_io.otel.trace.noop.Tracer.Start.impl`**: it returns `ctx` itself and a no-op `Span{}` (as a
+`trace.Span`). -/
+def traceutil.Tracer.Start.model : val :=
+  LamV "r" (Lam "ctx" (Lam "name" (Lam "opts"
+    (Pair (Var "ctx")
+      (Val #(interface.mkOk go_opentelemetry_io.otel.trace.noop.Span.ty #(zero_val go_opentelemetry_io.otel.trace.noop.Span) : GoInterface))))))
+
+end models
+
 section axiom_
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -75,10 +87,9 @@ has `traceutil.Tracer.Start.implSpec` in every semantics instance (the context f
 theorem traceutil.Tracer.Start.implOk_witness [_root_.Perennial.context.Assumptions]
     [_root_.Perennial.go_opentelemetry_io.otel.trace.noop.Assumptions] :
     traceutil.Tracer.Start.implSpec (GF := GF) (hG := hG)
-      (LamV "r" (Lam "ctx" (Lam "name" (Lam "opts"
-        (Pair (Var "ctx")
-          (Val #(interface.mkOk go_opentelemetry_io.otel.trace.noop.Span.ty #(zero_val go_opentelemetry_io.otel.trace.noop.Span) : GoInterface))))))) := by
+      traceutil.Tracer.Start.model := by
   intro t ctx cd name opts
+  unfold traceutil.Tracer.Start.model
   wp_start as -
   try wp_auto
   iapply HΦ
