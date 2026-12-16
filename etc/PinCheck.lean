@@ -1740,7 +1740,10 @@ of the axiom pins to a **translated** body (not `TrustedCode`, not an `opaque`: 
 (its head constant's value) is walked like a statement, polarity ignored (all a body calls is claimed),
 and every function or method entry it names that no class of the axiom pins is a `closure`
 dependency, with the pinned function whose body names it (`via`). An entry pinned to a translated body
-is followed in turn (each body once per axiom); calls through an interface (`dyn`) are not entries.
+is followed in turn (each body once per axiom); calls through an interface (`dyn`, the statement walk's
+recognition, the named-interface rule included) are not entries: they are reported, not gated, as the
+axiom's `dynClosure` (`dyn-closure` in `etc/pin-check.py`: the method, `.M` or `T.M` for a named interface
+type `T`, and `via`, the pinned function whose body calls it; coordinator-E #94 7780689502 item 2).
 A body's walk is cached across axioms (`Ctx.bcache`, by the `PinSet.ifaces` it ran under) and bounded
 by `--fuel` per body; `maxClosureBodies` bodies per axiom (then `closureTrunc`). `--no-closure` turns it
 off. -/
@@ -1764,15 +1767,18 @@ def bodyDeps (cx : Ctx) (fuel : Nat) (b : Name) : IO (Array ((String × String) 
   let mut out := #[]
   for ((kind, key), di) in (← acc.get) do
     if kind == "func" || kind == "method" then out := out.push ((kind, key), di.impl)
+    -- an interface call (`dyn-closure`, a report): `.M`, or `T.M` for a named interface type `T`
+    else if kind == "dyn" then out := out.push (("dyn", di.ulyTy ++ key), .anonymous)
   let r := (out.qsort (fun a b => a.1.2 < b.1.2), tr)
   cx.bcache.modify (·.insert (b, ifp) r)
   return r
 
 /-- The translate-closure rule's findings for an axiom: `(kind, key, via, implName)` for each entry a
-translated body pinned by the axiom's classes names (transitively) that they do not pin; the number of
-bodies walked; whether it was truncated. -/
+translated body pinned by the axiom's classes names (transitively) that they do not pin; `(method, via)`
+for each call through an interface in those bodies (`dynClosure`); the number of bodies walked; whether
+it was truncated. -/
 def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × String)) :
-    IO (Array (String × String × String × Name) × Nat × Bool) := do
+    IO (Array (String × String × String × Name) × Array (String × String) × Nat × Bool) := do
   let follow (kind key : String) : Option Name :=
     if pins.pinImpl kind key == some "translated" then
       match pins.pinBody kind key with
@@ -1785,6 +1791,8 @@ def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × 
   let mut visited : Std.HashSet Name := {}
   let mut found : Std.HashSet (String × String) := {}
   let mut rows := #[]
+  let mut dyns : Array (String × String) := #[]
+  let mut dynSeen : Std.HashSet (String × String) := {}
   let mut tr := false
   while !todo.isEmpty do
     let (b, via) := todo.back!
@@ -1795,13 +1803,17 @@ def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × 
     let (ds, t) ← bodyDeps cx fuel b
     if t then tr := true
     for ((kind, key), impl) in ds do
-      if pins.pins kind key then
+      if kind == "dyn" then
+        unless dynSeen.contains (key, via) do
+          dynSeen := dynSeen.insert (key, via)
+          dyns := dyns.push (key, via)
+      else if pins.pins kind key then
         if let some b' := follow kind key then
           unless visited.contains b' do todo := todo.push (b', key)
       else unless found.contains (kind, key) do
         found := found.insert (kind, key)
         rows := rows.push (kind, key, via, impl)
-  return (rows, visited.size, tr)
+  return (rows, dyns, visited.size, tr)
 
 /-- An axiom's walk, before its witness is decided (G-6: witnesses are decided per run, as a unit,
 once every axiom is walked): its JSON fields, and whether it needs a witness (an interface-method
@@ -1900,7 +1912,7 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
     (all.filterMap fun ((kind, key), d, wh) =>
       if wh == "concl" && d.pos && (kind == "func" || kind == "method") then some (kind, key) else none) ++
     (infoC.filterMap fun ((_, key), d) => if d.pos then some ("method", key) else none)
-  let (crows, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], 0, false)
+  let (crows, cdyns, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], #[], 0, false)
   return .ok { name := n, needWit, fields := [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
     ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
     ("pinClasses", Json.arr ((inst.filterMap fun t => match t.getAppFn with
@@ -1908,6 +1920,7 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
     ("opaqueVals", Json.arr (opaques.toArray.map (Json.str ·.toString))),
     ("closure", Json.arr (crows.map fun (kind, key, via, impl) => Json.mkObj [("kind", kind), ("key", key),
       ("via", via), ("impl", implOf env impl), ("implName", impl.toString)])),
+    ("dynClosure", Json.arr (cdyns.map fun (key, via) => Json.mkObj [("key", key), ("via", via)])),
     ("closureBodies", toJson cbodies), ("closureTrunc", ctrunc),
     ("ms", toJson ((← IO.monoMsNow) - t0))] }
 

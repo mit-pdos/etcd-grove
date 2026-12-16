@@ -36,6 +36,12 @@ statement depends on, and calls a dependency
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete; `closure-trunc`, the
   same of the translate-closure walk (while the rule gates).
 
+Not a finding, a report only (no baseline line, not in `--check`): `dyn-closure`, a call through an
+interface (the statement walk's `dyn` recognition, the named-interface rule included) inside a translated
+body the translate-closure rule follows, with `via`, the pinned function whose body makes it
+(coordinator-E #94 7780689502 item 2: measured first, gating decided later). Counted by axiom, by method,
+distinct; `-v` lists the rows.
+
 `MethodResolve t m` with `t` a named type that a class of the axiom gives an interface underlying type
 (`go.UnderlyingDirectedEq t (InterfaceType …)`, a goose `TypeAssumptions`' `underlying`) is a call
 through an interface (`go.InterfaceSemantics.method_interface_ok`): a `dyn` dependency, as for an
@@ -421,6 +427,7 @@ def report(axs, reach, colls, verbose):
         for n in nowit:
             print(f"    {short(n)}  ({', '.join(short(x) for x in axs[n]['opaqueVals'])})")
     report_closure(axs, verbose)
+    report_dyn_closure(axs, verbose)
     if verbose:
         typed = [(n, d) for n, o in sorted(axs.items()) for d in o["deps"]
                  if d["kind"] == "dyn-typed" and not d["pinned"] and d.get("where") == "concl"]
@@ -462,6 +469,31 @@ def report_closure(axs, verbose):
             print(f"    {short(n)}: {c['key']} ({c['impl']}, via {c['via']})")
     if tr:
         print(f"  truncated (--fuel, or more than the body limit): {', '.join(tr)}")
+
+
+def report_dyn_closure(axs, verbose):
+    """Interface calls inside the pinned translated bodies the translate-closure rule follows
+    (`dynClosure`): a report, not a finding (coordinator-E #94 7780689502 item 2)."""
+    rows = [(short(n), d["key"], d["via"]) for n, o in sorted(axs.items()) for d in o.get("dynClosure") or []]
+    if not rows:
+        return
+    per_ax = collections.Counter(a for a, _, _ in rows)
+    per_m = collections.Counter(m for _, m, _ in rows)
+    pairs = {(m, v) for _, m, v in rows}
+    print(f"\n{PROG}: dyn-closure (informational, not gating): {len(rows)} interface calls (method, via) on "
+          f"{len(per_ax)} axioms inside the translated bodies their classes pin; {len(per_m)} distinct methods, "
+          f"{len(pairs)} distinct (method, via)")
+    lim = None if verbose else 15
+    print("  by axiom:")
+    for a, k in per_ax.most_common(lim):
+        print(f"    {k:5d}  {a}")
+    print("  by method (axioms x callers):")
+    for m, k in per_m.most_common(lim):
+        print(f"    {k:5d}  {m}")
+    if verbose:
+        print("  rows (axiom: method, via):")
+        for a, m, v in rows:
+            print(f"    {a}: {m} (via {v})")
 
 
 def write_md(path, axs, reach, colls):
@@ -553,7 +585,8 @@ def selftest():
     """The gate's own tests: every axiom of `etc/pin-tests/PinCheckTests.lean` named `clear_*` has no
     finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`, every `unpin_*` an `unpinned` one
     and no `dyn`, every `closure_*` a `closure` one (the translate-closure rule's findings count here,
-    gating or not). And the controls, which show the tests are not vacuous: with the rule off
+    gating or not), every `dyncl_<M>_*` no finding and a `dyn-closure` entry for `.M` (none for a
+    `clear_cl_*` or `closure_*`). And the controls, which show the tests are not vacuous: with the rule off
     (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
     `clear_g1_*` also with `--no-subst` (G-1's substitution alone off: the type-fact rule before it
     does not clear them); `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` finding and no `dyn`;
@@ -573,11 +606,12 @@ def selftest():
             sys.exit(f"{PROG}: selftest: etc/PinCheck.lean exited {r.returncode}")
         objs = [json.loads(l) for l in r.stdout.splitlines() if l.startswith("{")]
         axs = findings(objs)
-        run.objs, run.axs = objs, axs
-        out, nowit = {}, {}
+        out, nowit, dyncl = {}, {}, {}
+        run.objs, run.axs, run.dyncl = objs, axs, dyncl
         for name, o in axs.items():
             rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
             rows += [("closure", c["key"]) for c in closure_findings(o)]
+            dyncl[name.rsplit(".", 1)[-1]] = [d["key"] for d in o.get("dynClosure") or []]
             if o.get("trunc") or o.get("closureTrunc"):
                 rows.append(("trunc", "-"))
             out[name.rsplit(".", 1)[-1]] = rows
@@ -586,6 +620,7 @@ def selftest():
             out.setdefault(a.rsplit(".", 1)[-1], []).append(("interp-reach", c.rsplit(".", 1)[-1]))
         return out, nowit
     res, nowit = run()
+    dyncl0 = run.dyncl
     bad, n = [], 0
     # G-6: the rejection reasons, and the unit records
     last_ax = {k.rsplit(".", 1)[-1]: o for k, o in run.axs.items()}
@@ -630,6 +665,16 @@ def selftest():
             n += 1
             if not any(k == "closure" for k, _ in rows):
                 bad.append(f"{last}: expected a closure finding, got {rows}")
+        elif last.startswith("dyncl_"):
+            n += 1
+            m = "." + last.split("_")[1]
+            dc = dyncl0.get(last, [])
+            if rows or not any(k.endswith(m) for k in dc):
+                bad.append(f"{last}: expected no finding and a dyn-closure entry {m}, got {rows}, dyn-closure {dc}")
+        if last.startswith(("clear_cl_", "closure_")):
+            n += 1
+            if dyncl0.get(last):
+                bad.append(f"{last}: expected no dyn-closure entry, got {dyncl0[last]}")
         elif last.startswith("ireach_"):
             n += 1
             if not any(k == "interp-reach" for k, _ in rows):
@@ -777,6 +822,7 @@ def main():
         for o in objs:
             o.pop("closure", None)
             o.pop("closureTrunc", None)
+            o.pop("dynClosure", None)
     axs = findings(objs)
     absent = [n for n in names if n not in axs]
     report(axs, reach, colls, a.v)
