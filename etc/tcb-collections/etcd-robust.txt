@@ -158,7 +158,7 @@ axiom proto.Size.wp_proof 12048738017217938731
 axiom proto.Unmarshal.wp_proof 3993576783665941183
 axiom proto.UnmarshalRole.wp_proof 12808416912738355352
 axiom proto.UnmarshalUser.wp_proof 12152971035932521048
-axiom rafthttp.addPeerToProber.implOk 15303321034928371612
+axiom rafthttp.addPeerToProber.implOk 11218509190845819718
 axiom rafthttp.netErrNotRemoved_ok 4914598704882755382
 axiom raftpb.ConfState.String.implOk 15781542591720728142
 axiom rand.Float64.wp_proof 770583207606792883
@@ -168,7 +168,7 @@ axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.implOk 14479609043602025932
 axiom snap.Snapshotter.DBFilePath.implOk 13882154975228727834
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 1826952271712038505
-axiom snap.Snapshotter.SaveDBFrom.implOk 6185704967971859316
+axiom snap.Snapshotter.SaveDBFrom.implOk 3942983593753957583
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom storage.NewBackendQuota.wp_proof 5795239419885443246
 axiom strings.SplitN.wp_proof 4703974774178232740

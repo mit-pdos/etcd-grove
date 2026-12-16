@@ -12,7 +12,7 @@ roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom Client.Close.implOk 2210277548754228612
 axiom WithRequireLeader.implOk 2155605710986662692
 axiom audit.GetAuditIDTruncated.implOk 4688264742396788413
-axiom conversion.EnforcePtr.implOk 3228067143647153187
+axiom conversion.EnforcePtr.implOk 18082240642693687571
 axiom encoding.json.Marshal.wp_proof 13408079105879221414
 axiom grpc.ClientConn.Invoke.wp_proof 3164894879625355153
 axiom grpc.WithKeepaliveParams.wp_proof 18207534550755497435
