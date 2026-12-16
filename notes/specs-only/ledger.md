@@ -58762,3 +58762,58 @@ Decision: coordinator-E #94 7757960341 item 3 ("prove it"); the restated `splitF
 proof needs (the old one was false).
 
 Decision: approved, coordinator-E for Upamanyu (perennial#748, landed on Perennial lean as `02603731b`); etcd-grove pin bump `p2-pinP-fields/2026-12-16`.
+
+### 2026-12-16, #94 pinP2 (coordinator-E 7757960341 item 1), zeldovich-proving-2 (helper syncmap), `sync.Map`'s ownership `syncMapOwn` defined over the Go model (branch `p2-pinP2-syncmap/2026-12-16`)
+
+Spec: `Proof/sync/MapDefs.lean`'s `syncMapOwn m M` (the vocabulary of `Spec/sync/Map__{Load,Store,Delete}.lean`),
+`syncMapOwn_timeless`, `syncMap_own_zero`; the three `implOk` axioms.
+
+Defect: none in the statements. `syncMapOwn` was an `opaque` with two axioms about it (timeless; a zero `sync.Map`'s
+points-to becomes the empty ownership), the specs of `Load`/`Store`/`Delete` axioms of Perennial's opaque bodies,
+and `sync.Map`'s memory two axioms (`syncMapHtm_tp`, `syncMapHtm_ivt`) over the axiomatized `HashTrieMap`.
+
+Evidence: Perennial `pinP2-syncmap` gives `sync.Map` a Go model (`goose/model/overlay/sync/map.go`: an
+`atomic.Pointer` to an immutable list of entries, newest first, a deletion being a tombstone entry), translated
+with its bodies, and `Map`'s fields are now `_ noCopy; _ [0]func(); head atomic.Pointer[mapEntry]`, all with
+generated, sorry-free instances. Over it the ownership can be defined and the specs proved.
+
+Change (vocabulary only; no spec statement, premise or post changes):
+- `syncMapOwn m M := ∃ h es, ownPointer (head of m) 1 h ∗ mapList h es ∗ ⌜mapDenote es = M⌝`, `mapList` the
+  persistent (`DFrac.discard`) points-tos of the entries from `h`, each key `strKey k`; same signature and binders
+  (the heap's `HeapGS` included: an ownership of one process's heap).
+- `syncMapOwn_timeless`, `syncMap_own_zero`: theorems (same statements).
+- `sync.Map.{Load,Store,Delete}.wp_proof`: theorems over the translated model bodies (same statements); the
+  `implOk` axioms and `implSpec` abbrevs are gone.
+- `syncMapHtm_tp`, `syncMapHtm_ivt` are gone: `MapDefs.lean` still restates `sync.Map`'s (and now `mapEntry`'s)
+  `TypedPointsto` instances, of high priority, but as the generated definitions word for word, without `sync`'s
+  `Assumptions` (the generated ones are sorry-free but take them as a section variable), so `syncMapOwn` keeps its
+  binders. `MapWitness.lean` (the axioms' witness) is deleted.
+
+Polarity: none (definitions in place of opaques; statements unchanged). Callers: QuePaxa
+(`QuePaxa/Proof/raxos/Proxy/Store.lean`, `StoreInst.lean`, `Replica/Server.lean`, the quepaxanet
+TopLevelRobustness) unchanged at top level.
+
+Decision: pending: coordinator-E on #94 (with the Perennial model, Upamanyu).
+
+### 2026-12-16, #94 pinP2 (helper refl), zeldovich-proving-2, `sort.SliceIsSorted.spec`: two premises for the proof over the translated body (branch `p2-pinP2-refl/2026-12-16`)
+
+Spec: `Spec/sort/SliceIsSorted.lean`, `EtcdGrove.sort.SliceIsSorted.spec`; until now the axiom
+`sort.SliceIsSorted.implOk` of Perennial's opaque body (`Proof/sort/SliceIsSorted.lean`).
+
+Defect: none in the post. The spec cannot be proved over the translated body as stated: (1) the body calls
+`reflectlite.ValueOf` and `Value.Len`, whose specs need `isPkgInit internal/reflectlite` (the spec had no
+`isPkgInit` at all); (2) the loop starts at `i := n-1` with `n = len(x)`: for a `GoSlice` value whose `len` word is
+`-2^63` (no Go slice has one: every Go slice length is in `[0, maxInt]`, but the spec quantified over every Lean
+`GoSlice`), `n-1` wraps to `2^63-1` and `less` would be called out of the slice's range, which the hypothesis on
+`less` does not cover.
+
+Evidence: the proof attempt (Perennial pinP2-refl translates `SliceIsSorted`, go1.26.11 `sort/slice.go:52-61`;
+`internal.reflectlite.ValueOf.spec`, `internal.reflectlite.Value.Len.spec` take `isPkgInit pkg_id.internal.reflectlite`).
+
+Change: the precondition gains `isPkgInit pkg_id.sort` (which gives reflectlite's: `sort` imports it now) and
+`⌜0 ≤ sint.Z s.len⌝` (true of every Go slice; `ownSlice_len` gives it from any `s ↦* xs`). The post is unchanged.
+Polarity: two premises added; the one caller, bbolt's `hashMap.Init` (`Proof/go_etcd_io/bbolt/internal/freelist/
+Impl/hashMap/hashMap__Init.lean`), discharges both (its precondition has `isPkgInit freelist`, freelist imports sort;
+`Hxl.2` from `ownSlice_len` of the ids slice). No top-level statement changes.
+
+Decision: pending: coordinator-E on #94.
