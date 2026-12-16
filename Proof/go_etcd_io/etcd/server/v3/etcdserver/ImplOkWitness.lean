@@ -12,7 +12,7 @@ model body, proved in every semantics instance with Lean's three axioms only, so
   arm: `ErrTimeout` an `errors.New` error (`applyErrIs`), whose `errors.Is` against `lease.ErrLeaseNotFound`
   is false (two leaves of different messages, `errIsTrue_leaf_ne`), so the not-found clause holds vacuously
   (`notes/axiom-review/pinS-lease.md`).
-`NewRaftLoggerZap` has none (`notes/axiom-review/pinN3-etcdserver.md`).
+`NewRaftLoggerZap` is proved over its body since pinS boot, 2026-12-16 (`notes/axiom-review/pinS-boot.md`).
 -/
 module
 
