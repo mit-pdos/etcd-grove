@@ -151,7 +151,6 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 9207729940629427119
 axiom snap.Snapshotter.DBFilePath.implOk 14660443542707621275
 axiom snap.Snapshotter.SaveDBFrom.implOk 8161497534353105872
-axiom sort.SliceIsSorted.implOk 8378477235256374625
 axiom storage.NewBackendQuota.wp_proof 14707013932301467456
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
