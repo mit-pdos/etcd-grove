@@ -108,3 +108,13 @@ equivalent restatement or definition refactor removes the reach; a fix changes t
 
 Sealing `transport.peerRtOk` behind an opaque whose type carries its body (an `irreducible_def`) would also hide the
 reach, since `constReach` does not walk an opaque's type; that would evade the rule, not satisfy it.
+
+### Outcome (2026-12-16, coordinator-E #94 7786436695: approved in principle, E reviews the restated text)
+
+- **29 of the 36 rows are fixed.**
+  - All 28 bootstrap rows: `bootstrap.wp_proof{One,Restart,Unserved,_dist}` are now stated for every reading `Q`, with their net/http premises at `Q` (`BootHttpQ.lean`). The old statements are the theorems `_lit` (`BootstrapLitLinked.lean`).
+  - `Serve_dist` x `respWriterOpq`: its precondition takes the member's process fact instead of the whole peer control.
+- **7 rows stay baselined**: `etcd_dist.Serve_dist.wp_proof` x `http.{netErrRaw, reqCtxRaw, reqRestRaw, reqStreamRaw, respCloserRaw, respReaderOpq, transportOkRaw}`.
+  - They come through `memberUpL -> srvLeaseRd -> lease.srvInvAt -> srvPeerRt -> transport.peerRtOk`, which the lease handlers' forwarding uses.
+  - Fixing them needs `leasehttp.RenewHTTP.spec` (an axiom) and `TimeToLiveHTTP.spec` restated over `Q`, and `lease.srvInvAt` given the same round-tripper slot.
+  - RenewHTTP belongs to #90 lease-timing (its proof is in progress on `lease-timing-r2lh`, with a spec change), so restating it here would conflict. This is a follow-up once #90 lands.
