@@ -133,6 +133,10 @@ import proof_roots  # noqa: E402
 
 PROG = "pin-check"
 BASELINE = os.path.join(ROOT, "etc", "pin-baseline.txt")
+# G-6 labels of interpretations (coordinator-E #94 7776616491 item 3: an interpretation that shows only that its
+# unit's axioms are jointly satisfiable, not what the code does, is labelled so in the gate's output):
+# `OPAQUE LABEL: REASON` lines, OPAQUE the full name; printed beside the opaque in the G-6 report.
+INTERP_LABELS = os.path.join(ROOT, "etc", "pin-interp-labels.txt")
 LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofReduceBool",
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
@@ -294,16 +298,31 @@ def interp_records(objs):
     return units, bad
 
 
+def interp_labels():
+    """The labels of interpretations (`INTERP_LABELS`): full opaque name -> label text."""
+    out = {}
+    if os.path.exists(INTERP_LABELS):
+        for line in open(INTERP_LABELS):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                c, _, label = line.partition(" ")
+                out[c] = label.strip()
+    return out
+
+
 def report_interps(objs, verbose):
-    """G-6's report (informational): the interpreted opaques, whether each is a unit in every run,
-    the axioms reaching one only through definitions, and the ignored `c.interp`s."""
+    """G-6's report (informational): the interpreted opaques (with their labels, `INTERP_LABELS`),
+    whether each is a unit in every run, the axioms reaching one only through definitions, and the
+    ignored `c.interp`s."""
     units, bad = interp_records(objs)
+    labels = interp_labels()
     if units:
         print(f"\n{PROG}: G-6: {len(units)} sealed opaques read as their interpretation by some witness:")
         for c in sorted(units):
             rs = units[c]
             ok = all(r["unit"] for r in rs)
-            print(f"    {short(c)}: " + ("a unit in every run" if ok else
+            lab = f" [{labels[c]}]" if c in labels else ""
+            print(f"    {short(c)}{lab}: " + ("a unit in every run" if ok else
                   "NOT a unit: " + "; ".join(sorted({r['why'] for r in rs if not r['unit']}))))
             naming = {(n["axiom"], n["witness"]) for r in rs for n in r["naming"]}
             reach = {(n["axiom"], n["witness"]) for r in rs for n in r["interpReach"]}

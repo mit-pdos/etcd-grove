@@ -824,6 +824,7 @@ theorem srvBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : srvBodyTy rd) 
   cases h1
   exact h2
 
+include hG sem in
 /-- `respHdrs`'s fact, raw (opaque). -/
 opaque respHdrsOpq (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF
 
@@ -842,6 +843,7 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 
 /-! ### The client's side (continued) -/
 
+include hG sem in
 /-- `reqRest`'s fact, raw (opaque): of the method, host, path and body only. -/
 opaque reqRestRaw (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
 
@@ -858,6 +860,7 @@ server dechunk the body (`notes/axiom-review/http-hdr-canonical.md`, `examples/p
 def reqOwn (r : Loc) (R : HReq) : IProp GF :=
   iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R ∗ ⌜hdrsCanon R.hdr⌝)
 
+include hG sem in
 /-- `reqCtx`'s fact, raw (opaque). -/
 opaque reqCtxRaw (r : Loc) (ctx : GoInterfaceOk) : IProp GF
 
@@ -1001,6 +1004,7 @@ def bodyHas (rd : GoInterface) : Body → IProp GF
 theorem bodyHas_fixed (rd : GoInterface) (bs : List w8) :
     bodyHas (GF := GF) rd (.fixed bs) = readerHas rd bs := rfl
 
+include hG sem in
 /-- `reqStream`'s fact, raw (opaque). -/
 opaque reqStreamRaw (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF
 
@@ -1041,6 +1045,7 @@ theorem cliBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : cliBodyTy rd) 
   cases h1
   exact h2
 
+include hG sem in
 /-- `respReader`'s fact, raw (opaque). -/
 opaque respReaderOpq (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
   (r : List w8) : IProp GF
@@ -1071,6 +1076,7 @@ instance respAt_persistent (resp : Loc) (st : w64) (rd : GoInterface)
     (Hd : List (GoString × GoString) → Prop) : Persistent (respAt (GF := GF) resp st rd Hd) := by
   unfold respAt; infer_instance
 
+include hG sem in
 /-- `respCloserRaw`'s fact, raw (opaque). -/
 opaque respCloserRaw (rd : GoInterface) : IProp GF
 
@@ -1096,6 +1102,7 @@ protocol does not stream; a streamed body for one it does, with the protocol's c
   | .stream Pre Φ => iprop(⌜(H.proto R.host).streamed R ∧ R.body = []⌝ ∗
       □ (H.proto R.host).sreq R γk Pre Φ)
 
+include hG sem in
 /-- `netErr`'s fact, raw (opaque). -/
 opaque netErrRaw (e : GoInterface) : IProp GF
 
@@ -1218,6 +1225,7 @@ def ClientGet_spec (H : HttpNet GF) : Prop :=
 
 /-! ### The server's side -/
 
+include hG sem in
 /-- `srvHanded`'s fact, raw (opaque). -/
 opaque srvHandedRaw (r : Loc) : IProp GF
 
@@ -1255,6 +1263,7 @@ instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
     Persistent (reqAt (GF := GF) r R rd) := by
   unfold reqAt; infer_instance
 
+include hG sem in
 /-- `bodyReader`'s fact, raw (opaque). -/
 opaque bodyReaderOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
@@ -1271,6 +1280,7 @@ theorem bodyReader_ty (rd : GoInterface) (R : HReq) (r : List w8) :
   iintro ⟨-, %h⟩
   ipureintro; exact h
 
+include hG sem in
 /-- `bodyFailed`'s fact, raw (opaque). -/
 opaque bodyFailedOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
@@ -1305,6 +1315,7 @@ def copyReadsOnly (rd : GoInterface) : Prop :=
     methodSet ri.ty !! go!"WriteTo" = none ∧ methodSet ri.ty !! go!"SyscallConn" = none ∧
     ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty
 
+include hG sem in
 /-- `bodyStreamRaw`'s fact (opaque). -/
 opaque bodyStreamOpq (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
 
@@ -1353,6 +1364,7 @@ theorem reqBody_fixed (H : HttpNet GF) (a : GoString) (R : HReq) (γk : GName) (
   · iexact Hb
   · exact absurd hs h
 
+include hG sem in
 /-- `respWriter`'s fact, raw (opaque). -/
 opaque respWriterOpq (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
   (st : Option w64) (w : List w8) : IProp GF
@@ -1585,6 +1597,7 @@ def ReadFull_stream_spec : Prop :=
             (err = GoInterface.nil → ys.length = xs.length) ∧ Pre (r ++ ys)⌝ ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err }}
 
+include hG sem in
 /-- `readErrOf`'s fact, raw (opaque). -/
 opaque readErrOfRaw (rd err : GoInterface) : IProp GF
 
@@ -1597,6 +1610,7 @@ def readErrOf (rd err : GoInterface) : IProp GF := iprop(□ readErrOfRaw rd err
 instance readErrOf_persistent (rd err : GoInterface) : Persistent (readErrOf (GF := GF) rd err) := by
   unfold readErrOf; infer_instance
 
+include hG sem in
 /-- `transportErr`'s fact, raw (opaque). -/
 opaque transportErrRaw (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
 
@@ -1871,6 +1885,7 @@ def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
           ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err ∗
             □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
+include hG sem in
 /-- `respReadAny`'s fact, raw (opaque). -/
 opaque respReadAnyRaw (rd : GoInterface) : IProp GF
 
@@ -1988,6 +2003,7 @@ def notFoundBody : GoString := go!"404 page not found\n"
 `fmt.Fprintln`, and nothing otherwise (go1.27.3 `net/http/server.go`; `examples/premisefix/httpmux`). -/
 def muxRedirBody (w : List w8) : Prop := w = [] ∨ go!"<a href=\"" <+: w
 
+include hG sem in
 /-- **A mux being built** at `m` (exclusive): its registrations so far. -/
 opaque muxOwn (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF
 
