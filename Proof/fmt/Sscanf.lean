@@ -3,15 +3,16 @@ The trust boundary: `fmt.Sscanf` (Perennial translates `fmt` names-only and has 
 scanner), for `Sscanf(s, "%d", &n)` with an `int` `n`.
 
 (etcd-grove#94 pinP, 2026-12-16) The axiom is `fmt.Sscanf.implOk`, of Perennial's `opaque` body `fmt.Sscanf.impl`,
-and `fmt.Sscanf.wp_proof` is a theorem from it. No witness: one model of the one `opaque` must meet both `fmt.Sscanf.implOk` (`"%d"`) and
-`fmt.SscanfWalName.implOk` (`"%016x-%016x.wal"`), and the latter's post fixes the stored values where
-`fmt.scanWalName` is `.ok`, so the model must parse (hexadecimal runs, the literal bytes, Go's space
-rule): a shared model of `fmt`'s scanner (`fmt.scanInt`, `fmt.scanWalName`) is needed (option (a),
-`notes/axiom-review/pinP-e1.md`).
+and `fmt.Sscanf.wp_proof` is a theorem from it. Witness (etcd-grove#94 pinP2, 2026-12-16):
+`fmt.Sscanf.implOk_witness` and `fmt.SscanfWalName.implOk_witness` prove both axioms' statements of one
+closed body, `fmt.Sscanf.model` (`Proof/fmt/SscanfModel.lean`, dispatching on the format string and
+parsing as go1.26.11's `fmt/scan.go` does), resting on Lean's axioms only
+(`notes/axiom-review/pinP2-lower.md`).
 -/
 module
 
 public import Spec.fmt.Sscanf
+public import Proof.fmt.SscanfModel
 
 @[expose] public section
 
@@ -53,6 +54,41 @@ defined) and leaves `n` unchanged on an error. Checked against Go 1.27 on `" 5"`
 bind to another body. -/
 axiom fmt.Sscanf.implOk [_root_.Perennial.fmt.Assumptions] :
   fmt.Sscanf.implSpec (GF := GF) (hG := hG) _root_.Perennial.fmt.Sscanf.impl
+
+/-- **A model of `fmt.Sscanf.impl`**: the closed body `fmt.Sscanf.model` (`Proof/fmt/SscanfModel.lean`)
+has `fmt.Sscanf.implSpec`, in every semantics instance, so interpreting the `opaque` as it turns
+`fmt.Sscanf.implOk` into this theorem; the same body witnesses `fmt.SscanfWalName.implOk`
+(etcd-grove#94 pinP2). -/
+theorem fmt.Sscanf.implOk_witness :
+    fmt.Sscanf.implSpec (GF := GF) (hG := hG) fmt.Sscanf.model := by
+  intro s sl dq p n0
+  unfold fmt.Sscanf.model
+  wp_start as ⟨Hsl, Hp⟩
+  ihave %Hlen := ownSlice_len $$ Hsl
+  simp only [List.length_cons, List.length_nil] at Hlen
+  rw [fmt.ite_t (by word)]
+  wp_apply wp_load_slice_index sl (sint.Z (W64 0)) _ dq _ (by decide) $$ [$Hsl] as Hsl
+  · ipureintro; rfl
+  wp_apply fmt.wp_parseInt
+  iintro %ok %v %Hok
+  cases ok
+  · wp_auto
+    iapply HΦ
+    iframe
+    iright
+    ipureintro
+    exact ⟨nofun, rfl⟩
+  · wp_auto
+    iapply HΦ
+    iframe
+    ileft
+    isplit
+    · ipureintro; rfl
+    · ipureintro
+      intro z hz
+      simp only [ite_true] at Hok
+      rw [Hok] at hz
+      exact Option.some.inj hz
 
 end proof
 
