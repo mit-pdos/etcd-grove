@@ -4,6 +4,7 @@ module
 public import Perennial.Code.errors
 public import Perennial.Code.time
 public import Perennial.Golang.Defn
+public import TrustedCode.github_com.xiang90.probing
 
 @[expose] public section
 
@@ -135,12 +136,16 @@ class prober.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   isUnderlying : go.IsUnderlying prober.underlying prober.underlying
   method_set : go.MethodSetIs prober.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType prober.ty) [(go!"AddHTTP", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty, (go.GoType.SliceType go.string)] false [go.error]))), (go!"Remove", (some (go.signature.Signature [go.string] false [go.error]))), (go!"RemoveAll", (some (go.signature.Signature [] false []))), (go!"Reset", (some (go.signature.Signature [go.string] false [go.error]))), (go!"Status", (some (go.signature.Signature [go.string] false [Status.ty, go.error])))]
+  ptr_Remove_unfold : MethodUnfold (go.GoType.PointerType prober.ty) go!"Remove" prober.Remove.impl
+  ptr_RemoveAll_unfold : MethodUnfold (go.GoType.PointerType prober.ty) go!"RemoveAll" prober.RemoveAll.impl
 
 attribute [instance] prober.TypeAssumptions.type_repr
   prober.TypeAssumptions.underlying
   prober.TypeAssumptions.isUnderlying
   prober.TypeAssumptions.method_set
   prober.TypeAssumptions.ptr_method_set
+  prober.TypeAssumptions.ptr_Remove_unfold
+  prober.TypeAssumptions.ptr_RemoveAll_unfold
 
 structure httpHealth [GooseExts] where
   mk ::
@@ -166,11 +171,13 @@ class httpHealth.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   underlying : go.UnderlyingDirectedEq httpHealth.ty httpHealth.underlying
   method_set : go.MethodSetIs httpHealth.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType httpHealth.ty) [(go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [])))]
+  ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType httpHealth.ty) go!"ServeHTTP" httpHealth.ServeHTTP.impl
 
 attribute [instance] httpHealth.TypeAssumptions.type_repr
   httpHealth.TypeAssumptions.underlying
   httpHealth.TypeAssumptions.method_set
   httpHealth.TypeAssumptions.ptr_method_set
+  httpHealth.TypeAssumptions.ptr_ServeHTTP_unfold
 
 structure Health [GooseExts] where
   mk ::
@@ -253,6 +260,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Health_instance : Health.TypeAssumptions
   Status_instance : Status.TypeAssumptions
   status_instance : status.TypeAssumptions
+  NewProber_unfold : FuncUnfold NewProber [] NewProber.impl
+  NewHandler_unfold : FuncUnfold NewHandler [] NewHandler.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
 
@@ -262,6 +271,8 @@ attribute [instance] Assumptions.Prober_instance
   Assumptions.Health_instance
   Assumptions.Status_instance
   Assumptions.status_instance
+  Assumptions.NewProber_unfold
+  Assumptions.NewHandler_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_time_Assumption
 

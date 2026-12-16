@@ -34,9 +34,15 @@ translate_types = true
 # (etcd-grove#94 N2b, 2026-12-15) `maxBytesReader.Read` the same way: `MaxBytesReader_implOk`'s post pins
 # the returned reader's type to `*maxBytesReader` and claims its `Read` (`io.readerOkOut`), which the
 # `Assumptions` now pin to `maxBytesReader.Read.impl`.
+# (etcd-grove#94 batch S, 2026-12-16) `Transport.RoundTrip` (roundtrip.go:29, `t.roundTrip(req)`, transport.go:611) the same way:
+# `transport.NewTimeoutTransport.implOk`'s post pins the returned round tripper to `*Transport` and claims its
+# `RoundTrip` (`http.roundTripperOk`), which the `Assumptions` now pin to `Transport.RoundTrip.impl`. And
+# `ServeMux.ServeHTTP` (server.go:2909): `http.mux_handlerOk_ok` claims the dispatch of a `*ServeMux` (`handlerOk` of
+# `interface.mkOk (ptr ServeMux) #m`), now of `ServeMux.ServeHTTP.impl` (the axiom takes the `Assumptions`).
 trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
-  "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read"]
+  "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read", "Transport.RoundTrip",
+  "ServeMux.ServeHTTP"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
