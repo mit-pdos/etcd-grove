@@ -7,6 +7,7 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 
@@ -109,6 +110,7 @@ noncomputable instance Member_typed_pointsto :
     "Name" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Name" l) v.Name' dq ∗
     "Peer" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Peer" l) v.Peer' dq ∗
     "Client" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Client" l) v.Client' dq ∗
+    "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -166,6 +168,22 @@ noncomputable instance Member_access_store_Client (l : Loc) (v : github_com.mit_
  by
   solve_pointsto_access_struct
 
+noncomputable instance Member_access_load_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_store_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (BlockingDefrag' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) BlockingDefrag' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BlockingDefrag' := BlockingDefrag' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
 end def_
 end Member
 
@@ -185,6 +203,9 @@ noncomputable instance ServerCfg_typed_pointsto :
     "SnapCount" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"SnapCount" l) v.SnapCount' dq ∗
     "CatchUp" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CatchUp" l) v.CatchUp' dq ∗
     "Auth" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"Auth" l) v.Auth' dq ∗
+    "CorruptCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CorruptCheckTime" l) v.CorruptCheckTime' dq ∗
+    "CompactHashCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq ∗
+    "InitialCorruptCheck" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -271,6 +292,54 @@ noncomputable instance ServerCfg_access_store_Auth (l : Loc) (v : github_com.mit
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"Auth" l) v.Auth' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"Auth" l) Auth' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Auth' := Auth' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_load_CorruptCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CorruptCheckTime" l) v.CorruptCheckTime' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CorruptCheckTime" l) v.CorruptCheckTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_store_CorruptCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (CorruptCheckTime' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CorruptCheckTime" l) v.CorruptCheckTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CorruptCheckTime" l) CorruptCheckTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CorruptCheckTime' := CorruptCheckTime' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_load_CompactHashCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_store_CompactHashCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (CompactHashCheckTime' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CompactHashCheckTime" l) v.CompactHashCheckTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"CompactHashCheckTime" l) CompactHashCheckTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CompactHashCheckTime' := CompactHashCheckTime' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_load_InitialCorruptCheck (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerCfg_access_store_InitialCorruptCheck (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (InitialCorruptCheck' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"InitialCorruptCheck" l) v.InitialCorruptCheck' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg go!"InitialCorruptCheck" l) InitialCorruptCheck' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialCorruptCheck' := InitialCorruptCheck' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

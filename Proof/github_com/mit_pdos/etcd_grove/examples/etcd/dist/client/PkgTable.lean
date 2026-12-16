@@ -1216,7 +1216,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h233 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h22, h18, h44, h124, h181, True.intro⟩
+    exact ⟨h22, h18, h44, h11, h124, h181, True.intro⟩
   have h234 : GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1252,7 +1252,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h242 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h48, h105, h120, h232, h231, h71, h208, h67, h10, h233, h18, h234, h240, h235, h238, h22, h230, h109, h241, h236, h237, h239, True.intro⟩
+    exact ⟨h12, h11, h48, h105, h120, h232, h231, h71, h208, h67, h10, h233, h18, h234, h240, h230, h110, h235, h238, h22, h109, h241, h236, h237, h239, True.intro⟩
   exact h242
 
 end table

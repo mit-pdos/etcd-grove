@@ -700,7 +700,14 @@ PROJECTS = [
         # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
         # Then (2026-12-10, lease-timing landing, #90) 8b012706e, branch `lease-landing-merge/2026-12-10`: the
         # lease fixes' e1c6e849a with ffcd2bf6e merged in (both on 94728676f, no conflict). One pin for both lines.
-        rev="8b012706e4ed5e5ceee5e41ab985c8f7ee0d4ede",
+        # Then (2026-12-16, defrag-hash phase 1, #92 7754198853, approved by Frans) 319645612, branch
+        # `fix-hashkv-empty-keep/2026-12-16` (on 8b012706e): etcd-io/etcd PR #22515 (de2627f9f, fixing
+        # #22517) cherry-picked unchanged: `hashByRev` filters the revisions at or below the compaction
+        # revision by `Keep(compactRev)` when `Keep(rev)` is empty, so that HashKV does not depend on the
+        # physical compaction's progress and the periodic corruption check raises no false CORRUPT alarm
+        # (issues/etcd-hashkv-compaction-no-live-key-false-corrupt.md). The test is 72474c37a
+        # (`TestPeriodicCheckNoFalseAlarmDuringCompaction`, tests/integration: fails on 72474c37a, passes on 319645612).
+        rev="319645612730582cad30cb2cdeb96829b95beef1",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
