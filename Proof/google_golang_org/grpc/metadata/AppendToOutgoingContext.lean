@@ -5,7 +5,7 @@ context's value at `mdOutgoingKey{}` is a `rawMD` grpc made or none (`metadata.o
 `rawMD` shares its map and appends one fresh row `[k, v]` (the key unchanged by `strings.ToLower`,
 `metadata.lowerKey`), all frozen read-only; `context.WithValue` stores it, and the new `*valueCtx` is a
 context with `ctx`'s descriptor and innermost `*cancelCtx` (Perennial `isContext_valueCtx_notIntPtr_of`,
-over `innerCancelCtx ctx cd`).
+and `isContext_innerCancelCtx`).
 -/
 module
 
@@ -276,8 +276,9 @@ theorem metadata.AppendToOutgoingContext.wp_proof
         #(zero_val google_golang_org.grpc.metadata.mdOutgoingKey)⟩ _ 2
         metadata.mdOutgoingKey_comparableN) $$ [$Pctx] as %q ⟨#Hf, #Hk, #Hv⟩
     ihave #Hq := _root_.Perennial.context.isContext_valueCtx_notIntPtr_of wp_VLoad q ctx _ _ cd
-      metadata.mdOutgoingKey_notIntPtr $$ [$Pctx $Hctx $Hinner $Hf $Hk $Hv]
-    icases Hq with ⟨#Hqc, #Hqi⟩
+      metadata.mdOutgoingKey_notIntPtr $$ [$Pctx $Hctx $Hf $Hk $Hv]
+    ihave #Hqi := _root_.Perennial.context.isContext_innerCancelCtx _ _ $$ Hq
+    icases Hq with #Hqc
     try wp_auto
     -- the new value: `ctx`'s map, the rows and `[k, v]`
     have hrs : ([∗list] i ↦ sl ∈ rsl, sl ↦*□ ((rows ++ [[k, v]]).getD i [])) =
