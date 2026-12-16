@@ -17,6 +17,36 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `wp_load`/`wp_store` ran one `Access` search per hypothesis: ~0.5s per `wp_apply` in large contexts (2026-12-16, #91 wpapply)
+
+- **Gap.** `wp_auto` (and so every `wp_apply`'s continuation) takes a load or store by trying
+  `Access (l ↦ ?v) _ P ?P'` on each hypothesis `P` in turn (`Mem.lean` `iWpLoadStepV`/`iWpStoreStep`;
+  `hypsListFor` promotes only a points-to at syntactically the same address). Each failing search costs ~6ms,
+  because it redoes the `AccessStrict` subgoal (searched from the address, independent of `P`, over the thousands
+  of generated struct field instances). With 100-240 hypotheses and the points-to near the end (an address such as
+  `epAppliedIAddr ep`, not syntactically `StructFieldRef … ep`) that was ~0.5s per step: 7520 searches, 27.1s of
+  `WriterIncomingWalkLinked`'s 74s; 15383 searches, 98.6s of `NewServerFreshGuardedLinked`'s 376s (profiled,
+  `/shared/tmp/ps2/wpapply/prof-whole.out`).
+- **Needed by.** The critical-path linking proofs (`examples/etcd/dist/crash/m1`, the `NewServer*` family,
+  `EtcdServer__applyEntryNormal`); every proof with loads in a large context.
+- **Workaround here.** None (proof-side, a hypothesis could be moved to the end of the context).
+- **Change.** Perennial branch `wpapply-perf`: `accessFilter` computes once per load/store the chain
+  `A = Y₀, Y₁, …` (`Yₖ₊₁` the solution of `AccessStrict Yₖ Yₖ' ?Y ?Y'`, by the same IPM search) and skips the
+  hypotheses that unify (in the search's configuration) with none of them. Exact when `Access` has only its two
+  instances (checked; otherwise no filtering), since iris-lean's IPM search never backtracks into a solved
+  subgoal. Options `goose.wp.accessFilter` (on) and `goose.wp.accessFilterCheck` (off: runs the skipped searches
+  and fails if one succeeds). A full etcd-grove and Perennial build with the check on found no mismatch.
+  Measured (per-module CPU, paired cold builds on the VM): `WriterIncomingWalkLinked` 69->42s,
+  `NewServerFreshGuardedLinked` 194->140s, `EtcdServer__applyEntryNormal` 404->252s, `NewServerR` 289->191s,
+  the `NewServer*`/`NewServerRestartCore*` family about -33%, `SnapApplyWalk` 122->63s; etcd-grove's total CPU -4%.
+  Paired `lake env lean` (same VM, same time; wall s, before -> after): `WriterIncomingWalkLinked` 141->63,
+  `NewServerFreshGuardedLinked` 358->243, `WriterIncomingApplyAllLinked` 50->21, `RestartBootstrapPreLinked` 35->18,
+  `NewServerRestartGuardedLinked` 303->235, `EtcdServer__applyEntryNormal` 251->208, `NewServerR` 269->226.
+  Status: perennial#751 (branch `wpapply-perf`, `cb64d1b70`; framework change, reviewer upamanyus), then a pin bump.
+- **Left.** After the fix, the next costs in these proofs are iris-lean's `iframe` (one `Frame` search per
+  hypothesis, 5-7s per module) and `wp_auto`'s whole-expression `simp` that changes nothing (`iWpExprSimp`:
+  `needsGooseSimp` answers yes, 25-48ms per `wp_apply`).
+
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
