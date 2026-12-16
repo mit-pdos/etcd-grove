@@ -44,7 +44,9 @@ a fact `err = interface.mkOk T v` on a `GoInterface` (an error, a stream) is sub
 so that it reaches the `GoInterfaceOk` a predicate binds inside (`∃ ei, ⌜err = ok ei⌝ ∗ …`, `∀ ei,
 ⌜err = ok ei⌝ → …`, a `match`); **G-2**, a method under a method-set guard (`if methodSet T !! m =
 some sig then … else …`, `⌜methodSet T !! m = some sig⌝ → …`) is not claimed when a `go.MethodSetIs`
-fact of a class the axiom takes says `T`'s method set has no `m`. `--selftest` runs the gate's own
+fact of a class the axiom takes says `T`'s method set has no `m`. **G-5** (#94 batch S): an extension's
+`ExtSemantics` instance (declared in a `GooseLang.Ext` module: trusted semantics) is not unfolded, as
+an abstract semantics binder is not. `--selftest` runs the gate's own
 tests (`etc/pin-tests/PinCheckTests.lean`: rows these rules clear, and the negative cases that must
 stay flagged).
 
@@ -52,7 +54,8 @@ A dependency named only negatively in the conclusion (a precondition, typically 
 `isPkgInit`: `where: "pre"` in the raw output) is assumed by the axiom, not claimed, and not gated.
 
 An axiom with a valid **witness** has no `dyn`/`dyn-cb` finding: a theorem, found whatever its name,
-that is the axiom's statement with its `opaque` constants replaced by closed terms, resting only on
+that is the axiom's statement with its `opaque` function bodies (type `val`: `X.impl`, `X.init`; any
+other opaque, a predicate, stays as it is) replaced by closed terms, resting only on
 Lean's three axioms, whose hypotheses are the axiom's own binders, classes the translation generates,
 the framework classes of `witnessFrameworkClasses` (only `go.Semantics`) and specs over translated
 bodies, all checked mechanically (`etc/PinCheck.lean`, "Witnesses";
@@ -67,7 +70,7 @@ collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
                      [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [--no-uly-iface]
-                     [--no-closure] [-v]
+                     [--no-closure] [--no-extstep] [--witness-any-opaque] [-v]
     etc/pin-check.py --selftest
 
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
@@ -77,7 +80,9 @@ finding still fails), and renames a line `unpinned AX T.M` that the named-interf
 `--md FILE` writes the full list grouped by package. `--raw` keeps the Lean runs' output,
 `--reuse-raw` judges a kept output without running Lean. `--no-tyeq` (the walk without type facts)
 `--no-msguard` (method-set guards not decided), `--no-witness` (witnesses ignored), `--no-uly-iface`
-and `--no-closure` (also with `--reuse-raw`: the kept closure findings dropped) show what those rules
+and `--no-closure` (also with `--reuse-raw`: the kept closure findings dropped), `--no-extstep` (G-5
+off: extensions' `ExtSemantics` unfolded) and `--witness-any-opaque` (a witness may replace any opaque,
+not only `val` bodies) show what those rules
 change; never with `--check --update`. A valid witness that takes a class its axiom does not is
 listed (informational: "a witness takes no class its axiom lacks", #94).
 
@@ -423,7 +428,10 @@ def selftest():
     (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
     `clear_g1_*` also with `--no-subst` (G-1's substitution alone off: the type-fact rule before it
     does not clear them); `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` finding and no `dyn`;
-    `closure_*` with `--no-closure` no finding."""
+    `closure_*` with `--no-closure` no finding; `clear_g5_*` with `--no-extstep` an `unpinned` finding;
+    `clear_w3_*` a `dyn`/`dyn-cb` finding when witnesses are ignored; `flag_*_w3_*` with
+    `--witness-any-opaque` no finding (its witness, which replaces an opaque predicate, is what the
+    val-only restriction rejects)."""
     def run(*flags):
         r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"),
                                             f"--test={TESTS}", *flags),
@@ -433,15 +441,16 @@ def selftest():
             sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
             sys.exit(f"{PROG}: selftest: etc/PinCheck.lean exited {r.returncode}")
         axs = findings(json.loads(l) for l in r.stdout.splitlines() if l.startswith("{"))
-        out = {}
+        out, nowit = {}, {}
         for name, o in axs.items():
             rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
             rows += [("closure", c["key"]) for c in closure_findings(o)]
             if o.get("trunc") or o.get("closureTrunc"):
                 rows.append(("trunc", "-"))
             out[name.rsplit(".", 1)[-1]] = rows
-        return out
-    res = run()
+            nowit[name.rsplit(".", 1)[-1]] = [(category(d), d["key"]) for d in o["deps"] if category(d)]
+        return out, nowit
+    res, nowit = run()
     bad, n = [], 0
     for last, rows in sorted(res.items()):
         if last.startswith("clear_"):
@@ -461,20 +470,33 @@ def selftest():
             n += 1
             if not any(k == "closure" for k, _ in rows):
                 bad.append(f"{last}: expected a closure finding, got {rows}")
-    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard")):
-        ctl = run(flag)
+    for last, rows in sorted(nowit.items()):
+        if last.startswith("clear_w3_"):
+            n += 1
+            if not any(k in ("dyn", "dyn-cb") for k, _ in rows):
+                bad.append(f"{last} without its witness (control): expected a dyn finding, got {rows}")
+    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard"),
+                       ("g5", "--no-extstep")):
+        ctl, _ = run(flag)
+        want = ("unpinned",) if rule == "g5" else ("dyn", "dyn-cb")
         for last, rows in sorted(ctl.items()):
             if last.startswith(f"clear_{rule}_"):
                 n += 1
-                if not any(k in ("dyn", "dyn-cb") for k, _ in rows):
-                    bad.append(f"{last} with {flag} (control): expected a dyn finding, got {rows}")
-    ctl = run("--no-uly-iface")
+                if not any(k in want for k, _ in rows):
+                    bad.append(f"{last} with {flag} (control): expected a {'/'.join(want)} finding, got {rows}")
+    ctl, _ = run("--witness-any-opaque")
+    for last, rows in sorted(ctl.items()):
+        if last.startswith("flag_") and "_w3_" in last:
+            n += 1
+            if rows:
+                bad.append(f"{last} with --witness-any-opaque (control): expected no finding, got {rows}")
+    ctl, _ = run("--no-uly-iface")
     for last, rows in sorted(ctl.items()):
         if last.startswith("flag_") and "_ul_" in last:
             n += 1
             if not any(k == "unpinned" for k, _ in rows) or any(k.startswith("dyn") for k, _ in rows):
                 bad.append(f"{last} with --no-uly-iface (control): expected an unpinned finding and no dyn, got {rows}")
-    ctl = run("--no-closure")
+    ctl, _ = run("--no-closure")
     for last, rows in sorted(ctl.items()):
         if last.startswith("closure_"):
             n += 1
@@ -504,6 +526,8 @@ def main():
     ap.add_argument("--no-msguard", action="store_true")
     ap.add_argument("--no-uly-iface", action="store_true")
     ap.add_argument("--no-closure", action="store_true")
+    ap.add_argument("--no-extstep", action="store_true")
+    ap.add_argument("--witness-any-opaque", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
@@ -511,8 +535,10 @@ def main():
         return selftest()
     global USE_WITNESS
     USE_WITNESS = not a.no_witness
-    if (a.no_tyeq or a.no_witness or a.no_msguard or a.no_uly_iface or a.no_closure) and (a.update or a.init):
-        sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness/--no-uly-iface/--no-closure are for "
+    if (a.no_tyeq or a.no_witness or a.no_msguard or a.no_uly_iface or a.no_closure or a.no_extstep
+            or a.witness_any_opaque) and (a.update or a.init):
+        sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness/--no-uly-iface/--no-closure/--no-extstep/"
+                 "--witness-any-opaque are for "
                  "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
@@ -526,7 +552,8 @@ def main():
         proof_roots.check_built(PROG, lean_env())
         extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
             + (["--no-msguard"] if a.no_msguard else []) + (["--no-uly-iface"] if a.no_uly_iface else []) \
-            + (["--no-closure"] if a.no_closure else [])
+            + (["--no-closure"] if a.no_closure else []) + (["--no-extstep"] if a.no_extstep else []) \
+            + (["--witness-any-opaque"] if a.witness_any_opaque else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")

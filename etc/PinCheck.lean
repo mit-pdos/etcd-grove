@@ -4,9 +4,11 @@
     lake env lean --run etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE...
     lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
 
-(`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`: the walk without type
-facts, without G-1's substitutions, without G-2's guards, with `MethodResolve` on a named interface type
-a table entry, without the translate-closure rule, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
+(`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
+`--witness-any-opaque`: the walk without type facts, without G-1's substitutions, without G-2's guards,
+with `MethodResolve` on a named interface type a table entry, without the translate-closure rule, with
+extensions' `ExtSemantics` unfolded (G-5 off), with witnesses free to replace any `opaque`, for
+comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
 gate's tests: `etc/pin-check.py --selftest`)
 
 normally through `etc/pin-check.py`, which takes the axioms from `.lake/tcb.json` and the module
@@ -48,7 +50,8 @@ precondition's own hypothesis ("Direct claims" below); a type fact in force make
 type a fixed one ("Type facts" below); `MethodResolve` on a named type a class of the axiom gives an
 interface underlying type is one too ("Named interface types" below). An entry the conclusion claims
 that a class pins to a translated body brings in the entries that body calls: those no class of the
-axiom pins are `closure` dependencies ("The translate-closure rule" below). Past `--fuel` unfoldings of uncached terms the walk stops
+axiom pins are `closure` dependencies ("The translate-closure rule" below). An extension's
+`ExtSemantics` instance is not unfolded ("Extension step relations" below). Past `--fuel` unfoldings of uncached terms the walk stops
 and notes `trunc`.
 
 Keys: a function is its Go name (the string its constant unfolds to; both branches of an `if`) and
@@ -185,9 +188,52 @@ def funcKey (env : Environment) (f targs : Expr) : String :=
 def methKey (env : Environment) (t m : Expr) : String :=
   renderType env t ++ "." ++ (strOf? env m).getD "?"
 
-/-- Whether a definition's body reaches a target constant, transitively through definitions. -/
-partial def reaches (env : Environment) (memo : IO.Ref (Std.HashMap Name Bool)) (c : Name) :
-    IO Bool := do
+/-! ### Extension step relations (G-5)
+
+An axiom stated over a concrete extension list (`netShaExts`, with its `GooseSemantics`
+`netShaExtsSemantics`, SwiftPaxos's `encoding/gob` axioms) names that list's semantics, a tuple of
+the extensions' `ExtSemantics` instances; unfolded, the reflection extension's step
+(`ReflectOpStep`, Perennial `GooseLang/Ext/Reflect/Impl.lean`) resolves `FuncResolve f ts` for an
+`f` it quantifies over, and the walk reported `unpinned … ?[?]`. That `FuncResolve` is not a claim
+of the axiom about the function table: it is the extension's trusted semantics, a step the machine
+takes on the table whatever the table is, exactly like `go.Semantics`'s own steps
+(`method_interface_ok` resolves `methods i.ty m` for every `i`), which the walk never unfolds
+either (they are fields of a class binder, `GooseSemantics.sems` of an abstract instance in every
+other axiom). So an `ExtSemantics` instance is an atom: a constant whose type is
+`ExtSemantics E` is not unfolded (`reaches` is false for it), exactly when it is declared in an
+extension's module (a module path with `GooseLang.Ext` in it: Perennial's
+`Perennial.GooseLang.Ext.<Name>.*`, this repository's `GooseLang.Ext.<Name>.*`), where an
+extension's trusted semantics lives (CLAUDE.md, "Layout": part of the trust base, reviewed as
+such). Only the instance stops: the extension list, the `GooseSemantics` tuple, `HasExt` and
+everything else the statement names are walked as before, so a table entry the statement claims
+beside the semantics (a `WP` of a call, a spec hypothesis) is still found, and an `ExtSemantics`
+declared anywhere else (an axiom's own file) is unfolded as before: `unpin_g5_*`. `--no-extstep`
+turns the rule off, for comparison. -/
+
+def nExtSemantics : Name := `Perennial.ExtSemantics
+
+/-- Whether `c` is an extension's `ExtSemantics` instance declared in an extension's module
+("Extension step relations"). -/
+def isExtSemanticsInst (env : Environment) (c : Name) : Bool :=
+  match env.find? c with
+  | some ci =>
+    (stripForallsTy ci.type).isAppOf nExtSemantics &&
+      (match env.getModuleIdxFor? c with
+       | some i =>
+         let cs := env.header.moduleNames[i.toNat]!.components
+         (cs.zip cs.tail).any fun (a, b) => a == `GooseLang && b == `Ext
+       | none => false)
+  | none => false
+where
+  stripForallsTy : Expr → Expr
+    | .forallE _ _ b _ => stripForallsTy b
+    | .mdata _ e => stripForallsTy e
+    | e => e
+
+/-- Whether a definition's body reaches a target constant, transitively through definitions
+(`extStep`: an extension's `ExtSemantics` instance is an atom, "Extension step relations"). -/
+partial def reaches (env : Environment) (memo : IO.Ref (Std.HashMap Name Bool)) (c : Name)
+    (extStep : Bool := true) : IO Bool := do
   if targets.contains c then return true
   if let some b := (← memo.get)[c]? then return b
   memo.modify (·.insert c false)  -- cycles: assume no
@@ -195,11 +241,12 @@ partial def reaches (env : Environment) (memo : IO.Ref (Std.HashMap Name Bool)) 
   -- decoded leaves (data, not a call)
   if (env.getModuleIdxFor? c).any (fun i => env.header.moduleNames[i.toNat]! == `Perennial.GooseLang.Countable) then
     return false
+  if extStep && isExtSemanticsInst env c then return false
   let r ← match env.find? c with
     | some (.defnInfo d) => do
       let mut r := false
       for c' in d.value.getUsedConstants do
-        if ← reaches env memo c' then r := true; break
+        if ← reaches env memo c' extStep then r := true; break
       pure r
     | _ => pure false
   memo.modify (·.insert c r)
@@ -483,6 +530,10 @@ structure Ctx where
   uly : Bool := true
   /-- `--no-closure`: the translate-closure rule off (for comparison) -/
   closure : Bool := true
+  /-- `--no-extstep`: extensions' `ExtSemantics` instances unfolded (G-5 off, for comparison) -/
+  extStep : Bool := true
+  /-- `--witness-any-opaque`: a witness may replace any `opaque`, not only function bodies (for comparison) -/
+  wval : Bool := true
   /-- the translate-closure rule's walks of translated bodies: (body, `ifaces` fingerprint) → the
   entries the body names (with their body constants) and whether the walk was truncated -/
   bcache : IO.Ref (Std.HashMap (Name × UInt64) (Array ((String × String) × Name) × Bool))
@@ -1059,7 +1110,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
         if oi.type.getForallBody.consumeMData.getAppFn.isConstOf `Perennial.val then cx.opaqueVals.modify (·.insert c)
       | _ => pure ()
       let unfolded ← if targets.contains c then pure false else do
-        if ← reaches env cx.rmemo c then
+        if ← reaches env cx.rmemo c cx.extStep then
           if !e.hasLooseBVars then
             -- a closed term (its variables renamed canonically): its dependencies cached
             let (ce, ceqs) := canon e eqs
@@ -1164,7 +1215,13 @@ Checked mechanically, whatever its name (coordinator-E, #94 7746664961):
   metavariables in the axiom's context; the two must be definitionally equal (`isDefEq`, at
   instance transparency); and each opaque must then have been replaced by one closed term: every
   occurrence's value depends on no variable but its own arguments (`GooseExts`, ...), and all are
-  `λ a₁ … aₖ, t` for the same `t`;
+  `λ a₁ … aₖ, t` for the same `t`; and only an opaque **function body** may be replaced: an `opaque`
+  of type `val` (`isValOpaque`: a trusted `X.impl`, a goose `X.init`). Any other opaque the statement
+  names (a predicate, `vecLabels`; a ghost name; a type) must be the witness's own, unchanged:
+  replacing a predicate by `True` would prove the statement of a different predicate, not the axiom's
+  post over the real function's body (#94 batch S). A candidate matching only by replacing one is
+  rejected as `replaces opaques that are not function bodies`. `--witness-any-opaque` lifts this, for
+  comparison;
 - **the axioms**: `collectAxioms` of the witness (as `#print axioms`) is within `propext`,
   `Classical.choice`, `Quot.sound`;
 - **the hypotheses**: a binder of the witness left unassigned is a hypothesis; each must be the type
@@ -1196,18 +1253,27 @@ structure WitMatch where
   instTys : Array Expr := #[]
   subst : Array (Name × String) := #[]
 
-def witnessMatch (axTy wTy : Expr) : MetaM (Except String WitMatch) := do
+/-- Whether `c` is an `opaque` function body: of type `val` under its binders (a trusted `X.impl`, a
+goose `X.init`), the only opaques a witness may replace ("Witnesses"). -/
+def isValOpaque (env : Environment) (c : Name) : Bool :=
+  match env.find? c with
+  | some (.opaqueInfo oi) => (stripForalls oi.type).getAppFn.isConstOf `Perennial.val
+  | _ => false
+
+def witnessMatch (axTy wTy : Expr) (wval : Bool := true) : MetaM (Except String WitMatch) := do
   let env ← getEnv
   let ops := (opaquesOf env axTy).map (·.1)
   forallTelescope axTy fun xs ca => do
     -- every application of an opaque, `c a₁ … aₖ`, a metavariable (in the axiom's context)
-    let occs ← IO.mkRef (#[] : Array (Name × Array Expr × Expr))
+    let occs ← IO.mkRef (#[] : Array (Name × Array Expr × Expr × Expr))
     let ca' ← Meta.transform ca (pre := fun e => do
       match e.getAppFn with
       | .const c _ =>
-        if ops.contains c then
+        -- only the function bodies (`isValOpaque`) are holes; any other opaque stays itself, so the
+        -- witness must state it unchanged (its arguments may still hold holes)
+        if ops.contains c && (!wval || isValOpaque env c) then
           let mv ← mkFreshExprMVar (← inferType e)
-          occs.modify (·.push (c, e.getAppArgs, mv))
+          occs.modify (·.push (c, e.getAppArgs, mv, e))
           return .done mv
         return .continue
       | _ => return .continue)
@@ -1216,9 +1282,12 @@ def witnessMatch (axTy wTy : Expr) : MetaM (Except String WitMatch) := do
     let mut r : WitMatch := {}
     -- each opaque replaced by one closed term: the value of `c a₁ … aₖ` depends on the arguments only
     let mut closed : Std.HashMap Name Expr := {}
-    for (c, as, mv) in ← occs.get do
+    for (c, as, mv, e0) in ← occs.get do
       let v ← instantiateMVars mv
       if v.hasMVar then return .error s!"{c}'s replacement is not determined"
+      -- (`wval` off, for comparison and for `findWitness`'s report) an opaque that is not a function
+      -- body, kept as it is: nothing substituted
+      if !isValOpaque env c && v.headBeta == e0 then continue
       let afv := (as.filter (·.isFVar)).toList.eraseDups.toArray
       -- an instance argument the opaque does not take, used only where it reduces away
       -- (`intoVal ()` takes `GoGlobalContext`): the subterms naming it put in weak head normal form
@@ -1372,8 +1441,22 @@ def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Ar
     let axs ← runMeta env (collectAxioms w)
     let bad := axs.filter (!leanAxioms.contains ·)
     unless bad.isEmpty do why := why.push (w, s!"rests on {bad.toList}"); continue
-    let r ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type)) (hb := 200000000)
+    let r ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type cx.wval)) (hb := 200000000)
       catch e => pure (.error s!"error: {e}")
+    -- a candidate that matches only when a non-`val` opaque may be replaced: said so (the batch S
+    -- restriction's report)
+    let r ← match r with
+      | .error s =>
+        if !cx.wval || s != "statement differs" then pure r else
+        let r' ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type false)) (hb := 200000000)
+          catch _ => pure (.error "")
+        match r' with
+        | .ok m' =>
+          let nv := m'.subst.filter fun (c, _) => !isValOpaque env c
+          if nv.isEmpty then pure r else
+          pure (.error s!"replaces opaques that are not function bodies (`val`): {nv.toList.map fun (c, v) => s!"{c} := {v}"}")
+        | .error _ => pure r
+      | .ok _ => pure r
     match r with
     | .error s => why := why.push (w, s)
     | .ok m =>
@@ -1577,7 +1660,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   -- `--test=FILE`: the gate's own tests (`etc/pin-tests/`, `etc/pin-check.py --selftest`): the file
   -- is elaborated (its imports built), and its own axioms checked
   if testFile.isNone && (axFile.isNone || mods.isEmpty) then
-    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure]"
+    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure] [--no-extstep] [--witness-any-opaque]"
     return 2
   let (env, names) ← match testFile, axFile with
     | some tf, _ => do
@@ -1608,7 +1691,9 @@ unsafe def main (args : List String) : IO UInt32 := do
                     subst := !args.contains "--no-subst",
                     msets := ← IO.mkRef {}, msetFp := ← IO.mkRef 0,
                     ifaces := ← IO.mkRef {}, uly := !args.contains "--no-uly-iface",
-                    closure := !args.contains "--no-closure", bcache := ← IO.mkRef {} }
+                    closure := !args.contains "--no-closure", bcache := ← IO.mkRef {},
+                    extStep := !args.contains "--no-extstep",
+                    wval := !args.contains "--witness-any-opaque" }
   let mut n : Nat := 0
   for nm in names do
     cx.stats.set {}
