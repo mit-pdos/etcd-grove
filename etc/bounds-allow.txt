@@ -331,3 +331,6 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/(Server|
 spec-receipt ^Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach\.lean$
 # owner: the store's `ReceiptBoundLe` ((C′))
 spec-receipt ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore\.lean$
+
+# (#94 pinH H0, 2026-12-16) `Serve_specOfP`, the copy over the `HttpPreds` record of `Serve_specOf` (Boundary.lean, the stock's one owner, counted in the baseline): the same triple, restated so that `Serve_implOk` names its sealed predicates; `Serve_specOfP_lit` proves it equal by `rfl`.
+stock ^Proof/net/http/Preds\.lean$ decl=^Serve_specOfP$
