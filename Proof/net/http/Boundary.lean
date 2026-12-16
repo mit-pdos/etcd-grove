@@ -788,10 +788,57 @@ theorem owsTrim_ok (v : GoString) (h : hdrValOk v) : owsTrim v = v := by
     simp only [List.dropWhile, hw]
     rw [← hr, List.reverse_reverse]
 
-/-- **A response writer's header map, holding `hs`, not yet committed** (exclusive, opaque;
+/-- (etcd-grove#94 batch S http2, 2026-12-16) **The Go type of a server's response writer**: a `*http.response`. Go's
+server (`http.Serve(l, h)`, `(&Server{Handler: h}).Serve(l)`, go1.27.3 `net/http/server.go:3036-3039`) over a
+`*net.TCPListener` (`httpListenerAt`) serves HTTP/1 only: its connections have no `ConnectionState`, so no TLS nor HTTP/2
+(`conn.serve`, `server.go:1981-2042`), and a nil `Protocols` has no unencrypted HTTP/2 (`:2063`, `protocols`
+`:3658-3690`); its writer is `w = &response{...}` (`readRequest`, `:1105`), handed to the handler as is (`:2157`,
+`serverHandler.ServeHTTP` `:3427-3436`, `ServeMux.ServeHTTP` `:2909-2923`). -/
+def srvWriterTy (wr : GoInterface) : Prop :=
+  ∃ wi : GoInterfaceOk, wr = GoInterface.ok wi ∧
+    wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty
+
+/-- (etcd-grove#94 batch S http2, 2026-12-16) **The Go types of a server's request body**: a `*http.body` or `noBody`
+(`readTransfer`, go1.27.3 `net/http/transfer.go:571-589`; `readRequest` panics on any other, `server.go:1093-1101`), or,
+for an `Expect: 100-continue` request, an `*expectContinueReader` wrapping the body (`server.go:2125-2131`); over HTTP/1
+only (`srvWriterTy`). -/
+def srvBodyTyOk (t : go.GoType) : Prop :=
+  t = go.GoType.PointerType _root_.Perennial.net.http.body.ty ∨ t = _root_.Perennial.net.http.noBody.ty ∨
+    t = go.GoType.PointerType _root_.Perennial.net.http.expectContinueReader.ty
+
+/-- A server's request body is of a type of `srvBodyTyOk`. -/
+def srvBodyTy (rd : GoInterface) : Prop :=
+  ∃ ri : GoInterfaceOk, rd = GoInterface.ok ri ∧ srvBodyTyOk ri.ty
+
+theorem srvWriterTy_ok {wr : GoInterface} {wi : GoInterfaceOk} (h : srvWriterTy wr) (hw : wr = GoInterface.ok wi) :
+    wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty := by
+  obtain ⟨wi', h1, h2⟩ := h
+  rw [hw] at h1
+  cases h1
+  exact h2
+
+theorem srvBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : srvBodyTy rd) (hr : rd = GoInterface.ok ri) :
+    srvBodyTyOk ri.ty := by
+  obtain ⟨ri', h1, h2⟩ := h
+  rw [hr] at h1
+  cases h1
+  exact h2
+
+/-- `respHdrs`'s fact, raw (opaque). -/
+opaque respHdrsOpq (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF
+
+/-- **A response writer's header map, holding `hs`, not yet committed** (exclusive;
 2026-10-23, rafthttp stage 5e): what `w.Header()` lends, and what the first `WriteHeader` or
-`Write` commits. -/
-opaque respHdrs (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF
+`Write` commits. (etcd-grove#94 batch S http2, 2026-12-16) Of a server's writer, a `*response` (`srvWriterTy`): until
+then opaque, now the opaque fact and the type. -/
+def respHdrs (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF :=
+  iprop(respHdrsOpq wr hs ∗ ⌜srvWriterTy wr⌝)
+
+theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
+    respHdrs (GF := GF) wr hs ⊢ ⌜srvWriterTy wr⌝ := by
+  unfold respHdrs
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-! ### The client's side (continued) -/
 
@@ -1159,17 +1206,40 @@ instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
     Persistent (reqAt (GF := GF) r R rd) := by
   unfold reqAt; infer_instance
 
+/-- `bodyReader`'s fact, raw (opaque). -/
+opaque bodyReaderOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+
 /-- **A request body's reader** for `R`, having read `r` (exclusive): reads stay a prefix of
-`R.body`; `EOF` only once all of it is read, unless a `Read` failed first (`bodyFailed`). -/
-opaque bodyReader (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+`R.body`; `EOF` only once all of it is read, unless a `Read` failed first (`bodyFailed`).
+(etcd-grove#94 batch S http2, 2026-12-16) Of a server's body type (`srvBodyTy`): until then opaque, now the opaque fact
+and the type. -/
+def bodyReader (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF :=
+  iprop(bodyReaderOpq rd R r ∗ ⌜srvBodyTy rd⌝)
+
+theorem bodyReader_ty (rd : GoInterface) (R : HReq) (r : List w8) :
+    bodyReader (GF := GF) rd R r ⊢ ⌜srvBodyTy rd⌝ := by
+  unfold bodyReader
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
+
+/-- `bodyFailed`'s fact, raw (opaque). -/
+opaque bodyFailedOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
 /-- **A request body's reader after a failed `Read`** for `R`, having read `r` (exclusive; #85
 hashkv3, 2026-12-05, coordinator-E #85 7426660907): a `Read` returned an error other than `io.EOF`
 (`bodyRead_spec`). Only `Close` takes it (`ReqBodyClose_spec`); nothing is said of a later `Read`:
 after `io.ErrUnexpectedEOF` (an HTTP/1 body shorter than its `Content-Length`), Go's body reader
 returns `(0, io.EOF)` short of `R.body` (go1.27.3 `net/http/transfer.go:861-885`, `sawEOF`;
-`examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. -/
-opaque bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+`examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. (etcd-grove#94 batch S http2,
+2026-12-16) Of a server's body type (`srvBodyTy`), as `bodyReader`. -/
+def bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF :=
+  iprop(bodyFailedOpq rd R r ∗ ⌜srvBodyTy rd⌝)
+
+theorem bodyFailed_ty (rd : GoInterface) (R : HReq) (r : List w8) :
+    bodyFailed (GF := GF) rd R r ⊢ ⌜srvBodyTy rd⌝ := by
+  unfold bodyFailed
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-- (#88 F1, 2026-12-06) **`io.Copy(dst, rd)` into an `*os.File` reads `rd` only through its `Read`**
 (go1.27.3, Linux; a destination with its own `ReadFrom` could do anything, so this is for a file
@@ -1186,8 +1256,13 @@ def copyReadsOnly (rd : GoInterface) : Prop :=
     methodSet ri.ty !! go!"WriteTo" = none ∧ methodSet ri.ty !! go!"SyscallConn" = none ∧
     ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty
 
-/-- `bodyStream`'s fact, raw (opaque). -/
-opaque bodyStreamRaw (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
+/-- `bodyStreamRaw`'s fact (opaque). -/
+opaque bodyStreamOpq (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
+
+/-- `bodyStream`'s fact, raw: the opaque fact, and (etcd-grove#94 batch S http2, 2026-12-16) the body's type, a
+server's (`srvBodyTy`; until then opaque). -/
+def bodyStreamRaw (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF :=
+  iprop(bodyStreamOpq rd Pre Φ r ∗ ⌜srvBodyTy rd⌝)
 
 /-- **A streamed request body's reader**, in `Pre` and `Φ`, having read `r` (exclusive, D42): its
 reads stay in `Pre`; `EOF` only at a complete stream, in `Φ` (`bodyStreamRead_spec`). (prove-http3,
@@ -1206,6 +1281,12 @@ the clause holds of it vacuously; stated with `r ≠ []` so as not to name it. -
 def bodyStream (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF :=
   iprop(bodyStreamRaw rd Pre Φ r ∗ ⌜Pre r ∧ rd ≠ GoInterface.nil ∧ (r ≠ [] → copyReadsOnly (GF := GF) rd)⌝)
 
+theorem bodyStream_ty (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) :
+    bodyStream (GF := GF) rd Pre Φ r ⊢ ⌜srvBodyTy rd⌝ := by
+  unfold bodyStream bodyStreamRaw
+  iintro ⟨⟨-, %h⟩, -⟩
+  ipureintro; exact h
+
 /-- **A received request's body** (D42): the request's bytes for a request its protocol does not
 stream (`bodyReader`); for one it does, a stream in `Pre` and `Φ` of the protocol's contract
 (`bodyStream`). -/
@@ -1223,11 +1304,23 @@ theorem reqBody_fixed (H : HttpNet GF) (a : GoString) (R : HReq) (γk : GName) (
   · iexact Hb
   · exact absurd hs h
 
+/-- `respWriter`'s fact, raw (opaque). -/
+opaque respWriterOpq (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
+  (st : Option w64) (w : List w8) : IProp GF
+
 /-- **A response writer** for the request `R` to `a`, with the status set (`none` before
 `WriteHeader`) and the bytes written `w` (exclusive; it may be passed to another goroutine, as the
-stream handler does). -/
-opaque respWriter (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
-  (st : Option w64) (w : List w8) : IProp GF
+stream handler does). (etcd-grove#94 batch S http2, 2026-12-16) A server's writer, a `*response` (`srvWriterTy`): until
+then opaque, now the opaque fact and the type. -/
+def respWriter (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
+    (st : Option w64) (w : List w8) : IProp GF :=
+  iprop(respWriterOpq H wr a R γk st w ∗ ⌜srvWriterTy wr⌝)
+
+theorem respWriter_ty (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
+    (st : Option w64) (w : List w8) : respWriter H wr a R γk st w ⊢ ⌜srvWriterTy wr⌝ := by
+  unfold respWriter
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-- **A handler's response writer when it returns** (2026-10-23, rafthttp stage 5e): given back
 (Go: "A ResponseWriter may not be used after the Handler.ServeHTTP method has returned"),

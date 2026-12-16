@@ -4,5 +4,13 @@
 translate = ["!*", "ErrNotFound", "ErrExist", "α"]
 imports = ["!*", "time", "errors"]
 
+# (etcd-grove#94 batch S, 2026-12-16) the functions etcd's axioms speak of and the methods their posts claim,
+# trusted: each an `opaque` body (TrustedCode/github_com/xiang90/probing.lean) to which the `Assumptions` pin
+# the table entry. `NewProber`'s post pins the returned `*prober` (prober.go:31-39) and claims its `Remove`
+# and `RemoveAll` (prober.go:110, 123); `NewHandler`'s pins the returned `*httpHealth` (server.go:9-11) and
+# claims its `ServeHTTP` (server.go:21). The claims stay in the two axioms `NewProber.implOk`,
+# `NewHandler.implOk` (notes/axiom-review/pinS-http.md).
+trusted = ["NewProber", "NewHandler", "prober.Remove", "prober.RemoveAll", "httpHealth.ServeHTTP"]
+
 # translate the definitions of all type declarations goose supports
 translate_types = true

@@ -753,7 +753,7 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   iunfold grpcStreamMethodOk at Hm
   icases Hm with ⟨-, #Hr⟩
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc - Hraw HR HT' Ha Hi
   iapply srvStreamChainWP_fupd
   icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
@@ -866,6 +866,8 @@ def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
       grpcStreamSpecAt Spec ci γ Dn -∗ threadTok -∗ £ 1 -∗
+      ⌜∃ ls : Loc, st = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗
       srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
@@ -881,11 +883,11 @@ theorem grpcStreamRunOkC_old {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterf
   iintro #Hm
   iunfold grpcStreamRunOk at Hm
   unfold grpcStreamRunOkWhole
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hst Hraw HR HT' Ha Hi
   icases (threadTok_top (GF := GF)).1 $$ Htok with ⟨HB, Htop⟩
   iapply srvStreamChainWP_wand
-  isplitl [HSp HB Hlc Hraw HR HT' Ha Hi]
-  · iapply Hm $$ HSp HB Hlc Hraw HR HT' Ha Hi
+  isplitl [HSp HB Hlc Hst Hraw HR HT' Ha Hi]
+  · iapply Hm $$ HSp HB Hlc Hst Hraw HR HT' Ha Hi
   iintro %v ⟨%err, %Hv, #Hse, HB⟩
   imodintro
   iexists err

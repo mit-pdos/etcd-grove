@@ -207,7 +207,7 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (watchUpVOn Γ mid) (watchSendSpec Γ mid) := by
   unfold grpcStreamRunOk
-  iintro ⟨#Hb, #Hl, #Ht, #Hm, #Hw, #Hrun⟩ !> %γ %Dn %ci %cd %st %info Hspec HT Hlc Hraw
+  iintro ⟨#Hb, #Hl, #Ht, #Hm, #Hw, #Hrun⟩ !> %γ %Dn %ci %cd %st %info Hspec HT Hlc Hst Hraw
     Hrecv Hsend Haux Hinfo
   iunfold grpcStreamSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, #Hdn⟩
@@ -222,7 +222,7 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     imod watchDn_live Γ mid γa R W md γ j m $$ [Hd] with Hd'
     · iframe Hb Ht Hm Hw; iexact Hd
     imodintro; iapply Hdn $$ %j %m Hd'
-  iapply Hrun $$ %γ %D %ci %cd %st %info [] HT Hlc Hraw' Hrecv Hsend Haux Hinfo
+  iapply Hrun $$ %γ %D %ci %cd %st %info [] HT Hlc Hst Hraw' Hrecv Hsend Haux Hinfo
   iunfold grpcStreamSpecAt
   iexists md; iframe Hmd
   simp only [v3rpc.watchSpec, v3rpc.watchStreamSpec]

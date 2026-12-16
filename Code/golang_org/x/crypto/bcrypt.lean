@@ -232,10 +232,15 @@ class InvalidCostError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
   underlying : go.UnderlyingDirectedEq InvalidCostError.ty InvalidCostError.underlying
   method_set : go.MethodSetIs InvalidCostError.ty [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType InvalidCostError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+  Error_unfold : MethodUnfold InvalidCostError.ty go!"Error" InvalidCostError.Error.impl
+  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType InvalidCostError.ty) go!"Error" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve InvalidCostError.ty go!"Error"))) (App (Val (GoInstruction (GoLoad InvalidCostError.ty))) (Var "$r"))))
 
 attribute [instance] InvalidCostError.TypeAssumptions.underlying
   InvalidCostError.TypeAssumptions.method_set
   InvalidCostError.TypeAssumptions.ptr_method_set
+  InvalidCostError.TypeAssumptions.Error_unfold
+  InvalidCostError.TypeAssumptions.ptr_Error_unfold
 
 structure hashed [GooseExts] where
   mk ::
@@ -301,6 +306,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   InvalidHashPrefixError_instance : InvalidHashPrefixError.TypeAssumptions
   InvalidCostError_instance : InvalidCostError.TypeAssumptions
   hashed_instance : hashed.TypeAssumptions
+  GenerateFromPassword_unfold : FuncUnfold GenerateFromPassword [] GenerateFromPassword.impl
   CompareHashAndPassword_unfold : FuncUnfold CompareHashAndPassword [] CompareHashAndPassword.impl
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
@@ -309,6 +315,7 @@ attribute [instance] Assumptions.HashVersionTooNewError_instance
   Assumptions.InvalidHashPrefixError_instance
   Assumptions.InvalidCostError_instance
   Assumptions.hashed_instance
+  Assumptions.GenerateFromPassword_unfold
   Assumptions.CompareHashAndPassword_unfold
   Assumptions.import_base64_Assumption
   Assumptions.import_errors_Assumption

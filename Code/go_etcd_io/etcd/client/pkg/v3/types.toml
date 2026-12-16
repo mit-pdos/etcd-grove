@@ -14,5 +14,11 @@ translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.St
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings"]
 
+# (etcd-grove#94 batch S, 2026-12-16) `NewURLs` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/client/pkg/v3/types.lean),
+# the same in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about it is
+# its trust-boundary axiom `types.NewURLs.implOk`, with a witness `types.NewURLs.implOk_witness`
+# (notes/axiom-review/pinS-misc.md). Until then names-only, the axiom over the table entry. Not translated with its
+# body: it calls `strings.TrimSpace` (names only in Perennial) and `net.SplitHostPort` (names only).
+trusted = ["NewURLs"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

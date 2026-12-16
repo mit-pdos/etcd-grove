@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.github_com.xiang90.probing
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
