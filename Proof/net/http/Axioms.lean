@@ -302,8 +302,11 @@ non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
 `notes/axiom-review/http-handlefunc.md`). -/
 axiom HandleFunc_implOk [_root_.Perennial.net.http.Assumptions] : HandleFunc_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.HandleFunc.impl
 
-/-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
-axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H
+/-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). (etcd-grove#94 batch S, 2026-12-16) It takes net/http's
+`Assumptions`, which pin the `*ServeMux`'s `ServeHTTP` (goose `trusted`) to the `opaque` `ServeMux.ServeHTTP.impl`:
+the claim is about that body, not about whatever an instance binds the method entry to. No witness: a shared model of
+`muxOwn`, `handlerFor`, `respWriter`, `reqAt` needed (`notes/axiom-review/pinS-http.md`). -/
+axiom mux_handlerOk_ok [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : mux_handlerOk_spec H
 
 end axioms
 

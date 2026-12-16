@@ -13,6 +13,11 @@ imports = ["!*", "errors", "encoding/base64"]
 # in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
 # it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
 # (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-trusted = ["CompareHashAndPassword"]
+# (etcd-grove#94 batch S, 2026-12-16) `GenerateFromPassword` the same way (witness
+# `bcrypt.GenerateFromPassword.implOk_witness`), and `InvalidCostError.Error` (`bcrypt.go:52`, an
+# `fmt.Sprintf` of the cost), the method of the second error type `GenerateFromPassword`'s post names,
+# so that the package's `Assumptions` pin `methods InvalidCostError "Error"` to an opaque body
+# (notes/axiom-review/pinS-http.md).
+trusted = ["CompareHashAndPassword", "GenerateFromPassword", "InvalidCostError.Error"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

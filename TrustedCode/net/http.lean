@@ -94,6 +94,19 @@ opaque Serve.impl [GooseExts] [GoGlobalContext] : val
 made about it is the trust-boundary axiom `CloseIdleConnections_implOk`. -/
 opaque Transport.CloseIdleConnections.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `roundtrip.go:29` `func (t *Transport) RoundTrip(req *Request) (*Response, error)`: panics on a nil `t`, else
+`t.roundTrip(req)` (`transport.go:611`: the request's checks, an idle or new connection, the request written and the
+response read). **An `opaque` body, not a model** (etcd-grove#94 batch S, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is `http.roundTripperOk` in the post of the trust-boundary axiom
+`transport.NewTimeoutTransport.implOk` (`notes/axiom-review/pinS-http.md`). -/
+opaque Transport.RoundTrip.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:2909` `func (mux *ServeMux) ServeHTTP(w ResponseWriter, r *Request)`: a `400` for the request URI `*`,
+else the handler `mux.findHandler(r)` finds (or `mux121`'s under `httpmuxgo121=1`), run on `(w, r)`. **An `opaque`
+body, not a model** (etcd-grove#94 batch S, 2026-12-16): pinned by its `_unfold` field of the `Assumptions`; the claim
+made about it is the trust-boundary axiom `mux_handlerOk_ok` (`handlerOk` of a built `*ServeMux`). -/
+opaque ServeMux.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val
+
 /-- `server.go` `func (mux *ServeMux) Handle(pattern string, handler Handler)`: `mux.register(pattern, handler)` (the 1.22 mux, or `mux121` under `httpmuxgo121=1`). **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
 made about it is the trust-boundary axiom `Handle_implOk`. -/
 opaque ServeMux.Handle.impl [GooseExts] [GoGlobalContext] : val
