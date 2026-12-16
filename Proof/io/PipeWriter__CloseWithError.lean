@@ -1,7 +1,10 @@
 /-
 Trust boundary: `io.PipeWriter.CloseWithError` (an axiom; see
 `Spec/io/PipeWriter__CloseWithError.lean`). D22 S-h, 2026-10-20; `notes/decisions.md`, "D22 S-h
-carried out".
+carried out". (etcd-grove#94 pinP, 2026-12-16) Perennial now translates `io/pipe.go` with its bodies; the
+axiom takes `io.Assumptions` (the method pinned to `closeWrite`'s body). Not proved over it: its
+precondition `io.pipeW` is opaque, so a proof needs the pipe's model of `Proof/io/Pipe.lean`'s docstring
+(`notes/axiom-review/pinP-e2.md`).
 -/
 module
 
@@ -29,7 +32,7 @@ already written, so its complete stream is the bytes written, of which the close
 when `err` is nil, and, once a `Write` has returned, the hand-over `T`, which the reader's holder
 gave up before the reader's first read or close (`readerStreams`, `rcCloseOk`) (see `Proof/io/Pipe.lean`). What would discharge it: the pipe's model of
 `Proof/io/Pipe.lean`'s docstring. -/
-axiom io.PipeWriter.CloseWithError.wp_proof :
+axiom io.PipeWriter.CloseWithError.wp_proof [_root_.Perennial.io.Assumptions] :
   io.PipeWriter.CloseWithError.spec (GF := GF) (hG := hG)
 
 end proof
