@@ -22,8 +22,8 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 5916980917635520700
-axiom EtcdServer.rangeStream.implOk 2870697924859618184
+axiom EtcdServer.leaseTimeToLive.implOk 5144985388051148841
+axiom EtcdServer.rangeStream.implOk 8528080365138980465
 axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
 axiom RangeRequest.String.implOk 960913599424836683
 axiom bcrypt.GenerateFromPassword.wp_proof 2280450954552283424
@@ -67,7 +67,7 @@ axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
 axiom types.NewURLs.wp_proof 7581241202306322177
 axiom v3rpc.codec_proto 16487093407909747586
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 7819965273673167764
+axiom v3rpc.logUnaryRequestStats.implOk 2268838793940865089
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 15715068675925605808
