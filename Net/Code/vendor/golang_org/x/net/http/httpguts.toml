@@ -5,6 +5,8 @@
 # `isToken`, which `validMethod` runs); `ValidHeaderFieldValue` with `isCTL`, `isLWS` (the model's
 # `modelReadMIMEHeader` on a header line). (`HeaderValuesContainsToken`, translated with its body until
 # 2026-11-23, calls `strings.IndexByte`, a name only in Perennial: `shouldClose` calls the model's copy.)
-translate = ["!*", "ValidHeaderFieldName", "isTokenTable", "ValidHeaderFieldValue", "isCTL", "isLWS"]
+translate = ["!*", "ValidHeaderFieldName", "isTokenTable", "ValidHeaderFieldValue", "isCTL", "isLWS",
+             # (#94 pinC http, 2026-12-16) net/http's translated `conn.readRequest` calls it
+             "ValidHostHeader", "validHostByte"]
 imports = ["!*"]
 translate_types = true

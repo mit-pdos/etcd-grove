@@ -123,6 +123,68 @@ def init.«1».impl : val :=
 /-- `stuck()`: see the file header. -/
 def stuck.impl : val := internal.gomodel.Stuck.impl
 
+/-! (etcd-grove#94 pinC, 2026-12-16) goose `trusted` (`Net/Code/net/http.toml`): not translated. Each is
+an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which net/http's `Assumptions` pin the table entry (`FuncUnfold`/
+`MethodUnfold`), so that the translated bodies calling it (`response.WriteHeader`, `conn.serve`,
+`body.readLocked`, `Server.Serve`, `ServeMux.findHandler`, `readTransfer`, `fixTrailer`) are fixed by
+the pin. **An `opaque` body, not a model**: nothing here says what it does, and no axiom claims
+anything about it. Each was names-only (pinned nowhere) until then; translating it would pull in
+what the line says. Lines are go1.27.3's `net/http` (the model, `models/net/http`, has the same
+body, at the line given when it differs). -/
+
+/-- `server.go:1610` `func writeStatusLine(bw *bufio.Writer, is11 bool, code int, scratch []byte)`:
+writes `HTTP/1.x <code> <StatusText(code)>\r\n` to `bw`. Not translated: `strconv.AppendInt`, which
+it calls, is names-only in Perennial (`Perennial/Code/strconv.toml`). -/
+opaque writeStatusLine.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `header.go:186` `func (h Header) WriteSubset(w io.Writer, exclude map[string]bool) error`
+(`h.writeSubset(w, exclude, nil)`): writes the header's lines in key order. Not translated:
+`writeSubset` sorts through a `sync.Pool` of `headerSorter`s and calls `strings.(*Replacer).Replace`
+(on `headerNewlineToSpace`), names-only in Perennial (`Perennial/Code/strings.toml`). -/
+opaque Header.WriteSubset.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:1714` `func (w *response) finishRequest()`: after a handler returns, writes the header if
+none was written, flushes the response's buffered writer and its `chunkWriter` (`cw.close`, which
+writes the header block: Content-Length, Date, Content-Type sniffing, chunked framing), returns the
+writer to its pool, aborts the background read, closes the request body and removes a multipart
+form's files. Not translated: `chunkWriter.close`/`writeHeader` and `mime/multipart.(*Form).RemoveAll`
+are names-only here. -/
+opaque response.finishRequest.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `transfer.go:930` `func (b *body) readTrailer() error`: reads the trailer after a chunked body
+(peeks for `\r\n`, else for a header terminator, `seeUpcomingDoubleCRLF`, then reads the trailer's
+header block and merges it into the request's or response's `Trailer`). The model's copy reads the
+block with its own header reader (`modelReadMIMEHeader`, `models/net/http/transfer.go:958`, marked
+MODEL). Reached only from `body.readLocked` at the end of a chunked body, which the model does not
+model (reading one is stuck, `models/net/http/textproto_model.go`). Not translated: it calls
+`bytes.HasSuffix`, names-only in Perennial. -/
+opaque body.readTrailer.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `http2.go:85` `func (s *Server) setHTTP2Config(conf http2ExternalServerConfig)`: registers an
+`x/net/http2` server's configuration (`s.h2Config`, its `ServeConnFunc`, `s.configureHTTP2()`).
+Reached from `Server.Serve` only when the listener implements `http2ExternalServerConfig`
+(`server.go:3530`; `http2.ConfigureServer`'s sneaky registration). Not translated: HTTP/2 is not
+modelled (`models/README.md`; `configureHTTP2` is the bundled HTTP/2 server). -/
+opaque Server.setHTTP2Config.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:2687` (the model's `server.go:2633`) `func stripHostPort(h string) string`: `h` without
+a trailing `:<port>` (`net.SplitHostPort`'s host, `h` unchanged if it has no `:` or does not split).
+Not translated: `net.SplitHostPort` is names-only in the part's `net` (`Net/Code/net.toml`). -/
+opaque stripHostPort.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `transfer.go:1093` (the model's `transfer.go:1095`) `func parseContentLength(clHeaders []string)
+(int64, error)`: the first Content-Length value, trimmed and parsed (`strconv.ParseUint(cl, 10, 63)`);
+an empty value is `0` and an error unless `GODEBUG=httplaxcontentlength=1`. Not translated: that
+setting is read through `internal/godebug` (`httplaxcontentlength.Value()`, `IncNonDefault()`), not
+translated in the part. -/
+opaque parseContentLength.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:1590` `func foreachHeaderElement(v string, fn func(string))`: calls `fn` on each
+non-empty, trimmed comma-separated element of `v`. Not translated: it ranges over
+`strings.SplitSeq`, names-only in Perennial. -/
+opaque foreachHeaderElement.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 
 end net.http

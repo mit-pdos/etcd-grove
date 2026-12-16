@@ -25,7 +25,9 @@ translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", 
              "URL.setFragment", "validUserinfo", "validOptionalPort", "stringContainsCTLByte",
              "User", "UserPassword", "URL.String", "URL.EscapedFragment", "URL.Hostname",
              "URL.Port", "splitHostPort", "Userinfo.Username", "Userinfo.Password",
-             "Userinfo.String", "parseHost"]
+             "Userinfo.String", "parseHost",
+             # (#94 pinC http, 2026-12-16) the net/http model's translated `modelParseRequestURI` calls it
+             "ParseRequestURI"]
 imports = ["!*", "strings", "errors", "fmt"]
 trusted = ["urlstrictcolons"]
 

@@ -1015,6 +1015,63 @@ noncomputable def Parse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "u") (Var "$r0"))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
+/-- ParseRequestURI parses a raw url into a [URL] structure. It assumes that
+    url was received in an HTTP request, so the url is interpreted
+    only as an absolute URI or an absolute path.
+    The string url is assumed not to have a #fragment suffix.
+    (Web browsers strip #fragment before sending the URL to a web server.)
+
+    go: url.go:420:6 -/
+noncomputable def ParseRequestURI.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rawURL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType URL.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rawURL" (App (Val (GoInstruction (GoAlloc go.string))) (Var "rawURL"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (Let "$a1" (Val #true)
+  (App (App (App (Val (GoInstruction (FuncResolve parse []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "url" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType URL.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "url"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType URL.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc Error.ty))) (Let "$v0" (Val #(go!"parse"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (Val (GoInstruction (CompositeLiteral Error.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.error (Var "$v2")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "url") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
 /-- parse parses a URL from a string in one of two contexts. If
     viaRequest is true, the URL is assumed to have arrived via an HTTP request,
     in which case only absolute URLs or path-absolute relative URLs are allowed.
@@ -3194,6 +3251,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UserPassword_unfold : FuncUnfold UserPassword [] UserPassword.impl
   getScheme_unfold : FuncUnfold getScheme [] getScheme.impl
   Parse_unfold : FuncUnfold Parse [] Parse.impl
+  ParseRequestURI_unfold : FuncUnfold ParseRequestURI [] ParseRequestURI.impl
   parse_unfold : FuncUnfold parse [] parse.impl
   parseAuthority_unfold : FuncUnfold parseAuthority [] parseAuthority.impl
   parseHost_unfold : FuncUnfold parseHost [] parseHost.impl
@@ -3223,6 +3281,7 @@ attribute [instance] Assumptions.encoding_instance
   Assumptions.UserPassword_unfold
   Assumptions.getScheme_unfold
   Assumptions.Parse_unfold
+  Assumptions.ParseRequestURI_unfold
   Assumptions.parse_unfold
   Assumptions.parseAuthority_unfold
   Assumptions.parseHost_unfold
