@@ -14,8 +14,8 @@ tree to the sentinel it stands for. What the axioms state of a `netErr`/`transpo
 returns and its tree is well formed (`errStrOk`), and `errors.Is` of it against an `errors.New` sentinel of the
 program's (`rafthttp.errMemberRemoved`, `lease.ErrLeaseNotFound`) answers `false` (`WitErr.lean`).
 
-**Why not an `*errorString` leaf**: the opaques `netErrRaw`/`transportErrRaw` take no heap instance (their type is
-`{GooseExts} {GF} → … → IProp GF`), so their interpretation is a pure reading of the error value. A pure reading
+**Why not an `*errorString` leaf**: the interpretation is a pure reading of the error value (until the heap fixup of
+2026-12-16 the opaques took no heap instance; they now take `[HeapGS] [go.Semantics]`, which the reading ignores). A pure reading
 cannot tell two `*errorString` pointers apart (that takes the message cells, `errStrCell`, heap facts), so the
 consumers' `errors.Is(e, sentinel) = false` would be unprovable; a leaf of another dynamic type is told apart from
 every `*errorString` sentinel by its type alone. The interpretation pins only the type
@@ -30,6 +30,7 @@ public import Proof.errors.CtxErr
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
 
 noncomputable section
 
@@ -40,7 +41,9 @@ namespace http
 open Iris Iris.BI
 
 section interp
-variable [GooseExts] {GF : BundledGFunctors}
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
 
 /-- **The consistency-only reading's error** (pure): a non-nil error of dynamic type
 `context.deadlineExceededError` (`context.DeadlineExceeded`'s type; see the file header). -/
@@ -49,12 +52,12 @@ def modelErr (e : GoInterface) : IProp GF :=
     ii.ty = go.GoType.Named go!"context.deadlineExceededError" []⌝)
 
 /-- `netErrRaw`'s interpretation: `RoundTrip`'s dial error (`modelErr`). -/
-def netErrRaw.interp (e : GoInterface) : IProp GF := modelErr e
+def netErrRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (e : GoInterface) : IProp GF := modelErr e
 
 set_option linter.unusedVariables false in
 /-- `transportErrRaw`'s interpretation: `Client.Do`'s error is the transport's (go1.27.3 `client.go:609-751`, wrapped in a
 `*url.Error` there, `uerr`; the model's `Do` returns the dial error itself, `modelErr`). -/
-def transportErrRaw.interp (ctx : GoInterfaceOk) (e : GoInterface) : IProp GF := modelErr e
+def transportErrRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (ctx : GoInterfaceOk) (e : GoInterface) : IProp GF := modelErr e
 
 end interp
 
