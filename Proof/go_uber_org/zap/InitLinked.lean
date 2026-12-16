@@ -18,7 +18,7 @@ public import Perennial.Proof.time.Link
 public import Proof.go_uber_org.zap.internal.InitLinked
 public import Proof.go_uber_org.zap.internal.bufferpool.InitLinked
 public import Proof.go_uber_org.zap.internal.pool.Init
-public import Proof.go_uber_org.zap.internal.stacktrace.Init
+public import Proof.go_uber_org.zap.internal.stacktrace.InitLinked
 public import Proof.go_uber_org.zap.zapcore.InitLinked
 public import Proof.net.url.Init
 public import Proof.os.Init

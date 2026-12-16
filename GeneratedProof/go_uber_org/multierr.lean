@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory
 public import Code.go_uber_org.multierr
 
@@ -27,12 +28,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_uber_org.multierr.Assumptions]
 
 noncomputable instance multiError_typed_pointsto :
-    TypedPointsto (GF := GF) go_uber_org.multierr.multiError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_uber_org.multierr.multiError where
+  typedPointstoDef l v dq := iprop(
+    "copyNeeded" ∷ typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"copyNeeded" l) v.copyNeeded' dq ∗
+    "errors" ∷ typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"errors" l) v.errors' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance multiError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_uber_org.multierr.multiError go_uber_org.multierr.multiError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_uber_org.multierr.multiError go_uber_org.multierr.multiError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance multiError_access_load_copyNeeded (l : Loc) (v : go_uber_org.multierr.multiError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"copyNeeded" l) v.copyNeeded' dq)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"copyNeeded" l) v.copyNeeded' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance multiError_access_store_copyNeeded (l : Loc) (v : go_uber_org.multierr.multiError) (copyNeeded' : _root_.Perennial.sync.atomic.Bool') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"copyNeeded" l) v.copyNeeded' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"copyNeeded" l) copyNeeded' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with copyNeeded' := copyNeeded' } : go_uber_org.multierr.multiError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance multiError_access_load_errors (l : Loc) (v : go_uber_org.multierr.multiError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"errors" l) v.errors' dq)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"errors" l) v.errors' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance multiError_access_store_errors (l : Loc) (v : go_uber_org.multierr.multiError) (errors' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"errors" l) v.errors' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.multierr.multiError go!"errors" l) errors' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with errors' := errors' } : go_uber_org.multierr.multiError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end multiError

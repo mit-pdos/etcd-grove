@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Code.runtime
+public import Code.go_uber_org.zap.buffer
+public import Code.go_uber_org.zap.internal.pool
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -36,11 +38,14 @@ noncomputable def Formatter.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Formatter.ty
 
-opaque Formatter.underlying [GooseExts] [GoGlobalContext] : go.GoType
+@[reducible] noncomputable def First [GooseExts] [GoGlobalContext] : val :=
+  #(W64 0)
 
-opaque First [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Full [GooseExts] [GoGlobalContext] : val :=
+  #(W64 1)
 
-opaque Full [GooseExts] [GoGlobalContext] : val
+noncomputable def _stackPool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.uber.org/zap/internal/stacktrace._stackPool"
 
 noncomputable def Capture [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.uber.org/zap/internal/stacktrace.Capture"
@@ -51,21 +56,266 @@ noncomputable def Take [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewFormatter [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.uber.org/zap/internal/stacktrace.NewFormatter"
 
-/-- The package variables goose does not translate (the `skip` entries of the package's
-goose config): no Lean name, allocation or initialization step, so no translated code names
-them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
-panic, and has no effect beyond the variable), for the reason given.
+/-- Capture captures a stack trace of the specified depth, skipping
+    the provided number of frames. skip=0 identifies the caller of
+    Capture.
 
-- `_stackPool` (`var _stackPool = pool.New(func() *Stack { return &Stack{ storage: make([]uintptr, 64), } })`): Its initializer calls, besides a function literal (built, not called): zap's `pool.New`, which
-allocates a `Pool` around a `sync.Pool` literal (`internal/pool/pool.go`; proved,
-`Proof/go_uber_org/zap/internal/pool/New.lean`). So it terminates, cannot panic and has no effect
-beyond its variable.
--/
-noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"go.uber.org/zap/internal/stacktrace._stackPool", "Its initializer calls, besides a function literal (built, not called): zap's `pool.New`, which\nallocates a `Pool` around a `sync.Pool` literal (`internal/pool/pool.go`; proved,\n`Proof/go_uber_org/zap/internal/pool/New.lean`). So it terminates, cannot panic and has no effect\nbeyond its variable.", "var _stackPool = pool.New(func() *Stack { return &Stack{ storage: make([]uintptr, 64), } })"⟩]
+    The caller must call Free on the returned stacktrace after using it.
+
+    go: stack.go:71:6 -/
+noncomputable def Capture.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "skip"
+  (Lam "depth"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Stack.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "depth" (App (Val (GoInstruction (GoAlloc Depth.ty))) (Var "depth"))
+  (Let "skip" (App (Val (GoInstruction (GoAlloc go.int))) (Var "skip"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty))) go!"Get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty)))))) (App (Val (GoInstruction (GlobalVarAddr _stackPool))) (Val #())))) (Val #()))
+  (Let "stack" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Stack.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")) (Val #(W64 2))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.runtime.Callers []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "numFrames" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.runtime.CallersFrames []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Stack.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.runtime.Frames.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"frames"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Depth.ty))) (Pair (App (Val (GoInstruction (GoLoad Depth.ty))) (Var "depth")) (Val Full))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (Let "pcs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.uintptr)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (Var "pcs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (Var "pcs"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.uintptr)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "numFrames")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0"))))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "numFrames")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (Var "pcs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.uintptr)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.uintptr)]))) (Val #())) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (Var "pcs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.uintptr)]))) (Val #())) (Var "$a0"))) (Val #(W64 2)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")) (Val #(W64 2))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (Var "pcs"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.runtime.Callers []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "numFrames") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (Var "pcs") (Var "$r0"))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (Var "pcs") (Var "$r0")))))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.uintptr)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "numFrames")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "numFrames") (Var "$r0")))))))))
+  (Let "$sw" (App (Val (GoInstruction (GoLoad Depth.ty))) (Var "depth"))
+  (If (App (Val (GoInstruction (GoOp GoEquals Depth.ty))) (Pair (Var "$sw") (Val First)))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.uintptr)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 1)))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals Depth.ty))) (Pair (Var "$sw") (Val Full)))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Stack.ty)))) (Pair (Var "stack") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "$res0"))))))
+
+/-- Free releases resources associated with this stacktrace
+    and returns it back to the pool.
+
+    go: stack.go:113:18 -/
+noncomputable def Stack.Free.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "st"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (Var "st"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.runtime.Frames.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.uintptr)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "st"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty))) go!"Put"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty)))))) (App (Val (GoInstruction (GlobalVarAddr _stackPool))) (Val #())))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.uintptr)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "st"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.runtime.Frames.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Stack.ty go!"frames"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "st"))) (Var "$r0"))))))))
+  (Val #()))))
+
+/-- Count reports the total number of frames in this stacktrace.
+    Count DOES NOT change as Next is called.
+
+    go: stack.go:121:18 -/
+noncomputable def Stack.Count.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "st"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (Var "st"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.uintptr)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"pcs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "st"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.uintptr)]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- Next returns the next frame in the stack trace,
+    and a boolean indicating whether there are more after it.
+
+    go: stack.go:127:18 -/
+noncomputable def Stack.Next.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "st"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.runtime.Frame.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.runtime.Frame.ty))) (Val #())))
+  (Let "more" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$res1" (Var "more")
+  (Seq (App (Val exceptionDo)
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (Var "st"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.runtime.Frames.ty) go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.runtime.Frames.ty)))) (App (Val (GoInstruction (StructFieldRef Stack.ty go!"frames"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "st"))))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.runtime.Frame.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.runtime.Frame.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
+
+/-- NewFormatter builds a new Formatter.
+
+    go: stack.go:154:6 -/
+noncomputable def NewFormatter.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Formatter.ty))) (App (Val (GoInstruction (GoZeroVal Formatter.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Var "b"))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Var "b"))
+  (App (Val (GoInstruction (CompositeLiteral Formatter.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"b")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) (Var "$v0")))])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Formatter.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Formatter.ty))) (Var "$res0")))))
+
+/-- FormatStack formats all remaining frames in the provided stacktrace -- minus
+    the final runtime.main/runtime.goexit frame.
+
+    go: stack.go:160:22 -/
+noncomputable def Formatter.FormatStack.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sf"
+  (Lam "stack"
+  (Seq (App (Val exceptionDo)
+  (Let "sf" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Formatter.ty)))) (Var "sf"))
+  (Let "stack" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (Var "stack"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stack.ty) go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "more" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "frame" (App (Val (GoInstruction (GoAlloc _root_.Perennial.runtime.Frame.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.runtime.Frame.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "more")))) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.runtime.Frame.ty))) (Var "frame"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Formatter.ty) go!"FormatFrame"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))) (Var "$a0"))))))
+  (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stack.ty) go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "more") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.runtime.Frame.ty))) (Pair (Var "frame") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "more") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.runtime.Frame.ty))) (Pair (Var "frame") (Var "$r0")))))))))))))))
+  (Val #()))))
+
+/-- FormatFrame formats the given frame.
+
+    go: stack.go:170:22 -/
+noncomputable def Formatter.FormatFrame.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sf"
+  (Lam "frame"
+  (Seq (App (Val exceptionDo)
+  (Let "sf" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Formatter.ty)))) (Var "sf"))
+  (Let "frame" (App (Val (GoInstruction (GoAlloc _root_.Perennial.runtime.Frame.ty))) (Var "frame"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.runtime.Frame.ty go!"Line"))) (Var "frame"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendInt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W8 58))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendByte"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.runtime.Frame.ty go!"File"))) (Var "frame")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendString"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W8 9))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendByte"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W8 10))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendByte"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.runtime.Frame.ty go!"Function"))) (Var "frame")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendString"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"nonEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"nonEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W8 10))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"AppendByte"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Formatter.ty go!"b"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Formatter.ty)))) (Var "sf"))))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.internal.stacktrace where
-  pkgImportedPkgs := [pkg_id.runtime]
+  pkgImportedPkgs := [pkg_id.runtime, pkg_id.go_uber_org.zap.buffer, pkg_id.go_uber_org.zap.internal.pool]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -73,8 +323,32 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.zap.internal.stacktrace)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Stack.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Stack.ty))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.uintptr)]))) (Val #())) (Val #(W64 64)))
+  (App (Val (GoInstruction (CompositeLiteral Stack.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"storage")) (ElementExpression (go.GoType.SliceType go.uintptr) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.runtime.initialize') (Val #())))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Stack.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "$res0")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.internal.pool.New [(go.GoType.PointerType Stack.ty)]))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty)))))) (Pair (App (Val (GoInstruction (GlobalVarAddr _stackPool))) (Val #())) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.runtime.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.zap.buffer.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.zap.internal.pool.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc _stackPool (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType Stack.ty))))) (Val #()))))))))
 
 structure Stack [GooseExts] where
   mk ::
@@ -111,6 +385,9 @@ class Stack.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_storage : ∀ (x : Stack) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Stack.underlying go!"storage") (PairV #x #y) (Val #(({ x with storage' := y } : Stack)))
   method_set : go.MethodSetIs Stack.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Stack.ty) [(go!"Count", (some (go.signature.Signature [] false [go.int]))), (go!"Free", (some (go.signature.Signature [] false []))), (go!"Next", (some (go.signature.Signature [] false [_root_.Perennial.runtime.Frame.ty, go.bool])))]
+  ptr_Count_unfold : MethodUnfold (go.GoType.PointerType Stack.ty) go!"Count" Stack.Count.impl
+  ptr_Free_unfold : MethodUnfold (go.GoType.PointerType Stack.ty) go!"Free" Stack.Free.impl
+  ptr_Next_unfold : MethodUnfold (go.GoType.PointerType Stack.ty) go!"Next" Stack.Next.impl
 
 attribute [instance] Stack.TypeAssumptions.type_repr
   Stack.TypeAssumptions.underlying
@@ -122,6 +399,9 @@ attribute [instance] Stack.TypeAssumptions.type_repr
   Stack.TypeAssumptions.set_storage
   Stack.TypeAssumptions.method_set
   Stack.TypeAssumptions.ptr_method_set
+  Stack.TypeAssumptions.ptr_Count_unfold
+  Stack.TypeAssumptions.ptr_Free_unfold
+  Stack.TypeAssumptions.ptr_Next_unfold
 
 abbrev Depth [GooseExts] : Type := w64
 
@@ -137,35 +417,69 @@ attribute [instance] Depth.TypeAssumptions.underlying
   Depth.TypeAssumptions.method_set
   Depth.TypeAssumptions.ptr_method_set
 
-opaque Formatter.nonempty_type : NonemptyType.{0}
-def Formatter : Type := Formatter.nonempty_type.type
-instance Formatter.nonempty : Nonempty Formatter := Formatter.nonempty_type.property
-opaque Formatter.zero_val : ZeroVal Formatter := ⟨Classical.ofNonempty⟩
-attribute [instance] Formatter.zero_val
+structure Formatter [GooseExts] where
+  mk ::
+  b' : Loc
+  nonEmpty' : Bool
+
+noncomputable instance Formatter.zero_val [GooseExts] : ZeroVal Formatter :=
+  ⟨Formatter.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Formatter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"b" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)),
+(go.field_decl.FieldDecl go!"nonEmpty" go.bool)]
+
+@[irreducible] noncomputable def Formatter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Formatter.fieldsUnsealed
+
+noncomputable instance equals_unfold_Formatter [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Formatter.fields Formatter.fieldsUnsealed :=
+  ⟨by unfold Formatter.fields; rfl⟩
+
+@[reducible] noncomputable def Formatter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Formatter.fields)
 
 class Formatter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Formatter.underlying Formatter
   underlying : go.UnderlyingDirectedEq Formatter.ty Formatter.underlying
-  isUnderlying : go.IsUnderlying Formatter.underlying Formatter.underlying
+  get_b : ∀ (x : Formatter), go.IsGoStepPureDetTagged under (StructFieldGet Formatter.underlying go!"b") #x (Val #(x.b'))
+  set_b : ∀ (x : Formatter) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Formatter.underlying go!"b") (PairV #x #y) (Val #(({ x with b' := y } : Formatter)))
+  get_nonEmpty : ∀ (x : Formatter), go.IsGoStepPureDetTagged under (StructFieldGet Formatter.underlying go!"nonEmpty") #x (Val #(x.nonEmpty'))
+  set_nonEmpty : ∀ (x : Formatter) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Formatter.underlying go!"nonEmpty") (PairV #x #y) (Val #(({ x with nonEmpty' := y } : Formatter)))
   method_set : go.MethodSetIs Formatter.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Formatter.ty) [(go!"FormatFrame", (some (go.signature.Signature [_root_.Perennial.runtime.Frame.ty] false []))), (go!"FormatStack", (some (go.signature.Signature [(go.GoType.PointerType Stack.ty)] false [])))]
+  ptr_FormatFrame_unfold : MethodUnfold (go.GoType.PointerType Formatter.ty) go!"FormatFrame" Formatter.FormatFrame.impl
+  ptr_FormatStack_unfold : MethodUnfold (go.GoType.PointerType Formatter.ty) go!"FormatStack" Formatter.FormatStack.impl
 
 attribute [instance] Formatter.TypeAssumptions.type_repr
   Formatter.TypeAssumptions.underlying
-  Formatter.TypeAssumptions.isUnderlying
+  Formatter.TypeAssumptions.get_b
+  Formatter.TypeAssumptions.set_b
+  Formatter.TypeAssumptions.get_nonEmpty
+  Formatter.TypeAssumptions.set_nonEmpty
   Formatter.TypeAssumptions.method_set
   Formatter.TypeAssumptions.ptr_method_set
+  Formatter.TypeAssumptions.ptr_FormatFrame_unfold
+  Formatter.TypeAssumptions.ptr_FormatStack_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Stack_instance : Stack.TypeAssumptions
   Depth_instance : Depth.TypeAssumptions
   Formatter_instance : Formatter.TypeAssumptions
+  Capture_unfold : FuncUnfold Capture [] Capture.impl
+  NewFormatter_unfold : FuncUnfold NewFormatter [] NewFormatter.impl
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
+  import_buffer_Assumption : _root_.Perennial.go_uber_org.zap.buffer.Assumptions
+  import_pool_Assumption : _root_.Perennial.go_uber_org.zap.internal.pool.Assumptions
 
 attribute [instance] Assumptions.Stack_instance
   Assumptions.Depth_instance
   Assumptions.Formatter_instance
+  Assumptions.Capture_unfold
+  Assumptions.NewFormatter_unfold
   Assumptions.import_runtime_Assumption
+  Assumptions.import_buffer_Assumption
+  Assumptions.import_pool_Assumption
 
 end go_uber_org.zap.internal.stacktrace
 
