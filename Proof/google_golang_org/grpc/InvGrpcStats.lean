@@ -122,7 +122,19 @@ server's: `processRPC`'s `Begin` and `End`, `handleStream`'s `InHeader`, `writeH
 `OutHeader`, `WriteStatus`'s `OutTrailer`, the server stream's `InPayload`/`OutPayload`), never written
 after it is handed over: its metadata maps read-only (`statsMDIs`), `InHeader`'s `LocalAddr` `nil` or a
 `*net.TCPAddr` (the transport's peer's, `peer.peerHeld`; otelgrpc calls its `String()`), `End`'s error
-`nil` or one `status.FromError` takes (`statusErrOk`; the server's `toRPCErr(err)`). -/
+`nil` or one `status.FromError` takes (`statusErrOk`; the server's `toRPCErr(err)`). (pinE grpcerr,
+2026-12-16, #94) `End`'s error is a `*status.Error` (stated as the value, so that the methods
+`statusErrOk` claims are that type's): the model's `processRPC` (`models/grpc/server.go:1176-1289`)
+sets `end.Error = toRPCErr(err)` for `err ∉ {nil, io.EOF}` (`:1203-1210`, the only `stats.End` the
+server builds), where `err` is `st.Err()` (`:1223`), `status.Errorf` (`:1244`), the handler's (or
+stream interceptor's) error `appErr`, made a status error (`FromContextError(appErr).Err()`,
+`:1281-1282`) unless `status.FromError` accepts it (`:1277`), returned at `:1285`, or `nil` (`:1288`). An `appErr` `FromError` accepts is, under the handler contracts'
+`srvErrOk`, a `*status.Error`: a leaf `statusErrOk` error has a `GRPCStatus` method, so is a
+`*status.Error` (`grpcErrMethodsOk`'s `grpcStatusIs`), and a `ctxWrapErr` chain holds none (no
+`GRPCStatus` in its tree: `FromError` refuses it). `toRPCErr` (`rpc_util.go:1132-1156`) returns a
+`*status.Error` as it is (`FromError` accepts it, `:1151-1153`; it is none of the values or types it
+switches on first) and maps every other input to one (`errContextDeadline`/`errContextCanceled`,
+`:1128-1129`; `status.Error`, `:1141`, `:1146`, `:1155`). -/
 def rpcEvIs (ev : GoInterface) : IProp GF :=
   iprop(∃ l : Loc,
     (∃ v : google_golang_org.grpc.stats.Begin,
@@ -148,7 +160,11 @@ def rpcEvIs (ev : GoInterface) : IProp GF :=
     (∃ v : google_golang_org.grpc.stats.End,
       ⌜ev = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.stats.End.ty) #l ∧
         v.Client' = false⌝ ∗ l ↦□ v ∗ statsMDIs v.Trailer' ∗
-      (⌜v.Error' = GoInterface.nil⌝ ∨ go_etcd_io.etcd.cache.v3.statusErrOk v.Error')))
+      (⌜v.Error' = GoInterface.nil⌝ ∨ ∃ le : Loc,
+        ⌜v.Error' = interface.mkOk
+          (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #le⌝ ∗
+        go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk
+          (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #le))))
 
 instance rpcEvIs_persistent (ev : GoInterface) : Persistent (rpcEvIs (GF := GF) ev) := by
   unfold rpcEvIs; infer_instance

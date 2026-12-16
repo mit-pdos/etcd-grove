@@ -375,8 +375,8 @@ theorem v3rpc.watchServer.Watch.wp_proof
     wp_auto
     -- `errors.Is(err, context.Canceled)` over the stream error's tree (`streamErr`; `Canceled`'s
     -- value is a pointer error), then the assignment of `ErrGRPCWatchCanceled` when it holds
-    iunfold v3rpc.streamErr at HseE
-    icases HseE with ⟨-, #HseT⟩
+    ihave HseET := streamErr_tree _ $$ HseE
+    icases HseET with ⟨-, #HseT⟩
     ihave ⟨%S, %M, #Ht, %HS⟩ := HseT $$ %(GoInterface.ok eC)
     wp_apply hIsT S M ve (GoInterface.ok eC) (fun tii h => by cases h; exact HeCp)
       (HS.2 (fun tii h => by cases h; exact HeCp)) $$ [] as %bC -
