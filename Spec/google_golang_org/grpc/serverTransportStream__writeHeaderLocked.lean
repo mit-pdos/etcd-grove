@@ -3,8 +3,8 @@
 stage A11), called with `s.hdrMu` held (`srvHdrLk`: the header `nil`) and no send compressor (`""`):
 writes the header block of `:status: 200` and the stream's `content-type` (`srvHdrFields`) with
 `writeHeaderBlock`, whose frame's fact is the caller's update (`srvBlockUpd`, for whichever frame it
-writes, `Q f`). On a write error (a `connectionError`) it ends the stream with it (`closeStream`,
-`srvStreamH`) and returns it; else, when the connection's stats handler is not `nil`
+writes, `Q f`). On a write error (a `connectionError`) it ends the stream canceled
+(`closeStream(contextErr(context.Canceled))`, `srvStreamH`) and returns the error; else, when the connection's stats handler is not `nil`
 (`srvTransIs`: then it has `grpcStatsHandlerOk`), it hands it `&stats.OutHeader{Header:
 s.header.Copy(), Compression: ""}` at the stream's context (which the caller gives as one the server
 hands a stats handler, `statsCtxOk`, when there is a handler), and returns `nil`. The fields are read

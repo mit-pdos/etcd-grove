@@ -875,6 +875,17 @@ func (t *serverTransport) Drain(debugData string) {
 
 // Close is ServerTransport.Close: the connection is closed, its stream (if any) ends and its
 // context is canceled.
+//
+// MODEL: the stream ends canceled, its readers seeing contextErr(context.Canceled) (status Canceled
+// "context canceled"), as grpc-go v1.84.0's: http2Server.Close cancels every active stream and
+// queues nothing (internal/transport/http2_server.go:1291-1313), so a reader returns
+// ContextErr(ctx.Err()) (internal/transport/transport.go:280-296). The same wherever the model's
+// server ends a stream for its connection's failure (HandleStreams' read errors and malformed frames,
+// which grpc-go's HandleStreams answers with Close, http2_server.go:651-677; a failed write, after
+// which grpc-go's loopy writer closes the connection and its reader calls Close). Until 2026-12-16
+// the model ended the stream with connectionError{Desc: ...} (Unavailable with the connection's error
+// as its message): internal/grpcdifftest/servercancel_test.go (fails on the old model). err is only
+// logged by grpc-go.
 func (t *serverTransport) Close(err error) {
 	t.mu.Lock()
 	if t.closed {
@@ -887,7 +898,7 @@ func (t *serverTransport) Close(err error) {
 	t.mu.Unlock()
 	t.conn.Close()
 	if s != nil {
-		s.closeStream(connectionError{Desc: err.Error()})
+		s.closeStream(contextErr(context.Canceled))
 	}
 }
 
@@ -942,14 +953,16 @@ func (t *serverTransport) HandleStreams(ctx context.Context, handle func(*server
 	for {
 		kind, err := readFrameKind(t.conn)
 		if err != nil {
-			s.closeStream(connectionError{Desc: err.Error()})
+			// MODEL: canceled, as by grpc-go's Close (see Close).
+			s.closeStream(contextErr(context.Canceled))
 			return
 		}
 		switch kind {
 		case frameData:
 			m, err := readData(t.conn, t.maxRecv)
 			if err != nil {
-				s.closeStream(connectionError{Desc: err.Error()})
+				// MODEL: canceled, as by grpc-go's Close (see Close).
+				s.closeStream(contextErr(context.Canceled))
 				return
 			}
 			s.mu.Lock()
@@ -976,7 +989,9 @@ func (t *serverTransport) HandleStreams(ctx context.Context, handle func(*server
 			// handleRSTStream: the stream ends and its context is canceled.
 			s.closeStream(contextErr(context.Canceled))
 		default:
-			s.closeStream(connectionError{Desc: errMalformedFrame.Error()})
+			// MODEL: canceled, as by grpc-go's Close on a connection error (see Close); a stream
+			// error ends the stream canceled too (http2Server.closeStream).
+			s.closeStream(contextErr(context.Canceled))
 			return
 		}
 	}
@@ -1374,7 +1389,8 @@ func (s *serverTransportStream) writeHeaderLocked() error {
 	}
 	headerFields = appendHeaderFieldsFromMD(headerFields, s.header)
 	if err := s.st.writeHeaderBlock(frameHeader, headerFields); err != nil {
-		s.closeStream(err)
+		// MODEL: canceled, as by grpc-go's Close after its loopy writer fails (see Close).
+		s.closeStream(contextErr(context.Canceled))
 		return err
 	}
 	if s.st.stats != nil {
@@ -1455,7 +1471,8 @@ func (s *serverTransportStream) Write(hdr []byte, data mem.BufferSlice, _ *write
 		return s.streamContextErr()
 	}
 	if err := s.st.write(appendData(nil, hdr, data.Materialize())); err != nil {
-		s.closeStream(err)
+		// MODEL: canceled, as by grpc-go's Close after its loopy writer fails (see Close).
+		s.closeStream(contextErr(context.Canceled))
 		return err
 	}
 	return nil
