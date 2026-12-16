@@ -1,7 +1,7 @@
 /- Preserve the selected apply names and writer through the directory receipt
    and the server ticket. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartMemberPreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartTicketDefsLinked
 
 @[expose] public section
 
