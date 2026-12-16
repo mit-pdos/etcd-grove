@@ -18,7 +18,7 @@ axiom context.WithCancelValCtx.wp_proof 17617193339486796618
 axiom context.WithValue.wp_proof 17883456205200451341
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 9171627557297343080
-axiom grpc.ClientConn.NewStream.wp_proof 4219930898789845102
+axiom grpc.ClientConn.NewStream.wp_proof 13559362041825046720
 axiom grpc.WithKeepaliveParams.wp_proof 9228955068405902320
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
