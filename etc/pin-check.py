@@ -544,6 +544,7 @@ G6_WANT_UNIT = {
     "g6V": (False, []),
     "g6Y": (True, []),
     "g6Z": (True, []),
+    "g6Reg": (True, []),
 }
 G6_WANT_BAD = ["g6S"]
 

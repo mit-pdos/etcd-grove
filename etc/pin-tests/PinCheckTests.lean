@@ -75,6 +75,12 @@ opaque g6C1 : Nat → Prop
 opaque g6C2 : Nat → Prop
 def g6C1.interp : Nat → Prop := fun n => g6C2 n
 def g6C2.interp : Nat → Prop := fun n => g6C1 n
+/-- the QuePaxa registry's shape: `g6Reg.interp` returns the record `g6Rec`, which the axioms naming
+`g6Reg` name too, and whose body names an opaque without interpretation (`g6Tag`, an address tag) -/
+opaque g6Tag : Nat → Nat
+def g6Rec : Nat := g6Tag 0
+opaque g6Reg : Nat → Option Nat
+def g6Reg.interp : Nat → Option Nat := fun n => if n = 0 then some g6Rec else none
 
 /-- G-6: an axiom naming `g6P` with no finding (its witness, keeping `g6P`, is looked for all the same:
 it is part of `g6P`'s unit; here, so that the theorem takes no section instance) -/
@@ -437,6 +443,12 @@ theorem clear_w3_g6dep_witness : ∀ ei : GoInterfaceOk, g6Y.interp 0 → ((#() 
 axiom clear_w3_g6z [GooseSemantics] : ∀ ei : GoInterfaceOk, g6Z 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
 theorem clear_w3_g6z_witness : ∀ ei : GoInterfaceOk, g6Z.interp 0 → ((#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True) :=
   fun _ _ => Or.inr trivial
+
+/-- an interpretation reaching an opaque without interpretation (`g6Tag`) only through a definition the
+axioms naming the opaque name too (`g6Rec`, the unit's vocabulary): accepted -/
+axiom clear_w3_g6vocab [GooseSemantics] : ∀ ei : GoInterfaceOk, g6Reg 0 = some g6Rec ∨ wImpl = #(methods ei.ty go!"Error" ei.v)
+theorem clear_w3_g6vocab_witness : ∀ ei : GoInterfaceOk, g6Reg.interp 0 = some g6Rec ∨ (#() : val) = #(methods ei.ty go!"Error" ei.v) :=
+  fun _ => Or.inl rfl
 
 /-- an interpretation naming an opaque without an interpretation (`g6X`): rejected -/
 axiom flag_Error_g6u_dep [GooseSemantics] : ∀ ei : GoInterfaceOk, g6W 0 → (wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True)
