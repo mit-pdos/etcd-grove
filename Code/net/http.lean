@@ -3075,12 +3075,16 @@ class cancelTimerBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   isUnderlying : go.IsUnderlying cancelTimerBody.underlying cancelTimerBody.underlying
   method_set : go.MethodSetIs cancelTimerBody.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType cancelTimerBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType cancelTimerBody.ty) go!"Close" cancelTimerBody.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType cancelTimerBody.ty) go!"Read" cancelTimerBody.Read.impl
 
 attribute [instance] cancelTimerBody.TypeAssumptions.type_repr
   cancelTimerBody.TypeAssumptions.underlying
   cancelTimerBody.TypeAssumptions.isUnderlying
   cancelTimerBody.TypeAssumptions.method_set
   cancelTimerBody.TypeAssumptions.ptr_method_set
+  cancelTimerBody.TypeAssumptions.ptr_Close_unfold
+  cancelTimerBody.TypeAssumptions.ptr_Read_unfold
 
 opaque ClientConn.nonempty_type : NonemptyType.{0}
 def ClientConn : Type := ClientConn.nonempty_type.type
@@ -6805,12 +6809,16 @@ class bodyEOFSignal.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   isUnderlying : go.IsUnderlying bodyEOFSignal.underlying bodyEOFSignal.underlying
   method_set : go.MethodSetIs bodyEOFSignal.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType bodyEOFSignal.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.condfn", (some (go.signature.Signature [go.error] false [go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType bodyEOFSignal.ty) go!"Close" bodyEOFSignal.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType bodyEOFSignal.ty) go!"Read" bodyEOFSignal.Read.impl
 
 attribute [instance] bodyEOFSignal.TypeAssumptions.type_repr
   bodyEOFSignal.TypeAssumptions.underlying
   bodyEOFSignal.TypeAssumptions.isUnderlying
   bodyEOFSignal.TypeAssumptions.method_set
   bodyEOFSignal.TypeAssumptions.ptr_method_set
+  bodyEOFSignal.TypeAssumptions.ptr_Close_unfold
+  bodyEOFSignal.TypeAssumptions.ptr_Read_unfold
 
 opaque gzipReader.nonempty_type : NonemptyType.{0}
 def gzipReader : Type := gzipReader.nonempty_type.type
@@ -6824,12 +6832,16 @@ class gzipReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   isUnderlying : go.IsUnderlying gzipReader.underlying gzipReader.underlying
   method_set : go.MethodSetIs gzipReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType gzipReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.acquire", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"compress/gzip.Reader" [])), go.error]))), (go!"net/http.close", (some (go.signature.Signature [] false []))), (go!"net/http.release", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"compress/gzip.Reader" []))] false [])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType gzipReader.ty) go!"Close" gzipReader.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType gzipReader.ty) go!"Read" gzipReader.Read.impl
 
 attribute [instance] gzipReader.TypeAssumptions.type_repr
   gzipReader.TypeAssumptions.underlying
   gzipReader.TypeAssumptions.isUnderlying
   gzipReader.TypeAssumptions.method_set
   gzipReader.TypeAssumptions.ptr_method_set
+  gzipReader.TypeAssumptions.ptr_Close_unfold
+  gzipReader.TypeAssumptions.ptr_Read_unfold
 
 structure eofReader [GooseExts] where
   mk ::

@@ -213,6 +213,37 @@ def bodyStreamRead_typedSpec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err ∗
           ⌜_root_.Perennial.io.ptrTyped err⌝ }}
 
+/-! The client-side consumer specs, typed (etcd-grove#94 batch B r3, 2026-12-16): `X_spec` with the response body's
+type (`cliBodyTyOk`) as a premise; the `Assumptions` pin its methods. -/
+
+def respRead_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
+    (p : GoSlice) (xs : List w8) (eof : GoInterface),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
+        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
+          errStrOk err ∗ readErrOf rd err ∗ ⌜io.ptrTyped err⌝ ∗
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
+            □ (H.proto R.host).resp R γk st (r ++ ys)) }}
+
+def RespClose_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; True }}
+
+def RespCloseAny_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respCloser (GF := GF) rd }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
+
 end implSpecs
 
 section axioms
@@ -329,8 +360,11 @@ axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] : WithContext_i
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
 
-/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`). -/
-axiom respRead_ok (H : HttpNet GF) : respRead_spec H
+/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`).
+(etcd-grove#94 batch B r3, 2026-12-16) Typed (`respRead_typedSpec`): its body a `noBody`, `*body`, `*bodyEOFSignal`,
+`*gzipReader` or `*cancelTimerBody` (`cliBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`); `respRead_ok`
+is a theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom respRead_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respRead_typedSpec H
 
 /-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d). -/
 axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
@@ -338,8 +372,10 @@ axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
 /-- `io.ReadAll` of a response body read without a guarantee (`ReadAll_any_spec`; stage 7d). -/
 axiom ReadAll_any_ok [_root_.Perennial.io.Assumptions] : ReadAll_any_spec (GF := GF)
 
-/-- A response body's `Close` (`RespClose_spec`). -/
-axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
+/-- A response body's `Close` (`RespClose_spec`). (etcd-grove#94 batch B r3, 2026-12-16) Typed (`RespClose_typedSpec`):
+its body of `cliBodyTyOk`, whose method the `Assumptions` pin (goose `trusted`, `noBody.Close` translated);
+`RespClose_ok` is a theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom RespClose_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : RespClose_typedSpec H
 
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
 `urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
@@ -375,8 +411,10 @@ axiom respWrite_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF)
 axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
 
 /-- (stage 5f: the stream reader's `stop`) a response body's `Close` from any goroutine
-(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). -/
-axiom RespCloseAny_ok : RespCloseAny_spec (GF := GF)
+(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). (etcd-grove#94 batch B r3, 2026-12-16)
+Typed (`RespCloseAny_typedSpec`): its body of `cliBodyTyOk`, whose method the `Assumptions` pin; `RespCloseAny_ok` is a
+theorem from it (`notes/axiom-review/pinB-r3.md`). -/
+axiom RespCloseAny_typedOk [_root_.Perennial.net.http.Assumptions] : RespCloseAny_typedSpec (GF := GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
 connections (`CloseIdleConnections_spec`). -/
@@ -465,6 +503,30 @@ theorem bodyStreamRead_ok : bodyStreamRead_spec (GF := GF) := by
   iintro %Φ !> ⟨Hs, Hp, He⟩ HΦ
   ihave %ht := bodyStream_ty $$ Hs
   iapply (bodyStreamRead_typedOk rd ri Pre Φs r p xs e hr (srvBodyTy_ok ht hr)) $$ [$Hs $Hp $He]
+  iexact HΦ
+
+/-! The client-side consumer specs from the typed axioms (etcd-grove#94 batch B r3, 2026-12-16): the body's type from
+the pre's predicate. -/
+
+theorem respRead_ok (H : HttpNet GF) : respRead_spec H := by
+  intro rd ri R γk st r p xs eof hr
+  iintro %Φ !> ⟨Hr, Hp, He⟩ HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (respRead_typedOk H rd ri R γk st r p xs eof hr (cliBodyTy_ok ht hr)) $$ [$Hr $Hp $He]
+  iexact HΦ
+
+theorem RespClose_ok (H : HttpNet GF) : RespClose_spec H := by
+  intro rd ri R γk st r hr
+  iintro %Φ !> Hr HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (RespClose_typedOk H rd ri R γk st r hr (cliBodyTy_ok ht hr)) $$ [$Hr]
+  iexact HΦ
+
+theorem RespCloseAny_ok : RespCloseAny_spec (GF := GF) := by
+  intro rd ri hr
+  iintro %Φ !> #Hc HΦ
+  ihave %ht := respCloser_ty $$ Hc
+  iapply (RespCloseAny_typedOk rd ri hr (cliBodyTy_ok ht hr)) $$ [$Hc]
   iexact HΦ
 
 end typedDerived

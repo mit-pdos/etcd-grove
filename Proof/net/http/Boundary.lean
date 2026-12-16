@@ -1010,10 +1010,53 @@ opaque reqStreamRaw (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF
   | .fixed _ => iprop(True)
   | .stream Pre Φ => reqStreamRaw r Pre Φ
 
-/-- **A response's body reader** for the request `R` to `a`, of status `st`, having read `r`
-(exclusive): its reads stay a prefix of what the handler wrote. -/
-opaque respReader (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
+/-- (etcd-grove#94 batch B r3, 2026-12-16) **The Go types of a client response's body**: `noBody`, `*body`,
+`*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody`. Every response body of this boundary comes from `RoundTrip` of
+a `roundTripperOk` round tripper, whose one producer is etcd's `transport.NewTimeoutTransport` (an `*http.Transport` of
+etcd `client/pkg/transport/transport.go:27-79`: `TLSClientConfig` and `DialContext` set, `Protocols`, `TLSNextProto`
+nil), or from `Client.Get`/`Client.Do` over one. Such a transport speaks HTTP/1 only, over TLS too (go1.27.3
+`net/http/transport.go:476-500`: `protocols()` without HTTP/2; `onceSetNextProtoDefaults` `:466-468` configures none;
+`dialConn` `:1841-2117` sets no `pconn.alt`), and its registered `unix`/`unixs` round tripper returns another such
+transport's response as is (etcd `transport.go:81-86`). The HTTP/1 `persistConn.readLoop` hands back `ReadResponse`'s
+body, a `noBody` or `*body` (`readTransfer`, `transfer.go:571-589`), when there is none to read (`transport.go:
+2547-2575`), else `&bodyEOFSignal{...}` over it (`:2578-2598`) or `&gzipReader{...}` over that (`:2599-2600`);
+`readWriteCloserBody` (`:2732-2733`) only on a `101` with `Upgrade` headers, which no response at a registered address
+has (a handler's status is at least 200, `respWriteHeader_spec`, `Error_spec`; `Upgrade` is in `respNoKeys`).
+`Client.send` wraps the body in `&cancelTimerBody{...}` when the client has a `Timeout` (`client.go:301-307`; its
+`io.NopCloser` at `:299` only replaces a nil body), and `Client.do` returns that response as is. -/
+def cliBodyTyOk (t : go.GoType) : Prop :=
+  t = _root_.Perennial.net.http.noBody.ty ∨ t = go.GoType.PointerType _root_.Perennial.net.http.body.ty ∨
+    t = go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty ∨
+    t = go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty ∨
+    t = go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty
+
+/-- A client response's body is of a type of `cliBodyTyOk`. -/
+def cliBodyTy (rd : GoInterface) : Prop :=
+  ∃ ri : GoInterfaceOk, rd = GoInterface.ok ri ∧ cliBodyTyOk ri.ty
+
+theorem cliBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : cliBodyTy rd) (hr : rd = GoInterface.ok ri) :
+    cliBodyTyOk ri.ty := by
+  obtain ⟨ri', h1, h2⟩ := h
+  rw [hr] at h1
+  cases h1
+  exact h2
+
+/-- `respReader`'s fact, raw (opaque). -/
+opaque respReaderOpq (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
   (r : List w8) : IProp GF
+
+/-- **A response's body reader** for the request `R` to `a`, of status `st`, having read `r`
+(exclusive): its reads stay a prefix of what the handler wrote. (etcd-grove#94 batch B r3, 2026-12-16) Of a client
+response's body type (`cliBodyTy`): until then opaque, now the opaque fact and the type. -/
+def respReader (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
+    (r : List w8) : IProp GF :=
+  iprop(respReaderOpq H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
+
+theorem respReader_ty (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) :
+    respReader H rd R γk st r ⊢ ⌜cliBodyTy rd⌝ := by
+  unfold respReader
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-- **A received response** at `resp` for `R`, of status `st` (persistent field facts: its
 `StatusCode` is `st`, its `Header` some header map, its `Body` the reader `rd`, not `nil`). -/
@@ -1034,11 +1077,17 @@ opaque respCloserRaw (rd : GoInterface) : IProp GF
 /-- **The right to close a response's body** `rd` (persistent; 2026-10-23, stage 5c): what
 `RoundTrip` gives with the body. Go's response body supports a `Close` from another goroutine,
 concurrent with a `Read` (it ends the connection's read: the reader then fails), and more than one
-`Close`; the stream reader's `stop` closes the body its `decodeLoop` reads. -/
-def respCloser (rd : GoInterface) : IProp GF := iprop(□ respCloserRaw rd)
+`Close`; the stream reader's `stop` closes the body its `decodeLoop` reads. (etcd-grove#94 batch B r3, 2026-12-16)
+Of a client response's body type (`cliBodyTy`), as `respReader`. -/
+def respCloser (rd : GoInterface) : IProp GF := iprop(□ respCloserRaw rd ∗ ⌜cliBodyTy rd⌝)
 
 instance respCloser_persistent (rd : GoInterface) : Persistent (respCloser (GF := GF) rd) := by
   unfold respCloser; infer_instance
+
+theorem respCloser_ty (rd : GoInterface) : respCloser (GF := GF) rd ⊢ ⌜cliBodyTy rd⌝ := by
+  unfold respCloser
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-- **How a request of body `K` may be sent** (D42): a fixed body for a request its host's
 protocol does not stream; a streamed body for one it does, with the protocol's contract of it. -/
