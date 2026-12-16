@@ -77,6 +77,10 @@ justification:
 3. none of the tree's other `Is` methods (`syscall.Errno`'s, comparing with its own `oserror` sentinels;
    net's and net/http's timeout and cancel errors; `*http.ProtocolError`'s; `*url.Error` and
    `*net.OpError` have only `Unwrap`) answers `true` for a foreign pointer.
+(etcd-grove#94 pinH H1v, 2026-12-16, premise added; NEEDS coordinator-E APPROVAL) Of `ErrLeaseNotFound`'s value as
+`lease`'s initializer stores it, an `*errorString` with its message (`errVarCell`, `leaseInit`): without it the global
+may hold the error `err` itself, and `errors.Is(err, err)` is `true` (the statement then held only if no
+`transportErr` existed).
 Without `ctxDoneErr`, a context whose `Err()` returns `ErrLeaseNotFound` once its cause is set meets
 `ctxCauseOk`, and over HTTP/2 `Do` returns a `*url.Error` of it (`TestErrNotCause`, review
 `notes/axiom-review/leasehttp-transporterr.md`, F1).
@@ -88,12 +92,14 @@ provenance for error values (`notes/perennial-changes.md`).
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `leasehttp.transportErr_notLeaseNotFound`. -/
 axiom leasehttp.transportErr_notLeaseNotFoundP (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" ∗
     v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpPredsLit : http.HttpPreds GF) ctx err ⊢
       leasehttp.notLeaseNotFound err
 
 /-- `leasehttp.transportErr_notLeaseNotFoundP` at its old statement (`rfl` of the predicates). -/
 theorem leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" ∗
     v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErr ctx err ⊢
       leasehttp.notLeaseNotFound err :=
   leasehttp.transportErr_notLeaseNotFoundP ctx cd err
