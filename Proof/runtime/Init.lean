@@ -56,6 +56,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (Perennial's `TrustedCode/runtime.lean`: `arena.go`: checks of the user-arena chunk size against the page and heap-arena sizes (`throw` on a mismatch), then `lockInit(&userArenaState.lock, ...)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -74,6 +75,7 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (Perennial's `TrustedCode/runtime.lean`: `cpuflags_amd64.go`: `memmoveBits` set from `cpu.X86.HasAVX`, `HasERMS`, `HasFSRM`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -92,6 +94,7 @@ theorem init_1_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«2»`) returns.** Its body is the
 `opaque` `init.«2».impl` (Perennial's `TrustedCode/runtime.lean`: `mgcstack.go`: `panic` unless `stackWorkBuf` and `stackObjectBuf` fit in a `workbuf`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«2»_unfold`).
@@ -110,6 +113,7 @@ theorem init_2_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«3»`) returns.** Its body is the
 `opaque` `init.«3».impl` (Perennial's `TrustedCode/runtime.lean`: `mgcwork.go`: `throw` unless `workbufAlloc` is a multiple of `pageSize` and `_WorkbufSize`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«3»_unfold`).
@@ -128,6 +132,7 @@ theorem init_3_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«4»`) returns.** Its body is the
 `opaque` `init.«4».impl` (Perennial's `TrustedCode/runtime.lean`: `mstats.go`: `throw` unless `memstats.heapStats` is 8-byte aligned and `heapStatsDelta`'s size a multiple of 8, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«4»_unfold`).
@@ -146,6 +151,7 @@ theorem init_4_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«5»`) returns.** Its body is the
 `opaque` `init.«5».impl` (Perennial's `TrustedCode/runtime.lean`: `preempt.go`: `asyncPreemptStack` computed from the frame sizes of `asyncPreempt`, `asyncPreempt2` and `xRegRestore`, `throw` if above `stackNosplit`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«5»_unfold`).
@@ -164,6 +170,7 @@ theorem init_5_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«6»`) returns.** Its body is the
 `opaque` `init.«6».impl` (Perennial's `TrustedCode/runtime.lean`: `proc.go`: `internal/runtime/exithook`'s `Gosched`, `Goid` and `Throw` set, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«6»_unfold`).
@@ -182,6 +189,7 @@ theorem init_6_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«7»`) returns.** Its body is the
 `opaque` `init.«7».impl` (Perennial's `TrustedCode/runtime.lean`: `proc.go`: `go forcegchelper()`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«7»_unfold`).
@@ -200,6 +208,7 @@ theorem init_7_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«8»`) returns.** Its body is the
 `opaque` `init.«8».impl` (Perennial's `TrustedCode/runtime.lean`: `signal_unix.go`: `throw` unless `len(sigtable) == _NSIG`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«8»_unfold`).

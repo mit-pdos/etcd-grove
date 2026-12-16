@@ -44,6 +44,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.grpclog`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/google_golang_org/grpc/grpclog.lean`: `SetLoggerV2(newLoggerV2())`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).

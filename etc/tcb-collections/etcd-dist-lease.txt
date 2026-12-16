@@ -11,8 +11,8 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
 axiom WithRequireLeader.wp_proof 3829187328738195188
-axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
-axiom grpc.WithKeepaliveParams.wp_proof 14488431120724895702
+axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
+axiom grpc.WithKeepaliveParams.wp_proof 9228955068405902320
 axiom pbAuthenticateRequestT_reg 738730324971720547
 axiom pbAuthenticateResponseT_reg 4336181283199979652
 axiom pbLeaseGrantRequestT_reg 15030233785281608849

@@ -6937,6 +6937,9 @@ def _gen(p, cfg=None):
         for x, c in opaque_initfn.items():
             if 'custom' in c:
                 continue
+            # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
+            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
+            A('include sem in')
             A(c['doc'])
             A(f'axiom {c["name"]} :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.impl) (Val #())) {{{{ RET #(); True }}}}')
@@ -6950,6 +6953,9 @@ def _gen(p, cfg=None):
                 A('  ' + l)
             A('')
         for x, c in opaque_varinit.items():
+            # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
+            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
+            A('include sem in')
             A(c['doc'])
             A(f'axiom {c["name"]} :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.init) (Val #())) {{{{ RET #(); True }}}}')

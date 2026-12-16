@@ -8,7 +8,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
+axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
 axiom klog.Errorf.wp_proof 8233753932634104155
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
 axiom pbCompactionRequestT_reg 15088682823916518653

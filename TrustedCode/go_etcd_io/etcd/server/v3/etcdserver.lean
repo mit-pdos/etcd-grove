@@ -66,7 +66,7 @@ That axiom has a model: read this constant as `init_0_implOk_model` (the 19 regi
 and it is the theorem `init_0_implOk_witness`. Until 2026-12-15 the init was names-only and the axiom
 `initFuncsOk` was about `@! init.«0»` with a `{True}` pre, which consumed no right (etcd-grove#94; audit
 B1, #39). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 /-- `etcdserver`'s second `init` (etcd `edc800c6f262`, `raft.go:55`):
 
