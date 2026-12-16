@@ -1146,7 +1146,13 @@ def witnessMatch (axTy wTy : Expr) : MetaM (Except String WitMatch) := do
         if ← isDefEq t (← inferType x) then
           if ← isDefEq m x then done := true; break
       if done then continue
-      if bi.isInstImplicit then r := { r with classes := r.classes.push t }
+      -- a class binder (a synthetic metavariable, which `isDefEq` does not assign) whose type is the
+      -- type of one of the axiom's own binders: the axiom's class, not an extra one
+      if bi.isInstImplicit then
+        let mut own := false
+        for x in axBinders do
+          if ← isDefEq t (← inferType x) then own := true; break
+        unless own do r := { r with classes := r.classes.push t }
       else if ← isProp t then r := { r with hyps := r.hyps.push t }
       else return .error s!"binder of type {← ppExpr t} not fixed by the statement"
     return .ok r
