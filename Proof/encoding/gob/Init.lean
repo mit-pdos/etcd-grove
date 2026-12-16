@@ -103,7 +103,6 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/encoding/gob.lean`: `decode.go:1285`'s, `decOpTable`'s `Int`, `Uint`, `Uintptr` entries by the word size, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -114,7 +113,7 @@ same at every start, whatever the environment; the `init`s' checks hold for the 
 package's own variables, names-only and not allocated in the model (no proof owns them). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -126,7 +125,6 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`TrustedCode/encoding/gob.lean`: `type.go:280`'s, the predefined wire types' ids checked and the basic types registered, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -137,7 +135,7 @@ same at every start, whatever the environment; the `init`s' checks hold for the 
 package's own variables, names-only and not allocated in the model (no proof owns them). The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
-axiom init_1_implOk :
+axiom init_1_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -149,7 +147,6 @@ theorem init_1_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«2»`) returns.** Its body is the
 `opaque` `init.«2».impl` (`TrustedCode/encoding/gob.lean`: `type.go:940`'s, `typeInfoMap.Store(typeInfoMapInit)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«2»_unfold`).
@@ -160,7 +157,7 @@ same at every start, whatever the environment; the `init`s' checks hold for the 
 package's own variables, names-only and not allocated in the model (no proof owns them). The axiom mentions no table entry, so no instance can refute it by binding `init.«2»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_2_implOk_witness` is its model. -/
-axiom init_2_implOk :
+axiom init_2_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«2».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_2_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place

@@ -12,7 +12,7 @@ roots ^EtcdServer\.wp_Compact$
 axiom context.WithValue.wp_proof 16513716143957745207
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
-axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.MarshalIRR.wp_proof 3009180736847926807
 axiom proto.Unmarshal.wp_proof 2647376851841538971

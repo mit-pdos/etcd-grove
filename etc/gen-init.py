@@ -7008,10 +7008,10 @@ def _gen(p, cfg=None):
             if 'custom' in c:
                 continue
             # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
-            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
-            A('include sem in')
+            # (Lean drops an axiom's unused section instance, and `include sem in` adds no binder to an
+            # `axiom`): written as an explicit binder, so the witness proves it at exactly its binders
             A(c['doc'])
-            A(f'axiom {c["name"]} :')
+            A(f'axiom {c["name"]} [sem : go.Semantics] :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.impl) (Val #())) {{{{ RET #(); True }}}}')
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
@@ -7024,10 +7024,10 @@ def _gen(p, cfg=None):
             A('')
         for x, c in opaque_varinit.items():
             # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
-            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
-            A('include sem in')
+            # (Lean drops an axiom's unused section instance, and `include sem in` adds no binder to an
+            # `axiom`): written as an explicit binder, so the witness proves it at exactly its binders
             A(c['doc'])
-            A(f'axiom {c["name"]} :')
+            A(f'axiom {c["name"]} [sem : go.Semantics] :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.init) (Val #())) {{{{ RET #(); True }}}}')
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')

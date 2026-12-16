@@ -31,20 +31,20 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline.
 roots ^QuePaxa/Proof/raxos/
-axiom Perennial.encoding.gob.init_0_implOk 1331779374977457459
-axiom Perennial.encoding.gob.init_1_implOk 11228785158456942220
-axiom Perennial.encoding.gob.init_2_implOk 15761110668360542440
+axiom Perennial.encoding.gob.init_0_implOk 15297889163606527244
+axiom Perennial.encoding.gob.init_1_implOk 5466348003712202968
+axiom Perennial.encoding.gob.init_2_implOk 15958830696512056718
 axiom Perennial.encoding.gob.opaqueInitsOk 8634308199381388914
 axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 455625620797478846
-axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 1560303858235137648
-axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 9153139547735459149
-axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 6345381243723181952
-axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 3545535824027500262
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 12951564798558906101
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6644468750637266209
-axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 18214714515900046864
-axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 8660294155216221330
-axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 192906272808997249
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
+axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 6644108820981460987
+axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 10830744037830406215
+axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 9380603555587623397
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 14372905199424143505
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6308255292063390230
+axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
+axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
+axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
 axiom Perennial.math.rand.Seed.wp_proof 2266238073328338155
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof 13395393337229154690

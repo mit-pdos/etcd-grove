@@ -56,14 +56,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (Perennial's `TrustedCode/runtime.lean`: `arena.go`: checks of the user-arena chunk size against the page and heap-arena sizes (`throw` on a mismatch), then `lockInit(&userArenaState.lock, ...)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the checks compare the runtime's own constants (and `physPageSize`, the kernel's page size, which divides the 8 MiB chunk on linux/amd64), and `lockInit` is empty without the `staticlockranking` experiment. The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -75,14 +74,13 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (Perennial's `TrustedCode/runtime.lean`: `cpuflags_amd64.go`: `memmoveBits` set from `cpu.X86.HasAVX`, `HasERMS`, `HasFSRM`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: it reads CPU feature flags and stores to a runtime variable. The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
-axiom init_1_implOk :
+axiom init_1_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -94,14 +92,13 @@ theorem init_1_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«2»`) returns.** Its body is the
 `opaque` `init.«2».impl` (Perennial's `TrustedCode/runtime.lean`: `mgcstack.go`: `panic` unless `stackWorkBuf` and `stackObjectBuf` fit in a `workbuf`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«2»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the sizes are the runtime's own types', checked at every start. The axiom mentions no table entry, so no instance can refute it by binding `init.«2»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_2_implOk_witness` is its model. -/
-axiom init_2_implOk :
+axiom init_2_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«2».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_2_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -113,14 +110,13 @@ theorem init_2_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«3»`) returns.** Its body is the
 `opaque` `init.«3».impl` (Perennial's `TrustedCode/runtime.lean`: `mgcwork.go`: `throw` unless `workbufAlloc` is a multiple of `pageSize` and `_WorkbufSize`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«3»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the operands are the runtime's constants. The axiom mentions no table entry, so no instance can refute it by binding `init.«3»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_3_implOk_witness` is its model. -/
-axiom init_3_implOk :
+axiom init_3_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«3».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_3_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -132,14 +128,13 @@ theorem init_3_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«4»`) returns.** Its body is the
 `opaque` `init.«4».impl` (Perennial's `TrustedCode/runtime.lean`: `mstats.go`: `throw` unless `memstats.heapStats` is 8-byte aligned and `heapStatsDelta`'s size a multiple of 8, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«4»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the layout is the runtime's own, checked at every start. The axiom mentions no table entry, so no instance can refute it by binding `init.«4»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_4_implOk_witness` is its model. -/
-axiom init_4_implOk :
+axiom init_4_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«4».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_4_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -151,14 +146,13 @@ theorem init_4_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«5»`) returns.** Its body is the
 `opaque` `init.«5».impl` (Perennial's `TrustedCode/runtime.lean`: `preempt.go`: `asyncPreemptStack` computed from the frame sizes of `asyncPreempt`, `asyncPreempt2` and `xRegRestore`, `throw` if above `stackNosplit`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«5»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the frames are the runtime's own functions', fixed at build time. The axiom mentions no table entry, so no instance can refute it by binding `init.«5»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_5_implOk_witness` is its model. -/
-axiom init_5_implOk :
+axiom init_5_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«5».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_5_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -170,14 +164,13 @@ theorem init_5_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«6»`) returns.** Its body is the
 `opaque` `init.«6».impl` (Perennial's `TrustedCode/runtime.lean`: `proc.go`: `internal/runtime/exithook`'s `Gosched`, `Goid` and `Throw` set, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«6»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: it stores three function values. The axiom mentions no table entry, so no instance can refute it by binding `init.«6»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_6_implOk_witness` is its model. -/
-axiom init_6_implOk :
+axiom init_6_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«6».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_6_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -189,14 +182,13 @@ theorem init_6_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«7»`) returns.** Its body is the
 `opaque` `init.«7».impl` (Perennial's `TrustedCode/runtime.lean`: `proc.go`: `go forcegchelper()`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«7»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: it starts a goroutine (which parks) and returns. The axiom mentions no table entry, so no instance can refute it by binding `init.«7»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_7_implOk_witness` is its model. -/
-axiom init_7_implOk :
+axiom init_7_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«7».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_7_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -208,14 +200,13 @@ theorem init_7_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `runtime`'s `init` (`init.«8»`) returns.** Its body is the
 `opaque` `init.«8».impl` (Perennial's `TrustedCode/runtime.lean`: `signal_unix.go`: `throw` unless `len(sigtable) == _NSIG`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«8»_unfold`).
 Go runs it at program start, and etcd starts, so it returns without panicking: the table is the runtime's own constant array. The axiom mentions no table entry, so no instance can refute it by binding `init.«8»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_8_implOk_witness` is its model. -/
-axiom init_8_implOk :
+axiom init_8_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«8».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_8_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
