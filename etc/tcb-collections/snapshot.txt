@@ -24,18 +24,18 @@ axiom DescribeConfChange.wp_proof 1235282686744098514
 axiom binary.WriteUint8.wp_proof 5659800279973249773
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom http.Flush_typedOk 14773416949568671115
-axiom http.NewRequest_implOk 1478098657751579290
+axiom http.Flush_implOk 5725067217152366115
+axiom http.NewRequest_implOk 6324202818238102568
 axiom http.ReadAll_resp_ok 9755265779086281331
 axiom http.ReadFull_resp_ok 13117338609056110065
-axiom http.RespCloseAny_ok 11694652992568273508
-axiom http.RespClose_ok 1769352839989488536
+axiom http.RespCloseAny_okP 6860434607996785742
+axiom http.RespClose_okP 15796274503022078728
 axiom http.URLStringAny_ok 15506548200529233216
-axiom http.URLString_ok 8705664673569828092
-axiom http.WithContext_implOk 2732325451273728019
-axiom http.reqURL_ok 17630709597659343795
-axiom http.respReadAny_of_ok 16149065846400434813
-axiom http.respWrite_typedOk 6588390726711709930
+axiom http.URLString_okP 17869404444953600257
+axiom http.WithContext_implOk 7145718331519727613
+axiom http.reqURL_okP 9540042253645517461
+axiom http.respReadAny_of_okP 9739196643006460475
+axiom http.respWrite_implOk 1659589900666919081
 axiom httputil.GracefulClose.implOk 9713004208372555823
 axiom io.Pipe.wp_proof 4507551628957288227
 axiom io.PipeWriter.CloseWithError.wp_proof 10224810408854008951
@@ -166,9 +166,14 @@ opaque auth.userEncode
 opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
+opaque http.bodyFailedOpq
+opaque http.bodyReaderOpq
+opaque http.bodyStreamOpq
 opaque http.httpCliP
 opaque http.httpSrvP
+opaque http.muxOwn
 opaque http.netErrRaw
+opaque http.readErrOfRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
 opaque http.reqStreamRaw
@@ -177,6 +182,9 @@ opaque http.respHdrsOpq
 opaque http.respReadAnyRaw
 opaque http.respReader
 opaque http.respWriterOpq
+opaque http.srvHandedRaw
+opaque http.srvReqCtxRaw
+opaque http.transportErrRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
