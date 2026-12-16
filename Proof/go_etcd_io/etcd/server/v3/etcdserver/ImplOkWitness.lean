@@ -7,7 +7,7 @@ model body, proved in every semantics instance with Lean's three axioms only, so
   do when they return at `s.stopping` (`server.go:2280`, `2302`).
 - `rangeStream`: the model returns `nil` having sent nothing; the post gives back the readers, the trace,
   and the request's mutable fields (`rangeRequestBack_of_own`).
-`NewRaftLoggerZap` and `leaseTimeToLive` have none (`notes/axiom-review/pinN3-etcdserver.md`).
+`leaseTimeToLive` has none (`notes/axiom-review/pinN3-etcdserver.md`; `NewRaftLoggerZap` is proved over its body since pinS boot, 2026-12-16).
 -/
 module
 

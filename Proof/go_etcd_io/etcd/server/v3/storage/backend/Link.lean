@@ -125,17 +125,26 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.unsafeRange
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Assert
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.IsVerificationEnabled
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Verify
+public import Proof.go_uber_org.zap.AddCallerSkip
 public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__Fatal
+public import Proof.go_uber_org.zap.Logger__Named
 public import Proof.go_uber_org.zap.Logger__Panic
+public import Proof.go_uber_org.zap.Logger__Sugar
 public import Proof.go_uber_org.zap.Logger__Warn
+public import Proof.go_uber_org.zap.Logger__WithOptions
 public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.Stack
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
+public import Proof.go_uber_org.zap.SugaredLogger__Debugf
+public import Proof.go_uber_org.zap.SugaredLogger__Errorf
+public import Proof.go_uber_org.zap.SugaredLogger__Infof
+public import Proof.go_uber_org.zap.SugaredLogger__Warnf
+public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.bbolt.Link
 
@@ -200,9 +209,45 @@ theorem wp_ValidateCalledOutSideApply :
     EtcdGrove.backend.ValidateCalledOutSideApply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.ValidateCalledOutSideApply.wp_proof verify.wp_IsVerificationEnabled
 
+theorem zap.Logger.wp_Named :
+    EtcdGrove.zap.Logger.Named.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Named.wp_proof _root_.Perennial.strings.wp_Join
+
+theorem zap.wp_AddCallerSkip :
+    EtcdGrove.zap.AddCallerSkip.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.AddCallerSkip.wp_proof
+
+theorem zap.Logger.wp_WithOptions :
+    EtcdGrove.zap.Logger.WithOptions.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.WithOptions.wp_proof
+
+theorem zap.Logger.wp_Sugar :
+    EtcdGrove.zap.Logger.Sugar.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Sugar.wp_proof
+
+theorem zap.SugaredLogger.wp_log :
+    EtcdGrove.zap.SugaredLogger.log.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.SugaredLogger.log.wp_proof
+
+theorem zap.SugaredLogger.wp_Debugf :
+    EtcdGrove.zap.SugaredLogger.Debugf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.SugaredLogger.Debugf.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Infof :
+    EtcdGrove.zap.SugaredLogger.Infof.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.SugaredLogger.Infof.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Warnf :
+    EtcdGrove.zap.SugaredLogger.Warnf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.SugaredLogger.Warnf.wp_proof zap.SugaredLogger.wp_log
+
+theorem zap.SugaredLogger.wp_Errorf :
+    EtcdGrove.zap.SugaredLogger.Errorf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.SugaredLogger.Errorf.wp_proof zap.SugaredLogger.wp_log
+
 theorem wp_newBoltLoggerZap :
     EtcdGrove.backend.newBoltLoggerZap.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.newBoltLoggerZap.wp_proof
+  EtcdGrove.backend.newBoltLoggerZap.wp_proof zap.Logger.wp_Named zap.wp_AddCallerSkip zap.Logger.wp_WithOptions zap.Logger.wp_Sugar zap.SugaredLogger.wp_Debugf zap.SugaredLogger.wp_Infof zap.SugaredLogger.wp_Warnf zap.SugaredLogger.wp_Errorf
 
 theorem zap.wp_NewNop :
     EtcdGrove.zap.NewNop.spec (GF := GF) (hG := hG) :=
