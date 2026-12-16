@@ -7,8 +7,7 @@ translated by project models-net), for `ReadResponse` on net/rpc's `CONNECT` ans
   `ValidHeaderFieldName`'s), `strings`' initialization (`ParseHTTPVersion`'s `HasPrefix`), net/http's
   `errTooLarge` (`errors.New("http: request too large")`, `readRequestLimit`'s: its message persistent,
   which `conn.serve` compares other errors against) and `NoBody` (the body of a response with
-  none). net/http has no package initialization proof yet
-  (`notes/dsverify-net-port-plan.md`, phase 5 item 2, 5): a client takes `httpEnv` as a premise.
+  none). net/http's package fact (`PkgInit.lean`; its initializer proved, `InitFirst.lean`, #61).
 * `cutByte s c`, `trimLeftByte s c`: what the model's `modelCutByte` and `modelTrimLeftByte` return
   (`strings.Cut(s, string(c))`, `strings.TrimLeft(s, string(c))`, `textproto_model.go`).
 * `fieldByte c`: `c` may be in a header field name (textproto's `validHeaderFieldByte`, RFC 7230's
@@ -38,6 +37,7 @@ public import Perennial.Proof.strconv
 public import Perennial.Proof.internal.stringslite.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.errors.Base
+public import Net.Proof.vendor.golang_org.x.net.http.httpguts.TokenTable
 
 @[expose] public section
 
@@ -92,12 +92,7 @@ theorem trimLeft_single (s : List w8) (c : w8) :
   funext b
   simp
 
-/-- See the file header (RFC 7230's `tchar`). -/
-def fieldByte (c : w8) : Bool :=
-  decide ((48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
-  (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨
-  c ∈ [W8 33, W8 35, W8 36, W8 37, W8 38, W8 39, W8 42, W8 43, W8 45, W8 46, W8 94, W8 95,
-    W8 96, W8 124, W8 126])
+-- `fieldByte`: `Net/Proof/vendor/golang_org/x/net/http/httpguts/TokenTable.lean` (#61, 2026-12-16)
 
 /-- `CanonicalMIMEHeaderKey`'s quick check from the rest `s`, `upper` whether the next letter
 should be upper case. -/
@@ -163,27 +158,8 @@ end pure
 
 end net.http
 
-namespace vendor.golang_org.x.net.http.httpguts
-
-section env
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-
-/-- httpguts' `isTokenTable` holds, for each byte `c`, whether it is RFC 7230's `tchar`
-(`net.http.fieldByte c`), as its initializer (an array literal, translated) sets it; nothing writes
-it after (persistent). httpguts has no package initialization proof yet: part of net/http's
-`httpEnv`, a premise. -/
-def tokenTable : IProp GF :=
-  iprop(∃ t : GoArray Bool 256, globalAddr vendor.golang_org.x.net.http.httpguts.isTokenTable ↦□ t ∗
-    ⌜∀ c : w8, t.arr[c.toNat]? = some (net.http.fieldByte c)⌝)
-
-instance tokenTable_persistent : Persistent (tokenTable (GF := GF)) := by
-  unfold tokenTable; infer_instance
-
-end env
-
-end vendor.golang_org.x.net.http.httpguts
+-- `vendor.golang_org.x.net.http.httpguts.tokenTable`: `Net/Proof/vendor/golang_org/x/net/http/httpguts/TokenTable.lean`
+-- (#61, 2026-12-16), httpguts' package fact
 
 namespace net.http
 

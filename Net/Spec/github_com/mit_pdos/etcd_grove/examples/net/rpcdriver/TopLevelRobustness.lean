@@ -20,9 +20,8 @@ extension allows (cut, reset or delayed connections, refused dials).
 commands' `Assumptions`, `go.BasicIntoValInj`; `net.FieldAssumptions` went with the Go-model net), as echo's and the kits'
 statements. What it rests on beyond the proofs, besides the net extension's semantics and the
 net/rpc and net/http models' trusted claims: the trust-base collection
-`etc/tcb-collections/rpcdriver.txt` (the interim axioms of net/rpc's and net/http's first-run
-initializers, `Net/Proof/net/{rpc,http}/InitFirst.lean`, and of net/http's `Handle` and `Serve`,
-`Net/Proof/net/http/{Handle,Serve}.lean`).
+`etc/tcb-collections/rpcdriver.txt` (until 2026-11-28 and 2026-12-16 it held the interim axioms of
+net/rpc's and net/http's initializers, `Net/Proof/net/{rpc,http}/InitFirst.lean`, now proved, #61).
 Proved in `Net/Proof/github_com/mit_pdos/etcd_grove/examples/net/rpcdriver/TopLevelRobustness.lean`.
 -/
 module

@@ -87,36 +87,6 @@ opaque peekBufferSize [GooseExts] [GoGlobalContext] : val
 
 opaque maxMIMEHeaderSize [GooseExts] [GoGlobalContext] : val
 
-noncomputable def ErrMessageTooLarge [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.ErrMessageTooLarge"
-
-opaque ErrMessageTooLarge.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def multipartfiles [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.multipartfiles"
-
-opaque multipartfiles.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def multipartmaxparts [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.multipartmaxparts"
-
-opaque multipartmaxparts.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def emptyParams [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.emptyParams"
-
-opaque emptyParams.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def multipartmaxheaders [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.multipartmaxheaders"
-
-opaque multipartmaxheaders.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def quoteEscaper [GooseExts] [GoGlobalContext] : GoString :=
-  go!"mime/multipart.quoteEscaper"
-
-opaque quoteEscaper.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def mimeHeaderSize [GooseExts] [GoGlobalContext] : GoString :=
   go!"mime/multipart.mimeHeaderSize"
 
@@ -153,6 +123,35 @@ noncomputable def escapeQuotes [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def FileContentDisposition [GooseExts] [GoGlobalContext] : GoString :=
   go!"mime/multipart.FileContentDisposition"
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `ErrMessageTooLarge` (`var ErrMessageTooLarge = errors.New("multipart: message too large")`): Its initializer (formdata.go:20) calls `errors.New` of a constant, which allocates an
+`*errorString`. So it terminates, cannot panic and has no effect beyond its variable.
+- `multipartfiles` (`var multipartfiles = godebug.New("#multipartfiles") // TODO: document and remove #`): Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant
+name, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,
+not here). So each terminates, cannot panic and has no effect beyond its variable.
+- `multipartmaxparts` (`var multipartmaxparts = godebug.New("multipartmaxparts")`): Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant
+name, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,
+not here). So each terminates, cannot panic and has no effect beyond its variable.
+- `emptyParams` (`var emptyParams = make(map[string]string)`): Its initializer (multipart.go:44) is `make(map[string]string)`, an allocation with no call. It
+terminates, cannot panic and has no effect beyond its variable.
+- `multipartmaxheaders` (`var multipartmaxheaders = godebug.New("multipartmaxheaders")`): Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant
+name, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,
+not here). So each terminates, cannot panic and has no effect beyond its variable.
+- `quoteEscaper` (`var quoteEscaper = strings.NewReplacer("\\", "\\\\", '"', "\\\"", "\r", "%0D", "\n", "%0A")`): Its initializer (writer.go:128) calls `strings.NewReplacer` of an even number of constants, which
+allocates a replacer. So it terminates, cannot panic and has no effect beyond its variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"mime/multipart.ErrMessageTooLarge", "Its initializer (formdata.go:20) calls `errors.New` of a constant, which allocates an\n`*errorString`. So it terminates, cannot panic and has no effect beyond its variable.", "var ErrMessageTooLarge = errors.New(\"multipart: message too large\")"⟩,
+  ⟨"mime/multipart.multipartfiles", "Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant\nname, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,\nnot here). So each terminates, cannot panic and has no effect beyond its variable.", "var multipartfiles = godebug.New(\"#multipartfiles\") // TODO: document and remove #"⟩,
+  ⟨"mime/multipart.multipartmaxparts", "Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant\nname, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,\nnot here). So each terminates, cannot panic and has no effect beyond its variable.", "var multipartmaxparts = godebug.New(\"multipartmaxparts\")"⟩,
+  ⟨"mime/multipart.emptyParams", "Its initializer (multipart.go:44) is `make(map[string]string)`, an allocation with no call. It\nterminates, cannot panic and has no effect beyond its variable.", "var emptyParams = make(map[string]string)"⟩,
+  ⟨"mime/multipart.multipartmaxheaders", "Their initializers (formdata.go:37-38, multipart.go:353) call `internal/godebug.New` of a constant\nname, which allocates a `*Setting` holding the name (the environment is read on the first `Value`,\nnot here). So each terminates, cannot panic and has no effect beyond its variable.", "var multipartmaxheaders = godebug.New(\"multipartmaxheaders\")"⟩,
+  ⟨"mime/multipart.quoteEscaper", "Its initializer (writer.go:128) calls `strings.NewReplacer` of an even number of constants, which\nallocates a replacer. So it terminates, cannot panic and has no effect beyond its variable.", "var quoteEscaper = strings.NewReplacer(\"\\\\\", \"\\\\\\\\\", `\"`, \"\\\\\\\"\", \"\\r\", \"%0D\", \"\\n\", \"%0A\")"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.mime.multipart where
   pkgImportedPkgs := [pkg_id.net.textproto]
 
@@ -162,26 +161,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.mime.multipart)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val quoteEscaper.init) (Val #())))))
-  (App (Val doExecute)
-  (App (Val multipartmaxheaders.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val emptyParams.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val multipartmaxparts.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val multipartfiles.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrMessageTooLarge.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.net.textproto.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.net.textproto.initialize') (Val #())))))))
 
 structure Form [GooseExts] where
   mk ::

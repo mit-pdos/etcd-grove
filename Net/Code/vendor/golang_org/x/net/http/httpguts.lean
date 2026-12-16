@@ -20,11 +20,6 @@ end pkg_id
 
 namespace vendor.golang_org.x.net.http.httpguts
 
-noncomputable def badTrailer [GooseExts] [GoGlobalContext] : GoString :=
-  go!"vendor/golang.org/x/net/http/httpguts.badTrailer"
-
-opaque badTrailer.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def isTokenTable [GooseExts] [GoGlobalContext] : GoString :=
   go!"vendor/golang.org/x/net/http/httpguts.isTokenTable"
 
@@ -292,6 +287,18 @@ noncomputable def ValidHeaderFieldValue.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `badTrailer` (`var badTrailer = map[string]bool{ "Authorization": true, "Cache-Control": true, "Connection": true, "Content-Encoding":  … [sha256:9457906f9b92bbb6]`): Literals: a map literal of constant keys and values (guts.go:28), with no call. It terminates,
+cannot panic (its keys are distinct constants the compiler checks) and has no effect beyond its
+variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"vendor/golang.org/x/net/http/httpguts.badTrailer", "Literals: a map literal of constant keys and values (guts.go:28), with no call. It terminates,\ncannot panic (its keys are distinct constants the compiler checks) and has no effect beyond its\nvariable.", "var badTrailer = map[string]bool{ \"Authorization\": true, \"Cache-Control\": true, \"Connection\": true, \"Content-Encoding\":  … [sha256:9457906f9b92bbb6]"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.vendor.golang_org.x.net.http.httpguts where
   pkgImportedPkgs := []
 
@@ -301,7 +308,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.vendor.golang_org.x.net.http.httpguts)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (Val #true)
@@ -469,8 +475,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 go.bool)))) (Pair (App (Val (GoInstruction (GlobalVarAddr validHostByte))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 256 go.bool)))) (Pair (App (Val (GoInstruction (GlobalVarAddr isTokenTable))) (Val #())) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val badTrailer.init) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc isTokenTable (go.GoType.ArrayType 256 go.bool))) (Val #()))))))
   (App (Val doExecute)

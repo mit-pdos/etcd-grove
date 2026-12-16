@@ -8,7 +8,7 @@ in any registry mode), the variables the server and the client read (`srvEnv`: `
 `nil`, `codecUnset`; `DefaultServer`'s registry, empty, `svcOwn`) is not a fact: net/rpc's first
 initialization returns it (`InitFirst.lean`). Its well-formedness instance names the facts of every
 package its initializer reaches, `net/http`'s closure included (`net/http/PkgInit.lean`). Used by
-`Net/`'s initializers (`Init.lean`, `InitFirst.lean`, interim axioms). `Dsverify/` has its own
+`Net/`'s initializers (`Init.lean`, `InitFirst.lean`). `Dsverify/` has its own
 `True` fact (`Dsverify/Proof/net/rpc/Init.lean`): the two are never imported together (rpc-driver,
 2026-11-24).
 -/
