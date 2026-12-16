@@ -29,6 +29,15 @@ trust-boundary axiom `initFuncsOk` said it returns). -/
 def init.«1».impl : val :=
   λ: <>, #()
 
+/-! ### The names-only functions and methods the proofs' axioms speak of (etcd-grove#94 N9b, 2026-12-15)
+
+Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
+`Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). **Not models**: the claim made about
+each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apiserver/pkg/audit/ImplOk.lean`). -/
+
+/-- `context.go:407` (apiserver `9c4ec15b8038`) `func GetAuditIDTruncated(ctx context.Context) string`: the audit ID of the context's audit context (`AuditIDFrom`), its first 64 bytes, or `""`. Claim: `GetAuditIDTruncated.implOk`. -/
+opaque GetAuditIDTruncated.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

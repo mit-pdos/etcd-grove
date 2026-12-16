@@ -7871,6 +7871,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newRawConn_unfold : FuncUnfold newRawConn [] newRawConn.impl
   Stat_unfold : FuncUnfold Stat [] Stat.impl
   Lstat_unfold : FuncUnfold Lstat [] Lstat.impl
+  Getpagesize_unfold : FuncUnfold Getpagesize [] Getpagesize.impl
   getPollFDAndNetwork_unfold : FuncUnfold getPollFDAndNetwork [] getPollFDAndNetwork.impl
   isUnixOrTCP_unfold : FuncUnfold isUnixOrTCP [] isUnixOrTCP.impl
   wrapSyscallError_unfold : FuncUnfold wrapSyscallError [] wrapSyscallError.impl
@@ -7984,6 +7985,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.newRawConn_unfold
   Assumptions.Stat_unfold
   Assumptions.Lstat_unfold
+  Assumptions.Getpagesize_unfold
   Assumptions.getPollFDAndNetwork_unfold
   Assumptions.isUnixOrTCP_unfold
   Assumptions.wrapSyscallError_unfold

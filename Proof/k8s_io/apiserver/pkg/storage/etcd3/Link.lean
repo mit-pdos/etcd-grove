@@ -297,7 +297,7 @@ theorem ResponseOp.wp_GetResponseRange :
     EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ResponseOp.GetResponseRange.wp_proof
 
-theorem conversion.wp_EnforcePtr :
+theorem conversion.wp_EnforcePtr [HasExt reflectExt] :
     EtcdGrove.conversion.EnforcePtr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.conversion.EnforcePtr.wp_proof
 

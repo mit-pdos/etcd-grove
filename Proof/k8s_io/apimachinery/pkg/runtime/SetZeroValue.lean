@@ -37,14 +37,14 @@ theorem runtime.SetZeroValue.wp_proof
     (wp_Zero : reflect.Zero.spec (GF := GF) (hG := hG))
     (wp_Set : reflect.Value.Set.spec (GF := GF) (hG := hG)) :
     runtime.SetZeroValue.spec (GF := GF) (hG := hG) := by
-  intro T p V _ _ _ x
+  intro T p V _ _ _ x hm hk
   wp_start as ⟨%Hp, Hx⟩
   ihave #Pcv : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.conversion $$ []
   · iPkgInit
   ihave #Prf : isPkgInit (PROP := IProp GF) pkg_id.reflect $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply wp_EnforcePtr T p $$ [] as %v %err %Hv
+  wp_apply wp_EnforcePtr T p hm hk $$ [] as %v %err %Hv
   · iframe #
     ipureintro; exact Hp
   obtain ⟨rfl, Hv⟩ := Hv

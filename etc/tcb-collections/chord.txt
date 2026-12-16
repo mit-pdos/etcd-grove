@@ -11,3 +11,4 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline: this repository's axioms and `sorry`s the roots rest on.
 roots ^Chord/Proof/github_com/armon/go_chord/
+opaque Perennial.os.Getpagesize.impl

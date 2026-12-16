@@ -36,7 +36,7 @@ abbrev leasehttp.ClientDo.implSpec (impl : val) : Prop :=
           leasehttp.doResp H R γk ctx resp err }}
 
 /-- `Client.Do` of `leasehttp`'s client (trust boundary; review `notes/axiom-review/leasehttp-clientdo.md`). -/
-axiom leasehttp.ClientDo.implOk : leasehttp.ClientDo.implSpec (GF := GF) (hG := hG)
+axiom leasehttp.ClientDo.implOk [_root_.Perennial.net.http.Assumptions] : leasehttp.ClientDo.implSpec (GF := GF) (hG := hG)
   _root_.Perennial.net.http.Client.Do.impl
 
 /-- `leasehttp.ClientDo.spec` from `leasehttp.ClientDo.implOk`, on the body net/http's `Assumptions` pin

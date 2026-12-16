@@ -6,6 +6,7 @@ Trust boundary: `snap.NewMessage` (an axiom; see
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.ImplOkWitness
 
 @[expose] public section
 
@@ -14,7 +15,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -23,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- **Trust boundary** (D22 S-h): `NewMessage(rs, rc, rcSize)` (`snap/message.go`) allocates a
+/- **Trust boundary** (D22 S-h): `NewMessage(rs, rc, rcSize)` (`snap/message.go`) allocates a
 `Message{Message: rs, ReadCloser: ioutil.NewExactReadCloser(rc, rcSize), TotalSize:
 int64(proto.Size(rs)) + rcSize, closeC: make(chan bool, 1)}`: `proto.Size` only reads `rs`
 (read-only for good), the exact-size wrapper only records `rc` and the size, and the fields are
@@ -43,7 +44,14 @@ promoted `GetTo`) also `rs`'s read-only content, the precondition's persistent `
 handed back. What would discharge it: translating `snap/message.go` (with
 `snap.Message` a translated struct: its imports, `io` and raftpb, in `snap.toml`) and
 `ioutil.NewExactReadCloser`, over a spec of `proto.Size` of a raft message. -/
-axiom snap.NewMessage.wp_proof [_root_.Perennial.errors.Assumptions] : snap.NewMessage.spec (GF := GF) (hG := hG)
+/-- `snap.NewMessage.spec` from its trust-boundary axiom `snap.NewMessage.implOk` (`ImplOk.lean`) on the body the
+`Assumptions` pin the entry to (etcd-grove#94 N4, 2026-12-15; until then this was the axiom, documented
+above). -/
+theorem snap.NewMessage.wp_proof [_root_.Perennial.errors.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
+    snap.NewMessage.spec (GF := GF) (hG := hG) := by
+  unfold snap.NewMessage.spec
+  simp only [func_unfold]
+  exact snap.NewMessage.implOk
 
 end proof
 

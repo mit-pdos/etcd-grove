@@ -37,3 +37,12 @@ imports = ["!*", "bytes", "context", "encoding/binary", "errors", "fmt", "io", "
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94 N batch, row `addPeerToProber` of notes/axiom-review/pinN8-small.md, 2026-12-15) the
+# names-only `addPeerToProber` (`probing_status.go`: the prober's `AddHTTP`/`Status` and the
+# `monitorProbingStatus` goroutine, over `github.com/xiang90/probing`, names-only) trusted: an
+# `opaque addPeerToProber.impl` (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp.lean) to
+# which the `Assumptions` pin the entry (`FuncUnfold`). Its trust-boundary axiom is restated over the body
+# (`rafthttp.addPeerToProber.implOk`, Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/ImplOk.lean),
+# with the premises that made it true (`notes/specs-only/ledger.md`, 2026-12-15).
+trusted = ["addPeerToProber"]

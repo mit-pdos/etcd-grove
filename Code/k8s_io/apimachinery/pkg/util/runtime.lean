@@ -5,6 +5,7 @@ public import Perennial.Code.context
 public import Perennial.Code.sync
 public import Perennial.Code.time
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.util.runtime
 
 @[expose] public section
 
@@ -228,6 +229,7 @@ attribute [instance] rudimentaryErrorBackoff.TypeAssumptions.type_repr
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   ErrorHandler_instance : ErrorHandler.TypeAssumptions
   rudimentaryErrorBackoff_instance : rudimentaryErrorBackoff.TypeAssumptions
+  HandleCrashWithLogger_unfold : FuncUnfold HandleCrashWithLogger [] HandleCrashWithLogger.impl
   backoffError_unfold : FuncUnfold backoffError [] backoffError.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -235,6 +237,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 
 attribute [instance] Assumptions.ErrorHandler_instance
   Assumptions.rudimentaryErrorBackoff_instance
+  Assumptions.HandleCrashWithLogger_unfold
   Assumptions.backoffError_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_sync_Assumption

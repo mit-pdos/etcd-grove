@@ -146,6 +146,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mustInt64_unfold : FuncUnfold mustInt64 [] mustInt64.impl
   mustInt64orLeaseID_unfold : FuncUnfold mustInt64orLeaseID [] mustInt64orLeaseID.impl
   cloneCompare_unfold : FuncUnfold cloneCompare [] cloneCompare.impl
+  WithRequireLeader_unfold : FuncUnfold WithRequireLeader [] WithRequireLeader.impl
+  withVersion_unfold : FuncUnfold withVersion [] withVersion.impl
   NewKV_unfold : FuncUnfold NewKV [] NewKV.impl
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
@@ -209,6 +211,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ensureWatchHeader_unfold : FuncUnfold ensureWatchHeader [] ensureWatchHeader.impl
   NewWatcher_unfold : FuncUnfold NewWatcher [] NewWatcher.impl
   NewWatchFromWatchClient_unfold : FuncUnfold NewWatchFromWatchClient [] NewWatchFromWatchClient.impl
+  streamKeyFromCtx_unfold : FuncUnfold streamKeyFromCtx [] streamKeyFromCtx.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -364,6 +367,8 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.mustInt64_unfold
   Assumptions.mustInt64orLeaseID_unfold
   Assumptions.cloneCompare_unfold
+  Assumptions.WithRequireLeader_unfold
+  Assumptions.withVersion_unfold
   Assumptions.NewKV_unfold
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
@@ -427,6 +432,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.ensureWatchHeader_unfold
   Assumptions.NewWatcher_unfold
   Assumptions.NewWatchFromWatchClient_unfold
+  Assumptions.streamKeyFromCtx_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption

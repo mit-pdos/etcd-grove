@@ -26,3 +26,6 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^RaftTla/Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/Results\.lean$
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/etcdraft/Link\.lean$
+opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.os.Getpagesize.impl

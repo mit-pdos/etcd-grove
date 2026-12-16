@@ -343,6 +343,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NodeAllocatableResourceClaimStatus_instance : NodeAllocatableResourceClaimStatus.TypeAssumptions
   NodeAllocatableMappedResources_instance : NodeAllocatableMappedResources.TypeAssumptions
   NodeAllocatableOverheadResources_instance : NodeAllocatableOverheadResources.TypeAssumptions
+  Resource_unfold : FuncUnfold Resource [] Resource.impl
   import_resource_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Assumptions
   import_v1_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions
   import_runtime_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Assumptions
@@ -668,6 +669,7 @@ attribute [instance] Assumptions.Volume_instance
   Assumptions.NodeAllocatableResourceClaimStatus_instance
   Assumptions.NodeAllocatableMappedResources_instance
   Assumptions.NodeAllocatableOverheadResources_instance
+  Assumptions.Resource_unfold
   Assumptions.import_resource_Assumption
   Assumptions.import_v1_Assumption
   Assumptions.import_runtime_Assumption

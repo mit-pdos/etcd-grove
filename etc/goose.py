@@ -1726,8 +1726,8 @@ PROJECTS = [
         name="dist-std",
         # Standard-library packages the distributed examples use that no other project translates,
         # into the main tree as the main tree's other standard-library packages (configured by
-        # `Code/<pkg>.toml`): `encoding/gob` names and types only (swiftpaxos's and quepaxa's; its
-        # `wp_initialize'` a trust-boundary axiom, `Proof/encoding/gob/Init.lean`) and `os/signal`
+        # `Code/<pkg>.toml`): `encoding/gob` names and types only but its trusted `init`s (swiftpaxos's
+        # and quepaxa's; its `wp_initialize'` proved over its init axioms, `Proof/encoding/gob/Init.lean`) and `os/signal`
         # with its variables' initializers (swiftpaxos's and rabia's; its `wp_initialize'` proved).
         # Until 2026-12-01 translated into the part `Dsverify/` by the kits (mit-pdos/etcd-grove#76,
         # the shared pieces' common homes). From the toolchain's source; the Go module is

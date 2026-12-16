@@ -5,6 +5,7 @@ public import Code.github_com.prometheus.client_golang.prometheus
 public import Code.google_golang_org.grpc
 public import Code.google_golang_org.grpc.reflection
 public import Perennial.Golang.Defn
+public import TrustedCode.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
 
 @[expose] public section
 
@@ -667,6 +668,9 @@ class ServerMetrics.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_contextLabelNames : ∀ (x : ServerMetrics) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet ServerMetrics.underlying go!"contextLabelNames") (PairV #x #y) (Val #(({ x with contextLabelNames' := y } : ServerMetrics)))
   method_set : go.MethodSetIs ServerMetrics.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerMetrics.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly _root_.Perennial.github_com.prometheus.client_golang.prometheus.Metric.ty)] false []))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))] false []))), (go!"InitializeMetrics", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.reflection.ServiceInfoProvider.ty] false []))), (go!"StreamServerInterceptor", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [_root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty]))), (go!"UnaryServerInterceptor", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [_root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty]))), (go!"github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus.preRegisterMethod", (some (go.signature.Signature [go.string, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.MethodInfo.ty)] false [])))]
+  ptr_InitializeMetrics_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"InitializeMetrics" ServerMetrics.InitializeMetrics.impl
+  ptr_StreamServerInterceptor_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"StreamServerInterceptor" ServerMetrics.StreamServerInterceptor.impl
+  ptr_UnaryServerInterceptor_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"UnaryServerInterceptor" ServerMetrics.UnaryServerInterceptor.impl
 
 attribute [instance] ServerMetrics.TypeAssumptions.type_repr
   ServerMetrics.TypeAssumptions.underlying
@@ -684,6 +688,9 @@ attribute [instance] ServerMetrics.TypeAssumptions.type_repr
   ServerMetrics.TypeAssumptions.set_contextLabelNames
   ServerMetrics.TypeAssumptions.method_set
   ServerMetrics.TypeAssumptions.ptr_method_set
+  ServerMetrics.TypeAssumptions.ptr_InitializeMetrics_unfold
+  ServerMetrics.TypeAssumptions.ptr_StreamServerInterceptor_unfold
+  ServerMetrics.TypeAssumptions.ptr_UnaryServerInterceptor_unfold
 
 structure serverMetricsConfig [GooseExts] where
   mk ::
@@ -771,6 +778,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   labelsFromCtxFn_instance : labelsFromCtxFn.TypeAssumptions
   serverMetricsConfig_instance : serverMetricsConfig.TypeAssumptions
   ServerMetricsOption_instance : ServerMetricsOption.TypeAssumptions
+  NewServerMetrics_unfold : FuncUnfold NewServerMetrics [] NewServerMetrics.impl
   WithServerHandlingTimeHistogram_unfold : FuncUnfold WithServerHandlingTimeHistogram [] WithServerHandlingTimeHistogram.impl
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
@@ -794,6 +802,7 @@ attribute [instance] Assumptions.ClientMetrics_instance
   Assumptions.labelsFromCtxFn_instance
   Assumptions.serverMetricsConfig_instance
   Assumptions.ServerMetricsOption_instance
+  Assumptions.NewServerMetrics_unfold
   Assumptions.WithServerHandlingTimeHistogram_unfold
   Assumptions.import_prometheus_Assumption
   Assumptions.import_grpc_Assumption

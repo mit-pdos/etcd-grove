@@ -10,3 +10,4 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline: none.
 roots ^Vr/Proof/github_com/tangledbytes/
+opaque Perennial.os.Getpagesize.impl

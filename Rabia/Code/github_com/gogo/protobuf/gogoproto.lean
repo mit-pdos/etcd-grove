@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import Rabia.TrustedCode.github_com.gogo.protobuf.gogoproto
 
 @[expose] public section
 
@@ -889,8 +890,12 @@ attribute [instance] EnableFunc.TypeAssumptions.type_repr
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   EnableFunc_instance : EnableFunc.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
 
 attribute [instance] Assumptions.EnableFunc_instance
+  Assumptions.«init.0_unfold»
+  Assumptions.«init.1_unfold»
 
 end github_com.gogo.protobuf.gogoproto
 

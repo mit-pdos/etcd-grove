@@ -180,9 +180,10 @@ abbrev rafthttpInit : IProp GF :=
     -- (2026-10-23, rafthttp stage 5c) the stream reader's dial error for a stream type an older
     -- peer does not support (`stream.go`, `fmt.Errorf` without verbs: an `errors.New` error)
     EtcdGrove.errorsNewVar errUnsupportedStreamType go!"unsupported stream type" ∗
-    -- (2026-10-23, rafthttp stage 6c) the probers' round-trip histogram (`metrics.go`, untranslated):
-    -- some pointer, read-only for good (`AddPeer` hands it to the prober)
-    (∃ v : Loc, globalAddr rttSec ↦□ v) ∗
+    -- (2026-10-23, rafthttp stage 6c) the probers' round-trip histogram (`metrics.go`), read-only
+    -- for good (`AddPeer` hands it to the prober); (#94 N batch, 2026-12-15) with its label names,
+    -- which `addPeerToProber`'s spec takes
+    (∃ v : Loc, globalAddr rttSec ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
     -- (2026-10-24, rafthttp stage 6e) the cells of the errors `checkPostResponse` returns, which
     -- tell them from `errMemberRemoved` (`errVarCell`; D19k)
     EtcdGrove.errVarCells [(errIncompatibleVersion, go!"incompatible version"),

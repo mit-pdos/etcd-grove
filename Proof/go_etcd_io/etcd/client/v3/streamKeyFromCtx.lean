@@ -7,11 +7,14 @@ only a model one (`isContext`): the body reads only `ctx.Value` of grpc's outgoi
 (`nil` for a context without metadata, e.g. k8s's `channelContext`, which `outMD`'s `none`
 denotes), so its result is the same. Its body calls grpc's `metadata.FromOutgoingContext` (the package
 `google.golang.org/grpc/metadata` is translated names-only) and `fmt.Sprintf("%+v", ...)` of a map
-(Perennial does not model `fmt`'s formatting of a map), so it is assumed.
+(Perennial does not model `fmt`'s formatting of a map), so it is assumed: since etcd-grove#94 N6
+(2026-12-15) by the axiom `streamKeyFromCtx.implOk` (`ImplOk.lean`) on the `opaque` body the
+`Assumptions` pin the entry to; until then this file's axiom, over the table entry.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.streamKeyFromCtx
+public import Proof.go_etcd_io.etcd.client.v3.ImplOk
 
 @[expose] public section
 
@@ -34,7 +37,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-axiom streamKeyFromCtx.wp_proof : streamKeyFromCtx.spec (GF := GF) (hG := hG)
+theorem streamKeyFromCtx.wp_proof : streamKeyFromCtx.spec (GF := GF) (hG := hG) := by
+  unfold streamKeyFromCtx.spec
+  simp only [func_unfold]
+  exact streamKeyFromCtx.implOk
 
 end proof
 

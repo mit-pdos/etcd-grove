@@ -30,6 +30,16 @@ are untranslated, specified by their trust-boundary specs). Until 2026-11-22 the
 def init.«0».impl : val :=
   λ: <>, #()
 
+/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/github_com/dustin/go_humanize.toml`): not translated.
+Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
+
+/-- `bytes.go:113` (go-humanize v1.1.0) `func Bytes(s uint64) string`: `humanateBytes(s, 1000, sizes)`, the size in SI units (`"82 MB"`), through `fmt.Sprintf` and `math`'s floats.
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `go_humanize.Bytes.implOk`, which has a model witness `go_humanize.Bytes.implOk_witness` (in the axiom's file). -/
+opaque Bytes.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

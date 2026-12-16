@@ -12,3 +12,4 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/Link\.lean$
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.os.Getpagesize.impl

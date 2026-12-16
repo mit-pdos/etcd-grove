@@ -229,6 +229,16 @@ def Stderr.init : val :=
     GlobalVarAddr go!"os.Stderr" #() <-[go.GoType.PointerType (go.GoType.Named go!"os.File" [])]
       (GoPrealloc #())
 
+/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/os.toml`): not translated.
+Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
+
+/-- `os/types.go:13` (go1.27.3) `func Getpagesize() int { return syscall.Getpagesize() }`; `syscall.Getpagesize` has no Go body (`syscall/syscall.go:101`, provided by the runtime: its `physPageSize`, from the kernel's `AT_PAGESZ`).
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `os.Getpagesize.implOk`, which has a model witness `os.Getpagesize.implOk_witness` (in the axiom's file). -/
+opaque Getpagesize.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end os
 
