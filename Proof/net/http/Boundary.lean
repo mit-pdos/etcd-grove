@@ -1793,11 +1793,17 @@ def ReadAll_spec : Prop :=
 
 /-- `io.ReadFull(rd, p)` of a response body: `len(p)` bytes, still a prefix of what the handler
 wrote, or fewer and an error (2026-10-23, stage 5c: the bound stated, and the error's `Error()`
-returns, net/http's or `io.ErrUnexpectedEOF`). -/
+returns, net/http's or `io.ErrUnexpectedEOF`). (#94 pinB r1, 2026-12-16: proved over Perennial's `io.ReadFull` and
+`respRead_spec`, `ReadFull_resp_ok`; until then an axiom. With `io`'s package initialization (its `EOF` and
+`ErrUnexpectedEOF`), a non-`nil` body (`respAt`'s; `ReadFull` of a `nil` reader panics at its first `Read`) and what
+has been read already a prefix of an answer (`RoundTrip`'s `□ ∃ w, resp R γk st w` at `[]`, the post's after): a
+`ReadFull` of an empty `p` reads nothing, so only the premise gives the post's prefix fact there.) -/
 def ReadFull_resp_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) (p : GoSlice)
     (xs : List w8),
-    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs }}
+    rd ≠ GoInterface.nil →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReader H rd R γk st r ∗
+          (□ ∃ w, ⌜r <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗ p ↦* xs }}
         (App (App (Val (@! _root_.Perennial.io.ReadFull)) (Val #rd)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
           ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧
