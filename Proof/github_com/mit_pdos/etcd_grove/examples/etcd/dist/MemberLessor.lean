@@ -100,7 +100,10 @@ server, borrow from that same pool, so it exists once the member is up, not only
 2026-12-05) And the server's `clusterVersionOk s` (with its cluster's `Version()` contract), kept from the built server
 (`isServerBuiltC_cv`) for the peer `/version` route (`srvPeerServeOk`'s `etcdhttp.verSrvOk`). -/
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (m : lease.Mode) (γl : GName)
+    -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the member's place in the network, `srvPeerCtl` by default; `Serve_dist`
+    -- takes only its process fact (`Serve_dist.specN`)
+    (PC : IProp GF := srvPeerCtl γn s id) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       cfg.TracerOptions' = slice.nil ∧
@@ -111,7 +114,7 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
-    srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
+    PC ∗ srvLeaseRd s E m ∗
     (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
     -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -268,7 +271,10 @@ with auth on): `memberUpOn`'s body, at the lease mode `m`, with the gRPC run poo
 environment `E` (the name the lessor was made at: `NewServer.specG_dist_proposed`'s `γl`, P-L1). The request and
 read views are at the auth slot `AuthC.on γa`'s mode (`(AuthC.on γa).isOn`, which is `true`: `memberUpOnL_eq`). -/
 def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
+    -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the member's place in the network, `srvPeerCtl` by default; `Serve_dist`
+    -- takes only its process fact (`Serve_dist.specN`)
+    (PC : IProp GF := srvPeerCtl γn s id) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
@@ -279,7 +285,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
-    srvPeerCtl γn s id ∗
+    PC ∗
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
     srvLeaseRd s E m)
 
@@ -302,6 +308,35 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
         □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
         srvLeaseRd s E m) := by
   subst hb; rfl
+
+open Iris.ProofMode in
+/-- (etcd-grove#94 pinH interp-reach, 2026-12-16) The peer control gives the member's process fact
+(`Serve_dist.specN`'s `PC`): `srvNetMember`'s first conjunct. -/
+theorem srvPeerCtl_procOk (γn : NetNames GF) (s : Loc) (id : w64) :
+    srvPeerCtl γn s id ⊢ iprop(∃ γd, srvProcOk γn s id γd) := by
+  unfold srvPeerCtl srvNetMember
+  iintro ⟨%τ, ⟨Hp, -⟩, -⟩
+  iexact Hp
+
+/-- `memberUpL` is monotone in its peer-control slot `PC`. -/
+theorem memberUpL_PC_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (m : lease.Mode) (γl : GName) {P P' : IProp GF} (h : P ⊢ P') :
+    memberUpL s ρ E₀ lg γn id m γl (PC := P) ⊢ memberUpL s ρ E₀ lg γn id m γl (PC := P') := by
+  unfold memberUpL
+  refine Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => ?_
+  -- the fourteen conjuncts before the slot, then the slot
+  iterate 14 refine Iris.BI.sep_mono_right ?_
+  exact Iris.BI.sep_mono_left h
+
+/-- `memberUpOnL` is monotone in its peer-control slot `PC`. -/
+theorem memberUpOnL_PC_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName) {P P' : IProp GF} (h : P ⊢ P') :
+    memberUpOnL s ρ E₀ lg γn id γa m γl (PC := P) ⊢ memberUpOnL s ρ E₀ lg γn id γa m γl (PC := P') := by
+  unfold memberUpOnL
+  refine Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => ?_
+  -- the fourteen conjuncts before the slot, then the slot
+  iterate 14 refine Iris.BI.sep_mono_right ?_
+  exact Iris.BI.sep_mono_left h
 
 end defsL
 

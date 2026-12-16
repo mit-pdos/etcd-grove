@@ -5,6 +5,7 @@ public import GeneratedProof.go_uber_org.multierr
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.sync.Base
+public import Perennial.Proof.sync.atomic.Base
 
 @[expose] public section
 noncomputable section

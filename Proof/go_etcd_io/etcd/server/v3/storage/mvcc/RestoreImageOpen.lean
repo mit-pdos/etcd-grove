@@ -11,6 +11,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
 
 @[expose] public section
 

@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.net.netip
 public import Perennial.Golang.Theory
 public import Code.net.netip
 

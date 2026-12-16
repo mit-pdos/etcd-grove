@@ -341,8 +341,13 @@ translate = [
   # `(*Client).Revoke`, promoted from the embedded `Lease` interface (their `MethodUnfold` rules only;
   # `lessor.Grant`/`lessor.Revoke` are translated above)
   "Client.Grant", "Client.Revoke",
+  # (pinEb, 2026-12-16, fix (b) of the withVersion/WithRequireLeader specs, approved by coordinator-E on #91;
+  # until then goose `trusted`, `opaque` bodies with the axioms `withVersion.implOk`,
+  # `WithRequireLeader.implOk`) `ctx.go`'s two functions with their bodies, over grpc metadata's
+  # `FromOutgoingContext`, `Pairs`, `MD.Copy`, `MD.Set`, `NewOutgoingContext` and `version.APIVersion`
+  "WithRequireLeader", "withVersion",
 ]
-imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand"]
+imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -357,4 +362,5 @@ translate_types = true
 # the table entries (`X.wp_proof`), trusted the same way: each an `opaque X.impl`
 # (TrustedCode/go_etcd_io/etcd/client/v3.lean) to which the `Assumptions` pin the entry, the axioms
 # restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/client/v3/ImplOk.lean)
-trusted = ["init.0", "Client.Close", "streamKeyFromCtx", "WithRequireLeader", "withVersion"]
+# (pinEb, 2026-12-16) `WithRequireLeader` and `withVersion` translated (above), no longer trusted
+trusted = ["init.0", "Client.Close", "streamKeyFromCtx"]

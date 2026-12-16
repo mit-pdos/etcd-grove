@@ -6,6 +6,7 @@ transactions' invariant.
 module
 
 public import Proof.go_etcd_io.bbolt.Txn.Txs
+public import Proof.go_etcd_io.bbolt.Inv.Store
 
 @[expose] public section
 

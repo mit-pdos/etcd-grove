@@ -170,6 +170,23 @@ changes nothing else. It is for this rule's introduction only, with the same bui
 - `ireach_g6_reach`: reaches `g6P` through `g6PDef`, no witness; an `interp-reach` finding;
 - `clear_g6_reachw`: the same with a witness; none.
 
+*Opaques' types (2026-12-16, E #94 7786436695).* The reach walk (`constReach`) now also walks the
+type of an `opaque` (and of an `axiom`) it meets that is not a target; before, it stopped at every
+opaque. An opaque's type is all an importer knows of it, and it can carry a body:
+`opaque hide : {p // p = D}` (the shape of `irreducible_def`) makes `hide.1` provably `D`, so a
+statement reading `hide` constrains what `D` reaches as much as one naming `D`. The walk missed this
+whenever the predicate `D` did not also appear in the reading term, e.g. a definition whose value reads
+`hide` by a primitive projection (`Expr.proj`), which names neither `Subtype.val` nor its predicate.
+An elaborated `hide.1` names the predicate as `Subtype.val`'s implicit argument and was already
+caught. Not changed: an opaque's value (no proof unfolds it); a target opaque (an interpreted one),
+still a target and not walked into; theorems (proved, so a statement holding a proof term assumes
+nothing through it). An axiom's type is walked for the same reason as an opaque's (a data axiom is an
+opaque without an inhabitant). Such an axiom is also in the run and checked on its own statement, but
+the axiom whose statement reads it reaches `D` too. Selftest `ireach_g6_hide`: an axiom over
+`g6HideP`, whose value is `Expr.proj Subtype 0 g6Hide` with `opaque g6Hide : {p // p = g6PDef}`. It
+gives an `interp-reach` finding (and is in `g6P`'s `interpReach`) and failed (2 checks) before the
+change.
+
 ## TODO
 
 - Ruling 1, next steps: write witnesses for the baselined `interp-reach` axioms, or support witnesses

@@ -135,7 +135,7 @@ opaque response.WriteHeader.impl [GooseExts] [GoGlobalContext] : val
 `maxBytesReader.Read` (translated, `request.go:1262-1267`) past its limit, through `l.w.(requestTooLarger)`. **An `opaque`
 body, not a model** (etcd-grove#94 pinB4, 2026-12-16, coordinator-E 7778942194): `response`'s type is not translated
 (its `conn`, `bufio` fields) and its header map is behind the sealed `respHdrs`; pinned by its `_unfold` field of the
-`Assumptions`; the claim made about it is the trust-boundary axiom `requestTooLarge_typedOk`. -/
+`Assumptions`; the claim made about it is the trust-boundary axiom `requestTooLarge_implOk`. -/
 opaque response.requestTooLarge.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server.go:1144` `func (w *response) Header() Header`: the handler's header map `w.handlerHeader` (cloned first into the commit's snapshot if the status is set but not yet written). **An `opaque` body, not a model** (etcd-grove#94 batch S http2, 2026-12-16): pinned by its `_unfold` field

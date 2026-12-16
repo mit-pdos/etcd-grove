@@ -6,5 +6,11 @@ translate = ["!*",
 # (unit N4, 2026-10-17: clientv3, so that `DiscoveryConfig` is translated)
 imports = ["!*", "errors", "math", "go.etcd.io/etcd/client/v3"]
 
+# (etcd-grove#94 pinC boot, 2026-12-16) `JoinCluster` (discovery.go:130, `bootstrapNewClusterNoWAL`'s on its discovery
+# branch) trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/v3discovery.lean), the same in
+# every semantics instance, to which the `Assumptions` pin the table entry; nothing is claimed about it. Not
+# translated: a `clientv3` network client of the discovery service. Until then names-only, a translate-closure row.
+trusted = ["JoinCluster"]
+
 # translate the definitions of all type declarations goose supports
 translate_types = true

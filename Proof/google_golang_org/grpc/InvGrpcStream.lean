@@ -393,16 +393,40 @@ theorem cliRecvTok_lb {Rep : StreamMsg GF} (γ : StreamNames) (L : List Rep.M) :
 /-- **An error of the stream** (`Recv`'s, `Send`'s; persistent): a typed error (the gRPC status
 error or a context error grpc returns), in an error tree for every pointer target as `errors.Is`
 needs it (`errors.errorIsTree`; `errors.TreeTyped` of a target that is `nil` or a pointer error,
-the server's `ptrTarget`). -/
+the server's `ptrTarget`). (pinE grpcerr, 2026-12-16, #94) The tree is the error alone (`Eq err`:
+a leaf), so that the methods its walk claims (`Is`, `Unwrap`) are the error's own, of the type a
+statement fixes beside it (`srvStreamErrTy`; until then a tree `S` of the producer's choice, whose
+nodes no type fact reaches). True of every producer: the errors of grpc's streams in the model are
+leaves (`*status.Error`, `*errors.errorString`, the model's `connectionError`: none has `Unwrap`,
+`models/grpc/internal/status/status.go:207-229`, go1.27.3 `src/errors/errors.go:69-75`,
+`models/grpc/model_transport.go:108-116`), and so are the client's (`clientErr`'s
+`errors.isLeafError`). Consumers read the former shape through `streamErr_tree`. -/
 def streamErr (err : GoInterface) : IProp GF :=
   iprop(⌜context.isTypedErr err⌝ ∗
-    □ ∀ target : GoInterface, ∃ (S : GoInterface → Prop) (M : GoInterfaceOk → Prop),
-      _root_.Perennial.errors.errorIsTree (GF := GF) S M target ∗
-      ⌜S err ∧ ((∀ tii, target = GoInterface.ok tii → _root_.Perennial.errors.IsPointerError tii) →
-        _root_.Perennial.errors.TreeTyped S target)⌝)
+    □ ∀ target : GoInterface, ∃ (M : GoInterfaceOk → Prop),
+      _root_.Perennial.errors.errorIsTree (GF := GF) (Eq err) M target ∗
+      ⌜(∀ tii, target = GoInterface.ok tii → _root_.Perennial.errors.IsPointerError tii) →
+        _root_.Perennial.errors.TreeTyped (Eq err) target⌝)
 
 instance streamErr_persistent (err : GoInterface) : Persistent (streamErr (GF := GF) err) := by
   unfold streamErr; infer_instance
+
+/-- A stream error's tree, in the form `errors.Is`'s specs take: some tree `S` holding `err`. -/
+theorem streamErr_tree (err : GoInterface) :
+    streamErr (GF := GF) err ⊢ iprop(⌜context.isTypedErr err⌝ ∗
+      □ ∀ target : GoInterface, ∃ (S : GoInterface → Prop) (M : GoInterfaceOk → Prop),
+        _root_.Perennial.errors.errorIsTree (GF := GF) S M target ∗
+        ⌜S err ∧ ((∀ tii, target = GoInterface.ok tii → _root_.Perennial.errors.IsPointerError tii) →
+          _root_.Perennial.errors.TreeTyped S target)⌝) := by
+  unfold streamErr
+  iintro ⟨%Hty, #Ht⟩
+  isplitr
+  · ipureintro; exact Hty
+  iintro !> %target
+  ihave ⟨%M, #Htree, %HT⟩ := Ht $$ %target
+  iexists (Eq err), M
+  iframe Htree
+  ipureintro; exact ⟨rfl, HT⟩
 
 /-- **An error of the client's end** (persistent): a non-nil stream error that is a client error
 (`clientErr`: a leaf, possibly an `EtcdError`) grpc's `status` accepts (`statusErrOk`): a gRPC status
@@ -444,12 +468,30 @@ instance cliStreamErr_persistent (err : GoInterface) (E : GoInterface → IProp 
 (`hasGRPCStatus`: grpc's `*status.Error`) or `io.EOF`'s value (`eofIs`). What every error of grpc's
 `clientStream` is (the paths above, `toRPCErr`); a stream interceptor may return others (etcd's
 returns its token refresh's, an `rpctypes.EtcdError` among them), so a stream's errors have it only on
-a connection with no stream interceptor (`ClientConn.NewStream`'s `streamErrShape`). -/
+a connection with no stream interceptor (`ClientConn.NewStream`'s `streamErrShape`).
+(pinE grpcerr, 2026-12-16, #94) Each case with its dynamic type, stated as the value (so that the
+methods `cliStreamErr` claims of the error, `statusErrOk`'s `Error` and `Is` and `streamErr`'s tree,
+are that type's): the status error is a `*status.Error` (in the model, and in grpc-go v1.84.0, the only
+type with `GRPCStatus() *Status`, `models/grpc/internal/status/status.go:216`; `(*Status).Err` returns
+`&Error{…}`, `:125-130`), `io.EOF`'s value an `*errors.errorString` (go1.27.3 `src/io/io.go:44`,
+`errors.New`, `src/errors/errors.go:64-66`). -/
 def grpcErrShape (err : GoInterface) : IProp GF :=
-  iprop(⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err)
+  iprop((∃ l : Loc, ⌜err = interface.mkOk
+      (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l ∧
+      go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝) ∨
+    ((∃ l : Loc, ⌜err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l⌝) ∗ eofIs err))
 
 instance grpcErrShape_persistent (err : GoInterface) : Persistent (grpcErrShape (GF := GF) err) := by
   unfold grpcErrShape; infer_instance
+
+/-- grpc's error shape without the types: a status error or `io.EOF`'s value. -/
+theorem grpcErrShape_old (err : GoInterface) :
+    grpcErrShape (GF := GF) err ⊢ iprop(⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) := by
+  unfold grpcErrShape
+  iintro (⟨%l, %h⟩ | ⟨-, #He⟩)
+  · ileft; ipureintro; exact h.2
+  · iright; iexact He
 
 /-- **The errors of a stream on a connection with the options `d`** (grpc-trusted-T, T5): grpc's own
 shape (`grpcErrShape`) with no stream interceptor; nothing more with one. -/
@@ -509,7 +551,7 @@ interim, retired with the stream contract by S3's proofs over the model): no val
 `EOF` arm, with `upClosed`): grpc-go v1.84 and the model (`models/grpc/stream.go`, `serverStream.RecvMsg`:
 `recv`'s `io.EOF` is returned only from the stream's reader, which the transport gives it only for the
 client's END_STREAM, `model_transport.go`'s `frameClose`; every other end of the stream is a
-`connectionError`, a context status or `io.ErrUnexpectedEOF` (a message cut short), each a value of
+context status (a connection's failure included, since 2026-12-16, as grpc-go's `Close` cancels) or `io.ErrUnexpectedEOF` (a message cut short), each a value of
 another type than `io.EOF`, mostly made a status by `toRPCErr` (the internal second read of a
 non-client-streaming method returns its error unconverted, and maps `io.EOF` to `nil`); real grpc-go
 v1.84 queues `io.EOF` only on END_STREAM, `http2_server.go` `operateHeaders`, `handleData`). So a
@@ -568,10 +610,51 @@ standard library, stored only by `httptrace.WithClientTrace`, by `net`'s tests, 
 `Dialer.DialContext` on a context it derives internally (go1.27.3 `net/dial.go:539`, never the
 caller's), which neither grpc's server, otelgrpc's stats handler nor etcd's interceptors call; the run context's
 chain holds only grpc's, otel's and the transport's links (`TestRunCtxChain`). (k8s 7f-4, Addendum
-T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). -/
+T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). (pinE
+grpcerr, 2026-12-16, #94) The error of a failed `RecvMsg` or `SendMsg` is of one of `srvStreamErrTy`'s
+dynamic types (a `*status.Error`, an `*errors.errorString`, the model's `connectionError`), stated
+first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line);
+`srvRawStreamIs_old` gives the arms without it. -/
 def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) : IProp GF :=
+  iprop(∃ si : GoInterfaceOk, ⌜st = GoInterface.ok si⌝ ∗ ⌜rawStreamKey si⌝ ∗
+    □ (∀ (L : List Req.M) (out : Loc),
+      {{ srvRecvTok (Req := Req) γ L ∗ Req.own out }}
+        (App (Val #(methods si.ty go!"RecvMsg" si.v)) (Val #(msgAny Req.ty out)))
+      {{ (err : GoInterface), RET #err;
+          (⌜err = GoInterface.nil⌝ ∗ ∃ m : Req.M, Req.recv out m ∗ Up L.length m ∗
+            srvRecvTok (Req := Req) γ (L ++ [m])) ∨
+          (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ srvRecvTok (Req := Req) γ L ∗
+            upClosed (Req := Req) γ L ∗ Req.own out) ∨
+          (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+            srvRecvTok (Req := Req) γ L ∗ Req.own out ∗ srvNotEof err) }}) ∗
+    □ (∀ (L : List Rep.M) (l : Loc) (m : Rep.M),
+      {{ srvSendTok (Rep := Rep) γ L ∗ Rep.send l m ∗ Dn L.length m }}
+        (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
+      {{ (err : GoInterface), RET #err; Rep.send l m ∗
+          ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
+          (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+            ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
+    □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
+      {{ RET #(GoInterface.ok ci); True }}) ∗
+    context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
+    http.netCtxOkC ci)
+
+instance srvRawStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    Persistent (srvRawStreamIs st γ Req Rep Up Dn ci cd) := by
+  unfold srvRawStreamIs; infer_instance
+
+/-- **The raw server end without its errors' types** (pinE grpcerr): `srvRawStreamIs`'s body with
+the `RecvMsg`/`SendMsg` error arms before the type fact (`srvStreamErrTy`), what its consumers read. -/
+theorem srvRawStreamIs_old (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢
   iprop(∃ si : GoInterfaceOk, ⌜st = GoInterface.ok si⌝ ∗ ⌜rawStreamKey si⌝ ∗
     □ (∀ (L : List Req.M) (out : Loc),
       {{ srvRecvTok (Req := Req) γ L ∗ Req.own out }}
@@ -593,13 +676,35 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
-    http.netCtxOkC ci)
-
-instance srvRawStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
-    (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) :
-    Persistent (srvRawStreamIs st γ Req Rep Up Dn ci cd) := by
-  unfold srvRawStreamIs; infer_instance
+    http.netCtxOkC ci) := by
+  iintro #H
+  iunfold srvRawStreamIs at H
+  icases H with ⟨%si, %Hst, %Hk, #HRecv, #HSend, #HCtx, #H1, #H2, #H3, #H4, #H5⟩
+  iexists si
+  isplitr
+  · ipureintro; exact Hst
+  isplitr
+  · ipureintro; exact Hk
+  iframe H1 H2 H3 H4 H5 HCtx
+  isplitr
+  · iintro !> %L %out !> %Φ Hpre HΦ
+    iapply HRecv $$ %L %out Hpre
+    inext
+    iintro %err Hout
+    iapply HΦ
+    icases Hout with (H1 | H2 | ⟨-, H3⟩)
+    · ileft; iexact H1
+    · iright; ileft; iexact H2
+    · iright; iright; iexact H3
+  · iintro !> %L %l %m !> %Φ Hpre HΦ
+    iapply HSend $$ %L %l %m Hpre
+    inext
+    iintro %err ⟨Hsend, Hout⟩
+    iapply HΦ
+    iframe Hsend
+    icases Hout with (H1 | ⟨-, H2⟩)
+    · ileft; iexact H1
+    · iright; iexact H2
 
 /-- **The server end of a stream, raw, with a weak context** (persistent; k8s 7f-4, item 7; not
 trusted: a definition, with the law `srvRawStreamIsW_of_raw` from grpc's raw end): `srvRawStreamIs`'s
@@ -652,7 +757,7 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
     (cd : context.ContextDesc (IProp GF)) :
     srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢ srvRawStreamIsW st γ Req Rep Up Dn ci cd := by
   iintro #H
-  iunfold srvRawStreamIs at H
+  ihave #H := srvRawStreamIs_old st γ Req Rep Up Dn ci cd $$ H
   icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet⟩
   ihave #Hw := srvCtxWeak_of_isContext ci cd $$ Hctx
   ihave #Hl := libCtxOk_of_runCtx ci $$ Hrc
@@ -1551,7 +1656,9 @@ in `srvRawStreamIs` are then the model's translated methods): grpc-go v1.84.0 `s
 &serverStream{...}`), `:1433-1436` (`wrappedStream` is `ss` unless `opts.streamWrapper`, set only by the
 xDS-internal `xdsFilterWrapperOption`, `:668-672`), `:1450`/`:1457` (the handler or the stream
 interceptor gets `wrappedStream`); the model's `models/grpc/server.go:1188,1251-1273`; `grpcSrvNew`'s
-`srvOptsIs` has `streamWrapper' = zero_val`. -/
+`srvOptsIs` has `streamWrapper' = zero_val`. (#94 pinE, 2026-12-16) The returned error's `srvErrOk` is
+marked `callerSupplied`, as in `grpcRunOkMd`: the caller's stream handler produces it (etcd's
+`_Watch_Watch_Handler`, `api/etcdserverpb/rpc_grpc.pb.go:437`), grpc reads it (`server.go:1450-1461`). -/
 def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -1563,7 +1670,7 @@ def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sic
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
       srvStreamChainWP iprop(True) #info sics mh #srv #st
-        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
           threadTokBelowTop)))
 
 instance grpcStreamRunOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)

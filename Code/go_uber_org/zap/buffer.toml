@@ -1,6 +1,12 @@
 # (zap-z1, 2026-11-23) `NewPool` (zap's `bufferpool._pool` is one) with its body; the rest names only.
-translate = ["!*", "NewPool", "_size"]
-imports = ["!*", "go.uber.org/zap/internal/pool"]
+# (pinC zap, 2026-12-16, etcd-grove#94 closure rows) what `zap.Logger.check`'s stack annotation calls,
+# with their bodies: `Buffer.Free` (`b.pool.put(b)`, over `pool.Pool.Put`), `Buffer.String`, the appends
+# `stacktrace.Formatter.FormatFrame` calls (`AppendInt` over `strconv.AppendInt`), and `Pool.Get`
+# (`bufferpool.Get`'s method value) with `Buffer.Reset`.
+translate = ["!*", "NewPool", "_size",
+  "Buffer.Free", "Buffer.String", "Pool.put", "Pool.Get", "Buffer.Reset",
+  "Buffer.AppendByte", "Buffer.AppendString", "Buffer.AppendInt"]
+imports = ["!*", "go.uber.org/zap/internal/pool", "strconv"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

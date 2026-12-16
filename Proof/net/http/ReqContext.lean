@@ -36,7 +36,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `srvReqCtx`'s fact, raw (opaque). -/
-opaque srvReqCtxRaw (ctx : GoInterfaceOk) : IProp GF
+opaque srvReqCtxRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (ctx : GoInterfaceOk) : IProp GF
 
 /-- **`ctx` is the context of a request net/http's server handed a handler** (persistent; trusted,
 opaque, no law yet: see the file header): the server's `*cancelCtx` (`server.go:1089`), never

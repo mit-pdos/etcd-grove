@@ -125,3 +125,14 @@ Trust: −1 (`MaxBytesReader_implOk`), +1 (`requestTooLarge_typedOk`). Pin rows 
   weakening and was kept. It could be narrowed to `hs' = hdrSet hs ...` if a caller ever needs that.
 - (R4) `noBody.Read` (`return 0, io.EOF`) is trusted only because the translation did not import `io`
   (`Code/net/http.toml`). It can now be translated with its body; not done here.
+
+## R4 after pinH H1v (2026-12-16, E approved R4 in #94 7789798058)
+
+H1v (landed first) made net/http's sealed predicates a G-6 unit (`httpPredsInterp`) and gave `MaxBytesReader_implOk`
+a vacuous witness. In the merge: `MaxBytesReader_implOk` stays a theorem (R4), H1v's `maxBytesReaderModel` and
+`MaxBytesReader_implOk_witness` (`WitSrv.lean`) are deleted, as E asked. Since `respHdrsOpq` is now a unit, the new
+axiom is restated in H0's form, with no change to the claim: `requestTooLarge_implOk :
+requestTooLarge_implSpecP response.requestTooLarge.impl httpPredsLit` (`AxiomsCore.lean`), with
+`requestTooLarge_typedOk` its theorem (`respHdrsP_lit`, as `RespHeader_typedOk`), and the witness
+`requestTooLarge_implOk_witness` over `httpPredsInterp` (model `requestTooLargeModel`, go1.27.3 `server.go:566-572` on
+its written-header path; vacuous, as every server-side witness of H1v's consistency-only reading).

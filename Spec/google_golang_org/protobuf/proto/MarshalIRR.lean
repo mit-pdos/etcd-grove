@@ -38,6 +38,16 @@ returns a fixed string (`codec_field.go:19`; `errors.go:36-38`, `prefix` fixed a
 never reaches this arm: gRPC's decoding validates every proto3 string, and the auth store's usernames
 come from such strings.
 
+**Proved since etcd-grove#94 pinE (2026-12-16)**: this statement is a theorem (`Proof/google_golang_org/protobuf/
+proto/MarshalIRR.lean`), from the narrowed trust boundary `proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`).
+The Lean `proto.Marshal` is the protobuf model's (`models/protobuf-go`, trusted step D1: agreement with
+protobuf-go on the error's class, not its value), whose error is a fresh `*pbcodec.Error{Msg: "string field
+contains invalid UTF-8"}` (the generated `PbModelAppend` coders, `Code/go_etcd_io/etcd/api/v3/authpb.lean:2314`
+and the like): a leaf pointer error (one method, `Error`, translated: `"proto: " + Msg`), of which this arm's
+facts hold (`applyErrIs` through `srvErrOk`, `notCtxTree`, `marshalErrIs`'s pointer disjunct, `marshalErrMsg`'s
+`"proto:"` prefix). The two protobuf-go errors above are what the shipped binary returns; this statement is
+written so that both they and the model's error meet it.
+
 **The keys and values are no longer than the encoding** (2026-10-30, `notes/keylen.md`, for the
 keys; 2026-10-31, `notes/vallen.md`, extended to the values; the user's approvals,
 `notes/decisions.md`, "The key-length law" and "The value-length law"): every key and every value

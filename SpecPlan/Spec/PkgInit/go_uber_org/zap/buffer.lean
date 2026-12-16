@@ -3,6 +3,7 @@ module
 
 public import GeneratedProof.go_uber_org.zap.buffer
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.strconv.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.pool
 
 @[expose] public section

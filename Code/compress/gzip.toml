@@ -1,6 +1,16 @@
 # (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
 # bodies, names; its functions are given bodies when a proof reaches them.
-translate = ["!*", "ErrChecksum", "ErrHeader", "le"]
+# (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) what the grpc model's translated
+# `gzipDecompressor.doWithMaxSize` (models/grpc/rpc_util.go:139) calls: `NewReader` with its body
+# (gunzip.go:92: a new `Reader`, then `Reset`), and `Reader.Reset` (gunzip.go:103) and `Reader.Close`
+# (gunzip.go:290) trusted (TrustedCode/compress/gzip.lean): `opaque` bodies, to which the `Assumptions` pin
+# the table entries. Not translated: `Reset` parses the gzip header (`readHeader`, gunzip.go:174, over
+# `bufio`, `hash/crc32` and `compress/flate`'s decompressor) and `Close` closes that decompressor, a field of
+# the `Reader` struct, whose type is not translated (its `Header` and `flate.Reader` fields: `compress/flate`
+# is not translated). Nothing is claimed about them (no axiom).
+translate = ["!*", "ErrChecksum", "ErrHeader", "le", "NewReader"]
 imports = ["!*", "errors", "encoding/binary"]
 
 translate_types = true
+
+trusted = ["Reader.Reset", "Reader.Close"]

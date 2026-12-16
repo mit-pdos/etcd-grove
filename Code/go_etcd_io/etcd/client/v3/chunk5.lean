@@ -16,6 +16,133 @@ noncomputable section
 
 namespace go_etcd_io.etcd.client.v3
 
+/-- go: op.go:360:15 -/
+noncomputable def Op.applyOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "op"
+  (Lam "opts"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType OpOption.ty)))) (Var "opts"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType OpOption.ty)))) (Var "opts"))
+  (Let "opt" (App (Val (GoInstruction (GoAlloc OpOption.ty))) (App (Val (GoInstruction (GoZeroVal OpOption.ty))) (Val #())))
+  (App (App (Val (slice.forRange OpOption.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (App (App (Val (GoInstruction (GoLoad OpOption.ty))) (Var "opt")) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore OpOption.ty))) (Pair (Var "opt") (Var "$value")))))))))))))
+  (Val #()))))
+
+/-- WithLease attaches a lease ID to a key in 'Put' request.
+
+    go: op.go:370:6 -/
+noncomputable def WithLease.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "leaseID"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc OpOption.ty))) (App (Val (GoInstruction (GoZeroVal OpOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "leaseID" (App (Val (GoInstruction (GoAlloc LeaseID.ty))) (Var "leaseID"))
+  (Let "$r0" (Lam "op"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad LeaseID.ty))) (Var "leaseID"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LeaseID.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Op.ty go!"leaseID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Op.ty)))) (Var "op"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore OpOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad OpOption.ty))) (Var "$res0")))))
+
+/-- WithLimit limits the number of results to return from 'Get' request.
+    If WithLimit is given a 0 limit, it is treated as no limit.
+
+    go: op.go:376:6 -/
+noncomputable def WithLimit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc OpOption.ty))) (App (Val (GoInstruction (GoZeroVal OpOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "n"))
+  (Let "$r0" (Lam "op"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef Op.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Op.ty)))) (Var "op"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore OpOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad OpOption.ty))) (Var "$res0")))))
+
+/-- WithRev specifies the store revision for 'Get' request.
+    Or the start revision of 'Watch' request.
+
+    go: op.go:380:6 -/
+noncomputable def WithRev.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rev"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc OpOption.ty))) (App (Val (GoInstruction (GoZeroVal OpOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rev" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "rev"))
+  (Let "$r0" (Lam "op"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rev"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef Op.ty go!"rev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Op.ty)))) (Var "op"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore OpOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad OpOption.ty))) (Var "$res0")))))
+
+/-- WithSort specifies the ordering in 'Get' request. It requires
+    'WithRange' and/or 'WithPrefix' to be specified too.
+    'target' specifies the target to sort by: key, version, revisions, value.
+    'order' can be either 'SortNone', 'SortAscend', 'SortDescend'.
+
+    go: op.go:386:6 -/
+noncomputable def WithSort.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "target"
+  (Lam "order"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc OpOption.ty))) (App (Val (GoInstruction (GoZeroVal OpOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "order" (App (Val (GoInstruction (GoAlloc SortOrder.ty))) (Var "order"))
+  (Let "target" (App (Val (GoInstruction (GoAlloc SortTarget.ty))) (Var "target"))
+  (Let "$r0" (Lam "op"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Op.ty)))) (Var "op"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc SortOption.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad SortTarget.ty))) (Var "target"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad SortOrder.ty))) (Var "order"))
+  (App (Val (GoInstruction (CompositeLiteral SortOption.ty))) (LiteralValue [(KeyedElement none (ElementExpression SortTarget.ty (Var "$v0"))), (KeyedElement none (ElementExpression SortOrder.ty (Var "$v1")))])))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType SortOption.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Op.ty go!"sort"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Op.ty)))) (Var "op"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals SortTarget.ty))) (Pair (App (Val (GoInstruction (GoLoad SortTarget.ty))) (Var "target")) (Val SortByKey))) (App (Val (GoInstruction (GoOp GoEquals SortOrder.ty))) (Pair (App (Val (GoInstruction (GoLoad SortOrder.ty))) (Var "order")) (Val SortAscend))) (Val #false)))
+  (Let "$r0" (Val SortNone)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SortOrder.ty))) (Pair (Var "order") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore OpOption.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad OpOption.ty))) (Var "$res0"))))))
+
 /-- GetPrefixRangeEnd gets the range end of the prefix.
     'Get(foo, WithPrefix())' is equal to 'Get(foo, WithRange(GetPrefixRangeEnd(foo))'.
 

@@ -1,7 +1,11 @@
 # (grpc-model, 2026-12-02, #81 G0) names only: what the grpc model's call path, translated with its
 # bodies, names; its functions are given bodies when a proof reaches them.
 # (grpc-s0, 2026-12-03, #81 group S stage 0) `GetCompressor` with its body (the server's `processRPC`).
-translate = ["!*", "registeredCompressor", "registeredCodecs", "init.0", "RegisterCodecV2", "GetCompressor"]
+# (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) `GetCodec` and `GetCodecV2` with their
+# bodies (a lookup in `registeredCodecs` and a type assertion, encoding.go:147, encoding_v2.go:78), which
+# grpc's translated `getCodec` calls; until then names only.
+translate = ["!*", "registeredCompressor", "registeredCodecs", "init.0", "RegisterCodecV2", "GetCompressor",
+  "GetCodec", "GetCodecV2"]
 imports = ["!*", "io", "google.golang.org/grpc/mem", "strings", "google.golang.org/grpc/encoding/internal", "google.golang.org/grpc/internal/grpcutil", "slices"]
 
 translate_types = true

@@ -71,6 +71,15 @@ names-only or skipped, `Code/go_etcd_io/etcd/server/v3/storage/wal/walpb.toml`; 
 def init.«0».impl : val :=
   λ: <>, #()
 
+/-- `server/storage/wal/walpb/record.pb.go:104` (the fork's pin) `func (x *Snapshot) String() string`:
+`protoimpl.X.MessageStringOf(x)`, the message's text format through protobuf reflection (its `ProtoReflect`, names
+only here). `ValidateSnapshotForWrite` (`record.go:47-54`) calls it for its error messages. **An `opaque` body, not a
+model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every
+`go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the
+method table (its `_unfold` field), so that no instance can bind the method to another body (pin gate,
+etcd-grove#94 pinC boot, 2026-12-16). Nothing is claimed about it. Until then names-only (the entry free). -/
+opaque Snapshot.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end go_etcd_io.etcd.server.v3.storage.wal.walpb
 

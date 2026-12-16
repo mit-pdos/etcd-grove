@@ -5,11 +5,12 @@ context's value at `mdOutgoingKey{}` is a `rawMD` grpc made or none (`metadata.o
 `rawMD` shares its map and appends one fresh row `[k, v]` (the key unchanged by `strings.ToLower`,
 `metadata.lowerKey`), all frozen read-only; `context.WithValue` stores it, and the new `*valueCtx` is a
 context with `ctx`'s descriptor and innermost `*cancelCtx` (Perennial `isContext_valueCtx_notIntPtr_of`,
-over `innerCancelCtx ctx cd`).
+and `isContext_innerCancelCtx`).
 -/
 module
 
 public import Spec.google_golang_org.grpc.metadata.AppendToOutgoingContext
+public import Proof.google_golang_org.grpc.metadata.OutView
 public import Spec.strings.ToLower
 public import Perennial.Spec.context.WithValue
 public import Perennial.Spec.sync.atomic.Value__Load
@@ -100,18 +101,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 variable [md_sem : google_golang_org.grpc.metadata.Assumptions]
-
-/-- grpc's key `mdOutgoingKey{}` (an empty struct) is comparable. -/
-theorem metadata.mdOutgoingKey_comparableN :
-    reflect.comparableN 2 google_golang_org.grpc.metadata.mdOutgoingKey.ty = some true := by
-  have hu : underlying google_golang_org.grpc.metadata.mdOutgoingKey.ty =
-      go.GoType.StructType google_golang_org.grpc.metadata.mdOutgoingKey.fields := go.is_underlying
-  have hf : google_golang_org.grpc.metadata.mdOutgoingKey.fields = [] := by
-    unfold google_golang_org.grpc.metadata.mdOutgoingKey.fields; rfl
-  have hm : go.layoutModelled google_golang_org.grpc.metadata.mdOutgoingKey.ty = false := by
-    unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty
-    simp [go.layoutModelled, go.layoutModelledNames]
-  simp [reflect.comparableN, hu, hf, hm, reflect.allTrue]
 
 set_option maxHeartbeats 2000000 in
 theorem metadata.AppendToOutgoingContext.wp_proof
@@ -276,8 +265,9 @@ theorem metadata.AppendToOutgoingContext.wp_proof
         #(zero_val google_golang_org.grpc.metadata.mdOutgoingKey)⟩ _ 2
         metadata.mdOutgoingKey_comparableN) $$ [$Pctx] as %q ⟨#Hf, #Hk, #Hv⟩
     ihave #Hq := _root_.Perennial.context.isContext_valueCtx_notIntPtr_of wp_VLoad q ctx _ _ cd
-      metadata.mdOutgoingKey_notIntPtr $$ [$Pctx $Hctx $Hinner $Hf $Hk $Hv]
-    icases Hq with ⟨#Hqc, #Hqi⟩
+      metadata.mdOutgoingKey_notIntPtr $$ [$Pctx $Hctx $Hf $Hk $Hv]
+    ihave #Hqi := _root_.Perennial.context.isContext_innerCancelCtx _ _ $$ Hq
+    icases Hq with #Hqc
     try wp_auto
     -- the new value: `ctx`'s map, the rows and `[k, v]`
     have hrs : ([∗list] i ↦ sl ∈ rsl, sl ↦*□ ((rows ++ [[k, v]]).getD i [])) =

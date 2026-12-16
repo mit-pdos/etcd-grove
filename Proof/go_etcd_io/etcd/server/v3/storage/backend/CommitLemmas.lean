@@ -5,7 +5,7 @@ the hook's buckets as finite maps (`vData_eq_of_agree`). Lean-first (no Rocq cou
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Model2
 
 @[expose] public section
 

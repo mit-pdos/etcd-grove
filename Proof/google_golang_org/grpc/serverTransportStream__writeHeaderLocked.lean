@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/google_golang_org/grpc/serverTransportStream__writeHeaderLocked.lean` over the model's
 body (#81 stage A11): the two header fields appended to a fresh slice, the `nil` header's fields
-(none, `appendHeaderFieldsFromMD`), `writeHeaderBlock`; on its error, `closeStream`; else, with a stats
+(none, `appendHeaderFieldsFromMD`), `writeHeaderBlock`; on its error, `closeStream` (canceled: `contextErr(context.Canceled)`); else, with a stats
 handler (`srvTransIs`'s fact: `grpcStatsHandlerOk`), its `HandleRPC` triple on the `OutHeader` event,
 persisted (`rpcEvIs`), whose header is the `nil` header's `Copy()`: an empty, read-only map.
 -/
@@ -12,6 +12,7 @@ public import Spec.google_golang_org.grpc.internal.grpcutil.ContentType
 public import Spec.google_golang_org.grpc.appendHeaderFieldsFromMD
 public import Spec.google_golang_org.grpc.serverTransport__writeHeaderBlock
 public import Spec.google_golang_org.grpc.serverTransportStream__closeStream
+public import Spec.google_golang_org.grpc.contextErr
 public import Spec.google_golang_org.grpc.serverTransportStream__Context
 public import Proof.google_golang_org.grpc.metadata.CopyPtr
 
@@ -59,6 +60,7 @@ theorem grpc.serverTransportStream.writeHeaderLocked.wp_proof
     (wp_appendHeaderFieldsFromMD : grpc.appendHeaderFieldsFromMD.spec (GF := GF) (hG := hG))
     (wp_writeHeaderBlock : grpc.serverTransport.writeHeaderBlock.spec (GF := GF) (hG := hG))
     (wp_closeStream : grpc.serverTransportStream.closeStream.spec (GF := GF) (hG := hG))
+    (wp_contextErr : grpc.contextErr.spec (GF := GF) (hG := hG))
     (wp_Context : grpc.serverTransportStream.Context.spec (GF := GF) (hG := hG))
     (wp_Copy : metadata.MD.Copy.spec (GF := GF) (hG := hG)) :
     grpc.serverTransportStream.writeHeaderLocked.spec (GF := GF) (hG := hG) := by
@@ -143,10 +145,18 @@ theorem grpc.serverTransportStream.writeHeaderLocked.wp_proof
       iapply HΦ
       iframe
       ipureintro; left; rfl
-  · wp_auto
+  · ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    ihave #Hci0 := _root_.Perennial.context.isInit_access $$ Hctxp
+    icases Hci0 with ⟨-, -, ⟨%ec, #Hec, -⟩, -⟩
+    ihave #Hce := _root_.Perennial.context.isCtxErr_of_Canceled ec $$ Hctxp Hec
+    (try wp_auto)
+    wp_apply (wp_contextErr ec) $$ [] as %ce ⟨%hce, -, -⟩
+    · iframe #
+    (try wp_auto)
     wp_apply (wp_closeStream s _) $$ []
     · iframe #
-      ipureintro; left; exact ⟨d, rfl⟩
+      ipureintro; exact hce.1
     (try wp_auto)
     iapply HΦ
     iframe

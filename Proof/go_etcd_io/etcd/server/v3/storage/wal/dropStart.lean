@@ -37,8 +37,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     ihave #Hwi : (wal.walInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
     ihave #HeX := wal.walInit_ErrSliceOutOfRange $$ Hwi
-    iunfold wal.errVar at HeX
-    icases HeX with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
+    ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+    · iPkgInit
+    ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+    icases HeX_ok with ⟨%eX, #HeX, #HeXok, -, #HeXtr⟩
     (try wp_auto)
     wp_apply wp_SnapIndex sp s $$ Hsp
     (try wp_auto)

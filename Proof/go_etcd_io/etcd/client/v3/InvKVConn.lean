@@ -2370,13 +2370,14 @@ def ctxErrClient (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IP
          | .Done => iprop(⌜err ≠ interface.nil⌝)
          | _ => if err = interface.nil then iprop(True)
                 else context.ContextClosed cd.Done_gn) -∗
-        ⌜clientErr err⌝ -∗ statusErrOk err -∗ errCellOk err -∗
+        ⌜clientErr err⌝ -∗ errCellOk err -∗
         (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
           ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
             go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
-            (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
-              e.v = #(zero_val _root_.Perennial.context.deadlineExceededError))⌝ ∗
-          go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
+            (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+              (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+                e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+          statusErrOk err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
     WP (App (Val #(methods ci.ty go!"Err" ci.v)) (Val #())) {{ Φ }})
 
 instance ctxErrClient_persistent (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :

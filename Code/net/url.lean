@@ -3,6 +3,8 @@ module
 
 public import Perennial.Code.errors
 public import Perennial.Code.fmt
+public import Code.internal.godebug
+public import Code.net.netip
 public import Perennial.Code.strings
 public import Perennial.Golang.Defn
 public import TrustedCode.net.url
@@ -1013,6 +1015,63 @@ noncomputable def Parse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "frag") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "u") (Var "$r0"))))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- ParseRequestURI parses a raw url into a [URL] structure. It assumes that
+    url was received in an HTTP request, so the url is interpreted
+    only as an absolute URI or an absolute path.
+    The string url is assumed not to have a #fragment suffix.
+    (Web browsers strip #fragment before sending the URL to a web server.)
+
+    go: url.go:420:6 -/
+noncomputable def ParseRequestURI.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rawURL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType URL.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rawURL" (App (Val (GoInstruction (GoAlloc go.string))) (Var "rawURL"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (Let "$a1" (Val #true)
+  (App (App (App (Val (GoInstruction (FuncResolve parse []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "url" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType URL.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "url"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType URL.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc Error.ty))) (Let "$v0" (Val #(go!"parse"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (Val (GoInstruction (CompositeLiteral Error.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.error (Var "$v2")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType URL.ty)))) (Pair (Var "url") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType URL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
 /-- parse parses a URL from a string in one of two contexts. If
@@ -2798,7 +2857,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/url.urlmaxqueryparams", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var urlmaxqueryparams = godebug.New(\"urlmaxqueryparams\")"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.url where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.strings]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.fmt, pkg_id.internal.godebug, pkg_id.net.netip, pkg_id.strings]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -2806,6 +2865,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.url)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2906,6 +2967,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.internal.godebug.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.net.netip.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -3194,6 +3259,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UserPassword_unfold : FuncUnfold UserPassword [] UserPassword.impl
   getScheme_unfold : FuncUnfold getScheme [] getScheme.impl
   Parse_unfold : FuncUnfold Parse [] Parse.impl
+  ParseRequestURI_unfold : FuncUnfold ParseRequestURI [] ParseRequestURI.impl
   parse_unfold : FuncUnfold parse [] parse.impl
   parseAuthority_unfold : FuncUnfold parseAuthority [] parseAuthority.impl
   parseHost_unfold : FuncUnfold parseHost [] parseHost.impl
@@ -3204,6 +3270,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   stringContainsCTLByte_unfold : FuncUnfold stringContainsCTLByte [] stringContainsCTLByte.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_godebug_Assumption : _root_.Perennial.internal.godebug.Assumptions
+  import_netip_Assumption : _root_.Perennial.net.netip.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
 
 attribute [instance] Assumptions.encoding_instance
@@ -3223,6 +3291,7 @@ attribute [instance] Assumptions.encoding_instance
   Assumptions.UserPassword_unfold
   Assumptions.getScheme_unfold
   Assumptions.Parse_unfold
+  Assumptions.ParseRequestURI_unfold
   Assumptions.parse_unfold
   Assumptions.parseAuthority_unfold
   Assumptions.parseHost_unfold
@@ -3233,6 +3302,8 @@ attribute [instance] Assumptions.encoding_instance
   Assumptions.stringContainsCTLByte_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_fmt_Assumption
+  Assumptions.import_godebug_Assumption
+  Assumptions.import_netip_Assumption
   Assumptions.import_strings_Assumption
 
 end net.url

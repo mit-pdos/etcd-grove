@@ -17,6 +17,25 @@ noncomputable section
 
 namespace net.http
 
+class loggingConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying loggingConn.underlying loggingConn
+  underlying : go.UnderlyingDirectedEq loggingConn.ty loggingConn.underlying
+  get_name : ∀ (x : loggingConn), go.IsGoStepPureDetTagged under (StructFieldGet loggingConn.underlying go!"name") #x (Val #(x.name'))
+  set_name : ∀ (x : loggingConn) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet loggingConn.underlying go!"name") (PairV #x #y) (Val #(({ x with name' := y } : loggingConn)))
+  get_Conn : ∀ (x : loggingConn), go.IsGoStepPureDetTagged under (StructFieldGet loggingConn.underlying go!"Conn") #x (Val #(x.Conn'))
+  set_Conn : ∀ (x : loggingConn) (y : _root_.Perennial.net.Conn), go.IsGoStepPureDetTagged under (StructFieldSet loggingConn.underlying go!"Conn") (PairV #x #y) (Val #(({ x with Conn' := y } : loggingConn)))
+  method_set : go.MethodSetIs loggingConn.ty [(go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggingConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+
+attribute [instance] loggingConn.TypeAssumptions.type_repr
+  loggingConn.TypeAssumptions.underlying
+  loggingConn.TypeAssumptions.get_name
+  loggingConn.TypeAssumptions.set_name
+  loggingConn.TypeAssumptions.get_Conn
+  loggingConn.TypeAssumptions.set_Conn
+  loggingConn.TypeAssumptions.method_set
+  loggingConn.TypeAssumptions.ptr_method_set
+
 class checkConnErrorWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying checkConnErrorWriter.underlying checkConnErrorWriter
   underlying : go.UnderlyingDirectedEq checkConnErrorWriter.ty checkConnErrorWriter.underlying
@@ -356,9 +375,12 @@ class body.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_onHitEOF : ∀ (x : body) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet body.underlying go!"onHitEOF") (PairV #x #y) (Val #(({ x with onHitEOF' := y } : body)))
   method_set : go.MethodSetIs body.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType body.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.bodyRemains", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.didEarlyClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.discardTrailer", (some (go.signature.Signature [] false []))), (go!"net/http.readLocked", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.readTrailer", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.registerOnHitEOF", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"net/http.unreadDataSizeLocked", (some (go.signature.Signature [] false [go.int64])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"Close" body.Close.impl
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"Read" body.Read.impl
   ptr_bodyRemains_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"bodyRemains" body.bodyRemains.impl
+  ptr_didEarlyClose_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"didEarlyClose" body.didEarlyClose.impl
   ptr_readLocked_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"readLocked" body.readLocked.impl
+  ptr_readTrailer_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"readTrailer" body.readTrailer.impl
   ptr_registerOnHitEOF_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"registerOnHitEOF" body.registerOnHitEOF.impl
 
 attribute [instance] body.TypeAssumptions.type_repr
@@ -389,9 +411,12 @@ attribute [instance] body.TypeAssumptions.type_repr
   body.TypeAssumptions.set_onHitEOF
   body.TypeAssumptions.method_set
   body.TypeAssumptions.ptr_method_set
+  body.TypeAssumptions.ptr_Close_unfold
   body.TypeAssumptions.ptr_Read_unfold
   body.TypeAssumptions.ptr_bodyRemains_unfold
+  body.TypeAssumptions.ptr_didEarlyClose_unfold
   body.TypeAssumptions.ptr_readLocked_unfold
+  body.TypeAssumptions.ptr_readTrailer_unfold
   body.TypeAssumptions.ptr_registerOnHitEOF_unfold
 
 class bodyLocked.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

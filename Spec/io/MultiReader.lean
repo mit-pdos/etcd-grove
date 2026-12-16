@@ -40,16 +40,22 @@ complete streams in `Φ` (both taken): a reader of the stream `pre ++ t`, `t` a 
 `rc`'s (see the file header). (#94 `dyn`, 2026-12-15) The reader is a `*multiReader` (go1.27.3
 `src/io/multi.go:73-77`, `return &multiReader{r}`): the post pins its type, so that its `Read` is
 Perennial's translated `multiReader.Read` (pinned by `io.Assumptions`, which the axiom takes); until then
-the reader's dynamic type was unconstrained and its `Read` any table entry. -/
+the reader's dynamic type was unconstrained and its `Read` any table entry. (#94 pinE, 2026-12-16) The
+error predicate `E` is the caller's: the reader's errors other than `io.EOF` are `rc`'s, passed on unchanged
+(go1.27.3 `src/io/multi.go:26-38`: a `*bytes.Buffer`'s `Read` fails only with `io.EOF`,
+`bytes/buffer.go`, which `multiReader.Read` swallows before the last reader, `multi.go:27-36`; any other
+error of a reader is returned as is, `multi.go:32-37`), so the post states of them the `E` that `readerStreams rc Φ E` states of
+`rc`'s, and claims nothing of errors of a type it does not know; until then it claimed `http.errStrOk`
+itself, of whatever `rc` returns. -/
 abbrev io.MultiReader.spec : Prop :=
   ∀ (sl : GoSlice) (dq : DFrac) (b : Loc) (pre : List w8) (rc : GoInterface)
-    (Φ : List w8 → Prop),
+    (Φ : List w8 → Prop) (E : GoInterface → IProp GF),
   {{ sl ↦*{dq} [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #b, rc] ∗
-      bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ }}
+      bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ E }}
     (App (Val (@! _root_.Perennial.io.MultiReader)) (Val #sl))
   {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l);
       http.streamReads (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l)
-        (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t) http.errStrOk }}
+        (fun x => x <+: pre ∨ pre <+: x) (fun x => ∃ t, x = pre ++ t ∧ Φ t) E }}
 
 end spec
 

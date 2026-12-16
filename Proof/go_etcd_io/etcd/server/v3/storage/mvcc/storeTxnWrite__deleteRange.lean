@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__deleteR
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Range
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__delete
 public import Proof.go_etcd_io.raft.v3.FrameH
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
 @[expose] public section
 

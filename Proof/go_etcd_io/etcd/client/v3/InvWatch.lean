@@ -86,6 +86,8 @@ public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.client.v3.InvWatchWg
 public import Proof.go_etcd_io.etcd.client.v3.StreamKey
 public import Proof.context.WatchCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 
 @[expose] public section
 

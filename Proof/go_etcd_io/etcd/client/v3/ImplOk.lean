@@ -7,7 +7,12 @@ does not translate, whose axiom named the table entry (`X.wp_proof`), is goose `
 package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr Client)`). `X.implSpec impl` is
 `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is `X.implSpec X.impl`, and
 `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it. Witnesses: `ImplOkWitness.lean`
-(`Client.Close`); `streamKeyFromCtx`, `WithRequireLeader` and `withVersion` need a shared model (`notes/axiom-review/pinN6-clientv3.md`).
+(`Client.Close`); `streamKeyFromCtx` needs a shared model (`notes/axiom-review/pinN6-clientv3.md`).
+(pinEb, 2026-12-16, etcd-grove#94 7785211878) `WithRequireLeader` and `withVersion` are no longer `trusted`: goose
+translates their bodies (`Code/go_etcd_io/etcd/client/v3/chunk4.lean`, `WithRequireLeader.impl` and
+`withVersion.impl`, etcd `client/v3/ctx.go:28-51`), so their two axioms below, unchanged in text, are now claims
+about the translated bodies instead of opaque ones. They stay axioms until Perennial's `isContext` has a chain form
+(the ledger, "`withVersion`/`WithRequireLeader` trust-boundary specs not provable over their bodies").
 -/
 module
 
@@ -132,7 +137,8 @@ abbrev WithRequireLeader.implSpec (impl : val) : Prop :=
             context.libCtxOk ctx' ∗ metadata.outgoingCtxOkC ctx' }})) }}
 
 /-- The trust boundary of `WithRequireLeader` (until etcd-grove#94 N6 the axiom `WithRequireLeader.wp_proof`, over
-the table entry); see its docstring (`Proof/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`). -/
+the table entry); see its docstring (`Proof/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`). Since pinEb
+(2026-12-16) over the translated body (see the file header). -/
 axiom WithRequireLeader.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.context.Assumptions] : WithRequireLeader.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 
 /-- `withVersion.spec` of the body `impl` in place of the table entry (etcd-grove#94 N6). -/
@@ -149,7 +155,8 @@ abbrev withVersion.implSpec (impl : val) : Prop :=
       ∃ v : GoString, metadata.outMD ci (metadata.mdSet md go!"client-api-version" [v]) }}
 
 /-- The trust boundary of `withVersion` (until etcd-grove#94 N6 the axiom `withVersion.wp_proof`, over the table
-entry); see its spec's docstring (`Spec/go_etcd_io/etcd/client/v3/withVersion.lean`). -/
+entry); see its spec's docstring (`Spec/go_etcd_io/etcd/client/v3/withVersion.lean`). Since pinEb (2026-12-16)
+over the translated body (see the file header). -/
 axiom withVersion.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.context.Assumptions] : withVersion.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.withVersion.impl
 
 end ctxs

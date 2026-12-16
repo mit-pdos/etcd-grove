@@ -161,6 +161,20 @@ noncomputable def FcntlFlock.impl : val :=
       else Panic "golang.org/x/sys/unix.FcntlFlock: not a whole-file lock with l_pid 0: not modelled"
     else Panic "golang.org/x/sys/unix.FcntlFlock: a command other than F_OFD_SETLK[W] is not modelled"
 
+/-- `Mlock(b []byte) (err error)` (golang.org/x/sys v0.48.0, `unix/zsyscall_linux.go:1926`): the `mlock` system call
+on `b`'s memory (`Syscall(SYS_MLOCK, ...)`), an `Errno` on failure. bbolt's `mlock` (`mlock_unix.go:14`) calls it when
+the database is opened with the `Mlock` option. **An `opaque` body, not a model**: nothing here says what it does. It is
+an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts]
+[GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no
+instance can bind the function to another body (pin gate, etcd-grove#94 pinC boot, 2026-12-16). Nothing is claimed
+about it. Until then names-only (the entry free). -/
+opaque Mlock.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `Munlock(b []byte) (err error)` (golang.org/x/sys v0.48.0, `unix/zsyscall_linux.go:1968`): the `munlock` system
+call on `b`'s memory. bbolt's `munlock` (`mlock_unix.go:32`) calls it. **An `opaque` body, not a model**, as `Mlock`'s:
+nothing here says what it does, and nothing is claimed about it. Until 2026-12-16 names-only (the entry free). -/
+opaque Munlock.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end golang_org.x.sys.unix
 

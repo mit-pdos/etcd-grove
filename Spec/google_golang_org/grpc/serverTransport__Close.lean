@@ -1,9 +1,11 @@
 /-
 `t.Close(err)` (the grpc model's `model_transport.go`, `ServerTransport.Close`): the first call marks
 the served connection `t` closed and closes its `done` channel under `t.mu` (`srvTransIs`,
-`InvGrpcSrvConn.lean`), closes the connection, and ends the dispatched stream, if any, with
-`connectionError{Desc: err.Error()}` (`closeStream`); a later call does nothing. `err` is a non-nil
-error whose `Error()` returns some string (`fmt.stringMethodSpec`), as `serveStreams`' `errors.New`.
+`InvGrpcSrvConn.lean`), closes the connection, and ends the dispatched stream, if any, canceled
+(`contextErr(context.Canceled)`, `closeStream`, as grpc-go's `http2Server.Close` cancels its streams;
+until 2026-12-16 with `connectionError{Desc: err.Error()}`); a later call does nothing. `err` is a non-nil
+error whose `Error()` returns some string (`fmt.stringMethodSpec`), as `serveStreams`' `errors.New`
+(no longer called: grpc-go only logs it; the premise is kept for the statement's sake).
 -/
 module
 

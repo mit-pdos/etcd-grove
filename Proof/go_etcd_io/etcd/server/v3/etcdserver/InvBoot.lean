@@ -378,7 +378,8 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false)
+    (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -392,7 +393,9 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
     -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
-    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
+    -- (etcd-grove#94 pinH interp-reach, 2026-12-16) at the parameter `Prt`, `transport.peerRtOk` by default: the
+    -- interim bootstrap axioms pass `transport.peerRtOkP Q` for every reading `Q` of the HTTP boundary's predicates
+    "#Hprt" ∷ Prt bs.prt' ∗
     -- (2026-10-31, `notes/axiom-review/savesnap.md`) the WAL, which `NewStorage`'s contract takes
     -- (2026-11-03, the WAL's API, approved change 2; its slot, the slot convention) the new WAL
     -- opened in the configuration's WAL directory, and the purge's right (`wal.bootOk`)
@@ -687,8 +690,9 @@ had before hNS H3 (`bootOk_eq`, `rfl`; coordinator-E #84 7469560227 Q2). -/
 def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) : IProp GF :=
-  bootOkK cfg γ id ctxs N dir b none Rw Lk Ir (rd := rd)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false)
+    (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
+  bootOkK cfg γ id ctxs N dir b none Rw Lk Ir (rd := rd) (Prt := Prt)
 
 theorem bootOk_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (Rw : TRow GF) (Lk : TLink GF)
