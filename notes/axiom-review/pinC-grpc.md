@@ -73,3 +73,11 @@ it (the toml comments and docstrings are in the files):
 Each with its empty `ManualProof/<pkg>.lean`. `client/v3/credentials` now imports `crypto/tls` (names only, the
 type of `NewTransportCredential`'s parameter): its initializer proof and the deployments' package tables are
 regenerated (`etc/gen-init.py`).
+
+## Result (full run on the VM, 2026-12-16)
+
+`lake build` green; `etc/pin-check.py --check`: 0 new findings, 44 stale `closure` baseline lines (the rows
+above but the 11 gate-misclassified interface rows and the 6 Perennial-key rows); `etc/tcb-report.py --check`:
+the four new opaques (`compress.gzip.Reader.{Reset,Close}.impl`,
+`google_golang_org.grpc.credentials.NewTLS.impl`, `google_golang_org.grpc.internal.backoff.Exponential.Backoff.impl`)
+NEW in the trust base, no axiom or `sorry` changed. Baselines not updated here (the lead's).
