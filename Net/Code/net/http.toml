@@ -62,7 +62,10 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
              "response.sendExpectationFailed", "response.closedRequestBodyEarly", "body.didEarlyClose",
              "body.Close", "Server.idleTimeout", "Server.doKeepAlives", "ServeMux.matchingMethods",
              "Error", "NotFoundHandler", "NotFound", "RedirectHandler", "cleanPath", "newLoggingConn",
-             "numLeadingCRorLF", "isTokenBoundary", "CanonicalHeaderKey"]
+             "numLeadingCRorLF", "isTokenBoundary", "CanonicalHeaderKey",
+             # (#94 pinC, 2026-12-16) over Perennial's `strconv.AppendInt` (translated, perennial#754),
+             # `fmt.Fprintf` (its Go model) and bufio.Writer's translated methods (server.go:1610)
+             "writeStatusLine"]
 
 # servemux121.go's `var httpmuxgo121 = godebug.New("httpmuxgo121")` and its `init` (gc's `init.1`;
 # `http2.go`'s is `init.0`): internal/godebug is not translated; modelled over the run's setting
@@ -74,7 +77,7 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
 # `net` translate as names only). Each an `opaque` `X.impl`, the same in every instance, to which net/http's
 # `Assumptions` pin the table entry; nothing is claimed about it. Until then names-only.
 trusted = ["httpmuxgo121", "init.1", "stuck",
-           "writeStatusLine", "Header.WriteSubset", "response.finishRequest", "body.readTrailer",
+           "Header.WriteSubset", "response.finishRequest", "body.readTrailer",
            "Server.setHTTP2Config", "stripHostPort", "parseContentLength", "foreachHeaderElement"]
 imports = ["!*", "errors", "fmt", "io", "bufio", "net", "net/url", "net/textproto", "strings",
            "strconv", "sync", "sync/atomic", "time", "context", "path", "runtime",

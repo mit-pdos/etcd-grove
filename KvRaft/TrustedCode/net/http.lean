@@ -134,11 +134,6 @@ anything about it. Each was names-only (pinned nowhere) until then; translating 
 what the line says. Lines are go1.27.3's `net/http` (the model, `models/net/http`, has the same
 body, at the line given when it differs). -/
 
-/-- `server.go:1610` `func writeStatusLine(bw *bufio.Writer, is11 bool, code int, scratch []byte)`:
-writes `HTTP/1.x <code> <StatusText(code)>\r\n` to `bw`. Not translated: `strconv.AppendInt`, which
-it calls, is names-only in Perennial (`Perennial/Code/strconv.toml`). -/
-opaque writeStatusLine.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `header.go:186` `func (h Header) WriteSubset(w io.Writer, exclude map[string]bool) error`
 (`h.writeSubset(w, exclude, nil)`): writes the header's lines in key order. Not translated:
 `writeSubset` sorts through a `sync.Pool` of `headerSorter`s and calls `strings.(*Replacer).Replace`
