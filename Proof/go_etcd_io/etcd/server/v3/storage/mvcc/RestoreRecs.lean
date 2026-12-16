@@ -22,9 +22,8 @@ compaction mode). Moved from `M2StorageDraftRestore.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CmpRecs
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.IdxPriv
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
+public import Proof.go_etcd_io.etcd.pkg.v3.adt.Defs
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 
 @[expose] public section
 

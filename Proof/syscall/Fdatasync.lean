@@ -11,6 +11,9 @@ public import GooseLang.Ext.Fs.NoErrSpecsOpen
 public import GooseLang.Ext.Fs.ClearCutNE
 public import GooseLang.Ext.Fs.SyncCov
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

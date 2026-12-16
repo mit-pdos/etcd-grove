@@ -48,6 +48,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TmpClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HistFo
 public import GooseLang.Ext.Fs.TreeShared
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

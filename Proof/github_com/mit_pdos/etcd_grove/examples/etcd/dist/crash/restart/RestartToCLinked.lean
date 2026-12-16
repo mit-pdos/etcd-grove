@@ -1,8 +1,7 @@
 /- I-W, I-CU. Join the open WAL's pending owner to the recovered contents. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartReopenLinked
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalMetaBytes
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.CatchUpC12
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartCatchLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false

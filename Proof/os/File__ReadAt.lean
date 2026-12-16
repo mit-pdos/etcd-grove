@@ -15,6 +15,9 @@ public import Proof.os.ReadAtOwn
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Proof.os.CrashFile
 public import GooseLang.Ext.Fs.NoErrSpecsOpen
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

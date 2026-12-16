@@ -11,6 +11,9 @@ public import Proof.go_etcd_io.bbolt.Mmap.RemapGather
 public import Proof.go_etcd_io.bbolt.Mmap.RemapCells
 public import Proof.os.WriteChunks
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

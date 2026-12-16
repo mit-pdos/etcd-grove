@@ -32,10 +32,8 @@ invariant of a single file; mappings are not covered (`CfWf` asks for none).
 -/
 module
 
-public import Proof.os.Base
-public import GooseLang.Ext.Fs.CrashTok
 public import GooseLang.Ext.Fs.TreeShared
-public import GooseLang.Ext.Fs.Specs
+public import GooseLang.Ext.Fs.Write
 
 
 @[expose] public section

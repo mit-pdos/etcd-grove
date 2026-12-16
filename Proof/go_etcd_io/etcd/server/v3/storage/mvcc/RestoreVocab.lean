@@ -9,13 +9,8 @@ the restored log's receipt (`restoreRcptM`). Moved here from the step's Drafts
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InstanceLaws
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CmpRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreRecs
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Compact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LockArm
 
 @[expose] public section
