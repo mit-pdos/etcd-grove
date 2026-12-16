@@ -685,8 +685,6 @@ dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Unwrap
 dyn http.ClientGet_implOk .Error
 dyn http.ClientGet_implOk .Is
 dyn http.ClientGet_implOk .Unwrap
-dyn http.MaxBytesReader_implOk .As
-dyn http.MaxBytesReader_implOk .Unwrap
 dyn http.ReadAll_any_ok .Error
 dyn http.ReadAll_any_ok .Is
 dyn http.ReadAll_any_ok .Unwrap
