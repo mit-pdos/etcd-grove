@@ -58928,7 +58928,7 @@ The consumer `errors.IsStatusErr.wp_proof` turns the caller's `descIs err m` and
 `grpcStatusIs` (`descIs_statusError`, new, from the clause's type and `GRPCStatus` facts) and gets `m = m'` through
 `status.grpcStatusIs_agree`; `errors.IsStatusErr.spec` is unchanged. No axiom, no top-level statement changed.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 (no new producer of an `Is`-having `statusErrOk` error).
 
 ### 2026-12-16, #94 pinE (helper ctxerr), zeldovich-proving-2, `ctxErrsErr`/`ctxErrClient`: the context error's dynamic type, beside `statusErrOk` (branch `p2-pinE-ctxerr/2026-12-16`)
@@ -58960,7 +58960,7 @@ adjusted: `ContextError.lean`, `watchGRPCStream__openWatchClient.lean`, `waitRet
 `canceledByCaller.lean`, `Client__unaryClientInterceptor.lean`, `lessor__recvKeepAliveLoop.lean`, `watcher__RequestProgress.lean`. No top-level
 statement changes.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper prod), zeldovich-proving-2, `snap.Snapshotter.DBFilePath.implSpec`: the error's type pinned (branch `p2-pinE-prod/2026-12-16`)
 
@@ -58979,7 +58979,7 @@ Change: the error arm adds `∃ pe, ⌜err = interface.mkOk (ptr io.fs.PathError
 `[io.fs.Assumptions]` (premise only). Polarity: the post claims more (true of Go, above); `DBFilePath.spec`
 (what callers see) unchanged, `DBFilePath.wp_proof` drops the fact. Clears the row (pinone).
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper marshal), zeldovich-proving-2, `proto.MarshalIRR.spec`: proved from a narrowed boundary over the model's `*pbcodec.Error` (branch `p2-pinE-marshal/2026-12-16`; replaces helper prod's MarshalIRR entry)
 
@@ -59008,7 +59008,7 @@ Polarity: the spec callers see is unchanged; the axiom claims no method of any v
 model a type, a message and two inequalities its code has (the inequalities were already inside `notCtxTree`).
 Axiom count unchanged (one replaced by one). No translation or trusted-code change.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper prod), zeldovich-proving-2, `io.MultiReader.spec`: the error predicate passed through (applied by the lead, 9bcc8b31a9d; #16's claim on the backend closed)
 
@@ -59028,7 +59028,7 @@ parameter `(E : GoInterface → IProp GF := http.errStrOk)`; `io.MultiReader.spe
 
 Exposed: `io.Pipe`'s post then stated `readerStreams pr Φ http.errStrOk` visibly (three new rows): see helper pipe's entry.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper pipe), zeldovich-proving-2, `io.Pipe.spec` / `io.PipeWriter.CloseWithError.spec`: the reader's error predicate is the caller's `E` (branch `p2-pinE-pipe/2026-12-16`)
 
@@ -59060,7 +59060,7 @@ caller, `newSnapshotReaderCloser.wp_proof`, instantiates `E := http.errStrOk`; i
 are unchanged. Gate (pinone): `io.Pipe.wp_proof`, `io.PipeWriter.CloseWithError.wp_proof`, `io.MultiReader.wp_proof`
 have no `dyn` finding.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper intc), zeldovich-proving-2, `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk`: a pass-through contract (`srvInterceptorPass`) for the returned interceptor (branch `p2-pinE-intc/2026-12-16`)
 
@@ -59095,7 +59095,7 @@ the interceptor would supply (from the handler's own `statusErrOk`) when `FromCo
 caller-supplied claim (family (4b)), unless `grpcErrMethodsOk` itself changes (its self-description given by the
 producer instead of asked of the caller). No top-level statement changes.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, `wal.errVar`: the WAL's error variables typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
 
@@ -59123,7 +59123,7 @@ body). Proved in the generated `InitLinked.lean` (`etc/gen-init.py`, `_walErrVar
 cells. Users: the seven WAL proofs that read an error variable now go through `wal.errVar_ok`. No spec a caller
 sees changes; no top-level statement changes.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, the `os` and `io/fs` package facts: `ErrClosed` typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
 
@@ -59144,7 +59144,7 @@ interface.mkOk (ptr errors.errorString) #x` in both facts (the form `ErrNotExist
 (`etc/gen-init.py`, `_lfs_fs_cl_ok`; the parts' copies regenerated). Polarity: the facts claim more. No spec a
 caller sees changes; no top-level statement changes.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper walerr), zeldovich-proving-2, `fileutil.fileutilInit`: `ErrLocked` typed `*errors.errorString` (branch `p2-pinE-walerr/2026-12-16`)
 
@@ -59160,7 +59160,7 @@ Change: `∃ e x, ⌜e = ⟨ptr errors.errorString, #x⟩⌝ ∗ ErrLocked ↦�
 more. Proved in the generated `InitLinked.lean` (`etc/gen-init.py`). The users in `TryLockFile.lean` only had their
 patterns updated. No top-level statement changes.
 
-Decision: pending: coordinator-E on #94 (pinE review post).
+Decision: approved by coordinator-E (#94 7781974149).
 
 ### 2026-12-16, #94 pinE (helper grpcerr), zeldovich-proving-2, the dynamic types of grpc's own errors in `grpcDecOk`, `srvRawStreamIs`, `rpcEvIs`, `streamErr`, `grpcErrShape` (branch `p2-pinE-grpcerr/2026-12-16`)
 
@@ -59216,7 +59216,7 @@ Rows (measured with `pinone.sh`, `/shared/tmp/ps2/pinE/grpcerr/m3.out`): Serve `
 (only `pre` findings left); NewStream `.Error`, `.Is`, `.Unwrap` cleared; `etcd_noRefusal`'s `rpcEvIs` part is now
 typed, but its rows stay (the apply thread's errors); otelgrpc rows unchanged (were `pre`).
 
-Decision: pending: coordinator-E on #94 (pinE review post; model-fidelity question raised there).
+Decision: approved by coordinator-E (#94 7781974149).
 ### 2026-12-16, #94 batch B (helper r3), zeldovich-proving-2, a client response body is a `noBody`, `*body`, `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody` (branch `p2-pinB-r3/2026-12-16`)
 
 Spec: the client-side predicates of `Proof/net/http/Boundary.lean`, `respReader` (until now `opaque`) and `respCloser`
