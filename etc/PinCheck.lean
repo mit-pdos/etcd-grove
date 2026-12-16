@@ -4,8 +4,9 @@
     lake env lean --run etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE...
     lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
 
-(`--no-tyeq`, `--no-subst`, `--no-msguard`: the walk without type facts, without G-1's substitutions,
-without G-2's guards, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
+(`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`: the walk without type
+facts, without G-1's substitutions, without G-2's guards, with `MethodResolve` on a named interface type
+a table entry, without the translate-closure rule, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
 gate's tests: `etc/pin-check.py --selftest`)
 
 normally through `etc/pin-check.py`, which takes the axioms from `.lake/tcb.json` and the module
@@ -44,7 +45,10 @@ a precondition); one only in a hypothesis is `hyp`. A method of an interface typ
 walk cannot name (a bound variable), is a dynamic dispatch: reported as `dyn` (the method name
 only), and `direct` when the conclusion claims it directly rather than through a callback's or a
 precondition's own hypothesis ("Direct claims" below); a type fact in force makes the receiver's
-type a fixed one ("Type facts" below). Past `--fuel` unfoldings of uncached terms the walk stops
+type a fixed one ("Type facts" below); `MethodResolve` on a named type a class of the axiom gives an
+interface underlying type is one too ("Named interface types" below). An entry the conclusion claims
+that a class pins to a translated body brings in the entries that body calls: those no class of the
+axiom pins are `closure` dependencies ("The translate-closure rule" below). Past `--fuel` unfoldings of uncached terms the walk stops
 and notes `trunc`.
 
 Keys: a function is its Go name (the string its constant unfolds to; both branches of an `if`) and
@@ -207,12 +211,22 @@ structure Pin where
   key : String
   impl : String   -- translated | trusted | trusted-opaque | ?
   via : Name      -- the class it was found in
+  /-- the head constant of the body (`X.impl`), for the translate-closure rule (`anonymous`: none) -/
+  body : Name := .anonymous
 deriving Inhabited
 
 def modName (env : Environment) (c : Name) : Name :=
   match env.getModuleIdxFor? c with
   | some i => env.header.moduleNames[i.toNat]!
   | none => .anonymous
+
+/-- The head constant of a pin's body (`X.impl` applied to its instance arguments, under lambdas). -/
+def implHead (impl : Expr) : Name :=
+  let rec strip : Expr → Expr
+    | .lam _ _ b _ => strip b
+    | .mdata _ e => strip e
+    | e => e
+  (strip impl).getAppFn.constName?.getD .anonymous
 
 def implKind (env : Environment) (impl : Expr) : String :=
   let rec strip : Expr → Expr
@@ -232,7 +246,7 @@ def implKind (env : Environment) (impl : Expr) : String :=
 /-- A class type's own pins (its `FuncUnfold`/`MethodUnfold` fields, or itself if it is one)
 and the classes of its other fields (the classes it contains: imported packages' `Assumptions`,
 types' `TypeAssumptions`); memoized by the class's name. -/
-abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name × Array (String × Array String)))
+abbrev ClassMemo := IO.Ref (Std.HashMap Name (Array Pin × Array Name × Array (String × Array String) × Array String))
 
 def stripForalls : Expr → Expr
   | .forallE _ _ b _ => stripForalls b
@@ -248,8 +262,8 @@ def unfoldPin? (env : Environment) (ty : Expr) : Option Pin :=
       if args.size < 3 then none else
       let a := args[args.size - 3]!; let b := args[args.size - 2]!; let impl := args[args.size - 1]!
       some (if c == nFuncUnfold then
-        { kind := "func", key := funcKey env a b, impl := implKind env impl, via := c }
-        else { kind := "method", key := methKey env a b, impl := implKind env impl, via := c })
+        { kind := "func", key := funcKey env a b, impl := implKind env impl, via := c, body := implHead impl }
+        else { kind := "method", key := methKey env a b, impl := implKind env impl, via := c, body := implHead impl })
     else none
   | _ => none
 
@@ -281,10 +295,24 @@ def methodSetFact? (env : Environment) (ty : Expr) : Option (String × Array Str
       if x.isAppOfArity ``Prod.mk 4 then strOf? env (x.getArg! 2) else none
     if ids.any (·.isNone) then none else some (key, (ids.filterMap id).toArray)
 
+/-- An underlying-type fact (a goose `underlying` field: `go.UnderlyingDirectedEq t u`, or
+`go.UnderlyingEq t u` / `go.IsUnderlying t u`) whose `u` is an interface type: `t`'s key (as
+`renderType`, without `?`). `MethodResolve t m` on such a `t` is a dynamic dispatch
+(`go.InterfaceSemantics.method_interface_ok`, "Named interface types"). -/
+def ulyIfaceFact? (env : Environment) (ty : Expr) : Option String :=
+  let ty := stripForalls ty
+  let ok := ty.isAppOf `Perennial.go.UnderlyingDirectedEq || ty.isAppOf `Perennial.go.UnderlyingEq ||
+    ty.isAppOf `Perennial.go.IsUnderlying
+  if !ok || ty.getAppNumArgs < 2 then none else
+  let args := ty.getAppArgs
+  let key := renderType env args[args.size - 2]!
+  if key.contains '?' || key.startsWith "InterfaceType" then none
+  else if (renderType env args[args.size - 1]!).startsWith "InterfaceType" then some key else none
+
 def classDirect (env : Environment) (memo : ClassMemo) (c : Name) :
-    IO (Array Pin × Array Name × Array (String × Array String)) := do
+    IO (Array Pin × Array Name × Array (String × Array String) × Array String) := do
   if let some r := (← memo.get)[c]? then return r
-  let mut pins := #[]; let mut subs := #[]; let mut msets := #[]
+  let mut pins := #[]; let mut subs := #[]; let mut msets := #[]; let mut ifaces := #[]
   if isStructure env c then
     if let some (.ctorInfo ci) := env.find? (getStructureCtor env c).name then
       let mut t := ci.type
@@ -299,13 +327,16 @@ def classDirect (env : Environment) (memo : ClassMemo) (c : Name) :
               match methodSetFact? env d with
               | some f => msets := msets.push f
               | none =>
-                if let some c' := classHead? d then
-                  if isStructure env c' then subs := subs.push c'
+                match ulyIfaceFact? env d with
+                | some k => ifaces := ifaces.push k
+                | none =>
+                  if let some c' := classHead? d then
+                    if isStructure env c' then subs := subs.push c'
           i := i + 1
           t := b
         | _ => break
-  memo.modify (·.insert c (pins, subs, msets))
-  return (pins, subs, msets)
+  memo.modify (·.insert c (pins, subs, msets, ifaces))
+  return (pins, subs, msets, ifaces)
 
 /-- The pins of the given instance types: every pin of every class they contain, transitively. -/
 structure PinSet where
@@ -317,6 +348,11 @@ structure PinSet where
   wildImpl : Std.HashMap String String := {}  -- `kind base` of a generic pin → its body's kind
   /-- the exact method sets the classes fix (`go.MethodSetIs` facts): type key → method ids -/
   msets : Std.HashMap String (Array String) := {}
+  /-- the named types whose underlying type the classes fix to an interface type (`ulyIfaceFact?`) -/
+  ifaces : Std.HashSet String := {}
+  /-- `kind key` → the head constant of its body (the translate-closure rule) -/
+  body : Std.HashMap String Name := {}
+  wildBody : Std.HashMap String Name := {}
 
 def baseOf (key : String) : String := (key.splitOn "[").head!
 
@@ -329,25 +365,32 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
     | some p =>
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key),
                       base := ps.base.insert (p.kind ++ " " ++ baseOf p.key), size := ps.size + 1,
-                      impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl }
+                      impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl,
+                      body := ps.body.insert (p.kind ++ " " ++ p.key) p.body }
     | none =>
       match methodSetFact? env t with
       | some (k, ids) => unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
-      | none => if let some c := classHead? t then todo := todo.push c
+      | none =>
+        match ulyIfaceFact? env t with
+        | some k => ps := { ps with ifaces := ps.ifaces.insert k }
+        | none => if let some c := classHead? t then todo := todo.push c
   while !todo.isEmpty do
     let c := todo.back!
     todo := todo.pop
     if seen.contains c then continue
     seen := seen.insert c
-    let (pins, subs, msets) ← classDirect env memo c
+    let (pins, subs, msets, ifaces) ← classDirect env memo c
     for (k, ids) in msets do
       unless ps.msets.contains k do ps := { ps with msets := ps.msets.insert k ids }
+    for k in ifaces do ps := { ps with ifaces := ps.ifaces.insert k }
     for p in pins do
       let b := p.kind ++ " " ++ baseOf p.key
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key), base := ps.base.insert b,
                       wild := if p.key.contains '?' then ps.wild.insert b else ps.wild,
                       size := ps.size + 1, impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl,
-                      wildImpl := if p.key.contains '?' then ps.wildImpl.insert b p.impl else ps.wildImpl }
+                      wildImpl := if p.key.contains '?' then ps.wildImpl.insert b p.impl else ps.wildImpl,
+                      body := ps.body.insert (p.kind ++ " " ++ p.key) p.body,
+                      wildBody := if p.key.contains '?' then ps.wildBody.insert b p.body else ps.wildBody }
     for c' in subs do
       unless seen.contains c' do todo := todo.push c'
   return ps
@@ -369,6 +412,12 @@ def PinSet.pinImpl (ps : PinSet) (kind key : String) : Option String :=
     | some i => some i
     | none => if ps.pins kind key then some "?" else none
 
+/-- The head constant of the body an entry is pinned to (as `pinImpl`). -/
+def PinSet.pinBody (ps : PinSet) (kind key : String) : Option Name :=
+  match ps.body[kind ++ " " ++ key]? with
+  | some b => some b
+  | none => ps.wildBody[kind ++ " " ++ baseOf key]?
+
 /-- A dependency found by a walk: the innermost constant whose body names it (its provenance),
 the Lean constant of the function's body where one exists (`X.impl`, `T.M.impl`), whether it
 occurs at positive polarity (a claim of the statement) rather than only negatively (assumed: a
@@ -381,6 +430,9 @@ structure DepInfo where
   direct : Bool := false
   /-- a method a type fact made a fixed entry (`dynT`): its name, for its `dyn` line if unpinned -/
   meth : String := ""
+  /-- a `dyn` dependency of a `MethodResolve` on a named interface type: that type's key
+  ("Named interface types"; `etc/pin-check.py --check --update` renames its baseline line) -/
+  ulyTy : String := ""
 deriving Inhabited
 
 abbrev DepSet := Std.HashMap (String × String) DepInfo
@@ -425,6 +477,15 @@ structure Ctx where
   /-- the exact method sets the current axiom's classes fix (`PinSet.msets`), and their fingerprint -/
   msets : IO.Ref (Std.HashMap String (Array String))
   msetFp : IO.Ref UInt64
+  /-- the named types the current axiom's classes give an interface underlying type (`PinSet.ifaces`) -/
+  ifaces : IO.Ref (Std.HashSet String)
+  /-- `--no-uly-iface`: `MethodResolve` on a named interface type is a table entry (for comparison) -/
+  uly : Bool := true
+  /-- `--no-closure`: the translate-closure rule off (for comparison) -/
+  closure : Bool := true
+  /-- the translate-closure rule's walks of translated bodies: (body, `ifaces` fingerprint) → the
+  entries the body names (with their body constants) and whether the walk was truncated -/
+  bcache : IO.Ref (Std.HashMap (Name × UInt64) (Array ((String × String) × Name) × Bool))
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -705,6 +766,20 @@ def canon (e : Expr) (eqs : Eqs) : Expr × Eqs :=
   let rel := eqs.filter fun (x, _) => !x.hasAnyFVar (fun f => !st.fvarSet.contains f)
   (e.replaceFVars olds news, rel.map fun (x, t) => (x.replaceFVars olds news, t))
 
+/-! ### Named interface types (etcd-grove#94, coordinator-E 7757960341 item 4)
+
+`MethodResolve t m` with `t` a named type whose underlying type is an interface type
+(`reflectlite.Type`: `errors`' `reflectlite.TypeOf((*error)(nil)).Elem()`) is not the table entry
+`methods t m`: `go.Semantics` fixes the step (`go.InterfaceSemantics.method_interface_ok`, for
+`[t ≤u go.InterfaceType elems]`: on `interface.ok i` it is `methods i.ty m i.v`, the receiver's dynamic
+type's method), exactly as for an interface type written out. So it is a `dyn` dependency, as that
+one is. Only when a class the axiom takes fixes `t`'s underlying type to an interface type (a goose
+`TypeAssumptions`' `underlying : go.UnderlyingDirectedEq t u`, or `go.UnderlyingEq`/`go.IsUnderlying`,
+directly or contained, as pins are: `PinSet.ifaces`): without it an instance may give `t` another
+underlying type, where the step is the table's. The `methods t m` an occurrence produces is
+`methods i.ty m`, already a `dyn` dependency; a `methods t m` written with such a `t` stays the entry
+it names. `--no-uly-iface` turns the rule off, for comparison. -/
+
 /-! ### Substituting an interface value's type (G-1; coordinator-E, #94 7753516603)
 
 A type fact about an error or a stream `err : GoInterface` (`⌜err = interface.mkOk T v⌝`) does not
@@ -875,14 +950,17 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
   if (← seen.get).contains sk then return
   seen.modify (·.insert sk)
   let env := cx.env
-  let add (kind key : String) (impl : Name) (meth : String := "") : IO Unit :=
-    acc.modify (·.add (kind, key) { prov, impl, pos, direct := pos && fl.isEmpty, meth })
+  let add (kind key : String) (impl : Name) (meth : String := "") (ulyTy : String := "") : IO Unit :=
+    acc.modify (·.add (kind, key) { prov, impl, pos, direct := pos && fl.isEmpty, meth, ulyTy })
   -- a method call: through an interface (`dyn`), on a type a type fact fixed (`dynT`), or on a
-  -- named type
-  let meth (t0 m : Expr) : IO Unit := do
+  -- named type; `MethodResolve` on a named type whose underlying type the axiom's classes fix to an
+  -- interface type is a call through an interface too ("Named interface types")
+  let meth (t0 m : Expr) (resolve : Bool) : IO Unit := do
     let t := if cx.tyeq then normTy eqs t0 else t0
     let ms := (strOf? env m).getD "?"
     if isInterfaceType env t then add "dyn" ("." ++ ms) .anonymous
+    else if resolve && cx.uly && (← cx.ifaces.get).contains (renderType env t) then
+      add "dyn" ("." ++ ms) .anonymous (ulyTy := renderType env t)
     else if cx.tyeq && t != t0 && isInterfaceType env t0 then
       add "dynT" (methKey env t m) (methImplName env t m) ms
     else add "method" (methKey env t m) (methImplName env t m)
@@ -971,11 +1049,11 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       if c == nFunctions && n ≥ 4 then
         for f in branches args[2]! do add "func" (funcKey env f args[3]!) (funcImplName f)
       else if c == nMethods && n ≥ 4 then
-        meth args[2]! args[3]!
+        meth args[2]! args[3]! false
       else if c == nFuncResolve && n ≥ 2 then
         for f in branches args[n-2]! do add "func" (funcKey env f args[n-1]!) (funcImplName f)
       else if c == nMethodResolve && n ≥ 2 then
-        meth args[n-2]! args[n-1]!
+        meth args[n-2]! args[n-1]! true
       match env.find? c with
       | some (.opaqueInfo oi) =>
         if oi.type.getForallBody.consumeMData.getAppFn.isConstOf `Perennial.val then cx.opaqueVals.modify (·.insert c)
@@ -1316,6 +1394,79 @@ def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Ar
         return (some (w, m.subst, extra), why)
   return (none, why)
 
+/-! ### The translate-closure rule (coordinator-E, #94 7757960341 item 2)
+
+A pin to a translated body fixes the entry to that body, but the body calls other entries
+(`FuncResolve`, `MethodResolve`): if one of those is pinned by no class the axiom takes, an instance
+binding it to another body changes what the pinned function does, and can refute the axiom through it,
+as for an entry the statement names. So, for every entry the conclusion claims (`concl`) that a class
+of the axiom pins to a **translated** body (not `TrustedCode`, not an `opaque`: `implKind`), the body
+(its head constant's value) is walked like a statement, polarity ignored (all a body calls is claimed),
+and every function or method entry it names that no class of the axiom pins is a `closure`
+dependency, with the pinned function whose body names it (`via`). An entry pinned to a translated body
+is followed in turn (each body once per axiom); calls through an interface (`dyn`) are not entries.
+A body's walk is cached across axioms (`Ctx.bcache`, by the `PinSet.ifaces` it ran under) and bounded
+by `--fuel` per body; `maxClosureBodies` bodies per axiom (then `closureTrunc`). `--no-closure` turns it
+off. -/
+
+def maxClosureBodies : Nat := 20000
+
+/-- The entries a translated body names (`func`/`method`, with their body constants), and whether its
+walk was truncated. -/
+def bodyDeps (cx : Ctx) (fuel : Nat) (b : Name) : IO (Array ((String × String) × Name) × Bool) := do
+  let ifs ← cx.ifaces.get
+  let ifp := hash ((ifs.toList.mergeSort (· ≤ ·)))
+  if let some r := (← cx.bcache.get)[(b, ifp)]? then return r
+  let some (.defnInfo d) := cx.env.find? b | return (#[], false)
+  let (f0, t0, o0, m0, p0) := (← cx.fuel.get, ← cx.trunc.get, ← cx.opaqueVals.get, ← cx.msets.get, ← cx.msetFp.get)
+  cx.fuel.set fuel; cx.trunc.set false; cx.msets.set {}; cx.msetFp.set (mixHash ifp 0xC105E)
+  let acc ← IO.mkRef ({} : DepSet)
+  let seen ← IO.mkRef ({} : Std.HashSet SeenKey)
+  walk cx acc seen b.toString true [] [] d.value
+  let tr ← cx.trunc.get
+  cx.fuel.set f0; cx.trunc.set t0; cx.opaqueVals.set o0; cx.msets.set m0; cx.msetFp.set p0
+  let mut out := #[]
+  for ((kind, key), di) in (← acc.get) do
+    if kind == "func" || kind == "method" then out := out.push ((kind, key), di.impl)
+  let r := (out.qsort (fun a b => a.1.2 < b.1.2), tr)
+  cx.bcache.modify (·.insert (b, ifp) r)
+  return r
+
+/-- The translate-closure rule's findings for an axiom: `(kind, key, via, implName)` for each entry a
+translated body pinned by the axiom's classes names (transitively) that they do not pin; the number of
+bodies walked; whether it was truncated. -/
+def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × String)) :
+    IO (Array (String × String × String × Name) × Nat × Bool) := do
+  let follow (kind key : String) : Option Name :=
+    if pins.pinImpl kind key == some "translated" then
+      match pins.pinBody kind key with
+      | some b => if b.isAnonymous then none else some b
+      | none => none
+    else none
+  let mut todo : Array (Name × String) := #[]
+  for (kind, key) in roots do
+    if let some b := follow kind key then todo := todo.push (b, key)
+  let mut visited : Std.HashSet Name := {}
+  let mut found : Std.HashSet (String × String) := {}
+  let mut rows := #[]
+  let mut tr := false
+  while !todo.isEmpty do
+    let (b, via) := todo.back!
+    todo := todo.pop
+    if visited.contains b then continue
+    if visited.size ≥ maxClosureBodies then tr := true; break
+    visited := visited.insert b
+    let (ds, t) ← bodyDeps cx fuel b
+    if t then tr := true
+    for ((kind, key), impl) in ds do
+      if pins.pins kind key then
+        if let some b' := follow kind key then
+          unless visited.contains b' do todo := todo.push (b', key)
+      else unless found.contains (kind, key) do
+        found := found.insert (kind, key)
+        rows := rows.push (kind, key, via, impl)
+  return (rows, visited.size, tr)
+
 def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
     (n : Name) : IO Json := do
   let env := cx.env
@@ -1325,9 +1476,12 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
   let pins ← pinSet env cmemo inst
   cx.fuel.set fuel; cx.trunc.set false; cx.opaqueVals.set {}
   cx.msets.set pins.msets
-  -- the method sets the guards are decided by: part of the cache key (`CacheKey`)
+  cx.ifaces.set (if cx.uly then pins.ifaces else {})
+  -- the method sets the guards are decided by, and the named interface types: part of the cache key
+  -- (`CacheKey`)
   let fpList := (pins.msets.toList.map fun (k, ids) => k ++ ":" ++ ",".intercalate (ids.toList.mergeSort (· ≤ ·))).mergeSort (· ≤ ·)
-  cx.msetFp.set (if cx.guards then hash fpList else 0)
+  let ifList := if cx.uly then pins.ifaces.toList.mergeSort (· ≤ ·) else []
+  cx.msetFp.set (mixHash (if cx.guards then hash fpList else 0) (hash ifList))
   let accH ← IO.mkRef ({} : DepSet)
   let accC ← IO.mkRef ({} : DepSet)
   let seenH ← IO.mkRef ({} : Std.HashSet SeenKey)
@@ -1377,11 +1531,18 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
     let pinned := kind != "dyn" && pins.pins kind key
     let impl := if kind == "dyn" then "dyn" else implOf env d.impl
     if kind == "dyn" && wh == "concl" then needWit := true
-    deps := deps.push (Json.mkObj [("kind", kind), ("key", key), ("where", wh),
+    deps := deps.push (Json.mkObj (([("kind", kind), ("key", key), ("where", wh),
       ("pinned", pinned), ("direct", d.direct),
-      ("impl", impl), ("implName", d.impl.toString), ("via", d.prov)])
+      ("impl", impl), ("implName", d.impl.toString), ("via", d.prov)] : List (String × Json)) ++
+      (if d.ulyTy.isEmpty then [] else [("ulyType", Json.str d.ulyTy)])))
   let trunc ← cx.trunc.get
   let opaques ← cx.opaqueVals.get
+  -- the translate-closure rule, from the claimed entries (and the typed methods) a class pins
+  let roots : Array (String × String) :=
+    (all.filterMap fun ((kind, key), d, wh) =>
+      if wh == "concl" && d.pos && (kind == "func" || kind == "method") then some (kind, key) else none) ++
+    (infoC.filterMap fun ((_, key), d) => if d.pos then some ("method", key) else none)
+  let (crows, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], 0, false)
   let (wit, why) ← if needWit then findWitness cx cmemo importers n else pure (none, #[])
   return Json.mkObj [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
     ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
@@ -1396,6 +1557,9 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
       | some (_, _, x) => Json.arr (x.map Json.str)
       | none => Json.null),
     ("witnessRejected", Json.arr (why.map fun (w, s) => Json.arr #[Json.str w.toString, Json.str s])),
+    ("closure", Json.arr (crows.map fun (kind, key, via, impl) => Json.mkObj [("kind", kind), ("key", key),
+      ("via", via), ("impl", implOf env impl), ("implName", impl.toString)])),
+    ("closureBodies", toJson cbodies), ("closureTrunc", ctrunc),
     ("ms", toJson ((← IO.monoMsNow) - t0))]
 
 unsafe def main (args : List String) : IO UInt32 := do
@@ -1413,7 +1577,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   -- `--test=FILE`: the gate's own tests (`etc/pin-tests/`, `etc/pin-check.py --selftest`): the file
   -- is elaborated (its imports built), and its own axioms checked
   if testFile.isNone && (axFile.isNone || mods.isEmpty) then
-    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard]"
+    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure]"
     return 2
   let (env, names) ← match testFile, axFile with
     | some tf, _ => do
@@ -1442,7 +1606,9 @@ unsafe def main (args : List String) : IO UInt32 := do
                     fresh := ← IO.mkRef 0, nmemo := ← IO.mkRef {},
                     tyeq := !args.contains "--no-tyeq", guards := !args.contains "--no-msguard",
                     subst := !args.contains "--no-subst",
-                    msets := ← IO.mkRef {}, msetFp := ← IO.mkRef 0 }
+                    msets := ← IO.mkRef {}, msetFp := ← IO.mkRef 0,
+                    ifaces := ← IO.mkRef {}, uly := !args.contains "--no-uly-iface",
+                    closure := !args.contains "--no-closure", bcache := ← IO.mkRef {} }
   let mut n : Nat := 0
   for nm in names do
     cx.stats.set {}
