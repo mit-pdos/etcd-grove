@@ -92,7 +92,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules (mods.map fun m => { module := m }) {}
   let mut linkRoots : Array Name := #[]
   let mut resRoots : Array Name := #[]
-  for (n, ci) in env.constants.map₁.toList do
+  for (n, ci) in (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse do
     let m := modOf env n
     if mods.contains m && ci matches .thmInfo _ then
       if m.getString! == "Link" then linkRoots := linkRoots.push n
@@ -102,7 +102,7 @@ def main (args : List String) : IO UInt32 := do
   let rr := reach env resRoots
   -- the user-facing declarations, with whether each root kind reaches one of its constants
   let mut decls : Std.HashMap Name (Bool × Bool) := {}
-  for (n, _) in env.constants.map₁.toList do
+  for (n, _) in (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse do
     if !isProject parts env n then continue
     let some o := ownerOf env n | continue
     -- a matcher (`f.match_1`) is shared by every definition with the same `match`: reaching
