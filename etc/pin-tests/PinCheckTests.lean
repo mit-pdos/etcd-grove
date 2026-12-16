@@ -216,6 +216,92 @@ axiom unpin_ul_notiface [go.UnderlyingDirectedEq sliceNamedTy (go.GoType.SliceTy
   ⊢ (WP (App (App (Val (GoInstruction (MethodResolve sliceNamedTy go!"Elem"))) (Val v)) (Val #()))
       {{ fun _ => iprop(True) }} : IProp GF)
 
+/-! #### Chains of named types, and generic interface types -/
+
+abbrev chainTy : go.GoType := go.GoType.Named go!"pintest.C" []
+abbrev chainTy2 : go.GoType := go.GoType.Named go!"pintest.C2" []
+def genTy (a b : go.GoType) : go.GoType := go.GoType.Named go!"pintest.G" [a, b]
+
+/-- `type C I`, `type I interface{}` (`type DepthLoggerV2 internal.DepthLoggerV2`): the chain of facts
+gives `C` an interface underlying type -/
+axiom flag_Elem_ul_chain [go.UnderlyingDirectedEq chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a chain of two named types (`type C2 C`, `UnderlyingEq` for the second step) -/
+axiom flag_Elem_ul_chain2 [go.UnderlyingDirectedEq chainTy2 chainTy] [go.UnderlyingEq chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy2 go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the chain ends at a type the classes give a non-interface underlying type -/
+axiom unpin_ul_chain_notiface [go.UnderlyingDirectedEq chainTy sliceNamedTy]
+    [go.UnderlyingDirectedEq sliceNamedTy (go.GoType.SliceType go.error)] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the chain ends at a type no class gives an underlying type -/
+axiom unpin_ul_chain_open [go.UnderlyingDirectedEq chainTy ifTy] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a step by `IsUnderlying` (`underlying C = I`, the named type itself: no equation of underlying
+types) is no edge -/
+axiom unpin_ul_chain_isu [go.IsUnderlying chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a cycle of named types, no interface: the walk terminates, the entry stays -/
+axiom unpin_ul_chain_cycle [go.UnderlyingDirectedEq chainTy chainTy2]
+    [go.UnderlyingDirectedEq chainTy2 chainTy] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a generic interface type (`grpc.BidiStreamingClient[Req, Res]`): the `∀` fact's instance at the
+call's type arguments -/
+axiom flag_Send_ul_gen [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the same, with type arguments the walk cannot name (a bound variable) -/
+axiom flag_Send_ul_genvar [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (t : go.GoType) (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy t ifTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a chain ending at a generic interface type's instance (`type C G[I, I]`) -/
+axiom flag_Recv_ul_genchain [go.UnderlyingDirectedEq chainTy (genTy ifTy ifTy)]
+    [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Recv"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the `∀` fact covers only the instances with a fixed second argument -/
+axiom unpin_ul_gen_partial [∀ a : go.GoType, go.UnderlyingDirectedEq (genTy a ifTy) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the `∀` fact covers only the instances with equal arguments -/
+axiom unpin_ul_gen_diag [∀ a : go.GoType, go.UnderlyingDirectedEq (genTy a a) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the generic type's underlying type is not an interface type -/
+axiom unpin_ul_gen_notiface [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.SliceType a)]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a fact under a hypothesis (a class on the type parameters) is not an instance at every argument -/
+axiom unpin_ul_gen_cond [∀ a b : go.GoType, [go.NotNamed a] → go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
 /-! ### The translate-closure rule: a pinned translated body's callees are pinned too -/
 
 /-- every function of the call graph pinned -/
