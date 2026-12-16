@@ -15,7 +15,9 @@ valid variable labels `ls` and a valid name (`labelNamesOk`, `nameOk`); a `*Hist
 with buckets `NewHistogram` accepts and no label `le` (what its lazily built histograms check:
 `newHistogram`). Only the constructors' trust-boundary specs state it (`NewCounterVec`,
 `NewGaugeVec`, `NewHistogramVec`, metric-vecs 2026-11-19; until then the trust-boundary axioms
-`<X>_init` of the vectors' untranslated initializers, `etc/gen-init.py`).
+`<X>_init` of the vectors' untranslated initializers, `etc/gen-init.py`). The witnesses of those
+specs' axioms read it by its shared interpretation `vecLabels.interp` (`ImplOkWitness.lean`: not nil,
+label names valid and distinct; #94 rule G-6).
 -/
 module
 

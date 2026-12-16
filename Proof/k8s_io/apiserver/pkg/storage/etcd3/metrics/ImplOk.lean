@@ -6,7 +6,8 @@ its body is an `opaque X.impl` (`TrustedCode/k8s_io/apiserver/pkg/storage/etcd3/
 package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr OperationLatencyTracker)`). `X.implSpec impl`
 is `X.spec` with the body `impl` in place of the entry (the opaque `metrics.latencyTrackerOk` a parameter of the
 two tracker statements), the axiom `X.implOk` is `X.implSpec X.impl`, and `X.wp_proof : X.spec` (the files
-`<X>.lean`) is a theorem from it. Witnesses: `ImplOkWitness.lean` (all seven).
+`<X>.lean`) is a theorem from it. Witnesses: `ImplOkWitness.lean` (all seven; `latencyTrackerOk` read by its
+shared interpretation `latencyTrackerOk.interp`, not nil).
 -/
 module
 
@@ -37,7 +38,8 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions]
 
 /-- `metrics.NewEtcdMetricsTracker.spec` of the body `impl` in place of the table entry, with the opaque
-`metrics.latencyTrackerOk` a parameter `ok` (shared with `Record`'s, which the witnesses read as `True`). -/
+`metrics.latencyTrackerOk` a parameter `ok` (shared with `Record`'s, which the witnesses read by its shared
+interpretation `metrics.latencyTrackerOk.interp`, `ImplOkWitness.lean`). -/
 abbrev metrics.NewEtcdMetricsTracker.implSpec (impl : val) (ok : Loc → Prop) : Prop :=
   ∀ (gr : k8s_io.apimachinery.pkg.runtime.schema.GroupResource),
   utf8Valid gr.Group' → utf8Valid gr.Resource' →

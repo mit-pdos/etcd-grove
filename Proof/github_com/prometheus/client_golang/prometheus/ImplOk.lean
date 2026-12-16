@@ -16,7 +16,8 @@ of the post is about the real method bodies ("the pattern for the produced side 
 **witness**, `X.implOk_witness` (`ImplOkWitness.lean`): `X.implSpec` of a concrete model body,
 proved in every instance (from the specs of the translated methods), so that interpreting the opaque
 `X.impl` as the model turns the axiom into a theorem. The opaque `Prop`s the statements share
-(`vecLabels`, `histogramOk`) are parameters of `X.implSpec`, which the witnesses interpret as `True`.
+(`vecLabels`, `histogramOk`) are parameters of `X.implSpec`, which the witnesses read by their shared
+interpretations `vecLabels.interp`, `histogramOk.interp` (`ImplOkWitness.lean`, #94 rule G-6).
 
 The functions' proofs (`X.wp_proof : X.spec`, the files `<X>.lean`) unfold the table entry and
 apply the axiom.
