@@ -58907,3 +58907,35 @@ resp R γk 200 w`, which `streamReader.dial`'s post now gives (from `RoundTrip`'
 No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (via the pinB lead).
+### 2026-12-16, #94 pinB4 (helper r1), zeldovich-proving-2, `http.MaxBytesReader`: translated with its body, `MaxBytesReader_implOk` proved; the new trusted `response.requestTooLarge` and its axiom `requestTooLarge_typedOk` (branch `p2-pinB4/2026-12-16`; approved by coordinator-E, #94 7778942194)
+
+Spec: `Proof/net/http/Boundary.lean` `MaxBytesReader_spec` and `Proof/net/http/Axioms.lean` `MaxBytesReader_implSpec`
+(one premise added, below); until now the axiom `http.MaxBytesReader_implOk` over the opaque `MaxBytesReader.impl`, whose
+post claimed the `Read` of the opaque `maxBytesReader.Read.impl`.
+
+Defect: none in the statement. It was an axiom over two trusted bodies (`request.go:1209-1214`, `:1234-1270`) that goose
+can translate once net/http's configuration imports `io` (`maxBytesReader.r` is an `io.ReadCloser`).
+
+Change:
+- `Code/net/http.toml`: `io` imported; `MaxBytesReader`, `maxBytesReader.Read`, `maxBytesReader.Close` and
+  `MaxBytesError.Error` translated with their bodies (out of `trusted`); `response.requestTooLarge` (`server.go:566-572`)
+  goose `trusted`: an `opaque` body (`TrustedCode/net/http.lean`) pinned by the `Assumptions`. Its body writes
+  `*response` fields, whose type is not translated, and the header map behind the sealed `respHdrs`.
+- New axiom `http.requestTooLarge_typedOk` (`Axioms.lean`): with `wr` a `*response`, from `respHdrs wr hs` it returns
+  with `respHdrs wr hs'`, where `hs' = hs` (header already written) or `hs' = hdrSet hs "Connection" "close"`. That is
+  exactly what `server.go:566-572` does to the headers (`w.Header().Set("Connection", "close")` only if
+  `!w.wroteHeader`); the other two writes (`closeAfterReply`, `requestBodyLimitHit`) are not observable through
+  `respHdrs`.
+- `MaxBytesReader_implOk` is a theorem over the translated bodies.
+- Premise added to `MaxBytesReader_spec`/`_implSpec`: `isPkgInit io` (the pre's first conjunct). The post's error
+  predicate claims that the limited reader's error is the caller's `E r e` at an `io.EOF` (`∀ x, ioEOF x -∗ ⌜e = x⌝ -∗
+  E r e`); at the limit that error is the fresh `*MaxBytesError`, and proving it is not `io.EOF` needs `EOF`'s value,
+  which only `io`'s initialization gives (`io.eof_of_init`: an `*errors.errorString`). The axiom assumed it silently.
+
+Polarity: the new premise is a strengthening of the pre (a caller has more to give). The one caller,
+`leasehttp.leaseHandler.ServeHTTP` (`Proof/go_etcd_io/etcd/server/v3/lease/leasehttp/leaseHandler__ServeHTTP.lean`), already
+has `isPkgInit io` (`iPkgInit`, line 166) and now frames it (`[$Hio ...]`); no other caller (`etc/importers.py --uses
+MaxBytesReader_spec`: Boundary, Axioms, that proof, the etcdserver `Link`, which passes `http.MaxBytesReader_ok` unchanged). Trust: one axiom replaced by a narrower one (−1 +1). Pin rows: the
+two `dyn http.MaxBytesReader_implOk .As .Unwrap` go; the new axiom has no error, so it has no dyn row.
+
+Decision: approved, coordinator-E #94 7778942194.
