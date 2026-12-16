@@ -13,7 +13,7 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.wp_proof 10992542273105522064
-axiom EtcdServer.leaseTimeToLive.wp_proof 15104347712611348153
+axiom EtcdServer.leaseTimeToLive.wp_proof 13385417761329241392
 axiom EtcdServer.monitorClusterVersions.wp_proof 9216637844570672308
 axiom EtcdServer.monitorStorageVersion.wp_proof 7636012860318814627
 axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
@@ -53,13 +53,13 @@ axiom bcrypt.GenerateFromPassword.wp_proof 2280450954552283424
 axiom binary.WriteUint8.wp_proof 5659800279973249773
 axiom context.WithValue.wp_proof 3687124216415926683
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 4806379653352778047
-axiom etcd_dist.Watch_dist.wp_proof 9545138439427092582
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17922488524690676028
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 334414812204892825
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 7259337558863023134
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 5023048412110462049
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 8097750148813479652
+axiom etcd_dist.RequestProgress_dist.wp_proof 4229124837850778478
+axiom etcd_dist.Watch_dist.wp_proof 8605322554862431787
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 4269559300071327641
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 1996207456763121124
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 15007780166188381107
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 13549164866628218088
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 13716309977803028341
 axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
 axiom fmt.SscanfWalName.wp_proof 18255759091157858522
 axiom go_humanize.Bytes.wp_proof 16829511260425307291

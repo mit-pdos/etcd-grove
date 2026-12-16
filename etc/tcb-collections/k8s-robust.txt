@@ -13,7 +13,7 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
 axiom Client.Close.wp_proof 10992542273105522064
-axiom EtcdServer.leaseTimeToLive.wp_proof 15104347712611348153
+axiom EtcdServer.leaseTimeToLive.wp_proof 13385417761329241392
 axiom EtcdServer.monitorClusterVersions.wp_proof 9216637844570672308
 axiom EtcdServer.monitorStorageVersion.wp_proof 7636012860318814627
 axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
@@ -61,7 +61,7 @@ axiom context.WithValue.wp_proof 3687124216415926683
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.wp_proof 1888012713080293504
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Watch_dist.wp_proof 9545138439427092582
+axiom etcd_dist.Watch_dist.wp_proof 8605322554862431787
 axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
 axiom fmt.SscanfWalName.wp_proof 18255759091157858522
 axiom go_humanize.Bytes.wp_proof 16829511260425307291
