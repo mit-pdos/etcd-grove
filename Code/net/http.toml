@@ -14,7 +14,7 @@
 # (`http.clientAt`). Also translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (the only
 # other types whose reasons were only these imports).
 translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
-  "ErrUseLastResponse"]
+  "ErrUseLastResponse", "noBody.Close"]
 imports = ["!*", "net/textproto", "time", "net/url"]
 
 # translate the definitions of all type declarations goose supports
@@ -39,10 +39,20 @@ translate_types = true
 # `RoundTrip` (`http.roundTripperOk`), which the `Assumptions` now pin to `Transport.RoundTrip.impl`. And
 # `ServeMux.ServeHTTP` (server.go:2909): `http.mux_handlerOk_ok` claims the dispatch of a `*ServeMux` (`handlerOk` of
 # `interface.mkOk (ptr ServeMux) #m`), now of `ServeMux.ServeHTTP.impl` (the axiom takes the `Assumptions`).
+# (etcd-grove#94 batch S http2, 2026-12-16) the methods of what `Serve` hands a handler, over a `*net.TCPListener`
+# (HTTP/1 only, `server.go:2063`, `:1981`): its writer is a `*response` (`server.go:1105`) and its request body a `*body`
+# or `noBody` (`transfer.go:571-589`, `readRequest` panics on another, `server.go:1093-1101`) or, with
+# `Expect: 100-continue`, an `*expectContinueReader` (`server.go:2129-2131`). The consumer axioms (`respWrite_typedOk`,
+# ..., Proof/net/http/Axioms.lean) take the type as a premise and the `Assumptions` pin these methods: `response.Write`
+# (`server.go:1670`), `response.WriteHeader` (`:1202`), `response.Header` (`:1144`), `response.Flush` (`:1776`),
+# `body.Read` (`transfer.go:847`), `body.Close` (`:1003`), `expectContinueReader.Read` (`server.go:994`),
+# `expectContinueReader.Close` (`:1011`), `noBody.Read` (`http.go:194`: `return 0, io.EOF`, trusted since this
+# translation does not import `io`); `noBody.Close` (`http.go:195`, `return nil`) is translated with its body (above).
 trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
   "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read", "Transport.RoundTrip",
-  "ServeMux.ServeHTTP"]
+  "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",
+  "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
