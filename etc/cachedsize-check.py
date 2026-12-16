@@ -22,7 +22,7 @@ Since #37 S3c-generic (review F3, /shared/tmp/zeldovich-proving-3/pb37/review-pb
 use of the generated methods `PbModelSize`/`PbModelAppend` (whose `cached = true` reads the caches) in each
 kind: the generated bodies, their method sets and the specs and proofs of them are listed; a new call
 outside them fails until reviewed.
-Each match is keyed by its kind, file and enclosing declaration (Lean `def`/`abbrev`/`theorem`/...,
+Each match is keyed by its kind, file (a split translation's package module) and enclosing declaration (Lean `def`/`abbrev`/`theorem`/...,
 Go `func`), with a count; the allow list has one `KIND FILE DECL COUNT` line per key.
 
 usage: etc/cachedsize-check.py [--check]   (default: --check; --list prints the current keys)
@@ -141,8 +141,14 @@ def scan():
         for code, decl in (go_lines(text) if k == 'model' else lean_lines(text)):
             n = len(pat.findall(code))
             if n:
-                keys[(k, p, decl)] += n
+                keys[(k, pkg_file(k, p), decl)] += n
     return keys
+
+
+def pkg_file(k, p):
+    """The key's file: for translated code, the package's module (`<pkg>.lean`) even when Goose split
+    the translation into `<pkg>/chunk<k>.lean`, so that a change of how a package is split moves no key."""
+    return re.sub(r'/chunk\d+\.lean$', '.lean', p) if k == 'code' else p
 
 
 def allowed():

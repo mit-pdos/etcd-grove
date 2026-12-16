@@ -2,6 +2,8 @@
 module
 
 public import Code.go_etcd_io.etcd.client.v3.chunk0
+public import Code.go_etcd_io.etcd.client.v3.chunk4
+public import Code.go_etcd_io.etcd.client.v3.chunk5
 
 @[expose] public section
 

@@ -85,7 +85,12 @@ an axiom's witness counts only if it is valid in **every** run that walked the a
 keeps a walk without a valid witness when there is one). The runs' `interpUnit` records (per
 interpreted opaque: the axioms naming it with their witnesses, and, informationally, `interpReach`:
 those reaching it only through definitions) and `interpBad` (a `c.interp` ignored: not of `c`'s
-type) are listed; `--no-unit` (the unit rule off) is for comparison.
+type) are listed; `--no-unit` (the unit rule off) is for comparison. An interpretation may name only
+opaques that are themselves read as interpretations forming units, acyclically (ruling 3 of #94
+7776002453; `etc/PinCheck.lean`, `interpDeps`). And (ruling 1) an axiom that reaches an interpreted
+opaque `c` only through definitions, in a run where `c`'s interpretation is a unit, must have a valid
+witness there (which proves it for every reading of `c`): otherwise it is an `interp-reach AXIOM c`
+finding, gated through the baseline like the others (shrink-only).
 
 and classifies the Go function by the pins of the whole environment: `translated` (some package's
 `Assumptions` pins it to a translated body), `trusted` (to a `TrustedCode` definition),
@@ -99,6 +104,8 @@ collections of `etc/tcb-collections/` whose baseline lists it).
                      [--no-cs] [-v]
     etc/pin-check.py --selftest
 
+`--seed-interp-reach` adds the current `interp-reach` findings to the baseline and changes nothing else
+(for G-6 ruling 1's introduction only; the same guards as `--update`).
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
 finding is gone); `--check --update` removes the stale lines (the baseline only shrinks: a new
 finding still fails), and renames a line `unpinned AX T.M` that the named-interface rule turned into
@@ -141,7 +148,7 @@ LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofR
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
 HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
-KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "cs", "closure", "trunc", "closure-trunc")
+KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "cs", "closure", "trunc", "closure-trunc", "interp-reach")
 # the interface-method kinds of a dependency the Lean run emits (`cs`: inside `callerSupplied`, G-8)
 IFACE = ("dyn", "cs")
 # whether the translate-closure rule's findings gate (`closure` lines of the baseline) or are only
@@ -286,6 +293,22 @@ def findings(objs):
     return axs
 
 
+def interp_reach_pairs(objs):
+    """G-6's `interp-reach` findings (coordinator-E #94 7776002453 ruling 1): `(axiom, c)` for each
+    axiom that, in some run where `c`'s interpretation is a unit (some witness reads `c` as `c.interp`),
+    reaches `c` only through definitions and has no valid witness there. Its statement constrains `c`
+    without naming it, so the unit is a model only if it holds under the one reading; a valid witness
+    of it (found as for any axiom: `c` does not occur in its statement, so the witness keeps it) proves
+    it for every reading of `c`."""
+    out = set()
+    for o in objs:
+        if o.get("t") == "interpUnit" and o.get("unit"):
+            for x in o.get("interpReach") or []:
+                if not x.get("witness"):
+                    out.add((x["axiom"], o["opaque"]))
+    return out
+
+
 def interp_records(objs):
     """G-6's records: per interpreted opaque, its `interpUnit` records (one per run that had one),
     and the `interpBad` ones."""
@@ -319,7 +342,7 @@ def report_interps(objs, verbose):
                 print(f"        `val` opaques its witnesses replace by different terms (not gated): "
                       + "; ".join(f"{short(v)} := {' | '.join(ts)}" for v, ts in vc))
             if reach:
-                print(f"        reach it only through definitions ({len(reach)}; not gated): "
+                print(f"        reach it only through definitions ({len(reach)}; without a witness: `interp-reach` findings): "
                       + ", ".join(f"{short(a)} ({'by ' + short(w) if w else 'no witness'})"
                                   for a, w in sorted(reach)[:None if verbose else 10]))
     if bad:
@@ -335,10 +358,11 @@ def closure_findings(o):
     return [c for c in o.get("closure") or [] if c["key"] not in direct]
 
 
-def finding_lines(axs, closure=None):
-    """The baseline lines of the findings (the `closure` ones only when they gate)."""
+def finding_lines(axs, closure=None, objs=()):
+    """The baseline lines of the findings (the `closure` ones only when they gate; the `interp-reach`
+    ones from the runs' `interpUnit` records, `objs`)."""
     closure = CLOSURE_GATING if closure is None else closure
-    lines = set()
+    lines = {f"interp-reach {short(a)} {short(c)}" for a, c in interp_reach_pairs(objs)}
     for n, o in axs.items():
         for d in o["deps"]:
             kind = category(d, o)
@@ -369,7 +393,8 @@ def read_baseline(path):
 def write_baseline(path, lines):
     head = ("# The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per\n"
             "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb|closure AXIOM KEY`, `cs AXIOM .M via PREDICATE`,\n"
-            "# or `trunc|closure-trunc AXIOM -`.\n"
+            "# or `trunc|closure-trunc AXIOM -`;\n"
+            "# `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).\n"
             "# It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.\n")
     order = {k: i for i, k in enumerate(KINDS)}
     with open(path, "w", encoding="utf-8") as f:
@@ -535,12 +560,21 @@ G6_WANT_REJECT = {
     "flag_Error_g6_none": "replaces opaques that are not function bodies",
     "flag_Error_g6u_fix1": "g6U's interpretation is not a unit: ",
     "flag_Error_g6u_fix2": "g6V's interpretation is not a unit: ",
+    "flag_Error_g6u_dep": "g6W.interp names the opaque Perennial.PinTest.g6X, which has no accepted interpretation",
+    "flag_Error_g6u_depdef": "g6W2.interp names the opaque Perennial.PinTest.g6X, which has no accepted interpretation",
+    # (one of the cycle is banned as cyclic, the other then for naming a banned opaque)
+    "flag_Error_g6u_cyc1": "g6C",
+    "flag_Error_g6u_cyc2": "g6C",
 }
+G6_WANT_CYCLIC = ["flag_Error_g6u_cyc1", "flag_Error_g6u_cyc2"]
 G6_WANT_UNIT = {
-    "g6P": (True, ["clear_g6_reach"]),
+    "g6P": (True, ["clear_g6_reachw", "ireach_g6_reach"]),
     "g6Q": (False, []),
     "g6U": (False, []),
     "g6V": (False, []),
+    "g6Y": (True, []),
+    "g6Z": (True, []),
+    "g6Reg": (True, []),
 }
 G6_WANT_BAD = ["g6S"]
 # G-8's selftest expectations: the predicate a `cs_*` test's row names (its baseline key's `via` part)
@@ -588,6 +622,8 @@ def selftest():
                 rows.append(("trunc", "-"))
             out[name.rsplit(".", 1)[-1]] = rows
             nowit[name.rsplit(".", 1)[-1]] = [(category(d), d["key"]) for d in o["deps"] if category(d)]
+        for a, c in interp_reach_pairs(objs):
+            out.setdefault(a.rsplit(".", 1)[-1], []).append(("interp-reach", c.rsplit(".", 1)[-1]))
         return out, nowit
     res, nowit = run()
     bad, n = [], 0
@@ -599,6 +635,10 @@ def selftest():
         whys = [w for _, w in (o or {}).get("witnessRejected") or []]
         if o is None or not any(want in w for w in whys):
             bad.append(f"{last}: expected its witness rejected for '{want}', got {whys}")
+    n += 1
+    cyc = [w for t in G6_WANT_CYCLIC for _, w in (last_ax.get(t) or {}).get("witnessRejected") or []]
+    if not any("reading is cyclic" in w for w in cyc):
+        bad.append(f"{G6_WANT_CYCLIC}: expected one rejected as cyclic, got {cyc}")
     units, ibad = interp_records(run.objs)
     units = {c.rsplit(".", 1)[-1]: rs for c, rs in units.items()}
     ibad = {c.rsplit(".", 1)[-1] for c in ibad}
@@ -630,6 +670,10 @@ def selftest():
             n += 1
             if not any(k == "closure" for k, _ in rows):
                 bad.append(f"{last}: expected a closure finding, got {rows}")
+        elif last.startswith("ireach_"):
+            n += 1
+            if not any(k == "interp-reach" for k, _ in rows):
+                bad.append(f"{last}: expected an interp-reach finding, got {rows}")
         elif last.startswith("cs_"):
             n += 1
             m = "." + last.split("_")[1]
@@ -708,6 +752,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--update", action="store_true")
     ap.add_argument("--init", action="store_true")
+    ap.add_argument("--seed-interp-reach", action="store_true")
     ap.add_argument("--no-tyeq", action="store_true")
     ap.add_argument("--no-witness", action="store_true")
     ap.add_argument("--no-msguard", action="store_true")
@@ -732,7 +777,7 @@ def main():
                  "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
-    writes = a.update or a.init
+    writes = a.update or a.init or a.seed_interp_reach
     if writes:
         # no baseline from a broken or partial build, nor from a `.lake/tcb.json` of another build
         # (etc/proof_roots.py's `check_update`; etcd-grove#91, 2026-12-16: a run after a failed
@@ -806,7 +851,16 @@ def main():
     if a.md:
         write_md(a.md, axs, reach, colls)
         print(f"{PROG}: wrote {a.md}")
-    cur = finding_lines(axs)
+    cur = finding_lines(axs, objs=objs)
+    if a.seed_interp_reach:
+        # G-6 ruling 1's introduction: the known `interp-reach` findings added, nothing else changed
+        base = read_baseline(a.baseline) or set()
+        add = sorted(l for l in cur if l.startswith("interp-reach ") and l not in base)
+        write_baseline(a.baseline, base | set(add))
+        for l in add:
+            print(f"    ADDED {l}")
+        print(f"{PROG}: added {len(add)} interp-reach line(s) to {os.path.relpath(a.baseline)}")
+        return 0
     if a.init:
         write_baseline(a.baseline, cur)
         print(f"{PROG}: wrote {len(cur)} lines to {os.path.relpath(a.baseline)}")

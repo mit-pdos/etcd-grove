@@ -2,6 +2,8 @@
 module
 
 public import Hraft.Code.github_com.hashicorp.raft.chunk0
+public import Hraft.Code.github_com.hashicorp.raft.chunk5
+public import Hraft.Code.github_com.hashicorp.raft.chunk6
 
 @[expose] public section
 

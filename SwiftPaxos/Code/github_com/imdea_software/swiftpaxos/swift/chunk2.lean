@@ -2,6 +2,11 @@
 module
 
 public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk0
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk4
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk5
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk6
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk7
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.swift.chunk8
 
 @[expose] public section
 

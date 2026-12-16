@@ -10,7 +10,7 @@ translated by this repository (the part's own translations, or `Net/`'s). Genera
 module
 
 public import Proof.runtime.PkgInitExt
-public import Code.github_com.go_redis.redis.v8.chunk0
+public import Code.github_com.go_redis.redis.v8
 public import Code.google_golang_org.protobuf.proto
 
 @[expose] public section

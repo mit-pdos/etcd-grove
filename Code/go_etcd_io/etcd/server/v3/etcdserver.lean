@@ -5,6 +5,10 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk1
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk2
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk3
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk4
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk5
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk6
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
 
 @[expose] public section
 

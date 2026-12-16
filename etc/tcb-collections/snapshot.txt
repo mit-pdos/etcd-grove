@@ -20,25 +20,25 @@ roots ^backend\.snapshot\.wp_WriteTo$
 roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
-axiom DescribeConfChange.wp_proof 6505128644093670313
+axiom DescribeConfChange.wp_proof 1235282686744098514
 axiom binary.WriteUint8.wp_proof 5659800279973249773
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom http.Flush_typedOk 14773416949568671115
-axiom http.NewRequest_implOk 1478098657751579290
-axiom http.ReadAll_resp_ok 9755265779086281331
-axiom http.ReadFull_resp_ok 13117338609056110065
-axiom http.RespCloseAny_ok 11694652992568273508
-axiom http.RespClose_ok 1769352839989488536
+axiom http.Flush_implOk 14802003937027322294
+axiom http.NewRequest_implOk 7861604739855533572
+axiom http.ReadAll_resp_ok 11077598594230052470
+axiom http.RespCloseAny_implOk 4991737159042685120
+axiom http.RespClose_implOk 13013944712421271758
 axiom http.URLStringAny_ok 15506548200529233216
-axiom http.URLString_ok 8705664673569828092
-axiom http.WithContext_implOk 2732325451273728019
-axiom http.reqURL_ok 17630709597659343795
-axiom http.respReadAny_of_ok 16149065846400434813
-axiom http.respWrite_typedOk 6588390726711709930
-axiom httputil.GracefulClose.implOk 9713004208372555823
-axiom io.Pipe.wp_proof 8757192280989588453
-axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
+axiom http.URLString_okP 7886217597834815766
+axiom http.WithContext_implOk 11979216120860604438
+axiom http.reqURL_okP 13173094794484392441
+axiom http.respReadAny_of_okP 974915398469207784
+axiom http.respRead_implOk 17608898180384023466
+axiom http.respWrite_implOk 11990506884150435458
+axiom httputil.GracefulClose.implOk 15740924616138897216
+axiom io.Pipe.wp_proof 4507551628957288227
+axiom io.PipeWriter.CloseWithError.wp_proof 10224810408854008951
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
 axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
@@ -53,15 +53,15 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 16727447036574361503
+axiom rafthttp.addPeerToProber.implOk 10365077670485504587
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom snap.NewMessage.implOk 5296200573699691368
-axiom snap.Snapshotter.DBFilePath.implOk 17897291775722945852
-axiom storage.NewBackendQuota.wp_proof 9675538700071403899
+axiom snap.NewMessage.implOk 9207729940629427119
+axiom snap.Snapshotter.DBFilePath.implOk 14660443542707621275
+axiom storage.NewBackendQuota.wp_proof 14455635531758745467
 axiom strings.ToLower.implOk 14179716517871294689
 axiom types.NewURLs.implOk 17364146488489134547
-axiom zap.Stack.implOk 15929166088792783171
+axiom zap.Stack.implOk 3764663076461876240
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
@@ -141,8 +141,14 @@ opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.Transport.RoundTrip.impl
 opaque Perennial.net.http.body.Close.impl
 opaque Perennial.net.http.body.Read.impl
+opaque Perennial.net.http.bodyEOFSignal.Close.impl
+opaque Perennial.net.http.bodyEOFSignal.Read.impl
+opaque Perennial.net.http.cancelTimerBody.Close.impl
+opaque Perennial.net.http.cancelTimerBody.Read.impl
 opaque Perennial.net.http.expectContinueReader.Close.impl
 opaque Perennial.net.http.expectContinueReader.Read.impl
+opaque Perennial.net.http.gzipReader.Close.impl
+opaque Perennial.net.http.gzipReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
@@ -166,17 +172,25 @@ opaque auth.userEncode
 opaque backend.readerStreams
 opaque ccDecodeV1
 opaque ccDecodeV2
+opaque http.bodyFailedOpq
+opaque http.bodyReaderOpq
+opaque http.bodyStreamOpq
 opaque http.httpCliP
 opaque http.httpSrvP
+opaque http.muxOwn
 opaque http.netErrRaw
+opaque http.readErrOfRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
 opaque http.reqStreamRaw
 opaque http.respCloserRaw
 opaque http.respHdrsOpq
 opaque http.respReadAnyRaw
-opaque http.respReader
+opaque http.respReaderOpq
 opaque http.respWriterOpq
+opaque http.srvHandedRaw
+opaque http.srvReqCtxRaw
+opaque http.transportErrRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry

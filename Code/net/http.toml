@@ -48,11 +48,21 @@ translate_types = true
 # `body.Read` (`transfer.go:847`), `body.Close` (`:1003`), `expectContinueReader.Read` (`server.go:994`),
 # `expectContinueReader.Close` (`:1011`), `noBody.Read` (`http.go:194`: `return 0, io.EOF`, trusted since this
 # translation does not import `io`); `noBody.Close` (`http.go:195`, `return nil`) is translated with its body (above).
+# (etcd-grove#94 batch B r3, 2026-12-16) the methods of a client response's body: over etcd's `NewTimeoutTransport`
+# (HTTP/1 only: `transport.go:476-500`, `:466-468`) it is a `noBody` or `*body` (`readTransfer`, `transfer.go:571-589`;
+# no body to read, `transport.go:2547-2575`), a `*bodyEOFSignal` (`:2578-2598`) or a `*gzipReader` (`:2599-2600`), or,
+# from a `Client` with a `Timeout`, a `*cancelTimerBody` (`client.go:301-307`). The consumer axioms (`respRead_typedOk`,
+# `RespClose_typedOk`, `RespCloseAny_typedOk`, Proof/net/http/Axioms.lean) take the type as a premise and the
+# `Assumptions` pin these methods: `bodyEOFSignal.Read` (`transport.go:3250`), `bodyEOFSignal.Close` (`:3273`),
+# `gzipReader.Read` (`:3401`), `gzipReader.Close` (`:3411`), `cancelTimerBody.Read` (`client.go:997`),
+# `cancelTimerBody.Close` (`:1011`) (`notes/axiom-review/pinB-r3.md`).
 trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
   "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read", "Transport.RoundTrip",
   "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",
-  "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read"]
+  "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read",
+  "bodyEOFSignal.Read", "bodyEOFSignal.Close", "gzipReader.Read", "gzipReader.Close", "cancelTimerBody.Read",
+  "cancelTimerBody.Close"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

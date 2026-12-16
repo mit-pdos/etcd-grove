@@ -16,11 +16,11 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom storage.NewBackendQuota.wp_proof 9675538700071403899
+axiom storage.NewBackendQuota.wp_proof 14455635531758745467
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 1394253337990193957
-axiom txn.WarnOfFailedRequest.implOk 5083079694002130667
-axiom zap.Stack.implOk 15929166088792783171
+axiom txn.WarnOfExpensiveRequest.implOk 18444616235055498770
+axiom txn.WarnOfFailedRequest.implOk 3637849694223258628
+axiom zap.Stack.implOk 3764663076461876240
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
@@ -88,8 +88,14 @@ opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.Transport.RoundTrip.impl
 opaque Perennial.net.http.body.Close.impl
 opaque Perennial.net.http.body.Read.impl
+opaque Perennial.net.http.bodyEOFSignal.Close.impl
+opaque Perennial.net.http.bodyEOFSignal.Read.impl
+opaque Perennial.net.http.cancelTimerBody.Close.impl
+opaque Perennial.net.http.cancelTimerBody.Read.impl
 opaque Perennial.net.http.expectContinueReader.Close.impl
 opaque Perennial.net.http.expectContinueReader.Read.impl
+opaque Perennial.net.http.gzipReader.Close.impl
+opaque Perennial.net.http.gzipReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl

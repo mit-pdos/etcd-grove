@@ -287,6 +287,16 @@ PERENNIAL_INST = {'runtime': 'Perennial.Proof.runtime.Base',
                   'internal.runtime.sys': 'Perennial.Proof.internal.runtime.sys.Base'}
 
 
+def read_translation(path):
+    """The text of a package's translation `<pkg>.lean`, with its chunks (`<pkg>/chunk<k>.lean`, in
+    order) when goose split it: a declaration may be in any of them."""
+    t = open(path).read()
+    d = path[:-len('.lean')]
+    ks = sorted(int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else [])
+                for m in [re.fullmatch(r'chunk(\d+)\.lean', n)] if m)
+    return t + ''.join(open(f'{d}/chunk{k}.lean').read() for k in ks)
+
+
 def inventory(code='Code'):
     """Every translated package: its file, imports, untranslated initializers, translated vars
     (of the translation under `code`: `Code`, or a part's `<root>/Code`)."""
@@ -3319,7 +3329,7 @@ _R['imports'].append('Proof.google_golang_org.grpc.status.ErrorLinked')
 # the literal's insertions) or, for `ErrGRPCTimeoutWaitAppliedIndex` (no key of the map),
 # `Error.wp_initAny`.
 def _rpc_code():
-    return open('Code/go_etcd_io/etcd/api/v3/v3rpc/rpctypes.lean').read()
+    return read_translation('Code/go_etcd_io/etcd/api/v3/v3rpc/rpctypes.lean')
 _RPC_CODE = _rpc_code()
 # the variables' stores, in execution order (the translation nests them in reverse)
 _RPC_STORES = list(reversed(re.findall(r'\(GoStore go\.error\)\)\) \(Pair \(App \(Val \(GoInstruction \(GlobalVarAddr (\w+)\)',
@@ -4349,7 +4359,7 @@ def _key_steps(i, g):
     return [f'ihave #KV{i} : (EtcdGrove.v3rpc.errMapKeyVar {g} go!"{m}" : IProp GF) $$ []',
             '· ' + st[0][2:]] + st[1:], m
 def _v3rpc_code():
-    return open('Code/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc.lean').read()
+    return read_translation('Code/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc.lean')
 _V3C = _v3rpc_code()
 _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoInstruction \(GlobalVarAddr _root_\.Perennial\.([\w.]+)\)\)\) \(Val #\(\)\)\)\)'
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
@@ -7355,6 +7365,10 @@ def code_module(q):
     root = os.path.dirname(os.path.dirname(PERENNIAL_CODE)) + '/'
     if f.startswith(root):
         f = f[len(root):]
+    # the package's module, not the chunk holding `info'` when goose split the translation (a part's
+    # copy of the translation, `<part>.<module>`, may be split differently or not at all: RaftNoAx's
+    # raftpb, 2026-12-16)
+    f = re.sub(r'/chunk\d+\.lean$', '.lean', f)
     # (a Lean keyword as a component is escaped: `Perennial.Code.«unsafe»`)
     return '.'.join(f'«{c}»' if c == 'unsafe' else c for c in f[:-len('.lean')].split('/'))
 
@@ -7795,7 +7809,7 @@ def gen_closures(root, pkg, closures, fact, cfg_name):
     part `root`, or of the main tree when `root` is empty)."""
     pre = root + '/' if root else ''
     mpre = root + '.' if root else ''
-    t = open(f'{pre}Code/{dirof(pkg)}.lean').read()
+    t = read_translation(f'{pre}Code/{dirof(pkg)}.lean')
     i = t.find("noncomputable def initialize'")
     body = t[i:t.find("\n\n", i)]
     L = ['/-',
@@ -8534,7 +8548,7 @@ allocates `Conf` and initializes its imports.''',
     _DSV_IMI = '_root_.Perennial.github_com.gogo.protobuf.proto.InternalMessageInfo'
     _DSV_PH = '_root_.Perennial.github_com.gogo.protobuf.proto.Hyps'
     # the file descriptor literal's length (its elements in the translated initializer)
-    _dsv_mc = open('Rabia/Code/rabia/internal/message.lean').read()
+    _dsv_mc = read_translation('Rabia/Code/rabia/internal/message.lean')
     _dsv_i = _dsv_mc.index('(App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val '
                            '(GoInstruction (GlobalVarAddr fileDescriptor_33c57e4bae7b9afd')
     _dsv_j = _dsv_mc.rindex('CompositeLiteral (go.GoType.SliceType go.byte)', 0, _dsv_i)

@@ -10,7 +10,7 @@ translated by this repository (the part's own translations, or `Net/`'s). Genera
 module
 
 public import Proof.runtime.PkgInitExt
-public import Net.Code.net.http.chunk0
+public import Net.Code.net.http
 public import Net.Code.net.rpc
 
 @[expose] public section

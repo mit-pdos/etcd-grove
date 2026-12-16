@@ -170,13 +170,17 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
     wp_auto_lc 3
     ihave HI : (∃ (decv : GoInterface) (fr : List (MsgWire × List w8)) (s : (StreamTy.codec True $T pid lid).S),
         "dec" ∷ dec_ptr ↦ decv ∗ "HdecO" ∷ decOwn True lid pid $T decv rc s ∗
-        "Hrr" ∷ http.respReader (raftHttpNet Rh) rc R γk (W64 200) (chainBytes fr) ∗
+        "Hrr" ∷ (http.respReader (raftHttpNet Rh) rc R γk (W64 200) (chainBytes fr) ∗
+          □ ∃ w, ⌜chainBytes fr <+: w⌝ ∗ ((raftHttpNet Rh).proto R.host).resp R γk (W64 200) w) ∗
         "%Hc" ∷ ⌜Chain (StreamTy.codec True $T pid lid) (StreamTy.codec True $T pid lid).init fr s⌝ ∗
         "Hrd" ∷ streamRd γw fr.length ∗ "cr" ∷ cr_ptr ↦ cr ∗
         "Hlc1" ∷ £ 1 ∗ "Hlc2" ∷ £ 1 ∗ "Hlc3" ∷ £ 1) $$ [dec HdecO Hrr Hrd cr Hlc1 Hlc2 Hlc3]
     · iexists _, [], _
       simp only [named, chainBytes_nil, List.length_nil]
       iframe
+      isplitr
+      · icases Hw0 with ⟨%w0, #Hw0'⟩
+        iexists w0; iframe Hw0'; ipureintro; exact List.nil_prefix
       ipureintro; exact Chain.nil _
     wp_for HI
     irename Hlc1 => Ho1
@@ -187,10 +191,14 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
     ihave ⟨HdecO, %Hei⟩ := decOwn_ok _ _ _ _ _ _ _ $$ HdecO
     obtain ⟨ei, rfl⟩ := Hei
     (try wp_auto)
-    ihave #Hrf := respReader_readFullAt (raftHttpNet Rh) (hReadFull _) rc R γk (W64 200)
+    ihave #Hio0 : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+    · iPkgInit
+    ihave #Hrf := respReader_readFullAt (raftHttpNet Rh) (hReadFull _) rc R γk (W64 200) Hrcnn $$ Hio0
     wp_apply +noauto (wp_stream_decode hMsgDec hV2Dec True Rh.γn.N γw $T lid pid _ ei rfl rc _ _ fr s Hc)
         $$ [HdecO Hrr] as %ml %err ⟨#Herr, %rs', %s', Hrr, HdecO, Hok⟩
     · iframe; iframe #
+      isplitl [Hrr]
+      · iexact Hrr
       iintro !> %bs HB
       iapply stream_known Rh R γk γw $T lid pid bs Hown Hpath $$ Hreg HB
     wp_auto_lc 3
@@ -366,7 +374,7 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
     (hZBool : zap.Bool.spec (GF := GF) (hG := hG)) :
     rafthttp.streamReader.decodeLoop.spec (GF := GF) (hG := hG) := by
   intro Rh lid pid γd cr ty rc R γk γw Hown Hpath
-  wp_start as ⟨#Hf, Hrr, #Hcl, %Hrcnn, #Hreg, Hrd⟩
+  wp_start as ⟨#Hf, Hrr, #Hw0, #Hcl, %Hrcnn, #Hreg, Hrd⟩
   -- (Q9, 2026-11-09) `MessageType.String`'s exact spec needs raftpb's package fact
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit

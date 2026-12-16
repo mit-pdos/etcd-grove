@@ -59217,3 +59217,74 @@ Rows (measured with `pinone.sh`, `/shared/tmp/ps2/pinE/grpcerr/m3.out`): Serve `
 typed, but its rows stay (the apply thread's errors); otelgrpc rows unchanged (were `pre`).
 
 Decision: pending: coordinator-E on #94 (pinE review post; model-fidelity question raised there).
+### 2026-12-16, #94 batch B (helper r3), zeldovich-proving-2, a client response body is a `noBody`, `*body`, `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody` (branch `p2-pinB-r3/2026-12-16`)
+
+Spec: the client-side predicates of `Proof/net/http/Boundary.lean`, `respReader` (until now `opaque`) and `respCloser`
+(until now `□ respCloserRaw rd`), hence `roundTripperOk`, `ClientGet_spec`, `leasehttp.doResp` and every spec naming
+them; and the consumer axioms `respRead_ok`, `RespClose_ok`, `RespCloseAny_ok` (`Proof/net/http/Axioms.lean`).
+
+Defect: each consumer axiom claims `methods ri.ty "Read"` (`"Close"`) of a response body of no fixed type: an instance
+binding those entries of some type to a panicking body refutes it (pin gate `dyn http.respRead_ok .Read`,
+`dyn http.RespClose_ok .Close`, `dyn http.RespCloseAny_ok .Close`; SCOPE route R3, `/shared/tmp/ps2/pinA/http/SCOPE.md`).
+
+Evidence (go1.27.3 `src/net/http`; etcd fork `client/pkg/transport`): every `respReader`/`respCloser` is produced by
+`RoundTrip` of a round tripper of `roundTripperOk` (whose only producer is `transport.NewTimeoutTransport.implOk`, an
+etcd `NewTransport` `*http.Transport`), or by `Client.Get`/`Client.Do` over such a round tripper. That transport has
+`TLSClientConfig` and `DialContext` set, `Protocols`, `TLSNextProto` nil, `ForceAttemptHTTP2` false
+(`transport.go:41-52,62-72` of etcd; `timeout_transport.go:27-51`), so `protocols()` is HTTP/1 only
+(`transport.go:476-500`), `onceSetNextProtoDefaults` does not configure HTTP/2 (`:466-468`), and `dialConn` never sets
+`pconn.alt` (`:1841` HTTP/3 needs `Protocols`; `:1878` `h2Config` nil; `:2061,2081,2095,2108` HTTP/2 needs
+`h2Transport`, `isClientConn`, `Protocols` or a `TLSNextProto` entry). Its registered protocols `unix`/`unixs`
+(`unixTransport`, etcd `transport.go:75-86`) call another such `*http.Transport` and return its response as is. So the
+body is the HTTP/1 `persistConn.readLoop`'s: `ReadResponse`'s `noBody`/`*body` (`readTransfer`, `transfer.go:571-589`)
+when `!hasBody` (`transport.go:2547-2575`), else `&bodyEOFSignal{...}` (`:2578-2598`) or `&gzipReader{...}` over it
+(`:2599-2600`); `readWriteCloserBody` (`:2732-2733`) only on a `101` with `Upgrade` and `Connection: Upgrade`, which no
+response at a registered address has (a handler's status is >= 200, `respWriteHeader_spec`, `Error_spec`; the server's
+own are `srvStatuses` and the mux's 404/307; `Upgrade` is in `respNoKeys`). `Client.send` returns the round tripper's
+body, wrapped in `&cancelTimerBody{...}` when the client has a `Timeout` (`client.go:261-308`); its
+`io.NopCloser(strings.NewReader(""))` (`client.go:299`) only of a nil body, which no `cliBodyTy` body is. `Client.do`
+returns that response as is (`client.go:609-767`, `CheckRedirect` answering `ErrUseLastResponse`).
+
+Change:
+- `respReader` becomes a definition: the old opaque predicate (renamed `respReaderOpq`) and the type fact
+  `cliBodyTy rd` (`rd = GoInterface.ok ri` with `cliBodyTyOk ri.ty`: `noBody.ty`, `ptr body.ty`, `ptr bodyEOFSignal.ty`,
+  `ptr gzipReader.ty`, `ptr cancelTimerBody.ty`); `respCloser rd` becomes `□ respCloserRaw rd ∗ ⌜cliBodyTy rd⌝`
+  (stronger wherever produced; their producers are all axioms: `NewTimeoutTransport.implOk` through `roundTripperOk`,
+  `ClientGet_implOk`, `leasehttp.ClientDo.implOk`, and the consumer axioms' posts, of the value of their pre).
+- the three consumer axioms are restated as `respRead_typedOk`, `RespClose_typedOk`, `RespCloseAny_typedOk`, with
+  `cliBodyTyOk ri.ty →` as a premise, taking `[net.http.Assumptions]`, whose `MethodUnfold` fields pin the methods
+  (NEW goose `trusted` entries `bodyEOFSignal.{Read,Close}`, `gzipReader.{Read,Close}`, `cancelTimerBody.{Read,Close}`;
+  `body.{Read,Close}`, `noBody.Read` trusted and `noBody.Close` translated already).
+- `respRead_ok`, `RespClose_ok`, `RespCloseAny_ok` (statements unchanged) become theorems from them, now taking
+  `[net.http.Assumptions]` (the server's `Link.lean`, their only user, has it).
+
+Polarity: the predicates are stronger where produced (axioms only) and give more where consumed; the consumer
+statements callers see are unchanged. No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (NEW trusted entries need approval).
+### 2026-12-16, #94 pinB (helper r1), zeldovich-proving-2, `http.ReadFull_resp_spec`: three premises for the proof over Perennial's `io.ReadFull` (branch `p2-pinB-r1/2026-12-16`)
+
+Spec: `Proof/net/http/Boundary.lean`, `http.ReadFull_resp_spec`; until now the axiom `http.ReadFull_resp_ok`
+(`Proof/net/http/Axioms.lean`).
+
+Defect: none in the post. The spec cannot be proved over Perennial's `io.ReadFull` (go1.27.3 `io/io.go:327`,
+`ReadAtLeast` `:336`) from `respRead_spec` as stated: (1) `io.ReadFull.spec` takes `isPkgInit pkg_id.io` (the values of
+`io.EOF`, `io.ErrUnexpectedEOF`, which `ReadFull` compares and returns; `respRead_spec` also takes `io.EOF`'s value);
+the spec had no `isPkgInit`; (2) `respReader H rd ...` (opaque) does not say `rd ≠ nil`, and `io.ReadFull(nil, p)` with
+`len(p) > 0` calls `Read` on a nil interface (a panic); (3) with `len(p) = 0`, `ReadFull` returns `0, nil` without a
+`Read` (`ReadAtLeast`'s loop does not run), so nothing gives the post's `□ ∃ w, ⌜r <+: w⌝ ∗ resp R γk st w` (every
+`Read` gives it for what it has read, `respRead_spec`, but the opaque `respReader` does not remember it).
+
+Evidence: the proof attempt; go1.27.3 `io/io.go:336-352`.
+
+Change: the precondition gains `isPkgInit pkg_id.io`, `⌜rd ≠ GoInterface.nil⌝` and `□ ∃ w, ⌜r <+: w⌝ ∗
+(H.proto R.host).resp R γk st w` (what the post gives back at `r ++ ys`, and `RoundTrip` gives at `[]`: `roundTripperOk`'s
+`□ ∃ w, resp R γk st w`). The post is unchanged. Polarity: three premises added. The one user, rafthttp's
+`respReader_readFullAt` (`Proof/.../rafthttp/Reader.lean`), carries the prefix fact in its reader state
+(`Rd rs := respReader … rs ∗ □ ∃ w, rs <+: w ∗ resp …`) and takes `isPkgInit io` and `rd ≠ nil`; its user
+`streamReader.decodeLoop` has `rc ≠ nil` and gets `isPkgInit io` (`iPkgInit`), and gains the premise `□ ∃ w,
+resp R γk 200 w`, which `streamReader.dial`'s post now gives (from `RoundTrip`'s, which it already destructs) and
+`streamReader.run` passes on. `dial`'s post only gains a persistent conjunct; `decodeLoop`'s one caller is `run`.
+No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (via the pinB lead).
