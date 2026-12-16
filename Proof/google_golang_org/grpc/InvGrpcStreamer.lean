@@ -145,6 +145,25 @@ theorem cliStreamIs_mono (cs : GoInterface) (γ : StreamNames) (Req Rep : Stream
       iapply cliStreamErr_mono err E E' $$ HE Herr
   iexact Hx
 
+/-- **The dynamic type of the context grpc's client stream's `Context()` returns** (pure; #94 pinS,
+2026-12-16): a `*context.valueCtx`, `*context.cancelCtx` or `*context.timerCtx`. The streamer's stream is a
+`*clientStreamWrapper` whose `Context` is promoted from its embedded `ClientStream`, a `*clientStream`
+(grpc-go v1.84.0 `stream.go:231-237`; the model's `models/grpc/stream.go`, same lines), whose `Context()`
+returns the committed attempt's transport stream's context if it has one, else `cs.ctx` (v1.84.0
+`stream.go:920-928`; model `stream.go:649-657`):
+* the transport stream's context is `peer.NewContext(ctx, …)` = `context.WithValue` (v1.84.0
+  `internal/transport/http2_client.go:779,509`, `peer/peer.go:75-76`; model `model_transport.go:241,250,782-784`,
+  `models/grpc/peer/peer.go:75-76`), never reassigned on the client side: a `*valueCtx` (go1.27.3
+  `context/context.go:738`);
+* `cs.ctx` is `context.WithCancel(ctx)` (a `*cancelCtx`, `context.go:241-243,274-281`) or, with a method
+  config timeout, `context.WithTimeout(ctx, …)` (a `*timerCtx`, or `WithCancel`'s `*cancelCtx` when the
+  parent's deadline is earlier: `WithDeadlineCause`) (v1.84.0 `stream.go:398-` `newClientStreamWithParams`;
+  the model's `stream.go:337-342`, whose method config is empty: `WithCancel` only); never reassigned. -/
+def cliStreamCtxTy [GooseExts] [GoGlobalContext] (cx : GoInterfaceOk) : Prop :=
+  cx.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty ∨
+    cx.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty ∨
+    cx.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty
+
 /-- **grpc's streamer `str` of the connection `conn`** (persistent; trusted text, what
 `ClientConn.NewStream`'s axiom claims of the streamer it passes the connection's stream interceptor,
 or calls itself: the chain's last, `defaultStreamInterceptor` over `newClientStream`, below;
@@ -218,7 +237,8 @@ def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : 
           ⌜cs = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l⌝ ∗
           cliStreamIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l)
             γ Req.toStreamMsg Rep.toStreamMsg Up
-            (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' Ok grpcErrShape ∗
+            (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' Ok grpcErrShape
+            cliStreamCtxTy ∗
           cliSendTok (Req := Req.toStreamMsg) γ [] ∗ cliRecvTok (Rep := Rep.toStreamMsg) γ [] ∗
           □ (∀ a md, ⌜a ∈ addrs⌝ -∗ Spec a md γ (Dn a md))) ∨
         (⌜cs = GoInterface.nil⌝ ∗ cliStreamErr err grpcErrShape)) }})
