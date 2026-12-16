@@ -843,8 +843,10 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 
 /-! ### The client's side (continued) -/
 
-/-- `reqRest`'s fact, raw (opaque): of the method, host, path and body only. -/
-opaque reqRestRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
+/-- `reqRest`'s fact, raw (opaque): of the method, host, path and body only. It takes `GooseSemantics` explicitly
+(etcd-grove#94 pinH H1v, 2026-12-16), as its reading does (`reqRestRaw.interp`, a typed points-to of `net/http.Request`,
+whose generated instances take it): the pin gate's G-6 needs an interpretation of exactly the opaque's type. -/
+opaque reqRestRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
 
 /-- **The rest of a request being built** at `r` (exclusive): its method, URL, body and
 context, those of `R` but for the headers, which `reqOwn` keeps in its `Header` map (2026-10-23,

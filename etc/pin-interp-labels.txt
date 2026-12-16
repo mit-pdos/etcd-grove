@@ -16,3 +16,4 @@ Perennial.EtcdGrove.http.srvHandedRaw consistency-only: net/http unit, pinH H1v 
 Perennial.EtcdGrove.http.srvReqCtxRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
 Perennial.EtcdGrove.http.muxOwn consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
 Perennial.EtcdGrove.http.transportErrRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.transportOkRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it

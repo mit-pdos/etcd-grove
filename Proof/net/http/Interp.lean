@@ -98,7 +98,7 @@ field; `WithContext` copies the struct into a new one, `request.go:373-381`, whi
 struct here, not only the `URL` field; `reqURL_okP` reads the URL). The method, host, path and body are read only by
 `RoundTrip`, which fails before reading them. (etcd-grove#94 pinH H1v, 2026-12-16: until then the `URL` field only,
 which a faithful `WithContext` copy cannot load the struct from.) -/
-def reqRestRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
+def reqRestRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
   iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL), r ↦□ v ∗ v.URL' ↦□ u)
 
 /-- `reqCtxRaw`, consistency-only: no fact. Only `RoundTrip` reads a client request's context (`transport.go:613`,
