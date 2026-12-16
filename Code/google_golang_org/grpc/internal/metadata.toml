@@ -1,7 +1,9 @@
 # (phase 7 S2 core, 2026-11-23, notes/phase7-plan.md §0a) With their bodies, what the client
 # attempt's `createHeaderFields` calls on a per-RPC credentials' metadata: `ValidatePair` and its
 # helpers `ValidateKey` and `hasNotPrintable`. Nothing else of the package.
-translate = ["!*", "ValidatePair", "ValidateKey", "hasNotPrintable"]
+# (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) `Validate` with its body (`ValidatePair` on
+# each entry of the map, metadata.go:80), which grpc's translated `newClientStream` calls.
+translate = ["!*", "Validate", "ValidatePair", "ValidateKey", "hasNotPrintable"]
 imports = ["!*", "fmt", "strings", "google.golang.org/grpc/metadata"]
 
 # translate the definitions of all type declarations goose supports (`mdKeyType`, `mdValue`)

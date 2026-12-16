@@ -5,6 +5,8 @@ public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.url
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.internal.godebug
+public import GeneratedProof.net.netip
 public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.net.url

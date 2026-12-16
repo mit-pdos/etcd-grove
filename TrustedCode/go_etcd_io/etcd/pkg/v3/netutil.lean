@@ -28,6 +28,17 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 trust-boundary axiom `netutil.normalizeHost.implOk`, which has a model witness `netutil.normalizeHost.implOk_witness` (in the axiom's file). -/
 opaque normalizeHost.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `pkg/netutil/netutil.go:91` (the fork's pin) `func resolveURL(ctx context.Context, lg *zap.Logger, u url.URL) (string, error)`:
+`""` for a `unix`/`unixs` URL, else `net.SplitHostPort(u.Host)` and, for a host that is not `localhost`, a DNS
+resolution through the package variable `resolveTCPAddr` (`resolveTCPAddrDefault`: `net.DefaultResolver.LookupIPAddr`),
+retried every `retryInterval` until `ctx` is done, logging with `lg`. Not
+translated: that variable is `[[skip]]`ped (a function value of the `net` resolver, which nothing here translates).
+The translated `resolveTCPAddrs` calls it (etcd-grove#94 pinC boot, 2026-12-16).
+
+**An `opaque` body, not a model.** Nothing here says what it does, and nothing is claimed about it: no proof passes
+the branch of `urlsEqual` that reaches it (two URL lists that differ). -/
+opaque resolveURL.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

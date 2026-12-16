@@ -1,11 +1,13 @@
 /-
-The trust boundary: `proto.Marshal` of an `*etcdserverpb.InternalRaftRequest` (protobuf-go's
-encoder, names-only; the decoding `irrDecode` is the instance's decoder read as `IRRModel`,
-`apply/IrrModel.lean`).
+`proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`: `proto.MarshalIRR.spec` from the narrowed trust
+boundary `proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`: the error is a fresh `*pbcodec.Error` with the
+model's invalid-UTF-8 message) and `pbcodec`'s translated `Error` (`models_lab.pbcodec.Error.Error.spec`).
+The error arm's facts of the error's tree are of that one leaf (etcd-grove#94 pinE, 2026-12-16; until then
+this theorem was the axiom).
 -/
 module
 
-public import Spec.google_golang_org.protobuf.proto.MarshalIRR
+public import Proof.google_golang_org.protobuf.proto.MarshalIRRCore
 
 @[expose] public section
 
@@ -16,7 +18,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -25,7 +27,65 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-axiom proto.MarshalIRR.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] : proto.MarshalIRR.spec (GF := GF) (hG := hG)
+theorem proto.MarshalIRR.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions]
+    [_root_.Perennial.errors.Assumptions]
+    (wp_Error : models_lab.pbcodec.Error.Error.spec (GF := GF) (hG := hG)) :
+    proto.MarshalIRR.spec (GF := GF) (hG := hG) := by
+  intro p rq hdepth
+  iintro %Φ Hpre HΦ
+  iapply (proto.MarshalIRR.coreOk p rq hdepth) $$ Hpre
+  inext
+  iintro %d %err Hor
+  iapply HΦ
+  icases Hor with (Hok | ⟨%Hu, %l, %Herr, #Hl, #Hc, #Hd⟩)
+  · ileft; iexact Hok
+  iright
+  subst Herr
+  obtain ⟨hleaf, hplain⟩ := proto.pbcodecError_leaf l
+  -- `Error()` returns `"proto: " ++ proto.utf8ErrMsg`, on every call
+  ihave #HE : (iprop(□ ∀ Φ : val → IProp GF,
+      ▷ Φ #((go!"proto: " : GoString) ++ proto.utf8ErrMsg) -∗
+      WP (App (Val #(methods (go.GoType.PointerType models_lab.pbcodec.Error.ty) go!"Error" #l))
+        (Val #())) {{ Φ }}) : IProp GF) $$ []
+  · iintro !> %Φ HΦ'
+    iapply wp_Error l _ $$ Hl
+    inext
+    iintro -
+    iexact HΦ'
+  ihave #Hm : errMsgOk (GF := GF) ⟨go.GoType.PointerType models_lab.pbcodec.Error.ty, #l⟩ $$ []
+  · iunfold errMsgOk
+    iexists _
+    iexact HE
+  isplitr
+  · ipureintro
+    refine ⟨fun h => ?_, Hu⟩
+    simp [interface.mkOk] at h
+  isplitr
+  · iapply applyErrIs_leaf _ hleaf $$ Hm
+  isplitr
+  · iapply proto.notCtxTree_ptrLeaf _ hleaf hplain
+    isplitr
+    · iexact Hm
+    isplitr
+    · iexact Hc
+    · iexact Hd
+  isplitr
+  · ipureintro
+    right
+    refine ⟨_, l, rfl, ?_⟩
+    unfold models_lab.pbcodec.Error.ty _root_.Perennial.errors.errorString.ty
+    nofun
+  · iunfold v3rpc.errMsgP
+    iexists ⟨go.GoType.PointerType models_lab.pbcodec.Error.ty, #l⟩
+    isplitr
+    · ipureintro; rfl
+    iintro %Φ !> - HΦ'
+    iapply HE
+    inext
+    iapply HΦ'
+    ipureintro
+    right
+    exact ⟨go!" " ++ proto.utf8ErrMsg, by simp⟩
 
 end proof
 

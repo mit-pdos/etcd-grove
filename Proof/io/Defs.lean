@@ -4,9 +4,11 @@
 (`Spec/io/Pipe.lean`, `Spec/io/PipeWriter__CloseWithError.lean`). Lean-first (no Rocq
 counterpart).
 
-* `pipeW pw Φ T c bs` (opaque, exclusive): the right to write to, and to close, the writer end `pw`
-  of a pipe whose reader's complete streams are promised to satisfy `Φ`, the bytes `bs` written
-  so far, `c` whether a `Write` has returned. It is the client predicate of the writer's contract
+* `pipeW pw Φ E T c bs` (opaque, exclusive): the right to write to, and to close, the writer end `pw`
+  of a pipe whose reader's complete streams are promised to satisfy `Φ` and whose reader's errors
+  are promised to satisfy `E` (#94 pinE, 2026-12-16: the pipe's creator chooses `E`; `CloseWithError`
+  takes `E` of a non-nil error it closes with), the bytes `bs` written so far, `c` whether a `Write`
+  has returned. It is the client predicate of the writer's contract
   (`backend.writerOk`, whose `Write` appends to `bs`); `CloseWithError(err)` takes it, with `Φ bs`
   if `err` is nil: the reader's complete stream is then `bs` (`io.Pipe` hands its bytes over
   unbuffered, in order, and its reader returns `io.EOF` only after the writer's close with a nil
@@ -53,10 +55,11 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The writer end `pw` of a pipe promised to `Φ` with the hand-over `T`, at the bytes `bs`
-written, `c` whether a `Write` has returned** (opaque, exclusive; see the file header). -/
-opaque pipeW (pw : Loc) (Φ : List w8 → Prop) (T : IProp GF) (c : Bool) (bs : List w8) :
-  IProp GF
+/-- **The writer end `pw` of a pipe promised to `Φ`, its reader's errors to `E`, with the hand-over
+`T`, at the bytes `bs` written, `c` whether a `Write` has returned** (opaque, exclusive; see the file
+header). -/
+opaque pipeW (pw : Loc) (Φ : List w8 → Prop) (E : GoInterface → IProp GF) (T : IProp GF) (c : Bool)
+  (bs : List w8) : IProp GF
 
 /-- **The `io.Closer` `r`'s `Close` returns** (persistent; sweep repairs 1, S1, 2026-11-08,
 `notes/axiom-review/snap-stream.md`): `r` is a non-nil interface whose `Close()` returns (some
@@ -164,6 +167,30 @@ theorem pipeWriteErr_ok [_root_.Perennial.io.Assumptions] [_root_.Perennial.erro
     · iapply EtcdGrove.errorString_fmtErrorOk x _ $$ HM
     · iapply http.errorString_errStrOk x _ $$ HM
   · exact He.2.elim
+
+/-- **The pipe's own reader errors are `http.errStrOk`** (#94 pinE, 2026-12-16): the values of
+`io.EOF` and `io.ErrClosedPipe` (`errors.New` errors, `io`'s package facts), what a pipe's reader
+returns of its own (`io/pipe.go:99-101, 108-114`), so `http.errStrOk` meets `io.Pipe`'s premises. -/
+theorem pipeOwnErrs_errStrOk [_root_.Perennial.io.Assumptions] [_root_.Perennial.errors.Assumptions] :
+    isPkgInit (PROP := IProp GF) pkg_id.io ⊢
+      □ (∀ e, globalAddr _root_.Perennial.io.EOF ↦□ e -∗ http.errStrOk e) ∗
+      □ (∀ e, globalAddr _root_.Perennial.io.ErrClosedPipe ↦□ e -∗ http.errStrOk e) := by
+  iintro #Hinit
+  ihave #Hi := _root_.Perennial.io.isInit_access $$ Hinit
+  iclear Hinit
+  icases Hi with ⟨-, -, -, -, #HEOF, -, -, -, -, #HCP, -⟩
+  iunfold _root_.Perennial.errors.newVar at HEOF HCP
+  icases HEOF with ⟨%x, #Hg, -, #HM⟩
+  icases HCP with ⟨%y, #Hg', -, #HM'⟩
+  isplitl
+  · iintro !> %e #He
+    icombine Hg He gives %Heq
+    subst Heq
+    iapply http.errorString_errStrOk x _ $$ HM
+  · iintro !> %e #He
+    icombine Hg' He gives %Heq
+    subst Heq
+    iapply http.errorString_errStrOk y _ $$ HM'
 
 end defs
 

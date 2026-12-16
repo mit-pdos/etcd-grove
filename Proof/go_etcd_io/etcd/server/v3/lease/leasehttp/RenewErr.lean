@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.net.http.Boundary
+public import Proof.net.http.Preds
 
 @[expose] public section
 
@@ -31,6 +32,7 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI
+open scoped http
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -81,11 +83,20 @@ Without `ctxDoneErr`, a context whose `Err()` returns `ErrLeaseNotFound` once it
 Checked in Go: `examples/axiomcx/leasehttpclientdo` (`errors.Is` of every error `Do` and a body read
 return, against `lease.ErrLeaseNotFound` and a fresh sentinel). A per-target law: it is replaced by a
 general one (no foreign value but the cause in a `transportErr` tree) once Perennial has per-allocation
-provenance for error values (`notes/perennial-changes.md`). -/
-axiom leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk)
+provenance for error values (`notes/perennial-changes.md`).
+(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit`), so that
+the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `leasehttp.transportErr_notLeaseNotFound`. -/
+axiom leasehttp.transportErr_notLeaseNotFoundP (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpPredsLit : http.HttpPreds GF) ctx err ⊢
+      leasehttp.notLeaseNotFound err
+
+/-- `leasehttp.transportErr_notLeaseNotFoundP` at its old statement (`rfl` of the predicates). -/
+theorem leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
     v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErr ctx err ⊢
-      leasehttp.notLeaseNotFound err
+      leasehttp.notLeaseNotFound err :=
+  leasehttp.transportErr_notLeaseNotFoundP ctx cd err
 
 end law
 

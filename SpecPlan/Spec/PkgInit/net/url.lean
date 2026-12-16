@@ -5,6 +5,8 @@ public import GeneratedProof.net.url
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.internal.godebug
+public import SpecPlan.Spec.PkgInit.net.netip
 public import Perennial.Proof.strings.Base
 
 @[expose] public section

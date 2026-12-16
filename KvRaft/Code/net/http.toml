@@ -55,17 +55,37 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
              "parsePattern", "pattern.*", "pathUnescape", "compareSegments", "combineRelationships", "inverseRelationship",
              "equivalent", "moreGeneral", "moreSpecific", "disjoint", "overlaps", "routingNode.*",
              "firstSegment", "routingIndex.*", "mapping.*", "maxSlice", "exactMatch",
-             "urlFromEscaped", "serveMux121.*", "appendSorted"]
+             "urlFromEscaped", "serveMux121.*", "appendSorted",
+             # (#94 pinC http, 2026-12-16) the translate closure of the bodies above (the rest of it is
+             # trusted opaque, `trusted` below)
+             "StatusText", "checkWriteHeaderCode", "relevantCaller", "Header.Clone", "Header.Add",
+             "response.bodyAllowed", "response.shouldReuseConnection",
+             "response.sendExpectationFailed", "response.closedRequestBodyEarly", "body.didEarlyClose",
+             "body.Close", "Server.idleTimeout", "Server.doKeepAlives", "ServeMux.matchingMethods",
+             "Error", "NotFoundHandler", "NotFound", "RedirectHandler", "cleanPath", "newLoggingConn",
+             "numLeadingCRorLF", "isTokenBoundary", "CanonicalHeaderKey",
+             # (#94 pinC, 2026-12-16) over Perennial's `strconv.AppendInt` (translated, perennial#754),
+             # `fmt.Fprintf` (its Go model) and bufio.Writer's translated methods (server.go:1610)
+             "writeStatusLine"]
 
 # servemux121.go's `var httpmuxgo121 = godebug.New("httpmuxgo121")` and its `init` (gc's `init.1`;
 # `http2.go`'s is `init.0`): internal/godebug is not translated; modelled over the run's setting
 # `godebugHttpmuxgo121` (Net/TrustedCode/net/http.lean, premise `GodebugHttpmuxgo121Not1`; approved
 # #18 7141919917, reviewed 7144667642); and `stuck` (above)
-trusted = ["httpmuxgo121", "init.1", "stuck"]
+# (#94 pinC http, 2026-12-16) and trusted opaque bodies (Net/TrustedCode/net/http.lean): functions the
+# translated bodies above call whose own closure leaves what is translated (HTTP/2, trailers after a
+# chunked body, the response's final flush, GODEBUG, an iterator and a helper that Perennial or the part's
+# `net` translate as names only). Each an `opaque` `X.impl`, the same in every instance, to which net/http's
+# `Assumptions` pin the table entry; nothing is claimed about it. Until then names-only.
+trusted = ["httpmuxgo121", "init.1", "stuck",
+           "Header.WriteSubset", "response.finishRequest", "body.readTrailer",
+           "Server.setHTTP2Config", "stripHostPort", "parseContentLength", "foreachHeaderElement"]
 imports = ["!*", "errors", "fmt", "io", "bufio", "net", "net/url", "net/textproto", "strings",
            "strconv", "sync", "sync/atomic", "time", "context", "path", "runtime",
            "crypto/tls", "math", "sort", "vendor/golang.org/x/net/http/httpguts", "golang.org/x/net/http/httpguts",
-           "mime/multipart", "log", "net/http/internal/ascii", "slices"]
+           "mime/multipart", "log", "net/http/internal/ascii", "slices",
+           # (#94 pinC http, 2026-12-16) `ServeMux.matchingMethods`'s `maps.Keys`
+           "maps"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

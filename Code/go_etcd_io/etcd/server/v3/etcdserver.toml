@@ -135,6 +135,10 @@ translate = ["!*",
   "bootstrapWALFromSnapshot", "openWALFromSnapshot", "bootstrappedWAL.catchUpWithBackend", "bootstrapClusterWithWAL",
   "bootstrapRaftFromWAL", "recoverSnapshot", "newestSnapshotEntry", "buildConfStateFromV3store",
   "bootstrappedCluster.databaseFileMissing", "removeBackendDurably", "maybeDefragBackend",
+  # (etcd-grove#94 pinC boot, 2026-12-16) what `bootstrapWALFromSnapshot` calls under `--force-new-cluster`
+  # (bootstrap.go:755, :780): the committed prefix of the WAL's entries and their append with a `WAL.Save`; until
+  # then names-only, translate-closure rows (`NewConfigChangeEntries`, the third, is trusted below)
+  "bootstrappedWAL.CommitedEntries", "bootstrappedWAL.AppendAndCommitEntries",
   # (fsdir, 2026-12-09, the fork's ffcd2bf) the backend directory's fsync on a first boot, which makes the
   # name `db` durable (a file's fsync commits no directory entry, fsync(2))
   "syncBackendDir",
@@ -291,5 +295,14 @@ translate_types = true
 # the table entries (`X.wp_proof`), trusted the same way: each an `opaque X.impl`
 # (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver.lean) to which the `Assumptions` pin the entry, the
 # axioms restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean)
+# (etcd-grove#94 pinC boot, 2026-12-16) `bootstrapExistingClusterNoWAL` (bootstrap.go:343, `bootstrapCluster`'s
+# branch for a member joining an existing cluster) and `bootstrappedWAL.NewConfigChangeEntries` (bootstrap.go:770,
+# `bootstrapWALFromSnapshot`'s under `--force-new-cluster`) trusted the same way, with no axiom of their own:
+# nothing is claimed about them. Not translated: the first fetches the cluster from its peers over HTTP and checks
+# version compatibility (`GetClusterFromRemotePeers`, `isCompatibleWithCluster`) over `config`'s and
+# `membership`'s names-only checks (`VerifyJoinExisting`, `ValidateClusterAndAssignIDs`); the second is
+# `serverstorage.CreateConfigChangeEnts`/`GetEffectiveNodeIDsFromWALEntries` (server/storage/util.go), names only.
+# Until then names-only, translate-closure rows.
 trusted = ["init.0", "init.1", "init.2", "EtcdServer.monitorClusterVersions",
-  "EtcdServer.monitorStorageVersion", "EtcdServer.rangeStream", "EtcdServer.leaseTimeToLive"]
+  "EtcdServer.monitorStorageVersion", "EtcdServer.rangeStream", "EtcdServer.leaseTimeToLive",
+  "bootstrapExistingClusterNoWAL", "bootstrappedWAL.NewConfigChangeEntries"]

@@ -24,15 +24,20 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- `pw.CloseWithError(err)` of the writer end promised to `Φ` with the hand-over `T`, at the bytes
+/-- `pw.CloseWithError(err)` of the writer end promised to `Φ`, its reader's errors to `E`, with the
+hand-over `T`, at the bytes
 `bs` written: given `Φ bs` if `err` is nil (the reader's complete stream is then `bs`), the writer
 closed (its predicate consumed: nothing is written after), and `T` handed over if a `Write` has
 returned (`c`: the reader had it, see `Proof/io/Defs.lean`); it returns nil (`closeWrite` always
-does). (F2b-2's chain, 2026-12-05) `err` is `errStrOk`: the reader's `Read`s return it, and
-`backend.readerStreams` says its errors are. -/
+does). (F2b-2's chain, 2026-12-05; #94 pinE, 2026-12-16) A non-nil `err` satisfies the pipe's error
+predicate `E` (persistently): the reader's `Read`s return it (`io/pipe.go:98-105, 108-114`), and
+`backend.readerStreams … Φ E` says its errors are `E`; a nil `err` makes the reader return `io.EOF`'s
+value, of which `io.Pipe`'s caller gave `E`. (Until then `http.errStrOk err` for every `err`.) -/
 abbrev io.PipeWriter.CloseWithError.spec : Prop :=
-  ∀ (pw : Loc) (Φ : List w8 → Prop) (T : IProp GF) (c : Bool) (bs : List w8) (err : GoInterface),
-  {{ io.pipeW (GF := GF) pw Φ T c bs ∗ ⌜err = GoInterface.nil → Φ bs⌝ ∗ http.errStrOk err }}
+  ∀ (pw : Loc) (Φ : List w8 → Prop) (E : GoInterface → IProp GF) (T : IProp GF) (c : Bool)
+    (bs : List w8) (err : GoInterface),
+  {{ io.pipeW (GF := GF) pw Φ E T c bs ∗ ⌜err = GoInterface.nil → Φ bs⌝ ∗
+      (⌜err = GoInterface.nil⌝ ∨ □ E err) }}
     (App (Val (pw @!! go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty @!!
       go!"CloseWithError")) (Val #err))
   {{ RET #GoInterface.nil; if c then T else True }}

@@ -48,18 +48,20 @@ axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 16588017904799543878
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 3413443053310981760
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 8959831381776713531
-axiom Perennial.raxos.msg.pbEmptyT_repReg 7113383591308457277
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 7935397700152312460
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 6342965845594064212
-axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
-axiom grpc.Server.Serve.wp_proof 12447616750687296710
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 6039547072426539891
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 9581681302725759689
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 13119761331841264814
+axiom Perennial.raxos.msg.pbEmptyT_repReg 13823150108694118260
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 16726691860107160629
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 16059944716887352617
+axiom grpc.ClientConn.Invoke.wp_proof 1361476321187732809
+axiom grpc.Server.Serve.wp_proof 15260750986127371081
 axiom grpcCliPI_preface 8398850085999165189
 axiom grpcSrvAtLis 3754164526864640788
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689
+opaque Perennial.compress.gzip.Reader.Close.impl
+opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.encoding.gob.Decoder.Decode.impl
 opaque Perennial.encoding.gob.Encoder.Encode.impl
 opaque Perennial.encoding.gob.NewDecoder.impl
@@ -67,7 +69,9 @@ opaque Perennial.encoding.gob.NewEncoder.impl
 opaque Perennial.encoding.gob.init.«0».impl
 opaque Perennial.encoding.gob.init.«1».impl
 opaque Perennial.encoding.gob.init.«2».impl
+opaque Perennial.google_golang_org.grpc.credentials.NewTLS.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.grpc.internal.backoff.Exponential.Backoff.impl
 opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto.init
@@ -77,12 +81,19 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegex
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.gopkg_in.yaml_v2.init.«0».impl
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
 opaque Perennial.internal.poll.newPoolPipe.impl
 opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.net.netip.Addr.Is4.impl
+opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
 opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque Perennial.syscall.Accept.impl

@@ -126,7 +126,7 @@ theorem canceledOk_of_init
     isPkgInit (PROP := IProp GF) pkg_id.context ∗ globalAddr context.Canceled ↦□ e ⊢
       ⌜e ≠ GoInterface.nil ∧ clientErr e⌝ ∗ statusErrOk e ∗ errCellOk e ∗
       (∃ e' : GoInterfaceOk, ⌜e = GoInterface.ok e' ∧ ctxErrShape e' ∧
-          e'.ty ≠ _root_.Perennial.context.deadlineExceededError.ty⌝ ∗
+          e'.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty⌝ ∗
         errorMsgIs e' go!"context canceled") := by
   iintro ⟨#Pctx, #He⟩
   ihave Hci : (context.isInit : IProp GF) $$ []
@@ -159,7 +159,7 @@ theorem canceledOk_of_init
   iexists ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
   isplitl []
   · ipureintro
-    exact ⟨rfl, ⟨hty, hl.2.2⟩, (_root_.Perennial.context.deadlineExceededError_ne_ptr _).symm⟩
+    exact ⟨rfl, ⟨hty, hl.2.2⟩, rfl⟩
   · iapply client.errorMsgIs_errorString $$ Hcell
 
 /-- **A `channelContext` over a broadcast channel is a context the client takes** (see the file
@@ -215,7 +215,6 @@ theorem chanCtx_ok
         · exact absurd rfl hcl
         · simp only [↓reduceIte]; itrivial
       · ipureintro; exact ⟨hAs, fun ii h => by cases h⟩
-      · iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
       · iapply go_etcd_io.etcd.cache.v3.errCellOk_nil
       · ileft; ipureintro; rfl
     · ihave ⟨%Hne, #Hs, #Hcell, #Hmsg⟩ := canceledOk_of_init hAs err $$ [Pctx Hc]
@@ -226,14 +225,17 @@ theorem chanCtx_ok
         · ipureintro; exact Hne.1
         · rw [ite_cond_eq_false _ _ (eq_false Hne.1)]; iunfold context.ContextClosed; iexact Hd
       · ipureintro; exact Hne.2
-      · iexact Hs
       · iexact Hcell
       · -- (incomingof Part B) `Error()` returns `"context canceled"`, of a context error's shape
+        -- (pinE ctxerr) an `*errorString`: `channelContext.Err` returns `context.Canceled`
+        -- (k8s.io/apimachinery `pkg/util/wait/wait.go`, `channelContext.Err`), `errors.New(...)`
+        -- (go1.27.3 `context/context.go:168`)
         icases Hmsg with ⟨%e', %He', #Hm'⟩
         iright; iexists e', go!"context canceled"
         isplitl []
         · ipureintro
-          exact ⟨He'.1, Or.inl rfl, He'.2.1, fun h => absurd h He'.2.2⟩
+          exact ⟨He'.1, Or.inl rfl, He'.2.1, Or.inl He'.2.2⟩
+        iframe Hs
         · iexact Hm'
   -- (premise fixes 8, N1) `Deadline()` returns `(zero, false)`
   ihave #HDl : ctxDeadline (chanCtxVal sc) $$ []

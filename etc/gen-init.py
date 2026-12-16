@@ -1070,8 +1070,11 @@ _lfs_fs_ne_ptr = ('(∃ x : Loc, typedPointsto (globalAddr _root_.Perennial.io.f
                   'typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist) (interface.mkOk '
                   '(go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard)')
 _lfs_fs_cl = '(∃ e : GoInterface, typedPointsto (globalAddr _root_.Perennial.io.fs.ErrClosed) e DFrac.discard)'
-_lfs_fs_cl_ok = ('(∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗ typedPointsto (globalAddr '
-                 '_root_.Perennial.io.fs.ErrClosed) e DFrac.discard)')
+# (pinE walerr, 2026-12-16) `ErrClosed`'s error pinned an `*errorString` (internal/oserror's `errors.New`,
+# go1.27.3 `io/fs/fs.go:162,168`, `internal/oserror/errors.go:17`), its `fmtErrorOk` of that type
+_ES = '(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)'
+_lfs_fs_cl_ok = (f'(∃ x : Loc, EtcdGrove.fmtErrorOk {_ES} ∗ typedPointsto (globalAddr '
+                 f'_root_.Perennial.io.fs.ErrClosed) {_ES} DFrac.discard)')
 LFS_IOFS = dict(SPECIAL['io.fs'])
 LFS_IOFS['doc'] = SPECIAL['io.fs']['doc'].replace('hold some error for good.',
     'hold some error for good, `ErrExist` a non-nil one, `ErrNotExist` an `*errorString`, `ErrClosed` one `fmt`\nformats.')
@@ -1250,11 +1253,13 @@ outcome.''',
     after={'init.«0»': [
         "wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_getlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩",
         'try wp_auto', 'ipersist Hwrlck', 'ipersist HErrLocked',
-        'ihave #Hrest : (∃ e : GoInterfaceOk, globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗',
+        # (pinE walerr, 2026-12-16) `ErrLocked`'s error pinned an `*errorString` (lock.go:22, `errors.New`)
+        'ihave #Hrest : (∃ e : GoInterfaceOk, ∃ x : Loc, ⌜e = ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩⌝ ∗',
+        '      globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗',
         '    (∃ w : syscall.Flock_t, globalAddr wrlck ↦□ w ∗',
         "      ⌜w.Type' = W16 1 ∧ w.Whence' = W16 0 ∧ w.Start' = W64 0 ∧ w.Len' = W64 0 ∧",
         "        w.Pid' = W32 0⌝) $$ []",
-        '· isplitl []', '  · iexists _', '    iframe HErrLocked',
+        '· isplitl []', '  · iexists _, xL', '    isplitr', '    · ipureintro; rfl', '    iframe HErrLocked',
         '    iapply EtcdGrove.errorString_errOk', '    iexact EL',
         '  · iexists _', '    iframe Hwrlck', '    ipureintro', '    exact ⟨rfl, rfl, rfl, rfl, rfl⟩',
         'by_cases he : e = 0'] +
@@ -1285,13 +1290,11 @@ _WAL_ERRS = ['errBadWALName', 'ErrMetadataConflict', 'ErrFileNotFound', 'ErrCRCM
 
 
 def _walErrVar(x, tag):
-    """The fact's clause of the error variable `x`, from `errors.New`'s `E<tag>`."""
+    """The fact's clause of the error variable `x`, from `errors.New`'s `x<tag>` and its cell `C<tag>`
+    (pinE walerr, 2026-12-16: `wal.errVar` is the typed `errVarCell`)."""
     return [f'ihave #V{x} : (EtcdGrove.wal.errVar {x} : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', f'  iframe H{x}', '  isplitl []',
-            '  · iapply EtcdGrove.errorString_errOk', f'    iexact E{tag}',
-            '  isplitl []',
-            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}',
-            f'  · iapply EtcdGrove.errTreeTerm_errorString x{tag}']
+            '· unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell',
+            f'  iexists _, x{tag}', f'  iframe H{x} C{tag}']
 
 
 # (metric-inits, 2026-11-19) a metric whose initializer is translated: `prometheus.New<Kind>` of an
@@ -1370,7 +1373,7 @@ LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'] = dict(
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
+variable an `*errors.errorString` with its message cell (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -1379,18 +1382,18 @@ translated `errors.New` calls, `ErrCRCMismatch = walpb.ErrCRCMismatch` (`walpbIn
 crc32.MakeTable(crc32.Castagnoli)` (`hash.crc32.MakeTable.wp_proof`), and its untranslated `init`
 function (`prometheus.MustRegister` of the metrics), which the trust-boundary axiom `initFuncsOk`
 says returns.''',
-    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrTree', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.NewVarCell'] + PROM_CTORS,
     alloc_types=dict({x: 'GoInterface' for x in _WAL_ERRS + _WAL_METRICS}, crcTable='Loc', openWALFilesFn='GoFunc',
                      SegmentSizeBytes='w64', MaxSaveBatchBytes='w64'),
     before=dict({x: metric_steps_to(x, k, f'EtcdGrove.wal.{t}') for x, k, t in
                  [('walFsyncSec', 'hist', 'histSpec'), ('walWriteSec', 'hist', 'histSpec'),
                   ('walWriteBytes', 'gauge', 'gaugeAddSpec')]},
-                **{x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{t} ⟨#_, #E{t}⟩',
+                **{x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{t} ⟨#C{t}, #E{t}⟩',
                      'try wp_auto'] for x, t in _WAL_NEW_ERRS},
                 ErrCRCMismatch=['try wp_auto',
                     'ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []',
                     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.wal.walpb}',
-                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩', 'try wp_auto'],
+                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, #HpbS⟩', 'try wp_auto'],
                 crcTable=['try wp_auto',
                           'rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]',
                           'wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab',
@@ -1399,8 +1402,8 @@ says returns.''',
                                                     'walWriteSec', 'walWriteBytes', 'openWALFilesFn']] +
            [l for x, t in _WAL_NEW_ERRS for l in _walErrVar(x, t)] +
            ['ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT',
-            '  rw [heC]', '  iapply EtcdGrove.errTreeTerm_errorString xC'] +
+            '· unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell',
+            '  subst heC', '  iexists _, xC', '  iframe HErrCRCMismatch HpbS'] +
            FIN_PRE[:6] +
            ['imodintro', 'unfold EtcdGrove.wal.walInit EtcdGrove.WalFs.walCrcTable EtcdGrove.wal.metricsInit',
             'iframe #'],
@@ -5291,6 +5294,18 @@ translated initializers (zap-z1, 2026-11-23: zap's `Logger.check` reads `Get`): 
                       'try wp_auto']},
     imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
 )
+# (pinC zap, 2026-12-16, etcd-grove#94) zap's stack traces: `_stackPool` translated (until then skipped), since
+# `Capture` and `Stack.Free`, translated so that `zap.Logger.check`'s closure is pinned, read it
+SPECIAL['go_uber_org.zap.internal.stacktrace'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
+translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
+pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).''',
+    alloc_types={'_stackPool': 'Loc'},
+    before={'_stackPool': ['try wp_auto', 'rw [recv_eq_func_mk BAnon BAnon]',
+                           'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst -',
+                           'try wp_auto']},
+    imports=['Proof.go_uber_org.zap.internal.pool.New'],
+)
 # (zap-z2, 2026-11-23) zap's `internal/exit`: `_exit = os.Exit`, held by its fact (`zapcore.WriteThenFatal`'s
 # hook calls `With`, which calls it)
 SPECIAL['go_uber_org.zap.internal.exit'] = dict(
@@ -5304,8 +5319,8 @@ calls it; only the test helpers `Stub`/`WithStub`/`Unstub`, not translated, writ
 # (zap-z2, 2026-11-23) `multierr` (zapcore's `CheckedEntry.Write` names its `Append`): its variables
 _ME_BYTES = ['try wp_auto', 'wp_apply wp_string_to_bytes _ as %_ ⟨_, -⟩', 'try wp_auto']
 SPECIAL['go_uber_org.multierr'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes` and `sync` and runs their
-translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
+    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes`, `sync` and `sync/atomic` (pinC zap, 2026-12-16:
+`Append` translated) and runs their translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
 constants) and `_bufferPool` (a `sync.Pool` literal whose `New` is a function literal, not called).''',
     alloc_types={'_singlelineSeparator': 'GoSlice', '_multilinePrefix': 'GoSlice',
                  '_multilineSeparator': 'GoSlice', '_multilineIndent': 'GoSlice',

@@ -348,14 +348,12 @@ theorem ctxErrClientAllW_of [_root_.Perennial.context.Assumptions]
   · subst Hn
     iapply HΦ $$ Hpost
     · ipureintro; exact ⟨hAs, fun ii h => by cases h⟩
-    · iapply statusErrOk_nil
     · iapply go_etcd_io.etcd.cache.v3.errCellOk_nil
     · ileft; ipureintro; rfl
   · icombine Hv Hec gives %Heq
     subst Heq
     iapply HΦ $$ Hpost
     · ipureintro; exact Hcc
-    · iexact Hsc
     · -- (D37) `Canceled`'s cell holds `"context canceled"`
       rw [Hx]
       iapply go_etcd_io.etcd.cache.v3.errCellOk_of_cell x _
@@ -366,15 +364,15 @@ theorem ctxErrClientAllW_of [_root_.Perennial.context.Assumptions]
         GoInterface.ok.inj Hx
       isplitl []
       · ipureintro
-        refine ⟨rfl, Or.inl rfl, ⟨Htc.2, Hlc.2.2.1⟩, fun h => ?_⟩
-        rw [hx] at h
-        exact absurd h (_root_.Perennial.context.deadlineExceededError_ne_ptr _).symm
+        -- (pinE ctxerr) `Canceled` is `errors.New("context canceled")`, an `*errorString`
+        -- (go1.27.3 `context/context.go:168`)
+        exact ⟨rfl, Or.inl rfl, ⟨Htc.2, Hlc.2.2.1⟩, Or.inl (by rw [hx])⟩
+      iframe Hsc
       · rw [hx]; iapply errorMsgIs_errorString $$ Hcell
   · icombine Hv Hed gives %Heq
     subst Heq
     iapply HΦ $$ Hpost
     · ipureintro; exact Hcd
-    · iexact Hsd
     · -- (D37) `DeadlineExceeded` is of no `*errorString` type
       iapply go_etcd_io.etcd.cache.v3.errCellOk_of_ty ed (Hnd ed rfl)
     · -- (incomingof Part B) `Error()` returns `"context deadline exceeded"`
@@ -383,7 +381,10 @@ theorem ctxErrClientAllW_of [_root_.Perennial.context.Assumptions]
           #(zero_val _root_.Perennial.context.deadlineExceededError) := GoInterface.ok.inj HtyD
       isplitl []
       · ipureintro
-        exact ⟨rfl, Or.inr rfl, ⟨Htd.2, Hld.2.1⟩, fun _ => by rw [hd]⟩
+        -- (pinE ctxerr) `DeadlineExceeded` is `deadlineExceededError{}` (go1.27.3
+        -- `context/context.go:172`)
+        exact ⟨rfl, Or.inr rfl, ⟨Htd.2, Hld.2.1⟩, Or.inr (by rw [hd]; exact ⟨rfl, rfl⟩)⟩
+      iframe Hsd
       · rw [hd]; iapply errorMsgIs_deadline
 
 end proofs

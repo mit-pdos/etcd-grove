@@ -32,7 +32,11 @@ and its persistent spec); `InvGrpcStream.lean`'s header states the transport's c
 attempt's, learned with each response (`streamDispIs`; R2, `notes/phase7-endstate.md` §2). Since
 phase7-s3-interceptor (2026-11-26) interceptor-generic: the connection's stream interceptor, whatever
 it is, over grpc's streamer (`grpcStreamerOk`, the claim), as `ClientConn.Invoke`'s;
-`notes/axiom-review/s3-interceptor.md`. -/
+`notes/axiom-review/s3-interceptor.md`. (pinE grpcerr, 2026-12-16, #94) grpc's own stream errors
+(`grpcErrShape`) are stated with their dynamic types, a `*status.Error` or `io.EOF`'s
+`*errors.errorString`, and a stream error's tree is the error alone (`streamErr`): the same claim as
+before, the model's `*status.Error` being the only type with `GRPCStatus` and every stream error a
+leaf (`notes/axiom-review/pinE-grpcerr.md`). -/
 axiom grpc.ClientConn.NewStream.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
 
 end proof

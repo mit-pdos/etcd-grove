@@ -120,7 +120,7 @@ theorem v3rpc.wrapper_rawW
   ihave #Hcc' := Hcc
   iunfold v3rpc.ccHandle at Hcc'
   icases Hcc' with ⟨%c0, %γ0, %cancel, %e, %γp, %Hc1, -, #Hfield, -⟩
-  iunfold srvRawStreamIs at Hss
+  ihave #Hss := srvRawStreamIs_old _ γ Req Rep Up Dn ci cd $$ Hss
   icases Hss with ⟨%si', %Hsi, -, #HRecv, #HSend, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
   ihave #Hcause := v3rpc.ctxCauseOk_cancellable l c ci cd' $$ [Hcc Hcf]
   · iframe #
@@ -254,7 +254,7 @@ theorem v3rpc.newStreamInterceptor.wp_proof
   subst Hv
   wp_auto
   ihave #Hss' := Hss
-  iunfold srvRawStreamIs at Hss'
+  ihave #Hss' := srvRawStreamIs_old _ γ _ _ Up Dn ci cd $$ Hss'
   icases Hss' with ⟨%si, %Hsi, %Hkey, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #HlibC, #HspC, #HnetC⟩
   subst Hsi
   ihave #HssW := srvRawStreamIsW_of_raw _ γ _ _ Up Dn ci cd $$ Hss

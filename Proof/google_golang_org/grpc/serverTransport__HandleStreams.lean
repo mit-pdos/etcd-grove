@@ -232,20 +232,19 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
     rw [List.append_nil]
     iexact Hrt
   rotate_left
-  · -- the read failed: closeStream(connectionError{err.Error()}), return
+  · -- the read failed: closeStream(contextErr(context.Canceled)), return
     ihave #Hes := wireReadErr_errStr sc.la sc.ra _ _ _ rerr $$ [Hio Heof Hueof HrE]
     · iframe Hio Heof Hueof HrE
     iunfold net.errStr at Hes
-    icases Hes with ⟨%ii, %hii, #Hem⟩
-    ihave #Hm := Hem $$ Hsys
+    icases Hes with ⟨%ii, %hii, -⟩
     subst hii
-    iunfold _root_.Perennial.fmt.stringMethodSpec at Hm
     (try wp_auto)
-    wp_apply Hm as %str
+    wp_apply wp_contextErr $$ [] as %e ⟨%he, -, -⟩
+    · iright; iexact Hce
     (try wp_auto)
     wp_apply wp_closeStream $$ []
     · iframe HsH
-      ipureintro; exact Or.inl ⟨str, rfl⟩
+      ipureintro; exact he.1
     wp_for_post
     iapply HΦ; itrivial
   subst hre
@@ -278,16 +277,15 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
     · ihave #Hes := wireReadErr_errStr sc.la sc.ra _ _ _ derr $$ [Hio Heof Hueof HrE]
       · iframe Hio Heof Hueof HrE
       iunfold net.errStr at Hes
-      icases Hes with ⟨%ii, %hii, #Hem⟩
-      ihave #Hm := Hem $$ Hsys
+      icases Hes with ⟨%ii, %hii, -⟩
       subst hii
-      iunfold _root_.Perennial.fmt.stringMethodSpec at Hm
       (try wp_auto)
-      wp_apply Hm as %str
+      wp_apply wp_contextErr $$ [] as %e ⟨%he, -, -⟩
+      · iright; iexact Hce
       (try wp_auto)
       wp_apply wp_closeStream $$ []
       · iframe HsH
-        ipureintro; exact Or.inl ⟨str, rfl⟩
+        ipureintro; exact he.1
       wp_for_post
       iapply HΦ; itrivial
     obtain ⟨rfl, hme, hhl, hhb⟩ := hd
@@ -484,11 +482,12 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
   -- anything else: a malformed frame
   rw [decide_eq_false hk4]
   (try wp_auto)
-  wp_apply Hmfe
+  wp_apply wp_contextErr $$ [] as %e ⟨%he, -, -⟩
+  · iright; iexact Hce
   (try wp_auto)
   wp_apply wp_closeStream $$ []
   · iframe HsH
-    ipureintro; exact Or.inl ⟨_, rfl⟩
+    ipureintro; exact he.1
   wp_for_post
   iapply HΦ; itrivial
 

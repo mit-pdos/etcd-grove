@@ -7,6 +7,8 @@ compared with its name:
 - `flag_<M>_*`: a `dyn`/`dyn-cb` finding for the interface method `.M` (other findings allowed);
 - `unpin_*`: an `unpinned` finding and no `dyn`;
 - `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`;
+- `cs_<M>_*`: a `cs` finding (G-8) for `.M`, and no `dyn`/`dyn-cb` one; the predicate some name is
+  checked too (`etc/pin-check.py`, `CS_WANT_VIA`).
 - `ireach_*`: an `interp-reach` finding (G-6: reaches an interpreted opaque only through definitions,
   without a witness).
 
@@ -15,12 +17,16 @@ and the `interpUnit`/`interpBad` records of some are checked too (`etc/pin-check
 
 Controls (`etc/pin-check.py --selftest`): `clear_g1_*` with `--no-tyeq`/`--no-subst` and `clear_g2_*`
 with `--no-msguard` have a `dyn` finding; `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` one and
-no `dyn`; `closure_*` with `--no-closure` none.
+no `dyn`; `closure_*` with `--no-closure` none; `clear_g7_*` with `--no-treetypes` a `dyn` finding;
+`cs_*` with `--no-cs` a `dyn`/`dyn-cb` finding.
 
 The `flag_` axioms are the negative tests of the rules that clear rows: each is a `clear_` axiom with
 the one thing changed that makes the rule inapplicable (no class fixing the entry or the method set,
 no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide;
-for G-3, a type fact in one disjunct only or on a sibling wand's left side; for G-5, an `ExtSemantics`
+for G-3, a type fact in one disjunct only or on a sibling wand's left side; for G-7, a `TreeTypes` fact
+in one disjunct only, on a sibling wand's left side, about another predicate or over a list that is not
+a literal, or a type of the list whose method set no class fixes; for G-8, a method outside the marker;
+for G-5, an `ExtSemantics`
 declared outside an extension's module, or a table claim beside the semantics; for the witness
 restriction, a witness that replaces an opaque predicate).
 Not part of the lakefile; never imported. These axioms are tests of the tool, not assumptions.
@@ -32,6 +38,7 @@ import Perennial.GooseLang.Ext.Reflect.Impl
 noncomputable section
 
 namespace Perennial
+
 namespace PinTest
 
 open Iris Iris.BI
@@ -248,6 +255,92 @@ axiom unpin_ul_notiface [go.UnderlyingDirectedEq sliceNamedTy (go.GoType.SliceTy
   ⊢ (WP (App (App (Val (GoInstruction (MethodResolve sliceNamedTy go!"Elem"))) (Val v)) (Val #()))
       {{ fun _ => iprop(True) }} : IProp GF)
 
+/-! #### Chains of named types, and generic interface types -/
+
+abbrev chainTy : go.GoType := go.GoType.Named go!"pintest.C" []
+abbrev chainTy2 : go.GoType := go.GoType.Named go!"pintest.C2" []
+def genTy (a b : go.GoType) : go.GoType := go.GoType.Named go!"pintest.G" [a, b]
+
+/-- `type C I`, `type I interface{}` (`type DepthLoggerV2 internal.DepthLoggerV2`): the chain of facts
+gives `C` an interface underlying type -/
+axiom flag_Elem_ul_chain [go.UnderlyingDirectedEq chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a chain of two named types (`type C2 C`, `UnderlyingEq` for the second step) -/
+axiom flag_Elem_ul_chain2 [go.UnderlyingDirectedEq chainTy2 chainTy] [go.UnderlyingEq chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy2 go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the chain ends at a type the classes give a non-interface underlying type -/
+axiom unpin_ul_chain_notiface [go.UnderlyingDirectedEq chainTy sliceNamedTy]
+    [go.UnderlyingDirectedEq sliceNamedTy (go.GoType.SliceType go.error)] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the chain ends at a type no class gives an underlying type -/
+axiom unpin_ul_chain_open [go.UnderlyingDirectedEq chainTy ifTy] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a step by `IsUnderlying` (`underlying C = I`, the named type itself: no equation of underlying
+types) is no edge -/
+axiom unpin_ul_chain_isu [go.IsUnderlying chainTy ifTy]
+    [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a cycle of named types, no interface: the walk terminates, the entry stays -/
+axiom unpin_ul_chain_cycle [go.UnderlyingDirectedEq chainTy chainTy2]
+    [go.UnderlyingDirectedEq chainTy2 chainTy] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a generic interface type (`grpc.BidiStreamingClient[Req, Res]`): the `∀` fact's instance at the
+call's type arguments -/
+axiom flag_Send_ul_gen [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the same, with type arguments the walk cannot name (a bound variable) -/
+axiom flag_Send_ul_genvar [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (t : go.GoType) (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy t ifTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a chain ending at a generic interface type's instance (`type C G[I, I]`) -/
+axiom flag_Recv_ul_genchain [go.UnderlyingDirectedEq chainTy (genTy ifTy ifTy)]
+    [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve chainTy go!"Recv"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the `∀` fact covers only the instances with a fixed second argument -/
+axiom unpin_ul_gen_partial [∀ a : go.GoType, go.UnderlyingDirectedEq (genTy a ifTy) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the `∀` fact covers only the instances with equal arguments -/
+axiom unpin_ul_gen_diag [∀ a : go.GoType, go.UnderlyingDirectedEq (genTy a a) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the generic type's underlying type is not an interface type -/
+axiom unpin_ul_gen_notiface [∀ a b : go.GoType, go.UnderlyingDirectedEq (genTy a b) (go.GoType.SliceType a)]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a fact under a hypothesis (a class on the type parameters) is not an instance at every argument -/
+axiom unpin_ul_gen_cond [∀ a b : go.GoType, [go.NotNamed a] → go.UnderlyingDirectedEq (genTy a b) (go.GoType.InterfaceType [])]
+    (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve (genTy ifTy chainTy) go!"Send"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
 /-! ### The translate-closure rule: a pinned translated body's callees are pinned too -/
 
 /-- every function of the call graph pinned -/
@@ -274,6 +367,41 @@ axiom clear_cl_opaque [FuncUnfold ptop [] popq.impl] :
 /-- `ptop` itself unpinned: its body is not followed (only the `unpinned` row) -/
 axiom unpin_cl_top :
   ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-! #### Interface calls inside pinned translated bodies (`dyn-closure`, a report; coordinator-E #94
+7780689502 item 2): `pdyn`'s body calls `Close` through an interface type, `pdynN`'s `Flush` on a named type
+(`pintest.J`) a class may give an interface underlying type, `pdir`'s `M` directly on `pT` -/
+
+noncomputable def pdyn : GoString := go!"pintest.dyn"
+noncomputable def pdyn.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve (go.GoType.InterfaceType []) go!"Close"))) (Var "x")) (Val #())))
+abbrev jTy : go.GoType := go.GoType.Named go!"pintest.J" []
+noncomputable def pdynN : GoString := go!"pintest.dynN"
+noncomputable def pdynN.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve jTy go!"Flush"))) (Var "x")) (Val #())))
+noncomputable def pdir : GoString := go!"pintest.dir"
+noncomputable def pdir.impl : val :=
+  (LamV "x" (App (App (Val (GoInstruction (MethodResolve pT.ty go!"M"))) (Var "x")) (Val #())))
+
+/-- a pinned body calling through an interface type: a `dyn-closure` entry `.Close` via `pintest.dyn`,
+no finding -/
+axiom dyncl_Close_iface [FuncUnfold pdyn [] pdyn.impl] :
+  ⊢ (WP (App (Val #(functions pdyn [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- through a named interface type (the named-interface rule, in a body): `pintest.J.Flush` -/
+axiom dyncl_Flush_named [FuncUnfold pdynN [] pdynN.impl]
+    [go.UnderlyingDirectedEq jTy (go.GoType.InterfaceType [])] :
+  ⊢ (WP (App (Val #(functions pdynN [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the same with no class fixing `pintest.J`'s underlying type: the method is an entry, unpinned
+(`closure`), and no `dyn-closure` -/
+axiom closure_dyncl_nofact [FuncUnfold pdynN [] pdynN.impl] :
+  ⊢ (WP (App (Val #(functions pdynN [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a direct call of a pinned method: no finding and no `dyn-closure` -/
+axiom clear_cl_direct [FuncUnfold pdir [] pdir.impl] [MethodUnfold pT.ty go!"M" pT.M.impl]
+    [FuncUnfold pleaf [] pleaf.impl] :
+  ⊢ (WP (App (Val #(functions pdir [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
 
 /-! ### G-3: a held method-set condition contradicted by a type fact found later on the path -/
 
@@ -320,6 +448,101 @@ axiom flag_Is_g3_noclass :
 axiom flag_Unwrap_g3_wraperr_untyped [errors.Assumptions] :
   ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString),
     EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
+
+/-! ### G-7: a hypothesis `S (ok ii)` split by a `TreeTypes S Ts` fact in force -/
+
+/-- the `errTreeTerm` shape: a tree over a predicate `S` the producer chooses, with its types -/
+axiom clear_g7_split [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy]⌝ ∗ errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- two types, each of whose method set a class fixes (neither has `Is` nor `Unwrap`) -/
+axiom clear_g7_two [errors.Assumptions] [go.MethodSetIs unknownTy []] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- `Ts = []`: the hypothesis is false, its scope not walked -/
+axiom clear_g7_empty (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoError → Prop)
+    (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S ([] : List go.GoType)⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact as the axiom's own hypothesis, about its predicate binder -/
+axiom clear_g7_hyp [errors.Assumptions] (S : GoError → Prop) (h : errors.TreeTypes S [esTy])
+    (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the hypothesis `S (ok ii)` first, the `TreeTypes` fact later on the path; a typed `Error` the class pins -/
+axiom clear_g7_later [errors.Assumptions] :
+  ⊢ (iprop(∀ S : GoError → Prop, ∀ ii : GoInterfaceOk, ⌜S (interface.ok ii)⌝ -∗
+    ⌜errors.TreeTypes S [esTy]⌝ -∗ errMethod (GF := GF) ii) : IProp GF)
+
+/-- the fact holds in one alternative only: the other path stays -/
+axiom flag_Is_g7_disj [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy] ∨ True⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact is on the left side of a sibling wand: not in force -/
+axiom flag_Is_g7_wandside [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, (⌜errors.TreeTypes S [esTy]⌝ -∗ emp) ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact is about another predicate -/
+axiom flag_Is_g7_otherS [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ (S S' : GoError → Prop), ⌜errors.TreeTypes S' [esTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the list is not a literal -/
+axiom flag_Is_g7_nonlit [errors.Assumptions] (Ts : List go.GoType) (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S Ts⌝ ∗ errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- one type of the list whose method set no class fixes: its alternative stays -/
+axiom flag_Is_g7_unknown [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- one type of the list whose `Error` no class pins -/
+axiom flag_Error_g7_unknown [errors.Assumptions] :
+  ⊢ (iprop(∀ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ -∗ ∀ ii : GoInterfaceOk,
+    ⌜S (interface.ok ii)⌝ -∗ errMethod (GF := GF) ii) : IProp GF)
+
+/-! ### G-8: an interface method inside `callerSupplied` is `cs`, naming the predicate -/
+
+/-- a caller-supplied error passed on (the `cs` rows' predicate) -/
+def passOn (e : GoInterface) : IProp GF := callerSupplied (errSaysEx (GF := GF) e)
+
+/-- the same, nested in another marked predicate: the innermost names the row -/
+def passOnTwice (e : GoInterface) : IProp GF := callerSupplied (passOn (GF := GF) e)
+
+/-- an untyped error passed on: `cs .Error via PinTest.passOn`, not `dyn` -/
+axiom cs_Error_g8_untyped [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, passOn (GF := GF) err) : IProp GF)
+
+/-- the marker written in the statement itself: `via -` -/
+axiom cs_Error_g8_stmt [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, callerSupplied (errSaysEx (GF := GF) err)) : IProp GF)
+
+/-- nested markers: the innermost (`passOn`'s) names the row -/
+axiom cs_Error_g8_nested [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, passOnTwice (GF := GF) err) : IProp GF)
+
+/-- a typed occurrence whose type is not pinned stays a finding, `cs` -/
+axiom cs_Error_g8_typedunpinned :
+  ⊢ (iprop(∃ (err : GoInterface) (l : Loc), ⌜err = interface.mkOk esTy #l⌝ ∗ passOn (GF := GF) err) : IProp GF)
+
+/-- a typed occurrence inside the marker, pinned by the class: no finding -/
+axiom clear_g8_typed [errors.Assumptions] :
+  ⊢ (iprop(∃ (err : GoInterface) (l : Loc), ⌜err = interface.mkOk esTy #l⌝ ∗ passOn (GF := GF) err) : IProp GF)
+
+/-- a producer-side claim outside the marker, beside a passed-on one: still `dyn` -/
+axiom flag_Error_g8_outside [errors.Assumptions] :
+  ⊢ (iprop(∃ (err err2 : GoInterface), passOn (GF := GF) err ∗ errSaysEx (GF := GF) err2) : IProp GF)
 
 /-! ### G-5: an extension's `ExtSemantics` instance is not unfolded -/
 
