@@ -61,3 +61,21 @@ replaces them: only the `.interp` definitions and the witnesses change, because 
 - `netErrNotRemoved_spec(P)` and `transportErr_notLeaseNotFound(P)` pin the error variable's value to its initializer's
   `*errorString` (7783044983).
 - `URLString_spec(P)` takes `isPkgInit pkg_id.net.url` (7783332049).
+
+## `interp-reach` baseline lines (approved in principle, coordinator-E #94 7776616491 item 4)
+
+With every net/http axiom witnessed, the unit forms. Five axioms outside net/http reach some of its opaques only through
+definitions and have no witness: 36 `interp-reach` lines in `etc/pin-baseline.txt`. The opaques are `netErrRaw`,
+`reqCtxRaw`, `reqRestRaw`, `reqStreamRaw`, `respCloserRaw`, `respReaderOpq` and `transportOkRaw`, plus `respWriterOpq`
+for `Serve_dist`.
+
+- `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved` and `wp_proof_dist`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrap*.lean`): the interim axioms for etcd's whole server bootstrap.
+  Their posts hand back the server's handles. Those handles reach the peer transport's client predicates through
+  rafthttp's definitions (`roundTripperOk`, the peers' `peerRtOk`, response readers and errors).
+- `etcd_dist.Serve_dist.wp_proof` (`examples/etcd/dist/ServeDist.lean`): the interim axiom for the distributed server. It
+  reaches the same client predicates, and also the response writer, through the HTTP handlers it serves.
+
+None of the five can be witnessed by a net/http model. A witness would need a model of the whole bootstrapped server:
+its raft node, transport, WAL, backend and handlers. This is the same reason as the `prometheus.vecLabels` lines the
+same axioms already have. The lines go when those axioms are proved. The baseline is shrink-only.
