@@ -100,10 +100,14 @@ theorem status.Error.wp_proof
       · iintro -
         iexists s, c, msg
         iexact Hg
-      iintro - !> %target %m₁ %m' %Ψ #Hd Ht HΨ
-      ihave ⟨%s₁, %c₁, #Hg₁⟩ := descIs_GRPC _ m₁ hGS hne $$ Hd
-      ihave %hag := status.grpcStatusIs_agree _ _ _ _ _ _ _ $$ Hg Hg₁
-      obtain ⟨-, -, rfl⟩ := hag
+      iintro -
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · ipureintro; exact hGS
+      iexists s, c, msg
+      iframe Hg
+      iintro !> %target %m' %Ψ Ht HΨ
       iapply (status.wp_Error_Is wp_Equal l s c msg target m' Ψ) $$ [$Hproto $s $Hs] Ht HΨ
     isplitr
     · ipureintro; exact ⟨hFm, hEr⟩

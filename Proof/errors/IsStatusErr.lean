@@ -5,8 +5,9 @@ trust-boundary axiom until #45 (2026-11-25).
 
 The tree is the error alone (`statusErrOk`: a leaf). Its `Is` method, if it has one, answers
 `true` only for a target with the same description (`grpcErrMethodsOk`'s `Is` clause, at the
-descriptions the caller fixes or at some descriptions of the two; the target's is passed under the
-clause's `*status.Error` premise, which it does not need). The target is comparable with
+descriptions the caller fixes or at some descriptions of the two; pinE selfdesc, 2026-12-16: an error
+with `Is` is a `*status.Error`, whose description is its status's message, `descIs_statusError`; the
+target's is passed under the clause's `*status.Error` premise as its status). The target is comparable with
 it (`errors.ComparableErr`): an `EtcdError` by its two fields (`etcdError_comparable`), a pointer
 error, `deadlineExceededError{}` (`deadlineExceededError_comparable`), each with the error's
 typing (`stTypedErr`). Go's walk answers `true` only at the error if it is the target or its `Is`
@@ -62,6 +63,28 @@ theorem statusErr_comparableTarget (S : GoError → Prop) (target : GoInterface)
   · cases ht
     exact deadlineExceededError_comparable S (fun ii hSi hty => (hS ii hSi).2.1 hty)
 
+/-- The description of a `*status.Error` (which has `GRPCStatus`): the message of the status it
+holds (`descIs`'s last case; the first two are `nil` and `EtcdError` values). -/
+theorem descIs_statusError (e : GoInterfaceOk) (m : GoString)
+    (hty : e.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty)
+    (hg : methodSet e.ty !! go!"GRPCStatus" = some (go.Signature [] false
+      [go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty])) :
+    descIs (GF := GF) (GoInterface.ok e) m ⊢
+      ∃ (s : Loc) (c : w32), EtcdGrove.status.grpcStatusIs e s c m := by
+  unfold descIs
+  iintro (%h | %h | ⟨%e', %h, (⟨%hg', -⟩ | ⟨%s, %c, %hg', #H⟩)⟩)
+  · cases h.1
+  · obtain ⟨x, hx, -⟩ := h
+    simp only [interface.mkOk] at hx
+    injection hx with hx
+    subst hx
+    simp only at hty
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty at hty
+    cases hty
+  · obtain ⟨he, -⟩ := h; cases he; exact absurd hg hg'
+  · obtain ⟨he, -⟩ := h; cases he
+    iexists s, c; iexact H
+
 theorem errors.IsStatusErr.wp_proof
     (wp_Is : _root_.Perennial.errors.Is.spec (GF := GF) (hG := hG)) :
     errors.IsStatusErr.spec (GF := GF) (hG := hG) := by
@@ -109,16 +132,18 @@ theorem errors.IsStatusErr.wp_proof
         · simp only [hIs, ↓reduceIte]
           unfold grpcErrMethodsOk
           icases Hg with ⟨-, HIs⟩
-          ihave #HIs' := HIs $$ %hIs
+          ihave ⟨%hety, %hgs, %s0, %c0, %m0, #Hg0, #HIs'⟩ := HIs $$ %hIs
           iintro !> %Ψ - HΨ
           cases dm with
           | none =>
             ihave Ht : ∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
                 tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
-                descIs target mt $$ []
-            · iintro %tii %-
+                ∃ (s' : Loc) (c' : w32), EtcdGrove.status.grpcStatusIs tii s' c' mt $$ []
+            · iintro %tii %htt
+              obtain ⟨rfl, htt⟩ := htt
+              iapply descIs_statusError tii mt htt (by rw [htt, ← hety]; exact hgs)
               iexact Hmt
-            iapply HIs' $$ %target %me %mt %Ψ Hme Ht
+            iapply HIs' $$ %target %mt %Ψ Ht
             inext
             iintro %b %-
             iapply HΨ
@@ -131,16 +156,21 @@ theorem errors.IsStatusErr.wp_proof
             icases Hds with ⟨#Hd1, #Hd2⟩
             ihave Ht : ∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
                 tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
-                descIs target m' $$ []
-            · iintro %tii %-
+                ∃ (s' : Loc) (c' : w32), EtcdGrove.status.grpcStatusIs tii s' c' m' $$ []
+            · iintro %tii %htt
+              obtain ⟨rfl, htt⟩ := htt
+              iapply descIs_statusError tii m' htt (by rw [htt, ← hety]; exact hgs)
               iexact Hd2
-            iapply HIs' $$ %target %m %m' %Ψ Hd1 Ht
+            ihave ⟨%s1, %c1, #Hg1⟩ := descIs_statusError e m hety hgs $$ Hd1
+            ihave %hag := EtcdGrove.status.grpcStatusIs_agree _ _ _ _ _ _ _ $$ Hg0 Hg1
+            obtain ⟨-, -, hm0⟩ := hag
+            iapply HIs' $$ %target %m' %Ψ Ht
             inext
             iintro %b %hb
             iapply HΨ
             ipureintro
             intro h
-            exact ⟨fun _ _ hs => by cases hs; exact hb h, hIs⟩
+            exact ⟨fun _ _ hs => by cases hs; exact hm0.symm.trans (hb h), hIs⟩
         · simp only [hIs, ↓reduceIte]
           ipureintro
           intro h
