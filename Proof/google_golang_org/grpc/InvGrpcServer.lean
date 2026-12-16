@@ -113,8 +113,9 @@ def srvOptsStream [GooseExts] (ks : List SrvOptKind) : List GoFunc := ks.flatMap
 /-- **The `grpc.Codec` `c` is a protobuf codec** (an axiomatized property): its `Marshal` and
 `Unmarshal` are protobuf's (`proto.Marshal`/`proto.Unmarshal` of the message), as the default
 codec's; what the wire models (`ProtoMsg`) presume. etcd's `v3rpc.codec` is one
-(`v3rpc.codec_proto`). -/
-axiom grpcProtoCodec [GooseExts] (c : GoInterface) : Prop
+(`v3rpc.codec_proto`). An `opaque` `Prop`, no claim (until etcd-grove#94 pinS mw, 2026-12-16, an `axiom`
+predicate: the witnesses of the axioms whose statements name it rested on it). -/
+opaque grpcProtoCodec [GooseExts] (c : GoInterface) : Prop
 
 /-- **The server being built, bound to the listener `lis` at `addr`** (exclusive), as certified by
 `etcd_noRefusal`/`etcd_noOtherRefusal`; intended reading `grpcSrvNew gs … ∗ netListenerAt lis addr`;

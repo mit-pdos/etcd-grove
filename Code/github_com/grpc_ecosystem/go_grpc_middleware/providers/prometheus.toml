@@ -7,7 +7,10 @@
 # implementation).
 # (prove-metrics3, 2026-11-21) `WithServerHandlingTimeHistogram`, a closure over its options that
 # sets two fields of the config (`promSrvMetricsOpt`).
-translate = ["!*", "WithServerHandlingTimeHistogram"]
+# (etcd-grove#94 pinS mw, 2026-12-16) `ServerMetrics.Describe` (server_metrics.go:84-92) with its body:
+# `NewServerMetrics`' post claims `prometheus.describes` of the `*ServerMetrics` it returns, so that the
+# claim is about the real method (it calls the vectors' own `Describe`).
+translate = ["!*", "WithServerHandlingTimeHistogram", "ServerMetrics.Describe"]
 imports = ["!*", "google.golang.org/grpc", "google.golang.org/grpc/reflection",
   "github.com/prometheus/client_golang/prometheus"]
 
