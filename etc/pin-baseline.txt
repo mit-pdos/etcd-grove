@@ -662,6 +662,7 @@ dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 dyn leasehttp.transportErr_notLeaseNotFound .Is
 dyn leasehttp.transportErr_notLeaseNotFound .Unwrap
 unpinned math.rand.Seed.wp_proof math/rand.Seed
+dyn-cb metrics.OperationLatencyTracker.Record.implOk .Error
 unpinned net.http.wp_init_first internal/poll.CopyFileRange
 unpinned net.http.wp_init_first internal/poll.Splice
 unpinned net.http.wp_init_first internal/poll.newPoolPipe

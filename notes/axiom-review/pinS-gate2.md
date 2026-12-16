@@ -1,0 +1,44 @@
+# Pin gate G-5 and witness substitution of `val` opaques only (#94 batch S, 2026-12-16)
+
+Approved by coordinator-E, #94 7761352652 (ruling (i)): G-5, the val-only witness rule, the one
+baseline growth line, and the 11 rejected witnesses recorded as option (a).
+
+## The rules (etc/PinCheck.lean)
+- **G-5, extension step relations.** An `ExtSemantics` instance declared in a `GooseLang.Ext` module
+  (an extension's trusted semantics) is an atom of the walk, as an abstract `GooseSemantics` binder
+  already is. Clears `unpinned encoding.gob.{Decoder.Decode,Encoder.EncodeW,NewDecoder,NewEncoder}.implOk
+  ?[?]`: the `FuncResolve f ts` of the reflection extension's `ReflectOpStep`, reached through the
+  concrete `netShaExtsSemantics`. A table claim beside the semantics, or an `ExtSemantics` declared
+  elsewhere, is still found (`unpin_g5_beside`, `unpin_g5_local`).
+- **Witnesses replace only function bodies.** Only `val` opaques (a trusted `X.impl`, a goose `X.init`)
+  are holes of the witness match; any other opaque (a predicate) must appear unchanged. A candidate
+  that only matches by replacing one is rejected as `replaces opaques that are not function bodies`.
+  Selftests `clear_w3_*`, `flag_Error_w3_pred`, controls `--witness-any-opaque`.
+
+## The 11 witnesses now rejected: option (a)
+Each set an opaque predicate to `True`, which proves the statement of another predicate, not the
+axiom's post. Honest witnesses need a **shared model of `vecLabels` / `histogramOk` /
+`latencyTrackerOk`** (option (a), #94 7742572960); none is written here.
+
+| axiom (`Perennial.EtcdGrove.`) | predicate the witness replaced |
+|---|---|
+| `metrics.NewEtcdMetricsTracker.implOk` | `metrics.latencyTrackerOk` |
+| `metrics.OperationLatencyTracker.Record.implOk` | `metrics.latencyTrackerOk` |
+| `prometheus.CounterVec.WithLabelValues.implOk` | `prometheus.vecLabels` |
+| `prometheus.GaugeVec.With.implOk` | `prometheus.vecLabels` |
+| `prometheus.GaugeVec.WithLabelValues.implOk` | `prometheus.vecLabels` |
+| `prometheus.HistogramVec.WithLabelValues.implOk` | `prometheus.vecLabels`, `prometheus.metric.histogramOk` |
+| `prometheus.NewCounterVec.implOk` | `prometheus.vecLabels` |
+| `prometheus.NewGaugeVec.implOk` | `prometheus.vecLabels` |
+| `prometheus.NewHistogram.implOk` | `prometheus.metric.histogramOk` |
+| `prometheus.NewHistogramVec.implOk` | `prometheus.vecLabels` |
+| `prometheus.histogram.Observe.implOk` | `prometheus.metric.histogramOk` |
+
+(`vecLabels`: `Proof/github_com/prometheus/client_golang/prometheus/Labels.lean`; `histogramOk`:
+`.../prometheus/MetricRep.lean`; `latencyTrackerOk`: `Proof/k8s_io/apiserver/pkg/storage/etcd3/metrics/Tracker.lean`.) Only `Record`'s
+axiom claims an interface method in its conclusion, so it is the only one whose row returns:
+`dyn-cb metrics.OperationLatencyTracker.Record.implOk .Error`, added to `etc/pin-baseline.txt` (approved
+growth, 7761352652). The other ten have no interface-method row; they lose the witness of their
+`opaque` body only (listed by `etc/pin-check.py -v` among the axioms over an opaque body without a
+valid witness). Witnesses that keep the predicate unchanged (`etcdserver.init_0_implOk`'s, with
+`vecLabels`) or replace a `val` opaque (`runtime.GOOS_linux`, `GOARCH_amd64`) are still accepted.
