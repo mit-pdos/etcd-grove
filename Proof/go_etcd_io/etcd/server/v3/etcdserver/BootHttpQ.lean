@@ -13,7 +13,7 @@ through its definitions (pin gate G-6, `interp-reach`); at `Q := httpPredsLit` t
 * `bootstrap.peerGetQ Q`: the HTTP client calls of `getClusterFromRemotePeers` (`cluster_util.go:69-121`, the
   `GET <peer>/members` of `isMemberBootstrapped` with other members; `etc/link-lean-first-server.txt`'s
   `getClusterFromRemotePeers` line: `Client.Get`, `io.ReadAll` of the body, its `Close`; `Header.Get` is proved over
-  net/textproto and needs no premise), at every network: `http.ClientGet_implOk`'s, `http.ReadAll_resp_okP`'s and
+  net/textproto and needs no premise), at every network: `http.ClientGet_implOk`'s (at an `*http.Transport`, `bootstrap.clientGetQ`), `http.ReadAll_resp_okP`'s and
   `http.RespClose_implOk`'s statements at `Q`. The axioms at clusters with other members take it
   (`wp_proofUnserved`, `wp_proof_dist`).
 -/
@@ -43,11 +43,40 @@ abbrev bootstrap.rtQ (Q : http.HttpPreds GF) : Prop :=
     _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
     _root_.Perennial.net.http.Transport.RoundTrip.impl Q
 
-/-- `http.ClientGet_implOk`'s, `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s statements at `Q`, at every
+/-- **`http.ClientGet_implOk`'s statement at `Q`, for a client whose round tripper is an `*http.Transport` `t`**
+(the round tripper's dynamic type a term of the statement instead of a premise on a quantified interface): the
+case `bootstrap` uses, its `http.Client{Transport: prt}` over the `*http.Transport` `rafthttp.NewRoundTripper` returns
+(`cluster_util.go:73-74`, `bootstrap.go:72`). `http.ClientGet_implSpecP` at `rt := interface.mkOk (*http.Transport) #t`
+(`bootstrap.clientGetQ_of`), so it claims no more; stated so that the pin gate resolves the round tripper's
+`RoundTrip` call to `*http.Transport`'s (no `dyn-cb .RoundTrip` finding on the axioms taking it). -/
+def bootstrap.clientGetQ (Q : http.HttpPreds GF) (H : http.HttpNet GF) : Prop :=
+  ∀ (c t : Loc) (tmo : w64) (cr : GoFunc) (a path : GoString),
+    http.urlHostOk a → path.head? = some (W8 47) → http.urlPathPlain path →
+    ¬ go!"/members/promote/" <+: path →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗
+          http.clientAt c (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t) tmo cr ∗
+          http.redirLastOk cr ∗
+          http.roundTripperOkP Q H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t) ∗
+          http.httpProtoAtP Q a (H.proto a) }}
+        (App (App (Val _root_.Perennial.net.http.Client.Get.impl) (Val #c))
+          (Val #(go!"http://" ++ a ++ path)))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+          ⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∨
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γk : GName) (st : w64) (rd : GoInterface),
+            http.respAt resp st rd (fun hc => ∃ hs, (H.proto a).rhdr (http.getReq a path) hs ∧ http.srvView hs hc) ∗
+            (□ ∃ w, (H.proto a).resp (http.getReq a path) γk st w) ∗
+            http.respReaderP Q H rd (http.getReq a path) γk st [] ∗ http.respCloserP Q rd }}
+
+theorem bootstrap.clientGetQ_of (Q : http.HttpPreds GF) (H : http.HttpNet GF)
+    (h : http.ClientGet_implSpecP (GF := GF) (hG := hG) _root_.Perennial.net.http.Client.Get.impl Q H) :
+    bootstrap.clientGetQ Q H :=
+  fun c t tmo cr a path h1 h2 h3 h4 => h c _ ⟨_, #t⟩ tmo cr a path rfl rfl h1 h2 h3 h4
+
+/-- `bootstrap.clientGetQ`'s, `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s statements at `Q`, at every
 network (see the file header). -/
 abbrev bootstrap.peerGetQ (Q : http.HttpPreds GF) : Prop :=
   ∀ H : http.HttpNet GF,
-    http.ClientGet_implSpecP (GF := GF) (hG := hG) _root_.Perennial.net.http.Client.Get.impl Q H ∧
+    bootstrap.clientGetQ Q H ∧
     http.ReadAll_resp_specP (GF := GF) (hG := hG) Q H ∧
     http.RespClose_implSpecP (GF := GF) (hG := hG) _root_.Perennial.net.http.noBody.Close.impl
       _root_.Perennial.net.http.body.Close.impl _root_.Perennial.net.http.bodyEOFSignal.Close.impl

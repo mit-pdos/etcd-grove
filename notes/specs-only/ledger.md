@@ -59478,7 +59478,7 @@ Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): each axiom is s
 `Q : http.HttpPreds GF` at which the net/http axioms `bootstrap` reaches hold at `Q`, as net/http states them at
 `httpPredsLit` (`Proof/.../etcdserver/BootHttpQ.lean`): `bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s
 statement at `Q`; `implSpec`/`implSpecP` moved unchanged to the defs module `Proof/.../transport/DefsP.lean`) for all
-four, and `bootstrap.peerGetQ Q` (`http.ClientGet_implOk`'s, `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s
+four, and `bootstrap.peerGetQ Q` (`http.ClientGet_implOk`'s at an `*http.Transport` round tripper, `bootstrap.clientGetQ`, implied by it, `bootstrap.clientGetQ_of`; `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s
 statements at `Q`, at every network: `getClusterFromRemotePeers`'s HTTP calls) for the two whose clusters have other
 members (`wp_proofUnserved`, `wp_proof_dist`); the post's `#Hprt` at `transport.peerRtOkP Q` (`bootOkK`/`bootOkRK`/
 `bootOk`/`bootOkR`/`bootstrapRestartContract` and the four `spec*` take the round tripper's predicate `Prt`, default
@@ -59493,5 +59493,33 @@ specs at `Q` are the premises: at one member and on a restart it sends nothing o
 URL; `bootstrapClusterWithWAL` uses no round tripper); with other members its `GET /members` goes through the client
 calls `peerGetQ` states. (As before, the unserved GETs' failure has no spec yet: the proof retiring `wp_proofUnserved`
 adds it, at `Q`, to its premises.) No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (pinH lead).
+
+### 2026-12-16, #94 pinH interp-reach, zeldovich-proving-2, `Serve_dist`: the process fact for the peer control (`etcd_dist.Serve_dist.wp_proof`) (branch `p2-pinH-ireach/2026-12-16`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`, `Serve_dist.spec` (the axiom in
+`Proof/.../etcd/dist/ServeDist.lean`).
+
+Defect: not false; pin gate G-6 `interp-reach`. The precondition's `memberUpL`/`memberUpOnL` hold the peer control
+`etcdstart.srvPeerCtl γn s mid` (`srvNetMember`: the transport's state `trState`, and a reader token), and `trState`
+reaches net/http's `respWriterOpq` (the peers' stream writers, `outConnOk`/`connBack`) and the seven round-tripper
+opaques (`trFixed`, the pipeline and snapshot senders, `srLockInv`) through definitions. The seven are also reached
+through the lease server's `srvPeerRt` (`srvLeaseRd` → `lease.srvInvAt`), which the lease handlers' forwarding needs; the
+transport's state is not needed by `Serve`.
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/pinH/ireach/reach.out`): `respWriterOpq`'s only route is
+`srvPeerCtl → srvNetMember → trState`. The one use of the peer control in a proof of `Serve` on a member machine is
+the member id (`ServeOffLinked.lean`, `servesOff_law_holds`: `srvNetMember`'s `srvProcOk`, `srvMemberIDAddr s ↦□ mid`).
+
+Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): `memberUpL`/`memberUpOnL` take the peer-control slot
+`PC` (default `srvPeerCtl γn s id`; every other use unchanged), `Serve_dist.spec` a function `PC` (default the same);
+the axiom states `Serve_dist.specN`, `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd`. The old statement is the
+theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvPeerCtl_procOk`, `memberUpL_PC_mono`,
+`memberUpOnL_PC_mono`), used by `etcd/dist/{server,putget,putgetk}/AdequacyMember.lean`. Polarity: a weaker
+precondition (the axiom claims more): true of Go since `Serve` builds the client gRPC server, whose handlers never call
+the raft transport (the peer routes are `PeerServe_dist`'s). Clears `interp-reach Serve_dist.wp_proof http.respWriterOpq`
+only; the other seven stay (through `srvPeerRt`): their fix is the statement over `Q` (the lease server's invariant
+and the transport's over `Q`), not done. No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (pinH lead).

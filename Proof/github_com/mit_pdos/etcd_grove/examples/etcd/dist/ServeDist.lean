@@ -122,8 +122,13 @@ Retired by S2's etcd side: `grpcServes (etcdSvc Γ mid)` from the handlers' cont
 disabled state carried by the server's invariants), and the remaining entries defined. **Obligation for S2's
 proof (review F5):** today's `Serve.spec` returns the served member's id existentially (`grpcUpM`), while this
 statement fixes the table's `mid` to `memberUpL`'s (`memberUpOnL`'s) id; S2's proof must show the id the server
-registers is the member's (`mid = id`), or the statement changes at retirement. -/
-axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.spec (GF := GF) (hG := hG)
+registers is the member's (`mid = id`), or the statement changes at retirement.
+
+(etcd-grove#94 pinH interp-reach, 2026-12-16; ledger of that date) Stated as `Serve_dist.specN`: the member's process fact
+`∃ γd, srvProcOk γn s mid γd` in place of its peer control `srvPeerCtl γn s mid` (whose transport state reached
+net/http's `respWriterOpq` through definitions); `Serve_dist.spec`, its statement until then, is the theorem
+`Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`). -/
+axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.specN (GF := GF) (hG := hG)
 
 end proof
 

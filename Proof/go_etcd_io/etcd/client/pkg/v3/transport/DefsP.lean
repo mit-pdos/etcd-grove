@@ -59,7 +59,10 @@ abbrev transport.NewTimeoutTransport.implSpec (impl : val) : Prop :=
 returned transport's `RoundTrip` body `rtImpl` applied to it in place of the method table's entry (`http.transportRtOkP`;
 `http.roundTripperOk_of_transportRtOk` at `Transport.RoundTrip.impl`, which net/http's `Assumptions` pin the entry to),
 and (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `http.transportOkP Q tr`: the transport is the one it built
-(`timeout_transport.go:27`, `NewTransport`'s `&http.Transport{...}`), which `CloseIdleConnections` takes. -/
+(`timeout_transport.go:27`, `NewTransport`'s `&http.Transport{...}`), which `CloseIdleConnections` takes. The `transportOk`
+conjunct claims more, and is true of Go: `NewTimeoutTransport` returns `NewTransport`'s non-nil `&http.Transport{`
+(client/pkg/v3 `transport/transport.go:41`, `timeout_transport.go:27-51`, at the etcd pin `319645612`), and
+`CloseIdleConnections` on it returns (go1.27.3 `net/http/transport.go:949-987`). -/
 abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
   ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
