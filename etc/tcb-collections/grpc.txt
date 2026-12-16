@@ -59,7 +59,7 @@ axiom bridge.bridgeAt 8078017878415512143
 axiom etcd_noRefusal 14583723608991265492
 axiom grpc.ClientConn.Close.wp_proof 2488741553600010844
 axiom grpc.ClientConn.Invoke.wp_proof 9171627557297343080
-axiom grpc.ClientConn.NewStream.wp_proof 13559362041825046720
+axiom grpc.ClientConn.NewStream.wp_proof 13563364075307483220
 axiom grpc.Server.Serve.wp_proof 17886363443040065753
 axiom grpc.WithKeepaliveParams.wp_proof 9228955068405902320
 axiom grpcCliPI_preface 15721766298388072309

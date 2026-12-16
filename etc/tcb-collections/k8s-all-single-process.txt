@@ -76,7 +76,7 @@ axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
 axiom grpc.ClientConn.Invoke.wp_proof 9171627557297343080
-axiom grpc.ClientConn.NewStream.wp_proof 13559362041825046720
+axiom grpc.ClientConn.NewStream.wp_proof 13563364075307483220
 axiom grpc.Server.Serve.wp_proof 17886363443040065753
 axiom grpc.WithKeepaliveParams.wp_proof 9228955068405902320
 axiom grpcProtoCodec 16319175714384247652
