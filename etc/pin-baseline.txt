@@ -149,7 +149,6 @@ dyn etcd_dist.RequestProgress_dist.wp_proof .Done
 dyn etcd_dist.RequestProgress_dist.wp_proof .Err
 dyn etcd_dist.RequestProgress_dist.wp_proof .Error
 dyn etcd_dist.RequestProgress_dist.wp_proof .ForceCommit
-dyn etcd_dist.RequestProgress_dist.wp_proof .Is
 dyn etcd_dist.RequestProgress_dist.wp_proof .LockForSafeRangeDelete
 dyn etcd_dist.RequestProgress_dist.wp_proof .LockInsideApply
 dyn etcd_dist.RequestProgress_dist.wp_proof .LockOutsideApply
@@ -174,6 +173,7 @@ dyn-cb etcd_dist.RequestProgress_dist.wp_proof .CloseSend
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Context
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Get
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .GetRequestMetadata
+dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Is
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Put
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .RecvMsg
@@ -273,7 +273,6 @@ dyn etcd_dist.Watch_dist.wp_proof .Done
 dyn etcd_dist.Watch_dist.wp_proof .Err
 dyn etcd_dist.Watch_dist.wp_proof .Error
 dyn etcd_dist.Watch_dist.wp_proof .ForceCommit
-dyn etcd_dist.Watch_dist.wp_proof .Is
 dyn etcd_dist.Watch_dist.wp_proof .LockForSafeRangeDelete
 dyn etcd_dist.Watch_dist.wp_proof .LockInsideApply
 dyn etcd_dist.Watch_dist.wp_proof .LockOutsideApply
@@ -298,6 +297,7 @@ dyn-cb etcd_dist.Watch_dist.wp_proof .CloseSend
 dyn-cb etcd_dist.Watch_dist.wp_proof .Context
 dyn-cb etcd_dist.Watch_dist.wp_proof .Get
 dyn-cb etcd_dist.Watch_dist.wp_proof .GetRequestMetadata
+dyn-cb etcd_dist.Watch_dist.wp_proof .Is
 dyn-cb etcd_dist.Watch_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.Watch_dist.wp_proof .Put
 dyn-cb etcd_dist.Watch_dist.wp_proof .RecvMsg
@@ -483,7 +483,6 @@ dyn etcd_dist.authd.WatchOn_dist.wp_proof .Done
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .Err
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .Error
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Is
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockForSafeRangeDelete
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockInsideApply
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockOutsideApply
@@ -508,6 +507,7 @@ dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .CloseSend
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Context
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .GetRequestMetadata
+dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Is
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .RecvMsg
@@ -657,8 +657,6 @@ dyn io.Pipe.wp_proof .Is
 dyn io.Pipe.wp_proof .Unwrap
 dyn io.Pipe.wp_proof .Write
 unpinned io.PipeWriter.CloseWithError.wp_proof *io.PipeWriter.CloseWithError
-dyn labels.LabelSelectorAsSelector.implOk .Empty
-dyn labels.LabelSelectorAsSelector.implOk .Matches
 dyn leasehttp.ClientDo.implOk .Error
 dyn leasehttp.ClientDo.implOk .Is
 dyn leasehttp.ClientDo.implOk .Unwrap

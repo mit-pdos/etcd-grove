@@ -84,7 +84,17 @@ abbrev Watch_dist.spec : Prop :=
 /-- **`RequestProgress_dist`: `(*watcher).RequestProgress(ctx)` across machines** (mirrors
 `watcher.RequestProgress.spec`): asks the gRPC stream of `ctx`'s key (opening it if there is none) for a
 progress notification, with no logical effect for the caller; returns `nil`, `ctx`'s error, the stream's
-close error or `errors.New`'s, each one grpc's `status` accepts. -/
+close error or `errors.New`'s, each one grpc's `status` accepts, at one of etcd's client error types
+(`clientErrTyOk`: a `*status.Error`, an `rpctypes.EtcdError`, an `*errors.errorString` or a
+`context.deadlineExceededError`; until #94 pindist, 2026-12-16, `statusErrOk err`, which left the type open;
+ledger "the client errors' dynamic types, at the value"). The pinned etcd fork (`3196456127`),
+`client/v3/watch.go` `(*watcher).RequestProgress` (`:413-444`), returns on four paths: `errors.New(...)`
+(`:419`, an `*errors.errorString`: go1.27.3 `errors/errors.go:64-66`); `nil` (`:434`); `ctx.Err()` (`:436`,
+non-nil only when `ctx` is done: `isContext`'s `Err` gives `isCtxErr`, `context.Canceled` (an
+`*errors.errorString`) or `context.DeadlineExceeded` (a `deadlineExceededError`)); `wgs.closeErr` (`:439`),
+the stream's close error, the value the stream's closing responses carry (`:366`, `:381`, `:500`), for which
+`Watch_dist`'s elements already claim `closeErrOk` (its type in `clientErrTys`, k8s 7e-1); and the
+recursive call (`:442`). -/
 abbrev RequestProgress_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
@@ -94,7 +104,7 @@ abbrev RequestProgress_dist.spec : Prop :=
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
         go!"RequestProgress")) (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; statusErrOk err }}
+  {{ (err : GoInterface), RET #err; clientErrTyOk err }}
 
 end spec
 
