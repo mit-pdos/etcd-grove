@@ -103,7 +103,7 @@ theorem walInvBody_dirPath (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
   imodintro
   isplitr [Hpath Hf HI]
   · iexists Ls, cl, n, F
-    iframe
+    iframe Hs; iframe
     isplitr
     · ipureintro; exact Har
     isplitr
@@ -182,7 +182,7 @@ theorem walInvBody_dirPathRet (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   imodintro
   iframe Hf
   iexists Ls, cl, n, F
-  iframe
+  iframe Hs; iframe
   isplitr
   · ipureintro; exact Har
   isplitr

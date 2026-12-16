@@ -15,7 +15,6 @@
 # Handle and Serve were proved, S5) context's WithValue on a pointer key and WithCancel on a
 # valueCtx chain (Net/Proof/context/, retired by reflect-s05 and a wider isParentCtx).
 roots ^Net/Proof/github_com/mit_pdos/etcd_grove/examples/net/rpcdriver/TopLevelRobustness\.lean$
-axiom Perennial.net.http.wp_init_first 3138000850950850964
-axiom Perennial.net.http.wp_initialize' 17195069628999374035
+axiom Perennial.net.http.wp_init_first 15853422456062834879
+axiom Perennial.net.http.wp_initialize' 17765479078445145116
 opaque Perennial.net.http.godebugHttpmuxgo121
-opaque Perennial.os.Getpagesize.impl

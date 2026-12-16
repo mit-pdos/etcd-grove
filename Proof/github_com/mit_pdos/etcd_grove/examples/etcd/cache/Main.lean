@@ -425,7 +425,6 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23873" [] null null ckPfx null ρ.rd.kv) γk.kv rfl
       (fun _ hx => by simp only [List.mem_singleton] at hx; subst hx; exact (by rw [hγkv]; exact kvSame_refl _)) (by omega)) $$ [Hnc Hwo HKV] with ⟨%apiw, #Hkvfw, #Hkvw⟩
   · iframe #
-    iapply BigSepL.bigSepL_nil.2; itrivial
   ihave #Hkw : client.isKvWatcher w γk.kv $$ []
   · unfold client.isKvWatcher
     iexists _

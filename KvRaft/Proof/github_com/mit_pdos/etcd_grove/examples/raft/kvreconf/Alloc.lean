@@ -200,7 +200,6 @@ theorem isStats_alloc (st : Loc) (E : CoPset) :
   unfold isStats
   simp only [statsFields]
   iframe #
-  iapply (BigSepL.bigSepL_nil).2; iempintro
 
 end alloc
 

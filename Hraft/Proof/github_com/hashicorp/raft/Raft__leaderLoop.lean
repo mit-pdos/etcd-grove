@@ -1549,8 +1549,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               "Hslc" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗ "%Hfs1" ∷ ⌜fs1 ≠ [] ∧ j ≤ 64 ∧ fs1.length = j + 1⌝ ∗
               "Hfs1" ∷ ([∗list] f ∈ fs1, applyP γ rc i f) : IProp GF) $$ [i ready Hrsl Hrcap Hv]
           · iexists 0, _, [v]; iframe
-            isplitr; · ipureintro; exact ⟨by simp, by omega, by simp⟩
-            iapply BigSepL.bigSepL_nil.2; iempintro
+            ipureintro; exact ⟨by simp, by omega, by simp⟩
           wp_for HI3
           wp_apply (wp_config r γ rc i) $$ [$Hr] as %c2 %Hc2
           wp_if_destruct
@@ -1581,9 +1580,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                 iexists (j + 1), sl2, fs1 ++ [f]
                 rw [show W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) by word]
                 iframe
-                isplitr
-                · ipureintro; refine ⟨by simp, ?_, by simp [Hjl]⟩; word
-                iapply BigSepL.bigSepL_nil.2; iempintro
+                ipureintro; refine ⟨by simp, ?_, by simp [Hjl]⟩; word
               · iapply BigAndL.bigAndL_nil.2; itrivial
             · wp_auto
               wp_for_post

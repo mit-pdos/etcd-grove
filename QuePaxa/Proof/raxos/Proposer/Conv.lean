@@ -356,8 +356,6 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»], _
     iframe
     iframe #
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; iempintro
     ipureintro
     refine ⟨by word, by word, ?_, ?_⟩
     · simp only [List.length_append, List.length_singleton, Hi.2.2.1]; word
@@ -464,8 +462,6 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     iexists i + W64 1, r', qs ++ [«$sl0_ptr»], _
     iframe
     iframe #
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; iempintro
     ipureintro
     refine ⟨by word, by word, ?_, ?_⟩
     · simp only [List.length_append, List.length_singleton, Hi.2.2.1]; word
@@ -558,9 +554,7 @@ theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs :
     iframe
     iframe #
     isplitr
-    · isplitr
-      · ipureintro; rw [Nat.zero_add, Hi.2.2]; exact Hb
-      iapply BigSepL.bigSepL_nil.2; iempintro
+    · ipureintro; rw [Nat.zero_add, Hi.2.2]; exact Hb
     ipureintro; refine ⟨by word, by word, ?_⟩; simp [Hi.2.2]; word
   · have Hge : ¬ sint.Z i < sint.Z sl.len := by
       revert Hif; by_cases h : sint.Z i < sint.Z sl.len <;> simp [h]

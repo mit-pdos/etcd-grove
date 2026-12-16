@@ -7,18 +7,11 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/daemonset/apimodel/Link\.lean$
-axiom appsv1.DaemonSet.DeepCopyObject.implOk 7655370452453210462
-axiom corev1.Node.DeepCopyObject.implOk 4388474942990814798
-axiom corev1.Pod.DeepCopyObject.implOk 6491405757467950110
-axiom rand.Int63n.wp_proof 11893565243430953844
-opaque Perennial.k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
-opaque Perennial.k8s_io.api.apps.v1.Resource.impl
-opaque Perennial.k8s_io.api.core.v1.Node.DeepCopyObject.impl
-opaque Perennial.k8s_io.api.core.v1.Pod.DeepCopyObject.impl
-opaque Perennial.k8s_io.api.core.v1.Resource.impl
-opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
+axiom appsv1.DaemonSet.DeepCopyObject.wp_proof 12587310137578490395
+axiom corev1.Node.DeepCopyObject.wp_proof 11766982090153659475
+axiom corev1.Pod.DeepCopyObject.wp_proof 8364392119051781947
+axiom rand.Int63n.wp_proof 553358378012113509
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
-opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -33,4 +26,3 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
-opaque Perennial.net.http.maxBytesReader.Read.impl

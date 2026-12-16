@@ -71,7 +71,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules (mods.map fun m => { module := m }) {}
   let mut lines : Array String := #[]
   let mut todo : Array Name := #[]
-  for (n, ci) in env.constants.map₁.toList do
+  for (n, ci) in (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse do
     if mods.contains (modOf env n) && ci matches .thmInfo _ && !n.isInternalDetail then
       lines := lines.push s!"root\t{n}\t{ci.type.hash}"
       todo := todo ++ ci.type.getUsedConstants

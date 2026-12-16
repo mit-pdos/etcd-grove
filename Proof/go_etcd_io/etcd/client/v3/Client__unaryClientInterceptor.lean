@@ -199,10 +199,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       iframe
       isplitl []
       · iexact Hsz
-      isplitl []
-      · ipureintro; exact Hopt
-      iapply BigSepL.bigSepL_nil.2
-      itrivial
+      ipureintro; exact Hopt
     iapply HΨ
     iframe
     icases Hres with (⟨%He, Hm⟩ | ⟨%He, #Hse, #Hcl, -, -, -, %d, #Hd, -, -, Heo⟩)
@@ -308,10 +305,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         iframe
         isplitl []
         · iexact Hsz
-        isplitl []
-        · ipureintro; exact Hopt
-        iapply BigSepL.bigSepL_nil.2
-        itrivial
+        ipureintro; exact Hopt
       icases Hpbs with ⟨Hpb, -⟩
       icases Hres with (⟨%He, Hm⟩ | ⟨%He, #Hse, #Hcl, Hout, #Hnl, -, %d, #Hd, %Hnr, HnrW, Heo'⟩)
       · subst He

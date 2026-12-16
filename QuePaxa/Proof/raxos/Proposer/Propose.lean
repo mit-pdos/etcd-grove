@@ -1287,10 +1287,6 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       iframe
       iframe #
       isplitr
-      · first
-          | (iapply BigSepL.bigSepL_nil.2; iempintro)
-          | (iapply BigSepL.bigSepL_snoc.2; iframe #)
-      isplitr
       · simp only [List.map_append, List.map_cons, List.map_nil]
         iapply repliesRep_snoc $$ Hrep Hxrv
       ipureintro

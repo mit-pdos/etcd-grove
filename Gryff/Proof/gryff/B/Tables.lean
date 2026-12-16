@@ -95,9 +95,7 @@ theorem RegisterRPC_tbl (gR : Loc) (regs : List (w8 × GoInterface × Loc))
       iintro ⟨%pp, %hpp, Hpp⟩
       iexists pp; iframe Hpp; ipureintro
       rw [GMap.lookup_insert_ne _ _ (Ne.symm (hne e (List.mem_of_getElem? he)))]; exact hpp
-    isplitr
-    · ipureintro; exact GMap.lookup_insert _ _ _
-    · iapply (BigSepL.bigSepL_nil_intro (P := iprop(True))); itrivial
+    ipureintro; exact GMap.lookup_insert _ _ _
   · ipureintro; exact ⟨rfl, hne⟩
 
 theorem RegisterClientRPC_tbl (gR : Loc) (regs : List (w8 × GoInterface × Loc))
@@ -126,9 +124,7 @@ theorem RegisterClientRPC_tbl (gR : Loc) (regs : List (w8 × GoInterface × Loc)
     iintro ⟨%pp, %hpp, Hpp⟩
     iexists pp; iframe Hpp; ipureintro
     rw [GMap.lookup_insert_ne _ _ (Ne.symm (hne e (List.mem_of_getElem? he)))]; exact hpp
-  isplitr
-  · ipureintro; exact GMap.lookup_insert _ _ _
-  iapply BigSepL.bigSepL_nil.2; iempintro
+  ipureintro; exact GMap.lookup_insert _ _ _
 
 end
 

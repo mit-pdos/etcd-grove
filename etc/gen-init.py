@@ -8941,8 +8941,6 @@ def hraft_raft_cfg(FIN_PRE):
         'ihave %Hnd := exclS_nodup g RaftErr.all $$ [' + ' '.join(f'X{x}' for _, x in codes) + ']',
         '· simp only [RaftErr.all, g]',
         '  iframe',
-        '  iapply BigSepL.bigSepL_nil.2',
-        '  iempintro',
         'have Hinj : Function.Injective',
         '    (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c)) := by',
         '  intro a b h',

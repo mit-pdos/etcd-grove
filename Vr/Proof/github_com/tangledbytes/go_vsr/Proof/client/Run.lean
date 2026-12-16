@@ -62,10 +62,7 @@ theorem client.Logger.wp_Error_err (l : Loc) (msg s : GoString)
   ihave #Ha := log.slog.argOk_of_errOrNil e $$ He
   wp_apply wp_Logger_Error l msg sl _ (DFrac.own 1) $$ [$Hsl] as -
   · iframe #
-    isplitr
-    · iapply log.slog.argOk_string
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
+    iapply log.slog.argOk_string
   iapply HΦ; itrivial
 
 /-- The arguments `onReply` logs. -/

@@ -84,6 +84,7 @@ theorem leaseCache.Update.wp_proof : leaseCache.Update.spec (GF := GF) (hG := hG
       iframe
       ihave %Hpnn := typedPointsto_not_null $$ «$r0»
       iStructNamed «$r0»
+      iapply BigSepL.bigSepL_singleton.2
       rw [cachedKvOwn_def]
       simp only [freshKv]
       iframe

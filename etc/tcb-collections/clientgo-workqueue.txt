@@ -8,11 +8,5 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/client_go/util/workqueue/Link\.lean$
-axiom klog.Background.implOk 4725120136068659184
-axiom utilruntime.HandleCrashWithLogger.implOk 621703407480701860
-opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
-opaque Perennial.k8s_io.klog.v2.Background.impl
-opaque Perennial.k8s_io.klog.v2.Errorf.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.InfoS.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.Infof.impl
-opaque Perennial.k8s_io.klog.v2.Warningf.impl
+axiom klog.Background.wp_proof 5434188740772202126
+axiom utilruntime.HandleCrashWithLogger.wp_proof 10394993537885904931
