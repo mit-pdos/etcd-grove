@@ -145,7 +145,6 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.gogoproto`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean`: `gogo.pb.go:708`'s, `proto.RegisterExtension` of the package's 76 extensions, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -158,7 +157,7 @@ registries and the packages' own variables, names-only and not allocated in the 
 specs, the hypotheses `proto.Hyps`, frame nothing of them). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -170,7 +169,6 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.gogoproto`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean`: `gogo.pb.go:787`'s, `proto.RegisterFile("gogo.proto", ...)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -183,7 +181,7 @@ registries and the packages' own variables, names-only and not allocated in the 
 specs, the hypotheses `proto.Hyps`, frame nothing of them). The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
-axiom init_1_implOk :
+axiom init_1_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
