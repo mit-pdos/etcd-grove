@@ -61,3 +61,11 @@ variable `MakeSlice`/`Append` allocate, so the proof needs `reflSliceV w T s` to
 reflectcore's `SliceLen`/`SliceIndex`/`Load`/`Store`/`MakeSliceAt`/`Box` specs.
 
 No axiom added. No false axiom found.
+
+**Builds** (VM): Perennial `lake build Perennial` plus all 105 `Link`/`Results` modules green (7613 jobs) at
+`825f94288`; etcd-grove full `lake build` green (78351 jobs); `gen-link` (every mode), `gen-init`,
+`gen-driver-boottable`, `gen-gryff-boot`, `gen-specs-pkginit`, `gen-k8s-deep`, `gen-raft-tla` `--check`,
+`tier-check --check`, `bounds-check --check` ok. The `[HasExt reflectExt]` binder reached about 90 hand-written
+linking modules (`mvcc` `Results`/`ApiResults`, `etcdserver` `Results`, the `dist/crash` `*Linked`); no top-level
+statement changed (`etcd/all/TopLevelRobustness`'s proof gets `etcdNetExts_hasReflect` as a local instance).
+`etc/tcb-baseline.txt`/collections not touched (the lead's): `EtcdGrove.sort.SliceIsSorted.implOk` leaves them.
