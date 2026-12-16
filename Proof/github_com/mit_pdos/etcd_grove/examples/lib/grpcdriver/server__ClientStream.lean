@@ -126,8 +126,8 @@ theorem server.ClientStream.wp_proof
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
-      iunfold streamErr at Hse
-      icases Hse with ⟨-, #Htree⟩
+      ihave HseX := streamErr_tree _ $$ Hse
+      icases HseX with ⟨-, #Htree⟩
       ihave ⟨%Sx, %Mx, -, %HS⟩ := Htree $$
         %(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
       have htt := HS.2 (fun tii h => by cases h; exact ⟨_, x, rfl, rfl⟩)
