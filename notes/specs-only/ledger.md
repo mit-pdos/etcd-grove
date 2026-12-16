@@ -59458,3 +59458,40 @@ fragments, not specified yet: `URL.String.spec` covers a non-empty scheme, no op
 empty `Fragment`). No top-level statement changes.
 
 Decision: approved coordinator-E on #94 7783332049.
+
+### 2026-12-16, #94 pinH interp-reach, zeldovich-proving-2, the interim bootstrap axioms over `Q` (`bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`) (branch `p2-pinH-ireach/2026-12-16`)
+
+Spec: `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Restart,Unserved,Dist}.lean` (`bootstrap.specOne`,
+`specRestart`, `specUnserved`, `specDist`), the axioms in `Proof/.../etcdserver/bootstrap{One,Restart,Unserved,Dist}.lean`.
+
+Defect: not false; the pin gate's G-6 `interp-reach` (36 baseline lines, 28 of them these four axioms': `etc/pin-baseline.txt`,
+`notes/axiom-review/pinH-h1v.md`). Each post's `bootOk`/`bootOkR` holds `"#Hprt" ∷ transport.peerRtOk bs.prt'`, which
+reaches net/http's seven sealed opaques (`netErrRaw`, `reqCtxRaw`, `reqRestRaw`, `reqStreamRaw`, `respCloserRaw`,
+`respReaderOpq`, `transportOkRaw`) through `http.roundTripperOk`, without naming them: the statements constrain the
+opaques under the one reading, and have no witness (one would be a proof of `bootstrap`).
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/pinH/ireach/reach.out`): the only edge from these statements into
+net/http is `transport.peerRtOk → http.roundTripperOk`. It is load-bearing (`NewServer` keeps `prt` as `peerRt`,
+`srvPeerRt`, through which `LeaseRenew` and `leaseTimeToLive` forward), so no equivalent restatement drops it.
+
+Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): each axiom is stated for every reading
+`Q : http.HttpPreds GF` at which the net/http axioms `bootstrap` reaches hold at `Q`, as net/http states them at
+`httpPredsLit` (`Proof/.../etcdserver/BootHttpQ.lean`): `bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s
+statement at `Q`; `implSpec`/`implSpecP` moved unchanged to the defs module `Proof/.../transport/DefsP.lean`) for all
+four, and `bootstrap.peerGetQ Q` (`http.ClientGet_implOk`'s, `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s
+statements at `Q`, at every network: `getClusterFromRemotePeers`'s HTTP calls) for the two whose clusters have other
+members (`wp_proofUnserved`, `wp_proof_dist`); the post's `#Hprt` at `transport.peerRtOkP Q` (`bootOkK`/`bootOkRK`/
+`bootOk`/`bootOkR`/`bootstrapRestartContract` and the four `spec*` take the round tripper's predicate `Prt`, default
+`transport.peerRtOk`, so every other use is unchanged). New statements `bootstrap.spec{One,Restart,Unserved,Dist}Q`; the axioms take net/http's and
+transport's `Assumptions` too (which pin `rtQ`'s bodies to the table; the package's `Assumptions` imply them). The old
+statements are theorems, `bootstrap.wp_proof{One,Restart,Unserved}_lit`/`wp_proof_dist_lit`
+(`BootstrapLitLinked.lean`), the axioms at `Q := httpPredsLit` with those net/http axioms (`peerRtOkP httpPredsLit =
+peerRtOk`, `rfl`); the callers (`etcdstart/BootOneLinked.lean`, `etcd/all/Adequacy.lean`,
+`etcd/dist/server/AdequacyMember.lean`) use them. Polarity: the axioms claim more (every `Q` meeting the premises, not
+only the real opaques); true of Go because `bootstrap`'s HTTP behaviour comes only through those net/http calls, whose
+specs at `Q` are the premises: at one member and on a restart it sends nothing on `prt` (`getRemotePeerURLs` returns no
+URL; `bootstrapClusterWithWAL` uses no round tripper); with other members its `GET /members` goes through the client
+calls `peerGetQ` states. (As before, the unserved GETs' failure has no spec yet: the proof retiring `wp_proofUnserved`
+adds it, at `Q`, to its premises.) No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (pinH lead).

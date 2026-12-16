@@ -14,6 +14,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
 public import Proof.net.http.Preds
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.DefsP
 
 @[expose] public section
 
@@ -30,32 +31,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- `transport.NewTimeoutTransport.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean`) of a
-body `impl` in place of the table entry. -/
-abbrev transport.NewTimeoutTransport.implSpec (impl : val) : Prop :=
-  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
-  transport.tlsEmpty info →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
-    (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
-  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
-      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        □ ∀ H : http.HttpNet GF,
-          http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
-
-/-- `transport.NewTimeoutTransport.implSpec` over the predicates `Q` (`http.HttpPreds`, etcd-grove#94 pinH H0), with the
-returned transport's `RoundTrip` body `rtImpl` applied to it in place of the method table's entry (`http.transportRtOkP`;
-`http.roundTripperOk_of_transportRtOk` at `Transport.RoundTrip.impl`, which net/http's `Assumptions` pin the entry to),
-and (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `http.transportOkP Q tr`: the transport is the one it built
-(`timeout_transport.go:27`, `NewTransport`'s `&http.Transport{...}`), which `CloseIdleConnections` takes. -/
-abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
-  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
-  transport.tlsEmpty info →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
-    (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
-  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
-      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
 include sem in
 /-- **Trust boundary**: `transport.NewTimeoutTransport.spec` of the `opaque` body

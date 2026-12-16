@@ -7,7 +7,7 @@ examples' closed theorems take it in place of their named Iris premise (`Hprem`)
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootOne
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapOne
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 
 @[expose] public section
 
@@ -37,7 +37,7 @@ theorem premises_holds [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo1 name peer client id ctxs boot) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
       premises (GF := GF) name peer client N id ctxs boot :=
-  premises_of_specOne (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne) hC
+  premises_of_specOne (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne_lit) hC
     name peer client N id ctxs boot hname hfips hf
 
 end linked

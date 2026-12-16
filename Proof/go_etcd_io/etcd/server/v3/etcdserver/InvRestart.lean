@@ -764,7 +764,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- `rtMeta` (`CISaved.lean`, `m1/SaveRtCert.lean`)
     (CIP : ApplyNames → w64 → w64 → w64 → IProp GF := fun γA => srvCIP γ.cl γA.reg γA.dn)
     (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      fun π γB P Ir' Q' => metaTMR γ.cl π γB P Ir' Q') : IProp GF :=
+      fun π γB P Ir' Q' => metaTMR γ.cl π γB P Ir' Q')
+    -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the round tripper's predicate, as `bootOkK`'s
+    (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -778,7 +780,8 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
     -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
-    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
+    -- (etcd-grove#94 pinH interp-reach, 2026-12-16) at the parameter `Prt`, `transport.peerRtOk` by default (`bootOkK`'s)
+    "#Hprt" ∷ Prt bs.prt' ∗
     -- (restart S6, 2026-11-13; D2, approved by the user via etcd-grove-81, 2026-11-12) the WAL
     -- `bootstrapWAL` opened and read (`wal.Open`, `ReadAll`), in its slot (`wal.restartOk`, sealed,
     -- `WalApi.lean`): open, read, its records exactly the files' `σ`, sized, the member's metadata
@@ -1058,8 +1061,9 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) : IProp GF :=
-  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir (rd := rd)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false)
+    (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
+  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir (rd := rd) (Prt := Prt)
 
 theorem bootOkR_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
@@ -1147,7 +1151,8 @@ premises are the crash contract's: (B4) a base at index 0 has term 0, the bootst
 file (`D ≠ ∅`) and its stored pair; the caller (`NewServer.wp_proofRG`) proves each from the stopped image and the
 raft log invariant. -/
 def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
-    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString)
+    (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec) (a : WalA GF)
       (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
@@ -1208,7 +1213,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
@@ -1266,7 +1271,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗ R' ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))

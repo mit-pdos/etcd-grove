@@ -102,7 +102,13 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`
 -- (`PurgeDefs.lean`), and a crash keeps it at `0`. If a deployment enables purging, these rows must be revisited.
 -- **The claim key's row (obligation for whoever proves `bootstrap`, #84; lease timing S5 stage B step 4, #90, ledger 2026-12-08 "Step 4, A2b", A2b/A2c as coded).** The post carries the claim-key row `Hck` (and the batch lock's `metaTMR` its half): a fresh `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim the hook keys see in `D`'s `Meta` (`claimOfP d.P D`, `claimNum (dget D Meta leasePrimaryClaimKeyBytes)` for `KBReal.P`); at a restart (`bootOkR`, `bootOkRK`'s instance) `D` is the contract's image, and a missing or malformed value gives `0` (`claimNum`, as Go's `ok=false`). **The open-value keys' flag** (claim tie step 4, G1(a) part 2): the post's backend row (`newPostK`/`newPostKM`, `bootBackend`'s) carries `okCl` from the open of the returned backend, at `0`, with that open's `D` recorded (`okCl γ P D`), an obligation of the same proof. These axioms' text does not change with it: their meaning does, through `newPostKM` and `KBReal.P`.
-axiom bootstrap.wp_proofRestart [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] : bootstrap.specRestart (GF := GF) (hG := hG)
+-- (etcd-grove#94 pinH, interp-reach, 2026-12-16; ledger of that date, "bootstrap axioms over `Q`") Stated for every
+-- reading `Q` of the HTTP boundary's sealed predicates (`bootstrap.specRestartQ`), with net/http's and transport's
+-- `Assumptions` (which pin the bodies `bootstrap.rtQ` speaks of to the table); until then `bootstrap.specRestart` itself, now
+-- the theorem `bootstrap.wp_proofRestart_lit` (`BootstrapLitLinked.lean`).
+axiom bootstrap.wp_proofRestart [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+    [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions] [_root_.Perennial.net.http.Assumptions] :
+    bootstrap.specRestartQ (GF := GF) (hG := hG)
 
 end proof
 
