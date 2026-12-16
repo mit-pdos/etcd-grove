@@ -202,39 +202,39 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iexact K
   -- translated initializer of errBadWALName))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xBW ⟨#_, #EBW⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xBW ⟨#CBW, #EBW⟩
   try wp_auto
   -- translated initializer of SegmentSizeBytes))
   -- translated initializer of openWALFilesFn))
   -- translated initializer of ErrMetadataConflict))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xMC ⟨#_, #EMC⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xMC ⟨#CMC, #EMC⟩
   try wp_auto
   -- translated initializer of ErrFileNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xFN ⟨#_, #EFN⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xFN ⟨#CFN, #EFN⟩
   try wp_auto
   -- translated initializer of ErrCRCMismatch))
   try wp_auto
   ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd11
-  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩
+  icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, #HpbS⟩
   try wp_auto
   -- translated initializer of ErrSnapshotMismatch))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSM ⟨#_, #ESM⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSM ⟨#CSM, #ESM⟩
   try wp_auto
   -- translated initializer of ErrSnapshotNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSN ⟨#_, #ESN⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSN ⟨#CSN, #ESN⟩
   try wp_auto
   -- translated initializer of ErrSliceOutOfRange))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSO ⟨#_, #ESO⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSO ⟨#CSO, #ESO⟩
   try wp_auto
   -- translated initializer of ErrDecoderNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xDN ⟨#_, #EDN⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xDN ⟨#CDN, #EDN⟩
   try wp_auto
   -- translated initializer of crcTable))
   try wp_auto
@@ -243,12 +243,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   -- translated initializer of errSnapDropData))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSD ⟨#_, #ESD⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSD ⟨#CSD, #ESD⟩
   try wp_auto
   -- translated initializer of MaxSaveBatchBytes))
   -- translated initializer of ErrSaveBatchTooLarge))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xBL ⟨#_, #EBL⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xBL ⟨#CBL, #EBL⟩
   try wp_auto
   -- the translated init.«0»
   wp_func_call
@@ -307,101 +307,46 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HwalWriteBytes
   ipersist HopenWALFilesFn
   ihave #VerrBadWALName : (EtcdGrove.wal.errVar errBadWALName : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HerrBadWALName
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact EBW
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xBW; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xBW
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xBW
+    iframe HerrBadWALName CBW
   ihave #VErrMetadataConflict : (EtcdGrove.wal.errVar ErrMetadataConflict : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrMetadataConflict
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact EMC
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xMC; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xMC
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xMC
+    iframe HErrMetadataConflict CMC
   ihave #VErrFileNotFound : (EtcdGrove.wal.errVar ErrFileNotFound : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrFileNotFound
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact EFN
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xFN; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xFN
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xFN
+    iframe HErrFileNotFound CFN
   ihave #VErrSnapshotMismatch : (EtcdGrove.wal.errVar ErrSnapshotMismatch : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrSnapshotMismatch
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact ESM
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xSM; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xSM
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xSM
+    iframe HErrSnapshotMismatch CSM
   ihave #VErrSnapshotNotFound : (EtcdGrove.wal.errVar ErrSnapshotNotFound : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrSnapshotNotFound
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact ESN
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xSN; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xSN
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xSN
+    iframe HErrSnapshotNotFound CSN
   ihave #VErrSliceOutOfRange : (EtcdGrove.wal.errVar ErrSliceOutOfRange : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrSliceOutOfRange
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact ESO
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xSO; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xSO
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xSO
+    iframe HErrSliceOutOfRange CSO
   ihave #VErrDecoderNotFound : (EtcdGrove.wal.errVar ErrDecoderNotFound : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrDecoderNotFound
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact EDN
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xDN; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xDN
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xDN
+    iframe HErrDecoderNotFound CDN
   ihave #VErrSaveBatchTooLarge : (EtcdGrove.wal.errVar ErrSaveBatchTooLarge : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrSaveBatchTooLarge
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact EBL
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xBL; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xBL
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xBL
+    iframe HErrSaveBatchTooLarge CBL
   ihave #VerrSnapDropData : (EtcdGrove.wal.errVar errSnapDropData : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HerrSnapDropData
-    isplitl []
-    · iapply EtcdGrove.errorString_errOk
-      iexact ESD
-    isplitl []
-    · iapply EtcdGrove.errIsTerm_errorString xSD; iexact Hd2
-    · iapply EtcdGrove.errTreeTerm_errorString xSD
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    iexists _, xSD
+    iframe HerrSnapDropData CSD
   ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []
-  · unfold EtcdGrove.wal.errVar
-    iexists _
-    iframe HErrCRCMismatch HpbOk HpbT
-    rw [heC]
-    iapply EtcdGrove.errTreeTerm_errorString xC
+  · unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell
+    subst heC
+    iexists _, xC
+    iframe HErrCRCMismatch HpbS
   iframe Hown
   imodintro
   isplitr

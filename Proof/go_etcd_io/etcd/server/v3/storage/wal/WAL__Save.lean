@@ -187,8 +187,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         unfold saveBatchBytes maxSaveBatch at *
         rw [List.map_take] at h1
         omega
-      iunfold wal.errVar at Hbl
-      icases Hbl with ⟨%eb, #Heb, -, -⟩
+      ihave #Herrs_Hbl : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+      · iPkgInit
+      ihave #Hbl_ok := wal.errVar_ok _ $$ Herrs_Hbl Hbl
+      icases Hbl_ok with ⟨%eb, #Heb, -, -⟩
       (try wp_auto)
       wp_for_post
       (try wp_auto)
