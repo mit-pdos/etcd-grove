@@ -270,8 +270,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   icases Hlh with ⟨-, -, -, -, #HTO⟩
   -- `cc.Do(req)`: at the network whose every host speaks `P`, with a fresh ticket
   iunfold transport.peerRtOk at Hrt
-  icases Hrt with ⟨%Hrteq, #Hrtall⟩
-  obtain ⟨t, Hrteq⟩ := Hrteq
+  icases Hrt with ⟨%t, %Hrteq, #Hrtall⟩
   subst Hrteq
   ihave #Hrtk := Hrtall $$ %(⟨fun _ => P⟩ : http.HttpNet GF)
   ihave #Hpa0 := Hpa

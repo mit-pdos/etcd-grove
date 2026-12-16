@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.component_base.featuregate
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.github_com.spf13.pflag
 public import GeneratedProof.k8s_io.apimachinery.pkg.util.version

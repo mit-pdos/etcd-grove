@@ -611,6 +611,7 @@ class expectContinueReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   set_closed : ∀ (x : expectContinueReader) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet expectContinueReader.underlying go!"closed") (PairV #x #y) (Val #(({ x with closed' := y } : expectContinueReader)))
   method_set : go.MethodSetIs expectContinueReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType expectContinueReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType expectContinueReader.ty) go!"Read" expectContinueReader.Read.impl
 
 attribute [instance] expectContinueReader.TypeAssumptions.type_repr
   expectContinueReader.TypeAssumptions.underlying
@@ -622,6 +623,7 @@ attribute [instance] expectContinueReader.TypeAssumptions.type_repr
   expectContinueReader.TypeAssumptions.set_closed
   expectContinueReader.TypeAssumptions.method_set
   expectContinueReader.TypeAssumptions.ptr_method_set
+  expectContinueReader.TypeAssumptions.ptr_Read_unfold
 
 class extraHeader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying extraHeader.underlying extraHeader

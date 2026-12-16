@@ -9,14 +9,14 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
-axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
+axiom NewLoggableTxnRequest.wp_proof 6954220885612246793
 axiom RangeRequest.String.implOk 960913599424836683
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_proof 6281051266031337475
-axiom context.WithValue.wp_proof 3687124216415926683
+axiom context.WithCancelValCtx.wp_proof 763390667914343911
+axiom context.WithValue.wp_proof 16513716143957745207
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
-axiom grpc.ClientConn.NewStream.wp_proof 2269799223915660426
+axiom grpc.ClientConn.Invoke.wp_proof 6655181565991429788
+axiom grpc.ClientConn.NewStream.wp_proof 10088729633273846560
 axiom grpcProtoCodec 7794370145637553488
 axiom grpcSrvAtLis 3754164526864640788
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -41,7 +41,7 @@ axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom storage.NewBackendQuota.wp_proof 17460387759300693095
+axiom storage.NewBackendQuota.wp_proof 11285219194103502195
 axiom streamKeyFromCtx.implOk 14324565824307989343
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom traceutil.Tracer.Start.wp_proof 10542370492078744684

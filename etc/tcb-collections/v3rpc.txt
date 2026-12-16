@@ -24,10 +24,10 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
 axiom EtcdServer.leaseTimeToLive.implOk 5144985388051148841
 axiom EtcdServer.rangeStream.implOk 8528080365138980465
-axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
+axiom NewLoggableTxnRequest.wp_proof 6954220885612246793
 axiom RangeRequest.String.implOk 960913599424836683
-axiom bcrypt.GenerateFromPassword.wp_proof 2280450954552283424
-axiom context.WithValue.wp_proof 3687124216415926683
+axiom bcrypt.GenerateFromPassword.wp_proof 11209961877902435109
+axiom context.WithValue.wp_proof 16513716143957745207
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpcProtoCodec 7794370145637553488
@@ -37,7 +37,7 @@ axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 1170338872306
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 15349240929404577045
 axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
 axiom leasehttp.RenewHTTP.wp_proof 7830988553110828217
-axiom otelgrpc.NewServerHandler.wp_proof 8140810940544214073
+axiom otelgrpc.NewServerHandler.wp_proof 17155395554905082790
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -61,7 +61,7 @@ axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom storage.NewBackendQuota.wp_proof 17460387759300693095
+axiom storage.NewBackendQuota.wp_proof 11285219194103502195
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
 axiom types.NewURLs.wp_proof 7581241202306322177
@@ -70,7 +70,7 @@ axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 2268838793940865089
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
-axiom v3rpc.wp_WithTimeout_weak 15715068675925605808
+axiom v3rpc.wp_WithTimeout_weak 696090462124756812
 axiom zap.Stack.implOk 57401958424476983
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl

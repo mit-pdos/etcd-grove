@@ -14,11 +14,11 @@
 roots \bv3rpc\.(etcd_model_of_server|etcdReached_of_hdr|etcdState_of_range|etcdState_of_txnRead|revToken_of_put)$
 roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etcd_kv_served)$
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
-axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
+axiom NewLoggableTxnRequest.wp_proof 6954220885612246793
 axiom RangeRequest.String.implOk 960913599424836683
-axiom context.WithValue.wp_proof 3687124216415926683
+axiom context.WithValue.wp_proof 16513716143957745207
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
+axiom grpc.ClientConn.Invoke.wp_proof 6655181565991429788
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
@@ -39,7 +39,7 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom storage.NewBackendQuota.wp_proof 17460387759300693095
+axiom storage.NewBackendQuota.wp_proof 11285219194103502195
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
 axiom zap.Stack.implOk 57401958424476983

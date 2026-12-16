@@ -355,7 +355,9 @@ class body.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_onHitEOF : ∀ (x : body) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet body.underlying go!"onHitEOF") (PairV #x #y) (Val #(({ x with onHitEOF' := y } : body)))
   method_set : go.MethodSetIs body.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType body.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.bodyRemains", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.didEarlyClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.discardTrailer", (some (go.signature.Signature [] false []))), (go!"net/http.readLocked", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.readTrailer", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.registerOnHitEOF", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"net/http.unreadDataSizeLocked", (some (go.signature.Signature [] false [go.int64])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"Read" body.Read.impl
   ptr_bodyRemains_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"bodyRemains" body.bodyRemains.impl
+  ptr_readLocked_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"readLocked" body.readLocked.impl
   ptr_registerOnHitEOF_unfold : MethodUnfold (go.GoType.PointerType body.ty) go!"registerOnHitEOF" body.registerOnHitEOF.impl
 
 attribute [instance] body.TypeAssumptions.type_repr
@@ -386,7 +388,9 @@ attribute [instance] body.TypeAssumptions.type_repr
   body.TypeAssumptions.set_onHitEOF
   body.TypeAssumptions.method_set
   body.TypeAssumptions.ptr_method_set
+  body.TypeAssumptions.ptr_Read_unfold
   body.TypeAssumptions.ptr_bodyRemains_unfold
+  body.TypeAssumptions.ptr_readLocked_unfold
   body.TypeAssumptions.ptr_registerOnHitEOF_unfold
 
 class bodyLocked.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -1130,29 +1134,6 @@ attribute [instance] requestAndChan.TypeAssumptions.type_repr
   requestAndChan.TypeAssumptions.set_callerGone
   requestAndChan.TypeAssumptions.method_set
   requestAndChan.TypeAssumptions.ptr_method_set
-
-class writeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying writeRequest.underlying writeRequest
-  underlying : go.UnderlyingDirectedEq writeRequest.ty writeRequest.underlying
-  get_req : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"req") #x (Val #(x.req'))
-  set_req : ∀ (x : writeRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"req") (PairV #x #y) (Val #(({ x with req' := y } : writeRequest)))
-  get_ch : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"ch") #x (Val #(x.ch'))
-  set_ch : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"ch") (PairV #x #y) (Val #(({ x with ch' := y } : writeRequest)))
-  get_continueCh : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"continueCh") #x (Val #(x.continueCh'))
-  set_continueCh : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"continueCh") (PairV #x #y) (Val #(({ x with continueCh' := y } : writeRequest)))
-  method_set : go.MethodSetIs writeRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType writeRequest.ty) []
-
-attribute [instance] writeRequest.TypeAssumptions.type_repr
-  writeRequest.TypeAssumptions.underlying
-  writeRequest.TypeAssumptions.get_req
-  writeRequest.TypeAssumptions.set_req
-  writeRequest.TypeAssumptions.get_ch
-  writeRequest.TypeAssumptions.set_ch
-  writeRequest.TypeAssumptions.get_continueCh
-  writeRequest.TypeAssumptions.set_continueCh
-  writeRequest.TypeAssumptions.method_set
-  writeRequest.TypeAssumptions.ptr_method_set
 
 end net.http
 

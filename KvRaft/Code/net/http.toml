@@ -11,7 +11,9 @@
 # registration and dispatch, `Serve`/`ListenAndServe` and the server's connection loop up to a
 # hijack (`conn.serve`, `readRequest`, `Hijack`, the response writer's header and status). The
 # httpdriver's calls (2026-11-25): `NewServeMux`, `ServeMux.HandleFunc`, `HandlerFunc.ServeHTTP`,
-# `Header.Get`/`Set`. The
+# `Header.Get`/`Set`. The request bodies' `Read` (2026-12-15, #94 dyn: the types a handler's and
+# `ReadResponse`'s caller's body can have, `body`, `noBody`, `expectContinueReader`, so the specs that
+# pin them name translated methods). The
 # rest: types and names (an untranslated function is an `opaque` constant). The imports are the
 # packages these bodies call (crypto/tls for a type assertion; the vendored httpguts through the
 # forwarding module Net/Code/golang_org/x/net/http/httpguts.lean).
@@ -44,7 +46,8 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
              "DefaultMaxHeaderValueCount", "http1ServerSupportsRequest",
              "Request.ProtoAtLeast", "Request.isH2Upgrade", "Request.wantsHttp10KeepAlive",
              "Request.wantsClose", "Request.expectsContinue", "hasToken", "Header.get", "body.bodyRemains",
-             "body.registerOnHitEOF", "isCommonNetReadError", "isUnsupportedTEError", "statusError.*",
+             "body.registerOnHitEOF", "body.Read", "body.readLocked", "noBody.Read",
+             "expectContinueReader.Read", "isCommonNetReadError", "isUnsupportedTEError", "statusError.*",
              "badRequestError", "response.disableWriteContinue", "response.closeNotify",
              "protoHTTP1", "protoHTTP2", "protoUnencryptedHTTP2", "protoHTTP3", "maxInt64",
              "bufferBeforeChunkingSize", "debugServerConnections", "DefaultMaxHeaderBytes", "runHooks",
