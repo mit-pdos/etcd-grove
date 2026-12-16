@@ -3,7 +3,6 @@
 # or `trunc|closure-trunc AXIOM -`;
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
-cs WithRequireLeader.implOk .Value via context.foreignCtxValue
 dyn bootstrap.wp_proofOne .?
 dyn bootstrap.wp_proofOne .Add
 dyn bootstrap.wp_proofOne .Error
@@ -498,4 +497,3 @@ interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels
 dyn transport.NewTimeoutTransport.implOk .Error
 dyn transport.NewTimeoutTransport.implOk .Is
 dyn transport.NewTimeoutTransport.implOk .Unwrap
-cs withVersion.implOk .Value via context.foreignCtxValue
