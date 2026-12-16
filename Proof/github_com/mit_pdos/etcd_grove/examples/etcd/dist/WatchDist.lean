@@ -153,7 +153,7 @@ Retired by S2's etcd-side stream work (§22.6 route (a)): the `Watch` entry stat
 proved from `watcher.Watch.spec` over `isClientWatcher` built from the table (`isNewClient_watcher_of`),
 `V.kv` `kvSame` to `Γ.kv` from `Serve_dist`'s `kvCongr`. Whether the statement survives unchanged is open
 at `V.addrs = eps` (file header). -/
-axiom Watch_dist.wp_proof : Watch_dist.spec (GF := GF) (hG := hG)
+axiom Watch_dist.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] : Watch_dist.spec (GF := GF) (hG := hG)
 
 /-- **`(*watcher).RequestProgress(ctx)` across machines** (interim trust boundary, as `Watch_dist`; see the
 file header).
@@ -176,7 +176,7 @@ arrives, if ever, as a progress response of the watch channels `Watch_dist` desc
 Retired with `Watch_dist`, from `watcher.RequestProgress.spec`. As `Watch_dist`, a stream it starts is kept
 under the servers' facts (`wgsGuard`, over `V.atEps eps`): off `V.addrs = eps` the lock asks nothing of it,
 and at `V.addrs = eps` its use rests on the same encapsulation argument (file header, "The `∀ V` form"). -/
-axiom RequestProgress_dist.wp_proof : RequestProgress_dist.spec (GF := GF) (hG := hG)
+axiom RequestProgress_dist.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] : RequestProgress_dist.spec (GF := GF) (hG := hG)
 
 end proof
 
