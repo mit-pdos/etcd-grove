@@ -1233,7 +1233,12 @@ token in the post. A run, given the token and the credit, the run's context (`is
 interceptor is given at every resource (`grpcSrvChainAll`): the run holds its `threadTokBelowTop`
 throughout, from its fork to its return (grpc-go v1.84 runs each call's handler and its whole
 interceptor chain on the goroutine `Server.handleStream` started for it, synchronously), and passes
-what it holds, the token or the loans it borrows with it, along the chain. -/
+what it holds, the token or the loans it borrows with it, along the chain. (#94 pinE, 2026-12-16)
+The returned error's `srvErrOk` is marked `callerSupplied` (perennial#753): the handler, the caller's
+code registered with `RegisterService` (etcd's `_KV_Range_Handler`, `api/etcdserverpb/rpc_grpc.pb.go:217`),
+produces it, and `Server.Serve`'s axiom only relays what the caller says of it (grpc-go v1.84.0
+`server.go:1284`, `:1461`); the pin gate reports its methods as `cs`. Same in `grpcRunNRMd` and
+`grpcStreamRunOk`. -/
 def grpcRunOkMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc)
     (Spec : GrpcSpecMd Req Rep) : IProp GF :=
   iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
@@ -1244,7 +1249,7 @@ def grpcRunOkMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) }})
 
 instance grpcRunOkMd_persistent {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) :
@@ -1266,7 +1271,7 @@ def grpcRunNRMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
         (⌜err = GoInterface.nil⌝ ∨
           go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
 

@@ -342,6 +342,7 @@ theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   · iframe; iframe #
   imodintro
   iapply HΨ
+  unfold callerSupplied
   iframe
   iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
   iframe
