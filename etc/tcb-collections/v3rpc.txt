@@ -22,19 +22,19 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 9885622787111405738
-axiom EtcdServer.rangeStream.implOk 7621904184238485942
-axiom RangeRequest.String.implOk 8865847339684828949
+axiom EtcdServer.leaseTimeToLive.implOk 13702501166760650694
+axiom EtcdServer.rangeStream.implOk 16101651836510991850
+axiom RangeRequest.String.implOk 15917215873644353937
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc_prometheus.NewServerMetrics.implOk 18183134367537675148
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1137460287997520818
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 12375003421017791663
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 12213696410015595850
+axiom grpc_prometheus.NewServerMetrics.implOk 3024390544402698544
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13174294175115142978
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 10761579397095439495
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 16221397718605160994
 axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
-axiom leasehttp.RenewHTTP.wp_proof 6767335207843231307
+axiom leasehttp.RenewHTTP.wp_proof 14587198369526373551
 axiom otelgrpc.NewServerHandler.implOk 5339531956940427843
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
@@ -56,14 +56,14 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 5487930344244299612
+axiom storage.NewBackendQuota.wp_proof 14967354715010057128
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
-axiom txnRequestStringer.String.implOk 18279486848614926862
+axiom txnRequestStringer.String.implOk 18239312954860705778
 axiom types.NewURLs.implOk 17364146488489134547
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 13296012340594265384
+axiom v3rpc.logUnaryRequestStats.implOk 8306060504677574064
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
