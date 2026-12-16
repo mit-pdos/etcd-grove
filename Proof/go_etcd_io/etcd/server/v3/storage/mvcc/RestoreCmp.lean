@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreMoves
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
 
 @[expose] public section
 

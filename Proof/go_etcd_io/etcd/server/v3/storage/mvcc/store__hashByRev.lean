@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
 public import Spec.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Perennial.Proof.time
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
 @[expose] public section
 

@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveL
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
 public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapSendBranch
 
 @[expose] public section
 
