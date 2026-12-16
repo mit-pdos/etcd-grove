@@ -142,7 +142,7 @@ end shares
 
 set_option maxHeartbeats 1600000 in
 /-- **Every machine's boot is safe from its share** (`member_bootK`, `client_bootK`). -/
-theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem system_boots [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
     (HSM : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),
@@ -187,7 +187,7 @@ theorem system_boots [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
 
 set_option maxHeartbeats 3200000 in
 /-- **`PutgetKBoot` over S5's named hypotheses** (see the file header). -/
-theorem putgetKBoot_of
+theorem putgetKBoot_of [HasExt reflectExt]
     (HS5 : ∀ [GoGlobalContext], etcd_dist.S5Holds putgetGF)
     (HSM : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
       [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
@@ -388,7 +388,7 @@ theorem putgetKBoot_of
 `StartMember` on a member machine meets its PLACEHOLDER spec (`HSM`). Neither is an axiom or a premise of
 `putgetK_safe.spec`; the trust base is otherwise the interim cross-machine axioms of `putget_safe`
 (`notes/putget-dist-plan.md` §12). -/
-theorem putgetK_safe_of_S5
+theorem putgetK_safe_of_S5 [HasExt reflectExt]
     (HS5 : ∀ [GoGlobalContext], etcd_dist.S5Holds putgetGF)
     (HSM : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
       [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]

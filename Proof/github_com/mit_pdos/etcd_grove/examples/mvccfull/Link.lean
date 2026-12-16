@@ -660,7 +660,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.mvccfull.Assumpt
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem runner.wp_openBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_openBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.openBackend.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.openBackend.wp_proof backend.wp_New
 
@@ -676,7 +676,7 @@ theorem lease.LeaseExpiredNotifier.wp_Init :
     EtcdGrove.lease.LeaseExpiredNotifier.Init.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.LeaseExpiredNotifier.Init.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_
 
-theorem lease.lessor.wp_initAndRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem lease.lessor.wp_initAndRecover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.initAndRecover.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_MustUnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
 
@@ -704,11 +704,11 @@ theorem lease.lessor.wp_runLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     EtcdGrove.lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
 
-theorem lease.wp_newLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem lease.wp_newLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lease.newLessor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.newLessor.wp_proof lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem lease.wp_NewLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem lease.wp_NewLessor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lease.NewLessor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.NewLessor.wp_proof lease.wp_newLessor
 
@@ -716,11 +716,11 @@ theorem runner.wp_checkLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     EtcdGrove.mvccfull.runner.checkLeases.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.checkLeases.wp_proof history.wp_snapshot lease.lessor.wp_GetLease wp_check lease.lessor.wp_Leases lease.lessor.wp_Lookup lease.Lease.wp_Keys _root_.Perennial.sort.wp_Strings
 
-theorem runner.wp_open [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_open [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.open.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.open.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds runner.wp_openBackend noCluster.wp_Version lease.wp_NewLessor mvcc.api.mvccApi_New_wp_proof backend.backend.wp_SetTxPostLockInsideApplyHook wp_check traceutil.wp_TODO runner.wp_checkLeases mvcc.api.mvccApi_mvccReaders_split_law_holds lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter
 
-theorem runner.wp_newMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_newMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.newMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.newMember.wp_proof mvcc.api.mvccApi_mvccImage_fresh_law_holds runner.wp_open
 
@@ -740,11 +740,11 @@ theorem runner.wp_checkStoreRange :
     EtcdGrove.mvccfull.runner.checkStoreRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.checkStoreRange.wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_errVars_law_holds wp_check wp_inBounds history.wp_snapshot wp_checkRangeAt
 
-theorem stream.wp_receive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem stream.wp_receive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.stream.receive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.receive.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_excl_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds wp_check stream.wp_covered stream.wp_expect wp_checkKV wp_choose context.wp_TODO runner.wp_checkStoreRange
 
-theorem stream.wp_recvOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem stream.wp_recvOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.stream.recvOne.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.recvOne.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds stream.wp_receive
 
@@ -756,7 +756,7 @@ theorem runner.wp_genEnd :
     EtcdGrove.mvccfull.runner.genEnd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.genEnd.wp_proof wp_choose runner.wp_genKey
 
-theorem stream.wp_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem stream.wp_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.stream.watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.watch.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_errVars_law_holds runner.wp_genKey runner.wp_genEnd wp_choose wp_pick context.wp_TODO wp_check
 
@@ -764,15 +764,15 @@ theorem stream.wp_pick :
     EtcdGrove.mvccfull.stream.pick.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.pick.wp_proof wp_choose
 
-theorem stream.wp_cancel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem stream.wp_cancel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.stream.cancel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.cancel.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_errVars_law_holds stream.wp_pick wp_check
 
-theorem stream.wp_act [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem stream.wp_act [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.stream.act.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.act.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_errVars_law_holds _root_.Perennial.EtcdGrove.mvccfull.wp_pick stream.wp_watch stream.wp_cancel stream.wp_pick wp_inBounds runner.wp_genKey context.wp_TODO wp_check
 
-theorem runner.wp_startEpoch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_startEpoch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.startEpoch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.startEpoch.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds stream.wp_recvOne _root_.Perennial.time.wp_Sleep stream.wp_act
 
@@ -780,11 +780,11 @@ theorem runner.wp_genRange :
     EtcdGrove.mvccfull.runner.genRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.genRange.wp_proof runner.wp_genKey runner.wp_genEnd wp_choose wp_pick
 
-theorem runner.wp_readOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_readOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.readOne.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.readOne.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_pickW wp_inBounds traceutil.wp_TODO history.wp_snapshot wp_choose runner.wp_genRange context.wp_TODO wp_checkRangeAt mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api wp_check runner.wp_checkStoreRange
 
-theorem runner.wp_startReaders [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_startReaders [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.startReaders.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.startReaders.wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds _root_.Perennial.time.wp_Sleep runner.wp_readOne
 
@@ -816,19 +816,19 @@ theorem runner.wp_view :
     EtcdGrove.mvccfull.runner.view.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.view.wp_proof history.wp_snapshot
 
-theorem runner.wp_writeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_writeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.writeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.writeRange.wp_proof mvcc.api.mvccApi_shapes_law runner.wp_view context.wp_TODO wp_checkRangeAt
 
-theorem runner.wp_end [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_end [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.end.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.end.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds history.wp_snapshot wp_check history.wp_appendRev
 
-theorem runner.wp_writeSub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_writeSub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.writeSub.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.writeSub.wp_proof mvcc.api.mvccApi_shapes_law pending.wp_put wp_check pending.wp_del runner.wp_writeRange
 
-theorem runner.wp_txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.txn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.txn.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds traceutil.wp_TODO wp_check history.wp_snapshot mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api context.wp_TODO wp_checkRangeAt runner.wp_begin runner.wp_checkHook runner.wp_writeRange runner.wp_writeSub runner.wp_end
 
@@ -844,15 +844,15 @@ theorem lease.lessor.wp_Grant [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     EtcdGrove.lease.lessor.Grant.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.Grant.wp_proof lease.wp_NewLease lease.lessor.wp_isPrimary lease.Lease.wp_refresh lease.Lease.wp_forever lease.Lease.wp_persistTo lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
-theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 
-theorem runner.wp_compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.compact.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_errVars_law_holds mvcc.api.mvccApi_compactChan_law_holds traceutil.wp_TODO wp_check history.wp_addComp
 
-theorem runner.wp_apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.apply.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds traceutil.wp_TODO runner.wp_begin runner.wp_checkHook wp_check runner.wp_writeRange pending.wp_put runner.wp_end runner.wp_writeSub runner.wp_txn lease.lessor.wp_Grant lease.lessor.wp_Revoke lease.lessor.wp_Lookup runner.wp_compact history.wp_snapshot context.wp_TODO wp_checkRangeAt runner.wp_checkLeases
 
@@ -860,15 +860,15 @@ theorem lease.lessor.wp_Stop :
     EtcdGrove.lease.lessor.Stop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.Stop.wp_proof
 
-theorem runner.wp_shut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_shut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.shut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.shut.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccImage_stop_law_holds wp_check lease.lessor.wp_Stop backend.backend.wp_Close
 
-theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lease.lessor.Recover.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.Recover.wp_proof lease.lessor.wp_initAndRecover
 
-theorem runner.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.restore.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.restore.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds wp_buildPath runner.wp_newMember runner.wp_apply runner.wp_shut runner.wp_openBackend lease.lessor.wp_Recover traceutil.wp_TODO wp_check backend.backend.wp_SetTxPostLockInsideApplyHook backend.backend.wp_Close runner.wp_checkLeases
 
@@ -880,27 +880,27 @@ theorem stream.wp_complete :
     EtcdGrove.mvccfull.stream.complete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.stream.complete.wp_proof stream.wp_expect
 
-theorem runner.wp_endEpoch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_endEpoch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.endEpoch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.endEpoch.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_errVars_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds stream.wp_complete _root_.Perennial.time.wp_Sleep context.wp_TODO runner.wp_genKey wp_check
 
-theorem runner.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.restart.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.restart.wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds runner.wp_stopReaders runner.wp_endEpoch runner.wp_shut runner.wp_open runner.wp_startEpoch runner.wp_startReaders
 
-theorem runner.wp_write [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_write [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.write.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.write.wp_proof wp_pick runner.wp_gen runner.wp_apply runner.wp_restore runner.wp_restart runner.wp_checkLeases
 
-theorem runner.wp_checkAll [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem runner.wp_checkAll [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.runner.checkAll.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.runner.checkAll.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds history.wp_snapshot traceutil.wp_TODO context.wp_TODO wp_checkRangeAt
 
-theorem wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_Run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.Run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.Run.wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds wp_normalize wp_walkKeys zap.wp_NewNop wp_memberPath runner.wp_newMember runner.wp_startEpoch runner.wp_startReaders runner.wp_write runner.wp_stopReaders wp_hashing runner.wp_endEpoch runner.wp_shut runner.wp_open runner.wp_checkAll
 
-theorem wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.Main.wp_proof wp_MainConfig wp_Run
 
@@ -912,7 +912,7 @@ theorem wp_inScope :
     EtcdGrove.mvccfull.inScope.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.inScope.wp_proof wp_hashing wp_weightsFit
 
-theorem wp_MainAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_MainAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.mvccfull.MainAt.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mvccfull.MainAt.wp_proof wp_dirFits wp_absent wp_drawConfig wp_inScope wp_FilePaths wp_Run
 

@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-theorem v3alarm.AlarmStore.wp_RecoverPr :
+theorem v3alarm.AlarmStore.wp_RecoverPr [HasExt reflectExt] :
     v3alarm.AlarmStore.Recover.specPr (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Recover.wp_proofPr
     (v3alarm.AlarmStore.restore.wp_proofObs schema.alarmBackend.wp_CreateAlarmBucket
@@ -38,7 +38,7 @@ theorem v3alarm.AlarmStore.wp_RecoverPr :
             backend.batchTxBuffered.wp_commit backend.batchTx.wp_Unlock)))
       v3alarm.AlarmStore.wp_addToMap)
 
-theorem membership.RaftCluster.wp_SetBackendPr :
+theorem membership.RaftCluster.wp_SetBackendPr [HasExt reflectExt] :
     membership.RaftCluster.SetBackend.specPr (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proofPr schema.membershipBackend.wp_MustCreateBackendBuckets
 
@@ -69,7 +69,7 @@ theorem incomingTicket_at (γ : ApplyNames) (π : ApplyPhys) (n : mvcc.KBReal) (
 /-- The successful open branch of applySnapshot, through SetBackend. The
 two reader slots are for apply and the storage monitor. The remaining
 write tokens are for lease, hook, cluster and alarm recovery. -/
-theorem wp_ci_installOpened
+theorem wp_ci_installOpened [HasExt reflectExt]
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (CP : w64 → w64 → w64 → IProp GF)
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π : ApplyPhys)

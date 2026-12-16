@@ -36,7 +36,7 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 variable [_root_.Perennial.net.Assumptions]
 
 /-- The member's token registry and current lessor discharge authenticated service registration. -/
-theorem Serve_dist.specAtOn_live (lm : lease.Mode) :
+theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
     Serve_dist.specAtMode (GF := GF) (hG := hG) true lm := by
   have wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG) :=
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server

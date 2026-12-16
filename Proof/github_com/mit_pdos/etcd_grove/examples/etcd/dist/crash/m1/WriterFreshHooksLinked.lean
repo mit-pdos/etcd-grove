@@ -26,7 +26,7 @@ variable [HasExt reflectExt] [HasExt idIssueExt]
 
 /-- The guarded first save keeps the opening gate and the registration for
 the commit observer, and changes the batch lock to the held row. -/
-theorem openSeed_hooksGuarded_freshHeld (threshold : Nat) (gBoot γb : GName)
+theorem openSeed_hooksGuarded_freshHeld [HasExt reflectExt] (threshold : Nat) (gBoot γb : GName)
     (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (ci : Loc) (P : BParams) (W : IProp GF) (bh lg : Loc)
     (hP : ciKeys P) (hH : hooksParams P)
     (hc : P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName

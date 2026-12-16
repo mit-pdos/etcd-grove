@@ -528,7 +528,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
 handlers' run contracts at the member's specs in its lease mode `lm` (as `etcdstart.kv_lease_served`'s,
 from the lease service `grpcLeaseUp` registered, the lease reads' and grant's server contracts and the
 run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`). -/
-theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem leaseEnts_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
     (γk : KVNames) (hk : kvCongr ρ.kv γk)

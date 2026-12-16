@@ -49,7 +49,7 @@ theorem freshPhaseTicket_handoff (γr : ReadNames) (π : ApplyPhys) (d : mvcc.KB
 
 /-- The fresh log is empty. Split the writer's log share between the
 caller and the observer while the store is visible only through the timer. -/
-theorem freshPhaseTicket_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
+theorem freshPhaseTicket_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (lw gr ρ : GName) (kv : GoInterface) (γm : MvccName)
     (Pk : IProp GF) (r k : GName) (hlog : γr.kv.log0 = [[], []]) :

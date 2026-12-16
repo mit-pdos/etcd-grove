@@ -298,6 +298,7 @@ public import Proof.go_etcd_io.bbolt.node__write
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.internal.gomodel.Link
+public import Perennial.Proof.internal.reflectlite.Link
 public import Perennial.Proof.sort.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
@@ -912,20 +913,20 @@ theorem internal.common.Pgids.wp_Merge :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids
 
-theorem sort.wp_SliceIsSorted :
+theorem sort.wp_SliceIsSorted [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.sort.SliceIsSorted.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.sort.SliceIsSorted.wp_proof
+  _root_.Perennial.EtcdGrove.sort.SliceIsSorted.wp_proof _root_.Perennial.internal.reflectlite.wp_ValueOf _root_.Perennial.internal.reflectlite.Value.wp_Len
 
 theorem reflect.wp_DeepEqual_pgidSet :
     _root_.Perennial.EtcdGrove.reflect.DeepEqual.spec_pgidSet (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.reflect.DeepEqual.wp_proof_pgidSet
 
 /-- The callees the freelist implementations' contracts rest on. -/
-theorem freelistCallees :
+theorem freelistCallees [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.FLCallees (GF := GF) (hG := hG) :=
   ⟨_root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Verify, _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.wp_Merge, _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted, _root_.Perennial.EtcdGrove.bbolt.reflect.wp_DeepEqual_pgidSet, _root_.Perennial.EtcdGrove.bbolt.pidSetDelete_holds⟩
 
-theorem internal.freelist.Interface.wp_Allocate :
+theorem internal.freelist.Interface.wp_Allocate [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Allocate.wp_proof (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_allocate _root_.Perennial.EtcdGrove.bbolt.freelistCallees)
 
@@ -941,7 +942,7 @@ theorem internal.common.Meta.wp_SetPgid :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.SetPgid.wp_proof
 
-theorem DB.wp_allocate :
+theorem DB.wp_allocate [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.allocate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.allocate.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_growSize _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmap _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetOverflow _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetPgid _root_.Perennial.sync.Pool.wp_Get _root_.Perennial.EtcdGrove.bbolt.errMaxSizeOk_holds _root_.Perennial.EtcdGrove.bbolt.pagePoolNew_holds
 
@@ -953,7 +954,7 @@ theorem TxStats.wp_IncPageAlloc :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncPageAlloc.wp_proof
 
-theorem Tx.wp_allocate :
+theorem Tx.wp_allocate [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.allocate.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
 
@@ -1021,7 +1022,7 @@ theorem TxStats.wp_IncSpill :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncSpill.wp_proof
 
-theorem Spill.node.wp_spill' :
+theorem Spill.node.wp_spill' [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Spill.node.spill.spec' (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Spill.node.spill.wp_proof' _root_.Perennial.EtcdGrove.bbolt.sort.wp_Sort _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.bytes.wp_Compare _root_.Perennial.EtcdGrove.bbolt.Tx.wp_allocate _root_.Perennial.EtcdGrove.bbolt.Tx.wp_page _root_.Perennial.EtcdGrove.bbolt.node.wp_split _root_.Perennial.EtcdGrove.bbolt.node.wp_write _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpill _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
 
@@ -1029,7 +1030,7 @@ theorem Bucket.wp_write :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.write.wp_proof _root_.Perennial.EtcdGrove.bbolt.node.wp_size _root_.Perennial.EtcdGrove.bbolt.node.wp_write
 
-theorem Bucket.wp_spill :
+theorem Bucket.wp_spill [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof _root_.Perennial.EtcdGrove.bbolt.Spill.node.wp_spill' _root_.Perennial.EtcdGrove.bbolt.node.wp_root _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_inlineable _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_free _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_write
 
@@ -1101,19 +1102,19 @@ theorem DB.wp_beginTx :
     _root_.Perennial.EtcdGrove.bbolt.DB.beginTx.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.beginTx.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
 
-theorem internal.freelist.Interface.wp_ReleasePendingPages :
+theorem internal.freelist.Interface.wp_ReleasePendingPages [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.ReleasePendingPages.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).mergeSpans)
 
-theorem DB.wp_beginRWTx :
+theorem DB.wp_beginRWTx [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.beginRWTx.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_ReleasePendingPages
 
-theorem DB.wp_Begin_err :
+theorem DB.wp_Begin_err [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginRWTx
 
-theorem DB.wp_Begin :
+theorem DB.wp_Begin [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.Begin.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Begin.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err
 
@@ -1173,7 +1174,7 @@ theorem Tx.wp_Rollback_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_r
 
-theorem DB.wp_View :
+theorem DB.wp_View [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.View.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
 
@@ -1345,19 +1346,19 @@ theorem internal.common.Page.wp_FreelistPageIds :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageIds.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.FreelistPageIds.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeIndex
 
-theorem internal.freelist.Interface.wp_Read :
+theorem internal.freelist.Interface.wp_Read [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Read.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds
 
-theorem internal.freelist.Interface.wp_Init :
+theorem internal.freelist.Interface.wp_Init [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Init.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init)
 
-theorem internal.freelist.Interface.wp_FreeCount :
+theorem internal.freelist.Interface.wp_FreeCount [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.FreeCount.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount)
 
-theorem DB.wp_loadFreelist_open :
+theorem DB.wp_loadFreelist_open [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.spec_open (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.loadFreelist.wp_proof_open _root_.Perennial.EtcdGrove.bbolt.wp_newFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Read _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Init _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages
 
@@ -1421,11 +1422,11 @@ theorem internal.freelist.Interface.wp_Rollback :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Rollback.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Rollback.wp_proof
 
-theorem internal.freelist.Interface.wp_NoSyncReload :
+theorem internal.freelist.Interface.wp_NoSyncReload [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.NoSyncReload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init)
 
-theorem internal.freelist.Interface.wp_Reload :
+theorem internal.freelist.Interface.wp_Reload [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Reload.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).init) _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_IsFreelistPage _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_FreelistPageIds (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freePageIds)
 
@@ -1433,27 +1434,27 @@ theorem internal.freelist.Interface.wp_PendingCount :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.PendingCount.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.PendingCount.wp_proof
 
-theorem internal.freelist.Interface.wp_EstimatedWritePageSize :
+theorem internal.freelist.Interface.wp_EstimatedWritePageSize [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.EstimatedWritePageSize.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount)
 
-theorem Tx.wp_close_w :
+theorem Tx.wp_close_w [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.close_w.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_FreeCount _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_PendingCount _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize
 
-theorem Tx.wp_rollback_f :
+theorem Tx.wp_rollback_f [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.rollback_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
 
-theorem Tx.wp_allocate_f :
+theorem Tx.wp_allocate_f [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.allocate_f.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_allocate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageCount _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncPageAlloc
 
-theorem internal.freelist.Interface.wp_Write :
+theorem internal.freelist.Interface.wp_Write [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.Write.wp_proof (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freeCount) (fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract _root_.Perennial.EtcdGrove.bbolt.freelistCallees I a h).freePageIds) _root_.Perennial.EtcdGrove.bbolt.wp_Mergepgids _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetCount _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeAdd
 
-theorem Tx.wp_commitFreelist :
+theorem Tx.wp_commitFreelist [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.commitFreelist.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_allocate_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_EstimatedWritePageSize _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Write _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id
 
@@ -1497,7 +1498,7 @@ theorem TxStats.wp_IncWriteTime :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.TxStats.IncWriteTime.wp_proof
 
-theorem Tx.wp_Commit_err [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Tx.wp_Commit_err [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Commit_err.wp_proof' _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_ID _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_rebalance _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_spill _root_.Perennial.EtcdGrove.bbolt.Tx.wp_rollback_f _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w _root_.Perennial.EtcdGrove.bbolt.Tx.wp_commitFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_grow _root_.Perennial.EtcdGrove.bbolt.Tx.wp_write_ext _root_.Perennial.EtcdGrove.bbolt.Tx.wp_writeMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_GetRebalance _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncRebalanceTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncSpillTime _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWriteTime _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetFreelist _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_RootPage _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Free
 
@@ -1509,11 +1510,11 @@ theorem fs.FileMode.wp_String :
     _root_.Perennial.EtcdGrove.fs.FileMode.String.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof
 
-theorem wp_Open [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_Open [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateSnc _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateDirS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.DB.wp_initC
 
-theorem Spill.Bucket.wp_spillC :
+theorem Spill.Bucket.wp_spillC [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.specC (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.wp_child _root_.Perennial.EtcdGrove.bbolt.Spill.node.wp_spill' _root_.Perennial.EtcdGrove.bbolt.node.wp_root _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.InBucket.wp_SetRootPage
 
@@ -1521,7 +1522,7 @@ theorem Tx.wp_Bucket :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Bucket.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_r _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w
 
-theorem Tx.wp_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Tx.wp_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Commit.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err
 
@@ -1545,7 +1546,7 @@ theorem Tx.wp_DeleteBucket :
     _root_.Perennial.EtcdGrove.bbolt.Tx.DeleteBucket.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.DeleteBucket.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_ForEachBucket_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_del _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_free_dead _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.bytes.wp_Equal
 
-theorem Tx.wp_Rollback :
+theorem Tx.wp_Rollback [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
 
@@ -1577,7 +1578,7 @@ theorem Tx.wp_WriteTo :
     _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_DecTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.fmt.wp_ErrorfPlain _root_.Perennial.EtcdGrove.bbolt.io.wp_NewSectionReader _root_.Perennial.EtcdGrove.bbolt.io.wp_CopyN _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt
 
-theorem Tx.wp_rollback :
+theorem Tx.wp_rollback [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Freelist _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Rollback _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.DB.wp_freepages _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_NoSyncReload _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_Reload _root_.Perennial.EtcdGrove.bbolt.DB.wp_page _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_w
 
@@ -1645,7 +1646,7 @@ theorem internal.freelist.hashMap.wp_freePageIds :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.freePageIds.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_FreeCount
 
-theorem internal.freelist.hashMap.wp_Init :
+theorem internal.freelist.hashMap.wp_Init [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.Init.wp_proof _root_.Perennial.EtcdGrove.bbolt.sort.wp_SliceIsSorted _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_addSpan _root_.Perennial.EtcdGrove.bbolt.internal.freelist.hashMap.wp_freePageIds
 

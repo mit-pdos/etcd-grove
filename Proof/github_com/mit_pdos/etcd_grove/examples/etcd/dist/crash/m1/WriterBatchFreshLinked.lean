@@ -33,7 +33,7 @@ set_option maxHeartbeats 1600000
 
 /-- Preserve the held family while projecting the publication certificate
 needed by the lease-primary claim. -/
-theorem EtcdServer.wp_applyEntryNormalCrFreshH (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryNormalCrFreshH [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     {TMsch : Cluster → ApplyNames → TMFam GF}
     (tk : Option (ApplyLeaseTicket GF))
@@ -54,7 +54,7 @@ theorem EtcdServer.wp_applyEntryNormalCrFreshH (γil g lw : GName) (qo : Option 
   icases Ht with ⟨-, #Hp⟩
   imodintro; iexact Hp
 
-theorem EtcdServer.wp_applyCrFreshH (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyCrFreshH [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     {TMsch : Cluster → ApplyNames → TMFam GF}
     (tk : Option (ApplyLeaseTicket GF))
@@ -83,7 +83,7 @@ theorem EtcdServer.wp_applyCrFreshH (γil g lw : GName) (qo : Option Qp) (W : Wr
 
 /-- Fresh startup retains the zero-or-published guard through both
 snapshot creation and the final commit. -/
-theorem EtcdServer.wp_batchCrFreshH (γil g lw : GName) (qo : Option Qp)
+theorem EtcdServer.wp_batchCrFreshH [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L))
     (hrm : SrvLent.rmOptTH (fun cl => freshClaimRow cl r lw IrB QB) (fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB) (some L))
@@ -129,7 +129,7 @@ namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
-theorem memberPinned_batchFreshH (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberPinned_batchFreshH [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (p : GName) (s : Loc) (k0 : Nat)
     (γil g lw : GName) (r : Option Nat) (IrB : BNames → IProp etcdDistGF)
     (QB : BNames → w64 → IProp etcdDistGF)
@@ -155,7 +155,7 @@ theorem memberPinned_batchFreshH (π : NetProtoGS) (a : Inputs) (L : GooseLocalG
     (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 /-- The same pinned job with the writer name carried in the snapshot row. -/
-theorem memberPinned_batchFreshH_atWriter (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberPinned_batchFreshH_atWriter [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (p : GName) (s : Loc) (k0 : Nat)
     (γil g lw : GName) (r : Option Nat) (IrB : BNames → IProp etcdDistGF)
     (QB : BNames → w64 → IProp etcdDistGF)

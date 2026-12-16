@@ -7,7 +7,6 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/bbolt/(Link|Results)\.lean$
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom sort.SliceIsSorted.implOk 8378477235256374625
 axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.Splice.impl

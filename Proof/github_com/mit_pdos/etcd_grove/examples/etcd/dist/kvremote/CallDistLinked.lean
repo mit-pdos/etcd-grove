@@ -224,7 +224,7 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   · iright
     ipureintro; exact Herr.1
 
-theorem client_Txn_dist_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
+theorem client_Txn_dist_law_holds [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
   intro π cl api eps V Γ ci cd
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce⟩ HΦ
   ihave #Hkc' := Hkc

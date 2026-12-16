@@ -181,6 +181,8 @@ theorem hashMap.Init.wp_proof (hSIS : _root_.Perennial.EtcdGrove.sort.SliceIsSor
   wp_apply (hSIS _ _ _ iprop(pgids_ptr ↦ ids ∗ ids ↦* xs)
     (fun i j => decide (uint.Z (xs.getD i 0) < uint.Z (xs.getD j 0)))) $$ [pgids Hids]
   · iframe
+    isplitr
+    · ipureintro; exact Hxl.2
     imodintro
     iintro %i %j %Φ' %Hij ⟨pgids, Hids⟩ HΦ'
     wp_auto

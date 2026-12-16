@@ -14,7 +14,6 @@ axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom sort.SliceIsSorted.implOk 8378477235256374625
 axiom strings.ToLower.implOk 14179716517871294689
 axiom txnRequestStringer.String.implOk 3235926084110899329
 axiom zap.Stack.implOk 3764663076461876240

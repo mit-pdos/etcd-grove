@@ -43,7 +43,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`recoverSnapshot` on hard-stopped files, linked** (`recoverSnapshot.wp_proofAtM` at `nt = true` and the form
 `walFilesRH`, over `wal.ValidSnapshotEntries.specFilesAt_H`). -/
-theorem recoverSnapshot.wp_hardLinked
+theorem recoverSnapshot.wp_hardLinked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     recoverSnapshot.specAtM (GF := GF) (hG := hG) true (fun _ => walFilesRH) walFilesTorn (fun _ => iprop(True))
@@ -59,7 +59,7 @@ theorem recoverSnapshot.wp_hardLinked
 /-- **`bootstrapBackend(cfg, true)` on hard-stopped files, linked** (`bootstrapBackend.wp_proofRestartAt` at
 `nt = true` and the form `walFilesRH`; the callees as `wp_bootstrapBackendRestartT`'s, `recoverSnapshot` at the
 form). -/
-theorem bootstrapBackend.wp_restartAtH_linked
+theorem bootstrapBackend.wp_restartAtH_linked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
@@ -81,7 +81,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The three `haveWAL` laws of `bootFirstG` at a hard-stopped WAL, linked** (`bootFirstG.haveWAL_hard` at
 `bootstrapBackend.wp_restartAtH_linked`, `wp_bootstrapWalDirWriteable`, `wp_openWALFromSnapshot`). -/
-theorem bootFirstG.haveWAL_hard_linked [inj : go.BasicIntoValInj]
+theorem bootFirstG.haveWAL_hard_linked [HasExt reflectExt] [inj : go.BasicIntoValInj]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -105,7 +105,7 @@ theorem bootFirstG.haveWAL_hard_linked [inj : go.BasicIntoValInj]
 
 /-- (D1e) **`recoverSnapshot` on torn files, linked** (`recoverSnapshot.wp_proofAtM` at `nt = false` and the form
 `walFilesTorn`, over `wal.ValidSnapshotEntries.specFilesAt_TT` of the server Link's pending torn law). -/
-theorem recoverSnapshot.wp_tornLinked
+theorem recoverSnapshot.wp_tornLinked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
@@ -124,7 +124,7 @@ theorem recoverSnapshot.wp_tornLinked
 
 /-- (D1e) **`bootstrapBackend(cfg, true)` on torn files, linked** (`bootstrapBackend.wp_proofRestartAt` at `nt = false`
 and the form `walFilesTorn`). -/
-theorem bootstrapBackend.wp_restartAtT_linked
+theorem bootstrapBackend.wp_restartAtT_linked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
@@ -148,7 +148,7 @@ theorem bootstrapBackend.wp_restartAtT_linked
 /-- (D1e) **The three `haveWAL` laws of `bootFirstG` at a torn WAL, linked** (`bootFirstG.haveWAL_tornA` at
 `bootstrapBackend.wp_restartAtT_linked`, `wp_bootstrapWalDirWriteable`, `wp_openWALFromSnapshot`; the server Link's
 pending hypotheses `h_ConfState__String`, `h_etcdserver_bootstrapBackendMetaSnap`, `h_tornLaw`). -/
-theorem bootFirstG.haveWAL_tornA_linked [inj : go.BasicIntoValInj]
+theorem bootFirstG.haveWAL_tornA_linked [HasExt reflectExt] [inj : go.BasicIntoValInj]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     (h_tornLaw : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
@@ -176,7 +176,7 @@ theorem bootFirstG.haveWAL_tornA_linked [inj : go.BasicIntoValInj]
 
 /-- (t0) **`recoverSnapshot` on a first start's torn files, linked** (`recoverSnapshot.wp_proofAtM` at `nt = true` and
 the form `walFilesTornF`, over the `?` law `wal.ValidSnapshotEntries.tornFreshLaw`). -/
-theorem recoverSnapshot.wp_torn0Linked
+theorem recoverSnapshot.wp_torn0Linked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_tornFreshLaw : wal.ValidSnapshotEntries.tornFreshLaw (GF := GF) (hG := hG))
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
@@ -193,7 +193,7 @@ theorem recoverSnapshot.wp_torn0Linked
 
 /-- (t0) **`bootstrapBackend(cfg, true)` on a first start's torn files, linked** (`bootstrapBackend.wp_proofRestartAt`
 at `nt = true` and the form `walFilesTornF`). -/
-theorem bootstrapBackend.wp_restartAtT0_linked
+theorem bootstrapBackend.wp_restartAtT0_linked [HasExt reflectExt]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     (h_tornFreshLaw : wal.ValidSnapshotEntries.tornFreshLaw (GF := GF) (hG := hG))
@@ -216,7 +216,7 @@ theorem bootstrapBackend.wp_restartAtT0_linked
 linked** (`bootFirstG.haveWAL_tornA0` at `bootstrapBackend.wp_restartAtT0_linked`, `wp_bootstrapWalDirWriteable`,
 `wp_openWALFromSnapshot`; the server Link's pending hypotheses `h_ConfState__String`,
 `h_etcdserver_bootstrapBackendMetaSnap`, and the `?` law `h_tornFreshLaw`). -/
-theorem bootFirstG.haveWAL_tornA0_linked [inj : go.BasicIntoValInj]
+theorem bootFirstG.haveWAL_tornA0_linked [HasExt reflectExt] [inj : go.BasicIntoValInj]
     (h_ConfState__String : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
     (h_etcdserver_bootstrapBackendMetaSnap : bootstrapBackendMetaSnap.spec (GF := GF) (hG := hG))
     (h_tornFreshLaw : wal.ValidSnapshotEntries.tornFreshLaw (GF := GF) (hG := hG))

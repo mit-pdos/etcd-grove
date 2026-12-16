@@ -371,7 +371,7 @@ abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
             backend.wbTok d.γB ∗ £ 1 ∗ £ 1 }}
 
 set_option maxRecDepth 100000 in
-theorem bootstrapBackend.wp_proofFirstFreshWriter
+theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))

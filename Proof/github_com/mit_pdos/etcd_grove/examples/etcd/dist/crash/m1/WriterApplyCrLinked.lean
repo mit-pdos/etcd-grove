@@ -36,7 +36,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 open go_etcd_io.etcd.api.v3
 set_option maxHeartbeats 1600000
 
-private theorem applyCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+private theorem applyCr [HasExt reflectExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF} {TMsc : Cluster → TMFam GF}
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
@@ -66,7 +66,7 @@ private theorem applyCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
       iintro ⟨-, %h⟩
       ipureintro; exact fun _ => h)
 
-theorem EtcdServer.wp_applyCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyCrRestart [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
     {TMsch : Cluster → ApplyNames → TMFam GF}
@@ -87,7 +87,7 @@ theorem EtcdServer.wp_applyCrRestart (γil g lw : GName) (qo : Option Qp) (W : W
   · iframe Hp; ileft; ipureintro; exact hn
   iright; iexact Hr
 
-theorem EtcdServer.wp_applyCrFresh (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyCrFresh [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (tk : Option (ApplyLeaseTicket GF))
     (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
@@ -102,7 +102,7 @@ theorem EtcdServer.wp_applyCrFresh (γil g lw : GName) (qo : Option Qp) (W : Wri
 
 /-- A batch at one backend generation. Both ways of taking a snapshot
 use the same lock family and the same installed writer as the entries. -/
-theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_batchCr [HasExt reflectExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF} {TMsc : Cluster → TMFam GF}
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family: the floor raise and both freeze
@@ -160,7 +160,7 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     hCP hFz hOb row
 
 /-- Fresh startup uses the zero-or-published guard on the saved index to freeze the batch. -/
-theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)
+theorem EtcdServer.wp_batchCrFresh [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptT (fun cl => freshClaimRow cl r lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
@@ -176,7 +176,7 @@ theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)
     (fun cl => freshClaimRow_obs cl r lw IrB QB) row
 
 /-- On restart the saved certificate provides both freeze laws. -/
-theorem EtcdServer.wp_batchCrRestart (γil g lw : GName) (qo : Option Qp)
+theorem EtcdServer.wp_batchCrRestart [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptT (fun cl => rtClaimRow cl r lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
@@ -196,7 +196,7 @@ theorem EtcdServer.wp_batchCrRestart (γil g lw : GName) (qo : Option Qp)
 `wp_batchCrRestart` with the server view's held lock at `heldClaimRow (rtMeta cl r) lw IrB QB` (the selected
 writer's, `WriterIncomingHooks`): the floor raise at it an argument, both freeze laws codex-1's
 (`rtClaimRow_freezeDH`/`rtClaimRow_freezeH`, `WriterFreezeLawsLinked`). -/
-theorem EtcdServer.wp_batchCrRestartH (γil g lw : GName) (qo : Option Qp)
+theorem EtcdServer.wp_batchCrRestartH [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L))
     (hrm : SrvLent.rmOptTH (fun cl => rtClaimRow cl r lw IrB QB) (fun cl => heldClaimRow (rtMeta cl r) lw IrB QB) (some L))

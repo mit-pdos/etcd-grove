@@ -474,7 +474,7 @@ theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option 
 
 /-- All normal entries at the combined link. The same installed hook supplies the metadata
 accessor to the KV, grant, revocation, lease-primary, cluster and compaction writers. -/
-theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryNormalCrBootOpt [HasExt reflectExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
     (TMsc : Cluster → TMFam GF)
@@ -517,7 +517,7 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     (fun _ => writerMaskedOpsCrBootOpt γil qo) tk (fun _ => hpri)
 
 /-- Restart uses the saved index and the claim row held by the pre-save lock. -/
-theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryNormalCrRestart [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
     {TMsch : Cluster → ApplyNames → TMFam GF}
@@ -542,7 +542,7 @@ theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option
 
 /-- On fresh boot the incoming entry already carries the publication guard
 needed to change the lease-primary claim. -/
-theorem EtcdServer.wp_applyEntryNormalCrFresh (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryNormalCrFresh [HasExt reflectExt] (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (tk : Option (ApplyLeaseTicket GF))
     (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)

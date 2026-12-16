@@ -47,7 +47,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 4. Transitions Stage 1 -> Stage 2 (`restartWireInv_to_kvs`).
 5. Transitions Stage 2 -> Published (`restartWireInv_crPublish`), yielding
    `□ restartPublished (some lw) γr bk ρ γs` and the split `lendHalf` (`1/4` + `1/4`) shares. -/
-theorem restart_wire_full_lifecycle_uTrue_test
+theorem restart_wire_full_lifecycle_uTrue_test [HasExt reflectExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ReceiptBoundLe GF (2 ^ 48)]
     (lg : Loc) (le : GoInterface) (cfg : StoreConfig) (bk : mvcc.KBReal)
@@ -193,7 +193,7 @@ theorem restart_wire_full_lifecycle_uTrue_test
 /-- Isolated test exercising `restartPrePubInv_obs_wired_lc` directly over unmodified
 `RestartInterval2Linked.restartPrePubInv ... (some lw)` (`restartPrePubInv_access` at Option B's `£ 1`,
 branching before needing `metaIdx S = metaIdx D`). -/
-theorem restart_wire_direct_access_test
+theorem restart_wire_direct_access_test [HasExt reflectExt]
     (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
     (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName) (γs : KVSNames)
     (lw γil : GName) (q : Qp) (Ir : IProp GF) (Q : w64 → IProp GF)
@@ -268,7 +268,7 @@ theorem restart_open_gate_recovery_test
 /-- Isolated end-to-end test for **Branch B (selected open -> release -> `mvcc.New` `u = true` ->
 `to_kvs` -> `crPublish` -> post-publication `restartLendInv_retire_postPub_lendRead` -> `lendHalf` for
 `crSwap`)** of the flat 4-arm `restartOpenGateInv` + timeless `restartLendInv`. -/
-theorem restart_open_gate_selected_uTrue_test
+theorem restart_open_gate_selected_uTrue_test [HasExt reflectExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ReceiptBoundLe GF (2 ^ 48)]
     (lg : Loc) (le : GoInterface) (cfg : StoreConfig) (bk : mvcc.KBReal)

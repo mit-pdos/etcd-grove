@@ -28,7 +28,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 /-- I-L. The actual apply loop with the installed writer and its raw-map invariant.
 The remaining entry handler is exactly the normal-entry handler at the same two indices. -/
-theorem EtcdServer.wp_applyWriter (γil : GName)
+theorem EtcdServer.wp_applyWriter [HasExt reflectExt] (γil : GName)
     (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
       (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)) :
     EtcdServer.apply.spec (GF := GF) (hG := hG)
@@ -43,7 +43,7 @@ theorem EtcdServer.wp_applyWriter (γil : GName)
 
 /-- I-L. Run the batch at the writer using the installed apply loop.
 The image window k0 stays fixed even when the recovered voter count differs. -/
-theorem EtcdServer.wp_writerBatchAt (γil : GName)
+theorem EtcdServer.wp_writerBatchAt [HasExt reflectExt] (γil : GName)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF) (hok : L.startOk)
     (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) prs) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) prs :=
@@ -73,7 +73,7 @@ theorem EtcdServer.wp_writerBatchAt (γil : GName)
     schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 
 /-- I-L. The writer batch at the committed backend's nontrivial rest predicate. -/
-theorem EtcdServer.wp_writerBatchPhysical (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+theorem EtcdServer.wp_writerBatchPhysical [HasExt reflectExt] (γil : GName) (L : SrvLent GF) (hok : L.startOk)
     (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
       (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L)
@@ -81,13 +81,13 @@ theorem EtcdServer.wp_writerBatchPhysical (γil : GName) (L : SrvLent GF) (hok :
   EtcdServer.wp_writerBatchAt γil _ L hok (EtcdServer.wp_applyWriter γil hNormal)
 
 /-- I-L. The original batch instance with the plain raw-map predicate. -/
-theorem EtcdServer.wp_writerBatch (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+theorem EtcdServer.wp_writerBatch [HasExt reflectExt] (γil : GName) (L : SrvLent GF) (hok : L.startOk)
     (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) :=
   EtcdServer.wp_writerBatchAt γil (fun _ _ _ _ => iprop(True)) L hok ha
 
 /-- I-L. Combine the writer batch with the snapshot branch of run. -/
-theorem EtcdServer.wp_writerRun (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+theorem EtcdServer.wp_writerRun [HasExt reflectExt] (γil : GName) (L : SrvLent GF) (hok : L.startOk)
     (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) :=
   EtcdServer.wp_runL_of_batch _ (fun γr k0 lw => snapLink_writer γr lw k0 γil) L hok.2.2

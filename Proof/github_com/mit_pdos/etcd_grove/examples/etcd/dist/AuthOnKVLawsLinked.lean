@@ -45,7 +45,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **C2's law holds** (see the file header): `client.etcd_kvRunOksM` at an auth-on member. -/
-theorem Serve_dist.kvWriteC2_law_holds : Serve_dist.kvWriteC2.law (GF := GF) := by
+theorem Serve_dist.kvWriteC2_law_holds [HasExt reflectExt] : Serve_dist.kvWriteC2.law (GF := GF) := by
   intro p q s E ρ γr cid mid n il im iu hon HL
   rw [hon]
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp⟩
