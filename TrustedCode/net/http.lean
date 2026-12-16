@@ -176,6 +176,36 @@ of the `Assumptions`; the claim made about it is the trust-boundary axiom `bodyR
 body, `notes/axiom-review/pinS-http2.md`). -/
 opaque noBody.Read.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `transport.go:3250` `func (es *bodyEOFSignal) Read(p []byte) (n int, err error)`: under `es.mu`, `errReadOnClosedResBody` once closed or the sticky read error; else `es.body.Read(p)` (the `*body` or `noBody` it wraps), recording a first error and passing it through `es.fn` (the read loop's: `io.EOF` hands the connection back, another error becomes the connection's cancellation cause if any). **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `respRead_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque bodyEOFSignal.Read.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `transport.go:3273` `func (es *bodyEOFSignal) Close() error`: under `es.mu`, `nil` if already closed; else marks it closed and runs `es.earlyCloseFn` (the read loop's, before any read error: returns `nil`), or returns `nil` after a non-`EOF` read error, or `es.body.Close()` through `es.fn`. **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `RespClose_typedOk`, `RespCloseAny_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque bodyEOFSignal.Close.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `transport.go:3401` `func (gz *gzipReader) Read(p []byte) (n int, err error)`: acquires its `*gzip.Reader` (created over `gz.body`, the `*bodyEOFSignal`, on the first read; the sticky error, or `errReadOnClosedResBody` once closed), reads through it and releases it. **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `respRead_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque gzipReader.Read.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `transport.go:3411` `func (gz *gzipReader) Close() error`: `gz.close()` (returns its `*gzip.Reader` to the pool and makes later reads fail with `errReadOnClosedResBody`), then `gz.body.Close()` (the `*bodyEOFSignal`'s). **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `RespClose_typedOk`, `RespCloseAny_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque gzipReader.Close.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `client.go:997` `func (b *cancelTimerBody) Read(p []byte) (n int, err error)`: `b.rc.Read(p)` (the round tripper's body); an error other than `io.EOF` replaced by a `*timeoutError` if the client's timer fired (`b.reqDidTimeout()`). **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `respRead_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque cancelTimerBody.Read.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `client.go:1011` `func (b *cancelTimerBody) Close() error`: `b.rc.Close()`, then `b.stop()` (stops the client's timer), returning the former's error. **An `opaque` body, not a model** (etcd-grove#94 batch B r3, 2026-12-16): pinned by its `_unfold` field
+of the `Assumptions`; the claim made about it is the trust-boundary axiom `RespClose_typedOk`, `RespCloseAny_typedOk` (a client response's body,
+`notes/axiom-review/pinB-r3.md`). -/
+opaque cancelTimerBody.Close.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

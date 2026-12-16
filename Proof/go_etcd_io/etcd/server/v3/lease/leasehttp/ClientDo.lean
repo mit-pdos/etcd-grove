@@ -50,7 +50,7 @@ def leasehttp.doRespP (Q : http.HttpPreds GF) (H : http.HttpNet GF) (R : http.HR
     ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (rd : GoInterface),
       http.respAt resp st rd (fun hc => ∃ hs, (H.proto R.host).rhdr R hs ∧ http.srvView hs hc) ∗
       (□ ∃ w, (H.proto R.host).resp R γk st w) ∗
-      Q.respReader H rd R γk st [] ∗ http.respCloserP Q rd ∗
+      http.respReaderP Q H rd R γk st [] ∗ http.respCloserP Q rd ∗
       □ (∀ e, http.readErrOfP Q rd e -∗ http.transportErrP Q ctx e))
 
 /-- `leasehttp.ClientDo.implSpec` over the predicates `Q` (etcd-grove#94 pinH H0). -/

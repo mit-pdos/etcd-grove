@@ -4,7 +4,8 @@ of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration 
 protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
 statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
-here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
+here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`, and (#94 pinB r1, 2026-12-16) `ReadFull_resp_ok` over it
+and `respRead_ok`; `Header.Set` and `Get`'s
 (`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
 `Proof/net/http/Proved.lean`, over net/http's and net/textproto's code.
 
@@ -214,6 +215,37 @@ def bodyStreamRead_typedSpec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err ∗
           ⌜_root_.Perennial.io.ptrTyped err⌝ }}
 
+/-! The client-side consumer specs, typed (etcd-grove#94 batch B r3, 2026-12-16): `X_spec` with the response body's
+type (`cliBodyTyOk`) as a premise; the `Assumptions` pin its methods. -/
+
+def respRead_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
+    (p : GoSlice) (xs : List w8) (eof : GoInterface),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
+        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
+          errStrOk err ∗ readErrOf rd err ∗ ⌜io.ptrTyped err⌝ ∗
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
+            □ (H.proto R.host).resp R γk st (r ++ ys)) }}
+
+def RespClose_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respReader H rd R γk st r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; True }}
+
+def RespCloseAny_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk),
+    rd = GoInterface.ok ri → cliBodyTyOk ri.ty →
+    ⊢ {{ respCloser (GF := GF) rd }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
+
 end implSpecs
 
 section predSpecs
@@ -299,7 +331,7 @@ def ClientGet_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop 
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γk : GName) (st : w64) (rd : GoInterface),
             respAt resp st rd (fun hc => ∃ hs, (H.proto a).rhdr (getReq a path) hs ∧ srvView hs hc) ∗
             (□ ∃ w, (H.proto a).resp (getReq a path) γk st w) ∗
-            Q.respReader H rd (getReq a path) γk st [] ∗ respCloserP Q rd }}
+            respReaderP Q H rd (getReq a path) γk st [] ∗ respCloserP Q rd }}
 
 def Handle_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (h : GoInterface),
@@ -397,23 +429,33 @@ def bodyStreamRead_implSpecP (bImpl nImpl eImpl : val) (Q : HttpPreds GF) : Prop
   bodyStreamRead_implSpec1P bImpl (go.GoType.PointerType _root_.Perennial.net.http.body.ty) Q ∧ bodyStreamRead_implSpec1P nImpl _root_.Perennial.net.http.noBody.ty Q ∧
     bodyStreamRead_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.expectContinueReader.ty) Q
 
-def respRead_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+/-! The client-side consumer specs over the pinned bodies (etcd-grove#94 pinH H0 on pinB r3, 2026-12-16): `X_typedSpec`
+with the method call replaced by the body `impl` applied to the receiver, one per type of `cliBodyTyOk`. -/
+
+def respRead_implSpec1P (impl : val) (t : go.GoType) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
     (p : GoSlice) (xs : List w8) (eof : GoInterface),
-    rd = GoInterface.ok ri →
-    ⊢ {{ Q.respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
-        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+    rd = GoInterface.ok ri → ri.ty = t →
+    ⊢ {{ respReaderP Q H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
+        (App (App (Val impl) (Val ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
           ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
           (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ Q.respReader H rd R γk st (r ++ ys) ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReaderP Q H rd R γk st (r ++ ys) ∗
           errStrOk err ∗ readErrOfP Q rd err ∗ ⌜io.ptrTyped err⌝ ∗
           (⌜err = eof ∧ R.meth ≠ go!"HEAD" ∧ R.meth ≠ go!"CONNECT"⌝ →
             □ (H.proto R.host).resp R γk st (r ++ ys)) }}
 
+def respRead_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  respRead_implSpec1P nImpl (_root_.Perennial.net.http.noBody.ty) Q H ∧
+    respRead_implSpec1P bImpl (go.GoType.PointerType _root_.Perennial.net.http.body.ty) Q H ∧
+    respRead_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty) Q H ∧
+    respRead_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q H ∧
+    respRead_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q H
+
 def respReadAny_of_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    Q.respReader H rd R γk st r ⊢ respReadAnyP Q rd
+    respReaderP Q H rd R γk st r ⊢ respReadAnyP Q rd
 
 def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface),
@@ -422,19 +464,33 @@ def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErrP Q err }}
 
-def RespClose_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+def RespClose_implSpec1P (impl : val) (t : go.GoType) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    rd = GoInterface.ok ri →
-    ⊢ {{ Q.respReader H rd R γk st r }}
-        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+    rd = GoInterface.ok ri → ri.ty = t →
+    ⊢ {{ respReaderP Q H rd R γk st r }}
+        (App (App (Val impl) (Val ri.v)) (Val #()))
       {{ (err : GoInterface), RET #err; True }}
 
-def RespCloseAny_specP (Q : HttpPreds GF) : Prop :=
+def RespClose_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  RespClose_implSpec1P nImpl (_root_.Perennial.net.http.noBody.ty) Q H ∧
+    RespClose_implSpec1P bImpl (go.GoType.PointerType _root_.Perennial.net.http.body.ty) Q H ∧
+    RespClose_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty) Q H ∧
+    RespClose_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q H ∧
+    RespClose_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q H
+
+def RespCloseAny_implSpec1P (impl : val) (t : go.GoType) (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk),
-    rd = GoInterface.ok ri →
+    rd = GoInterface.ok ri → ri.ty = t →
     ⊢ {{ respCloserP Q rd }}
-        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+        (App (App (Val impl) (Val ri.v)) (Val #()))
       {{ (err : GoInterface), RET #err; errStrOk err }}
+
+def RespCloseAny_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds GF) : Prop :=
+  RespCloseAny_implSpec1P nImpl (_root_.Perennial.net.http.noBody.ty) Q ∧
+    RespCloseAny_implSpec1P bImpl (go.GoType.PointerType _root_.Perennial.net.http.body.ty) Q ∧
+    RespCloseAny_implSpec1P eImpl (go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty) Q ∧
+    RespCloseAny_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q ∧
+    RespCloseAny_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q
 
 def URLString_specP (Q : HttpPreds GF) : Prop :=
   ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
@@ -625,14 +681,17 @@ axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] :
 axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
 
 /-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`).
+(etcd-grove#94 batch B r3, 2026-12-16) Typed (`respRead_typedSpec`): its body a `noBody`, `*body`, `*bodyEOFSignal`,
+`*gzipReader` or `*cancelTimerBody` (`cliBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`); `respRead_ok`
+is a theorem from it (`notes/axiom-review/pinB-r3.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `respRead_ok`. -/
-axiom respRead_okP (H : HttpNet GF) : respRead_specP (httpPredsLit : HttpPreds GF) H
-
-/-- `respRead_okP` at its old statement, `respRead_spec` (`rfl` of the predicates). -/
-theorem respRead_ok (H : HttpNet GF) : respRead_spec H :=
-  respRead_okP H
+theorem `respRead_typedOk`. -/
+axiom respRead_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    respRead_implSpecP _root_.Perennial.net.http.noBody.Read.impl _root_.Perennial.net.http.body.Read.impl
+      _root_.Perennial.net.http.bodyEOFSignal.Read.impl _root_.Perennial.net.http.gzipReader.Read.impl
+      _root_.Perennial.net.http.cancelTimerBody.Read.impl
+      (httpPredsLit : HttpPreds GF) H
 
 /-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
@@ -654,15 +713,17 @@ axiom ReadAll_any_okP [_root_.Perennial.io.Assumptions] : ReadAll_any_specP (htt
 theorem ReadAll_any_ok [_root_.Perennial.io.Assumptions] : ReadAll_any_spec (GF := GF) :=
   ReadAll_any_okP
 
-/-- A response body's `Close` (`RespClose_spec`).
+/-- A response body's `Close` (`RespClose_spec`). (etcd-grove#94 batch B r3, 2026-12-16) Typed (`RespClose_typedSpec`):
+its body of `cliBodyTyOk`, whose method the `Assumptions` pin (goose `trusted`, `noBody.Close` translated);
+`RespClose_ok` is a theorem from it (`notes/axiom-review/pinB-r3.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `RespClose_ok`. -/
-axiom RespClose_okP (H : HttpNet GF) : RespClose_specP (httpPredsLit : HttpPreds GF) H
-
-/-- `RespClose_okP` at its old statement, `RespClose_spec` (`rfl` of the predicates). -/
-theorem RespClose_ok (H : HttpNet GF) : RespClose_spec H :=
-  RespClose_okP H
+theorem `RespClose_typedOk`. -/
+axiom RespClose_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    RespClose_implSpecP _root_.Perennial.net.http.noBody.Close.impl _root_.Perennial.net.http.body.Close.impl
+      _root_.Perennial.net.http.bodyEOFSignal.Close.impl _root_.Perennial.net.http.gzipReader.Close.impl
+      _root_.Perennial.net.http.cancelTimerBody.Close.impl
+      (httpPredsLit : HttpPreds GF) H
 
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
 `urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
@@ -720,19 +781,18 @@ theorem `respWrite_typedOk`. -/
 axiom respWrite_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     respWrite_implSpecP _root_.Perennial.net.http.response.Write.impl (httpPredsLit : HttpPreds GF) H
 
-/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`). -/
-axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
-
 /-- (stage 5f: the stream reader's `stop`) a response body's `Close` from any goroutine
-(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`).
+(`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). (etcd-grove#94 batch B r3, 2026-12-16)
+Typed (`RespCloseAny_typedSpec`): its body of `cliBodyTyOk`, whose method the `Assumptions` pin; `RespCloseAny_ok` is a
+theorem from it (`notes/axiom-review/pinB-r3.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `RespCloseAny_ok`. -/
-axiom RespCloseAny_okP : RespCloseAny_specP (httpPredsLit : HttpPreds GF)
-
-/-- `RespCloseAny_okP` at its old statement, `RespCloseAny_spec` (`rfl` of the predicates). -/
-theorem RespCloseAny_ok : RespCloseAny_spec (GF := GF) :=
-  RespCloseAny_okP
+theorem `RespCloseAny_typedOk`. -/
+axiom RespCloseAny_implOk [_root_.Perennial.net.http.Assumptions] :
+    RespCloseAny_implSpecP _root_.Perennial.net.http.noBody.Close.impl _root_.Perennial.net.http.body.Close.impl
+      _root_.Perennial.net.http.bodyEOFSignal.Close.impl _root_.Perennial.net.http.gzipReader.Close.impl
+      _root_.Perennial.net.http.cancelTimerBody.Close.impl
+      (httpPredsLit : HttpPreds GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
 connections (`CloseIdleConnections_spec`).
@@ -896,6 +956,114 @@ theorem ReqBodyClose_typedOk : ReqBodyClose_typedSpec (GF := GF) := by
     wp_apply h $$ [$Hpre]
     iexact HΦ
 
+/-! The client-side typed consumer specs from the axioms over the pinned bodies (etcd-grove#94 pinH H0 on pinB r3):
+the method entry unfolded by the `Assumptions`' `MethodUnfold` fields. -/
+
+theorem respRead_typedOk (H : HttpNet GF) : respRead_typedSpec H := by
+  intro rd ri R γk st r p xs eof hr hty
+  obtain ⟨h1, h2, h3, h4, h5⟩ := respRead_implOk (GF := GF) H
+  rcases hty with hty | hty | hty | hty | hty
+  · have h := h1 rd ri R γk st r p xs eof hr hty
+    simp only [respReaderP_lit, readErrOfP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h2 rd ri R γk st r p xs eof hr hty
+    simp only [respReaderP_lit, readErrOfP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h3 rd ri R γk st r p xs eof hr hty
+    simp only [respReaderP_lit, readErrOfP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h4 rd ri R γk st r p xs eof hr hty
+    simp only [respReaderP_lit, readErrOfP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h5 rd ri R γk st r p xs eof hr hty
+    simp only [respReaderP_lit, readErrOfP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+
+theorem RespClose_typedOk (H : HttpNet GF) : RespClose_typedSpec H := by
+  intro rd ri R γk st r hr hty
+  obtain ⟨h1, h2, h3, h4, h5⟩ := RespClose_implOk (GF := GF) H
+  rcases hty with hty | hty | hty | hty | hty
+  · have h := h1 rd ri R γk st r hr hty
+    simp only [respReaderP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h2 rd ri R γk st r hr hty
+    simp only [respReaderP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h3 rd ri R γk st r hr hty
+    simp only [respReaderP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h4 rd ri R γk st r hr hty
+    simp only [respReaderP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h5 rd ri R γk st r hr hty
+    simp only [respReaderP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+
+theorem RespCloseAny_typedOk : RespCloseAny_typedSpec (GF := GF) := by
+  intro rd ri hr hty
+  obtain ⟨h1, h2, h3, h4, h5⟩ := RespCloseAny_implOk (GF := GF)
+  rcases hty with hty | hty | hty | hty | hty
+  · have h := h1 rd ri hr hty
+    simp only [respCloserP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h2 rd ri hr hty
+    simp only [respCloserP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h3 rd ri hr hty
+    simp only [respCloserP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h4 rd ri hr hty
+    simp only [respCloserP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+  · have h := h5 rd ri hr hty
+    simp only [respCloserP_lit] at h
+    rw [hty]
+    wp_start as Hpre
+    wp_apply h $$ [$Hpre]
+    iexact HΦ
+
 /-! The server-side consumer specs from the typed axioms (etcd-grove#94 batch S http2, 2026-12-16): the receiver's type
 from the pre's predicate. -/
 
@@ -951,6 +1119,30 @@ theorem bodyStreamRead_ok : bodyStreamRead_spec (GF := GF) := by
   iintro %Φ !> ⟨Hs, Hp, He⟩ HΦ
   ihave %ht := bodyStream_ty $$ Hs
   iapply (bodyStreamRead_typedOk rd ri Pre Φs r p xs e hr (srvBodyTy_ok ht hr)) $$ [$Hs $Hp $He]
+  iexact HΦ
+
+/-! The client-side consumer specs from the typed axioms (etcd-grove#94 batch B r3, 2026-12-16): the body's type from
+the pre's predicate. -/
+
+theorem respRead_ok (H : HttpNet GF) : respRead_spec H := by
+  intro rd ri R γk st r p xs eof hr
+  iintro %Φ !> ⟨Hr, Hp, He⟩ HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (respRead_typedOk H rd ri R γk st r p xs eof hr (cliBodyTy_ok ht hr)) $$ [$Hr $Hp $He]
+  iexact HΦ
+
+theorem RespClose_ok (H : HttpNet GF) : RespClose_spec H := by
+  intro rd ri R γk st r hr
+  iintro %Φ !> Hr HΦ
+  ihave %ht := respReader_ty $$ Hr
+  iapply (RespClose_typedOk H rd ri R γk st r hr (cliBodyTy_ok ht hr)) $$ [$Hr]
+  iexact HΦ
+
+theorem RespCloseAny_ok : RespCloseAny_spec (GF := GF) := by
+  intro rd ri hr
+  iintro %Φ !> #Hc HΦ
+  ihave %ht := respCloser_ty $$ Hc
+  iapply (RespCloseAny_typedOk rd ri hr (cliBodyTy_ok ht hr)) $$ [$Hc]
   iexact HΦ
 
 end typedDerived
@@ -1036,6 +1228,75 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
     · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn, Hpre'.1⟩
     isplitr
     · ipureintro; exact Hpre'
+    by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+    · rw [He'.2.2.1 h]
+      iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM
+    · rw [He'.2.2.2 h]
+      iexact HE
+
+/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`): Perennial's `io.ReadFull`
+(#94 pinB r1, 2026-12-16; until then an axiom) over the body's `Read`s (`respRead_ok`), the reader's contract
+`io.readerOk` with its state the reader and the prefix fact, its errors' `errStrOk`; `io.ErrUnexpectedEOF` is an
+`errors.New` error. -/
+theorem ReadFull_resp_ok (H : HttpNet GF) : ReadFull_resp_spec H := by
+  intro rd R γk st r p xs hnn
+  iintro %Φ !> ⟨#Hpkg, Hr, #Hw, Hp⟩ HΦ
+  cases rd with
+  | nil => exact absurd rfl hnn
+  | ok ri =>
+  ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
+  unfold _root_.Perennial.io.isInit
+  iNamed Hi
+  iunfold _root_.Perennial.errors.newVar at HEOF HErrUnexpectedEOF
+  icases HEOF with ⟨%xe, #He, -⟩
+  icases HErrUnexpectedEOF with ⟨%xu, #Hu, #_, #HuM⟩
+  ihave #Hrd : _root_.Perennial.io.readerOk ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) $$ []
+  · unfold _root_.Perennial.io.readerOk
+    iintro !> %r' %p' %xs' %Ψ !> ⟨-, ⟨Hr', -⟩, Hp'⟩ HΨ
+    iapply (respRead_ok H _ ri R γk st r' p' xs' _ rfl) $$ [$Hr' $Hp']
+    · iexact He
+    iintro !> %n %err ⟨%ys, %Hy, #Hw', Hp', Hr', #Herr, -, %Hpt, -⟩
+    iapply HΨ
+    iexists ys
+    isplitr
+    · ipureintro; exact Hy
+    isplitl [Hp']
+    · iexact Hp'
+    isplitl [Hr']
+    · isplitl [Hr']
+      · iexact Hr'
+      · iexact Hw'
+    isplitr
+    · unfold _root_.Perennial.io.errAt
+      cases err with
+      | nil => ileft; ipureintro; rfl
+      | ok ei => iright; imodintro; iexact Herr
+    · ipureintro; exact Hpt
+  wp_apply (_root_.Perennial.io.wp_ReadFull ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) r p xs _ _) $$ [Hr Hp]
+    as %n %err ⟨%ys, %Hys, Hp, ⟨Hr, #Hw'⟩, #Hres⟩
+  · try simp only []
+    iframe Hrd He Hu Hp Hr Hw
+    ipureintro; intro _ _; trivial
+  iapply HΦ
+  iexists ys
+  iframe Hp Hr Hw'
+  unfold _root_.Perennial.io.readFullRes
+  icases Hres with (%Hok | ⟨%e, %He', #HE⟩)
+  · isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun _ => Hok.1⟩
+    rw [Hok.2]; iapply errStrOk_nil
+  · have hnn' : err ≠ GoInterface.nil := by
+      by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+      · rw [He'.2.2.1 h]; intro h'; cases h'
+      · rw [He'.2.2.2 h]; exact He'.2.1
+    isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn'⟩
     by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
     · rw [He'.2.2.1 h]
       iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM

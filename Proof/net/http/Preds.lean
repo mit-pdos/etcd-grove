@@ -35,7 +35,7 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   bodyReaderOpq : GoInterface → HReq → List w8 → IProp GF
   bodyFailedOpq : GoInterface → HReq → List w8 → IProp GF
   bodyStreamOpq : GoInterface → (List w8 → Prop) → (List w8 → Prop) → List w8 → IProp GF
-  respReader : HttpNet GF → GoInterface → HReq → GName → w64 → List w8 → IProp GF
+  respReaderOpq : HttpNet GF → GoInterface → HReq → GName → w64 → List w8 → IProp GF
   respCloserRaw : GoInterface → IProp GF
   netErrRaw : GoInterface → IProp GF
   readErrOfRaw : GoInterface → GoInterface → IProp GF
@@ -54,7 +54,7 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
 with it contains each opaque constant itself (a definition would hide them behind its name). -/
 scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
-  respReader respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
+  respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
   srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf
 
 section global
@@ -114,8 +114,13 @@ instance reqCtxBgP_persistent (Q : HttpPreds GF) (r : Loc) : Persistent (reqCtxB
   | .fixed _ => iprop(True)
   | .stream Pre Φ => Q.reqStreamRaw r Pre Φ
 
+/-- `respReader` over `Q`. -/
+def respReaderP (Q : HttpPreds GF) (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
+    (r : List w8) : IProp GF :=
+  iprop(Q.respReaderOpq H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
+
 /-- `respCloser` over `Q`. -/
-def respCloserP (Q : HttpPreds GF) (rd : GoInterface) : IProp GF := iprop(□ Q.respCloserRaw rd)
+def respCloserP (Q : HttpPreds GF) (rd : GoInterface) : IProp GF := iprop(□ Q.respCloserRaw rd ∗ ⌜cliBodyTy rd⌝)
 
 instance respCloserP_persistent (Q : HttpPreds GF) (rd : GoInterface) : Persistent (respCloserP Q rd) := by
   unfold respCloserP; infer_instance
@@ -137,7 +142,7 @@ def rtTripleP (Q : HttpPreds GF) (H : HttpNet GF) (callOf : Loc → Expr) : IPro
            ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (rd : GoInterface),
             respAt resp st rd (fun hc => ∃ hs, (H.proto R.host).rhdr R hs ∧ srvView hs hc) ∗
             (□ ∃ w, (H.proto R.host).resp R γk st w) ∗
-            Q.respReader H rd R γk st [] ∗ respCloserP Q rd) }})
+            respReaderP Q H rd R γk st [] ∗ respCloserP Q rd) }})
 
 /-- `roundTripperOk` over `Q`. -/
 def roundTripperOkP (Q : HttpPreds GF) (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
@@ -151,7 +156,7 @@ def roundTripperOkP (Q : HttpPreds GF) (H : HttpNet GF) (rt : GoInterface) : IPr
            ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (rd : GoInterface),
             respAt resp st rd (fun hc => ∃ hs, (H.proto R.host).rhdr R hs ∧ srvView hs hc) ∗
             (□ ∃ w, (H.proto R.host).resp R γk st w) ∗
-            Q.respReader H rd R γk st [] ∗ respCloserP Q rd) }}))
+            respReaderP Q H rd R γk st [] ∗ respCloserP Q rd) }}))
 
 /-- **An `*http.Transport` at `tr` whose `RoundTrip` body is `rtImpl` is a round tripper of `H`** (persistent;
 etcd-grove#94 pinH H0): `roundTripperOk`'s triple, over `Q`, of the call `rtImpl #tr r` (the body applied to the
@@ -279,6 +284,8 @@ theorem reqCtxP_lit (r : Loc) (ctx : GoInterfaceOk) : reqCtxP (httpPredsLit : Ht
 theorem reqCtxBgP_lit (r : Loc) : reqCtxBgP (httpPredsLit : HttpPreds GF) r = reqCtxBg r := rfl
 theorem reqStreamP_lit (r : Loc) (K : Body) : reqStreamP (httpPredsLit : HttpPreds GF) r K = reqStream r K := by
   cases K <;> rfl
+theorem respReaderP_lit (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) :
+    respReaderP (httpPredsLit : HttpPreds GF) H rd R γk st r = respReader H rd R γk st r := rfl
 theorem respCloserP_lit (rd : GoInterface) : respCloserP (httpPredsLit : HttpPreds GF) rd = respCloser rd := rfl
 theorem netErrP_lit (e : GoInterface) : netErrP (httpPredsLit : HttpPreds GF) e = netErr e := rfl
 theorem roundTripperOkP_lit (H : HttpNet GF) (rt : GoInterface) :
@@ -330,7 +337,7 @@ theorem roundTripperOk_of_transportRtOk (H : HttpNet GF) (tr : Loc) :
     transportRtOkP httpPredsLit H _root_.Perennial.net.http.Transport.RoundTrip.impl tr ⊢
       roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) := by
   unfold transportRtOkP rtTripleP roundTripperOk
-  simp only [reqOwnP_lit, reqStreamP_lit, reqCtxBgP_lit, httpProtoAtP_lit, netErrP_lit, respCloserP_lit]
+  simp only [reqOwnP_lit, reqStreamP_lit, reqCtxBgP_lit, httpProtoAtP_lit, netErrP_lit, respCloserP_lit, respReaderP_lit]
   iintro #Ht
   iexists (interface.mk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr)
   isplitr
