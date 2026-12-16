@@ -136,6 +136,83 @@ def CloseIdleConnections_implSpec (impl : val) (H : HttpNet GF) : Prop :=
     ⊢ roundTripperOk H (GoInterface.ok ti) -∗ ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗
       {{ True }} (App (App (Val impl) (Val #tr)) (Val #())) {{ RET #(); True }}
 
+/-! ### The server-side consumer axioms, typed (etcd-grove#94 batch S http2, 2026-12-16)
+
+Each `X_typedSpec` is `X_spec` (`Boundary.lean`) with the receiver's Go type as a premise: a server's writer is a
+`*response` (`srvWriterTy`), its request body a `*body`, `noBody` or `*expectContinueReader` (`srvBodyTyOk`), whose
+methods `net.http`'s `Assumptions` pin (goose `trusted`, opaque bodies in `TrustedCode/net/http.lean`, but
+`noBody.Close`, translated). The axiom `X_typedOk : X_typedSpec` takes the `Assumptions`; `X_ok : X_spec` is a theorem,
+the premise from the pre's predicate (`respWriter_ty`, `respHdrs_ty`, `bodyReader_ty`, `bodyFailed_ty`,
+`bodyStream_ty`). Until then `X_ok` was the axiom, on a receiver of no fixed type (pin gate `dyn http.respWrite_ok
+.Write`, ...: `notes/axiom-review/pinS-http2.md`). No witness: the claims are about the opaque `respWriterOpq`,
+`respHdrsOpq`, `bodyReaderOpq`, `bodyFailedOpq`, `bodyStreamOpq` (a shared model of them needed). -/
+
+def respWrite_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName)
+    (st : Option w64) (w : List w8) (b : GoSlice) (bs : List w8) (dq : DFrac),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    ⊢ {{ respWriter H wr a R γk st w ∗ b ↦*{dq} bs ∗
+          □ (H.proto a).resp R γk (st.getD (W64 200)) (w ++ bs) ∗ hdrsReady H wr a R st }}
+        (App (Val #(methods wi.ty go!"Write" wi.v)) (Val #b))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ k : Nat, b ↦*{dq} bs ∗ respWriter H wr a R γk (some (st.getD (W64 200))) (w ++ bs.take k) ∗
+          ⌜sint.Z n = k ∧ k ≤ bs.length ∧ (err = GoInterface.nil → k = bs.length)⌝ ∗ errStrOk err }}
+
+def respWriteHeader_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName) (st : w64),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    ⊢ {{ respWriter H wr a R γk none [] ∗ □ (H.proto a).resp R γk st [] ∗
+          ⌜200 ≤ sint.Z st ∧ sint.Z st ≤ 999⌝ ∗ hdrsReady H wr a R none }}
+        (App (Val #(methods wi.ty go!"WriteHeader" wi.v)) (Val #st))
+      {{ RET #(); respWriter H wr a R γk (some st) [] }}
+
+def RespHeader_typedSpec : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (hs : List (GoString × GoString)),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    ⊢ {{ respHdrs (GF := GF) wr hs }}
+        (App (Val #(methods wi.ty go!"Header" wi.v)) (Val #()))
+      {{ (hm : Loc), RET #hm; hdrOwn hm hs ∗ (∀ hs', hdrOwn hm hs' -∗ respHdrs wr hs') }}
+
+def Flush_typedSpec (H : HttpNet GF) : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName)
+    (st : Option w64) (w : List w8),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty → st.isSome →
+    ⊢ {{ respWriter H wr a R γk st w }}
+        (App (Val #(methods wi.ty go!"Flush" wi.v)) (Val #()))
+      {{ RET #(); respWriter H wr a R γk st w }}
+
+def bodyRead_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8) (p : GoSlice)
+    (xs : List w8) (e : GoInterface),
+    rd = GoInterface.ok ri → srvBodyTyOk ri.ty →
+    ⊢ {{ bodyReader (GF := GF) rd R r ∗ p ↦* xs ∗ ioEOF e }}
+        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗
+          ((⌜(err = GoInterface.nil ∨ err = e) ∧ r ++ ys <+: R.body ∧
+              (err = e → r ++ ys = R.body)⌝ ∗ bodyReader rd R (r ++ ys)) ∨
+            (⌜err ≠ GoInterface.nil ∧ err ≠ e⌝ ∗ bodyFailed rd R (r ++ ys))) ∗
+          io.errAt (fun _ err' => mbErrTree err') (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }}
+
+def ReqBodyClose_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (r : List w8),
+    rd = GoInterface.ok ri → srvBodyTyOk ri.ty →
+    ⊢ {{ bodyReader (GF := GF) rd R r ∨ bodyFailed rd R r }}
+        (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; errStrOk err }}
+
+def bodyStreamRead_typedSpec : Prop :=
+  ∀ (rd : GoInterface) (ri : GoInterfaceOk) (Pre Φ : List w8 → Prop) (r : List w8) (p : GoSlice)
+    (xs : List w8) (e : GoInterface),
+    rd = GoInterface.ok ri → srvBodyTyOk ri.ty →
+    ⊢ {{ bodyStream (GF := GF) rd Pre Φ r ∗ p ↦* xs ∗ ioEOF e }}
+        (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+      {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ Pre (r ++ ys) ∧ (err = e → Φ (r ++ ys))⌝ ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err ∗
+          ⌜_root_.Perennial.io.ptrTyped err⌝ }}
+
 end implSpecs
 
 section axioms
@@ -198,16 +275,20 @@ registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axio
 axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : Serve_implSpec _root_.Perennial.net.http.Serve.impl H
 
 /-- A request body's `Read` (`bodyRead_spec`): Go's server body reader of a request's
-`Content-Length` or chunked body; a body cut short is `io.ErrUnexpectedEOF`, not `EOF`. -/
-axiom bodyRead_ok : bodyRead_spec (GF := GF)
+`Content-Length` or chunked body; a body cut short is `io.ErrUnexpectedEOF`, not `EOF`.  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`bodyRead_typedSpec`): its body a `*body`, `noBody` or `*expectContinueReader` (`srvBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`);
+`bodyRead_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom bodyRead_typedOk [_root_.Perennial.net.http.Assumptions] : bodyRead_typedSpec (GF := GF)
 
 /-- (D42, rafthttp stage 7e: the snapshot handler's) A streamed request body's `Read`
 (`bodyStreamRead_spec`): Go's server reader of a chunked body, whose bytes are a prefix of what the
 client's reader yielded, `EOF` only where its stream ended (the file header's physical assumption,
 `Boundary.lean`). (#88 F1, 2026-12-06) It also keeps `bodyStream`'s `copyReadsOnly` clause: a body that
 has yielded a byte is read by `io.Copy` only through `Read` (true of go1.27.3's server bodies:
-`bodyStream`'s docstring; `examples/axiomcx/srvbodytypes`). -/
-axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
+`bodyStream`'s docstring; `examples/axiomcx/srvbodytypes`).  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`bodyStreamRead_typedSpec`): its body a `*body`, `noBody` or `*expectContinueReader` (`srvBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`);
+`bodyStreamRead_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom bodyStreamRead_typedOk [_root_.Perennial.net.http.Assumptions] : bodyStreamRead_typedSpec (GF := GF)
 
 
 /-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). (etcd-grove#94 N2b,
@@ -216,20 +297,28 @@ axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 about that body, the same in every instance. -/
 axiom MaxBytesReader_implOk [_root_.Perennial.net.http.Assumptions] : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
 
-/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
-axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
+/-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674).  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`ReqBodyClose_typedSpec`): its body a `*body`, `noBody` or `*expectContinueReader` (`srvBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`, `noBody.Close` translated);
+`ReqBodyClose_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom ReqBodyClose_typedOk [_root_.Perennial.net.http.Assumptions] : ReqBodyClose_typedSpec (GF := GF)
 
-/-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`). -/
-axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
+/-- `ResponseWriter.WriteHeader` of a final status (`respWriteHeader_spec`).  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`respWriteHeader_typedSpec`): its writer a `*response`, whose method the `Assumptions` pin (goose `trusted`);
+`respWriteHeader_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom respWriteHeader_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respWriteHeader_typedSpec H
 
-/-- `ResponseWriter.Header()` before the commit (`RespHeader_spec`): the writer's header map, lent. -/
-axiom RespHeader_ok : RespHeader_spec (GF := GF)
+/-- `ResponseWriter.Header()` before the commit (`RespHeader_spec`): the writer's header map, lent.  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`RespHeader_typedSpec`): its writer a `*response`, whose method the `Assumptions` pin (goose `trusted`);
+`RespHeader_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom RespHeader_typedOk [_root_.Perennial.net.http.Assumptions] : RespHeader_typedSpec (GF := GF)
 
 /-- `io.ReadAll` of a prefix reader (`ReadAll_spec`): it reads until `EOF` or an error. -/
 axiom ReadAll_ok [_root_.Perennial.io.Assumptions] : ReadAll_spec (GF := GF)
 
-/-- `Flusher.Flush` of a response writer (`Flush_spec`). -/
-axiom Flush_ok (H : HttpNet GF) : Flush_spec H
+/-- `Flusher.Flush` of a response writer (`Flush_spec`).  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`Flush_typedSpec`): its writer a `*response`, whose method the `Assumptions` pin (goose `trusted`);
+`Flush_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom Flush_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : Flush_typedSpec H
 
 /-- `http.Error` (`Error_spec`): its headers, `WriteHeader(code)`, `fmt.Fprintln(w, msg)`. -/
 axiom Error_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : Error_implSpec _root_.Perennial.net.http.Error.impl H
@@ -277,8 +366,10 @@ J-T: a URL of only `http` and a plain host renders as `http://` and the host). -
 axiom URLStringAny_ok [_root_.Perennial.net.url.Assumptions] : URLStringAny_spec (GF := GF)
 
 /-- (2026-10-23, stage 5f: the stream writer's) `ResponseWriter.Write` (`respWrite_spec`): writes a
-prefix of its bytes, all unless it fails (`io.Writer`'s contract). -/
-axiom respWrite_ok (H : HttpNet GF) : respWrite_spec H
+prefix of its bytes, all unless it fails (`io.Writer`'s contract).  (etcd-grove#94 batch S http2, 2026-12-16)
+Typed (`respWrite_typedSpec`): its writer a `*response`, whose method the `Assumptions` pin (goose `trusted`);
+`respWrite_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
+axiom respWrite_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respWrite_typedSpec H
 
 /-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`). -/
 axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
@@ -310,12 +401,81 @@ axiom mux_handlerOk_ok [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) 
 
 end axioms
 
+section typedDerived
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : _root_.Perennial.net.http.Assumptions]
+
+open Iris.ProofMode
+
+/-! The server-side consumer specs from the typed axioms (etcd-grove#94 batch S http2, 2026-12-16): the receiver's type
+from the pre's predicate. -/
+
+theorem respWrite_ok (H : HttpNet GF) : respWrite_spec H := by
+  intro wr wi a R γk st w b bs dq hw
+  iintro %Φ !> ⟨Hw, Hb, #Hp, Hr⟩ HΦ
+  ihave %ht := respWriter_ty $$ Hw
+  iapply (respWrite_typedOk H wr wi a R γk st w b bs dq hw (srvWriterTy_ok ht hw)) $$ [$Hw $Hb $Hr]
+  · iexact Hp
+  · iexact HΦ
+
+theorem respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H := by
+  intro wr wi a R γk st hw
+  iintro %Φ !> ⟨Hw, #Hp, %hst, Hr⟩ HΦ
+  ihave %ht := respWriter_ty $$ Hw
+  iapply (respWriteHeader_typedOk H wr wi a R γk st hw (srvWriterTy_ok ht hw)) $$ [$Hw $Hr]
+  · iframe Hp; ipureintro; exact hst
+  · iexact HΦ
+
+theorem RespHeader_ok : RespHeader_spec (GF := GF) := by
+  intro wr wi hs hw
+  iintro %Φ !> Hh HΦ
+  ihave %ht := respHdrs_ty $$ Hh
+  iapply (RespHeader_typedOk wr wi hs hw (srvWriterTy_ok ht hw)) $$ [$Hh]
+  iexact HΦ
+
+theorem Flush_ok (H : HttpNet GF) : Flush_spec H := by
+  intro wr wi a R γk st w hw hst
+  iintro %Φ !> Hw HΦ
+  ihave %ht := respWriter_ty $$ Hw
+  iapply (Flush_typedOk H wr wi a R γk st w hw (srvWriterTy_ok ht hw) hst) $$ [$Hw]
+  iexact HΦ
+
+theorem bodyRead_ok : bodyRead_spec (GF := GF) := by
+  intro rd ri R r p xs e hr
+  iintro %Φ !> ⟨Hb, Hp, He⟩ HΦ
+  ihave %ht := bodyReader_ty $$ Hb
+  iapply (bodyRead_typedOk rd ri R r p xs e hr (srvBodyTy_ok ht hr)) $$ [$Hb $Hp $He]
+  iexact HΦ
+
+theorem ReqBodyClose_ok : ReqBodyClose_spec (GF := GF) := by
+  intro rd ri R r hr
+  iintro %Φ !> Hb HΦ
+  ihave %ht : ⌜srvBodyTy rd⌝ $$ [Hb]
+  · icases Hb with (Hb | Hb)
+    · iapply bodyReader_ty $$ Hb
+    · iapply bodyFailed_ty $$ Hb
+  iapply (ReqBodyClose_typedOk rd ri R r hr (srvBodyTy_ok ht hr)) $$ [$Hb]
+  iexact HΦ
+
+theorem bodyStreamRead_ok : bodyStreamRead_spec (GF := GF) := by
+  intro rd ri Pre Φs r p xs e hr
+  iintro %Φ !> ⟨Hs, Hp, He⟩ HΦ
+  ihave %ht := bodyStream_ty $$ Hs
+  iapply (bodyStreamRead_typedOk rd ri Pre Φs r p xs e hr (srvBodyTy_ok ht hr)) $$ [$Hs $Hp $He]
+  iexact HΦ
+
+end typedDerived
+
 section readFull
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [io_sem : _root_.Perennial.io.Assumptions] [errors_sem : _root_.Perennial.errors.Assumptions]
+variable [package_sem : _root_.Perennial.net.http.Assumptions]
 
 open Iris.ProofMode
 
