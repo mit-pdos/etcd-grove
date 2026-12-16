@@ -127,8 +127,11 @@ registers is the member's (`mid = id`), or the statement changes at retirement.
 (etcd-grove#94 pinH interp-reach, 2026-12-16; ledger of that date) Stated as `Serve_dist.specN`: the member's process fact
 `∃ γd, srvProcOk γn s mid γd` in place of its peer control `srvPeerCtl γn s mid` (whose transport state reached
 net/http's `respWriterOpq` through definitions); `Serve_dist.spec`, its statement until then, is the theorem
-`Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`). -/
-axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.specN (GF := GF) (hG := hG)
+`Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`). The statement is written out (`Serve_dist.spec` at that `PC`)
+rather than as the abbreviation `Serve_dist.specN`, so that the axiom-tok walk reaches `Serve_dist.spec`'s
+definitions at the depth it did before (one abbreviation more shifts every `--depth` cut by one). -/
+axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.spec (GF := GF) (hG := hG)
+    (PC := fun s γn id => iprop(∃ γd, srvProcOk γn s id γd))
 
 end proof
 

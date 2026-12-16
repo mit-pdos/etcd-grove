@@ -59514,7 +59514,7 @@ the member id (`ServeOffLinked.lean`, `servesOff_law_holds`: `srvNetMember`'s `s
 
 Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): `memberUpL`/`memberUpOnL` take the peer-control slot
 `PC` (default `srvPeerCtl γn s id`; every other use unchanged), `Serve_dist.spec` a function `PC` (default the same);
-the axiom states `Serve_dist.specN`, `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd`. The old statement is the
+the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` (written out, not through the abbreviation `Serve_dist.specN`, which adds one level to the axiom-tok walk and shifts its depth cuts). The old statement is the
 theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvPeerCtl_procOk`, `memberUpL_PC_mono`,
 `memberUpOnL_PC_mono`), used by `etcd/dist/{server,putget,putgetk}/AdequacyMember.lean`. Polarity: a weaker
 precondition (the axiom claims more): true of Go since `Serve` builds the client gRPC server, whose handlers never call
