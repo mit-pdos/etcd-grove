@@ -47,7 +47,10 @@ def statsKeyKept (k : GoInterface) : Prop :=
   ∃ (n : GoString) (args : List go.GoType) (v : val),
     k = interface.mkOk (go.GoType.Named n args) v ∧ ¬ otelPkgPrefix <+: n
 
-/-- **The contexts grpc's server hands a stats handler** (persistent): a run context (`grpcRunCtx`),
+/-- **The contexts grpc's server hands a stats handler** (persistent): a run context (`grpcRunCtx`; so,
+since 2026-12-16, a `*valueCtx`, `*cancelCtx` or `*timerCtx`, `grpcSrvCtxTy`, which a handler's `TagConn`
+and `TagRPC` posts claim of what they return: otelgrpc's `TagConn` returns its argument, its `TagRPC` a
+`context.WithValue`, v0.71.0 `stats_handler.go:95-97,162`),
 with the chain forms of its library facts (`context.libCtxOkC`, `trace.spanCtxOkC`,
 `http.netCtxOkC`, which `WithCancel` and the deadline constructors carry), and whose `Value(k)`
 returns at every key of an OpenTelemetry package (`statsOtelKey`): otelgrpc's `handleRPC` reads

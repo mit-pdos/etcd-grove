@@ -275,6 +275,30 @@ def grpcSpecAt {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (ci : GoInter
 /-- **The prefix of etcd's Go package paths** (`go.etcd.io/etcd/`). -/
 def etcdPkgPrefix : GoString := go!"go.etcd.io/etcd/"
 
+/-- **A context grpc's server makes is a `*valueCtx`, `*cancelCtx` or `*timerCtx`** (pure; #94 batch S,
+2026-12-16, ledger): the dynamic type of every context the server hands a run or a stats handler
+(`grpcRunCtx`'s last part), so that its `Deadline`, `Done`, `Err` and `Value` are `context`'s translated
+methods (`context.Assumptions`). Every path (grpc-go v1.84.0 and its model `models/grpc`; go1.27.3
+`context/context.go`: `WithValue` returns `&valueCtx{…}`, `:738`; `WithCancel` a `*cancelCtx`, `:241-243,
+274-281`; `WithTimeout`'s `WithDeadlineCause` `WithCancel(parent)`, `:639`, or a `*timerCtx`, `:641-657`):
+`TagConn`'s context is `peer.NewContext(SetConnection(…))`, `WithValue` (`server.go:1072-1073`, model
+`server.go:991`); `TagRPC`'s `contextWithServer(…)`, `WithValue` (`server.go:1538-1539,1786-1788`, model
+`:1297-1298,1502-1504`; the real code's optional `pprof.WithLabels`/`newTraceContext` are `WithValue` too);
+`HandleConn`'s and `HandleRPC`'s what `TagConn`/`TagRPC` returned (a stats handler's post claims this type:
+`statsCtxOk`), or `NewContextWithServerTransportStream(…)`, `WithValue` (`server.go:1306`, model `:1187`),
+or the transport stream's own context before `handleStream`'s `SetContext`, `WithTimeout`/`WithCancel` then
+maybe `metadata.NewIncomingContext`, `WithValue` (`internal/transport/http2_server.go:536-545`, model
+`model_transport.go:1096-1102`; the `InTapHandle` option, which could replace it, etcd never passes and the
+model lacks); a unary or stream run's is the `*serverStream`'s `ss.ctx`, `newContextWithRPCInfo(…)`,
+`WithValue` (`server.go:1429`, `rpc_util.go:1089`; model `server.go:1248`, `stream.go:1044-1046`).
+otelgrpc v0.71.0's handler: `TagConn` returns its argument (`stats_handler.go:95-97`), `TagRPC`
+`context.WithValue(…)` (`:162`), and its tracer gets `trace.ContextWithRemoteSpanContext(…)`, a `WithValue`
+(`:145-149`; otel trace v1.47.0 `context.go:13-14,21-22,29-30`). -/
+def grpcSrvCtxTy (ci : GoInterfaceOk) : Prop :=
+  ci.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty ∨
+    ci.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty ∨
+    ci.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty
+
 /-- **The context a server's runtime makes for a run** (persistent; part of the trusted server
 runtime, unit P3a with unit P1b's traces): its `Value(k)` of a key whose type is a named type of
 etcd's own packages (`go.etcd.io/etcd/...`, e.g. `traceutil.TraceKey`) returns `nil`: grpc's
@@ -315,13 +339,15 @@ the client transport's own child, `transport.go:675`, `clientconn.go:403`); otel
 etcd's unary interceptors add `WithValue` links only. Each such context's `cause` is its `err`
 (`cancel` stores `err` when the cause is nil), `Canceled` or `DeadlineExceeded`, and every `Err()` is
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
-the call ends is `context.Canceled`). -/
+the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
+`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence). -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
   iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
     ▷ Φ #GoInterface.nil -∗
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
-    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci)
+    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
+    ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
   unfold grpcRunCtx; infer_instance
@@ -413,8 +439,17 @@ theorem ctxCauseOk_of_runCtx (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ v3rpc.ctxCauseOk ci := by
   iintro #H
   iunfold grpcRunCtx at H
-  icases H with ⟨-, -, -, -, #H⟩
+  icases H with ⟨-, -, -, -, #H, -⟩
   iexact H
+
+/-- **A run's context is a `*valueCtx`, `*cancelCtx` or `*timerCtx`** (`grpcRunCtx`'s last part). -/
+theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ ⌜grpcSrvCtxTy ci⌝ := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, -, %h⟩
+  ipureintro
+  exact h
 
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the
