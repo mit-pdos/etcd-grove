@@ -34,7 +34,7 @@ variable [MemStorReg GF]
 
 /-- I-F/I-R/I-CU. The post-open member probe is supplied by the running store.
 The WAL is open at both the cluster call and the storage call. -/
-theorem walkR.callees_linked : walkR.callees (GF := GF) (hG := hG) := by
+theorem walkR.callees_linked [HasExt reflectExt] : walkR.callees (GF := GF) (hG := hG) := by
   refine ⟨?_, bootstrapCluster.wp_run, walkR.storage_linked, bootstrappedCluster.wp_Finalize,
     wp_buildConfStateFromV3store, raftpb.SnapshotMetadata.wp_GetIndexCC, raftpb.SnapshotMetadata.wp_GetTermCC,
     raftpb.ConfState.wp_String, wp_bootstrapRaft, wp_bootClusterRowsR, bootstrappedBackend.wp_Close,

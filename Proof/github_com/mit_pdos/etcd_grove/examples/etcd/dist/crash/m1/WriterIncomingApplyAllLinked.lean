@@ -23,7 +23,7 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
-theorem incomingCIP_srvCIP (fresh : Bool) (g lw : GName) (cl : Cluster)
+theorem incomingCIP_srvCIP [HasExt reflectExt] (fresh : Bool) (g lw : GName) (cl : Cluster)
     (greg gdn : GName) (k tm rt : w64) :
     incomingCIP (GF := GF) fresh g lw cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
   cases fresh
@@ -33,14 +33,14 @@ theorem incomingCIP_srvCIP (fresh : Bool) (g lw : GName) (cl : Cluster)
     iexact Hcip
   · exact ciSavedFreshAt_srvCIP g lw cl greg gdn k tm rt
 
-theorem incomingTM_obs (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName)
+theorem incomingTM_obs [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName)
     (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF) :
     tmObsLaw (GF := GF) cl (incomingTM fresh cl r lw IrB QB) := by
   cases fresh
   · exact rtClaimRow_obs cl r lw IrB QB
   · exact freshClaimRow_obs cl r lw IrB QB
 
-theorem incomingTM_freezeH (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw g : GName)
+theorem incomingTM_freezeH [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw g : GName)
     (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF)
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
     tmFreezeLawH (GF := GF) (hG := hG) cl (incomingTM fresh cl r lw IrB QB) (incomingCIP fresh g lw cl)
@@ -81,7 +81,7 @@ open Perennial.EtcdGrove.Robust
 set_option maxHeartbeats 12000000 in
 /-- Applying a snapshot at a pinned member. The preceding generation may
 have a different metadata family from that of the new writer. -/
-theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

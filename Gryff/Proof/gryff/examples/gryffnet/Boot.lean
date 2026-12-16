@@ -166,7 +166,7 @@ theorem wf_strconv : GetIsPkgInitProp pkg_id.strconv (getIsPkgInit (GF := GF)) :
 theorem wf_reflect : GetIsPkgInitProp pkg_id.reflect (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_internal_gomodel, wf_internal_reflectcore, wf_iter, wf_strconv, wf_unsafe, True.intro⟩
+  exact ⟨wf_internal_gomodel, wf_internal_reflectcore, wf_unsafe, wf_iter, wf_strconv, True.intro⟩
 
 theorem wf_cmp : GetIsPkgInitProp pkg_id.cmp (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -291,7 +291,7 @@ theorem wf_path : GetIsPkgInitProp pkg_id.path (getIsPkgInit (GF := GF)) := by
 theorem wf_sort : GetIsPkgInitProp pkg_id.sort (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_math_bits, wf_slices, True.intro⟩
+  exact ⟨wf_internal_reflectlite, wf_math_bits, wf_slices, True.intro⟩
 
 theorem wf_internal_runtime_sys : GetIsPkgInitProp pkg_id.internal.runtime.sys (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -561,7 +561,7 @@ theorem wfNo_strconv : GetIsPkgInitProp pkg_id.strconv (gNo (getIsPkgInit (GF :=
 theorem wfNo_reflect : GetIsPkgInitProp pkg_id.reflect (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_gomodel, wfNo_internal_reflectcore, wfNo_iter, wfNo_strconv, wfNo_unsafe, True.intro⟩
+  exact ⟨wfNo_internal_gomodel, wfNo_internal_reflectcore, wfNo_unsafe, wfNo_iter, wfNo_strconv, True.intro⟩
 
 theorem wfNo_cmp : GetIsPkgInitProp pkg_id.cmp (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -686,7 +686,7 @@ theorem wfNo_path : GetIsPkgInitProp pkg_id.path (gNo (getIsPkgInit (GF := GF)))
 theorem wfNo_sort : GetIsPkgInitProp pkg_id.sort (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_math_bits, wfNo_slices, True.intro⟩
+  exact ⟨wfNo_internal_reflectlite, wfNo_math_bits, wfNo_slices, True.intro⟩
 
 theorem wfNo_internal_runtime_sys : GetIsPkgInitProp pkg_id.internal.runtime.sys (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -946,7 +946,7 @@ theorem wfS2_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS2 (getIsPkgIn
 theorem wfS2_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_gomodel, wfS2_internal_reflectcore, wfS2_iter, wfS2_strconv, wfS2_unsafe, True.intro⟩
+  exact ⟨wfS2_internal_gomodel, wfS2_internal_reflectcore, wfS2_unsafe, wfS2_iter, wfS2_strconv, True.intro⟩
 
 theorem wfS2_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1071,7 +1071,7 @@ theorem wfS2_path : GetIsPkgInitProp pkg_id.path (gEx noPkgsS2 (getIsPkgInit (GF
 theorem wfS2_sort : GetIsPkgInitProp pkg_id.sort (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_math_bits, wfS2_slices, True.intro⟩
+  exact ⟨wfS2_internal_reflectlite, wfS2_math_bits, wfS2_slices, True.intro⟩
 
 theorem wfS2_internal_runtime_sys : GetIsPkgInitProp pkg_id.internal.runtime.sys (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1326,7 +1326,7 @@ theorem wfS1_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS1 (getIsPkgIn
 theorem wfS1_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_gomodel, wfS1_internal_reflectcore, wfS1_iter, wfS1_strconv, wfS1_unsafe, True.intro⟩
+  exact ⟨wfS1_internal_gomodel, wfS1_internal_reflectcore, wfS1_unsafe, wfS1_iter, wfS1_strconv, True.intro⟩
 
 theorem wfS1_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1451,7 +1451,7 @@ theorem wfS1_path : GetIsPkgInitProp pkg_id.path (gEx noPkgsS1 (getIsPkgInit (GF
 theorem wfS1_sort : GetIsPkgInitProp pkg_id.sort (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_math_bits, wfS1_slices, True.intro⟩
+  exact ⟨wfS1_internal_reflectlite, wfS1_math_bits, wfS1_slices, True.intro⟩
 
 theorem wfS1_internal_runtime_sys : GetIsPkgInitProp pkg_id.internal.runtime.sys (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1696,7 +1696,7 @@ theorem wfS0_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS0 (getIsPkgIn
 theorem wfS0_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_gomodel, wfS0_internal_reflectcore, wfS0_iter, wfS0_strconv, wfS0_unsafe, True.intro⟩
+  exact ⟨wfS0_internal_gomodel, wfS0_internal_reflectcore, wfS0_unsafe, wfS0_iter, wfS0_strconv, True.intro⟩
 
 theorem wfS0_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1821,7 +1821,7 @@ theorem wfS0_path : GetIsPkgInitProp pkg_id.path (gEx noPkgsS0 (getIsPkgInit (GF
 theorem wfS0_sort : GetIsPkgInitProp pkg_id.sort (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_math_bits, wfS0_slices, True.intro⟩
+  exact ⟨wfS0_internal_reflectlite, wfS0_math_bits, wfS0_slices, True.intro⟩
 
 theorem wfS0_internal_runtime_sys : GetIsPkgInitProp pkg_id.internal.runtime.sys (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

@@ -253,7 +253,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
   have h36 : GetIsPkgInitProp pkg_id.reflect (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h3, h35, h34, h1, True.intro⟩
+    exact ⟨h2, h3, h1, h35, h34, True.intro⟩
   have h37 : GetIsPkgInitProp pkg_id.fmt (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -297,7 +297,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
   have h47 : GetIsPkgInitProp pkg_id.sort (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h25, h41, True.intro⟩
+    exact ⟨h4, h25, h41, True.intro⟩
   have h48 : GetIsPkgInitProp pkg_id.internal.runtime.sys (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

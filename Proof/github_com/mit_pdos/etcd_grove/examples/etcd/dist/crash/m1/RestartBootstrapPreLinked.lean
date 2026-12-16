@@ -48,7 +48,7 @@ structure RestartHypsPreH
         snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 set_option maxHeartbeats 6000000 in
-theorem bootstrap.wp_restartWalkPreH
+theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)

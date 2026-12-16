@@ -28,7 +28,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
 
-theorem Serve_dist.specAtOffActive_holds (lm : lease.Mode) (hm : lm ≠ .none) :
+theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (hm : lm ≠ .none) :
     Serve_dist.specAtMode (GF := GF) (hG := hG) false lm := by
   have wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG) :=
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
@@ -93,10 +93,10 @@ theorem Serve_dist.specAtOffActive_holds (lm : lease.Mode) (hm : lm ≠ .none) :
   iapply HΦ
   ipureintro; trivial
 
-theorem Serve_dist.specAtOffMono_holds :
+theorem Serve_dist.specAtOffMono_holds [HasExt reflectExt] :
     Serve_dist.specAtMode (GF := GF) (hG := hG) false .mono :=
   Serve_dist.specAtOffActive_holds .mono (by decide)
 
-theorem Serve_dist.specAtOffRevocable_holds :
+theorem Serve_dist.specAtOffRevocable_holds [HasExt reflectExt] :
     Serve_dist.specAtMode (GF := GF) (hG := hG) false .revocable :=
   Serve_dist.specAtOffActive_holds .revocable (by decide)

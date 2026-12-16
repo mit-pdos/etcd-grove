@@ -202,7 +202,7 @@ theorem lkCertHeld_crLinkI (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 
   ipureintro; exact hle
 
 /-- Guarded `batchTx.unsafePut` over `isBackendG G` (swapping `isBackend_bt` -> `isBackendG_bt`). -/
-theorem batchTx_wp_unsafePutG (Gb : Data → IProp GF)
+theorem batchTx_wp_unsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString) (dk : DFrac) (seq : Bool)
@@ -281,7 +281,7 @@ theorem batchTx_wp_unsafePutG (Gb : Data → IProp GF)
   with_unfolding_all iexact Hwr
 
 /-- Guarded `batchTx.UnsafePut` over `isBackendG G`. -/
-theorem batchTx_wp_UnsafePutG (Gb : Data → IProp GF)
+theorem batchTx_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString) (dk : DFrac)
@@ -303,7 +303,7 @@ theorem batchTx_wp_UnsafePutG (Gb : Data → IProp GF)
   ipureintro; exact Hkv
 
 /-- Guarded `batchTxBuffered.UnsafePut` over `isBackendG G` (zero edits to `storage/` or `Spec/`). -/
-theorem batchTxBuffered_wp_UnsafePutG (Gb : Data → IProp GF)
+theorem batchTxBuffered_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString)
@@ -482,7 +482,7 @@ theorem batchTxBuffered_wp_UnsafeRangeG (Gb : Data → IProp GF)
   iexact Hacc
 
 open _root_.Perennial.go_etcd_io.etcd.server.v3.storage in
-private theorem hookTM_put_ciG (Gb : Data → IProp GF)
+private theorem hookTM_put_ciG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) (st0 : BSess) (γi γt γr : GName)
     (r : Option (w64 × w64)) (hP : ciKeys P) (hpre : hookPre P st0)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -545,7 +545,7 @@ private theorem hookTM_put_ciG (Gb : Data → IProp GF)
   simpa [ci_ne_term, ci_ne_rt] using this
 
 open _root_.Perennial.go_etcd_io.etcd.server.v3.storage in
-private theorem hookTM_put_termG (Gb : Data → IProp GF)
+private theorem hookTM_put_termG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) (st0 : BSess) (γi γt γr : GName)
     (r : Option (w64 × w64)) (hP : ciKeys P) (hpre : hookPre P st0)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -671,7 +671,7 @@ private theorem hookTM_rangeG (Gb : Data → IProp GF)
     · itrivial
 
 open _root_.Perennial.go_etcd_io.etcd.server.v3.storage in
-private theorem hookTM_writerG (Gb : Data → IProp GF)
+private theorem hookTM_writerG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) (st0 : BSess) (γi γt γr : GName)
     (r : Option (w64 × w64)) (hP : ciKeys P) (hpre : hookPre P st0)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -694,7 +694,7 @@ private theorem hookTM_writerG (Gb : Data → IProp GF)
     iapply hookTM_put_termG Gb γ P W Pk b t st0 γi γt γr r hP hpre (Pb := Pb) $$ H
 
 open _root_.Perennial.go_etcd_io.etcd.server.v3.storage in
-private theorem hookTM_rtWriterG (Gb : Data → IProp GF)
+private theorem hookTM_rtWriterG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) (st0 : BSess) (γi γt γr : GName)
     (hP : ciKeys P) (hpre : hookPre P st0)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -756,7 +756,7 @@ private theorem hookTM_rtWriterG (Gb : Data → IProp GF)
 
 /-- Guarded `ci_hook_runRtHeld` taking `isBackendG Gb` directly (works for all `m`, including
 `m = m0 > 0` during Interval 1A before `R` or `γpre` is released!). -/
-theorem ci_hook_runRtHeldG (Gb : Data → IProp GF)
+theorem ci_hook_runRtHeldG [HasExt reflectExt] (Gb : Data → IProp GF)
     (cl : Cluster) (r : Option Nat)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (hCP : ∀ greg gdn k tm rt,
@@ -890,7 +890,7 @@ theorem ci_hook_runRtHeldG (Gb : Data → IProp GF)
 /-- Direct Interval 1A `hooksSpecHG` producer for `restartPreGate`: consumes `▷ isBackendSG G`
 directly (works for ALL `m`, including `m0 > 0` before `R` or `γpre` is released!) and discharges
 the optional `confState` write via `□ (□ R -∗ dghostVar γpre DFrac.discard true)`. -/
-theorem hooks_rtHeldG_direct
+theorem hooks_rtHeldG_direct [HasExt reflectExt]
     (cl : Cluster) (r : Option Nat) (gBoot : GName)
     (γA : ApplyNames) (ci : Loc) (γ : BNames) (P : BParams) (W : IProp GF) (b t : Loc)
     (hP : ciKeys P) (hH : storage.hooksParams P) (Lk : TLink GF := TLink.triv) (Ir : IProp GF := iprop(True))
@@ -1032,31 +1032,31 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
-theorem storage.wp_newBackendInGH :
+theorem storage.wp_newBackendInGH [HasExt reflectExt] :
     storage.newBackend.specInGH (GF := GF) (hG := hG) :=
   storage.newBackend.wp_proofInGH backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
     zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_NewInGH
 
-theorem storage.wp_OpenBackendInGH :
+theorem storage.wp_OpenBackendInGH [HasExt reflectExt] :
     storage.OpenBackend.specInGH (GF := GF) (hG := hG) :=
   storage.OpenBackend.wp_proofInGH config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
     _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration
     zap.Logger.wp_Info storage.wp_newBackendInGH
 
-theorem storage.wp_OpenSnapshotBackendInGH :
+theorem storage.wp_OpenSnapshotBackendInGH [HasExt reflectExt] :
     storage.OpenSnapshotBackend.specInGH (GF := GF) (hG := hG) :=
   storage.OpenSnapshotBackend.wp_proofInGH raftpb.SnapshotMetadata.wp_GetIndexCC
     snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath
     filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackendInGH
 
-theorem storage.wp_RecoverSnapshotBackendPrInGH :
+theorem storage.wp_RecoverSnapshotBackendPrInGH [HasExt reflectExt] :
     storage.RecoverSnapshotBackend.specPrInGH (GF := GF) (hG := hG) :=
   storage.RecoverSnapshotBackend.wp_proofPrInGH schema.wp_ReadConsistentIndex
     raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
     config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendInGH
 
 /-- Linked `bootstrapBackend.specVseSelTMGH` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
-theorem wp_bootstrapBackendVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
     (XE : Bool → IProp GF)
     (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
@@ -1263,7 +1263,7 @@ theorem rtMeta_bw_hkData_metaIs (cl : Cluster) (r : Option Nat) (lw : GName)
 assumptions**: allocates `restartOpenGateInv` inside `openPreRGH` once `γB` is known, discharges
 `hooksOkGH` via `hooks_rtHeldG_direct` + `lkCertHeld_crLinkI`, discharges `kbIcMRH` via Option B
 `restartGate_commitLaw_rt_lc`, and seeds `restartPreGate` and `srvPrI`. -/
-theorem restartGate_bootOpenLawRPTMGH
+theorem restartGate_bootOpenLawRPTMGH [HasExt reflectExt]
     (c : DataNU) (γc γb ρ : GName) (tag : Option Nat) (gic gout γo : GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γr : ReadNames) (k0 : Nat) (lw γil : GName)
@@ -1414,7 +1414,7 @@ theorem restartGate_bootOpenLawRPTMGH
 
 /-- I-B, I-L, I-S, I-W, I-F. **Real `bootOpenLawRFPTMGH` (snapshot recovery open) with ZERO
 `openCertBRRt` / `openCertBRSel` assumptions**. -/
-theorem restartGate_bootOpenLawRFPTMGH
+theorem restartGate_bootOpenLawRFPTMGH [HasExt reflectExt]
     (c : DataNU) (γc γb ρ : GName) (tag : Option Nat) (gic gout γo : GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γr : ReadNames) (k0 : Nat) (lw γil : GName)
@@ -1615,7 +1615,7 @@ def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
 assumptions**: runs `bootstrapBackend.specVseSelTMGH` with `restartPendingMd`, `crLink`, `restartOpenGateInv`,
 `hooks_rtHeldG_direct`, `restartGate_commitLaw_rt_lc`, shared `R := γpre0=true ∗ γpre1=true`, and
 `restartOpenGateInv_beginClose` + `restartOpenGateInv_retire` reclaiming `lw1 (1/8)` on recovery! -/
-theorem dataR.bootstrapBackend_holdsB_RtWired
+theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -2565,7 +2565,7 @@ abbrev memberSelectedRestartQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :
 
 /-- I-B, I-L, I-S, I-W, I-F. **Member-level real guarded restart backend opener (`bootstrapBackend(cfg, true)`)
 with ZERO `openCertBRRt` / `openCertBRSel` assumptions!** -/
-theorem restart_backend_RtWired (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_backend_RtWired [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)

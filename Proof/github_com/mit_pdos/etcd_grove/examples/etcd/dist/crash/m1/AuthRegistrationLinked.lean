@@ -29,7 +29,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem Serve_dist.servesOnAt
+theorem Serve_dist.servesOnAt [HasExt reflectExt]
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)

@@ -72,7 +72,7 @@ variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
 /-- Linked `bootstrapBackend.specVseSel` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`,
 using `SetBackend.wp_proofNC` and `bootstrapBackend.metaRT0Q_real`. -/
-theorem wp_bootstrapBackendVseSel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem wp_bootstrapBackendVseSel [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
     (XE : Bool → IProp GF)
     (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
@@ -133,7 +133,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- I-B, I-L, I-S, I-W, I-F. **Selected-owner `dataR.bootstrapBackend.specPrQ` at `q = 1/4`** over
 `restartDMBSel`, `pendingMd`, `SetBackend.specNC`, `openCertBRSel` (live-only `liveStageR`, no `hooksOk`
 or `applyRetired`), and `bornRestartRec_bundle_sel` (retiring `ρ0` to recover full `applyThread`). -/
-theorem dataR.bootstrapBackend_holdsB_Sel
+theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -849,7 +849,7 @@ ports both `md0` and `bmJ` and `SetBackend.specNC` on WAL lead 91's combined bas
 retiring `ρ0` to recover full `applyThread` at `bmJ`'s mutating swap, discharging `hooksOk` and
 `applyRetired` via `openCertBRSel_bootOpenLawRP`/`RFP`, and leaving only `hso` and live-only
 `hOpenCertSel : ⊢ openCertBRSel`. -/
-theorem restart_backend_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_backend_Sel [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -967,7 +967,7 @@ composes `X04.restart_backend_Sel` directly into `walFromSnapR_wpQ` on WAL lead 
 (`restart_wal_open`, `restart_toC`, `walCatchUpCUG_linked`, `restart_rows`, `walkR.callees_linked`),
 exercising `bootMetaAtRT0Q`, `realBRAtQ`, `realMRAtQ`, `mrReadTx_realAtQ`, `bcsBuild_realAtQ`,
 `borrowBR_realAtQ`, and `SetRaftTerm` all the way to `bootBackendRowsRAtXQ ... (1/4)`. -/
-theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_walk_Sel [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -1175,7 +1175,7 @@ theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
 at quarter-share (`qo := some (1/4)`), `Pr := srvPr`, `Lk := writerLink`, and `HkOk := srvHkRowProp`
 (using `bootstrap.wp_restartWalkQ`, `bootstrappedCluster.Finalize.wp_proofPr`, `srvPr_rbUpdS_memBkts`,
 `bootRestartG.confState_wp`, and `bootRestartG.okRKQ`), leaving only `hso` and live-only `hOpenCertSel`. -/
-theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_boot_Sel [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -1331,7 +1331,7 @@ theorem memberSelected_walk (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
 
 /-- I-B, I-S. The directory receiver takes only persistent evidence. The same
 pin and guard pass to the server ticket at the index actually recovered. -/
-theorem memberSelected_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberSelected_facts [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf r : GName) (x : DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

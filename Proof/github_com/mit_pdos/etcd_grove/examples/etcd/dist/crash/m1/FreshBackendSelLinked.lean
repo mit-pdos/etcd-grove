@@ -38,7 +38,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- Linked `bootstrapBackend.specFirstExistSel` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`,
 using `storage.wp_OpenBackendIn`, `consistentIndex.SetBackend.wp_proofNC`, and `bootstrapBackend.metaSnap_rdTrue`. -/
-theorem wp_bootstrapBackendFirstSel :
+theorem wp_bootstrapBackendFirstSel [HasExt reflectExt] :
     bootstrapBackend.specFirstExistSel (GF := GF) (hG := hG)
       (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) true := by
   intro _ _
@@ -78,7 +78,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- I-B, I-F, I-L. Linked `dataU.bootstrapBackend_holdsB_Sel` discharging `wp_bootstrapBackendFirstSel`
 and all 7 standard hook callee specs (`OnPreCommitUnsafe`, `UnsafeSave`, `UnsafePut`, `UnsafeRange`,
 `ID`, `Name`, `IsSafeRangeBucket`), leaving only `openCertBSel` (live-commit `liveStageR`) and `hEx`. -/
-theorem wp_dataU_bootstrapBackend_holdsB_Sel
+theorem wp_dataU_bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -196,32 +196,32 @@ theorem backend.batchTx.wp_UnlockG :
     backend.batchTx.Unlock.specG (GF := GF) (hG := hG) :=
   backend.batchTx.Unlock.wp_proofG
 
-theorem backend.batchTx.wp_commitG :
+theorem backend.batchTx.wp_commitG [HasExt reflectExt] :
     backend.batchTx.commit.specG (GF := GF) (hG := hG) :=
   backend.batchTx.commit.wp_proofG bbolt.Tx.wp_Commit bbolt.Tx.wp_Stats
     backend.time.Duration.wp_Seconds backend.zap.wp_Error backend.zap.Logger.wp_Fatal backend.backend.wp_begin
 
-theorem backend.batchTxBuffered.wp_unsafeCommitG :
+theorem backend.batchTxBuffered.wp_unsafeCommitG [HasExt reflectExt] :
     backend.batchTxBuffered.unsafeCommit.specG (GF := GF) (hG := hG) :=
   backend.batchTxBuffered.unsafeCommit.wp_proofG bbolt.Tx.wp_Rollback backend.readTx.wp_reset
     backend.batchTx.wp_commitG backend.backend.wp_begin
 
-theorem backend.batchTxBuffered.wp_commitG :
+theorem backend.batchTxBuffered.wp_commitG [HasExt reflectExt] :
     backend.batchTxBuffered.commit.specG (GF := GF) (hG := hG) :=
   backend.batchTxBuffered.commit.wp_proofG backend.readTx.wp_Lock backend.batchTxBuffered.wp_unsafeCommitG
     backend.readTx.wp_Unlock
 
-theorem backend.batchTxBuffered.wp_UnlockG :
+theorem backend.batchTxBuffered.wp_UnlockG [HasExt reflectExt] :
     backend.batchTxBuffered.Unlock.specG (GF := GF) (hG := hG) :=
   backend.batchTxBuffered.Unlock.wp_proofG backend.readTx.wp_Lock backend.txWriteBuffer.wp_writeback
     backend.readTx.wp_Unlock backend.batchTxBuffered.wp_commitG backend.batchTx.wp_UnlockG
 
-theorem backend.batchTxBuffered.wp_CommitAndStopG :
+theorem backend.batchTxBuffered.wp_CommitAndStopG [HasExt reflectExt] :
     backend.batchTxBuffered.CommitAndStop.specG (GF := GF) (hG := hG) :=
   backend.batchTxBuffered.CommitAndStop.wp_proofG backend.batchTx.wp_lockG backend.batchTxBuffered.wp_commitG
     backend.batchTx.wp_UnlockG
 
-theorem backend.backend.wp_runG :
+theorem backend.backend.wp_runG [HasExt reflectExt] :
     backend.backend.run.specG (GF := GF) (hG := hG) :=
   backend.backend.run.wp_proofG backend.batchTx.wp_safePendingG backend.batchTx.wp_lockG
     backend.batchTxBuffered.wp_commitG backend.batchTx.wp_UnlockG backend.batchTxBuffered.wp_CommitAndStopG
@@ -230,28 +230,28 @@ theorem backend.backend.wp_CloseG :
     backend.backend.Close.specG (GF := GF) (hG := hG) :=
   backend.backend.Close.wp_proofG bbolt.DB.wp_Close
 
-theorem backend.wp_newBackendInG :
+theorem backend.wp_newBackendInG [HasExt reflectExt] :
     backend.newBackend.specInG (GF := GF) (hG := hG) :=
   backend.newBackend.wp_proofInG backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize
     backend.zap.wp_NewNop backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
     backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open
 
-theorem backend.wp_NewInG :
+theorem backend.wp_NewInG [HasExt reflectExt] :
     backend.New.specInG (GF := GF) (hG := hG) :=
   backend.New.wp_proofInG backend.wp_newBackendInG
 
-theorem storage.wp_newBackendInG :
+theorem storage.wp_newBackendInG [HasExt reflectExt] :
     storage.newBackend.specInG (GF := GF) (hG := hG) :=
   storage.newBackend.wp_proofInG backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
     zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_NewInG
 
-theorem storage.wp_OpenBackendInG :
+theorem storage.wp_OpenBackendInG [HasExt reflectExt] :
     storage.OpenBackend.specInG (GF := GF) (hG := hG) :=
   storage.OpenBackend.wp_proofInG config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
     _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration
     zap.Logger.wp_Info storage.wp_newBackendInG
 
-theorem schema.wp_CreateMetaBucketG :
+theorem schema.wp_CreateMetaBucketG [HasExt reflectExt] :
     schema.CreateMetaBucket.specG (GF := GF) (hG := hG) :=
   schema.CreateMetaBucket.wp_proofG backend.batchTxBuffered.wp_LockOutsideApplyG
     backend.batchTxBuffered.wp_UnsafeCreateBucketG backend.batchTxBuffered.wp_UnlockG
@@ -262,7 +262,7 @@ theorem bootstrappedBackend.wp_CloseG :
   bootstrappedBackend.Close.wp_proofG backend.backend.wp_CloseG
 
 /-- Linked `bootstrapBackend.specFirstExistSelG` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
-theorem wp_bootstrapBackendFirstSelG :
+theorem wp_bootstrapBackendFirstSelG [HasExt reflectExt] :
     bootstrapBackend.specFirstExistSelG (GF := GF) (hG := hG)
       (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) true := by
   intro _ _
@@ -281,7 +281,7 @@ theorem wp_bootstrapBackendFirstSelG :
     backend.backend.wp_CloseG wp_syncBackendDir
 
 /-- Linked `bootstrapBackend.specFirstExistSelGTM` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
-theorem wp_bootstrapBackendFirstSelGTM :
+theorem wp_bootstrapBackendFirstSelGTM [HasExt reflectExt] :
     bootstrapBackend.specFirstExistSelGTM (GF := GF) (hG := hG)
       (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) true := by
   intro _ _
@@ -317,7 +317,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- I-B, I-F, I-L. Linked `dataU.bootstrapBackend_holdsB_SelG` (`threshold := 2`):
 discharges `wp_bootstrapBackendFirstSelG` and `storage.BackendHooks.wp_OnPreCommitUnsafeG` + standard hook
 callees, leaving only `openCertBSelG` (stages `1 ≤ n` only; stage `n = 0` is proved) and `hEx`. -/
-theorem wp_dataU_bootstrapBackend_holdsB_SelG
+theorem wp_dataU_bootstrapBackend_holdsB_SelG [HasExt reflectExt]
     (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -387,7 +387,7 @@ theorem wp_dataBorn_backendClose_wp_selG
 
 /-- Linked `dataBorn.finalize_wp_selG` releasing `backendBSelG` at `Finalize` into the exact ungated
 `backendBSel ... true`. -/
-theorem wp_dataBorn_finalize_wp_selG
+theorem wp_dataBorn_finalize_wp_selG [HasExt reflectExt]
     (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -419,7 +419,7 @@ theorem wp_dataBorn_finalize_wp_selG
 
 /-- I-B, I-F, I-L. Linked `dataU.bootstrapBackend_holdsB_SelGFreshRt` (`threshold := 2`, `ciSavedFresh` +
 `bootSeal gBoot 0` + `freshRtMeta`). -/
-theorem wp_dataU_bootstrapBackend_holdsB_SelGFreshRt
+theorem wp_dataU_bootstrapBackend_holdsB_SelGFreshRt [HasExt reflectExt]
     (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -488,7 +488,7 @@ theorem wp_dataBorn_backendClose_wp_selGFreshRt
     (bootstrappedBackend.wp_CloseG (hG := ⟨G, Robust.atCtxD L⟩)) WLb
 
 /-- Linked `dataBorn.finalize_wp_selGFreshRt` releasing `backendBSelGFreshRt` → `backendBSelFreshRt`. -/
-theorem wp_dataBorn_finalize_wp_selGFreshRt
+theorem wp_dataBorn_finalize_wp_selGFreshRt [HasExt reflectExt]
     (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)

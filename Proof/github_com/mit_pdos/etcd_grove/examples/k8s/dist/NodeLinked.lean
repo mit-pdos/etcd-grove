@@ -86,7 +86,7 @@ variable [perclient_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.pe
 theorem wp_holdForever : holdForever.spec (GF := GF) (hG := hG) :=
   holdForever.wp_proof time.Sleep.wp_proof
 
-theorem wp_newKubeClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : newKubeClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newKubeClient [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : newKubeClient.spec (GF := GF) (hG := hG) :=
   newKubeClient.wp_proof EtcdGrove.kubernetes.wp_New zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
     time.Sleep.wp_proof
 
@@ -106,7 +106,7 @@ theorem wp_StoreCodec : StoreCodec.spec (GF := GF) (hG := hG) :=
     (k8s_etcd3.IsWrite.wp_proof k8s_etcd3.wp_isWrite)
 
 /-- **An API server machine, linked** (at its share `sN`). -/
-theorem wp_StoreNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : StoreNode.spec (GF := GF) (hG := hG) (sN (hG := hG)) :=
+theorem wp_StoreNode [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : StoreNode.spec (GF := GF) (hG := hG) (sN (hG := hG)) :=
   StoreNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
     etcd_dist.Rotate.wp_proof wp_newKubeClient k8s_etcd3.wp_NewStoreOnly k8s_etcd3.wp_Serve wp_StoreCodec
     (fun {_ _} => EtcdGrove.remote.wp_Serve) storeClients.wp_proof wp_holdForever wp_compacted
@@ -114,7 +114,7 @@ theorem wp_StoreNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : St
     EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds
 
 /-- **A compactor machine, linked** (at its share `cN`). -/
-theorem wp_CompactorNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : CompactorNode.spec (GF := GF) (hG := hG) (cN (hG := hG)) :=
+theorem wp_CompactorNode [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : CompactorNode.spec (GF := GF) (hG := hG) (cN (hG := hG)) :=
   CompactorNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
     (fun {_} => etcd_dist_client.ConnectRetry.wp_proof
       (etcd_dist_client.newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients) time.Sleep.wp_proof)

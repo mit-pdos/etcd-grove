@@ -165,7 +165,7 @@ the slot's crash token `token γt` (`srvKeepInv_alloc`) goes to the crash handle
 closes it on its crashed side (`memberKeepS_of_srvKeepInv`: its own `£ 1` strips the later, the slot's `£ 2` pays
 `memberKeepS` and `hcrash`), then `hcrash`. The other callees by their
 proved specs (`server.member_boot_dist`'s). -/
-theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]

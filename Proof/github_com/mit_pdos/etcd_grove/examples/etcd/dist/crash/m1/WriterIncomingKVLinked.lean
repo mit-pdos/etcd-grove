@@ -21,7 +21,7 @@ variable [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- The apply thread keeps its own eighth. The lent eighth and compaction
 quarter are the precise resources needed to publish the restored state. -/
-theorem incomingRestore_au (Hp : mvcc.api.persistent.law (GF := GF))
+theorem incomingRestore_au [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (γm : MvccName) (ρ : GName) (kv : GoInterface)
@@ -58,7 +58,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 /-- The server calls KV.Restore with the post-lock hook still unset.
 Even if Restore resumes a compaction and commits, the timer already
 owns the new writer quarter. The old backend is available for Close. -/
-theorem wp_incomingKVRestore (Hp : mvcc.api.persistent.law (GF := GF))
+theorem wp_incomingKVRestore [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (γm : MvccName) (ρ : GName) (ty : go.GoType) (valK : val)
@@ -135,7 +135,7 @@ theorem wp_incomingKVRestore (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- Consume SetBackend's parked state and return the apply thread at the
 new generation, with the timer armed and the physical swap still to run. -/
-theorem wp_incomingRestoreGuarded (Hp : mvcc.api.persistent.law (GF := GF))
+theorem wp_incomingRestoreGuarded [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (srv : Loc) (ρ : GName) (ty : go.GoType) (valK : val)

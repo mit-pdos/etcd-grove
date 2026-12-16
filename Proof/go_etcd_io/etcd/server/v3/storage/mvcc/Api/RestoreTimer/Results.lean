@@ -30,7 +30,7 @@ theorem mvcc_wp_watchableRestoreT :
   mvcc.watchableStore.Restore.wp_timer mvcc_wp_storeRestoreT
     mvcc.wp_newWatcherGroup mvcc.watcherGroup.wp_add
 
-theorem mvcc_wp_KVRestoreT (ty : go.GoType) (v : val) :
+theorem mvcc_wp_KVRestoreT [HasExt reflectExt] (ty : go.GoType) (v : val) :
     KV.Restore.contractT (GF := GF) ty v :=
   KV.Restore.wp_apiT mvcc_wp_storeRestoreT mvcc_wp_watchableRestoreT
     backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx

@@ -141,7 +141,7 @@ theorem putgetk_regQsOk :
 
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header). -/
-theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Assumptions]
     (HSM : ∀ (hG : HeapGS .hasLC putgetGF) [π : NetProtoGS]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),

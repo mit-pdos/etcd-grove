@@ -186,7 +186,7 @@ theorem memberRestart_floorBound (π : NetProtoGS) (a : Inputs) (L : GooseLocalG
 
 /-- Recover the spender at the claim of the prefix selected by the ticket.
 No comparison between a pre-crash database and a recovered snapshot is needed. -/
-theorem memberRestart_spender (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberRestart_spender [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (γA : ApplyNames) (ρw : GName) (s : Loc) (c0 : Nat)
     (γB : BNames) (I J : Ino) (idx : w64) (γ : ServerRaftNames) (k : KVNames)
     (id : w64) (a' : GName) (f : Nat) (A : List EntryModel) (hA : uint.nat idx = A.length) :

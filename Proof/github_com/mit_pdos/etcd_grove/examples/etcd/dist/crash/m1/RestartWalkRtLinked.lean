@@ -92,7 +92,7 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 /-- (I-R, I-W, I-B, I-S, I-CU) **The saved-CI selected restart `NewServer` core linked**, at every generation `L`:
 links `NewServer.wp_proofRCoreSelRt` with `CISaved.wp_postlock_savedQ_ci` and all existing linked callees
 (zero extra assumptions). -/
-theorem coreSelRt (L : GooseLocalGS etcdDistGF) :
+theorem coreSelRt [HasExt reflectExt] (L : GooseLocalGS etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     NewServer.specRCoreSelRt (GF := etcdDistGF) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -142,7 +142,7 @@ set_option maxHeartbeats 3200000 in
 consumes ONLY `openCertBRRt` (NO `openCertBRSel`!), connects `restart_backend_Rt` through `RestartHypsPrQTM`,
 `bootstrap.wp_restartWalkQS`, `bootRestartG.okRKQS`, and `restartWalk_adapterQS` into `bootContractRCQ` at
 `(ciSaved, rtMeta, bootSeal, srvPrI, writerLink, srvHkRowPropI, some (1/4))`. -/
-theorem restart_linkedSelRt (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+theorem restart_linkedSelRt [HasExt reflectExt] (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hOpenCertRt : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ⊢ openCertBRRt (memberDataNU c d bl i) L) :
@@ -275,7 +275,7 @@ theorem restart_linkedSelRt (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Member
 connects `restart_linkedSelRt` (from ONLY `openCertBRRt`) + `coreSelRt` + `hns` into
 `Robust.MemberDiskI.newServer.law`, exposing `hBuiltSelRt : builtR.selLawRt` as the exact downstream
 boundary to `Start`/`run` + `applySnapshot` + `WriterStageLinked`. -/
-theorem newServer_law_imageSelRt_linked (a : Inputs) (Hd : d.WellFormed)
+theorem newServer_law_imageSelRt_linked [HasExt reflectExt] (a : Inputs) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     (hs : Robust.MemberDiskI.StartOk c d bl)
@@ -304,7 +304,7 @@ theorem newServer_law_imageSelRt_linked (a : Inputs) (Hd : d.WellFormed)
 /-- I-M. **`ImgR.Hyps` at the saved-CI selected restart path** (twin of `RestartWalkSelLinked.hypsSelW`
 consuming ONLY `openCertBRRt` instead of `openCertBRSel`, exposing `hBuiltSelRt : builtR.selLawRt`
 as the exact downstream `Start`/`run`/`applySnapshot` boundary). -/
-theorem hypsSelRtW (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.WellFormed)
+theorem hypsSelRtW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hs : Robust.MemberDiskI.StartOk c d bl)

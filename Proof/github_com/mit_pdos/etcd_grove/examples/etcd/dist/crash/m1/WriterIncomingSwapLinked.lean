@@ -103,7 +103,7 @@ variable [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- Deposit the new apply state and image shares as SetBackend returns
 the metadata half to the apply invariant. The timer can only observe the
 complete unopened or installed phase. -/
-theorem incomingSwapPark (N : Namespace) (E : CoPset) (hN : ↑N ⊆ E)
+theorem incomingSwapPark [HasExt reflectExt] (N : Namespace) (E : CoPset) (hN : ↑N ⊆ E)
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (γm : MvccName) (ρ : GName) :

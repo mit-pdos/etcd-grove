@@ -35,7 +35,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 /-- The installed backend and the lessor invariant supply the grant
 method. The same read-only field used by the lessor gives the upper
 bound on the minimum TTL needed to reconstruct the lease bucket. -/
-theorem srvGrantClose_of_real (secured : Bool)
+theorem srvGrantClose_of_real [HasExt reflectExt] (secured : Bool)
     (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (al ast lp cl : Loc)
     (W P : IProp GF) (Pr : backend.Data → IProp GF) {u : w64 → Option (List GoString)}
     (htie : E.BkTie = srvBkTie d) (hPk : E.Pk = fun _ => P) (hPr : E.PrB = fun _ => Pr)
@@ -71,7 +71,7 @@ theorem srvGrantClose_of_real (secured : Bool)
 /-- The applier's current hook and the server's lessor name agree on the
 installed backend. The physical grant borrows that hook and returns the
 applier resources intact. -/
-theorem srvGrantClose_of_server (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvGrantClose_of_server [HasExt reflectExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF) (Pr : backend.Data → IProp GF)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
@@ -117,7 +117,7 @@ theorem srvGrantClose_of_server (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
 
 /-- Both the grant write and the no-write outcome at the crash writer's
 boot length, with the hook installed by fresh boot or restart. -/
-theorem EtcdServer.wp_applyEntryGrantCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryGrantCrBootOpt [HasExt reflectExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
     (TMsc : Cluster → TMFam GF)

@@ -375,7 +375,7 @@ theorem ckHalf_of_quarter_and_lpQ (γ : GName) (v : w64) :
 /-! ### 4. Assembly lemma `bootRestartG.okRKPreH` (twin of `bootRestartG.okRKQS`) -/
 
 /-- I-B, I-L, I-S, I-W. Assemble `bootOkRKPreH` at the end of guarded `bootstrap(cfg)`. -/
-theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
     (hRows : bootClusterRowsR.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (γr : ReadNames)
     (id : w64) (N : Nat) (dir : w64 → List GoString)

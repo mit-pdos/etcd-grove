@@ -176,7 +176,7 @@ local macro "writer_toggle_reply" C:ident ty:ident freeze:ident old:term : tacti
   · ipureintro; intro _; exact Hlnn
   writer_toggle_return $old))
 
-theorem writerUserAdd_adminCall
+theorem writerUserAdd_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -210,7 +210,7 @@ theorem writerUserAdd_adminCall
   writer_close (auth.stepSmall_userAdd name nob hn)
   writer_reply EtcdPb.pbAuthUserAddRespC etcdserverpb.AuthUserAddResponse apply.authUserAddResp_roC
 
-theorem writerUserDelete_adminCall
+theorem writerUserDelete_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -251,7 +251,7 @@ theorem writerUserDelete_adminCall
     (fun s o hl hR => ⟨fun _ _ => by subst Hen; exact ((Ht s hl).1).symm, hR⟩) $$ Hout
   writer_reply EtcdPb.pbAuthUserDeleteRespC etcdserverpb.AuthUserDeleteResponse apply.authUserDeleteResp_roC
 
-theorem writerUserChangePassword_adminCall
+theorem writerUserChangePassword_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -290,7 +290,7 @@ theorem writerUserChangePassword_adminCall
   writer_close (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw))
   writer_reply EtcdPb.pbAuthUserChangePasswordRespC etcdserverpb.AuthUserChangePasswordResponse apply.authUserChangePasswordResp_roC
 
-theorem writerUserGrantRole_adminCall
+theorem writerUserGrantRole_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -332,7 +332,7 @@ theorem writerUserGrantRole_adminCall
   writer_close (auth.stepSmall_userGrantRole user role hn)
   writer_reply EtcdPb.pbAuthUserGrantRoleRespC etcdserverpb.AuthUserGrantRoleResponse apply.authUserGrantRoleResp_roC
 
-theorem writerUserRevokeRole_adminCall
+theorem writerUserRevokeRole_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -375,7 +375,7 @@ theorem writerUserRevokeRole_adminCall
     (fun s o hl hR => ⟨fun _ _ => by subst Hen; exact ((Ht s hl).1).symm, hR⟩) $$ Hout
   writer_reply EtcdPb.pbAuthUserRevokeRoleRespC etcdserverpb.AuthUserRevokeRoleResponse apply.authUserRevokeRoleResp_roC
 
-theorem writerRoleGrantPermission_adminCall
+theorem writerRoleGrantPermission_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -411,7 +411,7 @@ theorem writerRoleGrantPermission_adminCall
   writer_close (auth.stepSmall_roleGrantPermission name w)
   writer_reply EtcdPb.pbAuthRoleGrantPermissionRespC etcdserverpb.AuthRoleGrantPermissionResponse apply.authRoleGrantPermissionResp_roC
 
-theorem writerRoleRevokePermission_adminCall
+theorem writerRoleRevokePermission_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -448,7 +448,7 @@ theorem writerRoleRevokePermission_adminCall
   writer_close (auth.stepSmall_roleRevokePermission role key rangeEnd)
   writer_reply EtcdPb.pbAuthRoleRevokePermissionRespC etcdserverpb.AuthRoleRevokePermissionResponse apply.authRoleRevokePermissionResp_roC
 
-theorem writerRoleDelete_adminCall
+theorem writerRoleDelete_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -490,7 +490,7 @@ theorem writerRoleDelete_adminCall
     (fun s o hl hR => ⟨fun _ _ => by subst Hen; exact ((Ht s hl).1).symm, hR⟩) $$ Hout
   writer_reply EtcdPb.pbAuthRoleDeleteRespC etcdserverpb.AuthRoleDeleteResponse apply.authRoleDeleteResp_roC
 
-theorem writerAuthEnable_adminCall
+theorem writerAuthEnable_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -541,7 +541,7 @@ theorem writerAuthEnable_adminCall
   · wp_auto
     writer_toggle_reply EtcdPb.pbAuthEnableRespC etcdserverpb.AuthEnableResponse apply.authEnableResp_roC true
 
-theorem writerAuthDisable_adminCall
+theorem writerAuthDisable_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)

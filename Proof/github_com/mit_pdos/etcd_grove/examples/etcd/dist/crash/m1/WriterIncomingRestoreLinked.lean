@@ -34,7 +34,7 @@ def incomingTimerReady (g : GName) (γm : MvccName) (d : mvcc.KBReal) (ρ r : GN
 
 /-- The AU leaves the restored state share with the caller. Exchange the
 three image shares for access to the new writer in the final restore round. -/
-theorem incomingRestore_handoff
+theorem incomingRestore_handoff [HasExt reflectExt]
     (g : GName) (γ : ApplyNames) (π : ApplyPhys) (d : mvcc.KBReal) (D : Data)
     (γs : KVSNames) (γr : ReadNames) (A : List EntryModel) (lw : GName)
     (t : ApplyState) (γm : MvccName) (ρ : GName) :

@@ -83,7 +83,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-abbrev NewServer.specRCoreGuarded : Prop :=
+abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -278,7 +278,7 @@ private theorem bootNewPoolM_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assu
   iframe
   iexact Hv
 
-private theorem restImg_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat}
+private theorem restImg_restartNames [HasExt reflectExt] {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat}
     (hR : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hN : restartNames ρo ρ) :
     restImg { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 = restImg ρ.rd k0 := by
   obtain ⟨-, ⟨_, h2, h3, h4, _, _, _, _, _, _, _, _, _, _, _, _, ht⟩, -, -⟩ := hN
@@ -286,21 +286,21 @@ private theorem restImg_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Na
   unfold restImg srvImgModelOn kvLeases kvModel kvFold
   simp only [hR, h2, h3, h4, ht]
 
-private theorem srvPr_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat} {γls : GName}
+private theorem srvPr_restartNames [HasExt reflectExt] {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat} {γls : GName}
     (hR : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hN : restartNames ρo ρ) :
     srvPr (GF := GF) { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 γls = srvPr ρ.rd k0 γls := by
   funext v
   unfold srvPr
   rw [restImg_restartNames hR hN, hR]
 
-private theorem ilCert_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 n0 : Nat}
+private theorem ilCert_restartNames [HasExt reflectExt] {γ : SrvRaft} {ρo ρ : ReqNames} {k0 n0 : Nat}
     (hR : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hN : restartNames ρo ρ) :
     ilCert (GF := GF) { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 n0 = ilCert ρ.rd k0 n0 := by
   funext v m
   unfold ilCert
   rw [restImg_restartNames hR hN, hR]
 
-private theorem ilModel_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat}
+private theorem ilModel_restartNames [HasExt reflectExt] {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat}
     (hR : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hN : restartNames ρo ρ) :
     ilModel { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 = ilModel ρ.rd k0 := by
   obtain ⟨-, ⟨_, h2, h3, h4, _, _, _, _, _, _, _, _, _, _, _, _, _⟩, -, -⟩ := hN
@@ -308,7 +308,7 @@ private theorem ilModel_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Na
   unfold ilModel srvImgModelOn kvLeases kvModel kvFold
   simp only [hR, h2, h3, h4]
 
-private theorem writerLink_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat} {L0 : TLink GF} {γil : GName}
+private theorem writerLink_restartNames [HasExt reflectExt] {γ : SrvRaft} {ρo ρ : ReqNames} {k0 : Nat} {L0 : TLink GF} {γil : GName}
     (hR : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hN : restartNames ρo ρ) :
     etcd_dist.Skel.writerLink (GF := GF) L0 { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 γil =
       etcd_dist.Skel.writerLink L0 ρ.rd k0 γil := by
@@ -336,7 +336,7 @@ set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 1000000000 in
 /-- **Guarded `NewServer(cfg)` at restart** (`NewServer.specRCoreGuarded`). -/
-theorem NewServer.wp_proofRCoreGuarded
+theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))

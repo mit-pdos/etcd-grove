@@ -119,13 +119,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`kvServer.Put`**: the server's `Put` answer with the header filled (`kvOut`), or the
 check's error. -/
-theorem put_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Put.spec (GF := GF) (hG := hG) :=
+theorem put_handler [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Put.spec (GF := GF) (hG := hG) :=
   kvServer.wp_Put
 
-theorem range_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Range.spec (GF := GF) (hG := hG) :=
+theorem range_handler [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Range.spec (GF := GF) (hG := hG) :=
   kvServer.wp_Range
 
-theorem deleteRange_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) :=
+theorem deleteRange_handler [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   kvServer.wp_DeleteRange
 
 end handlers
@@ -2051,7 +2051,7 @@ theorem leaseLeases_handler :
 
 /-- **The lease-read contract, discharged** (`raftLeaseRead_of_server` at the linked results), under
 the deployment premise `leasePeersOk` (the trust-boundary `leaseTimeToLive`'s). -/
-theorem raftLeaseRead_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62)
     (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
