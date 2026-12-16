@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 6065901993070600006
-axiom EtcdServer.monitorClusterVersions.implOk 11207662025435165116
-axiom EtcdServer.monitorStorageVersion.implOk 1545093491859882874
+axiom EtcdServer.monitorClusterVersions.implOk 9229662543926820232
+axiom EtcdServer.monitorStorageVersion.implOk 597315866487864086
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7158757850148338016
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -81,31 +81,31 @@ axiom grpc_prometheus.NewServerMetrics.implOk 9496823601948225472
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 7259187215766221790
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 12962956954026196071
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 6850753332530968050
-axiom http.CloseIdleConnections_implOk 8784498518660125838
-axiom http.Error_implOk 7683182987033634401
-axiom http.Flush_implOk 4927147827501577792
-axiom http.Handle_implOk 13291744265442509394
-axiom http.NewRequest_implOk 9155139487565612510
-axiom http.NewServeMux_implOk 14279943490203965026
-axiom http.ReadAll_any_okP 10372259868324196876
+axiom http.CloseIdleConnections_implOk 14788596064185691349
+axiom http.Error_implOk 6801931176729114027
+axiom http.Flush_implOk 3650842054777160745
+axiom http.Handle_implOk 14933031551215098572
+axiom http.NewRequest_implOk 4895328893406367438
+axiom http.NewServeMux_implOk 17687375281811711516
+axiom http.ReadAll_any_okP 13313351805316638762
 axiom http.ReadAll_ok 18092042108982818835
-axiom http.ReadAll_resp_ok 11077598594230052470
-axiom http.RespCloseAny_implOk 10906317592849773666
-axiom http.RespClose_implOk 5898437928017001516
-axiom http.RespHeader_implOk 5802937361509273766
-axiom http.Serve_implOk 11509738616923454934
+axiom http.ReadAll_resp_okP 12215938217055051830
+axiom http.RespCloseAny_implOk 16652408301792190080
+axiom http.RespClose_implOk 969035756247185472
+axiom http.RespHeader_implOk 17622277419640637569
+axiom http.Serve_implOk 805167065622047786
 axiom http.URLStringAny_ok 12078489732977416786
-axiom http.URLString_okP 16323182720517850752
-axiom http.WithContext_implOk 9309101241377022448
-axiom http.bodyRead_implOk 2454320647162685633
-axiom http.bodyStreamRead_implOk 3372730989738507297
-axiom http.mux_handlerOk_okP 7157456915116570748
-axiom http.reqURL_okP 13173094794484392441
-axiom http.respReadAny_of_okP 974915398469207784
-axiom http.respRead_implOk 6370737020083401320
-axiom http.respWriteHeader_implOk 12790582214561726804
-axiom http.respWrite_implOk 5011500453638419800
-axiom httputil.GracefulClose.implOk 81908775630572962
+axiom http.URLString_okP 7909298067809791117
+axiom http.WithContext_implOk 16779214580839001919
+axiom http.bodyRead_implOk 6703241267930800313
+axiom http.bodyStreamRead_implOk 10555035612486162743
+axiom http.mux_handlerOk_okP 14912323037630671197
+axiom http.reqURL_okP 14892548831999000795
+axiom http.respReadAny_of_okP 17133405051846598776
+axiom http.respRead_implOk 10260894587074779064
+axiom http.respWriteHeader_implOk 453855002662329620
+axiom http.respWrite_implOk 6432337382464470128
+axiom httputil.GracefulClose.implOk 10980638988754077908
 axiom io.MultiReader.wp_proof 2059285610789810168
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
@@ -124,7 +124,7 @@ axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom os.Getpagesize.implOk 3604972496480441888
-axiom otelgrpc.NewServerHandler.implOk 15933547473436222245
+axiom otelgrpc.NewServerHandler.implOk 10170756783166097125
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -137,7 +137,7 @@ axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
 axiom pbTxnRequestT_reg 1103735616550042606
 axiom pbTxnResponseT_reg 6951472786256407785
-axiom probing.NewHandler.implOk 4663321127704361309
+axiom probing.NewHandler.implOk 5769298873039023772
 axiom probing.NewProber.implOk 11785064470289415449
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
@@ -160,8 +160,8 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
-axiom rafthttp.addPeerToProber.implOk 11536743169870506484
-axiom rafthttp.netErrNotRemoved_okP 1671487290868847544
+axiom rafthttp.addPeerToProber.implOk 545832740193913884
+axiom rafthttp.netErrNotRemoved_okP 12503082675414194565
 axiom rand.Float64.implOk 7655886293047999035
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
@@ -181,8 +181,8 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 16492043026531549085
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 14665204845187190373
+axiom storage.NewBackendQuota.wp_proof 13341062095614894537
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 2947431745512803725
 axiom streamKeyFromCtx.implOk 11496273947506125442
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
@@ -190,14 +190,14 @@ axiom traceutil.Tracer.Start.implOk 17568304584847082710
 axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 5716593020285446382
-axiom transport.NewTimeoutTransport.implOk 2349259335710662643
+axiom transport.NewTimeoutTransport.implOk 7248666078381397327
 axiom txn.WarnOfExpensiveRequest.implOk 14698376820860395845
 axiom txn.WarnOfFailedRequest.implOk 17046299356738995083
 axiom txnRequestStringer.String.implOk 16891916489066766926
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 591902265859308306
+axiom v3rpc.logUnaryRequestStats.implOk 6656822945914243074
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom wait.Jitter.implOk 12862567208245482866
@@ -401,6 +401,7 @@ opaque http.respWriterOpq
 opaque http.srvHandedRaw
 opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
+opaque http.transportOkRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque k8sfeature.featureOffRaw
