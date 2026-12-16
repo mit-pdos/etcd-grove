@@ -62,13 +62,15 @@ abbrev grpc_prometheus.ServerMetrics.StreamServerInterceptor.implSpec (impl : va
     (App (App (Val impl) (Val #m)) (Val #slice.nil))
   {{ (ic : GoFunc), RET #ic; srvStreamInterceptorOk ic iprop(True) }}
 
-/-- `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec` of the body `impl` in place of the table entry (etcd-grove#94 N5). -/
+/-- `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec` of the body `impl` in place of the table entry
+(etcd-grove#94 N5), with the returned interceptor's contract `srvInterceptorPass` (etcd-grove#94 pinE, ruling (4a),
+2026-12-16: until then `srvInterceptorOk` and `srvInterceptorNR`, whose early-error branch claimed `srvErrOk` of an
+error the interceptor never makes; the spec's two contracts follow, `srvInterceptorPass_ok`/`_nr`). -/
 abbrev grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implSpec (impl : val) : Prop :=
   ∀ (m : Loc),
   {{ promSrvMetrics (GF := GF) m }}
     (App (App (Val impl) (Val #m)) (Val #slice.nil))
-  {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk ic iprop(True) Q) ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR ic iprop(True) Q) ∗
+  {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF, srvInterceptorPass ic iprop(True) Q) ∗
       ⌜promUnaryIc ic⌝ }}
 
 end stmts
@@ -111,7 +113,12 @@ axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk [_root_.Peren
 (`interceptors.UnaryServerInterceptor` over the metrics' reporter) records the call's start, calls
 `handler(ctx, req)` once with the same context and request, records its end and returns the handler's result
 unchanged, never refusing a call on its own (review `/shared/tmp/etcd-grove-d4/hserve/g1d/REVIEW.md`, Go test
-`examples/axiomcx/promutf8`). -/
+`examples/axiomcx/promutf8`). Go (go-grpc-middleware v2.3.4 `interceptors/server.go:16-28`: `resp, err :=
+handler(newCtx, req)` and `return resp, err`, no other return; providers/prometheus v1.1.0 `reporter.go:84-86,130`:
+`newCtx` is `ctx`): hence `srvInterceptorPass`, no error of its own. The reporter's `PostCall(err, …)` reads the
+handler's error (`reporter.go:26`, `FromError`, `options.go:14-21`: `status.FromError(err)`, else
+`status.FromContextError(err)`, which call `err`'s methods), under the `srvErrOk err` the handler's call gives
+(etcd-grove#94 pinE, 2026-12-16). -/
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] :
     grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.UnaryServerInterceptor.impl

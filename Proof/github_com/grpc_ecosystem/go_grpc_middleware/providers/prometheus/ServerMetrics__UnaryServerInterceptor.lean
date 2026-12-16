@@ -23,12 +23,22 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions]
 
 /-- `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec` from its trust-boundary axiom `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk` (`ImplOk.lean`) on the body the
-`Assumptions` pin the entry to (etcd-grove#94 N5, 2026-12-15; until then this was the axiom). -/
+`Assumptions` pin the entry to (etcd-grove#94 N5, 2026-12-15; until then this was the axiom), its pass-through contract
+(`srvInterceptorPass`, etcd-grove#94 pinE 2026-12-16) giving the spec's two (`srvInterceptorPass_ok`/`_nr`). -/
 theorem grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof : grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec (GF := GF) (hG := hG) := by
   intro m
   wp_start as Hpre
-  wp_apply (grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk m) $$ [$Hpre]
-  iexact HΦ
+  wp_apply (grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk m) $$ [$Hpre] as %ic ⟨#Hp, %Hid⟩
+  iapply HΦ
+  isplitr
+  · imodintro
+    iintro %Q
+    iapply srvInterceptorPass_ok $$ Hp
+  isplitr
+  · imodintro
+    iintro %Q
+    iapply srvInterceptorPass_nr $$ Hp
+  ipureintro; exact Hid
 
 end proof
 
