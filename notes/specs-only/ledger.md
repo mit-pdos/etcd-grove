@@ -57957,7 +57957,7 @@ Proposed change:
 
 Polarity: the precondition of the axiom gains premises (claims less); `NewProber`'s post gains an opaque pure fact (claims more, of one fixed function, true of its code); the package fact gains a conjunct already proved. No top-level statement changes. The axiom is then pinned (N batch: goose `trusted`, opaque `addPeerToProber.impl`, `addPeerToProber.implOk` with a witness).
 
-Decision: proposed, goes to coordinator-E with the N batch.
+Decision: approved by coordinator-E, #94 7754372658.
 
 ### 2026-12-15, #94 N batch (coordinator-E 7754372658), zeldovich-proving-2 (helper pinProber2), `addPeerToProber`'s axiom still false for an empty URL list
 
@@ -57971,4 +57971,4 @@ Proposed change: `addPeerToProber.spec` and `implSpec` take `ss ≠ []` (first p
 
 Polarity: a premise added (the axiom claims less). No caller's statement changes; no top-level statement changes.
 
-Decision: proposed, goes to coordinator-E with the N batch.
+Decision: approved by coordinator-E, #94 7754372658.
