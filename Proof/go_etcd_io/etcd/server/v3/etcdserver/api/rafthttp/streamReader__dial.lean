@@ -137,7 +137,19 @@ local macro "status_switch" : tactic => `(tactic| (
     iexists _, γk, γw
     iframe
     iframe #
-    ipureintro; exact ⟨⟨howner, rfl, streamPfx_streamPath _ _⟩, Hrdnn⟩
+    isplitr
+    · ipureintro; exact ⟨howner, rfl, streamPfx_streamPath _ _⟩
+    isplitr
+    · imodintro
+      simp only [raftHttpNet, raftProto]
+      icases Hrw with ⟨%w, %Hok, Hs⟩
+      iexists w
+      isplitr
+      · ipureintro; exact Hok
+      iintro %h
+      iapply Hs
+      ipureintro; exact h.2
+    ipureintro; exact Hrdnn
   rw [_root_.decide_eq_false (show ¬ rst = W64 200 from h200)]
   (try wp_auto)
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []

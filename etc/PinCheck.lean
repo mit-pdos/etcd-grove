@@ -5,10 +5,10 @@
     lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
 
 (`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
-`--witness-any-opaque`: the walk without type facts, without G-1's substitutions, without G-2's guards,
-with `MethodResolve` on a named interface type a table entry, without the translate-closure rule, with
-extensions' `ExtSemantics` unfolded (G-5 off), with witnesses free to replace any `opaque`, for
-comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
+`--witness-any-opaque`, `--no-unit`: the walk without type facts, without G-1's substitutions, without
+G-2's guards, with `MethodResolve` on a named interface type a table entry, without the translate-closure
+rule, with extensions' `ExtSemantics` unfolded (G-5 off), with witnesses free to replace any `opaque`,
+without G-6's unit rule, for comparison; `--test=FILE` elaborates FILE and checks its own axioms, the
 gate's tests: `etc/pin-check.py --selftest`)
 
 normally through `etc/pin-check.py`, which takes the axioms from `.lake/tcb.json` and the module
@@ -64,7 +64,9 @@ definition outside `TrustedCode`), `trusted` (in `TrustedCode`), `trusted-opaque
 `names-only` (none). And for an axiom with an interface-method claim or an `opaque` constant of
 type `val` (a goose `X.init`, a trusted `X.impl`), its valid witness, if any ("Witnesses" below:
 checked mechanically; it clears the axiom's `dyn`/`dyn-cb` findings), and the candidates rejected,
-with why.
+with why. A witness may read a sealed opaque `c` as its interpretation `c.interp`, accepted only as a
+unit of the run (G-6, "Witnesses"): so the `ax` records are emitted once every axiom of the run is
+walked (a `walked` line each before), followed by the `interpUnit`/`interpBad` records.
 -/
 import Lean
 open Lean Meta
@@ -537,6 +539,11 @@ structure Ctx where
   /-- the translate-closure rule's walks of translated bodies: (body, `ifaces` fingerprint) → the
   entries the body names (with their body constants) and whether the walk was truncated -/
   bcache : IO.Ref (Std.HashMap (Name × UInt64) (Array ((String × String) × Name) × Bool))
+  /-- G-6: per non-`val` opaque `c`, its interpretation `c.interp` if it has a valid one (`ok`), why
+  not (`error`), or `none` (no `c.interp` in the environment) -/
+  interps : IO.Ref (Std.HashMap Name (Option (Except String Name)))
+  /-- `--no-unit`: G-6's unit rule off (for comparison) -/
+  unit : Bool := true
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -1233,8 +1240,57 @@ Checked mechanically, whatever its name (coordinator-E, #94 7746664961):
   code); any other binder (a value the axiom does not fix) fails.
 
 The candidates: `<axiom>_witness`, then the theorems of the axiom's module, of the modules it
-imports and of the modules importing it, whose conclusion has the axiom's head and every constant of
-the axiom's statement but its opaques. -/
+imports and of the modules importing it, whose conclusion has the axiom's head (or its
+interpretation, below) and every constant of the axiom's statement but its opaques.
+
+**G-6, shared interpretations of sealed opaques** (coordinator-E, #94 7761141087, 7763783123). A
+non-`val` opaque `c` (a sealed predicate, `prometheus.vecLabels`; a registry, `grpcReqModelOf`) may be
+given one **interpretation**: a definition named `c.interp` (`Name.str c "interp"`, unique in an
+environment by construction) whose type is `c`'s (definitionally, at `c`'s universe parameters, the
+same number of them; otherwise it is ignored and reported, `interpBad`). A witness may then read `c`
+as `c.interp`: a witness whose statement names the constant `c.interp` is matched against the axiom's
+statement with every occurrence of `c` replaced by `c.interp` (the constant itself: `.const c ls` by
+`.const c.interp ls`, binders included), so `c` is replaced by exactly `c.interp` or not at all; a
+witness that replaces `c` by anything else (`fun _ => True` beside a `c.interp`) fails, reported as
+`c replaced by a term other than its interpretation c.interp`. Keeping `c` stays allowed: the
+witness then holds for every reading of `c`.
+
+An interpretation chosen for one axiom alone is unchecked (the reason only `val` opaques could be
+replaced), so G-6 accepts it only **as a unit**, per Lean run (one environment): once every axiom of
+the run is checked, for each `c` that some accepted witness read as `c.interp`, every axiom of the
+run whose statement names `c` (`getUsedConstants`) must have a valid witness (keeping `c`, or reading
+it as `c.interp`), its witness looked for even when it has no finding to clear. If one has none,
+`c`'s interpretation is not a unit: every witness of the run that read `c` as `c.interp` is rejected
+(`c's interpretation is not a unit: AX has no valid witness`; the axiom's other candidates are tried
+with `c.interp` banned), and the check repeats until nothing changes (a rejected witness may break
+another opaque's unit). Then, in that environment, every axiom naming `c` holds when `c := c.interp`
+and the `val` opaques are the witnesses' bodies, which is what no choice of the table or of the
+sealed predicate refutes. Per environment is enough: a result's axioms are all in its run's
+environment, and `etc/pin-check.py` counts a witness only if it is valid in every run that walked
+the axiom.
+
+An interpretation may depend only on interpretations (coordinator-E #94 7776002453, ruling 3): if
+`c.interp`'s value names a non-`val` opaque `d` (directly or through the values of definitions,
+`interpDeps`: Perennial's entered, Lean's/Batteries'/Qq's/Iris's not, nor the unit's vocabulary
+below), `d` must itself be read in the
+run as an interpretation forming a unit, and the dependencies must be acyclic; otherwise `c` is banned
+like a broken unit (`c.interp names the opaque d, which has no accepted interpretation`; `c.interp's
+reading is cyclic`), within the same fixpoint. Then the readings compose, `d` first. Refinement (for
+coordinator-E to confirm; QuePaxa's registry): a definition that occurs in the statement of some axiom
+of the run naming `c` (the unit's vocabulary: `grpcReqModelOf GF T = some pbProposerMessageT` names the
+record `pbProposerMessageT`) is not entered: a dependency through it is the axioms' own, present on
+both sides of every witness, not a choice of the reading. Opaques are still checked even when the
+axioms name them.
+
+An axiom that reaches `c` only through the δ-closure of definitions (and of inductive types'
+constructor types) without naming it is listed in `interpUnit`'s `interpReach` with its witness, if
+any (searched as for any axiom: `c` does not occur in its statement, so a valid witness keeps it and
+proves it for every reading of `c`). Ruling 1 gates those without one, in `etc/pin-check.py`
+(`interp-reach` findings, against its baseline); this file only reports them.
+`--no-unit` turns the unit rule off (for comparison). `--interps MODULE...` lists every
+interpretation of the environment with its status and `interpDeps` (with `--axioms=FILE`, the
+vocabulary of those axioms naming the opaque is used, without it every axiom's of the environment;
+`interpDepsRaw`: without a vocabulary), and checks no axiom. -/
 
 def leanAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
@@ -1252,6 +1308,8 @@ structure WitMatch where
   hyps : Array Expr := #[]
   instTys : Array Expr := #[]
   subst : Array (Name × String) := #[]
+  /-- the non-`val` opaques read as their interpretations (G-6) -/
+  interps : Array Name := #[]
 
 /-- Whether `c` is an `opaque` function body: of type `val` under its binders (a trusted `X.impl`, a
 goose `X.init`), the only opaques a witness may replace ("Witnesses"). -/
@@ -1260,8 +1318,37 @@ def isValOpaque (env : Environment) (c : Name) : Bool :=
   | some (.opaqueInfo oi) => (stripForalls oi.type).getAppFn.isConstOf `Perennial.val
   | _ => false
 
-def witnessMatch (axTy wTy : Expr) (wval : Bool := true) : MetaM (Except String WitMatch) := do
+/-- G-6: the name of an opaque's interpretation. -/
+def interpName (c : Name) : Name := Name.str c "interp"
+
+/-- G-6: `c.interp` if it is a valid interpretation of `c` (a definition of `c`'s type, at `c`'s
+universe parameters), why not, or `none` if there is no `c.interp`. -/
+def interpStatus (c : Name) : MetaM (Option (Except String Name)) := do
   let env ← getEnv
+  let i := interpName c
+  let some ci := env.find? c | return none
+  let some ii := env.find? i | return none
+  let .defnInfo _ := ii | return some (.error s!"{i} is not a definition")
+  unless ii.levelParams.length == ci.levelParams.length do
+    return some (.error s!"{i} has {ii.levelParams.length} universe parameters, {c} {ci.levelParams.length}")
+  let t := ii.type.instantiateLevelParams ii.levelParams (ci.levelParams.map Level.param)
+  unless ← (try isDefEq t ci.type catch _ => pure false) do
+    return some (.error s!"{i}'s type {← ppExpr t} is not {c}'s, {← ppExpr ci.type}")
+  return some (.ok i)
+
+/-- `witnessMatch` over the axiom's statement with the interpretations `interps` (`(c, c.interp)`,
+valid ones) of its non-`val` opaques: those whose `c.interp` the witness's statement names are read
+as it (G-6, "Witnesses"); one of `banned` (an interpretation that is not a unit) fails the match. -/
+def witnessMatch (axTy0 wTy : Expr) (wval : Bool := true) (interps : Array (Name × Name) := #[])
+    (banned : Std.HashMap Name String := {}) : MetaM (Except String WitMatch) := do
+  let env ← getEnv
+  let wUsed := wTy.getUsedConstants
+  let useI := interps.filter fun (_, i) => wUsed.contains i
+  for (c, _) in useI do
+    if let some s := banned[c]? then return .error s
+  let axTy := if useI.isEmpty then axTy0 else axTy0.replace fun e => match e with
+    | .const c ls => (useI.find? (·.1 == c)).map fun (_, i) => Expr.const i ls
+    | _ => none
   let ops := (opaquesOf env axTy).map (·.1)
   forallTelescope axTy fun xs ca => do
     -- every application of an opaque, `c a₁ … aₖ`, a metavariable (in the axiom's context)
@@ -1279,7 +1366,8 @@ def witnessMatch (axTy wTy : Expr) (wval : Bool := true) : MetaM (Except String 
       | _ => return .continue)
     let (ms, bis, cw) ← forallMetaTelescope wTy
     unless ← isDefEq ca' cw do return .error "statement differs"
-    let mut r : WitMatch := {}
+    let mut r : WitMatch := { interps := useI.map (·.1),
+                              subst := useI.map fun (c, i) => (c, i.toString) }
     -- each opaque replaced by one closed term: the value of `c a₁ … aₖ` depends on the arguments only
     let mut closed : Std.HashMap Name Expr := {}
     for (c, as, mv, e0) in ← occs.get do
@@ -1367,7 +1455,9 @@ def witnessCandidates (env : Environment) (importers : Std.HashMap Name (Array N
     for c in env.header.moduleData[j.toNat]!.constNames do
       if c == ax || out.contains c then continue
       let some (.thmInfo ti) := env.find? c | continue
-      if (stripForalls ti.type).getAppFn.constName? != head then continue
+      let wh := (stripForalls ti.type).getAppFn.constName?
+      -- (G-6: an axiom whose head is an opaque `c` has witnesses headed by `c.interp`)
+      if wh != head && wh != head.map interpName then continue
       let used := ti.type.getUsedConstants
       if need.all used.contains then out := out.push c
   return out
@@ -1430,31 +1520,65 @@ def checkSpecHyp (cx : Ctx) (cmemo : ClassMemo) (pinTys : Array Expr) (t : Expr)
     | none => return some s!"{hc}: {key} is not pinned"
   return none
 
-/-- A valid witness of the axiom, or the reasons the candidates failed. -/
+/-- A valid witness: its name, the opaques replaced (with their replacements), the classes it takes
+that its axiom does not, and the non-`val` opaques it reads as their interpretations (G-6). -/
+structure WitRes where
+  name : Name
+  subst : Array (Name × String)
+  extra : Array String
+  interps : Array Name
+
+/-- G-6: the interpretation status of an opaque (cached). -/
+def interpOf (cx : Ctx) (c : Name) : IO (Option (Except String Name)) := do
+  if let some r := (← cx.interps.get)[c]? then return r
+  let r ← try runMeta cx.env (interpStatus c) (hb := 200000000) catch e => pure (some (.error s!"error: {e}"))
+  cx.interps.modify (·.insert c r)
+  return r
+
+/-- G-6: the valid interpretations `(c, c.interp)` of the non-`val` opaques a statement names. -/
+def interpsOfType (cx : Ctx) (ty : Expr) : IO (Array (Name × Name)) := do
+  let mut out := #[]
+  for (c, _) in opaquesOf cx.env ty do
+    if isValOpaque cx.env c then continue
+    if let some (.ok i) ← interpOf cx c then out := out.push (c, i)
+  return out
+
+/-- A valid witness of the axiom, or the reasons the candidates failed; a candidate reading an opaque
+of `banned` as its interpretation fails (G-6's unit rule). -/
 def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
-    (ax : Name) : IO (Option (Name × Array (Name × String) × Array String) × Array (Name × String)) := do
+    (ax : Name) (banned : Std.HashMap Name String := {}) : IO (Option WitRes × Array (Name × String)) := do
   let env := cx.env
   let some ci := env.find? ax | return (none, #[])
+  let interps ← interpsOfType cx ci.type
   let mut why := #[]
   for w in witnessCandidates env importers ax ci.type do
     let some (.thmInfo wi) := env.find? w | continue
     let axs ← runMeta env (collectAxioms w)
     let bad := axs.filter (!leanAxioms.contains ·)
     unless bad.isEmpty do why := why.push (w, s!"rests on {bad.toList}"); continue
-    let r ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type cx.wval)) (hb := 200000000)
+    let r ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type cx.wval interps banned)) (hb := 200000000)
       catch e => pure (.error s!"error: {e}")
     -- a candidate that matches only when a non-`val` opaque may be replaced: said so (the batch S
-    -- restriction's report)
+    -- restriction's report; G-6: by something other than its interpretation)
     let r ← match r with
       | .error s =>
         if !cx.wval || s != "statement differs" then pure r else
-        let r' ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type false)) (hb := 200000000)
+        let r' ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type false interps banned)) (hb := 200000000)
           catch _ => pure (.error "")
         match r' with
         | .ok m' =>
-          let nv := m'.subst.filter fun (c, _) => !isValOpaque env c
+          let nv := m'.subst.filter fun (c, _) => !isValOpaque env c && !m'.interps.contains c
           if nv.isEmpty then pure r else
-          pure (.error s!"replaces opaques that are not function bodies (`val`): {nv.toList.map fun (c, v) => s!"{c} := {v}"}")
+          let mut msgs := #[]
+          let mut plain := #[]
+          for (c, v) in nv do
+            match ← interpOf cx c with
+            | some (.ok i) => msgs := msgs.push s!"{c} replaced by a term other than its interpretation {i} ({v})"
+            | some (.error e) => msgs := msgs.push s!"{c} replaced by {v}, and {interpName c} is no interpretation of it: {e}"
+            | none => plain := plain.push s!"{c} := {v}"
+          unless plain.isEmpty do
+            msgs := msgs.push s!"replaces opaques that are not function bodies (`val`): {plain.toList}"
+          pure (.error ("; ".intercalate msgs.toList))
         | .error _ => pure r
       | .ok _ => pure r
     match r with
@@ -1474,7 +1598,7 @@ def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Ar
         let extra := m.classes.map fun c => match classHead? c with
           | some n => n.toString
           | none => "?"
-        return (some (w, m.subst, extra), why)
+        return (some { name := w, subst := m.subst, extra, interps := m.interps }, why)
   return (none, why)
 
 /-! ### The translate-closure rule (coordinator-E, #94 7757960341 item 2)
@@ -1550,10 +1674,32 @@ def closureOf (cx : Ctx) (fuel : Nat) (pins : PinSet) (roots : Array (String × 
         rows := rows.push (kind, key, via, impl)
   return (rows, visited.size, tr)
 
-def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
-    (n : Name) : IO Json := do
+/-- An axiom's walk, before its witness is decided (G-6: witnesses are decided per run, as a unit,
+once every axiom is walked): its JSON fields, and whether it needs a witness (an interface-method
+claim or an `opaque` body). -/
+structure AxRes where
+  name : Name
+  fields : List (String × Json)
+  needWit : Bool
+
+/-- The `ax` record of a walk with its witness. -/
+def axJson (r : AxRes) (wit : Option WitRes) (why : Array (Name × String)) : Json :=
+  Json.mkObj (r.fields ++ [
+    ("witness", match wit with | some w => Json.str w.name.toString | none => Json.null),
+    ("witnessSubst", match wit with
+      | some w => Json.arr (w.subst.map fun (c, v) => Json.arr #[Json.str c.toString, Json.str v])
+      | none => Json.null),
+    ("witnessExtraClasses", match wit with
+      | some w => Json.arr (w.extra.map Json.str)
+      | none => Json.null),
+    ("witnessInterps", match wit with
+      | some w => Json.arr (w.interps.map (Json.str ·.toString))
+      | none => Json.null),
+    ("witnessRejected", Json.arr (why.map fun (w, s) => Json.arr #[Json.str w.toString, Json.str s]))])
+
+def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Except Json AxRes) := do
   let env := cx.env
-  let some ci := env.find? n | return Json.mkObj [("t", "absent"), ("name", n.toString)]
+  let some ci := env.find? n | return .error (Json.mkObj [("t", "absent"), ("name", n.toString)])
   let t0 ← IO.monoMsNow
   let (inst, insts) ← splitBinders env cx.tyeq ci.type
   let pins ← pinSet env cmemo inst
@@ -1626,24 +1772,201 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
       if wh == "concl" && d.pos && (kind == "func" || kind == "method") then some (kind, key) else none) ++
     (infoC.filterMap fun ((_, key), d) => if d.pos then some ("method", key) else none)
   let (crows, cbodies, ctrunc) ← if cx.closure then closureOf cx fuel pins roots else pure (#[], 0, false)
-  let (wit, why) ← if needWit then findWitness cx cmemo importers n else pure (none, #[])
-  return Json.mkObj [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
+  return .ok { name := n, needWit, fields := [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
     ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
     ("pinClasses", Json.arr ((inst.filterMap fun t => match t.getAppFn with
       | .const c _ => some (Json.str c.toString) | _ => none))),
     ("opaqueVals", Json.arr (opaques.toArray.map (Json.str ·.toString))),
-    ("witness", match wit with | some (w, _, _) => Json.str w.toString | none => Json.null),
-    ("witnessSubst", match wit with
-      | some (_, s, _) => Json.arr (s.map fun (c, v) => Json.arr #[Json.str c.toString, Json.str v])
-      | none => Json.null),
-    ("witnessExtraClasses", match wit with
-      | some (_, _, x) => Json.arr (x.map Json.str)
-      | none => Json.null),
-    ("witnessRejected", Json.arr (why.map fun (w, s) => Json.arr #[Json.str w.toString, Json.str s])),
     ("closure", Json.arr (crows.map fun (kind, key, via, impl) => Json.mkObj [("kind", kind), ("key", key),
       ("via", via), ("impl", implOf env impl), ("implName", impl.toString)])),
     ("closureBodies", toJson cbodies), ("closureTrunc", ctrunc),
-    ("ms", toJson ((← IO.monoMsNow) - t0))]
+    ("ms", toJson ((← IO.monoMsNow) - t0))] }
+
+/-! ### G-6's unit rule, per run (see "Witnesses") -/
+
+/-- The opaques of `tg` a constant reaches through the δ-closure of definitions (their values) and
+of inductive types (their constructors' types), without unfolding opaques, axioms or theorems
+(G-6's informational `interpReach`). -/
+def constReach (env : Environment) (tg : Std.HashSet Name)
+    (memo : IO.Ref (Std.HashMap Name (Array Name))) (k : Name) : IO (Array Name) := do
+  if tg.contains k then return #[k]
+  if let some r := (← memo.get)[k]? then return r
+  let subsOf (n : Name) : Array Name := match env.find? n with
+    | some (.defnInfo d) => d.value.getUsedConstants
+    | some (.inductInfo i) => i.ctors.foldl (fun acc ct => match env.find? ct with
+        | some cc => acc ++ cc.type.getUsedConstants
+        | none => acc) #[]
+    | _ => #[]
+  let merge (acc ys : Array Name) : Array Name := ys.foldl (fun a y => if a.contains y then a else a.push y) acc
+  -- an iterative depth-first walk (the δ-closure is deep; `lean --run` interprets this file): each
+  -- frame is a constant, its successors, the next one to visit and what it reaches so far
+  let mut stack : Array (Name × Array Name × Nat × Array Name) := #[(k, subsOf k, 0, #[])]
+  let mut onStack : Std.HashSet Name := ({} : Std.HashSet Name).insert k
+  while h : stack.size > 0 do
+    let (n, subs, i, acc) := stack[stack.size - 1]
+    if hi : i < subs.size then
+      let x := subs[i]
+      stack := stack.set! (stack.size - 1) (n, subs, i + 1, acc)
+      if tg.contains x then
+        stack := stack.set! (stack.size - 1) (n, subs, i + 1, merge acc #[x])
+      else if let some r := (← memo.get)[x]? then
+        stack := stack.set! (stack.size - 1) (n, subs, i + 1, merge acc r)
+      else if !onStack.contains x then
+        stack := stack.push (x, subsOf x, 0, #[])
+        onStack := onStack.insert x
+    else
+      stack := stack.pop
+      onStack := onStack.erase n
+      memo.modify (·.insert n acc)
+      if hs : stack.size > 0 then
+        let (n', subs', i', acc') := stack[stack.size - 1]
+        stack := stack.set! (stack.size - 1) (n', subs', i', merge acc' acc)
+  return (← memo.get).getD k #[]
+
+/-- G-6: the modules whose definitions the dependency walk of an interpretation does not enter
+(`interpDeps`): Lean's, its standard library's, Batteries', Qq's and Iris's, which declare no Go
+package's sealed opaque. Perennial's are entered (its Go packages' models declare some). -/
+def interpDepStop : List Name := [`Init, `Std, `Lean, `Lake, `Batteries, `Qq, `Iris, `IrisMath]
+
+/-- G-6: the non-`val` opaques an interpretation `i` depends on: those its value names, directly or
+through the values of definitions it names (transitively; not entering `interpDepStop`'s modules, nor
+inductive types, theorems, axioms or opaques, nor the definitions of `atoms`: the unit's own
+vocabulary, the constants of the statements of the run's axioms naming the opaque, refinement of
+#94 7776002453 ruling 3, see "Witnesses"). -/
+def interpDeps (env : Environment) (i : Name) (atoms : Std.HashSet Name := {}) : Array Name := Id.run do
+  let some (.defnInfo d) := env.find? i | return #[]
+  let mut todo := d.value.getUsedConstants
+  let mut seen : Std.HashSet Name := ({} : Std.HashSet Name).insert i
+  let mut out := #[]
+  while h : todo.size > 0 do
+    let k := todo[todo.size - 1]
+    todo := todo.pop
+    if seen.contains k then continue
+    seen := seen.insert k
+    match env.find? k with
+    | some (.opaqueInfo _) => unless isValOpaque env k do out := out.push k
+    | some (.defnInfo dk) =>
+      let root := (modName env k).getRoot
+      unless interpDepStop.contains root || atoms.contains k do todo := todo ++ dk.value.getUsedConstants
+    | _ => pure ()
+  return out.qsort (·.toString < ·.toString)
+
+/-- The witnesses of a run's axioms under G-6's unit rule, and the rule's report (`interpUnit` per
+interpreted opaque, `interpBad` per ignored `c.interp`). -/
+def resolveWitnesses (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
+    (rs : Array AxRes) : IO (Std.HashMap Name (Option WitRes × Array (Name × String)) × Array Json) := do
+  let env := cx.env
+  let mut wit : Std.HashMap Name (Option WitRes × Array (Name × String)) := {}
+  let mut banned : Std.HashMap Name String := {}
+  for r in rs do
+    if r.needWit then wit := wit.insert r.name (← findWitness cx cmemo importers r.name)
+  -- the axioms naming each interpretable opaque
+  let mut byC : Std.HashMap Name (Array Name) := {}
+  for r in rs do
+    let some ci := env.find? r.name | continue
+    for (c, _) in ← interpsOfType cx ci.type do
+      byC := byC.insert c ((byC.getD c #[]).push r.name)
+  -- the unit's vocabulary per opaque: the constants of the statements of the axioms naming it
+  let mut vocab : Std.HashMap Name (Std.HashSet Name) := {}
+  for (c, axs) in byC do
+    let mut v : Std.HashSet Name := {}
+    for a in axs do
+      if let some ci := env.find? a then
+        for k in ci.type.getUsedConstants do v := v.insert k
+    vocab := vocab.insert c v
+  let depsOf (c : Name) : Array Name := interpDeps env (interpName c) (vocab.getD c {})
+  let usedOf (wit : Std.HashMap Name (Option WitRes × Array (Name × String))) : Array Name := Id.run do
+    let mut u := #[]
+    for (_, (w, _)) in wit do
+      if let some w := w then
+        for c in w.interps do unless u.contains c do u := u.push c
+    return u
+  if cx.unit then
+    repeat
+      let mut ban : Option (Name × String) := none
+      for c in usedOf wit do
+        if banned.contains c then continue
+        for a in byC.getD c #[] do
+          unless wit.contains a do wit := wit.insert a (← findWitness cx cmemo importers a banned)
+          if (wit.get! a).1.isNone then
+            ban := some (c, s!"{c}'s interpretation is not a unit: {a} has no valid witness"); break
+        if ban.isSome then break
+      -- an interpretation depends only on opaques read as interpretations that are units, acyclically
+      -- (coordinator-E, #94 7776002453 ruling 3: "an interpretation that leans on another unwitnessed
+      -- opaque defeats the unit")
+      if ban.isNone then
+        let live := (usedOf wit).filter (!banned.contains ·)
+        for c in live do
+          for d in depsOf c do
+            unless live.contains d do
+              ban := some (c, s!"{interpName c} names the opaque {d}, which has no accepted interpretation"); break
+          if ban.isSome then break
+      if ban.isNone then
+        -- a cycle: peel the interpretations whose dependencies are all peeled; one left is on or
+        -- behind a cycle
+        let live := (usedOf wit).filter (!banned.contains ·)
+        let mut left := live
+        let mut progress := true
+        while progress do
+          progress := false
+          for c in left do
+            if (depsOf c).all (!left.contains ·) then
+              left := left.erase c; progress := true
+        if let some c := left[0]? then
+          let ds := (depsOf c).filter left.contains
+          ban := some (c, s!"{interpName c}'s reading is cyclic: it names {ds.toList}, whose interpretations depend on it")
+      let some (c, s) := ban | break
+      banned := banned.insert c s
+      -- the witnesses that read `c` as its interpretation: their axioms' candidates again
+      for (a, (w, _)) in wit.toArray do
+        if let some w := w then
+          if w.interps.contains c then wit := wit.insert a (← findWitness cx cmemo importers a banned)
+  -- the report
+  let mut out := #[]
+  for (c, r) in (← cx.interps.get).toArray.qsort (·.1.toString < ·.1.toString) do
+    if let some (.error e) := r then
+      out := out.push (Json.mkObj [("t", "interpBad"), ("opaque", c.toString), ("why", e)])
+  let cs := (usedOf wit ++ banned.toArray.map (·.1)).toList.eraseDups.toArray.qsort (·.toString < ·.toString)
+  if !cs.isEmpty then
+    let tg : Std.HashSet Name := cs.foldl (·.insert ·) {}
+    let memo ← IO.mkRef {}
+    let mut reachOf : Std.HashMap Name (Array Name) := {}
+    for r in rs do
+      let some ci := env.find? r.name | continue
+      let direct := ci.type.getUsedConstants
+      let mut rc := #[]
+      for k in direct do
+        if tg.contains k then continue
+        for y in ← constReach env tg memo k do
+          unless direct.contains y || rc.contains y do rc := rc.push y
+      reachOf := reachOf.insert r.name rc
+    for c in cs do
+      let wj (a : Name) (w : Option WitRes) : Json :=
+        Json.mkObj [("axiom", a.toString), ("witness", match w with | some w => Json.str w.name.toString | none => Json.null)]
+      let mut naming := #[]
+      -- the `val` opaques the unit's witnesses replace by different terms (informational)
+      let mut vals : Std.HashMap Name (Array String) := {}
+      for a in byC.getD c #[] do
+        unless wit.contains a do wit := wit.insert a (← findWitness cx cmemo importers a banned)
+        naming := naming.push (wj a (wit.get! a).1)
+        if let some w := (wit.get! a).1 then
+          for (v, t) in w.subst do
+            if isValOpaque env v then
+              let ts := vals.getD v #[]
+              unless ts.contains t do vals := vals.insert v (ts.push t)
+      let conflicts := (vals.toArray.filter (·.2.size > 1)).qsort (·.1.toString < ·.1.toString)
+      let mut reach := #[]
+      for r in rs do
+        unless (reachOf.getD r.name #[]).contains c do continue
+        unless wit.contains r.name do wit := wit.insert r.name (← findWitness cx cmemo importers r.name banned)
+        reach := reach.push (wj r.name (wit.get! r.name).1)
+      out := out.push (Json.mkObj [("t", "interpUnit"), ("opaque", c.toString),
+        ("interp", (interpName c).toString), ("unit", !banned.contains c),
+        ("why", match banned[c]? with | some s => Json.str s | none => Json.null),
+        ("naming", Json.arr naming), ("interpReach", Json.arr reach),
+        ("interpDeps", Json.arr ((depsOf c).map (Json.str ·.toString))),
+        ("valConflicts", Json.arr (conflicts.map fun (v, ts) => Json.arr #[Json.str v.toString, Json.arr (ts.map Json.str)]))])
+  return (wit, out)
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -1659,8 +1982,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   -- `--test=FILE`: the gate's own tests (`etc/pin-tests/`, `etc/pin-check.py --selftest`): the file
   -- is elaborated (its imports built), and its own axioms checked
-  if testFile.isNone && (axFile.isNone || mods.isEmpty) then
-    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure] [--no-extstep] [--witness-any-opaque]"
+  let interpsOnly := args.contains "--interps"
+  if testFile.isNone && ((axFile.isNone && !interpsOnly) || mods.isEmpty) then
+    IO.eprintln "usage: etc/PinCheck.lean (--axioms=FILE MODULE... | --test=FILE | --interps MODULE...) [--fuel=N] [--no-tyeq] [--no-msguard] [--no-uly-iface] [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit]"
     return 2
   let (env, names) ← match testFile, axFile with
     | some tf, _ => do
@@ -1674,7 +1998,13 @@ unsafe def main (args : List String) : IO UInt32 := do
       pure (env, ns.qsort (·.toString < ·.toString))
     | none, f => do
       let env ← importModules (mods.map fun m => { module := m, importAll := true }) {} (loadExts := true)
-      let names := (← IO.FS.lines (f.getD "")).filter (· ≠ "") |>.map String.toName
+      -- (`--interps` without `--axioms`: every axiom of the environment, for the vocabulary)
+      let names ← if interpsOnly && f.isNone then
+          pure (env.constants.toList.filterMap fun (n, ci) =>
+            if (ci matches .axiomInfo _) && !n.isInternal then some n else none).toArray
+        else do
+          let ls ← IO.FS.lines (f.getD "")
+          pure ((ls.filter (· ≠ "")).map String.toName)
       pure (env, names)
   let t1 ← IO.monoMsNow
   emit (Json.mkObj [("t", "imported"), ("ms", t1 - t0), ("modules", mods.size)])
@@ -1693,15 +2023,48 @@ unsafe def main (args : List String) : IO UInt32 := do
                     ifaces := ← IO.mkRef {}, uly := !args.contains "--no-uly-iface",
                     closure := !args.contains "--no-closure", bcache := ← IO.mkRef {},
                     extStep := !args.contains "--no-extstep",
-                    wval := !args.contains "--witness-any-opaque" }
+                    wval := !args.contains "--witness-any-opaque",
+                    interps := ← IO.mkRef {}, unit := !args.contains "--no-unit" }
+  -- `--interps`: every interpretation of the environment, its status and dependencies (G-6), only
+  if interpsOnly then
+    -- (with `--axioms=FILE`: the unit's vocabulary from those axioms present that name the opaque)
+    let vocabOf (c : Name) : Std.HashSet Name := Id.run do
+      let mut v : Std.HashSet Name := {}
+      for a in names do
+        if let some ci := env.find? a then
+          let us := ci.type.getUsedConstants
+          if us.contains c then
+            for k in us do v := v.insert k
+      return v
+    for (c, ci) in env.constants.toList do
+      unless (ci matches .opaqueInfo _) && !isValOpaque env c do continue
+      let some st ← interpOf cx c | continue
+      emit (Json.mkObj [("t", "interpInfo"), ("opaque", c.toString),
+        ("status", match st with | .ok _ => Json.str "ok" | .error e => Json.str e),
+        ("interpDepsRaw", Json.arr ((interpDeps env (interpName c)).map (Json.str ·.toString))),
+        ("interpDeps", Json.arr ((interpDeps env (interpName c) (vocabOf c)).map (Json.str ·.toString))),
+        ("vocabAxioms", Json.arr ((names.filter fun a => (env.find? a).any (·.type.getUsedConstants.contains c)).map (Json.str ·.toString)))])
+    return 0
   let mut n : Nat := 0
+  -- every axiom walked first (a `walked` line each, for progress), then the witnesses decided as a
+  -- unit (G-6) and the `ax` records emitted
+  let mut rs : Array AxRes := #[]
   for nm in names do
     cx.stats.set {}
-    emit (← checkAxiom cx cfg.fuel cmemo importers nm)
+    match ← checkAxiom cx cfg.fuel cmemo nm with
+    | .error j => emit j
+    | .ok r =>
+      rs := rs.push r
+      emit (Json.mkObj [("t", "walked"), ("name", nm.toString)])
     if args.contains "--stats" then
       let top := (← cx.stats.get).toArray.qsort (fun a b => a.2 > b.2)
       emit (Json.mkObj [("t", "stats"), ("name", nm.toString),
         ("top", Json.arr ((top.extract 0 30).map fun (c, k) => Json.str s!"{k} {c}"))])
     n := n + 1
+  let (wit, rep) ← resolveWitnesses cx cmemo importers rs
+  for r in rs do
+    let (w, why) := wit.getD r.name (none, #[])
+    emit (axJson r w why)
+  for j in rep do emit j
   emit (Json.mkObj [("t", "done"), ("axioms", toJson n), ("ms", (← IO.monoMsNow) - t1)])
   return 0
