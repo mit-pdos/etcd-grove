@@ -1,7 +1,8 @@
 /-
 `(*sync.Map).Delete` for a string key (quepaxa-plain plan §9 axiom 17, `/shared/tmp/quepaxa-grpc/PLAN.md`
-§1e, 2026-12-01): over the map's ownership `syncMapOwn` (`Proof/sync/MapDefs.lean`). Proof:
-`Proof/sync/Map__Delete.lean`, over the translated body of Perennial's Go model of `sync.Map`
+§1e, 2026-12-01): over the map's ownership `syncMapOwn` (`Proof/sync/MapDefs.lean`). It restates Perennial's
+`sync.Map.Delete.spec` (`Perennial/Spec/sync/Map__Delete.lean`) in the main tree's names; proof
+`Proof/sync/Map__Delete.lean`, Perennial's result over the translated body of its Go model of `sync.Map`
 (`goose/model/overlay/sync/map.go`; until 2026-12-16 a trust-boundary axiom over an opaque body,
 `notes/axiom-review/pinP2-syncmap.md`).
 -/
