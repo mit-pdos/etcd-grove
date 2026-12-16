@@ -79,3 +79,32 @@ for `Serve_dist`.
 None of the five can be witnessed by a net/http model. A witness would need a model of the whole bootstrapped server:
 its raft node, transport, WAL, backend and handlers. This is the same reason as the `prometheus.vecLabels` lines the
 same axioms already have. The lines go when those axioms are proved. The baseline is shrink-only.
+
+### The chains, and why no restatement-free fix exists (2026-12-16, p2-pinH-ireach)
+
+Computed over the gate's own δ-closure (definition values and constructor types, as `etc/PinCheck.lean`'s
+`constReach`), with the boundary edges: the non-net/http definitions of the closure that name a net/http one.
+
+- `bootstrap.wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist`: `bootstrap.spec{One,Unserved,Dist}` → `bootOk` →
+  `bootOkK` → `transport.peerRtOk` → `http.roundTripperOk` → `netErr`, `reqCtxBg`/`reqCtx`, `reqOwn`/`reqRest`,
+  `reqStream`, `respCloser`, `respReader`, `transportOk` → the seven opaques. `wp_proofRestart`: the same through
+  `bootstrap.specRestart` → `bootstrapRestartContract` → `bootOkR` → `bootOkRK`. One boundary edge in all four:
+  `bootOkK`'s (`bootOkRK`'s) `"#Hprt" ∷ transport.peerRtOk bs.prt'`.
+- `Serve_dist.wp_proof`: `memberUpL`/`memberUpOnL` → (a) `srvPeerCtl` → `srvNetMember` → `trState`: `trFixed`
+  (the stream and pipeline round trippers), the pipeline and snapshot senders, `srLockInv` (`respCloser`), and
+  `trLockP` → `peersOk` → `peerOk` → `swFixed` → `outConnOk`/`connBack` (`respWriter`, the only route to
+  `respWriterOpq`); (b) `srvLeaseRd` → `lease.srvInv` → `lease.srvInvAt` → `srvPeerRt` → `transport.peerRtOk`.
+
+Every edge is load-bearing: `NewServer` stores `bootstrap`'s `prt` as `peerRt` (`srvPeerRt`), through which
+`LeaseRenew` and `leaseTimeToLive` forward; `Serve`'s lease handlers forward through `srvPeerRt`; the auth-off
+law's proof reads the member id from `srvPeerCtl` (`ServeOffLinked.lean`, `srvNetMember`'s `srvProcOk`). So no
+equivalent restatement or definition refactor removes the reach; a fix changes the axioms' statements:
+
+- the four bootstrap axioms over every reading `Q : http.HttpPreds GF` of the boundary's predicates, as the net/http
+  axioms are stated (`Proof/net/http/Preds.lean`): `∀ Q, (the net/http specs bootstrap uses, at Q) → spec(Q)`, the
+  post's `"#Hprt"` at `transport.peerRtOk` over `Q`; the old statements are theorems at `Q := httpPredsLit`;
+- `Serve_dist` likewise over `Q` (the server invariants `trState`, `lease.srvInvAt` over `Q`); or, for
+  `respWriterOpq` alone, its precondition with `srvPeerCtl` narrowed to the member-id fact the proof uses.
+
+Sealing `transport.peerRtOk` behind an opaque whose type carries its body (an `irreducible_def`) would also hide the
+reach, since `constReach` does not walk an opaque's type; that would evade the rule, not satisfy it.
