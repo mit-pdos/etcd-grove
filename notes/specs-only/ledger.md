@@ -58365,3 +58365,44 @@ Change:
 Polarity: the axiom's post claims more (the error's exact value, and the reader's `CloseWithError` contract), each true of Go at the lines above; at `R` empty it implies the old post (given io's package fact, `pipeWriteErr_ok`). No caller's statement and no top-level statement changes. The post names no method of the error any more, so the three `dyn` rows clear.
 
 Decision: approved, coordinator-E 7760888091 (branch `p2-pinP-iow/2026-12-16` @ `424b2efeefb`, landed with `p2-pinP`).
+### 2026-12-16, #94 7757790827 (the interim `etcd_dist` axioms, (ii)), zeldovich-proving-2 (pindist), the client errors' dynamic types, at the value (branch `p2-pindist/2026-12-16`)
+
+Spec: `closeErrOk` (`Proof/go_etcd_io/etcd/client/v3/ClientErr.lean`), hence the posts of `etcd_dist.Watch_dist.spec`
+(`Spec/.../etcd/dist/WatchDist.lean`) and `etcd_dist.authd.WatchOn_dist.spec` (`WatchOnDist.lean`), through their elements'
+`watchStateElemP` → `watchStateRespOk`'s error arm, and of the proved in-process watch specs that state it; and
+`etcd_dist.RequestProgress_dist.spec`'s post (`WatchDist.lean`). New definition `clientErrTyOk` (same file).
+
+Defect: the pin gate's `dyn etcd_dist.{Watch_dist,authd.WatchOn_dist,RequestProgress_dist}.wp_proof .Is` (and the
+post's half of `.Error`): the posts claim `statusErrOk` of a returned error (the channel's close error; `RequestProgress`'s
+result) whose dynamic type the gate cannot read. For the two watches the type is already claimed, by `closeErrOk`'s
+`closeErrP` → `clientErr`: `ii.ty ∈ clientErrTys` (k8s 7e-1, approved by etcd-grove-81), a list membership the gate does
+not read; for `RequestProgress_dist` it is not claimed.
+
+Evidence: `clientErrTys` (`*status.Error`, `rpctypes.EtcdError`, `*errors.errorString`, `context.deadlineExceededError`) and
+its Go evidence are k8s 7e-1's (`ClientErr.lean`'s docstring: `toRPCErr`, `status.Error`, `rpctypes.Error`, `io.EOF`,
+`context.Canceled`/`DeadlineExceeded`; `examples/k8s/etcd3`'s `TestClientErrorTypes`). `RequestProgress` (etcd fork
+`3196456127`, `client/v3/watch.go:413-444`) returns `errors.New(..)` (`:419`; go1.27.3 `errors/errors.go:64-66`,
+`&errorString{text}`), `nil` (`:434`), `ctx.Err()` (`:436`, only once `ctx` is done: the precondition's `isContext`
+gives `isCtxErr`, `context.Canceled`, an `*errors.errorString`, or `context.DeadlineExceeded`, a
+`deadlineExceededError`: go1.27.3 `context/context.go:168,172-178`), `wgs.closeErr` (`:439`, the stream's close error:
+the value its closing responses carry, `:366`, `:381`, `:500`, whose type `Watch_dist`'s elements already claim), or
+its own recursive call (`:442`). Each is in `clientErrTys`.
+
+Change:
+- `clientErrTyOk err` (new, persistent): `⌜err = nil⌝ ∨` for each `T` of `clientErrTys`, `∃ v, ⌜err = interface.mkOk T v⌝ ∗
+  statusErrOk (interface.mkOk T v)`: `statusErrOk err` with the type in `clientErrTys`, stated at the value so that
+  the gate's type facts (G-1/G-2) decide `statusErrOk`'s `Error`/`Is` occurrences. Laws `clientErrTyOk_status`
+  (`⊢ statusErrOk err`) and `clientErrTyOk_intro` (from `statusErrOk err` and the type).
+- `closeErrOk err` is `clientErrTyOk err ∗ ⌜closeErrP err⌝` (was `statusErrOk err ∗ ⌜closeErrP err⌝`): equivalent
+  (`closeErrP` has the type), its four laws (`closeErrOk_nil`, `_status`, `_pure`, `_intro`) unchanged in statement;
+  the one proof that unfolded it (`ErrorsNewOk.lean`) applies `closeErrOk_intro`.
+- `RequestProgress_dist.spec`'s post is `clientErrTyOk err` (was `statusErrOk err`): claims more, the type (above). Its
+  one consumer (`isEtcdProgressNotifier_of_dist`, `client/CacheWorkDefs.lean`) takes `statusErrOk` back by
+  `clientErrTyOk_status`.
+
+Polarity: `Watch_dist`/`WatchOn_dist` and every statement through `closeErrOk`: text changed, meaning unchanged.
+`RequestProgress_dist`: the post claims more (the error's type). No precondition changes; no top-level statement
+changes. The rows from the caller-supplied preconditions (`watchClientAt`, `watchUserAt`, `leaseUserAt`,
+`memberUpL`/`memberUpOnL`, the package facts) are left, E's (i): `notes/axiom-review/pindist.md`.
+
+Decision: pending (coordinator-E, #94).

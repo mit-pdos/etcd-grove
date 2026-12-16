@@ -164,8 +164,11 @@ stream has `ctx`'s key, starts one (`newWatcherGRPCStream`, whose `run` calls `N
 so it needs the same stream entry, stated since #84 part 2 but with no client proof over it yet (file header).
 
 **Why it is true.** The call only sends a `*progressRequest` on the stream's `reqc` (or returns the closed
-watcher's, the context's or the stream's close error), and grpc's `status` accepts each error it returns
-(`statusErrOk`): the stream's close error is set by `run` only: the raw `Recv` error on a halt or `ErrNoLeader`,
+watcher's, the context's or the stream's close error), and grpc's `status` accepts each error it returns,
+at one of etcd's client error types (`clientErrTyOk`; since #94 pindist, 2026-12-16, `statusErrOk` before: the
+closed watcher's `errors.New`, an `*errors.errorString`; the context's `isCtxErr`, `Canceled` or
+`DeadlineExceeded`; the close error, whose types `Watch_dist`'s elements already claim, k8s 7e-1's
+`clientErrTys`; `notes/axiom-review/pindist.md`): the stream's close error is set by `run` only: the raw `Recv` error on a halt or `ErrNoLeader`,
 or `v3rpc.Error` of `openWatchClient`'s (`NewStream`'s, etcd's interceptor's `getToken`, or `w.ctx`'s
 `Canceled`). All of them are built in the caller's process by grpc-go (`cliStreamErr`, unconditional of the
 peer) or clientv3, and a remote member chooses only their code, message and status details. `addSubstream`'s
