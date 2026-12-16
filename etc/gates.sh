@@ -185,6 +185,8 @@ if "${pcap[@]}" python3 etc/pin-check.py --check > "$tmp/pin.log" 2>&1; then
 else
   echo "pin: FAILED"; grep "NEW \|STALE \|FAILED\|Error\|error\|exited" "$tmp/pin.log" | head -40; fail=1
 fi
+# its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
+"${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 wait "$coll_pid"
