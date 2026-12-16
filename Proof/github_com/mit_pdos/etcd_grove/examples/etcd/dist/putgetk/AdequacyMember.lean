@@ -16,7 +16,7 @@ named hypothesis `StartMember_dist` (S5's member side, `HSM`).
 module
 
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Valid
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.AddrOK
@@ -212,10 +212,10 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
   wp_apply (Member.wp_proof
       (Valid.wp_proof (AddrOK.wp_proof decimal.wp_proof) (MemberID.wp_proof crypto.sha1.wp_Sum))
       (Name.wp_proof etcdstart.strconv.wp_FormatUint) zap.NewNop.wp_proof
-      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof
+      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
       (fun S5' => HSM hG S5') mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
+      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
       S5 peers clients ps ctxs boot i psl csl Hfips Hblf Hbgo
       (by omega) (by unfold srvLevels; rw [hT]; omega) Hbuq Hrf Hdbo inferInstance)
     $$ [Htok Hpsl Hcsl Hwa Hshare]

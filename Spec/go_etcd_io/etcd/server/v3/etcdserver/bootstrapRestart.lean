@@ -27,6 +27,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
 
 @[expose] public section
 
@@ -48,7 +49,7 @@ variable [MemStorReg GF]
 /-- **`bootstrap(cfg)` on a stopped member's data directory** (see the file header): at Go's id and
 directory, under `bootstrap.spec`'s premises and this member one of Go's peers, the package's
 initialization gives `bootstrap`'s restart contract `bootstrapRestartContract`. -/
-abbrev bootstrap.specRestart : Prop :=
+abbrev bootstrap.specRestart (Prt : GoInterface → IProp GF := transport.peerRtOk) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
   -- `bootstrap.spec`'s premises
@@ -62,12 +63,22 @@ abbrev bootstrap.specRestart : Prop :=
   -- the restart's: this member one of the peers
   bootGo.id cfg U ∈ bootGo.ps U cfg.InitialClusterToken' →
   isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-    bootstrapRestartContract cfg U γ (bootGo.id cfg U) N (bootGo.dir U cfg.InitialClusterToken')
+    bootstrapRestartContract cfg U γ (bootGo.id cfg U) N (bootGo.dir U cfg.InitialClusterToken') (Prt := Prt)
 
 /-- (AR-10 graceful, 2026-12-04) **`bootstrap.specRestart` as the server's link proves it** (`wp_bootstrapRestartContract`,
 from the core's two cases at the files maybe torn, `bootstrapRestartContract_of_core`): the same statement, under a name
 of its own so that the linked theorem and the axiom `bootstrap.wp_proofRestart` do not clash. -/
 abbrev bootstrap.specRestartContract : Prop := bootstrap.specRestart (GF := GF) (hG := hG)
+
+/-- **`bootstrap.specRestart` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
+2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; `bootstrap.specOneQ`'s docstring): at every `Q` with
+`bootstrap.rtQ Q`, the restart contract with the round tripper's `transport.peerRtOkP Q`. The interim axiom
+`bootstrap.wp_proofRestart`'s statement; at `Q := httpPredsLit` it is `bootstrap.specRestart`
+(`bootstrap.wp_proofRestart_lit`). True of Go for every such `Q`: a restart (a WAL present) bootstraps the cluster from
+the WAL (`bootstrapClusterWithWAL`), sending nothing on its round tripper, which it only stores. -/
+abbrev bootstrap.specRestartQ : Prop :=
+  ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q →
+    bootstrap.specRestart (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
 
 end spec
 
