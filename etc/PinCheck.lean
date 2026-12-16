@@ -4,7 +4,9 @@
     lake env lean --run etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE...
     lake env lean --run etc/PinCheck.lean --test=etc/pin-tests/PinCheckTests.lean
 
-(`--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
+(`--trace`, for debugging and never judged: the walk without its cache, each interface-method occurrence
+it cannot fix to a pinned entry printed with the definitions unfolded to reach it, a `trace` line per
+axiom; `--no-tyeq`, `--no-subst`, `--no-msguard`, `--no-uly-iface`, `--no-closure`, `--no-extstep`,
 `--witness-any-opaque`: the walk without type facts, without G-1's substitutions, without G-2's guards,
 with `MethodResolve` on a named interface type a table entry, without the translate-closure rule, with
 extensions' `ExtSemantics` unfolded (G-5 off), with witnesses free to replace any `opaque`, for
@@ -537,6 +539,12 @@ structure Ctx where
   /-- the translate-closure rule's walks of translated bodies: (body, `ifaces` fingerprint) → the
   entries the body names (with their body constants) and whether the walk was truncated -/
   bcache : IO.Ref (Std.HashMap (Name × UInt64) (Array ((String × String) × Name) × Bool))
+  /-- `--trace` (debugging, not judged by `etc/pin-check.py`): no cache, and every interface-method
+  occurrence the walk cannot fix to a pinned entry (`dyn`, `dynT`) is recorded with the stack of the
+  definitions unfolded to reach it, emitted as a `trace` line after the axiom's -/
+  trace : Bool := false
+  stack : IO.Ref (List String)
+  traces : IO.Ref (Std.HashSet String)
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -1001,7 +1009,10 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
   if (← seen.get).contains sk then return
   seen.modify (·.insert sk)
   let env := cx.env
-  let add (kind key : String) (impl : Name) (meth : String := "") (ulyTy : String := "") : IO Unit :=
+  let add (kind key : String) (impl : Name) (meth : String := "") (ulyTy : String := "") : IO Unit := do
+    if cx.trace && (kind == "dyn" || kind == "dynT") then
+      let st ← cx.stack.get
+      cx.traces.modify (·.insert s!"{kind} {key} pos={pos} direct={pos && fl.isEmpty} :: {" > ".intercalate st.reverse}")
     acc.modify (·.add (kind, key) { prov, impl, pos, direct := pos && fl.isEmpty, meth, ulyTy })
   -- a method call: through an interface (`dyn`), on a type a type fact fixed (`dynT`), or on a
   -- named type; `MethodResolve` on a named type whose underlying type the axiom's classes fix to an
@@ -1111,7 +1122,18 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       | _ => pure ()
       let unfolded ← if targets.contains c then pure false else do
         if ← reaches env cx.rmemo c cx.extStep then
-          if !e.hasLooseBVars then
+          if cx.trace then
+            match unfoldHead? env e with
+            | none => pure false
+            | some e' =>
+              if (← cx.fuel.get) = 0 then cx.trunc.set true; pure false
+              else
+                cx.fuel.modify (· - 1)
+                cx.stack.modify (c.toString :: ·)
+                walk cx acc (← IO.mkRef {}) c.toString pos fl eqs [] e'.headBeta
+                cx.stack.modify List.tail
+                pure true
+          else if !e.hasLooseBVars then
             -- a closed term (its variables renamed canonically): its dependencies cached
             let (ce, ceqs) := canon e eqs
             match unfoldHead? env ce with
@@ -1693,11 +1715,16 @@ unsafe def main (args : List String) : IO UInt32 := do
                     ifaces := ← IO.mkRef {}, uly := !args.contains "--no-uly-iface",
                     closure := !args.contains "--no-closure", bcache := ← IO.mkRef {},
                     extStep := !args.contains "--no-extstep",
-                    wval := !args.contains "--witness-any-opaque" }
+                    wval := !args.contains "--witness-any-opaque",
+                    trace := args.contains "--trace", stack := ← IO.mkRef [], traces := ← IO.mkRef {} }
   let mut n : Nat := 0
   for nm in names do
     cx.stats.set {}
     emit (← checkAxiom cx cfg.fuel cmemo importers nm)
+    if cx.trace then
+      emit (Json.mkObj [("t", "trace"), ("name", nm.toString),
+        ("paths", Json.arr ((← cx.traces.get).toArray.qsort (· < ·) |>.map Json.str))])
+      cx.traces.set {}
     if args.contains "--stats" then
       let top := (← cx.stats.get).toArray.qsort (fun a b => a.2 > b.2)
       emit (Json.mkObj [("t", "stats"), ("name", nm.toString),
