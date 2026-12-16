@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.F
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartRtLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCommitWireLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartTicketDefsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCaller.Results
 public import Proof.go_etcd_io.etcd.server.v3.storage.newBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackend
@@ -1115,16 +1116,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ExtSemantics clockExt] [
 variable [go.BasicIntoValInj] [HasExt idIssueExt] [HasExt reflectExt]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- Guarded `srvHkRowPropI` for `Hk S := openSeedHkI ... S ∗ restartPreGate P D γpre S`:
-once `γpre = true` is persisted (at `NewServer`), `□ ilCertI ... ⊢ □ Hk S`, and `hookLastStep`
-preserves `□ Hk` unconditionally. -/
-def srvHkRowPropIG (P : BParams) (γr : ReadNames) (k0 : Nat) (m0 : w64) (γpre : GName)
-    (Hk : Data → IProp GF) : Prop :=
-  (⊢ iprop(□ (dghostVar γpre DFrac.discard true -∗
-      ∀ (S : Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
-        □ ilCertI γr k0 (uint.nat m0) (rbData P S) mm.1 -∗ □ Hk S))) ∧
-  (⊢ iprop(□ (∀ (st1 st' : BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S)))
-
 theorem srvHkRowPropIG_openSeedPreGate
     (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams)
     (hH : storage.hooksParams P) (m0 : w64) (hm0 : m0 = π0.m0.1)
@@ -1574,17 +1565,6 @@ variable [go.BasicIntoValInj] [HasExt idIssueExt] [HasExt reflectExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- The writer selected by the boot transaction is the writer of the release gate.
-Keep that name available until the running server has installed its snapshot row. -/
-def selectedRestartActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iprop((∃ (g : DataGB) (u : Nat) (r : GName × Fs.Ino × Option Nat × GName),
-    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
-    selectedRestartWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
-
 theorem selectedRestartActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) :
@@ -1598,18 +1578,6 @@ theorem selectedRestartActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w
   iunfold selectedRestartRunCode
   iexists ρ
   iexact Hrun
-
-/-- Selected restart writer ticket bundle (twin of `selectedQd` using `selectedRestartActive`). -/
-def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (rd : Bool) (ρ : GName) (γA : ApplyNames) (γd γf : GName) (γB : BNames)
-    (i0 : Fs.Ino) (Dn : backend.Data) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(selectedRestartActiveAt c img eqD L γd γf (WLb L γf) γB i0 (metaIdx Dn) γA ρ ∗
-    ⌜γA.rd = rd⌝ ∗ floorNz γf ∗
-    (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
-    monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
 
 /-- I-B, I-L, I-S, I-W, I-F. **Real restart backend caller with ZERO `openCertBRRt` / `openCertBRSel`
 assumptions**: runs `bootstrapBackend.specVseSelTMGH` with `restartPendingMd`, `crLink`, `restartOpenGateInv`,
@@ -2555,13 +2523,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-
-/-- Member-level `selectedRestartQd` bundle. -/
-abbrev memberSelectedRestartQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :
-    GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF :=
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  selectedRestartQd (memberDataNU c d bl i) (image c d bl) sameImage
-    (codeLbStar c d i (pinInputs a)) L true
 
 /-- I-B, I-L, I-S, I-W, I-F. **Member-level real guarded restart backend opener (`bootstrapBackend(cfg, true)`)
 with ZERO `openCertBRRt` / `openCertBRSel` assumptions!** -/

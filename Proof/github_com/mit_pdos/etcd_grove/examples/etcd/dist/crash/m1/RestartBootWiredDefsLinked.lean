@@ -19,6 +19,7 @@ Linking tier (`*Linked`). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartStartBridgeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshotName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeHeld
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartCoreDefs
@@ -48,46 +49,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-/-! ### 1. Distinct-`Pkh` unlocked backend resource bundles (minus `(bViewC, fkCl)`) -/
-
-/-- Unlocked post-`bootstrapBackend` distinct-`Pkh` backend resources after splitting `(bViewC, fkCl)`
-via `mvcc.api.etcdStorage_openM.of_parts_pre` and releasing `restartOpenGateInv`. -/
-def bootRestPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino)
-    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
-    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(isBackendS γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b (Pr γ) (Hk γ) ∗
-    isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
-    plHook γ func.nil ∗ rbOwnIn γ (fun _ => True) (rbData P D) ∗
-    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot b ∗
-    rbClaimToks γ P (fun _ => True) ∗ okCl γ P D)
-
-/-- Post-`Finalize` (restart arm) distinct-`Pkh` backend resources (twin of `bootNewPostIn` minus
-`(bViewC, fkCl)`). -/
-def bootRestPostPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino)
-    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
-    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(isBackendS γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b (Pr γ) (Hk γ) ∗
-    isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
-    plHook γ func.nil ∗ rbOwnIn γ (fun _ => True) (rbData P D) ∗
-    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot b ∗
-    rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ okCl γ P D)
-
-/-- Post-`confState` reader-pool distinct-`Pkh` backend resources (twin of `bootNewPoolM` minus
-`(bViewC, fkCl)`). -/
-def bootPoolPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(isBackendS γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b Pr Hk ∗
-    isStopChansM γ P (W γ) (Pk γ) b t Pr ∗ K γ ∗
-    plHook γ func.nil ∗ rbOwn γ (rbData P D) ∗
-    rdPool γ P b ∗ rdTok γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
-    dlInit γ ∗ srSlot b ∗
-    rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ rbNoClaim γ P membership.memberBkts ∗
-    okCl γ P D)
 
 /-- The remaining half-image storage-open wand returned by `mvcc.api.etcdStorage_openM.of_parts_pre`
 after splitting off `mvcc.preNewImageWit bk D` into `restartOpenGateInv_release`. -/

@@ -26,7 +26,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartPrePubCert
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartRtLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 
 @[expose] public section

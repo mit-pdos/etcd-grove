@@ -1,6 +1,7 @@
 /- The fresh run loop retains the publication witness across saves.
 The active writer name remains fixed when the physical backend changes. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshRunRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RunCrRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartStartBridgeLinked
@@ -26,14 +27,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open etcd_dist.Skel
-
-abbrev crFreshTMt (lw : GName) (IrB : Option Nat → backend.BNames → IProp GF)
-    (QB : Option Nat → backend.BNames → w64 → IProp GF) : Cluster → Option Nat → TMFam GF :=
-  fun cl tag => freshClaimRow cl tag lw (IrB tag) (QB tag)
-
-abbrev crFreshTMht (lw : GName) (IrB : Option Nat → backend.BNames → IProp GF)
-    (QB : Option Nat → backend.BNames → w64 → IProp GF) : Cluster → Option Nat → ApplyNames → TMFam GF :=
-  fun cl tag => heldClaimRow (freshRtMeta cl tag lw) lw (IrB tag) (QB tag)
 
 theorem EtcdServer.wp_runCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
@@ -116,16 +109,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-
-/-- A fresh member has no recovered entries and sealed the zero index.
-Publication gives the remaining persistent evidence for the writer. -/
-def freshBootSeed (gBoot lw : GName) (_ : ApplyNames) (γn : RNNames GF) : IProp GF :=
-  iprop(⌜γn.a0.length = 0⌝ ∗ bootSeal gBoot (W64 0) ∗ latePublished lw)
-
-instance freshBootSeed_persistent (gBoot lw : GName) (γ : ApplyNames) (γn : RNNames GF) :
-    Persistent (freshBootSeed (GF := GF) gBoot lw γ γn) := by
-  unfold freshBootSeed; infer_instance
 
 theorem freshBootSeed_runSeedLaw [HasExt reflectExt] (gBoot lw : GName) :
     runSeedLaw (GF := GF) (savedFreshMirK gBoot lw) (freshBootSeed gBoot lw) := by
