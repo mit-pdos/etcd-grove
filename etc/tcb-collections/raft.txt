@@ -19,3 +19,6 @@
 # node API's `ctx.Done()` case returns `ctx.Err()`, named (`Canceled`/`DeadlineExceeded`) for the
 # server's contract.
 roots ^Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
+opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.os.Getpagesize.impl

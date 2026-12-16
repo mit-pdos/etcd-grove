@@ -58,6 +58,9 @@ def MaxBytesReader_implSpec (impl : val) : Prop :=
         (App (App (App (Val impl) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))
       {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          -- (etcd-grove#94 N2b, 2026-12-15) a `*maxBytesReader` (`request.go:1213`), whose `Read` the
+          -- `Assumptions` pin to `maxBytesReader.Read.impl`
+          ⌜lr.ty = go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty⌝ ∗
           ∃ S' : List w8 → IProp GF,
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
             -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
@@ -192,7 +195,7 @@ and returns an error if it returns. It replaces D21 M5's `net/http.Serve` axiom 
 `handlerOk`), and the deployment fact (the address served by its member's handler) is the
 registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axiom `register`) and the directory's
 (`netOwner`). -/
-axiom Serve_implOk (H : HttpNet GF) : Serve_implSpec _root_.Perennial.net.http.Serve.impl H
+axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : Serve_implSpec _root_.Perennial.net.http.Serve.impl H
 
 /-- A request body's `Read` (`bodyRead_spec`): Go's server body reader of a request's
 `Content-Length` or chunked body; a body cut short is `io.ErrUnexpectedEOF`, not `EOF`. -/
@@ -207,8 +210,11 @@ has yielded a byte is read by `io.Copy` only through `Read` (true of go1.27.3's 
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
-/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
-axiom MaxBytesReader_implOk : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
+/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). (etcd-grove#94 N2b,
+2026-12-15) Its post pins the returned reader to a `*maxBytesReader` (go1.27.3 `request.go:1213`), and takes
+`net.http.Assumptions`, which pin that type's `Read` to `maxBytesReader.Read.impl`: the post's `io.readerOkOut` is a claim
+about that body, the same in every instance. -/
+axiom MaxBytesReader_implOk [_root_.Perennial.net.http.Assumptions] : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
 
 /-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
 axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
@@ -226,10 +232,10 @@ axiom ReadAll_ok [_root_.Perennial.io.Assumptions] : ReadAll_spec (GF := GF)
 axiom Flush_ok (H : HttpNet GF) : Flush_spec H
 
 /-- `http.Error` (`Error_spec`): its headers, `WriteHeader(code)`, `fmt.Fprintln(w, msg)`. -/
-axiom Error_implOk (H : HttpNet GF) : Error_implSpec _root_.Perennial.net.http.Error.impl H
+axiom Error_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : Error_implSpec _root_.Perennial.net.http.Error.impl H
 
 /-- `Request.WithContext` (`WithContext_spec`): a shallow copy with the context. -/
-axiom WithContext_implOk : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl
+axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
@@ -249,7 +255,7 @@ axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
 `urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
 grammar host keeps `Host = host`; it claims nothing about which listener the host reaches. -/
-axiom NewRequest_implOk : NewRequest_implSpec (GF := GF) _root_.Perennial.net.http.NewRequest.impl
+axiom NewRequest_implOk [_root_.Perennial.net.http.Assumptions] : NewRequest_implSpec (GF := GF) _root_.Perennial.net.http.NewRequest.impl
 
 /-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
 `c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
@@ -258,7 +264,7 @@ is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix
 one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
 `httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
 canonical `Net.addrOk`. -/
-axiom ClientGet_implOk (H : HttpNet GF) : ClientGet_implSpec _root_.Perennial.net.http.Client.Get.impl H
+axiom ClientGet_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : ClientGet_implSpec _root_.Perennial.net.http.Client.Get.impl H
 
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
 axiom URLString_ok [_root_.Perennial.net.url.Assumptions] : URLString_spec (GF := GF)
@@ -283,18 +289,18 @@ axiom RespCloseAny_ok : RespCloseAny_spec (GF := GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
 connections (`CloseIdleConnections_spec`). -/
-axiom CloseIdleConnections_implOk (H : HttpNet GF) : CloseIdleConnections_implSpec _root_.Perennial.net.http.Transport.CloseIdleConnections.impl H
+axiom CloseIdleConnections_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : CloseIdleConnections_implSpec _root_.Perennial.net.http.Transport.CloseIdleConnections.impl H
 
 /-- (stage 6c: `rafthttp.Transport.Handler`) `http.NewServeMux()` (`NewServeMux_spec`). -/
-axiom NewServeMux_implOk : NewServeMux_implSpec (GF := GF) _root_.Perennial.net.http.NewServeMux.impl
+axiom NewServeMux_implOk [_root_.Perennial.net.http.Assumptions] : NewServeMux_implSpec (GF := GF) _root_.Perennial.net.http.NewServeMux.impl
 
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
-axiom Handle_implOk : Handle_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.Handle.impl
+axiom Handle_implOk [_root_.Perennial.net.http.Assumptions] : Handle_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.Handle.impl
 
 /-- (#85 R4, approved by Upamanyu, #85 7400889674: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
 non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
 `notes/axiom-review/http-handlefunc.md`). -/
-axiom HandleFunc_implOk : HandleFunc_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.HandleFunc.impl
+axiom HandleFunc_implOk [_root_.Perennial.net.http.Assumptions] : HandleFunc_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.HandleFunc.impl
 
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H

@@ -66,13 +66,13 @@ theorem rafthttp.Transport.AddPeer_core
     (Hown : ∀ h, go!"http://" ++ h ∈ ss → Rh.owner h = id) (Hself : lid ≠ id)
     (Hpm : Rh.member id) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
-        trFixed Rh t lid γd R ∗ trStopInv Rh R γs L ∗
+        trFixed Rh t lid γd R ∗ trProbers t ∗ trStopInv Rh R γs L ∗
         sync.isRWMutexGuard (t.[rafthttp.Transport, go!"mu"]) (trLockP Rh t lid γd R γs γr) ∗
         ghostVar γr (1 : Qp).half (rs, false) ∗ us ↦*{dq} ss }}
       (App (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"AddPeer")) (Val #id))
         (Val #us))
     {{ RET #(); ghostVar γr (1 : Qp).half (rs ++ [id], false) ∗ us ↦*{dq} ss }} := by
-  wp_start as ⟨#Htr, #Hst, #Hgd, Hlive, Hus⟩
+  wp_start as ⟨#Htr, #Hprb, #Hst, #Hgd, Hlive, Hus⟩
   ihave #Htr' := Htr
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
@@ -81,6 +81,13 @@ theorem rafthttp.Transport.AddPeer_core
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave #Hlgo := zapLoggerOk_orNil _ $$ Hlgz
   obtain ⟨Hmem, Hturls⟩ := HmemU
+  -- (#94 N batch, 2026-12-15) the probers `Start` set, which `addPeerToProber` takes
+  iunfold trProbers at Hprb
+  icases Hprb with ⟨%ppr', %spr', #Hppr', #Hppok, #Hspr', #Hspok⟩
+  ihave %Hppeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hppr Hppr'
+  ihave %Hspeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hspr Hspr'
+  subst Hppeq Hspeq
+  have Hidu : ∀ i : w64, utf8Valid (types.idStr i) := fun i => utf8Valid_of_ascii _ (types.idStr_ascii i)
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
@@ -159,11 +166,11 @@ theorem rafthttp.Transport.AddPeer_core
   -- the probers, the log
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vrtt, #Hrtt⟩, -⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vrtt, #Hrtt, %Hrttl⟩, -⟩
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
-    | "rafthttp.addPeerToProber" => (wp_apply (hProber _ _ _ _ _ _ _ _ Hpl) $$ [Hus] as Hus; (iframe Hus; try iframe #))
+    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, %Hids⟩; iexact id; subst Hids)
+    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ ⟨-, %Hids⟩; iframe #; subst Hids)
+    | "rafthttp.addPeerToProber" => (wp_apply (hProber _ _ _ _ _ _ _ _ Hne Hpl (Hidu _) Hrttl) $$ [Hus] as Hus; (iframe Hus; try iframe #))
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

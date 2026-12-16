@@ -6,6 +6,12 @@
 translate = ["!*", "Option", "applicableOption"]
 imports = ["!*"]
 
+# (etcd-grove#94 N10, 2026-12-15) `Diff`, whose trust-boundary axiom named the table entry
+# (`cmp.Diff.wp_proof_eventRefs`, until then names-only): an `opaque Diff.impl`
+# (TrustedCode/github_com/google/go_cmp/cmp.lean) to which the `Assumptions` pin the entry
+# (`FuncUnfold`), the axiom restated over the body (`cmp.Diff.implOk_eventRefs`)
+trusted = ["Diff"]
+
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
@@ -69,3 +75,4 @@ names = ["_@path.go:67"]
 reason = """
 An interface check: `Transform{}` converted to `PathStep`. No call, no panic, no effect."""
 # --- end of skipped package variables ---
+

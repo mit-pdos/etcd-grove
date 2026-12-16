@@ -46,7 +46,10 @@ translate_types = true
 # `Assumptions` pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom is about
 # that body (`init_0_implOk`, Proof/k8s_io/apimachinery/pkg/apis/meta/v1/Init.lean), not about the
 # table entry `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
-trusted = ["init.0"]
+# (etcd-grove#94 N9b, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/apimachinery/pkg/apis/meta/v1.lean) to which the `Assumptions`
+# pin the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies (`X.implOk`, Proof/k8s_io/apimachinery/pkg/apis/meta/v1/ImplOk.lean)
+trusted = ["init.0", "LabelSelectorAsSelector"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

@@ -1372,7 +1372,8 @@ it if nothing was written yet (`examples/premisefix/httpconnclose`), and the con
 `io.readerOk` keeps the pre's contract (`io.readerOkOut_of_readerOk`, `io.readerOkOut_mono`,
 `io.keepOut_scratchOut`, `readerOkUntil_of_readerOkOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
 revision 2 not), `notes/axiom-review/http-bodyread-failed.md` (the wrapped reader's contract up to its
-first error). -/
+first error). (etcd-grove#94 N2b, 2026-12-15) The returned reader is a `*maxBytesReader` (`request.go:1213`), so that
+its `Read` is the one `net.http.Assumptions` pin (`maxBytesReader.Read.impl`), not any instance's choice. -/
 def MaxBytesReader_spec : Prop :=
   ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
@@ -1381,6 +1382,9 @@ def MaxBytesReader_spec : Prop :=
         (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))
       {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          -- (etcd-grove#94 N2b, 2026-12-15) a `*maxBytesReader` (`request.go:1213`), whose `Read` the
+          -- `Assumptions` pin to `maxBytesReader.Read.impl`
+          ⌜lr.ty = go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty⌝ ∗
           ∃ S' : List w8 → IProp GF,
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
             -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped

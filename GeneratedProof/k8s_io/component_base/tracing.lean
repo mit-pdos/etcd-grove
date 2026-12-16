@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.component_base.tracing
 public import GeneratedProof.go_opentelemetry_io.otel.trace
 public import GeneratedProof.k8s_io.utils.trace
 public import Perennial.Golang.Theory

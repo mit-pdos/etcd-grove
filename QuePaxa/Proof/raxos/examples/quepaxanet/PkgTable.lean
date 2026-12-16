@@ -9,9 +9,7 @@ do not edit.
 module
 
 public import QuePaxa.Proof.raxos.examples.quepaxanet.Init
-public import QuePaxa.Proof.gopkg_in.yaml_v2.Init
 public import Proof.github_com.go_redis.redis.v8.Init
-public import Proof.encoding.gob.Init
 
 @[expose] public section
 

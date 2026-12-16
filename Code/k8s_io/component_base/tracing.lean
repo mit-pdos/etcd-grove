@@ -4,6 +4,7 @@ module
 public import Code.go_opentelemetry_io.otel.trace
 public import Code.k8s_io.utils.trace
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.component_base.tracing
 
 @[expose] public section
 
@@ -135,6 +136,8 @@ class Span.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_utilSpan : ∀ (x : Span) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Span.underlying go!"utilSpan") (PairV #x #y) (Val #(({ x with utilSpan' := y } : Span)))
   method_set : go.MethodSetIs Span.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Span.ty) [(go!"AddEvent", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.Named go!"go.opentelemetry.io/otel/attribute.KeyValue" []))] true []))), (go!"End", (some (go.signature.Signature [(go.GoType.Named go!"time.Duration" [])] false []))), (go!"RecordError", (some (go.signature.Signature [go.error, (go.GoType.SliceType (go.GoType.Named go!"go.opentelemetry.io/otel/attribute.KeyValue" []))] true [])))]
+  ptr_AddEvent_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"AddEvent" Span.AddEvent.impl
+  ptr_End_unfold : MethodUnfold (go.GoType.PointerType Span.ty) go!"End" Span.End.impl
 
 attribute [instance] Span.TypeAssumptions.type_repr
   Span.TypeAssumptions.underlying
@@ -144,6 +147,8 @@ attribute [instance] Span.TypeAssumptions.type_repr
   Span.TypeAssumptions.set_utilSpan
   Span.TypeAssumptions.method_set
   Span.TypeAssumptions.ptr_method_set
+  Span.TypeAssumptions.ptr_AddEvent_unfold
+  Span.TypeAssumptions.ptr_End_unfold
 
 opaque TracerProvider.nonempty_type : NonemptyType.{0}
 def TracerProvider : Type := TracerProvider.nonempty_type.type
@@ -203,6 +208,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Span_instance : Span.TypeAssumptions
   TracerProvider_instance : TracerProvider.TypeAssumptions
   noopTracerProvider_instance : noopTracerProvider.TypeAssumptions
+  Start_unfold : FuncUnfold Start [] Start.impl
   SpanFromContext_unfold : FuncUnfold SpanFromContext [] SpanFromContext.impl
   import_otel_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.Assumptions
   import_utils_trace_Assumption : _root_.Perennial.k8s_io.utils.trace.Assumptions
@@ -210,6 +216,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Span_instance
   Assumptions.TracerProvider_instance
   Assumptions.noopTracerProvider_instance
+  Assumptions.Start_unfold
   Assumptions.SpanFromContext_unfold
   Assumptions.import_otel_trace_Assumption
   Assumptions.import_utils_trace_Assumption

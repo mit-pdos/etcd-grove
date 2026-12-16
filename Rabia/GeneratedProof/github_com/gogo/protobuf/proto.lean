@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Rabia.ManualProof.github_com.gogo.protobuf.proto
 public import Perennial.Golang.Theory
 public import Rabia.Code.github_com.gogo.protobuf.proto
 

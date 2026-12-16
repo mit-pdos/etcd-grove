@@ -11,3 +11,4 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/models-net.txt --check --update
 roots ^Net/Proof/net/rpc/
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.os.Getpagesize.impl

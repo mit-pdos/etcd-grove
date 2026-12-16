@@ -1604,6 +1604,12 @@ class Verbose.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_logger : ∀ (x : Verbose) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Verbose.underlying go!"logger") (PairV #x #y) (Val #(({ x with logger' := y } : Verbose)))
   method_set : go.MethodSetIs Verbose.ty [(go!"Enabled", (some (go.signature.Signature [] false [go.bool]))), (go!"Error", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"ErrorS", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoS", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoSDepth", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfofDepth", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infoln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfolnDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Verbose.ty) [(go!"Enabled", (some (go.signature.Signature [] false [go.bool]))), (go!"Error", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"ErrorS", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoS", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfoSDepth", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfofDepth", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infoln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"InfolnDepth", (some (go.signature.Signature [go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true [])))]
+  InfoS_unfold : MethodUnfold Verbose.ty go!"InfoS" Verbose.InfoS.impl
+  Infof_unfold : MethodUnfold Verbose.ty go!"Infof" Verbose.Infof.impl
+  ptr_InfoS_unfold : MethodUnfold (go.GoType.PointerType Verbose.ty) go!"InfoS" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Verbose.ty go!"InfoS"))) (App (Val (GoInstruction (GoLoad Verbose.ty))) (Var "$r"))))
+  ptr_Infof_unfold : MethodUnfold (go.GoType.PointerType Verbose.ty) go!"Infof" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Verbose.ty go!"Infof"))) (App (Val (GoInstruction (GoLoad Verbose.ty))) (Var "$r"))))
 
 attribute [instance] Verbose.TypeAssumptions.type_repr
   Verbose.TypeAssumptions.underlying
@@ -1613,6 +1619,10 @@ attribute [instance] Verbose.TypeAssumptions.type_repr
   Verbose.TypeAssumptions.set_logger
   Verbose.TypeAssumptions.method_set
   Verbose.TypeAssumptions.ptr_method_set
+  Verbose.TypeAssumptions.InfoS_unfold
+  Verbose.TypeAssumptions.Infof_unfold
+  Verbose.TypeAssumptions.ptr_InfoS_unfold
+  Verbose.TypeAssumptions.ptr_Infof_unfold
 
 structure klogger [GooseExts] where
   mk ::
@@ -1692,10 +1702,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Verbose_instance : Verbose.TypeAssumptions
   LogFilter_instance : LogFilter.TypeAssumptions
   klogger_instance : klogger.TypeAssumptions
+  Background_unfold : FuncUnfold Background [] Background.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   newVerbose_unfold : FuncUnfold newVerbose [] newVerbose.impl
   V_unfold : FuncUnfold V [] V.impl
   VDepth_unfold : FuncUnfold VDepth [] VDepth.impl
+  Warningf_unfold : FuncUnfold Warningf [] Warningf.impl
+  Errorf_unfold : FuncUnfold Errorf [] Errorf.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -1729,10 +1742,13 @@ attribute [instance] Assumptions.LoggerOption_instance
   Assumptions.Verbose_instance
   Assumptions.LogFilter_instance
   Assumptions.klogger_instance
+  Assumptions.Background_unfold
   Assumptions.«init.0_unfold»
   Assumptions.newVerbose_unfold
   Assumptions.V_unfold
   Assumptions.VDepth_unfold
+  Assumptions.Warningf_unfold
+  Assumptions.Errorf_unfold
   Assumptions.«init.1_unfold»
   Assumptions.import_logr_Assumption
   Assumptions.import_time_Assumption

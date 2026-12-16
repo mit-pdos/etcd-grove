@@ -13,7 +13,10 @@ translate_types = true
 # initializer is unobservable.
 # (etcd-grove#32, 2026-11-22) the `init` functions trusted: a model that does nothing
 # (TrustedCode/k8s_io/apiserver/pkg/audit.lean; until then names-only, the axiom `initFuncsOk`)
-trusted = ["init.0", "init.1"]
+# (etcd-grove#94 N9b, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/apiserver/pkg/audit.lean) to which the `Assumptions`
+# pin the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies (`X.implOk`, Proof/k8s_io/apiserver/pkg/audit/ImplOk.lean)
+trusted = ["init.0", "init.1", "GetAuditIDTruncated"]
 
 [[skip]]
 names = ["eventCounter", "errorCounter", "levelCounter", "ApiserverAuditDroppedCounter"]

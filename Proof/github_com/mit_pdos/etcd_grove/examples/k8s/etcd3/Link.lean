@@ -346,7 +346,7 @@ theorem wp_encodeObj :
     EtcdGrove.k8s_etcd3.encodeObj.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.encodeObj.wp_proof wp_encodeWith
 
-theorem conversion.wp_EnforcePtr :
+theorem conversion.wp_EnforcePtr [HasExt reflectExt] :
     EtcdGrove.conversion.EnforcePtr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.conversion.EnforcePtr.wp_proof
 
@@ -398,7 +398,7 @@ theorem reflect.Value.wp_Set :
     EtcdGrove.reflect.Value.Set.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Set.wp_proof
 
-theorem runtime.wp_SetZeroValue :
+theorem runtime.wp_SetZeroValue [HasExt reflectExt] :
     EtcdGrove.runtime.SetZeroValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.runtime.SetZeroValue.wp_proof conversion.wp_EnforcePtr reflect.Value.wp_Type reflect.wp_Zero reflect.Value.wp_Set
 

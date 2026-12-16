@@ -350,4 +350,8 @@ translate_types = true
 # goose's `Assumptions` pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom
 # is about that body (`init_0_implOk`, Proof/go_etcd_io/etcd/client/v3/Init.lean), not about the table
 # entry `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
-trusted = ["init.0"]
+# (etcd-grove#94 N6, 2026-12-15) the names-only functions and method whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted the same way: each an `opaque X.impl`
+# (TrustedCode/go_etcd_io/etcd/client/v3.lean) to which the `Assumptions` pin the entry, the axioms
+# restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/client/v3/ImplOk.lean)
+trusted = ["init.0", "Client.Close", "streamKeyFromCtx", "WithRequireLeader", "withVersion"]

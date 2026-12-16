@@ -5,6 +5,10 @@
 # `FromContext`s), proved over the real code.
 translate = ["!*", "SpanFromContext"]
 imports = ["!*", "go.opentelemetry.io/otel/trace", "k8s.io/utils/trace"]
+# (etcd-grove#94 N9a, 2026-12-15) the names-only functions and methods whose trust-boundary axioms
+# named the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/component_base/tracing.lean)
+# to which the `Assumptions` pin the entry, the axiom restated over it (`X.implOk`, Proof/k8s_io/component_base/tracing/ImplOk.lean)
+trusted = ["Start", "Span.AddEvent", "Span.End"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
