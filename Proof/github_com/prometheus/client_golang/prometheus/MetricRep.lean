@@ -12,7 +12,9 @@ translated methods read (`selfRep`: the embedded `selfCollector`'s `self` is the
 `desc` a descriptor named `n`; `vecRep`: the vector's `metricMap`'s `desc`), so that the method claims
 (`metric.counterSpec`, `collectorName`, ...) are theorems over the real method bodies (`RepLaws.lean`),
 not claims about whatever method table an instance picks. `counter`'s struct translates since
-`timestamppb` is translated types only (its `createdTs` field's package).
+`timestamppb` is translated types only (its `createdTs` field's package). (2026-12-16, #94 G-6: the
+witnesses no longer read `histogramOk` as `True`, as its docstring still says, but by its shared
+interpretation `histogramOk.interp`, `ImplOkWitness.lean`: not nil.)
 -/
 module
 
