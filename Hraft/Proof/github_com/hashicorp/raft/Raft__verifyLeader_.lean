@@ -171,7 +171,6 @@ theorem github_com.hashicorp.raft.Raft.verifyLeader.wp_proof
       ihave #Hiw : respWit γ i s.term sv $$ []
       · unfold respWit; iexists sv; iframe #; ipureintro; exact ⟨snapLe_refl sv, Hsvt⟩
       iframe #
-      iapply BigSepL.bigSepL_nil.2; iempintro
     iintro ⟨%sent, Hp, HP, Hk⟩
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2

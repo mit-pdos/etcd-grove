@@ -123,8 +123,8 @@ theorem walInvBody_unregister (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   imod walSplit_set (W := W) _ _ (Wn'.erase nm) $$ Hs Hsf with ⟨Hs, Hsf⟩
   imodintro
   iexists hn, lay.j
-  iframe Hf Hsf Hn0
-  isplitl
+  iframe Hf Hsf
+  isplitr [Hn0]
   · iexists Ls, cl, n, F
     iframe Hg Hcl Hn HF HCR Htl Hpk HK
     isplitr; · ipureintro; exact hr
@@ -147,7 +147,7 @@ theorem walInvBody_unregister (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
       ipureintro
       exact ⟨fun _ => rfl, fun x hx => by cases hx⟩
     ipureintro; exact Hbd
-  ipureintro; exact ⟨hm, hwnm, hnok, hcur dir lay hl hnm⟩
+  iframe Hn0; ipureintro; exact ⟨hm, hwnm, hnok, hcur dir lay hl hnm⟩
 
 /-- **U'** (`Discard`'s merge, at the invariant's contents): the WAL at `dir = r/nm` unregistered
 (`walInvBody_unregister`), its claim's halves and the whole claim on `nm.tmp` merged into the claim

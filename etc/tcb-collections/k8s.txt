@@ -9,57 +9,52 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 2210277548754228612
-axiom WithRequireLeader.implOk 2155605710986662692
-axiom audit.GetAuditIDTruncated.implOk 4688264742396788413
-axiom conversion.EnforcePtr.implOk 18082240642693687571
-axiom encoding.json.Marshal.wp_proof 13408079105879221414
-axiom grpc.ClientConn.Invoke.wp_proof 3164894879625355153
-axiom grpc.WithKeepaliveParams.wp_proof 18207534550755497435
-axiom klog.Errorf.implOk 7010827688996860161
-axiom klog.Verbose.InfoS.implOk 7663464180739628116
-axiom klog.Verbose.Infof.implOk 3926534043241122529
-axiom klog.Warningf.implOk 8774401397455933690
-axiom metrics.NewEtcdMetricsTracker.implOk 3317849025996841012
-axiom metrics.OperationLatencyTracker.Record.implOk 2213390877479505525
-axiom metrics.RecordEtcdBookmark.implOk 16388150106481116221
-axiom metrics.RecordEtcdEvent.implOk 11950072985904603322
-axiom metrics.RecordEtcdRequest.implOk 1546268794897262220
-axiom metrics.RecordListLatency.implOk 16163327946443570899
-axiom metrics.RecordStorageListMetrics.implOk 9240287108609307087
-axiom pbAuthenticateRequestT_reg 738730324971720547
-axiom pbAuthenticateResponseT_reg 4336181283199979652
-axiom pbCompactionRequestT_reg 15088682823916518653
-axiom pbCompactionResponseT_reg 4831859109151333355
-axiom pbDeleteRangeRequestT_reg 16976528564264494080
-axiom pbDeleteRangeResponseT_reg 7409490869152864787
-axiom pbPutRequestT_reg 15458087354548748996
-axiom pbPutResponseT_reg 15615434814767575098
-axiom pbRangeRequestT_reg 15182432202141484587
-axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 15739211731267582181
-axiom pbTxnResponseT_reg 11846293774601542711
-axiom proto.EqualStatus.implOk 2377374252607344121
-axiom rand.Float64.wp_proof 770583207606792883
-axiom reflect.New.wp_proof 7062919505785877656
-axiom reflect.Value.Addr.wp_proof 5499103833197277998
-axiom reflect.Value.Cap.wp_proof 17325142731374455438
-axiom reflect.Value.Len.wp_proof 12526687871214418981
-axiom reflect.Value.Set.wp_proof 14537144438570342707
-axiom reflect.rtype.String.wp_proof 3663425672349725784
-axiom strings.SplitN.wp_proof 4703974774178232740
-axiom strings.ToLower.wp_proof 16457426576493060671
-axiom tracing.Span.AddEvent.implOk 16294873353744962097
-axiom tracing.Span.End.implOk 6368405580447061161
-axiom tracing.Start.implOk 1756043978451453977
-axiom wait.Jitter.implOk 5041693267058540162
-axiom withVersion.implOk 10819233653018418536
+axiom Client.Close.wp_proof 10992542273105522064
+axiom WithRequireLeader.wp_proof 6430268380396639084
+axiom audit.GetAuditIDTruncated.wp_proof 13859629908433043787
+axiom conversion.EnforcePtr.wp_proof 1888012713080293504
+axiom encoding.json.Marshal.wp_proof 9974667096114911751
+axiom grpc.ClientConn.Invoke.wp_proof 18293159425285839809
+axiom grpc.WithKeepaliveParams.wp_proof 2193800563088931439
+axiom klog.Errorf.wp_proof 10047045420799555152
+axiom klog.Verbose.InfoS.wp_proof 16101958941182222790
+axiom klog.Verbose.Infof.wp_proof 10410296231304240507
+axiom klog.Warningf.wp_proof 2115687646431686714
+axiom metrics.NewEtcdMetricsTracker.wp_proof 9802635023474208475
+axiom metrics.OperationLatencyTracker.Record.wp_proof 3763409979232949131
+axiom metrics.RecordEtcdBookmark.wp_proof 7170342881117778259
+axiom metrics.RecordEtcdEvent.wp_proof 17444295279126055012
+axiom metrics.RecordEtcdRequest.wp_proof 16605354870366651953
+axiom metrics.RecordListLatency.wp_proof 6342352495756759259
+axiom metrics.RecordStorageListMetrics.wp_proof 9850969910483692984
+axiom pbAuthenticateRequestT_reg 12876605510699822821
+axiom pbAuthenticateResponseT_reg 12792040698904748678
+axiom pbCompactionRequestT_reg 12510154846888686234
+axiom pbCompactionResponseT_reg 13889822365845910111
+axiom pbDeleteRangeRequestT_reg 10836479560183946450
+axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbPutRequestT_reg 3317330525982002370
+axiom pbPutResponseT_reg 6176237473032052259
+axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeResponseT_reg 12064044941462686315
+axiom pbTxnRequestT_reg 10706320152699222675
+axiom pbTxnResponseT_reg 5108396674834555052
+axiom proto.EqualStatus.wp_proof 1565255803338756672
+axiom rand.Float64.wp_proof 10881888483786137868
+axiom reflect.New.wp_proof 16798034495821441373
+axiom reflect.Value.Addr.wp_proof 10227939673238102700
+axiom reflect.Value.Cap.wp_proof 5564839737729556770
+axiom reflect.Value.Len.wp_proof 9483847155209797376
+axiom reflect.Value.Set.wp_proof 17104731038723303021
+axiom reflect.rtype.String.wp_proof 4611601370349327130
+axiom strings.SplitN.wp_proof 9843162369253732516
+axiom strings.ToLower.wp_proof 9617650465646616630
+axiom tracing.Span.AddEvent.wp_proof 2115089633253853151
+axiom tracing.Span.End.wp_proof 12212142317950846105
+axiom tracing.Start.wp_proof 3046457010111467942
+axiom wait.Jitter.wp_proof 8994027259054441504
+axiom withVersion.wp_proof 4404995833285481087
 opaque Perennial.encoding.json.tokJson
-opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
-opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
-opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
-opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.StreamServerInterceptor.impl
-opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.UnaryServerInterceptor.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -72,67 +67,11 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
-opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
-opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
-opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
-opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.NewRaftLoggerZap.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
-opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
-opaque Perennial.go_uber_org.zap.Stack.impl
-opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
-opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.k8s_io.apimachinery.pkg.api.meta.GetItemsPtr.impl
-opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
-opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
-opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
-opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
-opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
-opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.NewEtcdMetricsTracker.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.OperationLatencyTracker.Record.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdEvent.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdRequest.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordListLatency.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordStorageListMetrics.impl
-opaque Perennial.k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
-opaque Perennial.k8s_io.component_base.metrics.HistogramVec.WithContext.impl
-opaque Perennial.k8s_io.component_base.metrics.HistogramVecWithContext.WithLabelValues.impl
-opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl
-opaque Perennial.k8s_io.component_base.tracing.Span.AddEvent.impl
-opaque Perennial.k8s_io.component_base.tracing.Span.End.impl
-opaque Perennial.k8s_io.component_base.tracing.Start.impl
-opaque Perennial.k8s_io.klog.v2.Background.impl
-opaque Perennial.k8s_io.klog.v2.Errorf.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.InfoS.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.Infof.impl
-opaque Perennial.k8s_io.klog.v2.Warningf.impl
-opaque Perennial.k8s_io.utils.trace.Trace.LogIfLong.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -147,8 +86,6 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
-opaque Perennial.net.http.maxBytesReader.Read.impl
-opaque Perennial.os.Getpagesize.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

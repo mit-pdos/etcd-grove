@@ -122,10 +122,8 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       iapply BigSepL.bigSepL_snoc.2
       iframe # ∗
     isplitr
-    · iapply BigSepL.bigSepL_snoc.2
-      iframe # ∗
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
-    iempintro
+    · iframe #
+    iframe #
   · have Hge : ¬ sint.Z i < sint.Z ops := by simpa [intoVal_eq_iff] using Hif
     have Hin : sint.nat i = sint.nat ops := by
       have hi0 := Hi.1

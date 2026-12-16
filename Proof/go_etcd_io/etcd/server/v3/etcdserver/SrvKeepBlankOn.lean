@@ -216,7 +216,7 @@ theorem dataKeepF_eLower (h : WalH GF) (dd : GoString) (b : Bool) (γc γo γk �
     iframe Hcd Hms Hn Hdr
     isplitr
     · ipureintro; exact ⟨hjd, hne, hcl, hlen, dataLeftH_blankOff jd cd ms n n true (Nat.le_refl n) hH⟩
-    unfold dataDbRow; simp only []; ipureintro; trivial
+    unfold dataDbRow; ipureintro; trivial
   · iintro H; iexact H
 
 end blankOn
