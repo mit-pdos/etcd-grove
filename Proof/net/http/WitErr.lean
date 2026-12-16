@@ -11,8 +11,8 @@ Untrusted; the witnesses use Perennial's `errors.wp_Is_leaf` (the translated `er
 module
 
 public import Proof.net.http.WitClientGet
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.NetErr
-public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.NetErrCore
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErrCore
 public import Perennial.Proof.errors.Results
 
 @[expose] public section

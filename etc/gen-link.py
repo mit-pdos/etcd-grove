@@ -739,6 +739,11 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (rafthttp stage 6f) the HTTP boundary's axioms and Perennial's linked results
                  # rafthttp's proofs take as terms (`=` callees)
                  "--server": ["Proof.net.http.Axioms", "Perennial.Proof.time.Link",
+                              # (#94 pinH H1v, 2026-12-16) the pin gate's witnesses of the axioms in
+                              # `NewTimeoutTransport`/`ClientDo`/`probing.NewHandler` (proof modules this
+                              # Link imports): every run walking those axioms sees them (G-6)
+                              "Proof.net.http.WitTransport",
+                              "Proof.github_com.xiang90.probing.NewHandlerWit",
                               "Perennial.Proof.sync.Link", "Perennial.Proof.context.Link",
                               "Perennial.Proof.strings.Link",
                               # (stdlib4, 2026-11-21) `binary.Read`/`Write`'s fast path proved over
