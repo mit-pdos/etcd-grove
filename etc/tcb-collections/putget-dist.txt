@@ -54,20 +54,20 @@ axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
 axiom grpc.WithKeepaliveParams.wp_proof 7135250732134827978
-axiom http.CloseIdleConnections_implOk 14572612359026626951
-axiom http.Flush_typedOk 17467202442476756416
-axiom http.NewRequest_implOk 11456704631738585821
-axiom http.ReadAll_any_ok 15105807788206345702
+axiom http.CloseIdleConnections_implOk 5778138877327203232
+axiom http.Flush_implOk 14802003937027322294
+axiom http.NewRequest_implOk 7861604739855533572
+axiom http.ReadAll_any_okP 10372259868324196876
 axiom http.ReadAll_resp_ok 11077598594230052470
-axiom http.RespCloseAny_typedOk 16372435679591640412
-axiom http.RespClose_typedOk 2938165217115323936
+axiom http.RespCloseAny_implOk 4991737159042685120
+axiom http.RespClose_implOk 13013944712421271758
 axiom http.URLStringAny_ok 15506548200529233216
-axiom http.URLString_ok 8705664673569828092
-axiom http.WithContext_implOk 2585974042802771016
-axiom http.reqURL_ok 17630709597659343795
-axiom http.respReadAny_of_ok 9089275842148706210
-axiom http.respRead_typedOk 12766715853576048196
-axiom http.respWrite_typedOk 11975773604801636797
+axiom http.URLString_okP 7886217597834815766
+axiom http.WithContext_implOk 11979216120860604438
+axiom http.reqURL_okP 13173094794484392441
+axiom http.respReadAny_of_okP 974915398469207784
+axiom http.respRead_implOk 17608898180384023466
+axiom http.respWrite_implOk 11990506884150435458
 axiom httputil.GracefulClose.implOk 15740924616138897216
 axiom io.MultiReader.wp_proof 13875202339817123590
 axiom io.Pipe.wp_proof 4507551628957288227
@@ -106,7 +106,7 @@ axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
 axiom rafthttp.addPeerToProber.implOk 10365077670485504587
-axiom rafthttp.netErrNotRemoved_ok 7309284123473053854
+axiom rafthttp.netErrNotRemoved_okP 1671487290868847544
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
@@ -117,7 +117,7 @@ axiom storage.NewBackendQuota.wp_proof 14455635531758745467
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
-axiom transport.NewTimeoutTransport.implOk 1562166236429438756
+axiom transport.NewTimeoutTransport.implOk 7969765691907644685
 axiom txn.WarnOfExpensiveRequest.implOk 18444616235055498770
 axiom txn.WarnOfFailedRequest.implOk 3637849694223258628
 axiom types.NewURLs.implOk 17364146488489134547
@@ -248,8 +248,12 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.bodyFailedOpq
+opaque http.bodyReaderOpq
+opaque http.bodyStreamOpq
 opaque http.httpCliP
 opaque http.httpSrvP
+opaque http.muxOwn
 opaque http.netErrRaw
 opaque http.readErrOfRaw
 opaque http.reqCtxRaw
@@ -260,6 +264,9 @@ opaque http.respHdrsOpq
 opaque http.respReadAnyRaw
 opaque http.respReaderOpq
 opaque http.respWriterOpq
+opaque http.srvHandedRaw
+opaque http.srvReqCtxRaw
+opaque http.transportErrRaw
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry
