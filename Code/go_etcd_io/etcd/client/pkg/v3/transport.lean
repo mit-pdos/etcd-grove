@@ -6,6 +6,7 @@ public import Perennial.Code.errors
 public import Perennial.Code.strings
 public import Code.go_uber_org.zap
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.client.pkg.v3.transport
 
 @[expose] public section
 
@@ -790,6 +791,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   unixTransport_instance : unixTransport.TypeAssumptions
   unixListener_instance : unixListener.TypeAssumptions
   IsClosedConnError_unfold : FuncUnfold IsClosedConnError [] IsClosedConnError.impl
+  NewTimeoutTransport_unfold : FuncUnfold NewTimeoutTransport [] NewTimeoutTransport.impl
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -813,6 +815,7 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.unixTransport_instance
   Assumptions.unixListener_instance
   Assumptions.IsClosedConnError_unfold
+  Assumptions.NewTimeoutTransport_unfold
   Assumptions.import_tls_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_strings_Assumption

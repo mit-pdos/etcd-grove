@@ -108,14 +108,21 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Getenv_unfold : FuncUnfold Getenv [] Getenv.impl
   FcntlFlock_unfold : FuncUnfold FcntlFlock [] FcntlFlock.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  Getpagesize_unfold : FuncUnfold Getpagesize [] Getpagesize.impl
   Exit_unfold : FuncUnfold Exit [] Exit.impl
+  Faccessat_unfold : FuncUnfold Faccessat [] Faccessat.impl
   Mkdir_unfold : FuncUnfold Mkdir [] Mkdir.impl
   Rmdir_unfold : FuncUnfold Rmdir [] Rmdir.impl
   Unlink_unfold : FuncUnfold Unlink [] Unlink.impl
+  Accept_unfold : FuncUnfold Accept [] Accept.impl
+  Accept4_unfold : FuncUnfold Accept4 [] Accept4.impl
   errnoErr_unfold : FuncUnfold errnoErr [] errnoErr.impl
+  Close_unfold : FuncUnfold Close [] Close.impl
   Fallocate_unfold : FuncUnfold Fallocate [] Fallocate.impl
   Fdatasync_unfold : FuncUnfold Fdatasync [] Fdatasync.impl
   Flock_unfold : FuncUnfold Flock [] Flock.impl
+  munmap_unfold : FuncUnfold munmap [] munmap.impl
+  mmap_unfold : FuncUnfold mmap [] mmap.impl
   modelGcErrno_unfold : FuncUnfold modelGcErrno [] modelGcErrno.impl
   fsFsync_unfold : FuncUnfold fsFsync [] fsFsync.impl
   fsFlock_unfold : FuncUnfold fsFlock [] fsFlock.impl
@@ -221,14 +228,21 @@ attribute [instance] Assumptions.SysProcIDMap_instance
   Assumptions.Getenv_unfold
   Assumptions.FcntlFlock_unfold
   Assumptions.«init.0_unfold»
+  Assumptions.Getpagesize_unfold
   Assumptions.Exit_unfold
+  Assumptions.Faccessat_unfold
   Assumptions.Mkdir_unfold
   Assumptions.Rmdir_unfold
   Assumptions.Unlink_unfold
+  Assumptions.Accept_unfold
+  Assumptions.Accept4_unfold
   Assumptions.errnoErr_unfold
+  Assumptions.Close_unfold
   Assumptions.Fallocate_unfold
   Assumptions.Fdatasync_unfold
   Assumptions.Flock_unfold
+  Assumptions.munmap_unfold
+  Assumptions.mmap_unfold
   Assumptions.modelGcErrno_unfold
   Assumptions.fsFsync_unfold
   Assumptions.fsFlock_unfold

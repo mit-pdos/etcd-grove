@@ -13,6 +13,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+-- (perf, 2026-12-16) the unused-variables linter walked this file's long proofs for seconds on the build's critical path
+set_option linter.unusedVariables false
 noncomputable section
 
 namespace Perennial.EtcdGrove.etcd_dist.Skel

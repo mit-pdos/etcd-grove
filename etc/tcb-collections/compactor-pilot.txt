@@ -9,18 +9,19 @@
 roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
-axiom context.WithValue.wp_proof 16513716143957745207
+axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.MarshalIRR.wp_proof 3009180736847926807
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
-axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom strings.ToLower.wp_proof 9617650465646616630
-axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
-axiom zap.Stack.implOk 57401958424476983
+axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom sort.SliceIsSorted.implOk 8378477235256374625
+axiom strings.ToLower.implOk 14179716517871294689
+axiom traceutil.Tracer.Start.implOk 17568304584847082710
+axiom zap.Stack.implOk 3764663076461876240
+opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
@@ -34,7 +35,15 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
+opaque Perennial.github_com.xiang90.probing.NewHandler.impl
+opaque Perennial.github_com.xiang90.probing.NewProber.impl
+opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
+opaque Perennial.github_com.xiang90.probing.prober.Remove.impl
+opaque Perennial.github_com.xiang90.probing.prober.RemoveAll.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
+opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
+opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
@@ -49,7 +58,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.NewRaftLoggerZap.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
@@ -61,11 +69,21 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
 opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl
+opaque Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl
+opaque Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.Start.impl
 opaque Perennial.go_uber_org.zap.Stack.impl
 opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.GenerateFromPassword.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.Error.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -77,11 +95,30 @@ opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.Serve.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
+opaque Perennial.net.http.ServeMux.ServeHTTP.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
+opaque Perennial.net.http.Transport.RoundTrip.impl
+opaque Perennial.net.http.body.Close.impl
+opaque Perennial.net.http.body.Read.impl
+opaque Perennial.net.http.expectContinueReader.Close.impl
+opaque Perennial.net.http.expectContinueReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
+opaque Perennial.net.http.noBody.Read.impl
+opaque Perennial.net.http.response.Flush.impl
+opaque Perennial.net.http.response.Header.impl
+opaque Perennial.net.http.response.Write.impl
+opaque Perennial.net.http.response.WriteHeader.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque http.httpCliP

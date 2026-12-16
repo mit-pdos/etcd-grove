@@ -239,6 +239,9 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 trust-boundary axiom `os.Getpagesize.implOk`, which has a model witness `os.Getpagesize.implOk_witness` (in the axiom's file). -/
 opaque Getpagesize.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `checkPidfd() error` (go1.27.3 `os/pidfd_linux.go:154`): probes `pidfd_open`, `waitid` and `pidfd_send_signal` on the process itself. The initializer only passes it to `sync.OnceValue` (`checkPidfdOnce`, `pidfd_linux.go:145`), which does not call it. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (pin gate, etcd-grove#94). Nothing is claimed about it: no initializer runs it (see the goose configuration's comment), and a client that calls it would state what it relies on as its own trust-boundary assumption. Until 2026-12-16 names-only (the entry free). -/
+opaque checkPidfd.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end os
 

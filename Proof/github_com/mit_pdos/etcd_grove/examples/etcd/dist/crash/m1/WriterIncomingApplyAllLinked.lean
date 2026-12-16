@@ -3,6 +3,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeLawsLinked
 @[expose] public section
 set_option linter.unusedSectionVars false
+-- (perf, 2026-12-16) the unused-variables linter walked this file's long proofs for seconds on the build's critical path
+set_option linter.unusedVariables false
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 set_option maxRecDepth 100000

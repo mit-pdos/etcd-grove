@@ -7864,6 +7864,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   endsWithDot_unfold : FuncUnfold endsWithDot [] endsWithDot.impl
   IsPathSeparator_unfold : FuncUnfold IsPathSeparator [] IsPathSeparator.impl
   splitPath_unfold : FuncUnfold splitPath [] splitPath.impl
+  checkPidfd_unfold : FuncUnfold checkPidfd [] checkPidfd.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   runtime_args_unfold : FuncUnfold runtime_args [] runtime_args.impl
   Exit_unfold : FuncUnfold Exit [] Exit.impl
@@ -7978,6 +7979,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.endsWithDot_unfold
   Assumptions.IsPathSeparator_unfold
   Assumptions.splitPath_unfold
+  Assumptions.checkPidfd_unfold
   Assumptions.«init.0_unfold»
   Assumptions.runtime_args_unfold
   Assumptions.Exit_unfold

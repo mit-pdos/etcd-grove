@@ -1,5 +1,5 @@
 /-
-otelgrpc's `NewServerHandler(opts...)` (names only; item 4, the server start): `v3rpc.Server`'s
+otelgrpc's `NewServerHandler(opts...)` (goose `trusted`: an `opaque` body; item 4, the server start): `v3rpc.Server`'s
 stats handler when distributed tracing is on.
 -/
 module
@@ -37,8 +37,13 @@ was false: `NewServerHandler(nil)` panics in `newConfig`'s `o.apply(c)`, and an 
 code makes the handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`.) (#94 dyn,
 2026-12-15) The handler is stated at its dynamic type, a `*serverHandler` (otelgrpc v0.71.0
 `stats_handler.go:55,91`: `h := &serverHandler{config: c}`, `return h`), so that `grpcStatsHandlerOk`'s
-four triples are about `*serverHandler`'s methods (names only today: `notes/axiom-review/pindyn-grpc.md`),
-not an instance's choice. -/
+four triples are about `*serverHandler`'s methods, not an instance's choice (#94 pinS mw, 2026-12-16:
+`TagConn`/`HandleConn` translated with their bodies, `TagRPC`/`HandleRPC` goose `trusted`, `opaque`; the
+function itself an `opaque` body, the claim `NewServerHandler.implOk`: `notes/axiom-review/pinS-mw.md`).
+(#94 pinS srvctx, 2026-12-16, ledger) The contexts `TagConn` and `TagRPC` return are `*valueCtx`s,
+`*cancelCtx`s or `*timerCtx`s (`statsCtxOk`'s `grpcRunCtx`, `grpcSrvCtxTy`): `TagConn` returns its argument,
+of that type by its precondition (`stats_handler.go:95-97`), `TagRPC`'s one return is `context.WithValue(…)`
+(`:162`); its tracer's `Start` is handed `trace.ContextWithRemoteSpanContext(…)`, a `WithValue` (`:145-149`). -/
 abbrev otelgrpc.NewServerHandler.spec : Prop :=
   ∀ (sl : GoSlice) (os : List GoInterface),
   {{ (sl ↦*□ os ∗ [∗list] o ∈ os, otelSrvOptOk o : IProp GF) }}

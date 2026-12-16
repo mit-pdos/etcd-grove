@@ -137,9 +137,11 @@ end go_opentelemetry_io.otel.trace.noop
 namespace go_etcd_io.etcd.pkg.v3.traceutil
 
 /-- `traceutil`'s fact (item 8, 2026-10-17: moved here from the server's `srvReqInit`): `Tracer`
-holds a fixed tracer (`trace.go`: `noop.NewTracerProvider().Tracer(...)`). -/
+holds a fixed tracer (`trace.go`: `noop.NewTracerProvider().Tracer(...)`), otel's no-op one (#94 batch S,
+helper ctx, 2026-12-16: a `noop.Tracer` as a `trace.Tracer`; otel v1.47.0 `trace/noop/noop.go:41-43`,
+`TracerProvider.Tracer` returns `Tracer{}`). -/
 abbrev traceutilInit : IProp GF :=
-  iprop(∃ tr : GoInterfaceOk, globalAddr Tracer ↦□ GoInterface.ok tr)
+  iprop(∃ tr : _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer, globalAddr Tracer ↦□ GoInterface.ok (interface.mk _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Tracer.ty #tr))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil :=
   define_is_pkg_init traceutilInit

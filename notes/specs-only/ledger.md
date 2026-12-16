@@ -58349,6 +58349,342 @@ consumers, the two `daemonSetLister` proofs, take one more `%-`); labels' toml t
 
 No top-level statement changes. Decision: pending.
 
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper grpc), the raw stream a stream run gets is a `*grpc.serverStream` (branch `p2-pinS-grpc/2026-12-16`)
+
+Spec: `grpcStreamRunOk` (`Proof/google_golang_org/grpc/InvGrpcStream.lean`; also its pre-F4 text `grpcStreamRunOkWhole`,
+`InvGrpcRun.lean`), hence `grpc.Server.Serve.wp_proof`'s claim through `grpcServeTok → grpcServes → grpcServesEnt`.
+
+Defect: `Serve` claims (through the run's left side) `srvRawStreamIs st`'s `RecvMsg`/`SendMsg`/`Context` of a stream `st`
+of no fixed type (pin gate `dyn-cb grpc.Server.Serve.wp_proof .RecvMsg`/`.SendMsg`/`.Context`).
+
+Evidence: grpc-go v1.84.0 `server.go:1307` (`ss := &serverStream{...}`), `:1433-1436` (`wrappedStream` is `ss` unless
+`opts.streamWrapper`, set only by the xDS-internal `xdsFilterWrapperOption`, `:668-672`), `:1450`/`:1457` (the handler,
+or the stream interceptor chain, gets `wrappedStream`); the model `models/grpc/server.go:1188,1251-1273`;
+`grpcSrvNew`'s `srvOptsIs` fixes `streamWrapper' = zero_val`. One path: every stream run Serve starts gets that `ss`.
+
+Change: the run contract takes one more hypothesis, before `srvRawStreamIs st …`:
+`⌜∃ ls : Loc, st = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗`.
+`srvRawStreamIs` is unchanged (grpc_prometheus's interceptor still produces it at its `*monitoredServerStream`).
+
+Polarity: a hypothesis of a contract the handlers prove (they claim less: each provider drops it, `-`) and Serve's axiom
+supplies (claims more, true by the evidence). Callers adjusted: `grpcStreamRunOk_of_pools`, `grpcStreamRunOkC_old`
+(`InvGrpcRun.lean`), `AuthWatchBridge.watchRun_live` (passes it on), `ServerServesStream` (three runs). No top-level
+statement changes.
+
+Decision: pending (E).
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper grpc), grpc's client stream's `Context()` is a `*valueCtx`, `*cancelCtx` or `*timerCtx` (branch `p2-pinS-grpc/2026-12-16`)
+
+Spec: `cliStreamIs` (`Proof/google_golang_org/grpc/InvGrpcStream.lean`) gains a last parameter
+`Cx : GoInterfaceOk → Prop := fun _ => True`, its `Context()` post `⌜Cx cx⌝ ∗ context.isContext cx cd`; `grpcStreamerOk`
+(`InvGrpcStreamer.lean`), hence `grpc.ClientConn.NewStream.wp_proof`'s claim, instantiates it with the new
+`cliStreamCtxTy cx := cx.ty = ptr valueCtx ∨ cx.ty = ptr cancelCtx ∨ cx.ty = ptr timerCtx`.
+
+Defect: `NewStream` claims (through the streamer it hands the interceptor) `isContext cx` — `Deadline`/`Done`/`Err`/`Value`
+— of a context of no fixed type (pin gate `dyn-cb grpc.ClientConn.NewStream.wp_proof .Deadline`/`.Done`/`.Err`/`.Value`).
+
+Evidence: the streamer's stream is a `*clientStreamWrapper` (already pinned, `p2-pinwrap`) whose `Context` is promoted from
+its embedded `*clientStream` (grpc-go v1.84.0 `stream.go:231-237`); `clientStream.Context()` returns the committed attempt's
+transport stream's context or `cs.ctx` (v1.84.0 `stream.go:920-928`; model `models/grpc/stream.go:649-657`). The transport
+stream's context is `peer.NewContext(...)` = `context.WithValue` (v1.84.0 `internal/transport/http2_client.go:779,509`,
+`peer/peer.go:75-76`; model `model_transport.go:241,250,782-784`), never reassigned on the client: `*valueCtx`
+(go1.27.3 `context/context.go:738`). `cs.ctx` is `context.WithCancel` (`*cancelCtx`, `context.go:241-243,274-281`) or, with a
+method-config timeout, `context.WithTimeout` (`*timerCtx`, or `*cancelCtx` by `WithDeadlineCause`'s early return); the
+model's method config is empty (`stream.go:337-342`: `WithCancel` only). All three types' methods are translated
+(`context.Assumptions`, which the axiom takes).
+
+Change: as above; `cliStreamIs_forgetCx` (new, proved) drops `Cx`; `NewStreamNoIc` and `Client__streamClientInterceptor`
+apply it to the streamer's stream before `cliStreamIs_mono` (their posts, and every other `cliStreamIs`, keep the default);
+`cliBidiStreamIs_of_raw` drops the `⌜True⌝`.
+
+Polarity: the streamer's post claims more (true by the evidence); every consumer of `cliStreamIs` gets one more pure fact
+in `Context()`'s post (dropped). No top-level statement changes.
+
+Decision: pending (E).
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper mw), `promSrvMetrics`/`grpcProtoCodec` opaque-based; `otelgrpc.NewServerHandler` over an opaque body (branch `p2-pinS-mw/2026-12-16`)
+
+Spec: `promSrvMetrics` (`Proof/google_golang_org/grpc/InvGrpcProm.lean`), `grpcProtoCodec`
+(`Proof/google_golang_org/grpc/InvGrpcServer.lean:117`), `otelgrpc.NewServerHandler.wp_proof`
+(`Proof/go_opentelemetry_io/.../otelgrpc/NewServerHandler.lean`).
+
+Defect: the witnesses `grpc_prometheus.ServerMetrics.{InitializeMetrics,StreamServerInterceptor}.implOk_witness`
+(N5) rest on the `axiom` predicates their statements name (`promSrvMetrics`, its persistence axiom, and
+`grpcProtoCodec` through `grpcSrvNew`), so the pin gate rejects them ("rests on [grpcProtoCodec, promSrvMetrics]",
+pingate4 raw run) and their 15+17 `dyn`/`dyn-cb` rows stay. `otelgrpc.NewServerHandler.wp_proof` named the table
+entry of a names-only function (`unpinned`), and its post claims `*serverHandler`'s four methods, names-only
+(`dyn-typed`, unpinned).
+
+Evidence: an `axiom ... : IProp GF` / `: Prop` declaring a predicate is a constant, not a claim; an `opaque` is the
+same constant without the axiom (the pattern of `srvReqCtxRaw`, `Proof/net/http/ReqContext.lean`). otelgrpc v0.71.0
+`stats_handler.go:49-92`: one return, `return h` (`:91`) of `h := &serverHandler{config: c}` (`:55`); `TagConn`
+`:95-97` returns its context, `HandleConn` `:100-101` is empty.
+
+Change: `promSrvMetrics m := □ promSrvMetricsRaw m` (`opaque promSrvMetricsRaw`; persistence a proved instance);
+`grpcProtoCodec` `opaque` (same signature). No statement changes otherwise: every spec mentioning them reads the
+same. `otelgrpc.NewServerHandler`: goose `trusted` (opaque `NewServerHandler.impl`), axiom
+`otelgrpc.NewServerHandler.implOk : implSpec NewServerHandler.impl` (the old spec, binders: otelgrpc's
+`Assumptions` added, premise side only, 7746784931), `wp_proof` a theorem; `serverHandler.TagConn`/`HandleConn`
+translated, `serverHandler.TagRPC`/`HandleRPC` goose `trusted` (opaque, NEW trusted entries).
+`ServerMetrics.Describe` translated with its body (server_metrics.go:84-92). No pre/post changes; no top-level
+statement changes.
+
+Decision: pending (binder-only and axiom->opaque; NEW trusted entries for E: `otelgrpc.NewServerHandler`,
+`(*serverHandler).TagRPC`, `(*serverHandler).HandleRPC`).
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper http), `probing.NewHandler`'s handler is an `*httpHealth` (branch `p2-pinS-http/2026-12-16`)
+
+Spec: `probing.NewHandler.spec` (`Spec/github_com/xiang90/probing/NewHandler.lean`), and the new
+`probing.NewHandler.implSpec` (`Proof/github_com/xiang90/probing/NewHandler.lean`).
+
+Defect: the post `∃ h : GoInterface, ⌜http.handlerRegOk h⌝ ∗ □ ∀ H …, http.handlerFor H a Rs pats pat h` claims the
+`ServeHTTP` (`methods hi.ty "ServeHTTP"`, inside `handlerFor`) of a handler of no fixed type: an instance binding that
+entry to a panicking body refutes it (pin gate `dyn probing.NewHandler.wp_proof .ServeHTTP`, class G1).
+
+Evidence: probing `a49e3df8f510` (`server.go:9-11`) `func NewHandler() http.Handler { return &httpHealth{} }`, its
+only return.
+
+Change: the post's binder `(h : GoInterface), RET #h` becomes `(l : Loc), RET #(interface.mkOk (ptr
+probing.httpHealth.ty) #l)`, the two conjuncts stated of that value (stronger). `httpHealth.ServeHTTP` is goose
+`trusted` (`opaque httpHealth.ServeHTTP.impl`, `server.go:21`; NEW trusted entry), as are `NewHandler` (the N
+pattern: `opaque NewHandler.impl`, axiom `probing.NewHandler.implOk : implSpec NewHandler.impl`, `wp_proof` a theorem)
+and, for `NewProber` (whose post already pinned `*prober`), `NewProber`, `prober.Remove`, `prober.RemoveAll`. The
+axioms take `[github_com.xiang90.probing.Assumptions]`. Caller: `rafthttp/TransportHandler.lean` (`wp_apply hNewHandler
+as %hpr …` binds the location; `handlerRegOk` used as before).
+
+Polarity: a post strengthened; no precondition changes; no top-level statement changes. No witness (the post claims an
+opaque `ServeHTTP` handles a request: option (a), a shared model of `respWriter`/`reqAt`/`handlerDone`). Decision: pending.
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper http2), a server handler's writer is a `*response` and its body a `*body`, `noBody` or `*expectContinueReader` (branch `p2-pinS-http2/2026-12-16`)
+
+Spec: the server-side predicates of `Proof/net/http/Boundary.lean`, `respWriter`, `respHdrs`, `bodyReader`, `bodyFailed`,
+`bodyStreamRaw` (until now `opaque`), hence `handlerOk`/`handlerFor`'s argument and every spec that names them; and the
+consumer axioms `respWrite_ok`, `respWriteHeader_ok`, `RespHeader_ok`, `Flush_ok`, `bodyRead_ok`, `bodyStreamRead_ok`,
+`ReqBodyClose_ok` (`Proof/net/http/Axioms.lean`).
+
+Defect: each consumer axiom claims `methods wi.ty "Write"` (`"WriteHeader"`, `"Header"`, `"Flush"`; `methods ri.ty "Read"`,
+`"Close"` of the request body) of a writer/body of no fixed type: an instance binding those entries of some type to a
+panicking body refutes it (pin gate `dyn http.respWrite_ok .Write`, ... class C; `notes/axiom-review/pinS-http.md`
+finding 2).
+
+Evidence (go1.27.3 `src/net/http`): `Serve(l, h)` is `(&Server{Handler: h}).Serve(l)` (`server.go:3036-3039`), with
+`Protocols` nil: HTTP/1 and TLS-only HTTP/2 (`protocols`, `server.go:3658-3690`), no unencrypted HTTP/2
+(`conn.serve`, `server.go:2063`). `Serve_spec`'s listener is a `*net.TCPListener` (`httpListenerAt` →
+`netListenerOpen`, `Proof/net/InvNet.lean:95-97`), whose connections are `*net.TCPConn`s with no `ConnectionState`
+method, so `conn.serve` never takes the TLS branch (`server.go:1981-2042`) and serves HTTP/1 only (`:2048-2070`).
+`readRequest` (`server.go:1093-1121`): the writer is `w = &response{...}` (`:1105`), and the body `req.Body` is a
+`noBody` or a `*body` (`readTransfer`, `transfer.go:571-589`; `readRequest` panics on any other type, `:1093-1101`); with
+`Expect: 100-continue` it is replaced by `&expectContinueReader{...}` (`server.go:2125-2131`). The handler is called
+with that `w` and `w.req` (`:2157`; `serverHandler.ServeHTTP`, `:3427-3436`, passes them on, or calls
+`globalOptionsHandler`, not the handler; `ServeMux.ServeHTTP`, `:2909-2923`, passes the same `w` and `r`).
+
+Change:
+- `respWriter`, `respHdrs`, `bodyReader`, `bodyFailed`, `bodyStreamRaw` become definitions: the old opaque predicate
+  (renamed `…Opq`) and a type fact, `srvWriterTy wr` (`wr = GoInterface.ok wi` with `wi.ty = ptr response.ty`) for the
+  writer's two, `srvBodyTy rd` (`rd = GoInterface.ok ri` with `ri.ty` one of `ptr body.ty`, `noBody.ty`,
+  `ptr expectContinueReader.ty`) for the body's three (stronger wherever they are produced; their producers are all
+  axioms: `Serve_implOk` and `mux_handlerOk_ok` through `handlerOk`/`handlerFor`'s argument, and the consumer axioms'
+  posts, of the same value as their pre; `MaxBytesReader_implOk`'s post's `respHdrs wr`, the writer of its pre).
+- The seven consumer axioms are restated with the type as a premise (`*_typedOk : *_typedSpec`: the same triple, with
+  `wi.ty = ptr response.ty →`, resp. `srvBodyTyOk ri.ty →`) and take `[net.http.Assumptions]`, which pin the methods:
+  goose `trusted` (opaque bodies, `TrustedCode/net/http.lean`; NEW trusted entries) `response.Write`
+  (`server.go:1670`), `response.WriteHeader` (`:1202`), `response.Header` (`:1144`), `response.Flush` (`:1776`),
+  `body.Read` (`transfer.go:847`), `body.Close` (`:1003`), `expectContinueReader.Read` (`server.go:994`),
+  `expectContinueReader.Close` (`:1011`), `noBody.Read` (`http.go:194`); `noBody.Close` (`http.go:195`, `return nil`)
+  translated with its body.
+- The old names are theorems (statements unchanged): the premise from the pre's predicate (`respWriter_ty`, ...).
+
+Polarity: the predicates' producers (all axioms, above) claim more, true of Go (evidence); consumers unchanged (the old
+specs are theorems); `handlerOk`/`handlerFor`'s text is unchanged (their argument's predicates carry the facts); no
+top-level statement changes. No witness (option (a): the claims are about opaque predicates, a shared model of
+`respWriterOpq`, `respHdrsOpq`, `bodyReaderOpq`, `bodyFailedOpq`, `bodyStreamOpq` needed). Decision: pending.
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper srvctx), a gRPC server run's context is a `*valueCtx`, `*cancelCtx` or `*timerCtx` (branch `p2-pinS-srvctx/2026-12-16`)
+
+Spec: `grpcRunCtx` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) gains a last conjunct `⌜grpcSrvCtxTy ci⌝`, the new
+`grpcSrvCtxTy ci := ci.ty = ptr context.valueCtx ∨ ci.ty = ptr context.cancelCtx ∨ ci.ty = ptr context.timerCtx`. Through
+it: `statsCtxOk` (`InvGrpcStats.lean`, whose first part is `grpcRunCtx`), hence `grpcStatsHandlerOk`'s four triples and
+`otelgrpc`'s `otelTracerOk`; the unary and stream run contracts (`grpcRunOkMd`, `grpcRunNRMd`, their `*Whole` texts,
+`srvRawStreamIs`'s `Context()`); so `grpc.Server.Serve.wp_proof` and `otelgrpc.NewServerHandler.implOk` claim it.
+
+Defect: both axioms claim `isContext ci` (`Deadline`/`Done`/`Err`) of contexts of no fixed type (pin gate `dyn-cb
+grpc.Server.Serve.wp_proof .Deadline/.Done/.Err`, `dyn otelgrpc.NewServerHandler.wp_proof .Deadline/.Done/.Err`): the
+contexts Serve hands a stats handler, a unary run and a stream run, and the ones the handler's `TagConn`/`TagRPC` (and its
+tracer's `Start`, at the context `TagRPC` builds) take and return.
+
+Evidence (every path; grpc-go v1.84.0, its model `models/grpc`, go1.27.3 `context/context.go`, otelgrpc v0.71.0, otel
+trace v1.47.0). Context constructors: `WithValue` returns `&valueCtx{…}` (`context.go:738`; panics otherwise, `:729-737`),
+`WithCancel` a `*cancelCtx` (`:241-243`, `withCancel` `:274-281`), `WithTimeout` = `WithDeadlineCause` either
+`WithCancel(parent)` (`:639`) or a `*timerCtx` (`:641-650`, returns `:648,657`).
+- `TagConn`'s context: `serveStreams` (v1.84.0 `server.go:1072-1073`: `transport.SetConnection` = `WithValue`,
+  `internal/transport/http2_server.go:1518-1519`; `peer.NewContext` = `WithValue`, `peer/peer.go:75-76`; model
+  `models/grpc/server.go:991`, `peer/peer.go:75-76`): `*valueCtx`. `HandleConn`'s (both calls): what `TagConn` returned
+  (`server.go:1075,1079,1085`; model `:993,997,1003`).
+- `TagRPC`'s: `handleStream`'s `contextWithServer(stream.Context(), s)` = `WithValue` (`server.go:1538-1539,1786-1788`;
+  model `:1297-1298,1502-1504`), then (real only, under options etcd leaves off) `pprof.WithLabels` (`server.go:1543`; go1.27.3
+  `runtime/pprof/label.go:56-58`: `WithValue`) / `newTraceContext` (`server.go:1549`; `trace_withtrace.go:33-34`, x/net v0.57.0
+  `trace/trace.go:136-137`: `WithValue`): `*valueCtx`. `HandleRPC`'s: `TagRPC`'s return (`server.go:1578-1579`; model `:1316-1317`);
+  `processRPC`'s `Begin` at its argument (that return), its `End` at `NewContextWithServerTransportStream(ctx, …)` =
+  `WithValue` (`server.go:1306,1636-1638`; model `:1185,1187,1210,1361-1363`); the transport stream's and server stream's
+  calls (`writeHeaderLocked`, `WriteStatus`, `SendMsg`, `RecvMsg`: `s.Context()`, model `model_transport.go:1383,1433`,
+  `stream.go:1135,1173`) at the transport stream's context: `TagRPC`'s return once `handleStream`'s `SetContext`
+  (`server.go:1590`; model `:1328`) ran, before it the transport's own, `WithTimeout`/`WithCancel` then, with metadata,
+  `metadata.NewIncomingContext` = `WithValue` (`http2_server.go:536-545`, `metadata/metadata.go:235-236`;
+  model `model_transport.go:1096-1102`, `metadata/metadata.go:235-237`; `inTapHandle`, `http2_server.go:574-575`, is
+  set only by the `InTapHandle` server option, which etcd never passes, and is absent from the model).
+- A unary run's: `wrapUnaryHandler`'s `stream.Context()` (`server.go:1284`; model `:1168`) of the `*serverStream` `ss`
+  (unary calls go to `sd.Handler(server, wrappedStream)` directly, `server.go:1446-1450`; model `:1262-1266`;
+  `wrappedStream = ss`, helper grpc's entry), `ss.Context()` = `ss.ctx` = `newContextWithRPCInfo(…)` = `WithValue`
+  (`server.go:1429`, `rpc_util.go:1089-1090`; model `server.go:1248`, `stream.go:1044-1046`, `rpc_util.go:1088-1089`):
+  `*valueCtx`. A stream run's: the same `ss.Context()`.
+- otelgrpc's handler: `TagConn` returns its argument (v0.71.0 `stats_handler.go:95-97`: the type `statsCtxOk ci` gives);
+  `TagRPC` has one return, `context.WithValue(ctx, gRPCContextKey{}, &gctx)` (`:162`, the key a comparable struct):
+  `*valueCtx`; its tracer's `Start` gets `trace.ContextWithRemoteSpanContext(ctx, …)` (`:145-149`; only when `record`, the final `WithValue` either way) =
+  `ContextWithSpanContext` = `ContextWithSpan(parent, nonRecordingSpan{…})` = `context.WithValue(parent, currentSpanKey, span)`
+  (otel trace v1.47.0 `context.go:29-30,21-22,13-14`): `*valueCtx`. `Start`'s returned context (a premise of `NewServerHandler`, `otelTracerOk`'s post, which
+  now claims the type too) is the SDK's / no-op tracer's `ContextWithSpan`: `*valueCtx`; no proof here builds a tracer.
+All three types' `Deadline`/`Done`/`Err`/`Value` are translated (`context.Assumptions`, which both axioms take).
+
+Change: as above; `grpcSrvCtxTy_of_runCtx` (new, proved) extracts it; `ctxCauseOk_of_runCtx`'s pattern adjusted. No
+handler proof changes (they assume `grpcRunCtx`, nothing builds one: every `grpcRunCtx` a proof passes on is one it was
+given, of the same context).
+
+Polarity: claimed by the producers of `grpcRunCtx`/`statsCtxOk`: `grpc.Server.Serve.wp_proof` (the runs' and the stats
+handler's preconditions), `otelgrpc.NewServerHandler.implOk` (its `TagConn`/`TagRPC` posts), the tracer premise
+`otelTracerOk`'s post (supplied to `NewServerHandler`; no caller builds one); every consumer (etcd's handlers and
+interceptors, grpc's transport proofs, `grpcStatsHandlerOk_combined`) gets one more pure fact. No top-level statement
+changes.
+
+Decision: pending (E).
+
+
+### 2026-12-16, #94 batch S, zeldovich-proving-2 (pinS helper ctx), `v3rpc.wp_WithTimeout_weak`'s post gives the child's parent field (branch `p2-pinS-ctx/2026-12-16`)
+
+Spec: `v3rpc.wp_WithTimeout_weak` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`, a
+trust-boundary axiom).
+
+Defect: the post's `context.ctxValueFrom parent ctx'` claims `Value` of the parent chain's root, of no fixed type (pin
+gate `dyn v3rpc.wp_WithTimeout_weak .Value`, through Perennial's `ctxChain` root case).
+
+Evidence: go1.27.3 `src/context/context.go`: `WithTimeout` is `WithDeadline` -> `WithDeadlineCause` (:637-657),
+which returns `WithCancel(parent)` (:637-640, a `*cancelCtx` from `withCancel`, :278) or a `&timerCtx` (:641-643);
+`propagateCancel` (:279, :644) first stores `c.Context = parent` (:477).
+
+Change: the post states the child's type (`*timerCtx`, its `cancelCtx.Context` field `↦□ parent`, or `*cancelCtx`,
+its `Context` field `↦□ parent`) in place of `ctxValueFrom parent ctx'`; `v3rpc.withTimeoutWeak_valueFrom` (a
+theorem, Perennial's `ctxValueFrom_timer`/`_cancel`) gives the old fact back; its one caller
+(`EtcdServer__LeaseRenew`) applies it. Polarity: the post is at least as strong (the old fact derives from it).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `context.WithValue.wp_proof` proved from a core axiom stating the `*valueCtx` (same branch)
+
+Spec: `context.WithValue.spec` unchanged; the axiom `context.WithValue.wp_proof` becomes the theorem, from the new
+axiom `context.WithValue.wp_core` (`Proof/context/WithValue.lean`).
+
+Defect: the axiom's post `□ ∀ md, ctxInMD parent md -∗ ctxInMD c' md` claims `Value` of the parent chain's root (pin
+gate `dyn context.WithValue.wp_proof .Value`).
+
+Evidence: go1.27.3 `context.go:728-739`, `WithValue` returns `&valueCtx{parent, key, val}` (:738).
+
+Change: `wp_core`'s post states `c' = *valueCtx q` with its three fields `↦□` (parent, key, val) in place of the
+metadata transfer; `wp_proof` derives the transfer from etcd-grove's `metadata.ctxInMD_valueCtx` and
+`WithValue.key_ne_mdIncoming` (the five key types are not grpc's `mdIncomingKey`). The rest of the post is unchanged
+(`isContext`'s transfer still needs `innerCancelCtx`, which Perennial's `isContext_valueCtx_of` takes: not proved).
+`etc/axiom-tok-allow.txt`: `WithValue.wp_proof` -> `WithValue.wp_core`.
+
+No caller or top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `context.WithCancelValCtx.wp_proof` proved from a core axiom stating the `*cancelCtx` over the `*valCtx` (same branch)
+
+Spec: `context.WithCancelValCtx.spec` unchanged; the axiom becomes the theorem, from the new axiom
+`context.WithCancelValCtx.wp_core` (`Proof/context/WithCancelValCtx.lean`).
+
+Defect: the post's `metadata.outMD ctx' md ∗ metadata.outgoingCtxOkC ctx'` claim `Value` of the chain's root (pin
+gate `dyn ... .Value`).
+
+Evidence: go1.27.3 `context.go:274-281` (`withCancel`: `c := &cancelCtx{}`, :278; `propagateCancel`, :279, stores
+`c.Context = parent`, :477); client/v3 `ctx.go` `valCtx` embeds the context and is built by `WithCancel(&valCtx{...})`.
+
+Change: `wp_core`'s post states `ctx' = *cancelCtx c` with `c.Context ↦□ *valCtx p` in place of the two facts; the
+theorem derives them (`context.valCtx_outMD`, over the translated promoted `valCtx.Value`, and Perennial's
+`ctxValue_cancel`, then `outgoingCtxOkC_of_outMD`). client/v3's toml translates `valCtx.Value` (a promoted wrapper,
+with its body: not trusted).
+
+No caller or top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, Perennial `context.childCancelSpec` states the child's type (Perennial branch `ctx-childcancel-type`, `da2030983`, off `4ff4a82b6`; not pushed)
+
+Spec: Perennial `context.childCancelSpec` (`Perennial/Proof/context/Base.lean`), inside `isContext`/`isCancelCtxOf`.
+
+Defect: the `.ok ki` case claims `methods ki.ty "cancel"` of an unknown type (pin gate `dyn ... .cancel` of every axiom
+whose post states `isContext`: WithValue, WithCancelValCtx, WithRequireLeader, withVersion, Tracer.Start, ReqContext).
+
+Evidence: go1.27.3 `context.go`: `canceler` (:418-421) has the unexported `cancel`; `p.children[child]` is set only at
+:502, in `propagateCancel`, called only from `withCancel` (:279, `*cancelCtx`), `WithDeadlineCause` (:644,
+`*timerCtx`) and `AfterFunc` (:330, `*afterFuncCtx`).
+
+Change: the case is `⌜ki.ty = ptr cancelCtx ∨ ki.ty = ptr timerCtx ∨ ki.ty = ptr afterFuncCtx⌝ ∗ □ (...)`
+(stronger); Perennial's own proofs adjusted (constructors prove the type; `propagateCancel`, `cancel` drop it).
+Built: `Perennial.Proof.context` and etcd-grove's `v3rpc.WrapperMd` (the only etcd-grove module unfolding it) against
+it. Needs landing in Perennial and a pin bump (coordinator).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `traceutil.Tracer.Start`: the tracer is the no-op one, the axiom over `noop.Tracer.Start`'s opaque body (same branch)
+
+Spec: `traceutil.Tracer.Start.spec` (`Spec/go_etcd_io/etcd/pkg/v3/traceutil/Tracer__Start.lean`), `spec_txn`
+(`StartLaws.lean`), the fact `traceutilInit` (`storage/mvcc/Base.lean`) and its copies in `srvReqInit`
+(`etcdserver/BaseApply.lean`) and `watchPkgVars` (`v3rpc/Base.lean`).
+
+Defect: the axiom `traceutil.Tracer.Start.wp_proof` claimed the triple of `methods tr.ty "Start"` for a tracer of no
+fixed type, with a post (`isContext`, `isSpan`, ...) claiming methods of unfixed types (12 pin-gate rows).
+
+Evidence: etcd `pkg/traceutil/trace.go:32` `var Tracer trace.Tracer = noop.NewTracerProvider().Tracer(...)`; otel
+v1.47.0 `trace/noop/noop.go:36-43` (`TracerProvider.Tracer` returns `Tracer{}`), `:54-73` (`Start`), `:87-103` (the
+no-op `Span`'s methods); `traceutil.Init` (`trace.go:34-36`) has no spec and the fact is `↦□`.
+
+Change: the spec quantifies a `t : noop.Tracer` (the variable holds `interface.mk noop.Tracer.ty #t`) in place of
+any `tr` (callers unchanged in shape: they take `t` from the strengthened facts); noop's toml translates the no-op
+`Span`'s six methods and trusts `Tracer.Start` (NEW trusted entry: `TrustedCode/go_opentelemetry_io/otel/trace/noop.lean`,
+`noop.go:54-73`); the axiom is `traceutil.Tracer.Start.implOk` over that body, with the witness
+`traceutil.Tracer.Start.implOk_witness` (returns `ctx` and a no-op `Span{}`); `wp_proof` is a theorem. The facts gain
+the tracer's type (proved by the translated initializer, gen-init's finish unchanged). Polarity: the spec's premise
+is stronger (the tracer is the no-op one), discharged from the facts; the facts are stronger, proved.
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 batch S, ctx, `NewLoggableTxnRequest` proved over its body, `txnRequestStringer.String` trusted (same branch)
+
+Spec: `NewLoggableTxnRequest.spec` unchanged; the axiom `NewLoggableTxnRequest.wp_proof` becomes a theorem over the
+translated body, from the new axiom `txnRequestStringer.String.implOk` (premise: the stringer's `↦□` and
+`txnRequestIs` of its request) with the witness `txnRequestStringer.String.implOk_witness`.
+
+Defect: an axiom over a names-only function (pin gate: unpinned `etcdserverpb.NewLoggableTxnRequest`, `.String`).
+
+Evidence: etcd `api/etcdserverpb/raft_internal_stringer.go:81-83` (`return &txnRequestStringer{request}`), `:85-121`
+(`String`, reads `as.Request`: panics on a nil request).
+
+Change: etcdserverpb's toml translates `NewLoggableTxnRequest` and trusts `txnRequestStringer.String` (NEW trusted
+entry, `TrustedCode/go_etcd_io/etcd/api/v3/etcdserverpb.lean`).
+
+No caller or top-level statement changes. Decision: pending.
+### 2026-12-16, #94 pinP (coordinator-E 7760013850), zeldovich-proving-2 (helper pinP-iow), `io.Pipe`'s `Write` error: the true disjunction
+
+Spec: `io.Pipe.spec` (`Spec/io/Pipe.lean`, axiom `io.Pipe.wp_proof`, `Proof/io/Pipe.lean`); vocabulary `Proof/io/Defs.lean`.
+
+Defect: the writer's contract `io.writerOk pw (pipeW pw Φ T) http.errStrOk` claimed every non-nil `Write` error is `fmtErrorOk`/`errStrOk` of some unfixed type, which is the pin rows `dyn io.Pipe.wp_proof .Error/.Is/.Unwrap`. The narrowing proposed by helper e2 ("every returned error is `ErrClosedPipe`") was rejected by coordinator-E as false of Go: `pipe.write` returns `p.writeCloseError()` (go1.27.3 = go1.26.11 `io/pipe.go:79, 92`), which returns the reader's close error `rerr` when the writer has not closed and `rerr != nil` (`:117-120`), and `rerr` is whatever the reader's `CloseWithError(err)` stored (`:148-150`, `:67-74`; nil stored as `ErrClosedPipe`, `:68-70`).
+
+Evidence: `examples/axiomcx/pipewriteerr` (`TestReaderCloseWithErrorIsAnyError`: after the reader's `CloseWithError(isAll{})`, `Write` returns `isAll{}`; the other tests: `ErrClosedPipe` after the reader's `Close`, the writer's own close, a blocked or partial `Write`).
+
+Change:
+- `io.Pipe.spec` quantifies `R : GoInterface → Prop` (after `Φ T`): the errors the reader end may be closed with. The post gives the reader, for `T`, beside `readerStreams` and `rcCloseOk`, `io.rcCloseWithErrOk pr R`: `pr.CloseWithError(e)` returns nil for `R e` (`:148-150`, `:67-74`).
+- The writer's contract is `io.writerOkErr pw (pipeW pw Φ T) (io.pipeWriteErr R)`: `io.writerOk`'s triple without its `fmtErrorOkOrNil err` clause, the non-nil error being `pipeWriteErr R err := globalAddr io.ErrClosedPipe ↦□ err ∨ ⌜err ≠ nil ∧ R err⌝`.
+- Caller `newSnapshotReaderCloser.wp_proof` takes `R := fun _ => False` (its reader goes to `snap.NewMessage`, which closes it only through `rcCloseOk`, `Close`), and gets back the old `io.writerOk … http.errStrOk` by `io.pipeWriteErr_ok` (io's package fact `errors.newVar ErrClosedPipe "io: read/write on closed pipe"`: an `*errorString`, `errorString_fmtErrorOk`, `errorString_errStrOk`) and `io.writerOkErr_writerOk`. Its spec is unchanged.
+
+Polarity: the axiom's post claims more (the error's exact value, and the reader's `CloseWithError` contract), each true of Go at the lines above; at `R` empty it implies the old post (given io's package fact, `pipeWriteErr_ok`). No caller's statement and no top-level statement changes. The post names no method of the error any more, so the three `dyn` rows clear.
+
+Decision: approved, coordinator-E 7760888091 (branch `p2-pinP-iow/2026-12-16` @ `424b2efeefb`, landed with `p2-pinP`).
 ### 2026-12-16, #94 7757790827 (the interim `etcd_dist` axioms, (ii)), zeldovich-proving-2 (pindist), the client errors' dynamic types, at the value (branch `p2-pindist/2026-12-16`)
 
 Spec: `closeErrOk` (`Proof/go_etcd_io/etcd/client/v3/ClientErr.lean`), hence the posts of `etcd_dist.Watch_dist.spec`
@@ -58390,3 +58726,39 @@ changes. The rows from the caller-supplied preconditions (`watchClientAt`, `watc
 `memberUpL`/`memberUpOnL`, the package facts) are left, E's (i): `notes/axiom-review/pindist.md`.
 
 Decision: pending (coordinator-E, #94).
+
+### 2026-12-16 — Perennial `strings.Fields.spec`: `splitFields` was false on non-ASCII input (axiom retired by proof)
+
+Spec: Perennial `Perennial/Spec/strings/Fields.lean`, `strings.Fields.spec` (the result `splitFields s`), and the
+definition `strings.splitFields` (`Perennial/Proof/strings/Base.lean`); `strings.Fields.wp_proof` was an axiom.
+
+Defect: `splitFields` split at the six ASCII white-space bytes, byte by byte, for every `s`. Go's `Fields`
+(go1.26.11 `strings.go:384`) falls back to `FieldsFunc(s, unicode.IsSpace)` once a byte is `>= 0x80`, and
+`unicode.IsSpace` also holds of U+0085, U+00A0 and the White_Space table's code points (U+1680, U+2000-U+200A,
+U+2028, U+2029, U+202F, U+205F, U+3000). The axiom was false: `if len(strings.Fields("a b")) != 1 { panic(...) }`
+panics in Go (two fields) and the axiom proved it does not (one field). Also: the capacity was stated as
+`ownSliceCap w8` for a `[]string` result.
+
+Evidence: the axiom's own FIXME; go1.26.11 run of `strings.Fields` on "a b", "a\u0085b", "a　b c".
+Now proved: `Fields`, `FieldsFunc`, `unicode.IsSpace`, `isExcludingLatin`, `is16`, `is32`, `linearMax`,
+`White_Space`/`_White_Space` translated with bodies (Code/strings.toml, Code/unicode.toml);
+`strings.Fields.wp_proof` is a theorem over `FieldsFunc.spec` and `unicode.IsSpace.spec`, both proved.
+
+Change:
+- `splitFields s := fieldsFunc unicode.isSpace s` (the fields between runs of White_Space runes, as a range loop
+  decodes `s`: an invalid byte is U+FFFD, not a space); the old byte-wise function is `splitFieldsAscii`, equal on
+  ASCII strings (`splitFields_ascii : (∀ b ∈ s, uint.Z b < 128) → splitFields s = splitFieldsAscii s`).
+- `Fields.spec`'s statement otherwise unchanged; its capacity is `ownSliceCap GoString`.
+- New specs: `strings.FieldsFunc.spec` (for an `f` computing a pure `p` on every rune: result `fieldsFunc p s`),
+  `unicode.IsSpace.spec` (result `unicode.isSpace r`), `unicode.isExcludingLatin.spec`, `unicode.is16.spec`.
+- `strings.isPkgInit` now holds `asciiSpace ↦□ asciiSpaceVal`; `unicode.isPkgInit` gains `White_Space`.
+
+Polarity: the post changes from a false value to the true one; on ASCII input (every etcd-grove use: grpc's
+`parseServiceConfig` compacts one of three fixed ASCII JSON strings) the two are equal (`splitFields_ascii`, or
+`decide`). No premise added. No top-level statement changes. Callers: Perennial's workq `Worker__process` (uses
+`splitFields` only as an opaque word count) and etcd-grove `grpc.parseServiceConfig` (its `decide` on fixed strings).
+
+Decision: coordinator-E #94 7757960341 item 3 ("prove it"); the restated `splitFields` is the spec fix that
+proof needs (the old one was false).
+
+Decision: approved, coordinator-E for Upamanyu (perennial#748, landed on Perennial lean as `02603731b`); etcd-grove pin bump `p2-pinP-fields/2026-12-16`.
