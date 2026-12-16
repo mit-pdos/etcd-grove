@@ -50,3 +50,20 @@ is only a premise of those specs, so the witnesses now state them of `StdLogger`
 proof: `Craq/.../LogAx.lean`); both rows clear, no growth. `LogDefault.implOk_witness` still sets
 `StdLogger := True` (its post produces `StdLogger l`, so a model needs a fact about it: option (a), a
 shared model of `StdLogger`); it is rejected, with no row (its axiom has no interface-method claim).
+
+## QuePaxa registry (after p2-pinS, lean 76252650e5d): option (a), pending E (#94 7763753200)
+Six registration axioms of `QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean` state
+`grpcReqModelOf GF T.ty = some …` / `grpcRepModelOf GF T.ty = some …` over the opaque registries of
+`Proof/google_golang_org/grpc/InvGrpcBase.lean` (not `val` bodies); their `_witness` theorems read the
+registry as `consensusReqModel`/`consensusRepModel`, which the val-only rule rejects. Each axiom is about
+the registry itself, so no witness can keep it opaque: **needs a shared model of the gRPC message
+registry** (option (a)). Their rows return to the baseline (`dyn-cb` `.Error`, `.Get`, `.Put` each, 18):
+
+| axiom (`Perennial.raxos.msg.`) | registry replaced |
+|---|---|
+| `pbDecideRequestT_reqReg` | `grpcReqModelOf := consensusReqModel` |
+| `pbDecisionsT_reqReg` | `grpcReqModelOf := consensusReqModel` |
+| `pbProposerMessageT_reqReg` | `grpcReqModelOf := consensusReqModel` |
+| `pbEmptyT_repReg` | `grpcRepModelOf := consensusRepModel` |
+| `pbDecideResponseT_repReg` | `grpcRepModelOf := consensusRepModel` |
+| `pbRecorderResponseT_repReg` | `grpcRepModelOf := consensusRepModel` |
