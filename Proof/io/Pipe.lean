@@ -1,6 +1,9 @@
 /-
 Trust boundary: `io.Pipe` (an axiom; see `Spec/io/Pipe.lean`). D22 S-h, 2026-10-20;
-`notes/decisions.md`, "D22 S-h carried out".
+`notes/decisions.md`, "D22 S-h carried out". (etcd-grove#94 pinP, 2026-12-16) Perennial now translates
+`io/pipe.go` (go1.26.11) with its bodies; the axiom takes `io.Assumptions`, which pin `Pipe` and the
+`*PipeWriter`/`*PipeReader` methods to them, so it is a claim about the real code
+(`notes/axiom-review/pinP-e2.md`).
 -/
 module
 
@@ -40,7 +43,7 @@ before. What would discharge it: a model of `io/pipe.go` (its mutex, its two
 unbuffered channels and its `onceError`s) and a proof of `Write`, `Read` and `CloseWithError` over
 it, with `readerStreams` and `pipeW` the halves of the stream's ghost state and `T` kept in it
 from the reader's first operation to the writer's. -/
-axiom io.Pipe.wp_proof : io.Pipe.spec (GF := GF) (hG := hG)
+axiom io.Pipe.wp_proof [_root_.Perennial.io.Assumptions] : io.Pipe.spec (GF := GF) (hG := hG)
 
 end proof
 
