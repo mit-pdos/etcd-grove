@@ -57,7 +57,7 @@ below `grpcReplyMax` it marshals). On a machine of at most `2 ^ 30` threads (the
 below `2 ^ 31`, `handlersWG`'s since F4 (2026-12-04) because the run contracts give a run its token
 without the top level, which backs the goroutine's unit, `InvGrpcHandlersWG.lean`;
 `notes/specs-only/ledger.md`). -/
-axiom grpc.Server.Serve.wp_proof [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
+axiom grpc.Server.Serve.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
 
 end proof
 
