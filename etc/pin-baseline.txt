@@ -2,7 +2,6 @@
 # unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb AXIOM KEY`, or `trunc AXIOM -`.
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
 dyn WithRequireLeader.implOk .Value
-dyn WithRequireLeader.implOk .cancel
 dyn-cb WithRequireLeader.implOk .Error
 dyn bootstrap.wp_proofOne .?
 dyn bootstrap.wp_proofOne .Add
@@ -36,9 +35,7 @@ dyn bootstrap.wp_proof_dist .Observe
 dyn bootstrap.wp_proof_dist .OnPreCommitUnsafe
 dyn bootstrap.wp_proof_dist .Unwrap
 dyn-cb bootstrap.wp_proof_dist .String
-dyn context.WithCancelValCtx.wp_core .cancel
 dyn-cb context.WithCancelValCtx.wp_core .Error
-dyn context.WithValue.wp_core .cancel
 dyn etcd_dist.RequestProgress_dist.wp_proof .?
 dyn etcd_dist.RequestProgress_dist.wp_proof .BatchTx
 dyn etcd_dist.RequestProgress_dist.wp_proof .ConcurrentReadTx
@@ -65,7 +62,6 @@ dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafePut
 dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeRange
 dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.RequestProgress_dist.wp_proof .Value
-dyn etcd_dist.RequestProgress_dist.wp_proof .cancel
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Build
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Close
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .CloseSend
@@ -107,7 +103,6 @@ dyn etcd_dist.Serve_dist.wp_proof .UnsafePut
 dyn etcd_dist.Serve_dist.wp_proof .UnsafeRange
 dyn etcd_dist.Serve_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.Serve_dist.wp_proof .Value
-dyn etcd_dist.Serve_dist.wp_proof .cancel
 dyn-cb etcd_dist.Serve_dist.wp_proof .Apply
 dyn-cb etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary
 dyn-cb etcd_dist.Serve_dist.wp_proof .AuthDisable
@@ -189,7 +184,6 @@ dyn etcd_dist.Watch_dist.wp_proof .UnsafePut
 dyn etcd_dist.Watch_dist.wp_proof .UnsafeRange
 dyn etcd_dist.Watch_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.Watch_dist.wp_proof .Value
-dyn etcd_dist.Watch_dist.wp_proof .cancel
 dyn-cb etcd_dist.Watch_dist.wp_proof .Build
 dyn-cb etcd_dist.Watch_dist.wp_proof .Close
 dyn-cb etcd_dist.Watch_dist.wp_proof .CloseSend
@@ -231,7 +225,6 @@ dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafePut
 dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeRange
 dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Value
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .cancel
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Build
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Close
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .CloseSend
@@ -273,7 +266,6 @@ dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafePut
 dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeRange
 dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Value
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .cancel
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Build
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Close
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .CloseSend
@@ -315,7 +307,6 @@ dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafePut
 dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeRange
 dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Value
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .cancel
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Build
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Close
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .CloseSend
@@ -357,7 +348,6 @@ dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafePut
 dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeRange
 dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Value
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .cancel
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Build
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Close
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .CloseSend
@@ -399,7 +389,6 @@ dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafePut
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeRange
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeSeqPut
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .Value
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .cancel
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Build
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Close
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .CloseSend
@@ -428,12 +417,10 @@ dyn-cb etcd_noRefusal .SetAttributes
 dyn-cb etcd_noRefusal .SetStatus
 dyn-cb etcd_noRefusal .Unwrap
 dyn-cb etcd_noRefusal .Value
-dyn-cb etcd_noRefusal .cancel
 dyn-cb grpc.ClientConn.Invoke.wp_proof .Error
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Error
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Is
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Unwrap
-dyn-cb grpc.ClientConn.NewStream.wp_proof .cancel
 dyn-cb grpc.Server.Serve.wp_proof .AddEvent
 dyn-cb grpc.Server.Serve.wp_proof .End
 dyn-cb grpc.Server.Serve.wp_proof .Error
@@ -444,7 +431,6 @@ dyn-cb grpc.Server.Serve.wp_proof .SetAttributes
 dyn-cb grpc.Server.Serve.wp_proof .SetStatus
 dyn-cb grpc.Server.Serve.wp_proof .Unwrap
 dyn-cb grpc.Server.Serve.wp_proof .Value
-dyn-cb grpc.Server.Serve.wp_proof .cancel
 dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Error
 dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Is
 dyn grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk .Unwrap
@@ -465,7 +451,6 @@ dyn http.ReadFull_resp_ok .Unwrap
 dyn http.ReqBodyClose_typedOk .Error
 dyn http.ReqBodyClose_typedOk .Is
 dyn http.ReqBodyClose_typedOk .Unwrap
-dyn http.ReqContext_implOk .cancel
 dyn http.RespCloseAny_ok .Close
 dyn http.RespCloseAny_ok .Error
 dyn http.RespCloseAny_ok .Is
@@ -508,7 +493,6 @@ dyn otelgrpc.NewServerHandler.implOk .RecordError
 dyn otelgrpc.NewServerHandler.implOk .SetAttributes
 dyn otelgrpc.NewServerHandler.implOk .SetStatus
 dyn otelgrpc.NewServerHandler.implOk .Value
-dyn otelgrpc.NewServerHandler.implOk .cancel
 dyn-cb otelgrpc.NewServerHandler.implOk .Error
 dyn proto.MarshalIRR.wp_proof .Error
 dyn proto.MarshalIRR.wp_proof .Is
@@ -533,11 +517,9 @@ dyn-cb raxos.msg.pbRecorderResponseT_repReg .Get
 dyn-cb raxos.msg.pbRecorderResponseT_repReg .Put
 dyn snap.Snapshotter.DBFilePath.implOk .Error
 dyn-cb storage.NewBackendQuota.wp_proof .Error
-unpinned strings.Fields.wp_proof strings.Fields
 dyn transport.NewTimeoutTransport.implOk .Error
 dyn transport.NewTimeoutTransport.implOk .Is
 dyn transport.NewTimeoutTransport.implOk .Unwrap
 dyn withVersion.implOk .Error
 dyn withVersion.implOk .Value
-dyn withVersion.implOk .cancel
 dyn-cb withVersion.implOk .Is

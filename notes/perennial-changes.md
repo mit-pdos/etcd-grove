@@ -6189,3 +6189,12 @@ typing, not the body's), and has no witness: a model body cannot apply a raw `va
 needs `v.isPanic = false`). **A design item, not a request**: an invariant on `GoInterfaceOk` (every interface value Go
 makes has a well-typed `v`), or a typing judgment on values interfaces carry, would make such facts lemmas. Analysis:
 `notes/axiom-review/pinN2-http.md`, "`CloseIdleConnections`". Status: recorded; no Perennial change proposed.
+
+## `strings.Fields`'s axiom was false on non-ASCII input (2026-12-16, #94 pinP) -- DONE (Perennial `02603731b`, perennial#748; pin bump `p2-pinP-fields/2026-12-16`)
+
+Perennial's `strings.Fields.wp_proof` axiom was false: its `splitFields` split only at ASCII white-space bytes,
+while Go's `Fields` also splits at U+0085, U+00A0 and the White_Space code points (`strings.Fields("a b")`
+is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode.IsSpace` translated with bodies;
+`splitFields s := fieldsFunc unicode.isSpace s`; Perennial `notes/false-axioms.md`). Our one caller,
+`grpc.parseServiceConfig`, only compacts fixed ASCII strings and was unaffected (ledger,
+`notes/specs-only/ledger.md`, 2026-12-16).
