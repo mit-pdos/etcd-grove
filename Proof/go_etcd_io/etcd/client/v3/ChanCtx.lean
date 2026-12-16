@@ -248,13 +248,16 @@ theorem chanCtx_ok
     iapply HΦ
   -- (premise fixes 8, N2, N3) `Value(&cancelCtxKey)` is `nil`, and no `AfterFunc`
   ihave #HWc : ctxWithCancelOk (chanCtxVal sc) $$ []
-  · unfold ctxWithCancelOk
-    isplitl
-    · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-      · intro v hv vi hvi; subst hv; cases hvi
-      iapply chanCtx_valueNil wp_Value sc _ $$ Pw
-    · ipureintro
-      go_type_set
+  · iapply ctxWithCancelOk_raw
+    · simp [_root_.Perennial.context.valueSpecialTypes,
+        k8s_io.apimachinery.pkg.util.wait.channelContext.ty,
+        _root_.Perennial.context.valueCtx.ty, _root_.Perennial.context.cancelCtx.ty,
+        _root_.Perennial.context.withoutCancelCtx.ty, _root_.Perennial.context.timerCtx.ty,
+        _root_.Perennial.context.backgroundCtx.ty, _root_.Perennial.context.todoCtx.ty]
+    · go_type_set
+    iapply context.valueAt_mono _ _ (· = GoInterface.nil)
+    · intro v hv vi hvi; subst hv; cases hvi
+    iapply chanCtx_valueNil wp_Value sc _ $$ Pw
   isplitr
   · iapply ctxOk_of_errs
     isplitl

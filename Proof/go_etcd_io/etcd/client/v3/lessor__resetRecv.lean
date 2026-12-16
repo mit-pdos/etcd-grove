@@ -52,7 +52,7 @@ theorem lessor.resetRecv.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply context.wp_WithCancel_any sc scd $$ [] as %sctx %γs %cancel ⟨#Hcancel, #Hsctx, #HsFrom⟩
+  wp_apply context.wp_WithCancel_ctx sc scd iprop(True) $$ [] as %sctx %γs %cancel ⟨#Hcancel, #Hsctx, #Hscc, #HsFrom⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_withMax as %ro #Hro
@@ -80,7 +80,8 @@ theorem lessor.resetRecv.wp_proof
   · iframe #
   (try wp_auto)
   ihave #HsctxO := metadata.outgoingCtxOkC_from sc sctx $$ [$HsFrom $HscO]
-  ihave #Hctxok := ctxOk_of_isContext sctx _ $$ [$Hsctx $HsctxO]
+  ihave #Hsinn := context.innerCancelCtx_cancelCtx sctx _ $$ Hscc
+  ihave #Hctxok := ctxOk_of_isContext sctx _ $$ [$Hsctx $Hsinn $HsctxO]
   wp_apply wp_retry rlc conn addr sctx _ copts (vs ++ [interface.mkOk go_etcd_io.etcd.client.v3.retryOption.ty #ro]) $$ [Hlt Hcocap] as %st %err ⟨Hlt, Hres⟩
   · iframe #
     iframe

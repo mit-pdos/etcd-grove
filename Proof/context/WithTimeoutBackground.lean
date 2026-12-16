@@ -33,7 +33,7 @@ theorem context.WithTimeoutBackground.wp_proof [ExtSemantics clockExt] [ClockSem
   intro d
   iintro %Φ ⟨#Hpkg, -⟩ HΦ
   wp_apply (_root_.Perennial.context.wp_WithTimeout_Background d) $$ []
-    as %ctx' %γ' %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, -⟩
+    as %ctx' %γ' %cancel %dl ⟨#Hcancel, #Hctx, #Hfrom, #Hinner⟩
   iapply HΦ
   iframe #
 

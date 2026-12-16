@@ -59311,3 +59311,25 @@ Alternatives: (a) `ctxOk`'s `isContext` case carries `innerCancelCtx` (18 files)
 `withVersion.spec` (moves the requirement into the interceptors' `ctxOk`). No top-level statement changes.
 
 Decision: (b) approved by coordinator-E (#91 7783639975); the restated premises/posts with their polarity and the two proofs' `#print axioms` go to E before landing.
+
+Addendum (2026-12-16, pinEb, the proof attempt under (b)): (b) alone does not make either proof go through.
+(1) `withVersion`: `ctxOk`'s `isContext` case (UNPROVABLE.md case 1) is untouched by (b). `isContext ctx cd`
+does not give `isContext ci cd` of the new `*valueCtx`: its `"#HValue"` post (`isCancelCtxAny`, not pure) and
+`"#HParentCC"` (a WP fact about `parentCancelCtx(ctx)`) do not cross `context.value(ctx, ·)`. Perennial's only lemmas
+(`isContext_valueCtx[_notIntPtr]`) take `innerCancelCtx ctx cd`. So (a) is needed as well as (b): `ctxOk`'s first
+disjunct becomes `isContext ci cd ∗ innerCancelCtx ci cd`. That means 26 uses of `ctxOk_of_isContext` in 21 files
+(3 in `QuePaxa/`). About half build the context themselves (`WithCancel`/`WithTimeout`/`WithValue`:
+`innerCancelCtx_cancelCtx`/`_timer`/`_valueCtx`). The others (`KMGet`, `ServerKVGet`, `LeaseClient`,
+`openWatchClient`, `CacheWorkDefs`, k8s `watcher.Watch`, `watchChan.syncPaginated`/`startWatching`) take
+`isContext` from their own premise, which then gains `innerCancelCtx` up to where the context is built.
+(2) `WithRequireLeader`: its one user, k8s `store.Watch.wp_proof`, needs `isContext c' cd` (`isContext_of_post`,
+which uses the `Value(&cancelCtxKey)` and `parentCancelCtx` WP transfers) and the WP form `valueAt c'
+flowcontrol.initSignalKeyAny`, both from WP facts about `ci`. The chain transfer (already in the spec) cannot give
+them. Provable in their place: `isContext ctx s ∗ innerCancelCtx ctx s -∗ isContext c s ∗ innerCancelCtx c s`
+(`isContext_valueCtx_notIntPtr`). The three WP transfers are dropped, and the chain transfer stays.
+`store.Watch.spec` gains the premises `innerCancelCtx ci cd` and `ctxValue ci flowcontrol.initSignalKeyAny
+initSignalRes`. Its one caller (`examples/k8s/etcd3` `watchEvents`: `WithCancel(Background())`) discharges both,
+from `isCancelCtxCtx` (`innerCancelCtx_cancelCtx`) and `ctxValueFrom backgroundCtxVal ctx` (`ctxValue_background`).
+`WithRequireLeader.watchCtx_of_post` has no user and goes. Polarity: every added premise claims less. No top-level
+statement changes (`store.Watch.spec` is an intermediate spec, a premise of `watchEvents.wp_proof` only).
+Decision: pending: coordinator-E (re-asked on #94).

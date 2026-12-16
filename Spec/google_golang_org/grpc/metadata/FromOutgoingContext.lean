@@ -24,23 +24,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-/-- `metadata.FromOutgoingContext(ctx)` on a context (`context.isContext`): `(md, ok)`; if `ok`,
-`md` is a fresh map (grpc builds it: `out := make(MD, mdSize)`, each value `copyOf(v)` or
-appended to from the context's `rawMD`), each of its values a fresh slice of strings (any number,
-none included). grpc's code reads the context's `Value(mdOutgoingKey{})` (an unexported key: only
-grpc's `NewOutgoingContext`/`AppendToOutgoingContext` store a `rawMD` under it) and asserts it
-with `, ok`; its panic on an odd-length `added` list is unreachable (`AppendToOutgoingContext`
-panics first on an odd number of arguments). Its premise `metadata.outgoingCtxOk ctx` (premise fixes
-8, approved by etcd-grove-81) says that `Value(mdOutgoingKey{})` returns, the same value each call, one
-grpc's `metadata` stored or not a `rawMD`; until then the spec assumed it. -/
+/-- `metadata.FromOutgoingContext(ctx)` on a context whose `Value(mdOutgoingKey{})` returns `v`, holding
+the outgoing metadata `md` (`metadata.outgoingHeld`: no `rawMD` and `none`, or a `rawMD` grpc made with
+the view `f` and `some f`): `(out, ok)`. With no `rawMD`, `ok` is `false` (grpc's `, ok` assertion fails).
+With one, `ok` is `true` and `out` is a fresh map `m` whose values are fresh slices of strings, `V k` at
+the key `k`, such that `f k = (m !! k).map (fun _ => V k)` (grpc merges the map's values, `copyOf`, then
+the `added` rows', `out[key] = append(out[key], ...)`, grpc v1.84.0 `metadata/metadata.go:331-361`, the
+view `rawView`), every key lower case (`rawKeyLower`: grpc lower-cases each key, which `rawOk` says it
+already is). Its panic on an odd-length row is unreachable (`rawOk`).
+(premise fixes 8, approved by etcd-grove-81) `Value(mdOutgoingKey{})` returns, the same value each call,
+one grpc's `metadata` stored or not a `rawMD`. (pinEb, 2026-12-16, ledger) The metadata in the post: until
+then `isContext ctx cd ∗ metadata.outgoingCtxOk ctx` in the precondition (`outgoingCtxOk` is this
+precondition's `∃ v md`; `isContext` was unused) and only "some fresh map" in the post, which
+`withVersion` and `WithRequireLeader`, proved over their bodies since, cannot use. -/
 abbrev metadata.FromOutgoingContext.spec : Prop :=
-  ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗ context.isContext ctx cd ∗
-      metadata.outgoingCtxOk ctx }}
+  ∀ (ctx : GoInterfaceOk) (v : GoInterface) (md : Option (GoString → Option (List GoString))),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
+      context.valueAt ctx metadata.mdOutgoingKeyAny (· = v) ∗ metadata.outgoingHeld v md }}
     (App (Val (@! google_golang_org.grpc.metadata.FromOutgoingContext)) (Val #(GoInterface.ok ctx)))
-  {{ (md : GoMap) (ok : Bool), RET (PairV #md #ok);
-      ⌜ok = false⌝ ∨ ∃ m : GMap GoString GoSlice, md ↦$ m ∗
-        [∗map] _k ↦ sl ∈ m, ∃ vs : List GoString, sl ↦* vs }}
+  {{ (out : GoMap) (ok : Bool), RET (PairV #out #ok);
+      ⌜ok = false ∧ md = none⌝ ∨
+      ∃ (m : GMap GoString GoSlice) (V : GoString → List GoString),
+        ⌜ok = true ∧ md = some (fun k => (m !! k).map fun _ => V k) ∧
+          ∀ k, (m !! k).isSome → metadata.rawKeyLower k⌝ ∗
+        out ↦$ m ∗ [∗map] k ↦ sl ∈ m, sl ↦* V k }}
 
 end spec
 

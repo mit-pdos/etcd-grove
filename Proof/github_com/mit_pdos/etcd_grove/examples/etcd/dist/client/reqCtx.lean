@@ -57,7 +57,7 @@ theorem reqCtx.wp_proof
     (try wp_auto)
     ihave #Hout0 := context.outgoingCtxOk_of_libCtxOk cctx $$ Hlib
     wp_apply wp_Append cctx cd _ (DFrac.own 1) go!"token" etcd_auth.badToken none (by unfold metadata.lowerKey; decide) $$ [Hksl]
-      as %c' ⟨%ci, %vs, %Hc', #Hctx', -, #Hout', #HoutC', #Hmd, -⟩
+      as %c' ⟨%ci, %vs, %Hc', #Hctx', #Hinner', #Hout', #HoutC', #Hmd, -⟩
     · iframe; iframe #
     (try wp_auto)
     ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx
@@ -66,7 +66,7 @@ theorem reqCtx.wp_proof
     isplitr; · iexact Hcancel
     iexists ci, { cd with Values := vs }
     isplitr; · ipureintro; exact Hc'
-    isplitr; · iapply ctxOk_of_isContext; iframe Hctx' HoutC'
+    isplitr; · iapply ctxOk_of_isContext; iframe Hctx' Hinner' HoutC'
     isplitr; · iapply Hall; iexact Hctx'
     (try simp only [reqMd, ↓reduceIte, *])
     iexact Hmd

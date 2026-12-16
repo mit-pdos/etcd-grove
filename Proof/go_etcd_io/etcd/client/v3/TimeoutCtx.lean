@@ -60,14 +60,14 @@ theorem wp_WithTimeout_bg (hWT : context.WithTimeoutBackground.spec (GF := GF) (
     iexact Hpkg
   ihave #Hall := ctxErrClientAllW_of wp_ErrAny hAs $$ Hpkg
   iunfold ctxErrClientAllW at Hall
-  wp_apply hWT d $$ [] as %ctx' %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom⟩
+  wp_apply hWT d $$ [] as %ctx' %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom, #Hinner⟩
   · iframe #
   ihave #HC := metadata.outgoingCtxOkC_bgFrom ctx' $$ Hfrom
   iapply HΦ
   iframe #
   isplitr
   · iapply ctxOk_of_isContext
-    iframe Hctx HC
+    iframe Hctx Hinner HC
   iapply Hall
   iexact Hctx
 
@@ -92,13 +92,13 @@ theorem wp_WithTimeout_bgMd (hWT : context.WithTimeoutBackgroundMd.spec (GF := G
     iexact Hpkg
   ihave #Hall := ctxErrClientAllW_of wp_ErrAny hAs $$ Hpkg
   iunfold ctxErrClientAllW at Hall
-  wp_apply hWT d $$ [] as %ctx' %cd %cancel ⟨#Hcancel, #Hctx, #Hmd, #Hlib, #HCo, -⟩
+  wp_apply hWT d $$ [] as %ctx' %cd %cancel ⟨#Hcancel, #Hctx, #Hmd, #Hlib, #HCo, #Hinner⟩
   · iframe #
   iapply HΦ
   iframe #
   isplitr
   · iapply ctxOk_of_isContext
-    iframe Hctx HCo
+    iframe Hctx Hinner HCo
   iapply Hall
   iexact Hctx
 
@@ -131,7 +131,7 @@ theorem wp_WithTimeout_bgMdI (hWT : context.WithTimeoutBackgroundMd.spec (GF := 
   iframe #
   isplitr
   · iapply ctxOk_of_isContext
-    iframe Hctx HCo
+    iframe Hctx Hinner HCo
   iapply Hall
   iexact Hctx
 
