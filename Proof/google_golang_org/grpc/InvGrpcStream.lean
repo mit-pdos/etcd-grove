@@ -737,12 +737,15 @@ returned.
 `grpcConn`'s) and give it back: until the stream is committed (`stream.go:778`), a failed operation is
 retried transparently (`stream.go:800-819`) by a new attempt whose transport stream calls the per-RPC
 credentials synchronously, on the caller's goroutine (`models/grpc/model_transport.go:242,277-345`).
-`Context()` makes no attempt. -/
+`Context()` makes no attempt. (#94 pinS, 2026-12-16) `Cx` refines the dynamic type of the context
+`Context()` returns (`True` by default; grpc's streamer states `cliStreamCtxTy`, `InvGrpcStreamer.lean`);
+`cliStreamIs_forgetCx` drops it. -/
 def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
     (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
     (cd : context.ContextDesc (IProp GF)) (Ok : IProp GF → Prop)
-    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (E : GoInterface → IProp GF := fun _ => iprop(True))
+    (Cx : GoInterfaceOk → Prop := fun _ => True) : IProp GF :=
   iprop(∃ ci : GoInterfaceOk, ⌜cs = GoInterface.ok ci⌝ ∗
     □ (∀ (L : List Req.M) (l : Loc) (m : Req.M) (R : IProp GF),
       {{ ⌜Ok R⌝ ∗ R ∗ cliSendTok (Req := Req) γ L ∗ Req.send l m ∗ Up L.length m ∗
@@ -769,14 +772,41 @@ def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
       {{ (err : GoInterface), RET #err; R ∗ upClosed (Req := Req) γ L ∗
           (⌜err = GoInterface.nil⌝ ∨ cliStreamErr err E) }}) ∗
     □ ({{ True }} (App (Val #(methods ci.ty go!"Context" ci.v)) (Val #()))
-      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); context.isContext cx cd }}))
+      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); ⌜Cx cx⌝ ∗ context.isContext cx cd }}))
 
 instance cliStreamIs_persistent (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
     (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
-    (cd : context.ContextDesc (IProp GF)) (Ok : IProp GF → Prop) (E : GoInterface → IProp GF) :
-    Persistent (cliStreamIs cs γ Req Rep Up Md Dn cd Ok E) := by
+    (cd : context.ContextDesc (IProp GF)) (Ok : IProp GF → Prop) (E : GoInterface → IProp GF)
+    (Cx : GoInterfaceOk → Prop) :
+    Persistent (cliStreamIs cs γ Req Rep Up Md Dn cd Ok E Cx) := by
   unfold cliStreamIs; infer_instance
+
+omit [_root_.Perennial.context.Assumptions] in
+/-- **The context type of a client end, forgotten** (#94 pinS): `cliStreamIs` with any refinement `Cx`
+of its `Context()`'s dynamic type is one with none. -/
+theorem cliStreamIs_forgetCx (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
+    (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
+    (cd : context.ContextDesc (IProp GF)) (Ok : IProp GF → Prop) (E : GoInterface → IProp GF)
+    (Cx : GoInterfaceOk → Prop) :
+    cliStreamIs cs γ Req Rep Up Md Dn cd Ok E Cx ⊢ cliStreamIs cs γ Req Rep Up Md Dn cd Ok E := by
+  iintro Hcs
+  unfold cliStreamIs
+  icases Hcs with ⟨%ci, %Hci, #Hs, #Hr, #Hc, #Hx⟩
+  iexists ci
+  isplitr
+  · ipureintro; exact Hci
+  iframe Hs Hr Hc
+  iintro !> %Φ !> - HΦ
+  iapply Hx $$ []
+  · itrivial
+  inext
+  iintro %cx ⟨-, Hcx⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; trivial
+  iexact Hcx
 
 /-- **The client end of a bidirectional stream, as the generated stub wraps it** (persistent):
 the interface value `cs` (grpc's `BidiStreamingClient[Req, Res]`, the generated
@@ -1007,7 +1037,10 @@ theorem cliBidiStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal W]
     · iexact Hf
     iapply HCtx $$ []
     · itrivial
-    iexact HΦ
+    inext
+    iintro %cx ⟨-, Hcx⟩
+    iapply HΦ
+    iexact Hcx
 
 /-! ## The registration: stream handlers, the interceptor chain, grpc's runs -/
 
@@ -1511,12 +1544,21 @@ tokens at `[]`) and grpc's `info`, through the chain, terminates or not, returni
 `status` takes and the token. The chain is at the trivial resource (`srvStreamChainWP iprop(True)`,
 since 2026-11-23, #24's S2 signatures): the run holds its `threadTokBelowTop` throughout (grpc-go v1.84
 calls the composed stream interceptor and the handler synchronously on the stream's goroutine) and
-lends what it needs along the chain through the interceptors' own resources. -/
+lends what it needs along the chain through the interceptors' own resources. (#94 pinS, 2026-12-16)
+The raw stream a run is given is a `*grpc.serverStream` (`⌜∃ ls, st = mkOk (ptr serverStream) #ls⌝`, a
+hypothesis of the run, which `Server.Serve`'s axiom supplies: the stream's `RecvMsg`/`SendMsg`/`Context`
+in `srvRawStreamIs` are then the model's translated methods): grpc-go v1.84.0 `server.go:1307` (`ss :=
+&serverStream{...}`), `:1433-1436` (`wrappedStream` is `ss` unless `opts.streamWrapper`, set only by the
+xDS-internal `xdsFilterWrapperOption`, `:668-672`), `:1450`/`:1457` (the handler or the stream
+interceptor gets `wrappedStream`); the model's `models/grpc/server.go:1188,1251-1273`; `grpcSrvNew`'s
+`srvOptsIs` has `streamWrapper' = zero_val`. -/
 def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
       grpcStreamSpecAt Spec ci γ Dn -∗ threadTokBelowTop -∗ £ 1 -∗
+      ⌜∃ ls : Loc, st = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗
       srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
