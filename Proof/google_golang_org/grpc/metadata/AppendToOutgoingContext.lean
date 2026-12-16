@@ -10,6 +10,7 @@ and `isContext_innerCancelCtx`).
 module
 
 public import Spec.google_golang_org.grpc.metadata.AppendToOutgoingContext
+public import Proof.google_golang_org.grpc.metadata.OutView
 public import Spec.strings.ToLower
 public import Perennial.Spec.context.WithValue
 public import Perennial.Spec.sync.atomic.Value__Load
@@ -100,18 +101,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 variable [md_sem : google_golang_org.grpc.metadata.Assumptions]
-
-/-- grpc's key `mdOutgoingKey{}` (an empty struct) is comparable. -/
-theorem metadata.mdOutgoingKey_comparableN :
-    reflect.comparableN 2 google_golang_org.grpc.metadata.mdOutgoingKey.ty = some true := by
-  have hu : underlying google_golang_org.grpc.metadata.mdOutgoingKey.ty =
-      go.GoType.StructType google_golang_org.grpc.metadata.mdOutgoingKey.fields := go.is_underlying
-  have hf : google_golang_org.grpc.metadata.mdOutgoingKey.fields = [] := by
-    unfold google_golang_org.grpc.metadata.mdOutgoingKey.fields; rfl
-  have hm : go.layoutModelled google_golang_org.grpc.metadata.mdOutgoingKey.ty = false := by
-    unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty
-    simp [go.layoutModelled, go.layoutModelledNames]
-  simp [reflect.comparableN, hu, hf, hm, reflect.allTrue]
 
 set_option maxHeartbeats 2000000 in
 theorem metadata.AppendToOutgoingContext.wp_proof

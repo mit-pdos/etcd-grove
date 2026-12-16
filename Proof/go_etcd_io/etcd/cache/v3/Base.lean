@@ -52,6 +52,8 @@ public import Proof.encoding.base64.Base
 public import Proof.runtime.InitInv
 -- (#81 group D) `internal/endpoint` imports `path` (`translateEndpoint`'s unix branch)
 public import Proof.path.PkgInit
+-- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
+public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
 
 @[expose] public section
 

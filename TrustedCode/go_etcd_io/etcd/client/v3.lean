@@ -1,7 +1,7 @@
 /-
 Trusted code for `go.etcd.io/etcd/client/v3`, in namespace `go_etcd_io.etcd.client.v3` like the
-generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function, `Client.Close`,
-`streamKeyFromCtx`, `WithRequireLeader` and `withVersion`, as `opaque` bodies.
+generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function, `Client.Close` and
+`streamKeyFromCtx`, as `opaque` bodies (`WithRequireLeader` and `withVersion` translated since pinEb, 2026-12-16).
 -/
 module
 
@@ -64,15 +64,6 @@ opaque Client.Close.impl [GooseExts] [GoGlobalContext] : val
 there is some, else `""`. Claim: `streamKeyFromCtx.implOk`. -/
 opaque streamKeyFromCtx.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `ctx.go:28-38` (etcd fork `8b012706e4ed`) `func WithRequireLeader(ctx context.Context) context.Context`:
-`metadata.NewOutgoingContext(ctx, md)`, `md` the outgoing metadata of `ctx` copied (or new) with
-`hasleader` set. Claim: `WithRequireLeader.implOk`. -/
-opaque WithRequireLeader.impl [GooseExts] [GoGlobalContext] : val
-
-/-- `ctx.go:41-51` (etcd fork `8b012706e4ed`) `func withVersion(ctx context.Context) context.Context`:
-`metadata.NewOutgoingContext(ctx, md)`, `md` the outgoing metadata of `ctx` copied (or new) with
-`client-api-version` set to `version.APIVersion`. Claim: `withVersion.implOk`. -/
-opaque withVersion.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

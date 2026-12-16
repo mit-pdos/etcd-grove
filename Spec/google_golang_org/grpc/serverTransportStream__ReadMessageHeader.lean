@@ -7,7 +7,8 @@ outcomes:
 * a message (`m.err` nil): its 5-byte header is copied into `header` (of length 5) and `m` becomes
   the pending message (`pending`, `havePending`), which `Read` returns; the error is `nil`;
 * the stream's end (`m.err` not nil, left in the queue by `take`): that error, nothing written;
-* the context done before an item arrived: `contextErr` of its `Err()` (a `*status.Error`, with
+* the context done (before an item arrived, or, at the model's choice, with items queued, as
+  grpc-go's select may pick ctxDone): `contextErr` of its `Err()` (a `*status.Error`, with
   `contextErr`'s facts), with why it is done (`□ cd.PDone`), nothing written, the update given back.
 The fields it reads are the caller's to hold: `recv` (read-only), `ctx` (at any fraction), `pending`
 and `havePending` (the receive side's).
