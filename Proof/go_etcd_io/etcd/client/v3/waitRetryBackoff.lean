@@ -114,7 +114,8 @@ theorem waitRetryBackoff.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       iunfold ctxErrsErr at HEe
       iapply HEe $$ %Broadcast.Done %Ψ Hcl
       inext
-      iintro %err %Hne %- #Hs #Hcell Hm
+      iintro %err %Hne %- #Hcell Hm
+      ihave ⟨#Hs, Hm⟩ := ctxErrRet_split err $$ Hm
       iapply HΨ
       iapply ctxErrLeaf_of_errs err Hne $$ [Hm]
       iframe Hs Hcell Hm

@@ -570,6 +570,7 @@ public import Proof.path.Split
 public import Proof.path.lazybuf__append
 public import Proof.path.lazybuf__index
 public import Proof.path.lazybuf__string
+public import Net.Proof.models_lab.pbcodec.Error__Error
 public import Proof.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage
 public import Proof.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage
 public import Proof.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessagePb
@@ -1181,9 +1182,13 @@ theorem idutil.Generator.wp_Next :
     idutil.Generator.Next.spec (GF := GF) (hG := hG) :=
   idutil.Generator.Next.wp_proof idutil.wp_lowbit
 
+theorem models_lab.pbcodec.Error.wp_Error :
+    models_lab.pbcodec.Error.Error.spec (GF := GF) (hG := hG) :=
+  models_lab.pbcodec.Error.Error.wp_proof
+
 theorem proto.wp_MarshalIRR :
     proto.MarshalIRR.spec (GF := GF) (hG := hG) :=
-  proto.MarshalIRR.wp_proof
+  proto.MarshalIRR.wp_proof models_lab.pbcodec.Error.wp_Error
 
 theorem config.ServerConfig.wp_ReqTimeout :
     config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG) :=

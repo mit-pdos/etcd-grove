@@ -14,12 +14,12 @@ axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.MarshalIRR.wp_proof 3009180736847926807
+axiom proto.MarshalIRR.coreOk 779946993762412696
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
-axiom zap.Stack.implOk 3764663076461876240
+axiom zap.Stack.implOk 15929166088792783171
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl

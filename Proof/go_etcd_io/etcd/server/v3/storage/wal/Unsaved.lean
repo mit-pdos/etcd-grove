@@ -807,8 +807,10 @@ theorem wal.Unsaved.wp_proof
           subst hei
           (try wp_auto)
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
-          iunfold wal.errVar at HeX
-          icases HeX with ⟨%eX, #HeX, -, #HeXt, -⟩
+          ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+          · iPkgInit
+          ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+          icases HeX_ok with ⟨%eX, #HeX, -, #HeXt, -⟩
           unsaved_close (fun hsS => by
             have hb : crcRecBad c' rd := ⟨by assumption, hne⟩
             have hs := (rdRest_crcRec hgd ⟨hT, hb⟩).2
