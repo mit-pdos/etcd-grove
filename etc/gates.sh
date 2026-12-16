@@ -140,6 +140,9 @@ fi
 python3 etc/tcb-report.py --selftest > "$tmp/tcbs.log" 2>&1 || { echo "tcb selftest: FAILED"; tail -10 "$tmp/tcbs.log"; fail=1; }
 # and its cache's key: the import closure off the .ileans, on a synthetic build (under a second)
 python3 etc/lean-cache-test.py > "$tmp/lct.log" 2>&1 || { echo "lean-cache-test: FAILED"; grep FAIL "$tmp/lct.log"; fail=1; }
+# the refusal gate of the baseline writers (`--check --update` of tcb-report and pin-check write
+# nothing after a failed or partial build, #91), on a synthetic build (under a second)
+python3 etc/update-guard-test.py > "$tmp/ugt.log" 2>&1 || { echo "update-guard-test: FAILED"; grep "FAIL\|Error" "$tmp/ugt.log"; fail=1; }
 # the collections, in one run (the JSON loaded once; each collection checked as on its own: 68
 # runs of 5.6s each, nearly all of it parsing the JSON, took six minutes), beside the axiom-tok gate
 # below: both only read the .lake/tcb.json the check above wrote
