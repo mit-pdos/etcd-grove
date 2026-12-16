@@ -51,7 +51,7 @@ proof: `Craq/.../LogAx.lean`); both rows clear, no growth. `LogDefault.implOk_wi
 `StdLogger := True` (its post produces `StdLogger l`, so a model needs a fact about it: option (a), a
 shared model of `StdLogger`); it is rejected, with no row (its axiom has no interface-method claim).
 
-## QuePaxa registry (after p2-pinS, lean 76252650e5d): option (a), pending E (#94 7763753200)
+## QuePaxa registry (after p2-pinS, lean 76252650e5d): option (a), accepted by E (#94 7763783123)
 Six registration axioms of `QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean` state
 `grpcReqModelOf GF T.ty = some …` / `grpcRepModelOf GF T.ty = some …` over the opaque registries of
 `Proof/google_golang_org/grpc/InvGrpcBase.lean` (not `val` bodies); their `_witness` theorems read the
@@ -67,3 +67,8 @@ registry** (option (a)). Their rows return to the baseline (`dyn-cb` `.Error`, `
 | `pbEmptyT_repReg` | `grpcRepModelOf := consensusRepModel` |
 | `pbDecideResponseT_repReg` | `grpcRepModelOf := consensusRepModel` |
 | `pbRecorderResponseT_repReg` | `grpcRepModelOf := consensusRepModel` |
+
+E's ruling (#94 7763783123): (a), baseline +18 accepted. The registry is shared with etcd's message types, so
+a QuePaxa-only table is the same unchecked reading as the 11; the fix is a per-registry
+shared-interpretation module (one table for every axiom naming `grpcReqModelOf`/`grpcRepModelOf`,
+accepted as a unit), for a later batch.
