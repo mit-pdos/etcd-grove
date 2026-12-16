@@ -72,8 +72,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
   ihave #Hi : (wal.walInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   ihave Hfnf := wal.walInit_ErrFileNotFound $$ Hi
-  iunfold wal.errVar at Hfnf
-  icases Hfnf with ⟨%efnf, #Hfnf, #Hfok, #Hfterm, -⟩
+  ihave #Herrs_Hfnf : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+  · iPkgInit
+  ihave #Hfnf_ok := wal.errVar_ok _ $$ Herrs_Hfnf Hfnf
+  icases Hfnf_ok with ⟨%efnf, #Hfnf, #Hfok, #Hfterm, -⟩
   wp_auto
   wp_apply HRead d slice.nil [] [] (DFrac.own 1) R j dq qc N dqn h rfl $$ [Hp Hperm Hn]
     as %r %err ⟨Hp, Hperm, Hn, -, Hr⟩

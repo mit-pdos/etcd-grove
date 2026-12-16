@@ -45,8 +45,11 @@ namespace io.fs
 /-- `io/fs`: its five error variables, which `os`'s initializer copies, hold some error for good
 (2026-11-07: its variables' initializers are translated), `ErrExist` a non-nil one (internal/oserror's
 `errors.New`; `wal.Create` returns `os.ErrExist` as its error, 2026-11-14), `ErrNotExist` an `*errorString`
-(internal/oserror's `errors.New`, which it holds: `wal-vsnap4`; 2026-11-22), `ErrClosed` one `fmt`
-formats (internal/oserror's `errors.New`; the closed-file `(*os.File).Close` wraps it, 2026-11-14). -/
+(internal/oserror's `errors.New`, which it holds: `wal-vsnap4`; 2026-11-22), `ErrClosed` an `*errorString`
+`fmt` formats (internal/oserror's `errors.New`; the closed-file `(*os.File).Close` wraps it, 2026-11-14;
+its type since pinE walerr, 2026-12-16: go1.27.3 `io/fs/fs.go:162` `ErrClosed = errClosed()`, `:168` `errClosed()` returns
+`oserror.ErrClosed`, `internal/oserror/errors.go:17` `ErrClosed = errors.New("file already closed")`; `os/error.go:24`
+`os.ErrClosed = fs.ErrClosed`). -/
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.io.fs :=
   define_is_pkg_init iprop(
     (∃ e : GoInterface, typedPointsto (globalAddr ErrInvalid) e DFrac.discard) ∗
@@ -56,7 +59,8 @@ instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.io.fs :=
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard ∗
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
-    (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗ typedPointsto (globalAddr ErrClosed) e DFrac.discard))
+    (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+      typedPointsto (globalAddr ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard))
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.io.fs :=
   build_get_is_pkg_init_wf
 
@@ -80,7 +84,8 @@ instance os_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.os :=
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
     (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-    (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗ typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+    (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+      typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
     typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
     -- (featuregate-3, 2026-11-23) `Args` holds some `[]string`, read-only for good (`init.0`'s
     -- `Args = runtime_args()`): `flag`'s `init` reads `os.Args[0]` when it is non-empty
@@ -101,8 +106,8 @@ theorem errExist_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -120,8 +125,8 @@ theorem errNotExist_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -143,8 +148,8 @@ theorem errNotExist_ptr_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -168,8 +173,8 @@ theorem errNotExist_oserror_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os 
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -187,8 +192,8 @@ theorem errInvalid_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -207,13 +212,14 @@ theorem errClosed_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
-  iintro ⟨-, -, -, -, He, -, -⟩
-  iexact He
+  iintro ⟨-, -, -, -, ⟨%x, #Hok, #He⟩, -, -⟩
+  iexists _
+  iframe Hok He
 
 /-- `os.checkWrapErr` holds `false`, for good. -/
 theorem checkWrapErr_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
@@ -226,8 +232,8 @@ theorem checkWrapErr_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
@@ -246,8 +252,8 @@ theorem args_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.os ⊢
       typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist)
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       (∃ e : GoInterface, typedPointsto (globalAddr os.ErrInvalid) e DFrac.discard) ∗
-      (∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗
-        typedPointsto (globalAddr os.ErrClosed) e DFrac.discard) ∗
+      (∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+        typedPointsto (globalAddr os.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) ∗
       typedPointsto (globalAddr os.checkWrapErr) false DFrac.discard ∗
       (∃ (s : GoSlice) (xs : List GoString),
         typedPointsto (globalAddr os.Args) s DFrac.discard ∗ s ↦*{DFrac.discard} xs)) ⊢ _
