@@ -42,7 +42,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/net/http.lean`: `http2.go`: `http2.LocalAddrContextKey = LocalAddrContextKey; http2.NoBody = NoBody`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -50,7 +49,7 @@ Go runs it at program start, and etcd starts, so it returns without panicking: i
 values in `net/http/internal/http2`'s variables (untranslated). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -62,7 +61,6 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`TrustedCode/net/http.lean`: `servemux121.go`: `if httpmuxgo121.Value() == "1" { use121 = true; httpmuxgo121.IncNonDefault() }`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -71,7 +69,7 @@ Go runs it at program start, and etcd starts, so it returns without panicking: i
 names-only `use121` and count a non-default use. The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
-axiom init_1_implOk :
+axiom init_1_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place

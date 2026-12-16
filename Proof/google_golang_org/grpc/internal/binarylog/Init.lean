@@ -52,14 +52,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `MdToMetadataProto`'s initializer returns.** Its body is the
 `opaque` `MdToMetadataProto.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `MdToMetadataProto = mdToMetadataProto`, `binarylog_testutil.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It stores a top-level function value (a test-only export) into the variable:
 it cannot panic, and the variable is not allocated, so it changes nothing a proof owns.
 `MdToMetadataProto_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom MdToMetadataProto_initOk :
+axiom MdToMetadataProto_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val MdToMetadataProto.init) (Val #())) {{ RET #(); True }}
 
 /-- **`MdToMetadataProto_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -71,14 +70,13 @@ theorem MdToMetadataProto_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `AddrToProto`'s initializer returns.** Its body is the
 `opaque` `AddrToProto.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `AddrToProto = addrToProto`, `binarylog_testutil.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It stores a top-level function value (a test-only export) into the variable:
 it cannot panic, and the variable is not allocated, so it changes nothing a proof owns.
 `AddrToProto_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom AddrToProto_initOk :
+axiom AddrToProto_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val AddrToProto.init) (Val #())) {{ RET #(); True }}
 
 /-- **`AddrToProto_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -90,7 +88,6 @@ theorem AddrToProto_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `longMethodConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `longMethodConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `longMethodConfigRegexp = regexp.MustCompile(longMethodConfigRegexpStr)`, `env_config.go`, the constant `` ^([\w./]+)/((?:\w+)|[*])(.+)?$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -100,7 +97,7 @@ not allocated here (every load of it is stuck: the translated `parseHeaderMessag
 three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.
 `longMethodConfigRegexp_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom longMethodConfigRegexp_initOk :
+axiom longMethodConfigRegexp_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val longMethodConfigRegexp.init) (Val #())) {{ RET #(); True }}
 
 /-- **`longMethodConfigRegexp_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -112,7 +109,6 @@ theorem longMethodConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `headerConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `headerConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `headerConfigRegexp = regexp.MustCompile(headerConfigRegexpStr)`, `env_config.go`, the constant `` ^{h(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -122,7 +118,7 @@ not allocated here (every load of it is stuck: the translated `parseHeaderMessag
 three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.
 `headerConfigRegexp_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom headerConfigRegexp_initOk :
+axiom headerConfigRegexp_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val headerConfigRegexp.init) (Val #())) {{ RET #(); True }}
 
 /-- **`headerConfigRegexp_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -134,7 +130,6 @@ theorem headerConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `messageConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `messageConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `messageConfigRegexp = regexp.MustCompile(messageConfigRegexpStr)`, `env_config.go`, the constant `` ^{m(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -144,7 +139,7 @@ not allocated here (every load of it is stuck: the translated `parseHeaderMessag
 three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.
 `messageConfigRegexp_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom messageConfigRegexp_initOk :
+axiom messageConfigRegexp_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val messageConfigRegexp.init) (Val #())) {{ RET #(); True }}
 
 /-- **`messageConfigRegexp_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -156,7 +151,6 @@ theorem messageConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `headerMessageConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `headerMessageConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `headerMessageConfigRegexp = regexp.MustCompile(headerMessageConfigRegexpStr)`, `env_config.go`, the constant `` ^{h(?::(\d+))?;m(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -166,7 +160,7 @@ not allocated here (every load of it is stuck: the translated `parseHeaderMessag
 three `{h..}`/`{m..}` patterns, on a path no proof takes), so it changes nothing a proof owns.
 `headerMessageConfigRegexp_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom headerMessageConfigRegexp_initOk :
+axiom headerMessageConfigRegexp_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val headerMessageConfigRegexp.init) (Val #())) {{ RET #(); True }}
 
 /-- **`headerMessageConfigRegexp_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -178,14 +172,13 @@ theorem headerMessageConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `DefaultSink`'s initializer returns.** Its body is the
 `opaque` `DefaultSink.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `DefaultSink Sink = &noopSink{}`, `sink.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It allocates an empty struct and stores the interface value into the variable: it
 cannot panic, and the variable is not allocated, so it changes nothing a proof owns.
 `DefaultSink_initOk_witness` is its model. (Until 2026-12-15 one axiom, `opaqueInitsOk`, listed the package's
 untranslated initializers, goose's names-only `opaque`s: etcd-grove#94.) -/
-axiom DefaultSink_initOk :
+axiom DefaultSink_initOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val DefaultSink.init) (Val #())) {{ RET #(); True }}
 
 /-- **`DefaultSink_initOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
