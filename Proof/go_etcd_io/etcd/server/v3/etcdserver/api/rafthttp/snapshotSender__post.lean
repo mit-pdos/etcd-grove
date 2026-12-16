@@ -111,7 +111,7 @@ theorem rafthttp.snapshotSender.post.wp_proof
   wp_apply wp_fork $$ [Hreq Hstr Htk Hfl]
   · wp_auto
     iunfold http.roundTripperOk at Hrt
-    icases Hrt with ⟨%ti, %Hti, #HRT⟩
+    icases Hrt with ⟨%ti, %Hti, -, #HRT⟩
     subst Hti
     simp only
     iunfold pipeReg at Hreg

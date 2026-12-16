@@ -17,6 +17,9 @@ public import Proof.net.url.escape
 public import Proof.net.url.unescape
 public import Proof.net.url.PathUnescape
 public import Proof.net.url.URL__EscapedPath
+public import Proof.net.url.URL__String
+public import Proof.net.url.Userinfo__Username
+public import Proof.net.url.Userinfo__Password
 public import Proof.net.url.stringContainsCTLByte
 public import Proof.net.url.getScheme
 public import Proof.net.url.User
@@ -63,6 +66,8 @@ theorem UserPassword.wp : UserPassword.spec (GF := GF) (hG := hG) := UserPasswor
 theorem validOptionalPort.wp : validOptionalPort.spec (GF := GF) (hG := hG) :=
   validOptionalPort.wp_proof
 theorem validUserinfo.wp : validUserinfo.spec (GF := GF) (hG := hG) := validUserinfo.wp_proof
+theorem Userinfo.Username.wp : Userinfo.Username.spec (GF := GF) (hG := hG) := Userinfo.Username.wp_proof
+theorem Userinfo.Password.wp : Userinfo.Password.spec (GF := GF) (hG := hG) := Userinfo.Password.wp_proof
 
 variable [package_sem_strings : _root_.Perennial.strings.Assumptions]
 
@@ -75,6 +80,13 @@ theorem PathUnescape.wp : PathUnescape.spec (GF := GF) (hG := hG) :=
 
 theorem URL.EscapedPath.wp : URL.EscapedPath.spec (GF := GF) (hG := hG) :=
   URL.EscapedPath.wp_proof unescape.wp escape.wp validEncoded.wp
+
+/-- (etcd-grove#94 pinH H1v, 2026-12-16) `URL.String` of a URL with a scheme, no user, opaque part or
+fragment. -/
+theorem URL.String.wp : URL.String.spec (GF := GF) (hG := hG) :=
+  URL.String.wp_proof Userinfo.Username.wp Userinfo.Password.wp escape.wp URL.EscapedPath.wp
+    strings.Builder.wp_Grow strings.Builder.wp_WriteByte strings.Builder.wp_WriteString
+    strings.Builder.wp_Len strings.Builder.wp_String
 
 theorem URL.setPath.wp : URL.setPath.spec (GF := GF) (hG := hG) :=
   URL.setPath.wp_proof unescape.wp escape.wp
@@ -123,5 +135,6 @@ end net.url
 
 #print axioms Perennial.net.url.Parse.wp
 #print axioms Perennial.net.url.PathUnescape.wp
+#print axioms Perennial.net.url.URL.String.wp
 
 end Perennial

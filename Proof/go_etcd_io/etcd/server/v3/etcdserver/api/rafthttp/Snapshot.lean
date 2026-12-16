@@ -93,12 +93,19 @@ instance rdCloseOk_persistent (ri : GoInterfaceOk) : Persistent (rdCloseOk (GF :
 statement of `netErrNotRemoved_ok`'s trust boundary. `errMemberRemoved` is rafthttp's own
 `errors.New` error, returned only by `checkPostResponse` and the stream's `dial`, never handed to
 net/http (nor to the snapshot's pipe, whose writer closes with the backend's errors), so no error
-net/http makes or wraps is it, or wraps it: `errors.Is` of one against it is `false`. -/
+net/http makes or wraps is it, or wraps it: `errors.Is` of one against it is `false`. (etcd-grove#94 pinH H1v,
+2026-12-16, premise strengthened; NEEDS coordinator-E APPROVAL) Of `errMemberRemoved`'s value as rafthttp's
+initializer stores it, a `*errorString` pointer (`rafthttpInit`'s `errorsNewVar`), in place of any value `eR` the
+global holds: for `eR` the error `e` itself, `errors.Is(e, e)` is `true` (so the old statement held only if no
+`netErr` existed), and
+Perennial's `errors.Is.spec` needs a comparable target (`ComparableTarget`, a pointer here). -/
 def netErrNotRemoved_spec : Prop :=
-  ∀ (e eR : GoInterface),
+  ∀ (e : GoInterface) (xR : Loc),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.errors ∗ http.netErr e ∗
-          globalAddr rafthttp.errMemberRemoved ↦□ eR }}
-        (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #e)) (Val #eR))
+          globalAddr rafthttp.errMemberRemoved ↦□
+            interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xR }}
+        (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #e))
+          (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xR)))
       {{ RET #false; True }}
 
 /-- **What the snapshot sender's `post` returns** (persistent; stage 7d): `nil`, an error of

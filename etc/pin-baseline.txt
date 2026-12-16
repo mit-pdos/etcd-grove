@@ -3,6 +3,7 @@
 # or `trunc|closure-trunc AXIOM -`;
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
+cs WithRequireLeader.implOk .Value via context.foreignCtxValue
 dyn bootstrap.wp_proofOne .?
 dyn bootstrap.wp_proofOne .Add
 dyn bootstrap.wp_proofOne .Error
@@ -165,6 +166,13 @@ dyn-cb etcd_dist.Serve_dist.wp_proof .genTokenPrefix
 dyn-cb etcd_dist.Serve_dist.wp_proof .info
 dyn-cb etcd_dist.Serve_dist.wp_proof .invalidateUser
 cs etcd_dist.Serve_dist.wp_proof .Value via context.foreignCtxValue
+interp-reach etcd_dist.Serve_dist.wp_proof http.netErrRaw
+interp-reach etcd_dist.Serve_dist.wp_proof http.reqCtxRaw
+interp-reach etcd_dist.Serve_dist.wp_proof http.reqRestRaw
+interp-reach etcd_dist.Serve_dist.wp_proof http.reqStreamRaw
+interp-reach etcd_dist.Serve_dist.wp_proof http.respCloserRaw
+interp-reach etcd_dist.Serve_dist.wp_proof http.respReaderOpq
+interp-reach etcd_dist.Serve_dist.wp_proof http.transportOkRaw
 interp-reach etcd_dist.Serve_dist.wp_proof prometheus.vecLabels
 dyn etcd_dist.Watch_dist.wp_proof .?
 dyn etcd_dist.Watch_dist.wp_proof .BatchTx
@@ -444,44 +452,10 @@ dyn-cb grpc.Server.Serve.wp_proof .SetStatus
 cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
 interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
 interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
-dyn http.ClientGet_implOk .Error
-dyn http.ClientGet_implOk .Is
-dyn http.ClientGet_implOk .Unwrap
-dyn http.MaxBytesReader_implOk .As
-dyn http.MaxBytesReader_implOk .Unwrap
-dyn http.ReadAll_any_okP .Error
-dyn http.ReadAll_any_okP .Is
-dyn http.ReadAll_any_okP .Unwrap
-dyn http.ReadAll_resp_ok .Error
-dyn http.ReadAll_resp_ok .Is
-dyn http.ReadAll_resp_ok .Unwrap
-dyn http.ReqBodyClose_implOk .Error
-dyn http.ReqBodyClose_implOk .Is
-dyn http.ReqBodyClose_implOk .Unwrap
-cs http.ReqContext_implOk .Value via context.foreignCtxValue
-dyn http.RespCloseAny_implOk .Error
-dyn http.RespCloseAny_implOk .Is
-dyn http.RespCloseAny_implOk .Unwrap
-dyn http.bodyRead_implOk .As
-dyn http.bodyRead_implOk .Unwrap
-dyn http.bodyStreamRead_implOk .Error
-dyn http.bodyStreamRead_implOk .Is
-dyn http.bodyStreamRead_implOk .Unwrap
-dyn http.respRead_implOk .Error
-dyn http.respRead_implOk .Is
-dyn http.respRead_implOk .Unwrap
-dyn http.respWrite_implOk .Error
-dyn http.respWrite_implOk .Is
-dyn http.respWrite_implOk .Unwrap
-dyn leasehttp.ClientDo.implOk .Error
-dyn leasehttp.ClientDo.implOk .Is
-dyn leasehttp.ClientDo.implOk .Unwrap
 dyn leasehttp.RenewHTTP.wp_proof .Error
 dyn leasehttp.RenewHTTP.wp_proof .Is
 dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 interp-reach leasehttp.RenewHTTP.wp_proof prometheus.vecLabels
-dyn leasehttp.transportErr_notLeaseNotFoundP .Is
-dyn leasehttp.transportErr_notLeaseNotFoundP .Unwrap
 unpinned net.http.wp_init_first net/http.init.0
 dyn net.http.wp_init_first .Elem
 unpinned net.http.wp_initialize' net/http.init.0
@@ -494,6 +468,4 @@ dyn otelgrpc.NewServerHandler.implOk .SetAttributes
 dyn otelgrpc.NewServerHandler.implOk .SetStatus
 cs otelgrpc.NewServerHandler.implOk .Value via context.foreignCtxValue
 interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels
-dyn transport.NewTimeoutTransport.implOk .Error
-dyn transport.NewTimeoutTransport.implOk .Is
-dyn transport.NewTimeoutTransport.implOk .Unwrap
+cs withVersion.implOk .Value via context.foreignCtxValue

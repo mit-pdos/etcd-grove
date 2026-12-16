@@ -50,12 +50,13 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   httpCliP : Proto GF → Net.Proto GF
   httpSrvP : Proto GF → Net.Proto GF
   urlOf : GoString → GoString → GoString
+  transportOkRaw : Loc → IProp GF
 
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
 with it contains each opaque constant itself (a definition would hide them behind its name). -/
 scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
   respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
-  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf
+  srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
 
 section global
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -131,6 +132,12 @@ def netErrP (Q : HttpPreds GF) (e : GoInterface) : IProp GF := iprop(□ Q.netEr
 instance netErrP_persistent (Q : HttpPreds GF) (e : GoInterface) : Persistent (netErrP Q e) := by
   unfold netErrP; infer_instance
 
+/-- `transportOk` over `Q`. -/
+def transportOkP (Q : HttpPreds GF) (tr : Loc) : IProp GF := iprop(□ Q.transportOkRaw tr)
+
+instance transportOkP_persistent (Q : HttpPreds GF) (tr : Loc) : Persistent (transportOkP Q tr) := by
+  unfold transportOkP; infer_instance
+
 /-- `roundTripperOk`'s triple, of the call `call r` (the method value applied to the request `r`), over `Q`. -/
 def rtTripleP (Q : HttpPreds GF) (H : HttpNet GF) (callOf : Loc → Expr) : IProp GF :=
   iprop(∀ (r : Loc) (R : HReq) (γk : GName) (K : Body),
@@ -147,6 +154,8 @@ def rtTripleP (Q : HttpPreds GF) (H : HttpNet GF) (callOf : Loc → Expr) : IPro
 /-- `roundTripperOk` over `Q`. -/
 def roundTripperOkP (Q : HttpPreds GF) (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜rt = GoInterface.ok ti⌝ ∗
+    □ (⌜ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty⌝ -∗
+      ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗ transportOkP Q tr) ∗
     □ (∀ (r : Loc) (R : HReq) (γk : GName) (K : Body),
       {{ reqOwnP Q r R ∗ reqStreamP Q r K ∗ reqCtxBgP Q r ∗ reqSendOk H R γk K ∗ reqTicket γk ∗
           httpProtoAtP Q R.host (H.proto R.host) ∗ □ (H.proto R.host).req R γk }}
@@ -288,6 +297,7 @@ theorem respReaderP_lit (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GN
     respReaderP (httpPredsLit : HttpPreds GF) H rd R γk st r = respReader H rd R γk st r := rfl
 theorem respCloserP_lit (rd : GoInterface) : respCloserP (httpPredsLit : HttpPreds GF) rd = respCloser rd := rfl
 theorem netErrP_lit (e : GoInterface) : netErrP (httpPredsLit : HttpPreds GF) e = netErr e := rfl
+theorem transportOkP_lit (tr : Loc) : transportOkP (httpPredsLit : HttpPreds GF) tr = transportOk tr := rfl
 theorem roundTripperOkP_lit (H : HttpNet GF) (rt : GoInterface) :
     roundTripperOkP (httpPredsLit : HttpPreds GF) H rt = roundTripperOk H rt := rfl
 theorem reqAtP_lit (r : Loc) (R : HReq) (rd : GoInterface) : reqAtP (httpPredsLit : HttpPreds GF) r R rd = reqAt r R rd := rfl
@@ -332,16 +342,23 @@ open Iris.ProofMode
 /-- **An `*http.Transport` whose `RoundTrip` body keeps the round-tripper triple is a round tripper**
 (etcd-grove#94 pinH H0): net/http's `Assumptions` pin `methods (ptr Transport) "RoundTrip"` to
 `Transport.RoundTrip.impl` (`ptr_RoundTrip_unfold`), so `transportRtOkP` of that body is `roundTripperOk` of the
-transport. -/
+transport; (etcd-grove#94 pinH, 2026-12-16) with `transportOk tr`, which `roundTripperOk` keeps of a `*http.Transport`. -/
 theorem roundTripperOk_of_transportRtOk (H : HttpNet GF) (tr : Loc) :
-    transportRtOkP httpPredsLit H _root_.Perennial.net.http.Transport.RoundTrip.impl tr ⊢
+    transportRtOkP httpPredsLit H _root_.Perennial.net.http.Transport.RoundTrip.impl tr ∗ transportOk tr ⊢
       roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) := by
   unfold transportRtOkP rtTripleP roundTripperOk
   simp only [reqOwnP_lit, reqStreamP_lit, reqCtxBgP_lit, httpProtoAtP_lit, netErrP_lit, respCloserP_lit, respReaderP_lit]
-  iintro #Ht
+  iintro ⟨#Ht, #Htok⟩
   iexists (interface.mk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr)
   isplitr
   · ipureintro; rfl
+  isplitr
+  · imodintro
+    iintro %_
+    iexists tr
+    isplitr
+    · ipureintro; rfl
+    · iexact Htok
   imodintro
   iintro %r %R %γk %K
   ihave #Ht' := Ht $$ %r %R %γk %K

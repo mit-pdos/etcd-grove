@@ -26,6 +26,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
 public import Proof.net.http.AddrNet
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
 
 @[expose] public section
 
@@ -49,7 +50,7 @@ initial-cluster entry, this member's peer URLs its entry's, one client URL, the 
 the rights `http.httpAddrFree a` (`a ∈ addrs`) lent for the call; otherwise `bootstrap.spec`'s premises, precondition
 and post. (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
 extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
-abbrev bootstrap.specUnserved : Prop :=
+abbrev bootstrap.specUnserved (Prt : GoInterface → IProp GF := transport.peerRtOk) : Prop :=
   -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
   -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
   bootFs.fsCtx.law (GF := GF) →
@@ -87,7 +88,18 @@ abbrev bootstrap.specUnserved : Prop :=
       ([∗list] a ∈ addrs, http.httpAddrFree (hG := hG) a) ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir)) }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt)) }}
+
+/-- **`bootstrap.specUnserved` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
+2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; `bootstrap.specOneQ`'s docstring): at every `Q` with
+`bootstrap.rtQ Q` and `bootstrap.peerGetQ Q` (the HTTP client calls of `isMemberBootstrapped`'s GETs, which this
+cluster's other members make `bootstrap` send), `bootstrap.specUnserved` with the round tripper's
+`transport.peerRtOkP Q`. The interim axiom `bootstrap.wp_proofUnserved`'s statement; at `Q := httpPredsLit` it is
+`bootstrap.specUnserved` (`bootstrap.wp_proofUnserved_lit`). As before, the GETs' failure at unserved addresses has no
+spec yet (the axiom's header): the proof that retires this axiom adds that spec, at `Q`, to these premises. -/
+abbrev bootstrap.specUnservedQ : Prop :=
+  ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q → bootstrap.peerGetQ (GF := GF) (hG := hG) Q →
+    bootstrap.specUnserved (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
 
 end spec
 

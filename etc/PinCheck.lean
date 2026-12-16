@@ -2134,15 +2134,25 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (n : Name) : IO (Exce
 
 /-! ### G-6's unit rule, per run (see "Witnesses") -/
 
-/-- The opaques of `tg` a constant reaches through the δ-closure of definitions (their values) and
-of inductive types (their constructors' types), without unfolding opaques, axioms or theorems
-(G-6's informational `interpReach`). -/
+/-- The opaques of `tg` a constant reaches through the δ-closure of definitions (their values), of
+inductive types (their constructors' types), and of the types of opaques and axioms not in `tg`,
+without unfolding opaques' values or entering theorems (G-6's `interpReach`).
+
+An opaque's or an axiom's type is walked (#94 7786436695): its type is all an importer knows of it,
+and it can carry a body: `opaque hide : {p : Nat → Prop // p = g6PDef}` (the shape of
+`irreducible_def`) makes `hide.1` provably `g6PDef`, so a statement naming `hide` constrains what
+`g6PDef` reaches as much as one naming `g6PDef`; not walking it hid that reach. An opaque's value is
+not walked (no proof can unfold it), and a target opaque of `tg` stays a target, not walked into. A
+theorem's type is not walked: it is proved, so a statement naming a theorem (a proof term) assumes
+nothing through it. -/
 def constReach (env : Environment) (tg : Std.HashSet Name)
     (memo : IO.Ref (Std.HashMap Name (Array Name))) (k : Name) : IO (Array Name) := do
   if tg.contains k then return #[k]
   if let some r := (← memo.get)[k]? then return r
   let subsOf (n : Name) : Array Name := match env.find? n with
     | some (.defnInfo d) => d.value.getUsedConstants
+    | some (.opaqueInfo o) => o.type.getUsedConstants
+    | some (.axiomInfo a) => a.type.getUsedConstants
     | some (.inductInfo i) => i.ctors.foldl (fun acc ct => match env.find? ct with
         | some cc => acc ++ cc.type.getUsedConstants
         | none => acc) #[]

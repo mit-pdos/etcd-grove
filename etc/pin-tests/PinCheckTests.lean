@@ -98,6 +98,23 @@ an `interp-reach` finding (`ireach_`); with one (which keeps `g6P`, so holds for
 axiom ireach_g6_reach : ∀ n : Nat, g6PDef (n + 1) → n = n
 axiom clear_g6_reachw : ∀ n : Nat, g6PDef n → n = n
 theorem clear_g6_reachw_witness : ∀ n : Nat, g6PDef n → n = n := fun _ _ => rfl
+/- ... and one reaching it only through an opaque's type (#94 7786436695): `g6Hide`, the shape of
+`irreducible_def`, hides `g6PDef` behind an opaque whose type carries it, so `g6Hide.1` is provably
+`g6PDef`. `g6HideP` reads it with a primitive projection (`Expr.proj`, as definitions made by tactics
+can hold), which names neither `Subtype.val` nor its predicate: its value names `g6Hide` alone, so
+only `g6Hide`'s type leads to `g6PDef`. Without a witness, an `interp-reach` finding. -/
+opaque g6Hide : {p : Nat → Prop // p = g6PDef} := ⟨g6PDef, rfl⟩
+open Lean in
+run_cmd Lean.Elab.Command.liftCoreM do
+  let hideP : DefinitionVal := {
+    name := `Perennial.PinTest.g6HideP
+    levelParams := []
+    type := .forallE `n (.const ``Nat []) (.sort .zero) .default
+    value := .proj ``Subtype 0 (.const `Perennial.PinTest.g6Hide [])
+    hints := .abbrev
+    safety := .safe }
+  addDecl (.defnDecl hideP)
+axiom ireach_g6_hide : ∀ n : Nat, g6HideP (n + 1) → n = n
 
 /-! Functions for the translate-closure rule's tests: `ptop` calls `pmid`, which calls `pleaf`
 (translated bodies: definitions outside `TrustedCode`); `popq.impl` an `opaque` body; `pT.M` a method

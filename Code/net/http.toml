@@ -15,7 +15,12 @@
 # other types whose reasons were only these imports).
 translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close"]
-imports = ["!*", "net/textproto", "time", "net/url"]
+# (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
+# imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
+# `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
+# `NewRequest_implOk`/`WithContext_implOk` allocate and copy a request. Also translates the other types whose
+# reasons were only these imports (`Response`, `cancelTimerBody`, `maxBytesReader`, `transferReader`, ...).
+imports = ["!*", "net/textproto", "time", "net/url", "context", "crypto/tls", "io", "mime/multipart"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

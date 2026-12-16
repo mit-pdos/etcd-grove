@@ -3,6 +3,10 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import Perennial.GeneratedProof.context
+public import GeneratedProof.crypto.tls
+public import Perennial.GeneratedProof.io
+public import GeneratedProof.mime.multipart
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
 public import Perennial.GeneratedProof.time
@@ -20,7 +24,7 @@ open Iris Iris.BI
 noncomputable section
 namespace net.http
 
-namespace Response
+namespace ProtocolError
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -28,16 +32,117 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
-noncomputable instance Response_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Response :=
-  sorry -- axiomatized type
+noncomputable instance ProtocolError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.ProtocolError where
+  typedPointstoDef l v dq := iprop(
+    "ErrorString" ∷ typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance Response_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Response net.http.Response.underlying :=
-  sorry -- axiomatized type
+noncomputable instance ProtocolError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.ProtocolError net.http.ProtocolError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ProtocolError_access_load_ErrorString (l : Loc) (v : net.http.ProtocolError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ProtocolError_access_store_ErrorString (l : Loc) (v : net.http.ProtocolError) (ErrorString' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) ErrorString' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ErrorString' := ErrorString' } : net.http.ProtocolError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
-end Response
+end ProtocolError
+
+namespace requestBodyReadError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance requestBodyReadError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.requestBodyReadError where
+  typedPointstoDef l v dq := iprop(
+    "error" ∷ typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance requestBodyReadError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.requestBodyReadError net.http.requestBodyReadError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance requestBodyReadError_access_load_error (l : Loc) (v : net.http.requestBodyReadError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance requestBodyReadError_access_store_error (l : Loc) (v : net.http.requestBodyReadError) (error' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) error' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with error' := error' } : net.http.requestBodyReadError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end requestBodyReadError
+
+namespace MaxBytesError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance MaxBytesError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.MaxBytesError where
+  typedPointstoDef l v dq := iprop(
+    "Limit" ∷ typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance MaxBytesError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.MaxBytesError net.http.MaxBytesError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance MaxBytesError_access_load_Limit (l : Loc) (v : net.http.MaxBytesError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MaxBytesError_access_store_Limit (l : Loc) (v : net.http.MaxBytesError) (Limit' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) Limit' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Limit' := Limit' } : net.http.MaxBytesError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end MaxBytesError
 
 namespace routingIndex
 section def_
@@ -238,12 +343,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 noncomputable instance writerOnly_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.writerOnly :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.http.writerOnly where
+  typedPointstoDef l v dq := iprop(
+    "Writer" ∷ typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance writerOnly_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.writerOnly net.http.writerOnly.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.http.writerOnly net.http.writerOnly.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance writerOnly_access_load_Writer (l : Loc) (v : net.http.writerOnly) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance writerOnly_access_store_Writer (l : Loc) (v : net.http.writerOnly) (Writer' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) Writer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Writer' := Writer' } : net.http.writerOnly) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end writerOnly
@@ -624,44 +750,6 @@ noncomputable instance serverHandler_access_store_srv (l : Loc) (v : net.http.se
 end def_
 end serverHandler
 
-namespace http3ServerHandler
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance http3ServerHandler_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.http3ServerHandler :=
-  sorry -- axiomatized type
-
-noncomputable instance http3ServerHandler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.http3ServerHandler net.http.http3ServerHandler.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end http3ServerHandler
-
-namespace timeoutHandler
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance timeoutHandler_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.timeoutHandler :=
-  sorry -- axiomatized type
-
-noncomputable instance timeoutHandler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.timeoutHandler net.http.timeoutHandler.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end timeoutHandler
-
 namespace timeoutWriter
 section def_
 
@@ -722,25 +810,6 @@ noncomputable instance globalOptionsHandler_into_val_typed :
 
 end def_
 end globalOptionsHandler
-
-namespace initALPNRequest
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance initALPNRequest_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.initALPNRequest :=
-  sorry -- axiomatized type
-
-noncomputable instance initALPNRequest_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.initALPNRequest net.http.initALPNRequest.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end initALPNRequest
 
 namespace loggingConn
 section def_
@@ -1012,44 +1081,6 @@ noncomputable instance byteReader_access_store_done (l : Loc) (v : net.http.byte
 end def_
 end byteReader
 
-namespace transferWriter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance transferWriter_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.transferWriter :=
-  sorry -- axiomatized type
-
-noncomputable instance transferWriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.transferWriter net.http.transferWriter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end transferWriter
-
-namespace transferReader
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance transferReader_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.transferReader :=
-  sorry -- axiomatized type
-
-noncomputable instance transferReader_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.transferReader net.http.transferReader.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end transferReader
-
 namespace unsupportedTEError
 section def_
 
@@ -1198,12 +1229,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 noncomputable instance bufioFlushWriter_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.bufioFlushWriter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.http.bufioFlushWriter where
+  typedPointstoDef l v dq := iprop(
+    "w" ∷ typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance bufioFlushWriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.bufioFlushWriter net.http.bufioFlushWriter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.http.bufioFlushWriter net.http.bufioFlushWriter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance bufioFlushWriter_access_load_w (l : Loc) (v : net.http.bufioFlushWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance bufioFlushWriter_access_store_w (l : Loc) (v : net.http.bufioFlushWriter) (w' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) w' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with w' := w' } : net.http.bufioFlushWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end bufioFlushWriter
@@ -1226,25 +1278,6 @@ noncomputable instance Transport_into_val_typed :
 
 end def_
 end Transport
-
-namespace dialClientConner
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance dialClientConner_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.dialClientConner :=
-  sorry -- axiomatized type
-
-noncomputable instance dialClientConner_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.dialClientConner net.http.dialClientConner.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end dialClientConner
 
 namespace transportRequest
 section def_

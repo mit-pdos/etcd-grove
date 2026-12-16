@@ -153,8 +153,25 @@ coordinator-E #84 7594476060; ledger "F12 (D1) dfix (a)"): (D)'s data side is `b
 `db` absent or a durable database with well-formed meta keys at a pair `0` or committed (`bootLeft.dbWF`), in place of
 any database: Go's `haveWAL` path reads the meta keys and panics on a `consistent_index` shorter than 8 bytes
 (`TestDfixMalformedCIPanics`).
-**The claim key's row (obligation for whoever proves `bootstrap`, #84; lease timing S5 stage B step 4, #90, ledger 2026-12-08 "Step 4, A2b", A2b/A2c as coded).** The post carries the claim-key row `Hck` (and the batch lock's `metaTMR` its half): a fresh `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim the hook keys see in `D`'s `Meta` (`claimOfP d.P D`, `claimNum (dget D Meta leasePrimaryClaimKeyBytes)` for `KBReal.P`); at a first start (`bootOk`) `Meta` is empty, so `W64 0`. **The open-value keys' flag** (claim tie step 4, G1(a) part 2): the post's backend row (`newPostK`/`newPostKM`, `bootBackend`'s) carries `okCl` from the open of the returned backend, at `0`, with that open's `D` recorded (`okCl γ P D`), an obligation of the same proof. These axioms' text does not change with it: their meaning does, through `newPostKM` and `KBReal.P`. -/
-axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] : bootstrap.specDist (GF := GF) (hG := hG)
+**The claim key's row (obligation for whoever proves `bootstrap`, #84; lease timing S5 stage B step 4, #90, ledger 2026-12-08 "Step 4, A2b", A2b/A2c as coded).** The post carries the claim-key row `Hck` (and the batch lock's `metaTMR` its half): a fresh `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim the hook keys see in `D`'s `Meta` (`claimOfP d.P D`, `claimNum (dget D Meta leasePrimaryClaimKeyBytes)` for `KBReal.P`); at a first start (`bootOk`) `Meta` is empty, so `W64 0`. **The open-value keys' flag** (claim tie step 4, G1(a) part 2): the post's backend row (`newPostK`/`newPostKM`, `bootBackend`'s) carries `okCl` from the open of the returned backend, at `0`, with that open's `D` recorded (`okCl γ P D`), an obligation of the same proof. These axioms' text does not change with it: their meaning does, through `newPostKM` and `KBReal.P`.
+
+**Over every reading `Q`** (etcd-grove#94 pinH, interp-reach, 2026-12-16; ledger of that date, "bootstrap axioms
+over `Q`"; coordinator-E #94 7786436695): stated for every reading `Q` of the HTTP boundary's sealed predicates
+(`bootstrap.specDistQ`), with net/http's and transport's `Assumptions` (which pin the bodies the premises speak of to the
+table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slot of `bootOk`) from the premise
+`bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s statement at `Q`; `rafthttp.NewRoundTripper`,
+`bootstrap.go:71`). Until then `bootstrap.specDist` itself, now the theorem `bootstrap.wp_proof_dist_lit`
+(`BootstrapLitLinked.lean`, the axiom at `Q := httpPredsLit`). Go lines at the etcd pin `319645612`.
+
+**`bootstrap` sends on `prt` here**, hence the premise `bootstrap.peerGetQ Q` (`Client.Get` at an `*http.Transport`,
+`io.ReadAll` of the body, its `Close`, at `Q`). `bootstrapNewClusterNoWAL` (`bootstrap.go:406-407`) calls
+`isMemberBootstrapped(…, prt, …)` (`:460`), which calls `getClusterFromRemotePeers` over `getRemotePeerURLs(cl, member)`
+(`cluster_util.go:41-42`), the other members' peer URLs (`:131-140`), non-empty at a cluster of several members; it
+builds `&http.Client{Transport: rt, …}` (`:73-74`) and sends `cc.Get(u + "/members")` for each (`:80-82`).
+-/
+axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+    [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions] [_root_.Perennial.net.http.Assumptions] :
+    bootstrap.specDistQ (GF := GF) (hG := hG)
 
 end proof
 

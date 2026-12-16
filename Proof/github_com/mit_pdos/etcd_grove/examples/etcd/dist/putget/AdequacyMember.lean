@@ -27,7 +27,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AddrOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.decimal
@@ -169,7 +169,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
   ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) hCd Hfips Hbg $$ Hsrvpkg
   wp_apply (Member.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartServerAt
-      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof
+      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
       (AddrOk.wp_proof decimal.wp_proof) mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       peer client id ctxs boot c Hbf hlp hlc
