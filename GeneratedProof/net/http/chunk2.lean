@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import Perennial.GeneratedProof.io
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
 public import Perennial.GeneratedProof.time
@@ -19,6 +20,145 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace net.http
+
+namespace ProtocolError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance ProtocolError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.ProtocolError where
+  typedPointstoDef l v dq := iprop(
+    "ErrorString" ∷ typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ProtocolError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.ProtocolError net.http.ProtocolError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ProtocolError_access_load_ErrorString (l : Loc) (v : net.http.ProtocolError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ProtocolError_access_store_ErrorString (l : Loc) (v : net.http.ProtocolError) (ErrorString' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) v.ErrorString' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ProtocolError go!"ErrorString" l) ErrorString' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ErrorString' := ErrorString' } : net.http.ProtocolError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ProtocolError
+
+namespace Request
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance Request_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.Request :=
+  sorry -- axiomatized type
+
+noncomputable instance Request_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.Request net.http.Request.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end Request
+
+namespace requestBodyReadError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance requestBodyReadError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.requestBodyReadError where
+  typedPointstoDef l v dq := iprop(
+    "error" ∷ typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance requestBodyReadError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.requestBodyReadError net.http.requestBodyReadError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance requestBodyReadError_access_load_error (l : Loc) (v : net.http.requestBodyReadError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance requestBodyReadError_access_store_error (l : Loc) (v : net.http.requestBodyReadError) (error' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) v.error' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.requestBodyReadError go!"error" l) error' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with error' := error' } : net.http.requestBodyReadError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end requestBodyReadError
+
+namespace MaxBytesError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance MaxBytesError_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.MaxBytesError where
+  typedPointstoDef l v dq := iprop(
+    "Limit" ∷ typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance MaxBytesError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.MaxBytesError net.http.MaxBytesError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance MaxBytesError_access_load_Limit (l : Loc) (v : net.http.MaxBytesError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance MaxBytesError_access_store_Limit (l : Loc) (v : net.http.MaxBytesError) (Limit' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) v.Limit' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.MaxBytesError go!"Limit" l) Limit' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Limit' := Limit' } : net.http.MaxBytesError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end MaxBytesError
 
 namespace Response
 section def_
@@ -238,12 +378,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 noncomputable instance writerOnly_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.writerOnly :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.http.writerOnly where
+  typedPointstoDef l v dq := iprop(
+    "Writer" ∷ typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance writerOnly_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.writerOnly net.http.writerOnly.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.http.writerOnly net.http.writerOnly.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance writerOnly_access_load_Writer (l : Loc) (v : net.http.writerOnly) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance writerOnly_access_store_Writer (l : Loc) (v : net.http.writerOnly) (Writer' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) v.Writer' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.writerOnly go!"Writer" l) Writer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Writer' := Writer' } : net.http.writerOnly) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end writerOnly
@@ -1012,44 +1173,6 @@ noncomputable instance byteReader_access_store_done (l : Loc) (v : net.http.byte
 end def_
 end byteReader
 
-namespace transferWriter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance transferWriter_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.transferWriter :=
-  sorry -- axiomatized type
-
-noncomputable instance transferWriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.transferWriter net.http.transferWriter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end transferWriter
-
-namespace transferReader
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance transferReader_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.transferReader :=
-  sorry -- axiomatized type
-
-noncomputable instance transferReader_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.transferReader net.http.transferReader.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end transferReader
-
 namespace unsupportedTEError
 section def_
 
@@ -1198,12 +1321,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 noncomputable instance bufioFlushWriter_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.bufioFlushWriter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.http.bufioFlushWriter where
+  typedPointstoDef l v dq := iprop(
+    "w" ∷ typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance bufioFlushWriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.bufioFlushWriter net.http.bufioFlushWriter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.http.bufioFlushWriter net.http.bufioFlushWriter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance bufioFlushWriter_access_load_w (l : Loc) (v : net.http.bufioFlushWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance bufioFlushWriter_access_store_w (l : Loc) (v : net.http.bufioFlushWriter) (w' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) v.w' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.bufioFlushWriter go!"w" l) w' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with w' := w' } : net.http.bufioFlushWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end bufioFlushWriter
@@ -1323,173 +1467,6 @@ noncomputable instance transportReadFromServerError_access_store_err (l : Loc) (
 
 end def_
 end transportReadFromServerError
-
-namespace wantConn
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance wantConn_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.wantConn :=
-  sorry -- axiomatized type
-
-noncomputable instance wantConn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.wantConn net.http.wantConn.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end wantConn
-
-namespace connOrError
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance connOrError_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.connOrError where
-  typedPointstoDef l v dq := iprop(
-    "pc" ∷ typedPointsto (structFieldRef net.http.connOrError go!"pc" l) v.pc' dq ∗
-    "err" ∷ typedPointsto (structFieldRef net.http.connOrError go!"err" l) v.err' dq ∗
-    "idleAt" ∷ typedPointsto (structFieldRef net.http.connOrError go!"idleAt" l) v.idleAt' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance connOrError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.connOrError net.http.connOrError.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance connOrError_access_load_pc (l : Loc) (v : net.http.connOrError) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"pc" l) v.pc' dq)
-      (typedPointsto (structFieldRef net.http.connOrError go!"pc" l) v.pc' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance connOrError_access_store_pc (l : Loc) (v : net.http.connOrError) (pc' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"pc" l) v.pc' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.connOrError go!"pc" l) pc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pc' := pc' } : net.http.connOrError) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance connOrError_access_load_err (l : Loc) (v : net.http.connOrError) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"err" l) v.err' dq)
-      (typedPointsto (structFieldRef net.http.connOrError go!"err" l) v.err' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance connOrError_access_store_err (l : Loc) (v : net.http.connOrError) (err' : GoError) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"err" l) v.err' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.connOrError go!"err" l) err' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with err' := err' } : net.http.connOrError) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance connOrError_access_load_idleAt (l : Loc) (v : net.http.connOrError) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"idleAt" l) v.idleAt' dq)
-      (typedPointsto (structFieldRef net.http.connOrError go!"idleAt" l) v.idleAt' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance connOrError_access_store_idleAt (l : Loc) (v : net.http.connOrError) (idleAt' : _root_.Perennial.time.Time) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.connOrError go!"idleAt" l) v.idleAt' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.connOrError go!"idleAt" l) idleAt' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with idleAt' := idleAt' } : net.http.connOrError) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end connOrError
-
-namespace wantConnQueue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance wantConnQueue_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.wantConnQueue where
-  typedPointstoDef l v dq := iprop(
-    "head" ∷ typedPointsto (structFieldRef net.http.wantConnQueue go!"head" l) v.head' dq ∗
-    "headPos" ∷ typedPointsto (structFieldRef net.http.wantConnQueue go!"headPos" l) v.headPos' dq ∗
-    "tail" ∷ typedPointsto (structFieldRef net.http.wantConnQueue go!"tail" l) v.tail' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance wantConnQueue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.wantConnQueue net.http.wantConnQueue.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance wantConnQueue_access_load_head (l : Loc) (v : net.http.wantConnQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"head" l) v.head' dq)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"head" l) v.head' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance wantConnQueue_access_store_head (l : Loc) (v : net.http.wantConnQueue) (head' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"head" l) v.head' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"head" l) head' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with head' := head' } : net.http.wantConnQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance wantConnQueue_access_load_headPos (l : Loc) (v : net.http.wantConnQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"headPos" l) v.headPos' dq)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"headPos" l) v.headPos' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance wantConnQueue_access_store_headPos (l : Loc) (v : net.http.wantConnQueue) (headPos' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"headPos" l) v.headPos' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"headPos" l) headPos' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with headPos' := headPos' } : net.http.wantConnQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance wantConnQueue_access_load_tail (l : Loc) (v : net.http.wantConnQueue) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"tail" l) v.tail' dq)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"tail" l) v.tail' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance wantConnQueue_access_store_tail (l : Loc) (v : net.http.wantConnQueue) (tail' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"tail" l) v.tail' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.wantConnQueue go!"tail" l) tail' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tail' := tail' } : net.http.wantConnQueue) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end wantConnQueue
 
 end net.http
 end

@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import Perennial.GeneratedProof.io
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
 public import Perennial.GeneratedProof.time
@@ -13,6 +14,7 @@ public import GeneratedProof.net.http.chunk2
 public import GeneratedProof.net.http.chunk3
 public import GeneratedProof.net.http.chunk4
 public import GeneratedProof.net.http.chunk5
+public import GeneratedProof.net.http.chunk6
 
 @[expose] public section
 

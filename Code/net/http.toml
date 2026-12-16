@@ -14,8 +14,9 @@
 # (`http.clientAt`). Also translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (the only
 # other types whose reasons were only these imports).
 translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
-  "ErrUseLastResponse", "noBody.Close"]
-imports = ["!*", "net/textproto", "time", "net/url"]
+  "ErrUseLastResponse", "noBody.Close", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
+  "MaxBytesError.Error"]
+imports = ["!*", "net/textproto", "time", "net/url", "io"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -56,9 +57,15 @@ translate_types = true
 # `Assumptions` pin these methods: `bodyEOFSignal.Read` (`transport.go:3250`), `bodyEOFSignal.Close` (`:3273`),
 # `gzipReader.Read` (`:3401`), `gzipReader.Close` (`:3411`), `cancelTimerBody.Read` (`client.go:997`),
 # `cancelTimerBody.Close` (`:1011`) (`notes/axiom-review/pinB-r3.md`).
-trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
+# (etcd-grove#94 pinB4, 2026-12-16, coordinator-E 7778942194) `io` imported, and `MaxBytesReader`,
+# `maxBytesReader.Read`/`Close` and `MaxBytesError.Error` translated with their bodies (`request.go:1209-1274`,
+# above; the N2b paragraph's trusted `maxBytesReader.Read` and the axiom `MaxBytesReader_implOk` retired, now a
+# theorem). What `Read` calls past the limit, `(*response).requestTooLarge` (`server.go:566-572`), stays trusted:
+# `response` cannot be translated, and the claim about it is the axiom `requestTooLarge_typedOk`
+# (`notes/axiom-review/pinB-r1.md`). (`noBody.Read` above could now be translated too; not done here.)
+trusted = ["init.0", "init.1", "Error", "NewRequest", "NewServeMux", "Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
-  "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read", "Transport.RoundTrip",
+  "Request.WithContext", "Client.Get", "Client.Do", "response.requestTooLarge", "Transport.RoundTrip",
   "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",
   "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read",
   "bodyEOFSignal.Read", "bodyEOFSignal.Close", "gzipReader.Read", "gzipReader.Close", "cancelTimerBody.Read",
