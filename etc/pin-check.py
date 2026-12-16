@@ -82,7 +82,11 @@ change; never with `--check --update`. A valid witness that takes a class its ax
 listed (informational: "a witness takes no class its axiom lacks", #94).
 
 Never builds: the `.olean`s must be up to date (`lake build --no-build` is checked). `$LAKE_OPTS`
-is passed to `lake`.
+is passed to `lake`. `--update` and `--init` write nothing (exit 1) unless `.lake/tcb.json` was
+computed on the current, complete build (etc/proof_roots.py's `check_update`), every Lean run
+finished, the build did not change under them, a `--reuse-raw` output records that same build (`--raw`
+writes a `pinmeta` line), and, when some axiom of the JSON no run walked, the update removes at most
+`mass_removal` lines (etcd-grove#91: a run after a failed `lake build` emptied the baseline).
 """
 import argparse
 import collections
@@ -273,6 +277,13 @@ def write_baseline(path, lines):
         f.write(head)
         for l in sorted(lines, key=lambda l: (l.split()[1], order.get(l.split()[0], 9), l)):
             f.write(l + "\n")
+
+
+def mass_removal(nbase):
+    """How many baseline lines one `--update` may remove when some axiom of the JSON was walked by
+    no Lean run (`absent`): more needs every axiom walked (etcd-grove#91). A real proof change has
+    removed 430 of 726 lines at once (a pin bump), so the bound is only for that case."""
+    return max(50, nbase // 10)
 
 
 def reach_of(n, reach, colls):
@@ -516,14 +527,30 @@ def main():
                  "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
+    writes = a.update or a.init
+    if writes:
+        # no baseline from a broken or partial build, nor from a `.lake/tcb.json` of another build
+        # (etc/proof_roots.py's `check_update`; etcd-grove#91, 2026-12-16: a run after a failed
+        # `lake build` emptied the baseline)
+        proof_roots.check_update(PROG, a.json, lean_env(), what=os.path.relpath(a.baseline))
     names = read_tcb(a.json)
     names = [n for n in names if n not in LEAN_AXIOMS]
     reach = read_tcb_reach(a.json)
     colls = collections_reach()
+    nruns = None  # the Lean runs (groups of root modules) the output must have finished
     if a.reuse_raw:
         objs = [json.loads(l) for l in open(a.reuse_raw, encoding="utf-8") if l.startswith("{")]
+        pm = next((o for o in objs if o.get("t") == "pinmeta"), None)
+        if writes:
+            build = proof_roots.json_meta(a.json)["build"]
+            if pm is None or pm.get("build") != build:
+                sys.exit(f"{PROG}: refusing to write {os.path.relpath(a.baseline)}: {a.reuse_raw} "
+                         + ("records no build" if pm is None else "is of another build than "
+                            f"{os.path.relpath(a.json)}") + "; rerun without --reuse-raw")
+            nruns = pm.get("runs")
     else:
-        proof_roots.check_built(PROG, lean_env())
+        proof_roots.check_built_once(PROG, lean_env())
+        build = proof_roots.build_fingerprint()
         extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
             + (["--no-msguard"] if a.no_msguard else []) + (["--no-uly-iface"] if a.no_uly_iface else []) \
             + (["--no-closure"] if a.no_closure else [])
@@ -535,6 +562,9 @@ def main():
         raw = open(a.raw, "w", encoding="utf-8") if a.raw else None
         try:
             argvs = [[f"--axioms={nfile}", *extra, *mods] for mods in proof_roots.lean_runs()]
+            nruns = len(argvs)
+            if raw:  # the build it was computed on, for `--reuse-raw` with `--update`
+                raw.write(json.dumps({"t": "pinmeta", "build": build, "runs": nruns}) + "\n")
             for argv, r in zip(argvs, proof_roots.run_groups(lean_proc, argvs)):
                 if raw:
                     raw.write(r.stdout)
@@ -546,6 +576,15 @@ def main():
             os.unlink(nfile)
             if raw:
                 raw.close()
+        if writes and proof_roots.build_fingerprint() != build:
+            sys.exit(f"{PROG}: refusing to write {os.path.relpath(a.baseline)}: the build changed "
+                     "during the Lean runs; rerun")
+    if writes:
+        # every Lean run finished (its `done` line): a run cut short lists fewer axioms
+        done = sum(1 for o in objs if o.get("t") == "done")
+        if nruns is None or done != nruns:
+            sys.exit(f"{PROG}: refusing to write {os.path.relpath(a.baseline)}: {done} of "
+                     f"{nruns if nruns is not None else '?'} Lean runs finished")
     if a.no_closure:
         for o in objs:
             o.pop("closure", None)
@@ -582,6 +621,11 @@ def main():
                 newl = f"{category(d, o)} {short(n)} {d['key']}"
                 if old in stale and newl in new:
                     renames.append((old, newl))
+    if a.update and stale and len(stale) > mass_removal(len(base)) and absent:
+        # many rows at once, with axioms of the JSON no run walked: refuse (etcd-grove#91)
+        sys.exit(f"{PROG}: refusing to remove {len(stale)} of {len(base)} baseline lines while "
+                 f"{len(absent)} axioms of {os.path.relpath(a.json)} were walked by no run; "
+                 "rebuild, rerun etc/tcb-report.py, then the update")
     if a.update and renames:
         base = (base - {o for o, _ in renames}) | {l for _, l in renames}
         write_baseline(a.baseline, base)
