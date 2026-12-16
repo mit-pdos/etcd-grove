@@ -835,8 +835,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           subst hei
           (try wp_auto)
           ihave #HeX := wal.walInit_ErrCRCMismatch $$ Hw
-          iunfold wal.errVar at HeX
-          icases HeX with ⟨%eX, #HeX, -, #HeXt, -⟩
+          ihave #Herrs_HeX : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+          · iPkgInit
+          ihave #HeX_ok := wal.errVar_ok _ $$ Herrs_HeX HeX
+          icases HeX_ok with ⟨%eX, #HeX, -, #HeXt, -⟩
           (try wp_auto)
           ihave Hall := vse_streams dec IoE eof fs fsD kD k off' c' true hkD $$ [Hleft Hk Hdec]
           · iframe

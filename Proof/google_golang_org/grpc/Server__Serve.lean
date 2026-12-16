@@ -56,7 +56,12 @@ below `grpcReplyMax` it marshals). On a machine of at most `2 ^ 30` threads (the
 `ThreadBoundLe GF (2 ^ 30)`, 2026-12-03, review r14: the model's `serveWG`/`handlersWG` counters stay
 below `2 ^ 31`, `handlersWG`'s since F4 (2026-12-04) because the run contracts give a run its token
 without the top level, which backs the goroutine's unit, `InvGrpcHandlersWG.lean`;
-`notes/specs-only/ledger.md`). -/
+`notes/specs-only/ledger.md`). (pinE grpcerr, 2026-12-16, #94) The errors grpc itself hands a handler
+or a stats handler carry their dynamic types: `dec`'s and the raw stream's `RecvMsg`/`SendMsg` errors
+are of `srvStreamErrTy`'s types (`*status.Error`, `*errors.errorString`, the model's
+`connectionError`), a stream error's tree is the error alone (`streamErr`), and `stats.End`'s error is
+a `*status.Error` (`rpcEvIs`); the model's file:line are in those definitions' docstrings and in
+`notes/axiom-review/pinE-grpcerr.md`. -/
 axiom grpc.Server.Serve.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
 
 end proof

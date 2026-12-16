@@ -825,7 +825,7 @@ theorem srvBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : srvBodyTy rd) 
   exact h2
 
 /-- `respHdrs`'s fact, raw (opaque). -/
-opaque respHdrsOpq (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF
+opaque respHdrsOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF
 
 /-- **A response writer's header map, holding `hs`, not yet committed** (exclusive;
 2026-10-23, rafthttp stage 5e): what `w.Header()` lends, and what the first `WriteHeader` or
@@ -843,7 +843,7 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 /-! ### The client's side (continued) -/
 
 /-- `reqRest`'s fact, raw (opaque): of the method, host, path and body only. -/
-opaque reqRestRaw (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
+opaque reqRestRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
 
 /-- **The rest of a request being built** at `r` (exclusive): its method, URL, body and
 context, those of `R` but for the headers, which `reqOwn` keeps in its `Header` map (2026-10-23,
@@ -859,7 +859,7 @@ def reqOwn (r : Loc) (R : HReq) : IProp GF :=
   iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R ∗ ⌜hdrsCanon R.hdr⌝)
 
 /-- `reqCtx`'s fact, raw (opaque). -/
-opaque reqCtxRaw (r : Loc) (ctx : GoInterfaceOk) : IProp GF
+opaque reqCtxRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (ctx : GoInterfaceOk) : IProp GF
 
 /-- **The request at `r` has the context `ctx`** (persistent; k8s 7f-4, Addendum T-i,
 `notes/roundtripper-ctx-refuted.md`): what `r.WithContext(ctx)` returns (`WithContext_spec`). A
@@ -1002,7 +1002,7 @@ theorem bodyHas_fixed (rd : GoInterface) (bs : List w8) :
     bodyHas (GF := GF) rd (.fixed bs) = readerHas rd bs := rfl
 
 /-- `reqStream`'s fact, raw (opaque). -/
-opaque reqStreamRaw (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF
+opaque reqStreamRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF
 
 /-- **A request's streamed body** (exclusive, D42): the right to its body's stream, which
 `RoundTrip` takes; nothing for a fixed body (its bytes are in `reqOwn`'s `HReq`). -/
@@ -1042,7 +1042,7 @@ theorem cliBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : cliBodyTy rd) 
   exact h2
 
 /-- `respReader`'s fact, raw (opaque). -/
-opaque respReaderOpq (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
+opaque respReaderOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
   (r : List w8) : IProp GF
 
 /-- **A response's body reader** for the request `R` to `a`, of status `st`, having read `r`
@@ -1072,7 +1072,7 @@ instance respAt_persistent (resp : Loc) (st : w64) (rd : GoInterface)
   unfold respAt; infer_instance
 
 /-- `respCloserRaw`'s fact, raw (opaque). -/
-opaque respCloserRaw (rd : GoInterface) : IProp GF
+opaque respCloserRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
 
 /-- **The right to close a response's body** `rd` (persistent; 2026-10-23, stage 5c): what
 `RoundTrip` gives with the body. Go's response body supports a `Close` from another goroutine,
@@ -1097,7 +1097,7 @@ protocol does not stream; a streamed body for one it does, with the protocol's c
       □ (H.proto R.host).sreq R γk Pre Φ)
 
 /-- `netErr`'s fact, raw (opaque). -/
-opaque netErrRaw (e : GoInterface) : IProp GF
+opaque netErrRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (e : GoInterface) : IProp GF
 
 /-- **An error net/http made** (persistent; 2026-10-24, rafthttp stage 7d): `RoundTrip`'s, a
 response body read's (`ReadAll_any_spec`). Such an error wraps nothing of the program's but its
@@ -1219,7 +1219,7 @@ def ClientGet_spec (H : HttpNet GF) : Prop :=
 /-! ### The server's side -/
 
 /-- `srvHanded`'s fact, raw (opaque). -/
-opaque srvHandedRaw (r : Loc) : IProp GF
+opaque srvHandedRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) : IProp GF
 
 /-- **The request at `r` is one net/http's server handed a handler** (persistent; trusted, opaque, no law;
 #90 D.1, 2026-12-08, `notes/specs-only/ledger.md`): made only by the serve boundary, `reqAt`'s last
@@ -1256,7 +1256,7 @@ instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
   unfold reqAt; infer_instance
 
 /-- `bodyReader`'s fact, raw (opaque). -/
-opaque bodyReaderOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+opaque bodyReaderOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
 /-- **A request body's reader** for `R`, having read `r` (exclusive): reads stay a prefix of
 `R.body`; `EOF` only once all of it is read, unless a `Read` failed first (`bodyFailed`).
@@ -1272,7 +1272,7 @@ theorem bodyReader_ty (rd : GoInterface) (R : HReq) (r : List w8) :
   ipureintro; exact h
 
 /-- `bodyFailed`'s fact, raw (opaque). -/
-opaque bodyFailedOpq (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
+opaque bodyFailedOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
 /-- **A request body's reader after a failed `Read`** for `R`, having read `r` (exclusive; #85
 hashkv3, 2026-12-05, coordinator-E #85 7426660907): a `Read` returned an error other than `io.EOF`
@@ -1306,7 +1306,7 @@ def copyReadsOnly (rd : GoInterface) : Prop :=
     ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty
 
 /-- `bodyStreamRaw`'s fact (opaque). -/
-opaque bodyStreamOpq (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
+opaque bodyStreamOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
 
 /-- `bodyStream`'s fact, raw: the opaque fact, and (etcd-grove#94 batch S http2, 2026-12-16) the body's type, a
 server's (`srvBodyTy`; until then opaque). -/
@@ -1354,7 +1354,7 @@ theorem reqBody_fixed (H : HttpNet GF) (a : GoString) (R : HReq) (γk : GName) (
   · exact absurd hs h
 
 /-- `respWriter`'s fact, raw (opaque). -/
-opaque respWriterOpq (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
+opaque respWriterOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
   (st : Option w64) (w : List w8) : IProp GF
 
 /-- **A response writer** for the request `R` to `a`, with the status set (`none` before
@@ -1586,7 +1586,7 @@ def ReadFull_stream_spec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err }}
 
 /-- `readErrOf`'s fact, raw (opaque). -/
-opaque readErrOfRaw (rd err : GoInterface) : IProp GF
+opaque readErrOfRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd err : GoInterface) : IProp GF
 
 /-- **`err` was returned by a `Read` of the response body `rd`** (persistent; ttlhttp, 2026-12-05,
 coordinator-E #89 7439683810): opaque, so that it means nothing by itself. A client's contract says
@@ -1598,7 +1598,7 @@ instance readErrOf_persistent (rd err : GoInterface) : Persistent (readErrOf (GF
   unfold readErrOf; infer_instance
 
 /-- `transportErr`'s fact, raw (opaque). -/
-opaque transportErrRaw (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
+opaque transportErrRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
 
 /-- **`err` is an error net/http returned for a request whose context is `ctx`** (persistent; ttlhttp,
 2026-12-05, coordinator-E #89 7439683810, 7439866161): `Client.Do`'s, or a `Read`'s of the response's
@@ -1872,7 +1872,7 @@ def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
             □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
 /-- `respReadAny`'s fact, raw (opaque). -/
-opaque respReadAnyRaw (rd : GoInterface) : IProp GF
+opaque respReadAnyRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
 
 /-- **A response body read without a guarantee** (persistent; 2026-10-24, rafthttp stage 7d): its
 reads, from any goroutine, return any bytes. Two goroutines reading one body (the snapshot sender's
@@ -1989,7 +1989,7 @@ def notFoundBody : GoString := go!"404 page not found\n"
 def muxRedirBody (w : List w8) : Prop := w = [] ∨ go!"<a href=\"" <+: w
 
 /-- **A mux being built** at `m` (exclusive): its registrations so far. -/
-opaque muxOwn (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF
+opaque muxOwn [HeapGS HasLC.hasLC GF] [go.Semantics] (m : Loc) (regs : List (GoString × GoInterface)) : IProp GF
 
 /-- `http.NewServeMux()`: an empty mux. -/
 def NewServeMux_spec : Prop :=

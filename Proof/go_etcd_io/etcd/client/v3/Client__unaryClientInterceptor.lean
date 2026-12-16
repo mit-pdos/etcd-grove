@@ -411,7 +411,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iunfold ctxErrs at HE
           icases HE with ⟨-, #HE, -, -⟩
           iunfold ctxErrsErr at HE
-          wp_apply HE $$ %Broadcast.Pending as %ce Hce' - - - -
+          wp_apply HE $$ %Broadcast.Pending as %ce Hce' - - -
           cases ce with
           | ok cei =>
             (try wp_auto)

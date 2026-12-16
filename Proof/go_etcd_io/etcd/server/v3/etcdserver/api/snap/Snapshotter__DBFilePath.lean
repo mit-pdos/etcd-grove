@@ -43,12 +43,21 @@ find the file there (`h.cur !! b = some (.file i)`: the success case). An error 
 /-- `snap.Snapshotter.DBFilePath.spec` from its trust-boundary axiom `snap.Snapshotter.DBFilePath.implOk` (`ImplOk.lean`) on the body the
 `Assumptions` pin the entry to (etcd-grove#94 N4, 2026-12-15; until then this was the axiom, documented
 above). -/
-theorem snap.Snapshotter.DBFilePath.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
+theorem snap.Snapshotter.DBFilePath.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+    [_root_.Perennial.io.fs.Assumptions] :
     snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) := by
   intro ss sd id q j b h i
   wp_start as Hpre
   wp_apply (snap.Snapshotter.DBFilePath.implOk ss sd id q j b h i) $$ [$Hpre]
-  iexact HΦ
+  iintro %p %err ⟨Hfs, Hor⟩
+  iapply HΦ
+  iframe Hfs
+  icases Hor with (%Hok | ⟨%Herr, ⟨%pe, %Hty⟩, #Hfmt⟩)
+  · ileft; ipureintro; exact Hok
+  · iright
+    isplitr
+    · ipureintro; exact Herr
+    · iexact Hfmt
 
 end proof
 

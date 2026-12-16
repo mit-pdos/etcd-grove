@@ -8,8 +8,8 @@ The package fact of `client/pkg/v3/fileutil` (the part's translation, with bodie
   same for the two variables);
 * `wrlck` (lock_linux.go): the write-lock description `{Type: F_WRLCK, Whence: SEEK_SET, Start: 0,
   Len: 0}` (the other fields zero: `Pid` 0, which `F_OFD_SETLK` needs);
-* `ErrLocked` (lock.go, `errors.New("fileutil: file already locked")`): an error whose `Error()`
-  returns (`errOk`).
+* `ErrLocked` (lock.go:22 at the fork's `319645612`, `errors.New("fileutil: file already locked")`): an
+  `*errors.errorString` (its type since pinE walerr, 2026-12-16) whose `Error()` returns (`errOk`).
 
 Its `wp_initialize'`: `Init.lean` (`etc/gen-init.py`, `LFS_SPECIAL`). WAL package init, 2026-11-13.
 -/
@@ -63,7 +63,7 @@ abbrev fileutil.fileutilInit : IProp GF :=
       globalAddr go_etcd_io.etcd.client.pkg.v3.fileutil.linuxTryLockFile ↦□ fileutil.tryLockFn ofd) ∗
     (∃ w : syscall.Flock_t, globalAddr go_etcd_io.etcd.client.pkg.v3.fileutil.wrlck ↦□ w ∗
       ⌜w.Type' = W16 1 ∧ w.Whence' = W16 0 ∧ w.Start' = W64 0 ∧ w.Len' = W64 0 ∧ w.Pid' = W32 0⌝) ∗
-    (∃ e : GoInterfaceOk,
+    (∃ e : GoInterfaceOk, ∃ x : Loc, ⌜e = ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩⌝ ∗
       globalAddr go_etcd_io.etcd.client.pkg.v3.fileutil.ErrLocked ↦□ GoInterface.ok e ∗ errOk e))
 
 end EtcdGrove

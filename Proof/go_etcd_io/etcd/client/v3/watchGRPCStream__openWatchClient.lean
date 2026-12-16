@@ -99,7 +99,8 @@ theorem watchGRPCStream.openWatchClient.wp_proof
         iapply Hce $$ %Broadcast.Done [] 
         · iexact Hcl
         inext
-        iintro %err' %Hne %Hcl' #Hse0 #Hcell' -
+        iintro %err' %Hne %Hcl' #Hcell' Hd'
+        ihave ⟨#Hse0, -⟩ := ctxErrRet_split err' $$ Hd'
         ihave %Hp' := errPtrOk_of_cell _ $$ Hcell'
         ihave #Hse' := closeErrOk_intro _ ⟨fun _ => Hcl', Hp'⟩ $$ Hse0
         wp_auto

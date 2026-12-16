@@ -438,7 +438,9 @@ schema_UnsafeUpdateLeasePrimaryClaim: binary_bigEndian__PutUint64
 EtcdServer__ApplyLeasePrimary: EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID EtcdServer__leasePromote EtcdServer__leaseDemote binary_bigEndian__Uint64 backend__ForceCommit
 EtcdServer__ApplyLeasePrimary+At: =recorded =row =hr EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID =EtcdServer.leasePromote.wp_proofAt~recorded~config.ServerConfig.wp_LeasePromoteExtensionOrDefault~EtcdServer.wp_kickLeasePrimary EtcdServer__leaseDemote binary_bigEndian__Uint64 backend__ForceCommit
 membership_RaftCluster__ID:
-proto_MarshalIRR:
+# (#94 pinE, 2026-12-16) proto.MarshalIRR proved from its narrowed boundary (coreOk) and pbcodec's Error
+pbcodec_Error__Error:
+proto_MarshalIRR: pbcodec_Error__Error
 # A trust-boundary axiom of the request path (unit 2, 2026-10-12): a context's `Value` at
 # `traceutil.StartTimeKey` (Perennial's `isContext` specifies `Value` only at `&cancelCtxKey`).
 # `errors.Is` of a context's error against `context.Canceled` / `DeadlineExceeded` was another until

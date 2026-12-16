@@ -7,8 +7,9 @@ specs read of its package variables, read-only for good.
 * `walFsyncSec`, `walWriteSec`, `walWriteBytes` (metrics.go, untranslated `prometheus` constructors):
   metrics whose `Observe`/`Add` return (`wal.metricsInit`, `Metrics.lean`);
 * `SegmentSizeBytes` (wal.go, `64 * 1000 * 1000`, a `var` only tests assign): `64000000`;
-* the error variables (`wal.errVar`: each holds an error whose `Error()` returns, `errOk`, and on which
-  `errors.Is` returns, `errIsTerm`): those of
+* the error variables (`wal.errVar`: each holds an `*errors.errorString` with its message cell, from
+  which `wal.errVar_ok` derives that its `Error()` returns, `errOk`, and that `errors.Is` on it returns,
+  `errIsTerm`, with its tree, `errTreeTerm`): those of
   `errors.New` calls (`errBadWALName`, `ErrMetadataConflict`, `ErrFileNotFound`, `ErrSnapshotMismatch`,
   `ErrSnapshotNotFound`, `ErrSliceOutOfRange`, `ErrDecoderNotFound`) and `ErrCRCMismatch`
   (`walpb.ErrCRCMismatch`'s value, `walpbInit`). (Distinctness of the errors is not stated: no spec
@@ -25,6 +26,10 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecDefs
 public import Spec.errors.ErrTree
+public import Proof.errors.NewVarCell
+public import Proof.errors.ErrIsTerm
+public import Proof.errors.ErrTree
+public import Proof.errors.ErrorStringOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Metrics
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DepsPkgInit
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
@@ -49,16 +54,43 @@ variable [sem : go.Semantics]
 
 namespace EtcdGrove
 
-/-- The error variable `X` holds an error whose `Error()` returns and on which `errors.Is` returns for every
-pointer target (`errIsTerm`, since 2026-11-14, `wal-vsnap4`: `ValidSnapshotEntries`' retry test on
-`ErrFileNotFound` and `ErrCRCMismatch`), and its tree (`errTreeTerm`, since 2026-12-02, `readall-errterm`: a
-`fmt.Errorf("%w…")` wrap of it, in `ReadAll` and `dropStart`, has a tree, hence `errIsTerm`), read-only. -/
+/-- The error variable `X` holds, read-only, an `errors.New` error: an `*errors.errorString` whose field holds
+its message (`errVarCell`). Every variable it is stated of is `errors.New(...)` at the fork's `319645612`
+(`etc/goose.py`, project `etcd`): `server/storage/wal/util.go:28` (`errBadWALName`), `wal.go:74-80`
+(`ErrMetadataConflict`, `ErrFileNotFound`, `ErrCRCMismatch = walpb.ErrCRCMismatch`, `ErrSnapshotMismatch`,
+`ErrSnapshotNotFound`, `ErrSliceOutOfRange`, `ErrDecoderNotFound`), `wal.go:1484` (`ErrSaveBatchTooLarge`),
+`wal/walpb/record.go:24` (`walpb.ErrCRCMismatch`). (pinE walerr, 2026-12-16: the dynamic type pinned; until then
+`∃ e, X ↦□ e ∗ errOk e ∗ errIsTerm e ∗ errTreeTerm e` of an `e` of no type, now `wal.errVar_ok`, a
+lemma.) -/
 def wal.errVar (X : GoString) : IProp GF :=
-  iprop(∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗
-    errTreeTerm (GoInterface.ok e))
+  iprop(∃ msg : GoString, errVarCell X msg)
 
 instance wal.errVar_persistent (X : GoString) : Persistent (wal.errVar (GF := GF) X) := by
   unfold wal.errVar; infer_instance
+
+/-- What the WAL's proofs read of an error variable (`wal.errVar`): its error's `Error()` returns
+(`errOk`), and `errors.Is` on it returns for every pointer target (`errIsTerm`, `ValidSnapshotEntries`'
+retry test on `ErrFileNotFound` and `ErrCRCMismatch`), with its tree (`errTreeTerm`: a
+`fmt.Errorf("%w…")` wrap of it, in `ReadAll` and `dropStart`). -/
+theorem wal.errVar_ok [_root_.Perennial.errors.Assumptions] (X : GoString) :
+    isPkgInit (PROP := IProp GF) pkg_id.errors ⊢ wal.errVar (GF := GF) X -∗
+      ∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗
+        errTreeTerm (GoInterface.ok e) := by
+  iintro #Hi #H
+  iunfold wal.errVar at H
+  icases H with ⟨%msg, H⟩
+  iunfold errVarCell at H
+  icases H with ⟨%x, #Hx, #Hc⟩
+  iexists ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
+  iframe Hx
+  isplitl []
+  · iapply errorString_errOk x msg
+    iapply errStrCell_Error x msg
+    iexact Hc
+  isplitl []
+  · iapply errIsTerm_errorString x
+    iexact Hi
+  · iapply errTreeTerm_errorString x
 
 /-- `wal`'s fact: the CRC table, the metrics, the segment size and the error variables, read-only. -/
 abbrev wal.walInit : IProp GF :=

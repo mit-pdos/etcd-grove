@@ -9,22 +9,22 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 321548313936444776
-axiom WithRequireLeader.implOk 9716394157360406691
+axiom Client.Close.implOk 15564971954369650519
+axiom WithRequireLeader.implOk 10462696979552091848
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
-axiom grpc.WithKeepaliveParams.wp_proof 7135250732134827978
+axiom grpc.ClientConn.Invoke.wp_proof 6966332845147368477
+axiom grpc.WithKeepaliveParams.wp_proof 8661117634344347605
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
 axiom klog.Verbose.Infof.implOk 11012820727328690850
 axiom klog.Warningf.implOk 6071543211261055994
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
-axiom metrics.OperationLatencyTracker.Record.implOk 1878569018583907518
+axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
 axiom metrics.RecordEtcdBookmark.implOk 15647897632401230250
 axiom metrics.RecordEtcdEvent.implOk 8649382736350594013
-axiom metrics.RecordEtcdRequest.implOk 12149083681705476855
+axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom pbAuthenticateRequestT_reg 12876605510699822821
@@ -51,9 +51,9 @@ axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
-axiom tracing.Start.implOk 16126459745156903937
+axiom tracing.Start.implOk 5716593020285446382
 axiom wait.Jitter.implOk 12862567208245482866
-axiom withVersion.implOk 16293742094507393275
+axiom withVersion.implOk 5249600532555870344
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
