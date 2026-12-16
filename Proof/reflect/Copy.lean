@@ -8,7 +8,8 @@ translated body. It is not proved yet: its premise `reflSliceV w Obj sd` is opaq
 shared with the `MakeSlice`/`Append`/`Value.Set` axioms), and the model's `Copy` reads the destination slice through
 the `Value`'s box (`w.ptr`, a pointer-any to a variable holding `sd`), which a pure `reflSliceV` cannot describe:
 the proof needs `reflSliceV` defined over Perennial's model as that box's persistent points-to (a spec-vocabulary
-change of `MakeSlice`, `Append`, `Value.Set`, `Copy` and their k8s callers; `notes/axiom-review/pinP2-refl.md`).
+change of `MakeSlice`, `Append`, `Value.Set`, `Copy` and their k8s callers; `notes/axiom-review/pinP2-refl.md`);
+then the axiom is an instance of Perennial's proved `reflect.Copy.spec` (`reflect.wp_Copy`).
 -/
 module
 

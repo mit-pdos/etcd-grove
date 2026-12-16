@@ -26,6 +26,15 @@ Perennial branch `pinP2-refl` (off the pinP2 batch, `859c606ed` + the lead's `79
    overlap); an array dst or src, a string src, and `typesMustMatch`'s panic (its message needs `rtype.String`)
    stuck. Translated; the opaque `Copy.impl` is gone. Evidence: `diff/copy_test.go` (counts and contents against
    `reflect.Copy`, all lengths 0..4, five element types, overlapping slices at every offset -3..3).
+   Review rework (2026-12-16, review-trusted): Go reads dst's and src's slice headers once
+   (`reflect/value.go:2852`, `:2859`); the model re-read `*ds` at each `SliceIndex`, so a copy overwriting the
+   variable that holds dst's own slice went elsewhere (`type S []S; outer[0] = outer; Copy(ValueOf(outer).Index(0),
+   ValueOf(S{x, y}))`). Fixed: the model indexes a snapshot (`Box(Load(slicePtr()))`); `copy_test.go` gains that
+   case (the old model fails it) and `type T struct{ X []T; N int }`. Witnesses land.sh runs:
+   `Perennial/Proof/reflect/Copy.lean` (Copy of two `Slice|flagIndir` Values of one slice type, disjoint
+   elements: the first `min(len)` elements copied, `min(len)` returned; the k8s `growSlice` shape) and
+   `Perennial/Proof/reflect/Value__{Int,Uint}.lean` (the getters at kinds Int64/Uint64 of named integer types),
+   Real-use of the getters fixed to `(*EtcdServer).leaseTimeToLive` (reaches `fmt.intFromArg`).
    **`reflect.DeepEqual`: not modelled (infeasible over reflectcore).** `deepValueEqual` (`reflect/deepequal.go`)
    needs, for the two axioms' values, map iteration and lookup (`Value.MapKeys`/`MapIndex`: reflectcore has no map
    primitive, and its helpers are instantiated only at the shapes `self`/`deref self`, so a generic helper over a
@@ -50,7 +59,9 @@ discharges both. Its results now carry `[HasExt reflectExt]` (the reflectlite mo
 extension; `etc/gen-link.py` adds the binder to every Link above it; the robustness statements' `goExts` has the
 instance, `Robustness/GoExts.lean`).
 
-**What remains for `Copy.implOk`.** Its premise `reflSliceV w Obj sd` (`Proof/reflect/Values.lean`) is an opaque
+**What remains for `Copy.implOk`.** Perennial now proves `reflect.Copy.spec` (`reflect.wp_Copy`) for Values of
+the form `Value.mk (go.tok S) (interface.mkOk (go.PointerType S) #q) (23 ||| 128)` with `q ↦{dq} s`, so once
+`reflSliceV` says that much, `Copy.implOk` is an instance of it. Its premise `reflSliceV w Obj sd` (`Proof/reflect/Values.lean`) is an opaque
 pure predicate (G-5: it may not be set to `True`). The model reads `sd` through `w.ptr`, a pointer-any to the box
 variable `MakeSlice`/`Append` allocate, so the proof needs `reflSliceV w T s` to become
 `∃ q, ⌜w = Value.mk (go.tok (SliceType T)) (interface.mkOk (PointerType (SliceType T)) #q) (23 ||| 128)⌝ ∗ q ↦□ s`
