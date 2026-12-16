@@ -12,9 +12,9 @@
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/putget-dist.txt [--check [--update]]
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness\.lean$
-axiom Client.Close.implOk 7569920977167084166
-axiom EtcdServer.monitorClusterVersions.implOk 10105483267716336228
-axiom EtcdServer.monitorStorageVersion.implOk 13234635646346333138
+axiom Client.Close.implOk 17249569943269127771
+axiom EtcdServer.monitorClusterVersions.implOk 5205427352381833485
+axiom EtcdServer.monitorStorageVersion.implOk 6162617292014249143
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7158757850148338016
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -39,21 +39,21 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom WithRequireLeader.implOk 16149011114754325969
+axiom WithRequireLeader.implOk 12974955565914209564
 axiom addrClaim 2856782305012976628
-axiom auth.authStore.AuthInfoFromTLS.implOk 15470593929267564943
-axiom auth.newTokenProviderJWT.implOk 3624889857853718825
-axiom auth.redactToken.implOk 9050350314990167111
+axiom auth.authStore.AuthInfoFromTLS.implOk 10481749916338819406
+axiom auth.newTokenProviderJWT.implOk 8721969311661621380
+axiom auth.redactToken.implOk 5611235883958911974
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 1264341040227311807
+axiom bootstrap.wp_proofOne 12792096558195336200
 axiom context.WithValue.wp_core 8582682164233571869
-axiom etcd_dist.Serve_dist.wp_proof 10438305162050213449
+axiom etcd_dist.Serve_dist.wp_proof 4165203797731447641
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 1361476321187732809
-axiom grpc.WithKeepaliveParams.wp_proof 4865168385546979377
+axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom http.CloseIdleConnections_implOk 14788596064185691349
 axiom http.Flush_implOk 3650842054777160745
 axiom http.NewRequest_implOk 4895328893406367438
@@ -113,15 +113,15 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
-axiom storage.NewBackendQuota.wp_proof 10797039468651342853
+axiom storage.NewBackendQuota.wp_proof 17643203638311633456
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710
 axiom transport.NewTimeoutTransport.implOk 7248666078381397327
-axiom txn.WarnOfExpensiveRequest.implOk 10337033252663196365
-axiom txn.WarnOfFailedRequest.implOk 14650295824012951263
+axiom txn.WarnOfExpensiveRequest.implOk 7469748081618729256
+axiom txn.WarnOfFailedRequest.implOk 11344401202061330298
 axiom types.NewURLs.implOk 1051303207176556324
-axiom withVersion.implOk 16769697306370915153
+axiom withVersion.implOk 2799757057886604874
 axiom zap.Stack.implOk 9221018875979401598
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -153,10 +153,8 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.i
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
