@@ -7,16 +7,40 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/apiserver/pkg/storage/cacher/Link\.lean$
-axiom kmetrics.HistogramVec.WithContext.wp_proof 18173895744383431738
-axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
+axiom kmetrics.HistogramVec.WithContext.implOk 6890145345547094100
+axiom tracing.Span.AddEvent.implOk 16294873353744962097
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
+opaque Perennial.go_uber_org.zap.Stack.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.k8s_io.apimachinery.pkg.api.meta.GetItemsPtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
-opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
+opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
+opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
+opaque Perennial.k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl
 opaque Perennial.k8s_io.client_go.util.consistencydetector.init.«0».impl
-opaque Perennial.k8s_io.component_base.featuregate.featureGate.Enabled.impl
-opaque Perennial.k8s_io.component_base.featuregate.featureGate.Set.impl
+opaque Perennial.k8s_io.component_base.metrics.HistogramVec.WithContext.impl
+opaque Perennial.k8s_io.component_base.metrics.HistogramVecWithContext.WithLabelValues.impl
+opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl
+opaque Perennial.k8s_io.component_base.tracing.Span.AddEvent.impl
+opaque Perennial.k8s_io.component_base.tracing.Span.End.impl
+opaque Perennial.k8s_io.component_base.tracing.Start.impl
+opaque Perennial.k8s_io.klog.v2.Background.impl
+opaque Perennial.k8s_io.klog.v2.Errorf.impl
+opaque Perennial.k8s_io.klog.v2.Verbose.InfoS.impl
+opaque Perennial.k8s_io.klog.v2.Verbose.Infof.impl
+opaque Perennial.k8s_io.klog.v2.Warningf.impl
+opaque Perennial.k8s_io.utils.trace.Trace.LogIfLong.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -31,6 +55,8 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.net.http.maxBytesReader.Read.impl
+opaque Perennial.os.Getpagesize.impl
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels

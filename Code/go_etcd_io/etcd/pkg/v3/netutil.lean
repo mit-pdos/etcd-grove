@@ -8,6 +8,7 @@ public import Perennial.Code.sort
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.pkg.v3.netutil
 
 @[expose] public section
 
@@ -540,6 +541,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   urlsHostNormalizedEqual_unfold : FuncUnfold urlsHostNormalizedEqual [] urlsHostNormalizedEqual.impl
+  normalizeHost_unfold : FuncUnfold normalizeHost [] normalizeHost.impl
   urlsEqual_unfold : FuncUnfold urlsEqual [] urlsEqual.impl
   URLStringsEqual_unfold : FuncUnfold URLStringsEqual [] URLStringsEqual.impl
   urlsToStrings_unfold : FuncUnfold urlsToStrings [] urlsToStrings.impl
@@ -552,6 +554,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
 
 attribute [instance] Assumptions.urlsHostNormalizedEqual_unfold
+  Assumptions.normalizeHost_unfold
   Assumptions.urlsEqual_unfold
   Assumptions.URLStringsEqual_unfold
   Assumptions.urlsToStrings_unfold

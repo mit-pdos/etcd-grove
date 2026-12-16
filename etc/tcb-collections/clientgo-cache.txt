@@ -8,11 +8,23 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/client_go/tools/cache/Link\.lean$
 axiom cache.wp_Errorf_setArgs 3240180415867513773
-axiom trace.Trace.LogIfLong.wp_proof 18020150420392783988
-axiom utilruntime.HandleCrashWithLogger.wp_proof 6664002384868337616
+axiom trace.Trace.LogIfLong.implOk 1718410353617634572
+axiom utilruntime.HandleCrashWithLogger.implOk 621703407480701860
+opaque Perennial.k8s_io.apimachinery.pkg.api.meta.GetItemsPtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
+opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl
 opaque Perennial.k8s_io.client_go.util.consistencydetector.init.«0».impl
+opaque Perennial.k8s_io.klog.v2.Background.impl
+opaque Perennial.k8s_io.klog.v2.Errorf.impl
+opaque Perennial.k8s_io.klog.v2.Verbose.InfoS.impl
+opaque Perennial.k8s_io.klog.v2.Verbose.Infof.impl
+opaque Perennial.k8s_io.klog.v2.Warningf.impl
+opaque Perennial.k8s_io.utils.trace.Trace.LogIfLong.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -27,3 +39,5 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.net.http.maxBytesReader.Read.impl
+opaque Perennial.os.Getpagesize.impl

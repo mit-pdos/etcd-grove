@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.encoding.gob
 public import Perennial.Golang.Theory
 public import Code.encoding.gob
 

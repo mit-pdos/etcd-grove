@@ -5,6 +5,7 @@ public import Perennial.Code.context
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.k8s_io.apiserver.pkg.storage
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apiserver.pkg.storage.feature
 
 @[expose] public section
 
@@ -126,12 +127,14 @@ class defaultFeatureSupportChecker.TypeAssumptions [GooseExts] [GoGlobalContext]
   isUnderlying : go.IsUnderlying defaultFeatureSupportChecker.underlying defaultFeatureSupportChecker.underlying
   method_set : go.MethodSetIs defaultFeatureSupportChecker.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType defaultFeatureSupportChecker.ty) [(go!"CheckClient", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, client.ty, _root_.Perennial.k8s_io.apiserver.pkg.storage.Feature.ty] false []))), (go!"MarkUnsupported", (some (go.signature.Signature [_root_.Perennial.k8s_io.apiserver.pkg.storage.Feature.ty] false []))), (go!"Supports", (some (go.signature.Signature [_root_.Perennial.k8s_io.apiserver.pkg.storage.Feature.ty] false [go.bool]))), (go!"k8s.io/apiserver/pkg/storage/feature.checkClient", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, client.ty] false []))), (go!"k8s.io/apiserver/pkg/storage/feature.clientSupportsRequestWatchProgress", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, client.ty, go.string] false [go.error])))]
+  ptr_CheckClient_unfold : MethodUnfold (go.GoType.PointerType defaultFeatureSupportChecker.ty) go!"CheckClient" defaultFeatureSupportChecker.CheckClient.impl
 
 attribute [instance] defaultFeatureSupportChecker.TypeAssumptions.type_repr
   defaultFeatureSupportChecker.TypeAssumptions.underlying
   defaultFeatureSupportChecker.TypeAssumptions.isUnderlying
   defaultFeatureSupportChecker.TypeAssumptions.method_set
   defaultFeatureSupportChecker.TypeAssumptions.ptr_method_set
+  defaultFeatureSupportChecker.TypeAssumptions.ptr_CheckClient_unfold
 
 abbrev client [GooseExts] : Type := GoInterface
 

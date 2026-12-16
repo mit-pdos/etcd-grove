@@ -200,7 +200,9 @@ theorem store.GetList.wp_proof
   iapply HGI $$ %pl %_ %Hpl
   inext
   (try wp_auto)
-  wp_apply (wp_EnforcePtr (go.GoType.SliceType c.S.objTy) (L.itemsRef pl)) $$ [] as %rv %rerr %Hre
+  wp_apply (wp_EnforcePtr (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) rfl
+    ⟨23, by rw [show _root_.Perennial.underlying (go.GoType.SliceType c.S.objTy) = go.GoType.SliceType c.S.objTy from
+      go.is_underlying]; simp [go.kindOf]⟩) $$ [] as %rv %rerr %Hre
   · iframe #
     ipureintro; exact Hipn
   obtain ⟨rfl, Hrv⟩ := Hre

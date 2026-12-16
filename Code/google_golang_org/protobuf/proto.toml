@@ -27,8 +27,13 @@ imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.gola
 #   CheckInitialized, are stuck: less defined than the model, never more);
 # - `stuck`, the model's not-modelled point (models/README.md, "Not modelled: stuck"):
 #   `internal.gomodel.Stuck.impl`, as `Net/TrustedCode/net/http.lean`'s.
+# (etcd-grove#94 N8, 2026-12-15) `Equal` trusted: an `opaque` body (TrustedCode/google_golang_org/protobuf/proto.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
 trusted = ["wireTypes", "errUnknown", "errDecode", "errRecursionDepth", "errRequiredNotSet", "init.0",
-  "stuck"]
+  "stuck",
+  "Equal"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.reflect
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.conversion
 
 @[expose] public section
 
@@ -385,6 +386,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Meta_instance : Meta.TypeAssumptions
   scope_instance : scope.TypeAssumptions
   Equalities_instance : Equalities.TypeAssumptions
+  EnforcePtr_unfold : FuncUnfold EnforcePtr [] EnforcePtr.impl
   import_reflect_Assumption : _root_.Perennial.reflect.Assumptions
 
 attribute [instance] Assumptions.typePair_instance
@@ -396,6 +398,7 @@ attribute [instance] Assumptions.typePair_instance
   Assumptions.Meta_instance
   Assumptions.scope_instance
   Assumptions.Equalities_instance
+  Assumptions.EnforcePtr_unfold
   Assumptions.import_reflect_Assumption
 
 end k8s_io.apimachinery.pkg.conversion

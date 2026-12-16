@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.go_etcd_io.etcd.pkg.v3.netutil
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types

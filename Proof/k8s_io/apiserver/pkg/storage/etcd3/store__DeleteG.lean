@@ -69,7 +69,7 @@ theorem store.DeleteG.wp_proof
   rw [hk] at Hpk
   obtain ⟨rfl, rfl⟩ := Hpk
   (try wp_auto)
-  wp_apply wp_EnforcePtr c.S.objTy p $$ [] as %v %eerr %Hen'
+  wp_apply wp_EnforcePtr c.S.objTy p c.S.objTy_notLayoutModelled c.S.objTy_kind $$ [] as %v %eerr %Hen'
   · iframe #
     ipureintro; exact hp
   obtain ⟨rfl, Hv⟩ := Hen'

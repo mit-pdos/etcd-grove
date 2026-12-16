@@ -13,3 +13,9 @@ imports = ["!*", "os", "sync"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94 N10, 2026-12-15) `Notify`, whose trust-boundary axioms named the table entry
+# (`os.signal.Notify.wp_proofQuietSigs`/`wp_proofUsr1Sigs`, until then names-only): an `opaque
+# Notify.impl` (TrustedCode/os/signal.lean) to which the `Assumptions` pin the entry (`FuncUnfold`), the
+# axioms restated over the body (`Notify.implOkQuietSigs`/`implOkUsr1Sigs`, Proof/os/signal/Notify.lean)
+trusted = ["Notify"]

@@ -9,5 +9,10 @@ translate = ["!*", "MinCost", "MaxCost", "DefaultCost", "alphabet", "bcEncoding"
   "ErrMismatchedHashAndPassword", "ErrHashTooShort", "ErrPasswordTooLong", "magicCipherData"]
 imports = ["!*", "errors", "encoding/base64"]
 
+# (etcd-grove#94 N8, 2026-12-15) `CompareHashAndPassword` trusted: an `opaque` body (TrustedCode/golang_org/x/crypto/bcrypt.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+trusted = ["CompareHashAndPassword"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

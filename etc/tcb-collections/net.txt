@@ -15,3 +15,4 @@
 # interim net/http and net/rpc axioms, and have their own collections, etc/tcb-collections/rpcdriver.txt
 # and etc/tcb-collections/httpdriver.txt.
 roots ^Net/Proof/github_com/mit_pdos/etcd_grove/examples/net/(?!rpcdriver/|httpdriver/)
+opaque Perennial.os.Getpagesize.impl

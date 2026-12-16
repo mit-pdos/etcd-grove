@@ -119,7 +119,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   · iunfold leasehttp.renewFnOk
     iintro !> %ctx %id %Φ' !> ⟨#Hc, Htk, Hrd⟩ HΦ'
     iunfold http.srvReqCtxOk at Hc
-    icases Hc with ⟨-, %cd, #Hcx⟩
+    icases Hc with ⟨-, -, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     -- (#90 pg81, S8b) no send time (`none`: the forwarded renewal has no client bound; design §2.3, "Callers")
@@ -139,7 +139,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   · iunfold leasehttp.ttlFnOk
     iintro !> %ctx %req %v %Φ' !> ⟨#Hc, ⟨Htk, Hrd⟩, Hrq⟩ HΦ'
     iunfold http.srvReqCtxOk at Hc
-    icases Hc with ⟨-, %cd, #Hcx⟩
+    icases Hc with ⟨-, -, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     iapply wp_fupd

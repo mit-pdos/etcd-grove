@@ -349,6 +349,16 @@ noncomputable def ConfChangeTransition.String.impl : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/go_etcd_io/raft/v3/raftpb.toml`): not translated.
+Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
+
+/-- `raftpb/raft.pb.go:780` (raft v3.7 fork pin) `func (x *ConfState) String() string`: `protoimpl.X.MessageStringOf(x)`, protobuf-go's reflection-driven prototext formatting.
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `raftpb.ConfState.String.implOk`, which has a model witness `raftpb.ConfState.String.implOk_witness` (in the axiom's file). -/
+opaque ConfState.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 end go_etcd_io.raft.v3.raftpb

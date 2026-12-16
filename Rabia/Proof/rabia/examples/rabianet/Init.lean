@@ -23,8 +23,6 @@ public import Rabia.Proof.rabia.internal.message.Init
 public import Rabia.Proof.rabia.internal.tcp.Init
 public import Rabia.Proof.rabia.roles.server.Init
 public import Proof.runtime.PkgInitExt
-public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
-public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
 public import Proof.github_com.go_redis.redis.v8.Init
 
 @[expose] public section

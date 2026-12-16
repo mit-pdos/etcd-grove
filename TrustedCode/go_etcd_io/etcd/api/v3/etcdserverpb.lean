@@ -166,6 +166,16 @@ noncomputable def AlarmType.String.impl : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/go_etcd_io/etcd/api/v3/etcdserverpb.toml`): not translated.
+Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
+
+/-- `api/etcdserverpb/rpc.pb.go:578` (the fork's pin) `func (x *RangeRequest) String() string`: `protoimpl.X.MessageStringOf(x)`, protobuf-go's reflection-driven prototext formatting.
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `RangeRequest.String.implOk`, which has a model witness `RangeRequest.String.implOk_witness` (in the axiom's file). -/
+opaque RangeRequest.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

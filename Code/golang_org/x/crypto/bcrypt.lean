@@ -4,6 +4,7 @@ module
 public import Code.encoding.base64
 public import Perennial.Code.errors
 public import Perennial.Golang.Defn
+public import TrustedCode.golang_org.x.crypto.bcrypt
 
 @[expose] public section
 
@@ -300,6 +301,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   InvalidHashPrefixError_instance : InvalidHashPrefixError.TypeAssumptions
   InvalidCostError_instance : InvalidCostError.TypeAssumptions
   hashed_instance : hashed.TypeAssumptions
+  CompareHashAndPassword_unfold : FuncUnfold CompareHashAndPassword [] CompareHashAndPassword.impl
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
 
@@ -307,6 +309,7 @@ attribute [instance] Assumptions.HashVersionTooNewError_instance
   Assumptions.InvalidHashPrefixError_instance
   Assumptions.InvalidCostError_instance
   Assumptions.hashed_instance
+  Assumptions.CompareHashAndPassword_unfold
   Assumptions.import_base64_Assumption
   Assumptions.import_errors_Assumption
 

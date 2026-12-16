@@ -6,6 +6,10 @@ translate = ["!*",
   # (prove-errinits, 2026-11-19) `ErrTransactionConflict` (`errors.New`) translated
   "ErrTransactionConflict"]
 imports = ["!*", "errors", "k8s.io/apimachinery/pkg/runtime/schema", "k8s.io/component-base/metrics"]
+# (etcd-grove#94 N9a, 2026-12-15) the names-only functions and methods whose trust-boundary axioms
+# named the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/apiserver/pkg/storage/etcd3/metrics.lean)
+# to which the `Assumptions` pin the entry, the axiom restated over it (`X.implOk`, Proof/k8s_io/apiserver/pkg/storage/etcd3/metrics/ImplOk.lean)
+trusted = ["NewEtcdMetricsTracker", "OperationLatencyTracker.Record", "RecordEtcdBookmark", "RecordEtcdEvent", "RecordEtcdRequest", "RecordListLatency", "RecordStorageListMetrics"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
