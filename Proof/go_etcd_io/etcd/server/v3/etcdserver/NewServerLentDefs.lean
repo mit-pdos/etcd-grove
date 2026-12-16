@@ -35,16 +35,20 @@ is committed (`rnLoopTokPreK`'s docstring). `srvBuiltG`'s `Hloop` (`rnLoopTok γ
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvNodeStart
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Close
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapAuthRecover
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLaw
+public import Spec.go_etcd_io.bbolt.DB__validMetaOverPages
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__createMergedSnapshotMessage
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__sendMergedSnap
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRowsR
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 
 @[expose] public section
 

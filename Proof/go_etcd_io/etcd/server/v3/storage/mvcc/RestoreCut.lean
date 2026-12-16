@@ -15,8 +15,7 @@ the log's entries. What `restore()`'s chunk loop and its `currentRev` read of th
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CmpRecs
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 
 @[expose] public section
 
