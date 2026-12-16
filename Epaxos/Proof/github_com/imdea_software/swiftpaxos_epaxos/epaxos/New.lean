@@ -258,9 +258,7 @@ theorem wp_New_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hRN : 
       iframe
       iapply BigSepL.bigSepL_nil.2; iempintro
     iexists cms ++ [cm]; iframe
-    isplitr
-    · ipureintro; simp [Hcml]
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; simp [Hcml]
   -- after the rows: k = 5
   have hk5 : k = nR := by rw [hL5] at Hif; have : ¬ ((k : Int) < nR) := (by word); omega
   subst hk5

@@ -172,8 +172,6 @@ theorem reassembler.remember.wp_proof
            iexists k + W64 1, q, kv', kept ++ [q]
            rw [Hk1]
            iframe
-           isplitl []
-           · iapply BigSepL.bigSepL_nil.2; iempintro
            ipureintro; exact ⟨by word, by word⟩)
     · -- the messages in progress kept, the latest name updated
       try wp_auto

@@ -339,8 +339,6 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
               iframe #
               isplitr
               · iapply repList_snoc $$ Hcr Hqb0
-              isplitr
-              · iapply BigSepL.bigSepL_nil.2; iempintro
               ipureintro
               refine ⟨fun b' hb' => ?_, by word, by word⟩
               rcases List.mem_append.1 hb' with h | h

@@ -104,9 +104,7 @@ theorem RegisterRPC_wp (gR : Loc) (id : w64) (nodes : List GoString)
       iintro ⟨%pp, %hpp, Hpp⟩
       iexists pp; iframe Hpp; ipureintro
       rw [GMap.lookup_insert_ne _ _ (Ne.symm (hne e (List.mem_of_getElem? he)))]; exact hpp
-    isplitr
-    · ipureintro; exact GMap.lookup_insert _ _ _
-    · iapply (BigSepL.bigSepL_nil_intro (P := iprop(True))); itrivial
+    ipureintro; exact GMap.lookup_insert _ _ _
   · ipureintro; exact hne
 
 theorem RegisterClientRPC_wp (gR : Loc) (id : w64) (nodes : List GoString)

@@ -222,8 +222,6 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave %Hnd := exclS_nodup g RaftErr.all $$ [XErrLeader XErrNotLeader XErrNotVoter XErrLeadershipLost XErrAbortedByRestore XErrRaftShutdown XErrEnqueueTimeout XErrNothingNewToSnapshot XErrUnsupportedProtocol XErrCantBootstrap XErrLeadershipTransferInProgress XErrIncompatibleLogStore XerrShortBuffer XErrTransportShutdown XErrPipelineShutdown XErrLogNotFound XErrPipelineReplicationNotSupported]
   · simp only [RaftErr.all, g]
     iframe
-    iapply BigSepL.bigSepL_nil.2
-    iempintro
   have Hinj : Function.Injective
       (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c)) := by
     intro a b h

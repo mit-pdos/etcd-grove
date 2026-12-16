@@ -13,26 +13,26 @@
 # trust-boundary specs (#37's S3/S4), the `StringValue` registrations (#37's S3). (The context axiom
 # `WithCancelBackground.wp_proof_canceled` was retired 2026-11-25 by perennial#705: now a theorem.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 9808726228493501668
-axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 3608703278131238351
-axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 1258152976019121723
-axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 14383350309714523487
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 4641159079370195899
-axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 15032790101791088677
-axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 1732310387154478407
-axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 16179124606961260791
-axiom grpc.ClientConn.Close.wp_proof 3808729695100305928
-axiom grpc.ClientConn.Invoke.wp_proof 3164894879625355153
-axiom grpc.ClientConn.NewStream.wp_proof 9956344124494827264
-axiom grpc.Server.Serve.wp_proof 18414704116096766426
-axiom grpcProtoCodec 16319175714384247652
-axiom grpcSrvAtLis 1169965414712807519
-axiom pbStringValueRT_repReg 18063342511315571560
-axiom pbStringValueST_repReg 5814147438416221242
-axiom pbStringValueST_reqReg 8532414803654531009
-axiom pbStringValueT_reqReg 17630684650249118219
-axiom proto.EqualStatus.implOk 2377374252607344121
-axiom strings.ToLower.wp_proof 16457426576493060671
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 1560303858235137648
+axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 9153139547735459149
+axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 6345381243723181952
+axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 3545535824027500262
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 12951564798558906101
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6644468750637266209
+axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 18214714515900046864
+axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 8660294155216221330
+axiom grpc.ClientConn.Close.wp_proof 5502066083479708173
+axiom grpc.ClientConn.Invoke.wp_proof 18293159425285839809
+axiom grpc.ClientConn.NewStream.wp_proof 7549666988930038681
+axiom grpc.Server.Serve.wp_proof 6167127871655437321
+axiom grpcProtoCodec 7794370145637553488
+axiom grpcSrvAtLis 3754164526864640788
+axiom pbStringValueRT_repReg 14540562640815308740
+axiom pbStringValueST_repReg 2953156185523705157
+axiom pbStringValueST_reqReg 300267207319182426
+axiom pbStringValueT_reqReg 11464589301866510295
+axiom proto.EqualStatus.wp_proof 1565255803338756672
+axiom strings.ToLower.wp_proof 9617650465646616630
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init
@@ -41,8 +41,6 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp.in
 opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
-opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
-opaque Perennial.os.Getpagesize.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

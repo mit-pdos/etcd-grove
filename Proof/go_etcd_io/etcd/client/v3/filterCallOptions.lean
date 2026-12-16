@@ -117,8 +117,6 @@ theorem filterCallOptions.wp_proof :
       isplitr
       · iapply BigSepL.bigSepL_append.2
         iframe #
-        iapply BigSepL.bigSepL_nil.2
-        itrivial
       isplitr
       · -- a retry option among `vs`: not all scalar
         ipureintro

@@ -285,9 +285,6 @@ theorem walDir_boot (L : GooseLocalGS GF) (R : Roots) (V : Hist) (hV : V.2 = [])
   ihave ⟨Hc1, Hh1⟩ := helt _ $$ [$Ht1 $Hf1 $H0]
   unfold walTmpsRes walTmpsHalf walTmps
   iframe Hc0 Hc1 Hh0 Hh1
-  isplitl []
-  · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
 
 end res
 

@@ -10,19 +10,18 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/
-axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
-axiom Perennial.runtime.GOOS_linux 3035051330998873930
-axiom Perennial.runtime.init_0_implOk 12988533992991919253
-axiom Perennial.runtime.init_1_implOk 2199744767097696870
-axiom Perennial.runtime.init_2_implOk 11007551638308378591
-axiom Perennial.runtime.init_3_implOk 2572242091369612865
-axiom Perennial.runtime.init_4_implOk 5499501069409963400
-axiom Perennial.runtime.init_5_implOk 5373674988745054825
-axiom Perennial.runtime.init_6_implOk 706120392563945126
-axiom Perennial.runtime.init_7_implOk 16742976902888979974
-axiom Perennial.runtime.init_8_implOk 6263247269750456361
-axiom os.Getpagesize.implOk 12528152301736470681
-axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
-axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom strings.ToLower.wp_proof 16457426576493060671
-opaque Perennial.os.Getpagesize.impl
+axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
+axiom Perennial.runtime.GOOS_linux 7995385772255439103
+axiom Perennial.runtime.init_0_implOk 2073597028867437181
+axiom Perennial.runtime.init_1_implOk 15652516644263370511
+axiom Perennial.runtime.init_2_implOk 12904811012962445282
+axiom Perennial.runtime.init_3_implOk 11405850961360547074
+axiom Perennial.runtime.init_4_implOk 9269803476589998276
+axiom Perennial.runtime.init_5_implOk 8520621303373712997
+axiom Perennial.runtime.init_6_implOk 14790977979257234402
+axiom Perennial.runtime.init_7_implOk 17592556157448232472
+axiom Perennial.runtime.init_8_implOk 17599075784069135901
+axiom os.Getpagesize.wp_proof 2440785756660690390
+axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
+axiom sort.SliceIsSorted.wp_proof 11399543899306525664
+axiom strings.ToLower.wp_proof 9617650465646616630

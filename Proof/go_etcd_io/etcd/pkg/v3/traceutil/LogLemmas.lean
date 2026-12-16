@@ -514,7 +514,7 @@ theorem traceutil.wp_region_append (regs : List (GoSlice × Nat)) (T S : GoSlice
     · iframe
     imodintro
     iapply HΦ
-    iexists _
+    iexists regs ++ [(slice.slice nsl traceutil.Field (W64 0) nsl.cap, (fsT ++ fsS).length)]
     isplitl
     · iapply BigSepL.bigSepL_snoc.2
       iframe

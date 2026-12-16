@@ -62,8 +62,6 @@ theorem wp_main (wp_Orch : counter.Orch.spec (GF := GF) (hG := hG)) (γs : GName
   wp_apply wp_Orch γs γp _ [go!"127.0.0.1:7302", go!"127.0.0.1:7303"] rfl hrb $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    iapply BigSepL.bigSepL_nil.2
-    iempintro
   iapply HΦ
   itrivial
 

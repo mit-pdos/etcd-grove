@@ -70,7 +70,7 @@ theorem github_com.hashicorp.raft.verifyFuture.vote.wp_proof :
       unfold verifyP verifyVoted
       iright
       iexists T, sv, L, n, q
-      iframe; iframe #
+      iframe; iframe Hq
       isplitr
       · unfold verifyReg; iexists q; iframe #; ipureintro; exact Hqb
       by_cases hq : uint.nat n < uint.nat q
@@ -107,7 +107,7 @@ theorem github_com.hashicorp.raft.verifyFuture.vote.wp_proof :
         unfold verifyP verifyVoted
         iright
         iexists T, sv, L, (n + 1), q
-        iframe; iframe #
+        iframe; iframe Hq
         isplitr
         · unfold verifyReg; iexists q; iframe #; ipureintro; exact Hqb
         by_cases hq : uint.nat (n + 1) < uint.nat q
