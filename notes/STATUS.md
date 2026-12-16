@@ -6676,6 +6676,29 @@ own), so that the server's rebuild waits for the build or vice versa; or have `l
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
 
+## Parallel crash proofs (#92, 2026-12-16, branch `codex1-ladder/2026-12-16`)
+
+On `65874e73999` the fresh and restart server constructors waited for the entire incoming
+snapshot proof. They now import the rows they use directly. WAL recovery and the restart
+caller share backend predicates. The walk takes the store operations as hypotheses, the
+apply loop takes the snapshot law, and short proofs supply the concrete implementations.
+The remaining long step is `NewServer.wp_proofFreshGuarded`.
+
+On the 192-core VM, two simultaneous builds of `dist.crash.m1.Results` with dependencies
+cached and the `m1/*Linked` modules forced to recompile by distinct trailing comments took
+6m38s before and 4m32s after (12m36s and 12m33s CPU). The critical path went from
+27 compiles in 6m28s to 19 in 4m24s. An earlier pair under heavier load
+took 8m07s and 6m01s respectively (16m25s and 18m57s CPU).
+
+Full cold builds with `etc/timed-build.py` took 27m30s and 47m21s (23h56m and 27h27m CPU).
+The second shared the VM with five other builds for much of its run. Average CPU
+share per compile fell from 101% to 25%. The longest full import chain took 25m33s and
+43m55s respectively, with 27 and 11 `m1/*Linked` modules on it.
+Using the first run's module times for both import graphs gives a longest chain of
+25m33s before and 20m45s after. This estimate charges the old walk and apply times to
+their new cores, plus measured times for the new modules and final specializations.
+The proof fingerprint matched, including every root theorem, reachable definition and axiom.
+
 ## Build performance (2026-12-16, branch `perf/2026-12-16`)
 
 Off lean `32b9228f461`, on the 384-core VM (c4d-highcpu-384, spot; 192 cores until 2026-12-16 04:00Z). The question
