@@ -70,8 +70,13 @@ variable [dpkg : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 include sem in
 /-- The trust boundary of `apimeta.GetItemsPtr` (until etcd-grove#94 N9b the axiom `apimeta.GetItemsPtr.wp_proof`, over the table entry);
-see its spec (`Spec/k8s_io/apimachinery/pkg/api/meta/GetItemsPtr.lean`) and its proof file. -/
-axiom apimeta.GetItemsPtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.api.«meta».Assumptions] : apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».GetItemsPtr.impl
+see its spec (`Spec/k8s_io/apimachinery/pkg/api/meta/GetItemsPtr.lean`) and its proof file. It takes the
+layout fact of the `ObjList` its post names (`TypeReprUnderlying`: the address `structFieldRef ObjList "Items"` is
+`&list.Items` only where `ObjList` is laid out as goose says), the one fact its witness uses, so that the witness
+takes no class of the example package (#94, coordinator-E 7757790827). -/
+axiom apimeta.GetItemsPtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.api.«meta».Assumptions]
+    [go.TypeReprUnderlying github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList.underlying
+      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ObjList] : apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».GetItemsPtr.impl
 
 omit dpkg in
 /-- The trust boundary of `meta.SetList` (until etcd-grove#94 N9b the axiom `meta.SetList.wp_proof_objList`, over the table entry);

@@ -69,7 +69,11 @@ theorem Serve.wp_proof_rpc (wp_ServeH : Serve.specHandler (GF := GF) (hG := hG))
 
 /-- **Trust-boundary axiom, interim**: `http.Serve` meets `Serve.spec` (over an HTTP handler;
 httpdriver). Interim, retired by phase 7's S5 (`conn.serve` on general requests: `readRequest`, the
-response writer, `finishRequest`, the `400` answer; its `Serve.specHandler` covers net/rpc's `CONNECT`). -/
+response writer, `finishRequest`, the `400` answer; its `Serve.specHandler` covers net/rpc's `CONNECT`).
+The writer and body it hands the handler have their types fixed in `servePre` (`respOps`: `*response`;
+`bodyOps`: `*body`, `noBody` or `*expectContinueReader`, `ProtoDefs.lean`, with the Go evidence), so the
+methods it claims for them are net/http's translated ones, pinned by `net.http.Assumptions` (2026-12-15,
+#94 dyn, producer-pins-type). -/
 axiom Serve.wp_proof [_root_.Perennial.net.http.Assumptions] [hπ : HttpProtoGS] : Serve.spec (GF := GF) (hG := hG)
 
 end proof

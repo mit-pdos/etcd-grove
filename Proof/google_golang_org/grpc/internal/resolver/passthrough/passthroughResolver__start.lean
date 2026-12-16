@@ -49,7 +49,7 @@ theorem grpc.internal.resolver.passthrough.passthroughResolver.start.wp_proof
   wp_auto
   ipersist Hsl1
   iunfold grpcResolverCCOk at Hcc
-  icases Hcc with ⟨%ii, %Hii, #HU, #HP⟩
+  icases Hcc with ⟨%ii, %Hii, %_, #HU, #HP⟩
   rw [Hii]
   wp_apply HU
   · iunfold grpcStateOk

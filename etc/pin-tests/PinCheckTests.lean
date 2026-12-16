@@ -4,14 +4,22 @@ walked by `etc/PinCheck.lean --test=` and its findings (`concl` rows: `unpinned`
 compared with its name:
 
 - `clear_*`: no finding;
-- `flag_<M>_*`: a `dyn`/`dyn-cb` finding for the interface method `.M` (other findings allowed).
+- `flag_<M>_*`: a `dyn`/`dyn-cb` finding for the interface method `.M` (other findings allowed);
+- `unpin_*`: an `unpinned` finding and no `dyn`;
+- `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`.
+
+Controls (`etc/pin-check.py --selftest`): `clear_g1_*` with `--no-tyeq`/`--no-subst` and `clear_g2_*`
+with `--no-msguard` have a `dyn` finding; `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` one and
+no `dyn`; `closure_*` with `--no-closure` none.
 
 The `flag_` axioms are the negative tests of the rules that clear rows: each is a `clear_` axiom with
 the one thing changed that makes the rule inapplicable (no class fixing the entry or the method set,
-no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide).
+no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide;
+for G-3, a type fact in one disjunct only or on a sibling wand's left side).
 Not part of the lakefile; never imported. These axioms are tests of the tool, not assumptions.
 -/
 import Perennial.Proof.errors.Base
+import Spec.fmt.ErrorfWrap
 
 noncomputable section
 
@@ -19,6 +27,23 @@ namespace Perennial
 namespace PinTest
 
 open Iris Iris.BI
+
+/-! Functions for the translate-closure rule's tests: `ptop` calls `pmid`, which calls `pleaf`
+(translated bodies: definitions outside `TrustedCode`); `popq.impl` an `opaque` body; `pT.M` a method
+whose body calls `pleaf`. -/
+
+noncomputable def pleaf [GooseExts] [GoGlobalContext] : GoString := go!"pintest.leaf"
+noncomputable def pmid [GooseExts] [GoGlobalContext] : GoString := go!"pintest.mid"
+noncomputable def ptop [GooseExts] [GoGlobalContext] : GoString := go!"pintest.top"
+noncomputable def pleaf.impl [GooseExts] [GoGlobalContext] : val := (LamV "x" (Var "x"))
+noncomputable def pmid.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "x" (App (Val (GoInstruction (FuncResolve pleaf []))) (Var "x")))
+noncomputable def ptop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "x" (App (Val (GoInstruction (FuncResolve pmid []))) (Var "x")))
+opaque popq.impl [GooseExts] [GoGlobalContext] : val
+noncomputable def pT.ty [GooseExts] [GoGlobalContext] : go.GoType := go.GoType.Named go!"pintest.T" []
+noncomputable def pT.M.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r" (LamV "x" (App (Val (GoInstruction (FuncResolve pleaf []))) (Var "x"))))
 
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -132,6 +157,105 @@ axiom flag_Is_g2_present [errors.Assumptions] :
 axiom flag_Is_g2_none [errors.Assumptions] :
   ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜ii.ty = esTy⌝ -∗ ⌜methodSet ii.ty !! go!"Is" = none⌝ -∗
     WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-! ### Named interface types: `MethodResolve` on a type a class gives an interface underlying type -/
+
+abbrev ifTy : go.GoType := go.GoType.Named go!"pintest.I" []
+abbrev sliceNamedTy : go.GoType := go.GoType.Named go!"pintest.S" []
+
+/-- `reflectlite.Type`'s underlying type (an interface) is fixed by `«Type».TypeAssumptions`, inside
+`reflectlite.Assumptions`: the call is a dynamic dispatch (the `errors` initializer's `.Elem()`) -/
+axiom flag_Elem_ul_class [internal.reflectlite.Assumptions] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve internal.reflectlite.Type'.ty go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the underlying-type fact as the axiom's own class -/
+axiom flag_Elem_ul_direct [go.UnderlyingDirectedEq ifTy (go.GoType.InterfaceType [])] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve ifTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- no class fixes `reflectlite.Type`'s underlying type: the table entry, unpinned -/
+axiom unpin_ul_noclass (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve internal.reflectlite.Type'.ty go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- the underlying type the class gives is not an interface type -/
+axiom unpin_ul_notiface [go.UnderlyingDirectedEq sliceNamedTy (go.GoType.SliceType go.error)] (v : val) :
+  ⊢ (WP (App (App (Val (GoInstruction (MethodResolve sliceNamedTy go!"Elem"))) (Val v)) (Val #()))
+      {{ fun _ => iprop(True) }} : IProp GF)
+
+/-! ### The translate-closure rule: a pinned translated body's callees are pinned too -/
+
+/-- every function of the call graph pinned -/
+axiom clear_cl_allpinned [FuncUnfold ptop [] ptop.impl] [FuncUnfold pmid [] pmid.impl]
+    [FuncUnfold pleaf [] pleaf.impl] :
+  ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- `pleaf`, which `pmid`'s body calls, is pinned by no class -/
+axiom closure_leaf [FuncUnfold ptop [] ptop.impl] [FuncUnfold pmid [] pmid.impl] :
+  ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- `pmid`, which `ptop`'s body calls, is pinned by no class (and `pleaf` is not reached) -/
+axiom closure_mid [FuncUnfold ptop [] ptop.impl] :
+  ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a method pinned to a translated body calling an unpinned function -/
+axiom closure_meth [MethodUnfold pT.ty go!"M" pT.M.impl] :
+  ⊢ (WP (App (Val #(methods pT.ty go!"M" #())) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- a pin to an `opaque` body: not walked -/
+axiom clear_cl_opaque [FuncUnfold ptop [] popq.impl] :
+  ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-- `ptop` itself unpinned: its body is not followed (only the `unpinned` row) -/
+axiom unpin_cl_top :
+  ⊢ (WP (App (Val #(functions ptop [])) (Val #())) {{ fun _ => iprop(True) }} : IProp GF)
+
+/-! ### G-3: a held method-set condition contradicted by a type fact found later on the path -/
+
+abbrev unwrapSig : go.signature := go.Signature [] false [go.error]
+
+/-- the guard comes first, the type fact later (an inner wand's left side): `grpcErrMethodsOk`'s shape -/
+axiom clear_g3_later [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗ ⌜ii.ty = esTy⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- the type fact comes from one alternative of a disjunction on the path (`descIs`'s shape): that
+alternative pruned, the other has no method claim -/
+axiom clear_g3_disjpath [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    ((⌜ii.ty = esTy⌝ ∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) ∨ emp)) : IProp GF)
+
+/-- `fmt.wrapErrIs`, which asserts `methodSet ii.ty !! "Unwrap" = some _`, of an `ii` of type
+`*errors.errorString` (no `Unwrap`): the scope is contradictory -/
+axiom clear_g3_wraperr [errors.Assumptions] :
+  ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString), ⌜ii.ty = esTy⌝ ∗
+    EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
+
+/-- the type fact holds in one disjunct only, beside the guarded claim: the other path stays -/
+axiom flag_Is_g3_disj [errors.Assumptions] :
+  ⊢ (iprop(∃ ii : GoInterfaceOk, (⌜ii.ty = esTy⌝ ∨ emp) ∗ (⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }})) : IProp GF)
+
+/-- the type fact is on the left side of a sibling wand: not in force -/
+axiom flag_Is_g3_wandside [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗
+    ((⌜ii.ty = esTy⌝ -∗ emp) ∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }})) : IProp GF)
+
+/-- the held condition names a method the type has (`Error`) -/
+axiom flag_Is_g3_present [errors.Assumptions] :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Error" = some (go.Signature [] false [go.string])⌝ -∗
+    ⌜ii.ty = esTy⌝ -∗ WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- no class fixes `*errors.errorString`'s method set -/
+axiom flag_Is_g3_noclass :
+  ⊢ (iprop(∀ ii : GoInterfaceOk, ⌜methodSet ii.ty !! go!"Is" = some isSig⌝ -∗ ⌜ii.ty = esTy⌝ -∗
+    WP (App (Val #(methods ii.ty go!"Is" ii.v)) (Val #())) {{ fun _ => iprop(True) }}) : IProp GF)
+
+/-- `fmt.wrapErrIs` of an `ii` whose type is not fixed: its `Unwrap` claim stays -/
+axiom flag_Unwrap_g3_wraperr_untyped [errors.Assumptions] :
+  ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString),
+    EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
 
 end PinTest
 end Perennial

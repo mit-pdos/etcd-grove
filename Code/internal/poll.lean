@@ -6,6 +6,7 @@ public import Perennial.Code.sync
 public import Code.syscall
 public import Perennial.Code.errors
 public import Perennial.Golang.Defn
+public import TrustedCode.internal.poll
 
 @[expose] public section
 
@@ -986,6 +987,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   splicePipeFields_instance : splicePipeFields.TypeAssumptions
   splicePipe_instance : splicePipe.TypeAssumptions
   handleCopyFileRangeErr_unfold : FuncUnfold handleCopyFileRangeErr [] handleCopyFileRangeErr.impl
+  CopyFileRange_unfold : FuncUnfold CopyFileRange [] CopyFileRange.impl
+  Splice_unfold : FuncUnfold Splice [] Splice.impl
+  newPoolPipe_unfold : FuncUnfold newPoolPipe [] newPoolPipe.impl
   import_unix_Assumption : _root_.Perennial.internal.syscall.unix.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_syscall_Assumption : _root_.Perennial.syscall.Assumptions
@@ -1001,6 +1005,9 @@ attribute [instance] Assumptions.errNetClosing_instance
   Assumptions.splicePipeFields_instance
   Assumptions.splicePipe_instance
   Assumptions.handleCopyFileRangeErr_unfold
+  Assumptions.CopyFileRange_unfold
+  Assumptions.Splice_unfold
+  Assumptions.newPoolPipe_unfold
   Assumptions.import_unix_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_syscall_Assumption

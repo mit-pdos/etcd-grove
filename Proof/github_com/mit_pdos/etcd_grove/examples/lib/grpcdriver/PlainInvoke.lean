@@ -98,7 +98,12 @@ theorem plain_Invoke (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := 
   iapply HΦk
   iframe Hsend
   unfold invokeOut
-  iexact Hout
+  icases Hout with (Hn | He)
+  · ileft; iexact Hn
+  · iright
+    ihave He := grpcAttemptErr_arm _ _ _ _ _ err $$ He
+    iunfold grpcAttemptErrArm at He
+    iexact He
 
 /-- **A call that fails at once** (`grpcInvokerDone`): with a context already cancelled, or on a closed
 connection with a quiet context, the call fails with a status of code `Canceled`. -/
@@ -143,7 +148,10 @@ theorem plain_Invoke_done (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (h
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
     iempintro
   inext
-  iintro %err ⟨-, -, %Herr, #Hse, #Hcode⟩
+  iintro %err ⟨-, -, Hd⟩
+  ihave Hd := grpcCanceledErr_of_typed err $$ Hd
+  iunfold grpcCanceledErr at Hd
+  icases Hd with ⟨%Herr, #Hse, #Hcode⟩
   iapply HΦk
   iframe #
   ipureintro; exact Herr

@@ -21,6 +21,13 @@ translate = ["!*",
   "DeadlineExceededError.Error", "DeadlineExceededError.Timeout", "DeadlineExceededError.Temporary",
 ]
 
+# (etcd-grove#94 pinP, 2026-12-16) `CopyFileRange`, `Splice`, `newPoolPipe`: `opaque` bodies
+# (TrustedCode/internal/poll.lean), to which the `Assumptions` pin the table entries; nothing is claimed
+# about them. `os`'s initializer only stores `CopyFileRange` and `Splice` as function values
+# (`pollCopyFileRange`, `pollSplice`) and `splicePipePool`'s literal only stores `newPoolPipe` as its
+# `New`; no initializer runs them. Their bodies are `copy_file_range`/`splice`/`pipe2` system calls.
+trusted = ["CopyFileRange", "Splice", "newPoolPipe"]
+
 imports = ["!*", "errors", "sync", "syscall", "internal/syscall/unix"]
 
 # translate the definitions of all type declarations goose supports

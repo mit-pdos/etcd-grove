@@ -20,10 +20,22 @@ counterpart).
 * `rcCloseOk r` (persistent; sweep repairs 1, S1): `r`'s `Close` returns, `nil` (F2b-1, 2026-12-05: `(*PipeReader).Close`
   is `CloseWithError(nil)`, which returns `nil`, Go `io/pipe.go`). The pipe's reader has it
   with its `readerStreams`, for `T`; `snap.NewMessage` takes it of its reader.
+* `rcCloseWithErrOk r R` (persistent; #94 pinP, coordinator-E 7760013850): `r`'s `CloseWithError(e)`
+  returns nil, for every `e` the pipe's creator admits (`R e`): the reader end's other close. The
+  pipe's reader has it beside `rcCloseOk`, for `T`.
+* `pipeWriteErr R err` (#94 pinP, E 7760013850): what a pipe's `Write` returns as a non-nil error:
+  the value of `io.ErrClosedPipe`, or an error `e ≠ nil` the reader end was closed with
+  (`CloseWithError(e)`, so `R e`). `writerOkErr w Wr E` is `io.writerOk` without its `fmt` clause
+  (the pipe's `Write` makes no claim of its error's methods: the reader's close error has whatever
+  type the reader passed); `pipeWriteErr_ok` gives back `io.writerOk`'s clauses when the reader end is
+  closed only by `Close` (`R` empty).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import Proof.errors.ErrStr
+public import Proof.errors.ErrorStringOk
+public import Perennial.Proof.io
 
 @[expose] public section
 
@@ -60,6 +72,98 @@ def rcCloseOk (r : GoInterface) : IProp GF :=
 
 instance rcCloseOk_persistent (r : GoInterface) : Persistent (rcCloseOk (GF := GF) r) := by
   unfold rcCloseOk; infer_instance
+
+/-- **The `io.PipeReader`-like `r`'s `CloseWithError(e)` returns nil, for `R e`** (persistent; #94
+pinP, coordinator-E 7760013850): `r` is a non-nil interface whose `CloseWithError(e)` returns `nil`
+(Go `io/pipe.go:148-150`, `closeRead`, `:67-74`: the error stored once, `done` closed under a
+`sync.Once`, `return nil`), from any goroutine, any number of times, for any `e` with `R e`: the
+errors the pipe's creator lets its reader end be closed with, which a `Write` may then return
+(`pipeWriteErr`). -/
+def rcCloseWithErrOk (r : GoInterface) (R : GoInterface → Prop) : IProp GF :=
+  iprop(∃ ri : GoInterfaceOk, ⌜r = GoInterface.ok ri⌝ ∗
+    □ ∀ e : GoInterface, {{ ⌜R e⌝ }}
+      (App (Val #(methods ri.ty go!"CloseWithError" ri.v)) (Val #e))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ }})
+
+instance rcCloseWithErrOk_persistent (r : GoInterface) (R : GoInterface → Prop) :
+    Persistent (rcCloseWithErrOk (GF := GF) r R) := by
+  unfold rcCloseWithErrOk; infer_instance
+
+/-- **A non-nil error a pipe's `Write` returns** (#94 pinP, coordinator-E 7760013850; see the file
+header): Go's `pipe.write` returns `p.writeCloseError()` on every error path (`io/pipe.go:79, 92`),
+which is the reader's close error `rerr` if the writer has not closed and `rerr ≠ nil`, else
+`ErrClosedPipe` (`:117-122`); `rerr` is what the reader end's first `CloseWithError(e)` stored, with
+a nil `e` (`Close`, `:139-141`) stored as `ErrClosedPipe` (`:67-71`). So: the value of the variable
+`io.ErrClosedPipe` (which Go never writes after its initializer, `:36`), or an `e ≠ nil` the reader
+end was closed with, whose type is whatever the reader passed (`R e`, `rcCloseWithErrOk`). -/
+def pipeWriteErr (R : GoInterface → Prop) (err : GoInterface) : IProp GF :=
+  iprop(globalAddr _root_.Perennial.io.ErrClosedPipe ↦□ err ∨ ⌜err ≠ GoInterface.nil ∧ R err⌝)
+
+/-- **The `io.Writer` `w`'s contract, its errors `E`** (persistent; #94 pinP): `io.writerOk w Wr E`
+without its clause `fmtErrorOkOrNil err` (no claim of the error's methods). -/
+def writerOkErr (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : IProp GF :=
+  iprop(□ ∀ (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool),
+    {{ p ↦*{dq} chunk ∗ Wr c bs }}
+      (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
+          ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
+          (⌜err = GoInterface.nil⌝ ∨ E err) }})
+
+instance writerOkErr_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : Persistent (writerOkErr w Wr E) := by
+  unfold writerOkErr; infer_instance
+
+/-- **`writerOkErr` is `io.writerOk`** when each `E`-error is `fmtErrorOk` and an `E'`-error. -/
+theorem writerOkErr_writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E E' : GoInterface → IProp GF) :
+    writerOkErr w Wr E ∗ □ (∀ e, E e -∗ fmtErrorOk e ∗ E' e) ⊢ io.writerOk w Wr E' := by
+  iintro ⟨#Hw, #HE⟩
+  unfold writerOkErr io.writerOk
+  iintro !> %p %dq %chunk %bs %c
+  iintro %Φ !> Hpre HΦ
+  iapply Hw $$ Hpre
+  inext
+  iintro %n %err ⟨%k, Hp, HWr, %Hk, Herr⟩
+  iapply HΦ
+  iexists k
+  iframe Hp HWr
+  isplitr
+  · ipureintro; exact Hk
+  icases Herr with (%Hnil | HEe)
+  · subst Hnil
+    isplitr
+    · simp only [fmtErrorOkOrNil]; itrivial
+    · ileft; ipureintro; rfl
+  · icases HE $$ HEe with ⟨Hf, HE'⟩
+    isplitl [Hf]
+    · cases err with
+      | nil => simp only [fmtErrorOkOrNil]; itrivial
+      | ok ii => simp only [fmtErrorOkOrNil]; iexact Hf
+    · iright; iexact HE'
+
+/-- **A pipe whose reader end is closed only by `Close`** (`R` empty): every `Write` error is the
+`*errorString` `io.ErrClosedPipe` holds (`io`'s package fact, `errors.newVar`), so `fmtErrorOk` and
+`http.errStrOk`. -/
+theorem pipeWriteErr_ok [_root_.Perennial.io.Assumptions] [_root_.Perennial.errors.Assumptions] :
+    isPkgInit (PROP := IProp GF) pkg_id.io ⊢
+      □ ∀ e, pipeWriteErr (fun _ => False) e -∗ fmtErrorOk e ∗ http.errStrOk e := by
+  iintro #Hinit
+  ihave #Hi := _root_.Perennial.io.isInit_access $$ Hinit
+  iclear Hinit
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, #HCP, -⟩
+  iunfold _root_.Perennial.errors.newVar at HCP
+  icases HCP with ⟨%x, #Hg, -, #HM⟩
+  iintro !> %e He
+  unfold pipeWriteErr
+  icases He with (#He | %He)
+  · icombine Hg He gives %Heq
+    subst Heq
+    isplitl
+    · iapply EtcdGrove.errorString_fmtErrorOk x _ $$ HM
+    · iapply http.errorString_errStrOk x _ $$ HM
+  · exact He.2.elim
 
 end defs
 

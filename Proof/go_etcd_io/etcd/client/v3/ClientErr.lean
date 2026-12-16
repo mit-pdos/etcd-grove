@@ -96,26 +96,74 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : Iris.HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **An error etcd's client returns, at its dynamic type, that grpc's `status` accepts** (persistent;
+#94 pindist, 2026-12-16, ledger "the client errors' dynamic types, at the value"): `nil`, or the error
+at one of `clientErrTys`'s four types (a `*status.Error`, an `rpctypes.EtcdError`, an
+`*errors.errorString`, a `context.deadlineExceededError`) with `statusErrOk` of it. The same as
+`statusErrOk err` with `err`'s type in `clientErrTys` (`clientErrTyOk_status`, `clientErrTyOk_intro`); it is
+stated at the value, `∃ v, ⌜err = interface.mkOk T v⌝ ∗ statusErrOk (interface.mkOk T v)`, so that the
+pin gate (`etc/PinCheck.lean`, "Type facts") reads the type where `statusErrOk` calls the error's
+methods: `clientErr`'s `ii.ty ∈ clientErrTys` is a list membership, which the gate does not read. -/
+def clientErrTyOk (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨
+    (∃ v : val, ⌜err = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) v⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) v)) ∨
+    (∃ v : val, ⌜err = interface.mkOk v3rpc.rpctypes.EtcdError.ty v⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk v3rpc.rpctypes.EtcdError.ty v)) ∨
+    (∃ v : val, ⌜err = interface.mkOk
+        (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) v⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk
+        (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) v)) ∨
+    (∃ v : val, ⌜err = interface.mkOk _root_.Perennial.context.deadlineExceededError.ty v⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk
+        (interface.mkOk _root_.Perennial.context.deadlineExceededError.ty v)))
+
+instance clientErrTyOk_persistent (err : GoInterface) : Persistent (clientErrTyOk (GF := GF) err) := by
+  unfold clientErrTyOk; infer_instance
+
+open Iris.ProofMode in
+theorem clientErrTyOk_status (err : GoInterface) :
+    clientErrTyOk (GF := GF) err ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err := by
+  unfold clientErrTyOk
+  iintro (%h | ⟨%v, %h, #H⟩ | ⟨%v, %h, #H⟩ | ⟨%v, %h, #H⟩ | ⟨%v, %h, #H⟩) <;> subst h
+  · iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
+  all_goals iexact H
+
+open Iris.ProofMode in
+theorem clientErrTyOk_intro (err : GoInterface)
+    (h : ∀ ii, err = GoInterface.ok ii → ii.ty ∈ clientErrTys) :
+    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ clientErrTyOk err := by
+  unfold clientErrTyOk
+  iintro #H
+  cases err with
+  | nil => ileft; ipureintro; rfl
+  | ok ii =>
+    obtain ⟨ty, v⟩ := ii
+    have hT := h ⟨ty, v⟩ rfl
+    simp only [clientErrTys, List.mem_cons, List.not_mem_nil, or_false] at hT
+    iright
+    rcases hT with ht | ht | ht | ht <;> subst ht
+    · ileft; iexists v; iframe H; ipureintro; rfl
+    · iright; ileft; iexists v; iframe H; ipureintro; rfl
+    · iright; iright; ileft; iexists v; iframe H; ipureintro; rfl
+    · iright; iright; iright; iexists v; iframe H; ipureintro; rfl
+
 /-- **An error a client watch may close with** (persistent; k8s 7f-5, 2026-11-16, ledger "the client
-watch's element"): one grpc's `status` accepts (`statusErrOk`) and a client error, a pointer if an
-`*errors.errorString` (`closeErrP`). -/
+watch's element"): one grpc's `status` accepts at its dynamic type (`clientErrTyOk`; until #94 pindist,
+2026-12-16, `statusErrOk err`, the same with the type left to `closeErrP`) and a client error, a pointer
+if an `*errors.errorString` (`closeErrP`). -/
 def closeErrOk (err : GoInterface) : IProp GF :=
-  iprop(go_etcd_io.etcd.cache.v3.statusErrOk err ∗ ⌜closeErrP err⌝)
+  iprop(clientErrTyOk err ∗ ⌜closeErrP err⌝)
 
 instance closeErrOk_persistent (err : GoInterface) : Persistent (closeErrOk (GF := GF) err) := by
   unfold closeErrOk; infer_instance
 
 open Iris.ProofMode in
-theorem closeErrOk_nil : ⊢ closeErrOk (GF := GF) GoInterface.nil := by
-  unfold closeErrOk
-  isplitl
-  · iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
-  · ipureintro; exact closeErrP_nil
-
-open Iris.ProofMode in
 theorem closeErrOk_status (err : GoInterface) :
     closeErrOk (GF := GF) err ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err := by
-  unfold closeErrOk; iintro ⟨H, -⟩; iexact H
+  unfold closeErrOk; iintro ⟨H, -⟩; iapply clientErrTyOk_status; iexact H
 
 open Iris.ProofMode in
 theorem closeErrOk_pure (err : GoInterface) : closeErrOk (GF := GF) err ⊢ ⌜closeErrP err⌝ := by
@@ -124,7 +172,15 @@ theorem closeErrOk_pure (err : GoInterface) : closeErrOk (GF := GF) err ⊢ ⌜c
 open Iris.ProofMode in
 theorem closeErrOk_intro (err : GoInterface) (h : closeErrP err) :
     go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ closeErrOk err := by
-  unfold closeErrOk; iintro #H; iframe H; ipureintro; exact h
+  unfold closeErrOk; iintro #H
+  isplitl
+  · iapply clientErrTyOk_intro err (fun ii hi => ((h.1 (by subst hi; nofun)).2 ii hi).2.2); iexact H
+  · ipureintro; exact h
+
+open Iris.ProofMode in
+theorem closeErrOk_nil : ⊢ closeErrOk (GF := GF) GoInterface.nil := by
+  iapply closeErrOk_intro _ closeErrP_nil
+  iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
 
 open Iris.ProofMode in
 /-- An error no caller's `errors.New` value (`errCellOk`) is a pointer if an `*errorString`. -/

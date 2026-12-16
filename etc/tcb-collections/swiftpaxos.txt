@@ -27,9 +27,9 @@ axiom Perennial.encoding.gob.opaqueInitsOk 8634308199381388914
 axiom Perennial.encoding.gob.wireBytes_exists 7103369809988275534
 axiom Perennial.encoding.gob.wireBytes_peel 15891221797887876713
 axiom Perennial.encoding.gob.wireFits_of 11756192190419557718
-axiom Perennial.net.http.wp_init_first 8740695630382732450
-axiom Perennial.net.http.wp_initialize' 4612540406205850493
-axiom Perennial.os.signal.Notify.implOkUsr1Sigs 12819451620634250454
+axiom Perennial.net.http.wp_init_first 15805233910697388972
+axiom Perennial.net.http.wp_initialize' 15767300527159174535
+axiom Perennial.os.signal.Notify.implOkUsr1Sigs 6565291284805214792
 opaque Perennial.encoding.gob.Decoder.Decode.impl
 opaque Perennial.encoding.gob.Encoder.Encode.impl
 opaque Perennial.encoding.gob.NewDecoder.impl
@@ -41,6 +41,18 @@ opaque Perennial.encoding.gob.init.«1».impl
 opaque Perennial.encoding.gob.init.«2».impl
 opaque Perennial.encoding.gob.wireBytes
 opaque Perennial.encoding.gob.wireFits
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
 opaque Perennial.os.signal.Notify.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

@@ -54,7 +54,11 @@ promotes `inctx.Value`, so the chain is the `cancelCtx` link then the raw `valCt
 at grpc's key is `inctx`'s (`watchCtx`'s `"#HOut"`, in the WP form by `outgoingCtxOk_of_C`).
 (errdesc stage 1, 2026-11-20) The metadata is a per-run relation (`metadata.outMD`): of an `inctx`
 whose outgoing metadata is `md`, `ctx'`'s is `md`; until then the pure `metadata.outgoingOf` of the two
-contexts were equated, of a context the call allocates (`notes/errdesc-ghost-plan.md`). -/
+contexts were equated, of a context the call allocates (`notes/errdesc-ghost-plan.md`).
+(#94 `dyn`, 2026-12-15) `ctx'` is a `*cancelCtx` (`ctx'.ty = ptr context.cancelCtx.ty`): go1.27.3
+`src/context/context.go:241-243` returns `c := withCancel(parent)`, and `withCancel` (`:274-281`)
+returns `c := &cancelCtx{}`, on every path, so the methods `isContext ctx'` claims (`Deadline`, `Done`,
+`Err`, `Value`) are `*cancelCtx`'s, which `context.Assumptions` pins to their translated bodies. -/
 abbrev context.WithCancelValCtx.spec : Prop :=
   ∀ (p : Loc) (inctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
     (md : Option (GoString → Option (List GoString))),
@@ -66,6 +70,7 @@ abbrev context.WithCancelValCtx.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.valCtx.ty) #p)))
   {{ (ctx' : GoInterfaceOk) (γ' : context.ContextNames) (cancel : GoFunc),
       RET (PairV #(interface.ok ctx') #cancel);
+      ⌜ctx'.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
       context.cancelSpec cancel γ' iprop(True) ∗
       context.isContext ctx' { Values := ∅, Deadline := none, Done_gn := γ', PDone := iprop(True) } ∗
       metadata.outMD ctx' md ∗ metadata.outgoingCtxOkC ctx' }}

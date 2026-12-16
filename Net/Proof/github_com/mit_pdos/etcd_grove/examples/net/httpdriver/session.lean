@@ -237,7 +237,7 @@ theorem session.wp_proof
           wp_for_post
           close_tac
       subst Hnil
-      obtain ⟨rfl, rfl, Hbody⟩ := Hrvf
+      obtain ⟨rfl, rfl, Hbody, -⟩ := Hrvf
       try wp_auto
       try rw [Hbody]
       -- its body, to its end

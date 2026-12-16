@@ -57,7 +57,16 @@ trusted = ["fsFsync", "fsFlock", "fsFalloc", "fsFallocKeep", "fsOfdLock", "fsMkd
   # list (`Environ` and `Getenv` may disagree in the model: more behaviours than Go, which no
   # verified code relies on). `Setenv`, `Unsetenv`, `Clearenv` stay untranslated (a call is stuck):
   # `OsState.env` is the launch environment for the whole run.
-  "envGet"]
+  "envGet",
+  # (etcd-grove#94 pinP, 2026-12-16) `Accept`, `Accept4`, `Close`, `Faccessat`, `Getpagesize`, `mmap`,
+  # `munmap`: `opaque` bodies (TrustedCode/syscall.lean), the same in every semantics instance, to which
+  # the `Assumptions` pin the table entries; nothing is claimed about them. Initializers only store them
+  # as function values (internal/poll's `AcceptFunc`/`Accept4Func`/`CloseFunc`, internal/syscall/unix's
+  # `faccessat`, this package's `mapper` literal) or call one inside a closure they store
+  # (`Getpagesize` in netlink's `pageBufPool` `New`), so no initializer runs them; until then names-only,
+  # the table entries free (pin gate, #94). Raw system calls (`accept`, `accept4`, `close`, ...) and a
+  # linkname into the runtime (`Getpagesize`): no Go body to translate over this extension.
+  "Accept", "Accept4", "Close", "Faccessat", "Getpagesize", "mmap", "munmap"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the initializers build
 # `mmapper` and `sync.Pool` literals

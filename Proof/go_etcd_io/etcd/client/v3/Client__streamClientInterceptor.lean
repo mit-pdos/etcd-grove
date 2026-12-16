@@ -159,13 +159,14 @@ theorem Client.streamClientInterceptor.wp_proof
       (try wp_auto)
       iapply HΨ
       iframe HRr
-      icases Hres with (⟨%Herr', %γ, %Dn, %cd', #Hcs, Hst', Hrt, #Hsp⟩ | ⟨%Hcs, #Herr'⟩)
-      · ileft
+      icases Hres with (⟨%Herr', %l, %γ, %Dn, %cd', %Hcsl, #Hcs, Hst', Hrt, #Hsp⟩ | ⟨%Hcs, #Herr'⟩)
+      · subst Hcsl
+        ileft
         isplitr
         · ipureintro; exact Herr'
         iexists γ, Dn, cd'
         iframe Hst' Hrt Hsp
-        iapply (cliStreamIs_mono cs γ Req.toStreamMsg Rep.toStreamMsg Up _ _ Dn cd' clientRes
+        iapply (cliStreamIs_mono _ γ Req.toStreamMsg Rep.toStreamMsg Up _ _ Dn cd' clientRes
           grpcErrShape (fun _ => iprop(True))) $$ [] [] Hcs
         · iintro !> %a %md ⟨%Ha, #Hmd⟩
           isplitr

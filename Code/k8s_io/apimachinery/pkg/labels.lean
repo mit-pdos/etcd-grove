@@ -3,6 +3,7 @@ module
 
 public import Code.k8s_io.apimachinery.pkg.selection
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.labels
 
 @[expose] public section
 
@@ -283,6 +284,36 @@ noncomputable def Everything.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Selector.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Selector.ty))) (Var "$res0")))))
 
+/-- go: selector.go:102:26 -/
+noncomputable def nothingSelector.Matches.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc nothingSelector.ty))) (Var "n"))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- go: selector.go:103:26 -/
+noncomputable def nothingSelector.Empty.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc nothingSelector.ty))) (Var "n"))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- MatchesNothing only returns true for selectors which are definitively determined to match no objects.
     This currently only detects the `labels.Nothing()` selector, but may change over time to detect more selectors that match no objects.
 
@@ -510,11 +541,21 @@ class nothingSelector.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   underlying : go.UnderlyingDirectedEq nothingSelector.ty nothingSelector.underlying
   method_set : go.MethodSetIs nothingSelector.ty [(go!"Add", (some (go.signature.Signature [(go.GoType.SliceType Requirement.ty)] true [Selector.ty]))), (go!"DeepCopySelector", (some (go.signature.Signature [] false [Selector.ty]))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Matches", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"Requirements", (some (go.signature.Signature [] false [Requirements.ty, go.bool]))), (go!"RequiresExactMatch", (some (go.signature.Signature [go.string] false [go.string, go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType nothingSelector.ty) [(go!"Add", (some (go.signature.Signature [(go.GoType.SliceType Requirement.ty)] true [Selector.ty]))), (go!"DeepCopySelector", (some (go.signature.Signature [] false [Selector.ty]))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Matches", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"Requirements", (some (go.signature.Signature [] false [Requirements.ty, go.bool]))), (go!"RequiresExactMatch", (some (go.signature.Signature [go.string] false [go.string, go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  Empty_unfold : MethodUnfold nothingSelector.ty go!"Empty" nothingSelector.Empty.impl
+  Matches_unfold : MethodUnfold nothingSelector.ty go!"Matches" nothingSelector.Matches.impl
+  ptr_Empty_unfold : MethodUnfold (go.GoType.PointerType nothingSelector.ty) go!"Empty" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nothingSelector.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad nothingSelector.ty))) (Var "$r"))))
+  ptr_Matches_unfold : MethodUnfold (go.GoType.PointerType nothingSelector.ty) go!"Matches" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nothingSelector.ty go!"Matches"))) (App (Val (GoInstruction (GoLoad nothingSelector.ty))) (Var "$r"))))
 
 attribute [instance] nothingSelector.TypeAssumptions.type_repr
   nothingSelector.TypeAssumptions.underlying
   nothingSelector.TypeAssumptions.method_set
   nothingSelector.TypeAssumptions.ptr_method_set
+  nothingSelector.TypeAssumptions.Empty_unfold
+  nothingSelector.TypeAssumptions.Matches_unfold
+  nothingSelector.TypeAssumptions.ptr_Empty_unfold
+  nothingSelector.TypeAssumptions.ptr_Matches_unfold
 
 abbrev internalSelector [GooseExts] : Type := GoSlice
 
@@ -526,14 +567,19 @@ class internalSelector.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
   method_set : go.MethodSetIs internalSelector.ty [(go!"Add", (some (go.signature.Signature [(go.GoType.SliceType Requirement.ty)] true [Selector.ty]))), (go!"DeepCopy", (some (go.signature.Signature [] false [internalSelector.ty]))), (go!"DeepCopySelector", (some (go.signature.Signature [] false [Selector.ty]))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Matches", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"Requirements", (some (go.signature.Signature [] false [Requirements.ty, go.bool]))), (go!"RequiresExactMatch", (some (go.signature.Signature [go.string] false [go.string, go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType internalSelector.ty) [(go!"Add", (some (go.signature.Signature [(go.GoType.SliceType Requirement.ty)] true [Selector.ty]))), (go!"DeepCopy", (some (go.signature.Signature [] false [internalSelector.ty]))), (go!"DeepCopySelector", (some (go.signature.Signature [] false [Selector.ty]))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"Matches", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"Requirements", (some (go.signature.Signature [] false [Requirements.ty, go.bool]))), (go!"RequiresExactMatch", (some (go.signature.Signature [go.string] false [go.string, go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   Empty_unfold : MethodUnfold internalSelector.ty go!"Empty" internalSelector.Empty.impl
+  Matches_unfold : MethodUnfold internalSelector.ty go!"Matches" internalSelector.Matches.impl
   ptr_Empty_unfold : MethodUnfold (go.GoType.PointerType internalSelector.ty) go!"Empty" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve internalSelector.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad internalSelector.ty))) (Var "$r"))))
+  ptr_Matches_unfold : MethodUnfold (go.GoType.PointerType internalSelector.ty) go!"Matches" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve internalSelector.ty go!"Matches"))) (App (Val (GoInstruction (GoLoad internalSelector.ty))) (Var "$r"))))
 
 attribute [instance] internalSelector.TypeAssumptions.underlying
   internalSelector.TypeAssumptions.method_set
   internalSelector.TypeAssumptions.ptr_method_set
   internalSelector.TypeAssumptions.Empty_unfold
+  internalSelector.TypeAssumptions.Matches_unfold
   internalSelector.TypeAssumptions.ptr_Empty_unfold
+  internalSelector.TypeAssumptions.ptr_Matches_unfold
 
 abbrev ByKey [GooseExts] : Type := GoSlice
 

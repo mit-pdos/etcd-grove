@@ -10,7 +10,7 @@ and compares the hits with the allow-list `etc/featuregate-allow.txt`, where eac
 
   inert    a hit that mutates nothing at run time (a definition, a doc comment, an interface
            method, a helper the program never calls, another gate, the registration in
-           `k8s.io/apiserver/pkg/features`' `init` that `features.init_0_ok` models);
+           `k8s.io/apiserver/pkg/features`' `init` that `features.init_0_implOk` models);
   driver   one of the verified driver's `Set` calls, of a feature and its table value (the line's
            text includes the value: another value is another line, so not allowed);
   outside  a mutation in a program the assumption is not claimed of (`OUTSIDE`).

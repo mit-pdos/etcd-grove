@@ -140,11 +140,8 @@ theorem errorsNewOk_of
     simp only [go.isInterfaceType]
     intro h
     simp [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty] at h
-  unfold closeErrOk
-  isplitl
-  rotate_left
-  · ipureintro
-    refine ⟨fun _ => ⟨hAs, fun ii h => ?_⟩, errPtrOk_ptr x⟩
+  iapply closeErrOk_intro
+  · refine ⟨fun _ => ⟨hAs, fun ii h => ?_⟩, errPtrOk_ptr x⟩
     cases h
     refine ⟨ErrorStringLeaf.leaf _, ?_, by simp [clientErrTys]⟩
     unfold errors.AsTypeTyped

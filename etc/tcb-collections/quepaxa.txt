@@ -46,24 +46,24 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
 axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
-axiom Perennial.math.rand.Seed.wp_proof 2266238073328338155
-axiom Perennial.raxos.hyp.fmt.Println.wp_proof 13395393337229154690
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 8827952579771862072
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 15948821141016285774
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 12604784503571186989
-axiom Perennial.raxos.msg.pbEmptyT_repReg 17356101311117114187
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 4633698354323839794
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 6216406407179138966
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
-axiom grpc.Server.Serve.wp_proof 8200746982188282754
+axiom Perennial.math.rand.Seed.implOk 2503930676610064553
+axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 16588017904799543878
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 3413443053310981760
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 8959831381776713531
+axiom Perennial.raxos.msg.pbEmptyT_repReg 7113383591308457277
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 7935397700152312460
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 6342965845594064212
+axiom grpc.ClientConn.Invoke.wp_proof 7583905694455450166
+axiom grpc.Server.Serve.wp_proof 14690589263959313652
 axiom grpcCliPI_preface 8398850085999165189
 axiom grpcProtoCodec 7794370145637553488
 axiom grpcSrvAtLis 3754164526864640788
 axiom proto.EqualStatus.implOk 8659041911876047228
-axiom strings.ToLower.wp_proof 9617650465646616630
-axiom sync.Map.Delete.wp_proof 16541664277530340440
-axiom sync.Map.Load.wp_proof 4466790041158746927
-axiom sync.Map.Store.wp_proof 9042154681395999505
+axiom strings.ToLower.implOk 14179716517871294689
+axiom sync.Map.Delete.implOk 4011866764995253170
+axiom sync.Map.Load.implOk 49365369839249596
+axiom sync.Map.Store.implOk 2835006041195197643
 axiom syncMapHtm_ivt 7516068780606668613
 axiom syncMapHtm_tp 1403741162041051626
 axiom syncMapOwn_timeless 2418889099970359621
@@ -85,9 +85,21 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegex
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.gopkg_in.yaml_v2.init.«0».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

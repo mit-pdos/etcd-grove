@@ -24,7 +24,20 @@ statement depends on, and calls a dependency
   argument spec of a callback the caller supplies, a package fact's hypothesis) or a fact that holds
   both ways (an equation, an invariant), never directly by the conclusion (`etc/PinCheck.lean`,
   "Direct claims");
+- `closure` (**the translate-closure rule**, coordinator-E #94 7757960341 item 2): an entry that a
+  body the axiom's classes pin a claimed entry to calls, when that body is translated (not
+  `TrustedCode`, not an `opaque`), and that no class of the axiom pins: an instance binding it to
+  another body changes the pinned function, so the pin does not fix it. Followed through pinned
+  translated bodies, transitively (`etc/PinCheck.lean`, "The translate-closure rule"); `via` names the
+  pinned function whose body calls it. Informational (a section of the report, not baseline lines)
+  while `CLOSURE_GATING` is off; `--no-closure` leaves it out;
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
+
+`MethodResolve t m` with `t` a named type that a class of the axiom gives an interface underlying type
+(`go.UnderlyingDirectedEq t (InterfaceType …)`, a goose `TypeAssumptions`' `underlying`) is a call
+through an interface (`go.InterfaceSemantics.method_interface_ok`): a `dyn` dependency, as for an
+interface type written out (coordinator-E #94 7757960341 item 4; `etc/PinCheck.lean`, "Named interface
+types"); `--no-uly-iface` turns that off.
 
 Two rules decide more interface methods (coordinator-E, #94 7753516603; `etc/PinCheck.lean`): **G-1**,
 a fact `err = interface.mkOk T v` on a `GoInterface` (an error, a stream) is substituted in its scope,
@@ -53,16 +66,19 @@ which top-level results reach it (the roots of `.lake/tcb.json` named in `HEADLI
 collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
-                     [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [-v]
+                     [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [--no-uly-iface]
+                     [--no-closure] [-v]
     etc/pin-check.py --selftest
 
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
 finding is gone); `--check --update` removes the stale lines (the baseline only shrinks: a new
-finding still fails). `--init` writes the baseline from scratch (for the gate's introduction only).
+finding still fails), and renames a line `unpinned AX T.M` that the named-interface rule turned into
+`dyn AX .M` (the same finding, reclassified; listed as `RECLASSIFIED` by `--check`). `--init` writes the baseline from scratch (for the gate's introduction only).
 `--md FILE` writes the full list grouped by package. `--raw` keeps the Lean runs' output,
 `--reuse-raw` judges a kept output without running Lean. `--no-tyeq` (the walk without type facts)
-`--no-msguard` (method-set guards not decided) and `--no-witness` (witnesses ignored) show what those
-rules clear; never with `--check --update`. A valid witness that takes a class its axiom does not is
+`--no-msguard` (method-set guards not decided), `--no-witness` (witnesses ignored), `--no-uly-iface`
+and `--no-closure` (also with `--reuse-raw`: the kept closure findings dropped) show what those rules
+change; never with `--check --update`. A valid witness that takes a class its axiom does not is
 listed (informational: "a witness takes no class its axiom lacks", #94).
 
 Never builds: the `.olean`s must be up to date (`lake build --no-build` is checked). `$LAKE_OPTS`
@@ -89,7 +105,10 @@ LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofR
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
 HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
-KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "trunc")
+KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "closure", "trunc")
+# whether the translate-closure rule's findings gate (`closure` lines of the baseline) or are only
+# reported (an informational section); see the docstring
+CLOSURE_GATING = False
 
 
 def lean_env():
@@ -209,13 +228,25 @@ def findings(objs):
     return axs
 
 
-def finding_lines(axs):
+def closure_findings(o):
+    """The translate-closure rule's findings of an axiom: the entries its pinned translated bodies
+    call that no class of the axiom pins, but those already a finding of the statement itself."""
+    direct = {d["key"] for d in o["deps"] if category(d, o)}
+    return [c for c in o.get("closure") or [] if c["key"] not in direct]
+
+
+def finding_lines(axs, closure=None):
+    """The baseline lines of the findings (the `closure` ones only when they gate)."""
+    closure = CLOSURE_GATING if closure is None else closure
     lines = set()
     for n, o in axs.items():
         for d in o["deps"]:
             kind = category(d, o)
             if kind:
                 lines.add(f"{kind} {short(n)} {d['key']}")
+        if closure:
+            for c in closure_findings(o):
+                lines.add(f"closure {short(n)} {c['key']}")
         if o.get("trunc"):
             lines.add(f"trunc {short(n)} -")
     return lines
@@ -282,6 +313,7 @@ def report(axs, reach, colls, verbose):
               "(informational):")
         for n in nowit:
             print(f"    {short(n)}  ({', '.join(short(x) for x in axs[n]['opaqueVals'])})")
+    report_closure(axs, verbose)
     if verbose:
         typed = [(n, d) for n, o in sorted(axs.items()) for d in o["deps"]
                  if d["kind"] == "dyn-typed" and not d["pinned"] and d.get("where") == "concl"]
@@ -295,6 +327,34 @@ def report(axs, reach, colls, verbose):
             print(f"\n{PROG}: witness candidates rejected:")
             for n, w, why in rej:
                 print(f"    {short(n)}: {short(w)}: {why}")
+
+
+def report_closure(axs, verbose):
+    """The translate-closure rule's findings: gating (`closure` lines) or informational."""
+    rows = [(n, c) for n, o in sorted(axs.items()) for c in closure_findings(o)]
+    tr = sorted(short(n) for n, o in axs.items() if o.get("closureTrunc"))
+    if not rows and not tr:
+        return
+    per_ax = collections.Counter(short(n) for n, _ in rows)
+    per_key = collections.Counter(c["key"] for _, c in rows)
+    per_impl = collections.Counter(c["impl"] for _, c in rows)
+    print(f"\n{PROG}: translate-closure rule ({'gating' if CLOSURE_GATING else 'informational'}): "
+          f"{len(rows)} entries on {len(per_ax)} axioms that a translated body pinned by the axiom's "
+          f"classes calls, pinned by none of them ({', '.join(f'{k} {i}' for i, k in per_impl.most_common())}; "
+          f"{len(per_key)} distinct entries)")
+    lim = None if verbose else 15
+    print("  by axiom:")
+    for a, k in per_ax.most_common(lim):
+        print(f"    {k:5d}  {a}")
+    print("  by entry (axioms):")
+    for e, k in per_key.most_common(lim):
+        print(f"    {k:5d}  {e}")
+    if verbose:
+        print("  rows (axiom: entry, impl, via):")
+        for n, c in rows:
+            print(f"    {short(n)}: {c['key']} ({c['impl']}, via {c['via']})")
+    if tr:
+        print(f"  truncated (--fuel, or more than the body limit): {', '.join(tr)}")
 
 
 def write_md(path, axs, reach, colls):
@@ -357,10 +417,13 @@ TESTS = os.path.join("etc", "pin-tests", "PinCheckTests.lean")
 
 def selftest():
     """The gate's own tests: every axiom of `etc/pin-tests/PinCheckTests.lean` named `clear_*` has no
-    finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`. And the controls, which show the
-    `clear_` tests are not vacuous: with the rule off (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`:
-    `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and `clear_g1_*` also with `--no-subst` (G-1's
-substitution alone off: the type-fact rule before it does not clear them)."""
+    finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`, every `unpin_*` an `unpinned` one
+    and no `dyn`, every `closure_*` a `closure` one (the translate-closure rule's findings count here,
+    gating or not). And the controls, which show the tests are not vacuous: with the rule off
+    (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`: `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and
+    `clear_g1_*` also with `--no-subst` (G-1's substitution alone off: the type-fact rule before it
+    does not clear them); `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` finding and no `dyn`;
+    `closure_*` with `--no-closure` no finding."""
     def run(*flags):
         r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"),
                                             f"--test={TESTS}", *flags),
@@ -373,7 +436,8 @@ substitution alone off: the type-fact rule before it does not clear them)."""
         out = {}
         for name, o in axs.items():
             rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
-            if o.get("trunc"):
+            rows += [("closure", c["key"]) for c in closure_findings(o)]
+            if o.get("trunc") or o.get("closureTrunc"):
                 rows.append(("trunc", "-"))
             out[name.rsplit(".", 1)[-1]] = rows
         return out
@@ -389,13 +453,33 @@ substitution alone off: the type-fact rule before it does not clear them)."""
             m = "." + last.split("_")[1]
             if not any(k in ("dyn", "dyn-cb") and key == m for k, key in rows):
                 bad.append(f"{last}: expected a dyn finding {m}, got {rows}")
-    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard")):
+        elif last.startswith("unpin_"):
+            n += 1
+            if not any(k == "unpinned" for k, _ in rows) or any(k.startswith("dyn") for k, _ in rows):
+                bad.append(f"{last}: expected an unpinned finding and no dyn, got {rows}")
+        elif last.startswith("closure_"):
+            n += 1
+            if not any(k == "closure" for k, _ in rows):
+                bad.append(f"{last}: expected a closure finding, got {rows}")
+    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard")):
         ctl = run(flag)
         for last, rows in sorted(ctl.items()):
             if last.startswith(f"clear_{rule}_"):
                 n += 1
                 if not any(k in ("dyn", "dyn-cb") for k, _ in rows):
                     bad.append(f"{last} with {flag} (control): expected a dyn finding, got {rows}")
+    ctl = run("--no-uly-iface")
+    for last, rows in sorted(ctl.items()):
+        if last.startswith("flag_") and "_ul_" in last:
+            n += 1
+            if not any(k == "unpinned" for k, _ in rows) or any(k.startswith("dyn") for k, _ in rows):
+                bad.append(f"{last} with --no-uly-iface (control): expected an unpinned finding and no dyn, got {rows}")
+    ctl = run("--no-closure")
+    for last, rows in sorted(ctl.items()):
+        if last.startswith("closure_"):
+            n += 1
+            if rows:
+                bad.append(f"{last} with --no-closure (control): expected no finding, got {rows}")
     if n == 0:
         sys.exit(f"{PROG}: selftest: no tests found in {TESTS}")
     for b in bad:
@@ -418,6 +502,8 @@ def main():
     ap.add_argument("--no-tyeq", action="store_true")
     ap.add_argument("--no-witness", action="store_true")
     ap.add_argument("--no-msguard", action="store_true")
+    ap.add_argument("--no-uly-iface", action="store_true")
+    ap.add_argument("--no-closure", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
@@ -425,8 +511,9 @@ def main():
         return selftest()
     global USE_WITNESS
     USE_WITNESS = not a.no_witness
-    if (a.no_tyeq or a.no_witness or a.no_msguard) and (a.update or a.init):
-        sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness are for comparison, not for writing the baseline")
+    if (a.no_tyeq or a.no_witness or a.no_msguard or a.no_uly_iface or a.no_closure) and (a.update or a.init):
+        sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness/--no-uly-iface/--no-closure are for "
+                 "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
     names = read_tcb(a.json)
@@ -438,7 +525,8 @@ def main():
     else:
         proof_roots.check_built(PROG, lean_env())
         extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
-            + (["--no-msguard"] if a.no_msguard else [])
+            + (["--no-msguard"] if a.no_msguard else []) + (["--no-uly-iface"] if a.no_uly_iface else []) \
+            + (["--no-closure"] if a.no_closure else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")
@@ -458,6 +546,10 @@ def main():
             os.unlink(nfile)
             if raw:
                 raw.close()
+    if a.no_closure:
+        for o in objs:
+            o.pop("closure", None)
+            o.pop("closureTrunc", None)
     axs = findings(objs)
     absent = [n for n in names if n not in axs]
     report(axs, reach, colls, a.v)
@@ -480,6 +572,27 @@ def main():
         # an absent axiom's baseline lines are neither confirmed nor stale
         ab = {short(n) for n in absent}
         stale = [l for l in stale if l.split()[1] not in ab]
+    # a row the named-interface rule reclassified: `unpinned AX T.M` is now `dyn AX .M` (the dep's
+    # `ulyType` T); `--update` renames the line (the same finding, a new kind: no new row)
+    renames = []
+    for n, o in axs.items():
+        for d in o["deps"]:
+            if d.get("ulyType") and category(d, o) in ("dyn", "dyn-cb"):
+                old = f"unpinned {short(n)} {d['ulyType']}{d['key']}"
+                newl = f"{category(d, o)} {short(n)} {d['key']}"
+                if old in stale and newl in new:
+                    renames.append((old, newl))
+    if a.update and renames:
+        base = (base - {o for o, _ in renames}) | {l for _, l in renames}
+        write_baseline(a.baseline, base)
+        for o, l in renames:
+            print(f"    RENAMED {o} -> {l}")
+        print(f"{PROG}: renamed {len(renames)} baseline line(s) the named-interface rule reclassified")
+        new = [l for l in new if l not in {l for _, l in renames}]
+        stale = [l for l in stale if l not in {o for o, _ in renames}]
+    elif renames:
+        for o, l in renames:
+            print(f"    RECLASSIFIED {o} -> {l} (rerun with --check --update)")
     if a.update and stale:
         write_baseline(a.baseline, base - set(stale))
         print(f"{PROG}: removed {len(stale)} stale lines from {os.path.relpath(a.baseline)}")

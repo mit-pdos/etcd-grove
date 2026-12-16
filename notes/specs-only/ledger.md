@@ -57881,6 +57881,342 @@ Closure check: the 19 names are registered nowhere else (etcd fork `8b012706e4ed
 
 Decision: approved in principle, E #94 7740193200 (ruling (a)); the exact text goes to E (cc upamanyus) before landing.
 
+### 2026-12-15, #94 dyn (E 7753660214), zeldovich-proving-2 (dyn helper wrap), grpc's streamer returns a `*clientStreamWrapper`; a failed `RecvMsg` may have consumed responses
+
+Spec: `grpcStreamerOk`'s success arm (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`), claimed by
+`grpc.ClientConn.NewStream.wp_proof` of the streamer it hands the stream interceptor (its `dyn .SendMsg`/
+`.RecvMsg`/`.CloseSend`/`.Context` rows through `cliStreamIs`); `cliStreamIs`'s and `cliBidiStreamIs`'s
+receive error arms (`Proof/google_golang_org/grpc/InvGrpcStream.lean`).
+
+Defect: (1) `cliStreamIs cs ...` claimed `SendMsg`/`RecvMsg`/`CloseSend`/`Context` of `methods ci.ty` for an
+unfixed `ci` (the dyn batch's `*clientStream` pin, which would have fixed it, was false and is dropped:
+`notes/axiom-review/grpc-streamer-wrapper.md`). (2) The stream the streamer returns is the wrapper
+`defaultStreamInterceptor` makes, whose `RecvMsg`, on a descriptor without `ServerStreams` (a client-streaming
+RPC), receives twice; when the second receive returns a message (a server that sends two responses on such a
+method: grpc's server does not stop it) it returns a status error with both responses consumed, and when it
+returns an error, that error with the first consumed. `cliStreamIs`'s error arm gave the receiver's token back at
+the old list `L`, from which a further `RecvMsg` (the inner stream is not finished after the cardinality error)
+would claim the third response is the `|L|`-th, with `Dn a md |L|`, and its `io.EOF` `downClosed γ L`: false.
+
+Evidence: grpc-go v1.84.0 `clientconn.go:223` (`NewClient` calls `chainStreamClientInterceptors`),
+`clientconn.go:549-567` (the chain always ends with `defaultStreamInterceptor`, so `dopts.streamInt` is always
+set: with no user interceptor it is `defaultStreamInterceptor`, with one `si` the interceptor `si` receives the
+streamer `getChainStreamer(..., 0, newClientStream)`, which calls `defaultStreamInterceptor` over
+`newClientStream`), `stream.go:225-237` (`defaultStreamInterceptor` returns `&clientStreamWrapper{ClientStream:
+cs, desc: desc}` on every success), `stream.go:151-223` (the wrapper's `CloseSend`/`SendMsg`/`RecvMsg`;
+`Context` promoted from the embedded stream). The model is the same: `models/grpc/clientconn.go:358-376`
+(called at `:161`), `models/grpc/stream.go:151-237` (identical to v1.84.0's lines 151-236); its translation
+`Code/google_golang_org/grpc/chunk3.lean:309-334` (`clientStreamWrapper.TypeAssumptions`: `ptr_SendMsg_unfold`,
+`ptr_RecvMsg_unfold`, `ptr_CloseSend_unfold` the translated bodies, `ptr_Context_unfold` the promotion), part of
+`google_golang_org.grpc.Assumptions` (`clientStreamWrapper_instance`). The inner stream's behaviour the other arms
+rest on: `stream.go:1053-1181` (`clientStream.SendMsg` sets `sentLast` on a non-client-streaming descriptor and
+fails `SendMsg called after CloseSend` after it; `CloseSend` returns `nil` on repeated calls), `stream.go:1262-1300`
+(`csAttempt.recvMsg`: `io.EOF` decodes nothing, so `out` keeps the first response).
+
+Proposed change:
+- `grpcStreamerOk`'s success arm: `⌜err = nil⌝ ∗ ∃ l γ Dn cd', ⌜cs = mkOk (ptr clientStreamWrapper.ty) #l⌝ ∗
+  cliStreamIs (mkOk (ptr clientStreamWrapper.ty) #l) ...` (the rest unchanged).
+- `cliStreamIs`'s `RecvMsg` error arm: `cliStreamErr err E ∗ cliRecvTok γ L ∗ Rep.own out` becomes
+  `cliStreamErr err E ∗ (∃ L', ⌜L <+: L'⌝ ∗ cliRecvTok γ L') ∗ Rep.own out`; `cliBidiStreamIs`'s `Recv` error arm
+  likewise (it is derived from the raw end, `cliBidiStreamIs_of_raw`).
+- The other clauses are unchanged; why each holds of the wrapper, per descriptor kind, is in `grpcStreamerOk`'s
+  docstring: on a client-streaming descriptor `SendMsg` is the inner's; on a non-client-streaming one an inner
+  `io.EOF` becomes `nil` (the transport's choice of list in the inner's failed-send arm is the new list, the
+  stream being dead) and a success closes the up queue after `L ++ [m]` (`upClosed γ (L ++ [m])`), the client
+  keeping its token, from which a further `SendMsg` fails without delivering (`sentLast`) and a `CloseSend`
+  returns `nil` with `upClosed` at that list; `RecvMsg` on a server-streaming descriptor is the inner's; a second
+  `CloseSend` is reachable only after one of those, and returns `nil`.
+- `ClientConn.NewStream.spec`'s docstring: the streamer is the chain's last, `defaultStreamInterceptor` over
+  `newClientStream`; with no user interceptor `NewStream` calls `defaultStreamInterceptor` with `newClientStream`,
+  which is that streamer's call, so the spec's `none` arm (the streamer's call) stays, true as stated.
+
+Polarity: (1) a strengthening of the streamer's post (claimed by the `NewStream` axiom only; no proof makes
+it). (2) a weakening of the receive error arm, in a definition the `NewStream` axiom claims (the trusted text
+claims less) and its consumers read: every consumer drops the token on a receive error (the grpcdriver stubs and
+loops, `lessor.recvKeepAliveLoop`, `watchGRPCStream.serveWatchClient`: the loop ends), so no proof's statement
+changes. Callers adjusted: `NewStreamNoIc`, `Client.streamClientInterceptor` (destructuring the pin),
+`cliBidiStreamIs_of_raw` (unchanged proof text if `iframe` takes the arm whole). No top-level statement changes.
+
+Decision: (for the lead / E)
+### 2026-12-15, #94 7746664961 (dyn, class G1), zeldovich-proving-2 (dyn helper ctx1), the returned contexts' types pinned: `context.WithValue`, `context.WithCancel(&valCtx{..})`, `context.WithTimeout` over a weak context
+
+Spec: `Perennial.EtcdGrove.context.WithValue.spec` (`Spec/context/WithValue.lean`, axiom `context.WithValue.wp_proof`); `Perennial.EtcdGrove.context.WithCancelValCtx.spec` (`Spec/context/WithCancelValCtx.lean`, axiom `context.WithCancelValCtx.wp_proof`); the axiom `Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`).
+
+Defect: each post claims the methods of the context it returns (`mvcc.txnCtx c'`, `context.isContext c'`, `v3rpc.ctxChildErr ctx'`, the `Value` triple of `c'`: `methods c'.ty "Deadline"/"Done"/"Err"/"Value"`) without saying what type that context has, so the claim is about whatever method table a semantics instance picks for the type: an instance binding it to a panicking body refutes the axiom (the pin gate's `dyn` rows `.Deadline .Done .Err .Value` of the three axioms; class G1 of the `dyn` design, #94 7746664961: the producer's post pins the dynamic type).
+
+Evidence (go1.27.3, `src/context/context.go`): `WithValue` returns `&valueCtx{parent, key, val}` (`:738`, its only return, `:728-739`; Perennial's proved `context.WithValue.spec` returns the same type). `WithCancel` returns `c := withCancel(parent)` (`:241-243`), and `withCancel` returns `c := &cancelCtx{}` (`:274-281`). `WithTimeout` is `WithDeadline(parent, time.Now().Add(timeout))` (`:704-706`) = `WithDeadlineCause(parent, d, nil)` (`:626-628`), which returns `WithCancel(parent)` (a `*cancelCtx`) when the parent's deadline is earlier (`:637-640`), else `c := &timerCtx{..}` (`:641-643`), returned at `:648` and `:657`.
+
+Proposed change:
+- `context.WithValue.spec`: each of the three existentials over the new context (`∃ c' vs, ⌜c = GoInterface.ok c'⌝ ∗ …`) gains `⌜c'.ty = go.GoType.PointerType context.valueCtx.ty⌝` after `⌜c = GoInterface.ok c'⌝`.
+- `context.WithCancelValCtx.spec`: the post gains `⌜ctx'.ty = go.GoType.PointerType context.cancelCtx.ty⌝` (first conjunct).
+- `v3rpc.wp_WithTimeout_weak`: the post gains `⌜ctx'.ty = go.GoType.PointerType context.timerCtx.ty ∨ ctx'.ty = go.GoType.PointerType context.cancelCtx.ty⌝` (first conjunct).
+All three axioms already take `[context.Assumptions]`, whose `valueCtx`/`cancelCtx`/`timerCtx` `TypeAssumptions` pin `Deadline`, `Done`, `Err`, `Value` (and `cancel`) of the three pointer types to their translated bodies (Perennial `Code/context.lean`, `ptr_*_unfold`).
+
+Polarity: each post gains a conjunct (claims more, and it is true of the code above); no precondition changes. Callers adjusted (an intro pattern gains `-`): `lessor__KeepAlive`, `EtcdServer__Put`, `EtcdServer__Txn` (2), `traceutil/EnsureTrace`, `apply/AuthStepsX` (2), `watcher__newWatcherGRPCStream`, `EtcdServer__LeaseRenew`. No top-level statement changes. No new trusted entry, no new axiom.
+
+Not cleared by the pin (reported to the dyn lead): occurrences whose receiver is not the returned context but a value inside Perennial's own context predicates, inherited from the premise: `.Value` of the root of a `context.ctxChain` (`metadata.ctxInMD`/`outMD`, `ctxValueFrom`: "a context of another type, with its own `Value` spec") and `.cancel` of a child in a `*cancelCtx`'s `children` (`childCancelSpec`, through `isContext`'s `"#HValue"` → `isCancelCtxAny`). Only a proof of the axiom (WithValue: Perennial proves `WithValue`; this spec's context facts over its `*valueCtx` are a follow-up) clears them.
+
+Decision: under E's approved producer-pins-type pattern (#94 7742502006, 7746664961); for the dyn lead to merge.
+
+### 2026-12-15, #94 `dyn` (E 7746664961, producer-pins-type 7742502006), zeldovich-proving-2 (dyn helper err), returned values' dynamic types pinned
+
+Spec: `fmt.ErrorfStrs.spec`, `bcrypt.GenerateFromPassword.spec`, `io.MultiReader.spec`, `storage.NewBackendQuota.spec` (trust-boundary axioms' specs).
+
+Defect: each post claims the behaviour of methods of a value the function returns (`methods x.ty m`) with the value's dynamic type unconstrained, so the claim was about whatever table entry an instance binds for an arbitrary type: the pin gate's `dyn` rows (`fmt.ErrorfStrs .Error`, `bcrypt.GenerateFromPassword .Error`, `io.MultiReader .Read`, `storage.NewBackendQuota .Available .Cost`).
+
+Evidence (the pinned sources):
+- `fmt.Errorf` (go1.27.3 `src/fmt/errors.go:23-68`): `errors.New(format)` when nothing is formatted (`:31`), `errors.New(s)` with no `%w` (`:46`), `&wrapError{...}` with one `%w` (`:48-50`), `&wrapErrors{...}` with several (`:64`); `doPrintf` records a `%w` directive's argument whatever it is (`src/fmt/print.go:1052`, `:1147`), so all three are reachable with this spec's non-error arguments; `errors.New` is `&errorString{text}` (`src/errors/errors.go:64-65`).
+- bcrypt v0.57.0 `bcrypt.go:87,97`: `ErrPasswordTooLong = errors.New(...)`, an `*errors.errorString`; the other error is `InvalidCostError(cost)` (`:301`), already pinned in the post.
+- `io.MultiReader` (go1.27.3 `src/io/multi.go:73-77`): `return &multiReader{r}`.
+- etcd `server/storage/quota.go:86,102,123`: `&passthroughQuota{}` for a negative quota, else `&BackendQuota{...}`.
+
+Proposed change (posts strengthened; preconditions unchanged):
+- `fmt.ErrorfStrs.spec`: the post gains `⌜err.ty = ptr errors.errorString.ty ∨ err.ty = ptr fmt.wrapError.ty ∨ err.ty = ptr fmt.wrapErrors.ty⌝` (a fourth conjunct; the axiom already takes `fmt.Assumptions`, which pin the three `Error` methods to their translated bodies through its `errors` import and `wrapError`/`wrapErrors` type assumptions).
+- `bcrypt.GenerateFromPassword.spec`: the error branch's `IsPointerError ei` becomes `IsPointerError ei ∧ ei.ty = ptr errors.errorString.ty`; the axiom takes `[golang_org.x.crypto.bcrypt.Assumptions]` (its `errors` import pins `*errorString.Error`; `InvalidCostError.Error` stays names-only, N8's).
+- `io.MultiReader.spec`: the post's binder `(mr : GoInterface), RET #mr` becomes `(l : Loc), RET #(interface.mkOk (ptr io.multiReader.ty) #l)`, `streamReads` stated of that value (the axiom already takes `io.Assumptions`, which pin `(*multiReader).Read` to Perennial's translated body).
+- `storage.NewBackendQuota.spec`: the post `apply.isQuota q` becomes `∃ l, (⌜q = mkOk (ptr passthroughQuota.ty) #l⌝ ∗ isQuota (mkOk (ptr passthroughQuota.ty) #l)) ∨ (⌜q = mkOk (ptr BackendQuota.ty) #l⌝ ∗ isQuota (mkOk (ptr BackendQuota.ty) #l))` (the axiom already takes `storage.Assumptions`; the four methods are translated, `storage.toml`).
+
+Polarity: posts only gain facts (a caller gets more), each true of the pinned Go; the methods' claims become claims about translated bodies instead of arbitrary table entries. No precondition changes, no top-level statement changes.
+
+Callers adjusted: `EtcdServer__UserAdd.lean` (two `rcases hk with ⟨hp, -⟩ | …`), `rafthttp/createSnapBody.lean` (`cases Hmri` for `subst Hmri`), `apply/newQuotaApplierV3.lean` and `v3rpc/newBackendQuota.lean` (`isQuota q` recovered from the disjunction); `fmt.ErrorfStrs`'s callers destructure with `⟨-, -, -⟩` and are unchanged.
+
+Decision: pending (coordinator-E, with the dyn batch).
+
+### 2026-12-15, #94 7746664961 (dyn design, worked example) and 7742502006 (producer pins type), zeldovich-proving-2 (dyn helper prod), the default k8s feature gate is a `*featureGate`; `features`' `init` trusted
+
+Spec: `k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate_init` (post), the fact `featureInit`
+(`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`), `k8s_io.apiserver.pkg.features.init_0_ok` (replaced by
+`init_0_implOk`).
+
+Defect: `init_0_ok` claimed `featureGateOk g` (WPs of `methods g.ty "Enabled"`/`"Set"`) for any `g` stored in
+`DefaultMutableFeatureGate`, of a dynamic type nothing fixed, and about the table entry `@! init.«0»`: an instance
+binding `init.«0»` (or the two methods of the stored type) to a panicking body refutes it (pin gate rows `unpinned
+... init.0`, `dyn ... .Enabled`, `dyn ... .Set`). Its producer gave `∃ g, global ↦ ok g` with no type.
+
+Evidence: `featuregate.NewFeatureGate()` returns a `*featureGate` (component-base `cd2c1afd246a`,
+`featuregate/feature_gate.go:352-355`, via `NewVersionedFeatureGateWithMinCompatibility`, `:331-349`, `f :=
+&featureGate{...}; return f`); `util/feature`'s `DefaultMutableFeatureGate = featuregate.NewFeatureGate()`, and
+`DefaultFeatureGate = DefaultMutableFeatureGate` keeps the value.
+
+Change:
+- `DefaultMutableFeatureGate_init`'s post: `∃ g, ⌜g.ty = ptr featuregate.featureGate.ty⌝ ∗ global ↦ ok g` (stronger;
+  its witness stores a `*featureGate` and proves the equation by `rfl`).
+- `featureInit`: gains `⌜g.ty = ptr featuregate.featureGate.ty⌝` (stronger; its only consumers, `watchList`,
+  `noStreaming` and `features`' `wp_initialize'`, take one more `%-`/`%hg0`).
+- `Code/k8s_io/component_base/featuregate.toml`: `trusted = ["featureGate.Enabled", "featureGate.Set"]`, opaque
+  bodies in `TrustedCode/k8s_io/component_base/featuregate.lean` (`feature_gate.go:947-952`, `:361-363`).
+  NEW trusted entries.
+- `Code/k8s_io/apiserver/pkg/features.toml`: `trusted = ["init.0"]`, opaque body in
+  `TrustedCode/k8s_io/apiserver/pkg/features.lean` (`kube_features.go:347-350`). NEW trusted entry.
+- `init_0_ok` → `init_0_implOk [features.Assumptions] : ∀ g, {{ ⌜g.ty = ptr featureGate.ty⌝ ∗ global ↦□ ok g }}
+  init.«0».impl {{ featureGateOk g }}` (pre stronger, so the axiom claims less; about the opaque body and that
+  type's opaque methods, both pinned by the `Assumptions` it takes). `features`' `wp_initialize'` discharges the
+  equation from `featureInit`. No witness: `featureGateOk` is over the opaque `featureOffRaw`/`featureOnRaw`
+  (a model needs a shared reading of the gate, E's option (a)).
+- Not translating `featureGate` (E's preference): the struct and the two methods translate, but `featureGateOk`
+  would then be a proof obligation over `Enabled`'s and `Set`'s closures (versioned specs, emulation version,
+  dependency checks, klog) and over `features`' registration (`AddVersioned` of the skipped
+  `defaultVersionedKubernetesFeatureGates`): a proof project the size of etcd's own featuregate-3, not a pin.
+
+No top-level statement changes.
+
+Decision: pending (coordinator-E, with the dyn batch).
+
+### 2026-12-15, #94 7746664961, zeldovich-proving-2 (dyn helper prod), `NewLoggableTxnRequest` returns a `*txnRequestStringer`
+
+Spec: `NewLoggableTxnRequest.spec` (post).
+
+Defect: the post `txn.stringerOk s` claims `methods si.ty "String"` of a stringer of no fixed type (pin gate `dyn
+NewLoggableTxnRequest.wp_proof .String`).
+
+Evidence: `func NewLoggableTxnRequest(request *TxnRequest) fmt.Stringer { return &txnRequestStringer{request} }`
+(etcd `8b012706e`, `api/etcdserverpb/raft_internal_stringer.go:81-83`).
+
+Change: post `{{ (p : Loc), RET #(interface.mkOk (ptr etcdserverpb.txnRequestStringer.ty) #p); txn.stringerOk
+(interface.mkOk (ptr etcdserverpb.txnRequestStringer.ty) #p) }}` (stronger). Its caller
+`WarnOfExpensiveReadOnlyTxnRequest.wp_proof` unchanged. `(*txnRequestStringer).String` is names-only (N8 owns
+etcdserverpb's TrustedCode), so the row becomes dyn-typed (`*txnRequestStringer.String`, unpinned): N8 follow-up
+(trust `txnRequestStringer.String` with an opaque body, or translate it).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-15, #94 7746664961, zeldovich-proving-2 (dyn helper prod), `probing.NewProber` returns a `*prober`
+
+Spec: `probing.NewProber.spec` (post).
+
+Defect: `probing.proberOk p` claims `RemoveAll`/`Remove` of a prober of no fixed type (pin gate `dyn
+probing.NewProber.wp_proof .Remove`/`.RemoveAll`).
+
+Evidence: `func NewProber(tr http.RoundTripper) Prober { p := &prober{targets: make(map[string]*status)}; ...;
+return p }` (probing `a49e3df8f510`, `prober.go:31-39`).
+
+Change: post `{{ (l : Loc), RET #(interface.mkOk (ptr probing.prober.ty) #l); probing.proberOk (interface.mkOk (ptr
+probing.prober.ty) #l) }}` (stronger). Callers (`rafthttp.Transport.Start_ok`, `TransportStart.lean`) unchanged.
+`prober` is an axiomatized type (needs `sync`, `net/http`) and its methods names-only, so the rows become
+dyn-typed (`*prober.Remove`, `*prober.RemoveAll`, unpinned): N follow-up (trust the two methods with opaque bodies
+and a witness).
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-15, #94 7746664961, zeldovich-proving-2 (dyn helper prod), `LabelSelectorAsSelector`'s selector is a `nothingSelector` or an `internalSelector` (patch over N9b, `/shared/tmp/ps2/dyn/prod/labels.patch`)
+
+Spec: `selOk` (`Proof/k8s_io/apimachinery/pkg/apis/meta/v1/SelDefs.lean`), hence `LabelSelectorAsSelector.spec`'s and
+N9b's `implSpec`'s post.
+
+Defect: `selOk sel S` claims `Empty`/`Matches` of a selector of no fixed type (pin gate `dyn
+labels.LabelSelectorAsSelector.wp_proof .Empty`/`.Matches`).
+
+Evidence: `LabelSelectorAsSelector` (apimachinery `ef23adaea1b3` of the fork, `pkg/apis/meta/v1/helpers.go:36-77`)
+returns `labels.Nothing()` (`sharedNothingSelector`, a `nothingSelector{}`, `pkg/labels/selector.go:113-118`),
+`labels.Everything()` (`sharedEverythingSelector`, an `internalSelector{}`, `:96-98`), or `NewSelector().Add(...)`
+(an `internalSelector`, `:134`, `Add` returns `internalSelector`), or `nil` with an error.
+
+Change: `selOk` gains `⌜i.ty = labels.nothingSelector.ty ∨ i.ty = labels.internalSelector.ty⌝` (stronger; its only
+consumers, the two `daemonSetLister` proofs, take one more `%-`); labels' toml translates
+`nothingSelector.Empty`/`Matches` and trusts `internalSelector.Matches` (opaque body,
+`TrustedCode/k8s_io/apimachinery/pkg/labels.lean`, `selector.go:422-429`; NEW trusted entry); the axiom
+(`implOk`, N9b) takes `[k8s_io.apimachinery.pkg.labels.Assumptions]`. N9b's witness, if any, must return one of the
+two types.
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-15, #94 7746664961 (dyn design) and 7742502006 (producer-pins-type), zeldovich-proving-2 (dyn helper net), the Net part's response writer and bodies typed
+
+Spec: Net part, `Net/Proof/net/http/ProtoDefs.lean`'s `respOps` and `bodyOps` (so `servePre`, `handlerOk`, `Serve.spec`,
+`ServeMux.ServeHTTP.spec`), and `Net/Spec/net/http/ReadResponse.lean`'s `ReadResponse.spec_resp`.
+
+Defect: `Serve.wp_proof` (interim axiom) hands each handler a writer `w` and a request body `rd` it creates and claims,
+through `handlerOk`'s argument `servePre`, the `Header`/`WriteHeader`/`Write` WPs of `w` (`respOps`) and the `Read` WP of
+`rd` (`bodyOps`' `io.readerOk`) at `methods i.ty m` for a type nothing fixes: a goose table binding some other type's
+method to a panicking body refutes the claim (gate rows `dyn .Header .Read .Write .WriteHeader`, class Dc*).
+`ServeMux.ServeHTTP.wp_proof` passes the same `w`/`rd` on to the routed handler (same rows). `ReadResponse.wp_proof_resp`
+claims `io.readerOk bi` of the returned `Response.Body` without its type (row `dyn .Read`, class G1).
+
+Evidence: Go 1.27.3 `net/http/server.go:1105` (`conn.readRequest`: `w = &response{...}`), `:2157`
+(`serverHandler{c.server}.ServeHTTP(w, w.req)`), `:2129-2131` (`Expect: 100-continue`: `req.Body = &expectContinueReader{...}`);
+`transfer.go:574-589` (`readTransfer`: `t.Body = NoBody` or `&body{...}`), `http.go:190` (`var NoBody = noBody{}`). The Net
+model is the same (`models/net/http/server.go:1105`, `:2103`, `:2075-2077`; `transfer.go:571-587`).
+
+Change (pure strengthening of what the producers give; the consumers ignore it):
+- `respOps w …`: `∃ i, ⌜w = interface.ok i⌝ ∗ ⌜i.ty = ptr net.http.response.ty⌝ ∗ …`.
+- `bodyOps rd …`: `∃ ri, ⌜rd = interface.ok ri⌝ ∗ ⌜ri.ty = ptr body.ty ∨ ri.ty = noBody.ty ∨ ri.ty = ptr expectContinueReader.ty⌝ ∗ …`.
+- `ReadResponse.spec_resp`'s post: `rv.Body' = interface.ok bi ∧ (bi.ty = ptr body.ty ∨ bi.ty = noBody.ty)`.
+- `Net/Code/net/http.toml`: `body.Read`, `body.readLocked`, `noBody.Read`, `expectContinueReader.Read` translated with their
+  bodies (were names-only), so `net.http.Assumptions` (which the three axioms take) pins every method the pinned types are
+  claimed for (`response.Header`/`WriteHeader`/`Write` were already translated).
+
+Polarity: in `Serve.spec`/`ServeMux.ServeHTTP.spec` the facts are in `handlerOk`'s argument (given to a handler) and, for
+the mux, also in its own precondition: the mux's pre gains a fact its only producer (`Serve`) gives; handlers get one more
+fact. `ReadResponse.spec_resp`'s post gains a fact. Callers adjusted (destructuring only): httpdriver `HandlerOps.lean`,
+`echo.lean`, `teapotHandler.lean`, `session.lean`. No top-level statement changes (the Net part's).
+
+Decision: pending (coordinator-E, with the dyn batch).
+
+### 2026-12-15, #94 dyn (E 7746664961, 7742502006), zeldovich-proving-2 (dyn helper boot), `isMetaBackend` names the real backend and its `readTx`; `transport.peerRtOk` restated with the round tripper's value
+
+Spec: `isMetaBackend` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindex.lean`), the contract of the backend the
+consistent index reads its meta keys through; it is in the precondition of `consistentIndex.ConsistentIndex.spec`,
+`consistentIndex.UnsafeConsistentIndex.spec`, `RecoverSnapshotBackend.spec`, `schema.Validate.spec`,
+`bootstrappedWAL.catchUpWithBackend.spec`, `bootstrapWALFromSnapshot.spec`, and in the posts of the four interim bootstrap
+axioms (`bootstrap.wp_proofOne`/`Restart`/`Unserved`/`_dist`, through `bootOk`/`bootOkR` → `applyMeta` → `applyMetaAt`).
+Also `transport.peerRtOk` (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/Defs.lean`), in the same posts (`bootOk`'s
+`"#Hprt"`) and in `rafthttp.NewRoundTripper.spec`'s post.
+
+Defect: the bootstrap axioms' posts claim, through `isMetaBackend b`, the methods `ReadTx` of `b` and `RLock`, `RUnlock`,
+`UnsafeRange` of the `ReadTx` it returns at whatever dynamic types the values have (`methods bi.ty …`, `methods rt.ty …`):
+nothing in the statement fixes them, so a semantics instance's method table decides what those calls do (pin gate rows
+`dyn .ReadTx/.RLock/.RUnlock/.UnsafeRange`, 4 axioms). `applyMetaAt` does say `b = interface.mkOk (ptr backend) #bl`,
+but `isMetaBackend` re-binds the receiver (`∃ bi, ⌜b = ok bi⌝`) and the returned `rt` is unconstrained. Same for
+`peerRtOk`: it states `rt = ok ⟨ptr http.Transport, #t⟩` and then `roundTripperOk H rt` re-binds `ti` with `rt = ok ti`.
+
+Evidence (etcd fork `8b012706e4ed`): every backend the consistent index is given is a `*backend.backend`:
+`bootstrapBackend` sets `ci.SetBackend(be)` (`server/etcdserver/bootstrap.go:341`, `:562` after `recoverSnapshot`) with
+`be` from `serverstorage.OpenBackend` (`bootstrap.go:326`) or `RecoverSnapshotBackend` (`:557`), both `backend.New(bcfg)`
+(`server/storage/backend.go:62`, `:78`, `:82`), which is `newBackend(bcfg)` returning `*backend`
+(`server/storage/backend/backend.go:192-193`, `:218`); `applySnapshot`'s new backend is `OpenSnapshotBackend`'s, the same.
+`(*backend).ReadTx()` returns `b.readTx` (`backend.go:299`), a `*readTx` (field `readTx *readTx`, `:127`, allocated
+`:251`); `RLock`/`RUnlock` are `(*readTx)`'s (`read_tx.go:130-131`), `UnsafeRange` is `baseReadTx`'s, promoted
+(`read_tx.go:78`). The proved producers of `isMetaBackend` (`MetaSnapLaw`, `BootstrapBackendHard`, `CISaved`) already
+build it from `backend.backend.ReadTx.spec`, whose post returns `interface.mkOk (ptr readTx) #rt`. The peers' round tripper
+is `transport.NewTimeoutTransport`'s `*http.Transport` (`client/pkg/transport/timeout_transport.go:27`, through
+`rafthttp.NewRoundTripper`, `server/etcdserver/api/rafthttp/util.go:47-51`, called at `bootstrap.go:71`).
+
+Proposed change:
+- `isMetaBackend b E View RT BL := ∃ bv : val, ⌜b = interface.mkOk (ptr backend.backend) bv⌝ ∗ □ {{ True }}
+  methods (ptr backend.backend) "ReadTx" bv #() {{ (rt : GoInterfaceOk), RET ok rt; metaReadTx rt … ∗ metaReader rt … ∗
+  ⌜rt.ty = ptr backend.readTx⌝ }}` (until then `∃ bi : GoInterfaceOk, ⌜b = ok bi⌝ ∗ □ {{True}} methods bi.ty "ReadTx"
+  bi.v … {{ … metaReadTx rt … ∗ metaReader rt … }}`).
+- `transport.peerRtOk rt := ∃ t : Loc, ⌜rt = interface.mkOk (ptr http.Transport) #t⌝ ∗ □ ∀ H, http.roundTripperOk H
+  (interface.mkOk (ptr http.Transport) #t)` (until then `⌜∃ t, rt = ok ⟨ptr http.Transport, #t⟩⌝ ∗ □ ∀ H,
+  http.roundTripperOk H rt`): equivalent, only written so that the receiver's type is a fact about the bound value.
+
+Polarity: `isMetaBackend` is stronger (the receiver's type and the returned reader's type fixed). In the bootstrap
+axioms' posts that is a strengthening of the post, true of Go by the evidence; in the six specs' preconditions it is a
+strengthening of the precondition, which every caller discharges from a producer above (all build it from the real
+backend). `peerRtOk` is unchanged in meaning. No top-level statement changes.
+
+Effect on the pin gate: with the facts, `methods (ptr backend) "ReadTx"`, `methods (ptr readTx) "RLock"/"RUnlock"/
+"UnsafeRange"` are fixed keys, pinned by `storage.backend.Assumptions` (translated; reached through
+`etcdserver.Assumptions`). `methods (ptr http.Transport) "RoundTrip"` becomes a fixed key, still unpinned (net/http's
+`Transport.RoundTrip` is names-only): it clears once N2b trusts it.
+
+Decision: pending (dyn lead → coordinator-E with the dyn batch).
+
+### 2026-12-15, #94 dyn (E 7746664961, 7742502006), zeldovich-proving-2 (dyn helper grpc), the resolver wrapper grpc hands a resolver's `Build` is a `*ccResolverWrapper`
+
+Spec: `grpcResolverCCOk` (`Proof/google_golang_org/grpc/InvDial.lean`), the left side of `Build`'s triple in `connBuilderOk`, inside `grpcConn` (the precondition of `ClientConn.Invoke`, `NewStream`, `Close`: their `dyn .UpdateState`/`.ParseServiceConfig` rows, class Dc*).
+
+Defect: it claimed `UpdateState`/`ParseServiceConfig` of `methods ii.ty` for an `ii` nothing fixed: under an instance whose method table binds another type's entry, the claim (made by the three axioms whenever they build the resolver) is about that entry.
+
+Evidence: the model's `exitIdleMode` builds the resolver with `ccr := newCCResolverWrapper(cc)` (`models/grpc/model_clientconn.go:216,231`), as grpc-go v1.84.0 does on a dial with a custom dialer or without a proxy (`resolver_wrapper.go:89-90`; etcd dials with `WithContextDialer`); `ClientConn__exitIdleMode.lean` already proves the triple at `⟨ptr ccResolverWrapper.ty, #ccr⟩`.
+
+Proposed change: `grpcResolverCCOk ccv addrs := ∃ ii, ⌜ccv = ok ii⌝ ∗ ⌜ii.ty = ptr ccResolverWrapper.ty⌝ ∗ ...` (the rest unchanged). The methods are then the model's translated ones (`grpc.Assumptions`, `ccResolverWrapper.TypeAssumptions`).
+
+Polarity: a pure fact more on `Build`'s left side: `connBuilderOk` asks less of a builder (every builder proof still proves: `passthroughResolver.start`, `EtcdManualResolver.Build`, which drop it), and the one maker of the fact, `exitIdleMode` (proved), proves it by `rfl`. No top-level statement changes.
+
+Decision: pending (coordinator-E, with the dyn batch).
+
+### 2026-12-15, #94 dyn, zeldovich-proving-2 (dyn helper grpc), grpc's attempt errors stated at their dynamic types (`grpcInvokerOk`, `grpcInvokerDone`)
+
+Spec: `grpcInvokerOk`'s error arm and `grpcInvokerDone`'s error (`Proof/google_golang_org/grpc/InvGrpc.lean`), claimed by `grpc.ClientConn.Invoke.wp_proof` of the invoker it hands the interceptor chain (class G2: its `dyn .Error`/`.Is` rows through `statusErrOk`/`descIs`/`grpcErrMethodsOk`).
+
+Defect: the returned error's `Error`/`Is`/`GRPCStatus` facts were about `methods e.ty` for any `e`: under an instance swapping a method table entry they are claims about that entry. The arm already said `hasGRPCStatus err ∨ eofIs err` (a method-set fact and a global), which fixes no table entry.
+
+Evidence: grpc-go v1.84.0 `call.go:69-97` (`invoke`): its errors are `newClientStream`'s/`SendMsg`'s/`CloseSend`'s/`RecvMsg`'s, or `status.Error(codes.Internal, ...)`; each is a status error grpc makes (`status.Error`/`Errorf`/`FromContextError(...).Err()`, `&Error{s: s}`, `internal/status/status.go:125-130`; `ErrClientConnClosing`, `clientconn.go:70`; `errContextCanceled`, `rpc_util.go:1129`) or `toRPCErr`'s (`rpc_util.go:1133-1157`), which passes only `nil` and `io.EOF` (`io.go:44`, `errors.New`, `&errorString{text}`, `errors.go:64-66`) through and returns unchanged only an error `status.FromError` accepts, under the contract's bounds (no per-RPC credentials error, no retry policy) grpc's own `*status.Error`. The model, `models/grpc/call.go:69-97`, `rpc_util.go:1132-1156`, likewise. `examples/k8s7e1attack`'s `TestTypes` and `examples/k8s/etcd3`'s `TestClientErrorTypes` observe only `*status.Error` and `io.EOF`.
+
+Proposed change: the arm, its text unchanged, becomes `grpcAttemptErrArm method addrs Rep out Ψe err`; the post states `grpcAttemptErr ... err := (∃ l, ⌜err = mkOk (ptr status.Error.ty) #l⌝ ∗ grpcAttemptErrArm ... (mkOk (ptr status.Error.ty) #l)) ∨ (∃ l, ⌜err = mkOk (ptr errors.errorString.ty) #l⌝ ∗ grpcAttemptErrArm ... (mkOk (ptr errors.errorString.ty) #l))`, and `grpcInvokerDone`'s error `∃ l, ⌜err = mkOk (ptr status.Error.ty) #l⌝ ∗ grpcCanceledErr (mkOk (ptr status.Error.ty) #l)` (`grpcCanceledErr`: its text unchanged). Laws `grpcAttemptErr_arm`, `grpcCanceledErr_of_typed` give back the old arms. The arm is stated at the value (not as a sibling `⌜e.ty = T⌝`) because its facts bind the error's `GoInterfaceOk` inside `statusErrOk`/`descIs` (`∀ e, ⌜err = ok e⌝ → ...`), which a type fact about `err` does not reach (the gate's recognizer reads `ok e = mkOk T v`).
+
+Polarity: a strengthening of the invoker's post (claimed by the `Invoke` axiom only; no proof makes it). Callers adjusted with the laws: `Client.unaryClientInterceptor` (two sites), `grpcdriver.plain_Invoke`/`plain_Invoke_done` (statements unchanged), QuePaxa `Esp` (statement unchanged). No top-level statement changes.
+
+Decision: pending (coordinator-E, with the dyn batch).
+
+### 2026-12-15, #94 dyn, zeldovich-proving-2 (dyn helper grpc), grpc's streamer returns a `*clientStream`
+
+Spec: `grpcStreamerOk`'s success arm (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`), claimed by `grpc.ClientConn.NewStream.wp_proof` of the streamer it hands the stream interceptor (or calls itself) (class G2/G1: its `dyn .SendMsg`/`.RecvMsg`/`.CloseSend`/`.Context` rows through `cliStreamIs`).
+
+Defect: `cliStreamIs cs ...` claimed `SendMsg`/`RecvMsg`/`CloseSend`/`Context` of `methods ci.ty` for an unfixed `ci`.
+
+Evidence: the model's `newClientStreamWithParams` returns `cs := &clientStream{...}` on its only success (`models/grpc/stream.go:395,446`), as grpc-go v1.84.0 (`stream.go:465`; a config selector's `rpcConfig.Interceptor`, xDS-only, is not set on these connections).
+
+Proposed change: the success arm `⌜err = nil⌝ ∗ ∃ l γ Dn cd', ⌜cs = mkOk (ptr clientStream.ty) #l⌝ ∗ cliStreamIs (mkOk (ptr clientStream.ty) #l) ...` (the rest unchanged). The four methods are then the model's translated ones (`clientStream.TypeAssumptions`).
+
+Polarity: a strengthening of the streamer's post (claimed by the `NewStream` axiom only). Callers adjusted (destructuring only): `NewStreamNoIc`, `Client.streamClientInterceptor`. No top-level statement changes.
+
+Decision: REJECTED by coordinator-E (#94 7753660214): false. The chain always ends with `defaultStreamInterceptor` (grpc-go `clientconn.go:549-567`, `stream.go:225-237`; the model's `clientconn.go:365`, called at `:161`), so the stream an interceptor's streamer returns is a `&clientStreamWrapper{…}`, observably different. The pin is dropped from the dyn batch. The four rows stay. The spec defect (ours) is in `notes/axiom-review/grpc-streamer-wrapper.md`, and the follow-up fix is branch `p2-pinwrap/2026-12-15`.
+
+### 2026-12-15, #94 dyn (N8's finding), zeldovich-proving-2 (dyn helper grpc), `otelgrpc.NewServerHandler` returns a `*serverHandler`
+
+Spec: `otelgrpc.NewServerHandler.spec` (`Spec/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/NewServerHandler.lean`), its post `grpcStatsHandlerOk h` (class G1: `dyn .TagConn`/`.TagRPC`/`.HandleConn`/`.HandleRPC`).
+
+Defect: the four triples were about `methods hi.ty` for an unfixed `hi`.
+
+Evidence: otelgrpc v0.71.0 `stats_handler.go:49-91`: `h := &serverHandler{config: c}` (`:55`), its one `return h` (`:91`).
+
+Proposed change: post `∃ l, ⌜h = mkOk (ptr otelgrpc.serverHandler.ty) #l⌝ ∗ grpcStatsHandlerOk (mkOk (ptr serverHandler.ty) #l)`. The four methods of `*serverHandler` are names only (`serverHandler` is an axiomatized type: no `MethodUnfold`), so the gate lists them `dyn-typed`, unpinned: the rows stay until they are trusted opaques with NEW method axioms and witnesses (not done: `notes/axiom-review/pindyn-grpc.md`, "otelgrpc").
+
+Polarity: a strengthening of the post (an axiom's). Caller adjusted (destructuring only): `v3rpc/Server.lean`. No top-level statement changes.
+
+Decision: pending (coordinator-E, with the dyn batch).
 ### 2026-12-15, #94 7747019455 (N2b, approved as a follow-up of N2), zeldovich-proving-2, `MaxBytesReader`'s and `Request.Context`'s returned types pinned
 
 Spec: `Perennial.EtcdGrove.http.MaxBytesReader_spec` (`Proof/net/http/Boundary.lean`) and `MaxBytesReader_implSpec`/the axiom `MaxBytesReader_implOk` (`Proof/net/http/Axioms.lean`); `http.srvReqCtxOk` (`Proof/net/http/ReqContextInterim.lean`), the post of `ReqContextCtx_spec`/`ReqContextCtx_implSpec`/the axiom `ReqContext_implOk`, and a precondition of `leasehttp.renewFnOk`/`ttlFnOk`.
@@ -57991,3 +58327,82 @@ Change:
 Polarity: preconditions gain premises (claims less), discharged at every caller from facts they already had; no post changes; no top-level statement changes (every result above the changed Links already took `[HasExt reflectExt]`).
 
 Decision: approved by coordinator-E #94 7754372658 (the kind premise "or the equivalent form the post needs"); the `layoutModelled` premise and the `[HasExt reflectExt]` binder are what the body's `Value.Elem` needs (above), reported to the N lead for E.
+
+### 2026-12-15, #94 7746664961, zeldovich-proving-2 (dyn helper prod), `LabelSelectorAsSelector`'s selector is a `nothingSelector` or an `internalSelector` (branch `p2-pinlabels/2026-12-16`, after N9b landed)
+
+Spec: `selOk` (`Proof/k8s_io/apimachinery/pkg/apis/meta/v1/SelDefs.lean`), hence `LabelSelectorAsSelector.spec`'s and
+N9b's `implSpec`'s post.
+
+Defect: `selOk sel S` claims `Empty`/`Matches` of a selector of no fixed type (pin gate `dyn
+labels.LabelSelectorAsSelector.wp_proof .Empty`/`.Matches`).
+
+Evidence: `LabelSelectorAsSelector` (apimachinery `ef23adaea1b3` of the fork, `pkg/apis/meta/v1/helpers.go:36-77`)
+returns `labels.Nothing()` (`sharedNothingSelector`, a `nothingSelector{}`, `pkg/labels/selector.go:113-118`),
+`labels.Everything()` (`sharedEverythingSelector`, an `internalSelector{}`, `:96-98`), or `NewSelector().Add(...)`
+(an `internalSelector`, `:134`, `Add` returns `internalSelector`), or `nil` with an error.
+
+Change: `selOk` gains `⌜i.ty = labels.nothingSelector.ty ∨ i.ty = labels.internalSelector.ty⌝` (stronger; its only
+consumers, the two `daemonSetLister` proofs, take one more `%-`); labels' toml translates
+`nothingSelector.Empty`/`Matches` and trusts `internalSelector.Matches` (opaque body,
+`TrustedCode/k8s_io/apimachinery/pkg/labels.lean`, `selector.go:422-429`; NEW trusted entry); the axiom
+(`implOk`, N9b) also takes `[k8s_io.apimachinery.pkg.labels.Assumptions]` (besides meta/v1's). N9b gave it no witness.
+
+No top-level statement changes. Decision: pending.
+
+### 2026-12-16, #94 pinP (coordinator-E 7760013850), zeldovich-proving-2 (helper pinP-iow), `io.Pipe`'s `Write` error: the true disjunction
+
+Spec: `io.Pipe.spec` (`Spec/io/Pipe.lean`, axiom `io.Pipe.wp_proof`, `Proof/io/Pipe.lean`); vocabulary `Proof/io/Defs.lean`.
+
+Defect: the writer's contract `io.writerOk pw (pipeW pw Φ T) http.errStrOk` claimed every non-nil `Write` error is `fmtErrorOk`/`errStrOk` of some unfixed type, which is the pin rows `dyn io.Pipe.wp_proof .Error/.Is/.Unwrap`. The narrowing proposed by helper e2 ("every returned error is `ErrClosedPipe`") was rejected by coordinator-E as false of Go: `pipe.write` returns `p.writeCloseError()` (go1.27.3 = go1.26.11 `io/pipe.go:79, 92`), which returns the reader's close error `rerr` when the writer has not closed and `rerr != nil` (`:117-120`), and `rerr` is whatever the reader's `CloseWithError(err)` stored (`:148-150`, `:67-74`; nil stored as `ErrClosedPipe`, `:68-70`).
+
+Evidence: `examples/axiomcx/pipewriteerr` (`TestReaderCloseWithErrorIsAnyError`: after the reader's `CloseWithError(isAll{})`, `Write` returns `isAll{}`; the other tests: `ErrClosedPipe` after the reader's `Close`, the writer's own close, a blocked or partial `Write`).
+
+Change:
+- `io.Pipe.spec` quantifies `R : GoInterface → Prop` (after `Φ T`): the errors the reader end may be closed with. The post gives the reader, for `T`, beside `readerStreams` and `rcCloseOk`, `io.rcCloseWithErrOk pr R`: `pr.CloseWithError(e)` returns nil for `R e` (`:148-150`, `:67-74`).
+- The writer's contract is `io.writerOkErr pw (pipeW pw Φ T) (io.pipeWriteErr R)`: `io.writerOk`'s triple without its `fmtErrorOkOrNil err` clause, the non-nil error being `pipeWriteErr R err := globalAddr io.ErrClosedPipe ↦□ err ∨ ⌜err ≠ nil ∧ R err⌝`.
+- Caller `newSnapshotReaderCloser.wp_proof` takes `R := fun _ => False` (its reader goes to `snap.NewMessage`, which closes it only through `rcCloseOk`, `Close`), and gets back the old `io.writerOk … http.errStrOk` by `io.pipeWriteErr_ok` (io's package fact `errors.newVar ErrClosedPipe "io: read/write on closed pipe"`: an `*errorString`, `errorString_fmtErrorOk`, `errorString_errStrOk`) and `io.writerOkErr_writerOk`. Its spec is unchanged.
+
+Polarity: the axiom's post claims more (the error's exact value, and the reader's `CloseWithError` contract), each true of Go at the lines above; at `R` empty it implies the old post (given io's package fact, `pipeWriteErr_ok`). No caller's statement and no top-level statement changes. The post names no method of the error any more, so the three `dyn` rows clear.
+
+Decision: approved, coordinator-E 7760888091 (branch `p2-pinP-iow/2026-12-16` @ `424b2efeefb`, landed with `p2-pinP`).
+### 2026-12-16, #94 7757790827 (the interim `etcd_dist` axioms, (ii)), zeldovich-proving-2 (pindist), the client errors' dynamic types, at the value (branch `p2-pindist/2026-12-16`)
+
+Spec: `closeErrOk` (`Proof/go_etcd_io/etcd/client/v3/ClientErr.lean`), hence the posts of `etcd_dist.Watch_dist.spec`
+(`Spec/.../etcd/dist/WatchDist.lean`) and `etcd_dist.authd.WatchOn_dist.spec` (`WatchOnDist.lean`), through their elements'
+`watchStateElemP` → `watchStateRespOk`'s error arm, and of the proved in-process watch specs that state it; and
+`etcd_dist.RequestProgress_dist.spec`'s post (`WatchDist.lean`). New definition `clientErrTyOk` (same file).
+
+Defect: the pin gate's `dyn etcd_dist.{Watch_dist,authd.WatchOn_dist,RequestProgress_dist}.wp_proof .Is` (and the
+post's half of `.Error`): the posts claim `statusErrOk` of a returned error (the channel's close error; `RequestProgress`'s
+result) whose dynamic type the gate cannot read. For the two watches the type is already claimed, by `closeErrOk`'s
+`closeErrP` → `clientErr`: `ii.ty ∈ clientErrTys` (k8s 7e-1, approved by etcd-grove-81), a list membership the gate does
+not read; for `RequestProgress_dist` it is not claimed.
+
+Evidence: `clientErrTys` (`*status.Error`, `rpctypes.EtcdError`, `*errors.errorString`, `context.deadlineExceededError`) and
+its Go evidence are k8s 7e-1's (`ClientErr.lean`'s docstring: `toRPCErr`, `status.Error`, `rpctypes.Error`, `io.EOF`,
+`context.Canceled`/`DeadlineExceeded`; `examples/k8s/etcd3`'s `TestClientErrorTypes`). `RequestProgress` (etcd fork
+`3196456127`, `client/v3/watch.go:413-444`) returns `errors.New(..)` (`:419`; go1.27.3 `errors/errors.go:64-66`,
+`&errorString{text}`), `nil` (`:434`), `ctx.Err()` (`:436`, only once `ctx` is done: the precondition's `isContext`
+gives `isCtxErr`, `context.Canceled`, an `*errors.errorString`, or `context.DeadlineExceeded`, a
+`deadlineExceededError`: go1.27.3 `context/context.go:168,172-178`), `wgs.closeErr` (`:439`, the stream's close error:
+the value its closing responses carry, `:366`, `:381`, `:500`, whose type `Watch_dist`'s elements already claim), or
+its own recursive call (`:442`). Each is in `clientErrTys`.
+
+Change:
+- `clientErrTyOk err` (new, persistent): `⌜err = nil⌝ ∨` for each `T` of `clientErrTys`, `∃ v, ⌜err = interface.mkOk T v⌝ ∗
+  statusErrOk (interface.mkOk T v)`: `statusErrOk err` with the type in `clientErrTys`, stated at the value so that
+  the gate's type facts (G-1/G-2) decide `statusErrOk`'s `Error`/`Is` occurrences. Laws `clientErrTyOk_status`
+  (`⊢ statusErrOk err`) and `clientErrTyOk_intro` (from `statusErrOk err` and the type).
+- `closeErrOk err` is `clientErrTyOk err ∗ ⌜closeErrP err⌝` (was `statusErrOk err ∗ ⌜closeErrP err⌝`): equivalent
+  (`closeErrP` has the type), its four laws (`closeErrOk_nil`, `_status`, `_pure`, `_intro`) unchanged in statement;
+  the one proof that unfolded it (`ErrorsNewOk.lean`) applies `closeErrOk_intro`.
+- `RequestProgress_dist.spec`'s post is `clientErrTyOk err` (was `statusErrOk err`): claims more, the type (above). Its
+  one consumer (`isEtcdProgressNotifier_of_dist`, `client/CacheWorkDefs.lean`) takes `statusErrOk` back by
+  `clientErrTyOk_status`.
+
+Polarity: `Watch_dist`/`WatchOn_dist` and every statement through `closeErrOk`: text changed, meaning unchanged.
+`RequestProgress_dist`: the post claims more (the error's type). No precondition changes; no top-level statement
+changes. The rows from the caller-supplied preconditions (`watchClientAt`, `watchUserAt`, `leaseUserAt`,
+`memberUpL`/`memberUpOnL`, the package facts) are left, E's (i): `notes/axiom-review/pindist.md`.
+
+Decision: pending (coordinator-E, #94).

@@ -16,7 +16,7 @@
 # axiom; no `sorry`.
 roots ^RaftWitness/Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 roots ^RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/(Link|Results)\.lean$
-axiom DescribeConfChange.wp_proof 14028667838809238144
+axiom DescribeConfChange.wp_proof 1235282686744098514
 axiom proto.CloneConfState.wp_proof 659222277196526889
 axiom proto.CloneEntry.wp_proof 9211360544533571676
 axiom proto.CloneSnapshot.wp_proof 4451645838663793704
@@ -25,7 +25,19 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque pbUnmarshalLeft
