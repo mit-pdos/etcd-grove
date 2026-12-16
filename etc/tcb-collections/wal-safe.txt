@@ -24,8 +24,8 @@ axiom Perennial.runtime.init_7_implOk 17592556157448232472
 axiom Perennial.runtime.init_8_implOk 17599075784069135901
 axiom fmt.ErrorfStrs.wp_proof 17258040066367035603
 axiom fmt.SscanfWalName.wp_proof 18255759091157858522
-axiom prometheus.NewGauge.implOk 16190166328738739507
-axiom prometheus.NewHistogram.implOk 11782115169941978287
+axiom prometheus.NewGauge.implOk 254835783266427343
+axiom prometheus.NewHistogram.implOk 3373839627032689476
 axiom prometheus.histogram.Observe.implOk 1858075515303067207
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom time.Time.Format.wp_proofBroken 4618445846721919935
@@ -41,5 +41,9 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
+opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.go_uber_org.zap.Stack.impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.os.Getpagesize.impl
 opaque prometheus.metric.histogramOk
