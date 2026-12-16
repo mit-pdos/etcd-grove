@@ -79,7 +79,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-include sem in
 /-- **The trust boundary: `go_etcd_io.etcd.client.v3`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/go_etcd_io/etcd/client/v3.lean`: with `ETCD_CLIENT_DEBUG` set, `grpclog.SetLoggerV2` of a zap logger, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -90,7 +89,7 @@ error), and `grpclog.SetLoggerV2` stores in `grpclog/internal`'s logger variable
 (`grpclogInternalInit`). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place

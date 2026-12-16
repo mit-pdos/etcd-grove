@@ -44,7 +44,7 @@ axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
 axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
-axiom prometheus.histogram.Observe.implOk 1858075515303067207
+axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.CloneConfState.wp_proof 659222277196526889
 axiom proto.CloneEntry.wp_proof 9211360544533571676
 axiom proto.CloneSnapshot.wp_proof 4451645838663793704
