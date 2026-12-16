@@ -11,9 +11,9 @@
 # (examples/hraftnet/rserver/, its Link). The antithesis theorem and proofs (examples/antithesis/) are
 # under the same pattern too (their own collections: hraft-antithesis*.txt). All of raft's 188 proofs
 # are linked (`io.Copy`'s two specs by Proof/io/Copy.lean, over Perennial's sync.Pool), and every proof
-# of the driver. The closed theorems' `#print axioms`: Lean's three and Net/'s interim axiom
-# net.http.wp_initialize' (the machines' boots run net/rpc's initializer, which runs net/http's), as
-# craq's; none of hraft's own.
+# of the driver. The closed theorems' `#print axioms`: Lean's three and runtime's nine `init_N_implOk`
+# (the machines' boots run net/rpc's initializer, which runs net/http's, proved since #61, 2026-12-16,
+# where Net/'s interim axiom net.http.wp_initialize' stood), as craq's; none of hraft's own.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt --check    against the lines below

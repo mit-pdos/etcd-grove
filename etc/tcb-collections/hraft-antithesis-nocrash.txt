@@ -3,7 +3,9 @@
 # statement Hraft/Spec/.../antithesis/TopLevelRobustness.lean): every report stream the traced hashicorp raft
 # deployment (no crash, no snapshot, no pipeline) produces is accepted by the proved checker of Antithesis's model, and no
 # machine gets stuck, under every fault of the net extension. Its axioms must be a subset of hraft's
-# (etc/tcb-collections/hraft.txt): Lean's three and Net's interim `net.http.wp_initialize'`.
+# (etc/tcb-collections/hraft.txt): Lean's three and runtime's nine `init_N_implOk`
+# (reached through net/http's initializer, proved since #61, 2026-12-16; until then Net's interim
+# `net.http.wp_initialize'`).
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft-antithesis-nocrash.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft-antithesis-nocrash.txt --check    against the lines below

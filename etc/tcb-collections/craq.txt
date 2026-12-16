@@ -3,8 +3,9 @@
 # the part Craq/ (etc/goose.py's project craq). Its theorem `craq_robust`
 # (Craq/Spec/.../examples/craqnet/TopLevelRobustness.lean) rests on craq's three axioms of Go's `log`
 # (Craq/LogAx.lean: `log.Default`, `*Logger`'s `Printf`/`Println` over the opaque `StdLogger`; review
-# notes/axiom-review/dsv-fix6/log-logger-5.md) and Net's interim axioms of net/http's initializer
-# (`net.http.wp_initialize'`, `net.http.wp_init_first`), and Net's interim context axiom
+# notes/axiom-review/dsv-fix6/log-logger-5.md), runtime's nine `init_N_implOk` (each with its witness model;
+# reached through net/http's initializer, proved since #61, 2026-12-16, where Net's interim axioms
+# `net.http.wp_initialize'`/`wp_init_first` stood), and Net's interim context axiom
 # (`context.WithCancel.wp_proofValBg`; `context.WithValue.wp_proofPtr` proved 2026-12-02), on which Net's proved
 # `http.ListenAndServe` (`net.http.ListenAndServe.wp_rpc`, over `Serve.wp_rpc`) rests: existing axioms of
 # etc/tcb-baseline.txt (rpcdriver's, epaxos's, gryff's, swiftpaxos's), not new ones, hidden until
