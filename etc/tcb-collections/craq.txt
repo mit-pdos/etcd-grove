@@ -21,8 +21,8 @@ roots ^Craq/Proof/github_com/despreston/
 axiom Perennial.github_com.despreston.go_craq.LogDefault.implOk 11899509991612654240
 axiom Perennial.github_com.despreston.go_craq.LoggerPrintf.implOk 18120370752169930286
 axiom Perennial.github_com.despreston.go_craq.LoggerPrintln.implOk 12931897294827046031
-axiom Perennial.net.http.wp_init_first 15805233910697388972
-axiom Perennial.net.http.wp_initialize' 15767300527159174535
+axiom Perennial.net.http.wp_init_first 1086649738660949007
+axiom Perennial.net.http.wp_initialize' 4890372900199546692
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.Splice.impl
