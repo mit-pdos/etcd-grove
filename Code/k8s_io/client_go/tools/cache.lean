@@ -6,6 +6,10 @@ public import Code.k8s_io.client_go.tools.cache.chunk1
 public import Code.k8s_io.client_go.tools.cache.chunk2
 public import Code.k8s_io.client_go.tools.cache.chunk3
 public import Code.k8s_io.client_go.tools.cache.chunk4
+public import Code.k8s_io.client_go.tools.cache.chunk5
+public import Code.k8s_io.client_go.tools.cache.chunk6
+public import Code.k8s_io.client_go.tools.cache.chunk7
+public import Code.k8s_io.client_go.tools.cache.chunk8
 
 @[expose] public section
 

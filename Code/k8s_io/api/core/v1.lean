@@ -9,6 +9,8 @@ public import Code.k8s_io.api.core.v1.chunk4
 public import Code.k8s_io.api.core.v1.chunk5
 public import Code.k8s_io.api.core.v1.chunk6
 public import Code.k8s_io.api.core.v1.chunk7
+public import Code.k8s_io.api.core.v1.chunk8
+public import Code.k8s_io.api.core.v1.chunk9
 
 @[expose] public section
 

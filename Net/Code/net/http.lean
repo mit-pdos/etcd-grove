@@ -6,6 +6,8 @@ public import Net.Code.net.http.chunk1
 public import Net.Code.net.http.chunk2
 public import Net.Code.net.http.chunk3
 public import Net.Code.net.http.chunk4
+public import Net.Code.net.http.chunk5
+public import Net.Code.net.http.chunk6
 
 @[expose] public section
 
