@@ -189,7 +189,7 @@ axiom snap.Snapshotter.ReleaseSnapDBs.implOk 10871737983603295757
 axiom snap.Snapshotter.SaveDBFrom.implOk 17647041421607690923
 axiom sort.SliceIsSorted.wp_proof 11399543899306525664
 axiom storage.NewBackendQuota.wp_proof 11285219194103502195
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 17762511057010787215
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 1794540130448236795
 axiom streamKeyFromCtx.implOk 14324565824307989343
 axiom strings.SplitN.wp_proof 9843162369253732516
 axiom strings.ToLower.wp_proof 9617650465646616630
@@ -273,6 +273,7 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl

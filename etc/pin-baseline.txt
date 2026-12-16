@@ -657,8 +657,6 @@ dyn io.Pipe.wp_proof .Is
 dyn io.Pipe.wp_proof .Unwrap
 dyn io.Pipe.wp_proof .Write
 unpinned io.PipeWriter.CloseWithError.wp_proof *io.PipeWriter.CloseWithError
-dyn labels.LabelSelectorAsSelector.implOk .Empty
-dyn labels.LabelSelectorAsSelector.implOk .Matches
 dyn leasehttp.ClientDo.implOk .Error
 dyn leasehttp.ClientDo.implOk .Is
 dyn leasehttp.ClientDo.implOk .Unwrap
