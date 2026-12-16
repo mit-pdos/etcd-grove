@@ -619,7 +619,7 @@ G6_WANT_REJECT = {
 }
 G6_WANT_CYCLIC = ["flag_Error_g6u_cyc1", "flag_Error_g6u_cyc2"]
 G6_WANT_UNIT = {
-    "g6P": (True, ["clear_g6_reachw", "ireach_g6_reach"]),
+    "g6P": (True, ["clear_g6_reachw", "ireach_g6_hide", "ireach_g6_reach"]),
     "g6Q": (False, []),
     "g6U": (False, []),
     "g6V": (False, []),
