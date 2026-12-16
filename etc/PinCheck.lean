@@ -1422,7 +1422,7 @@ def bodyDeps (cx : Ctx) (fuel : Nat) (b : Name) : IO (Array ((String × String) 
   cx.fuel.set fuel; cx.trunc.set false; cx.msets.set {}; cx.msetFp.set (mixHash ifp 0xC105E)
   let acc ← IO.mkRef ({} : DepSet)
   let seen ← IO.mkRef ({} : Std.HashSet SeenKey)
-  walk cx acc seen b.toString true [] [] d.value
+  walk cx acc seen b.toString true [] [] [] d.value
   let tr ← cx.trunc.get
   cx.fuel.set f0; cx.trunc.set t0; cx.opaqueVals.set o0; cx.msets.set m0; cx.msetFp.set p0
   let mut out := #[]
