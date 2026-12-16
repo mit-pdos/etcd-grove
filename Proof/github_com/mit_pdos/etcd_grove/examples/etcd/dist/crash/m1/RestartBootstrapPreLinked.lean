@@ -3,6 +3,8 @@
    receives the same writer in both the ticket and the live gate. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalPreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootWiredDefsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCallerLinked
 @[expose] public section
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 100000
