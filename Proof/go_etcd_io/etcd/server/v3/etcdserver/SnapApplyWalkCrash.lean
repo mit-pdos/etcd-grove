@@ -24,6 +24,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+-- (perf, 2026-12-16) the unused-variables linter walked this file's long proofs for seconds on the build's critical path
+set_option linter.unusedVariables false
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 
