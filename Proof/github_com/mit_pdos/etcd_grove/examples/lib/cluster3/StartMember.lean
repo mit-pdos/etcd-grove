@@ -204,9 +204,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       Hgsn, %Hregs, -, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics⟩
   · iframe; iframe #
-    isplitr
-    · ipureintro; rw [HEw]; simp
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; rw [HEw]; simp
   -- the registrations' old form (`serverRegsOk`, exact since auth-mediation M1)
   replace Hregs := v3rpc.serverRegsOk_sub Hregs
   haveI := Hms

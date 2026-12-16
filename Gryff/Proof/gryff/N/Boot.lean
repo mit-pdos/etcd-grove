@@ -325,10 +325,6 @@ theorem NewReplicaDurable_wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
     iframe
     iexists _, ms ++ [m1], mls ++ [m2]
     iframe
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; iempintro
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; iempintro
     ipureintro
     simp only [List.length_append, List.length_singleton]
     refine ⟨by word, by word, by word⟩

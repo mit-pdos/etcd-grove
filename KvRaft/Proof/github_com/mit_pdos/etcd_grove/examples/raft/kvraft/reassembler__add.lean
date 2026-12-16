@@ -707,8 +707,6 @@ theorem reassembler.add.wp_proof
              iexists k + W64 1, rv', kept ++ [q], q
              rw [Hk1]
              iframe
-             isplitl []
-             · iapply BigSepL.bigSepL_nil.2; iempintro
              ipureintro; exact ⟨by word, by word⟩
          repeat clear Hif
          iclear Hdisj Hps Hpsc

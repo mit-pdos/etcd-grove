@@ -8,18 +8,18 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
-axiom klog.Errorf.wp_proof 8233753932634104155
-axiom klog.Verbose.Infof.wp_proof 15322362208023033423
-axiom pbCompactionRequestT_reg 15088682823916518653
-axiom pbCompactionResponseT_reg 4831859109151333355
-axiom pbDeleteRangeRequestT_reg 16976528564264494080
-axiom pbDeleteRangeResponseT_reg 7409490869152864787
-axiom pbPutRequestT_reg 15458087354548748996
-axiom pbPutResponseT_reg 15615434814767575098
-axiom pbRangeRequestT_reg 15182432202141484587
-axiom pbRangeResponseT_reg 17903387546231624408
-axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom grpc.ClientConn.Invoke.wp_proof 18293159425285839809
+axiom klog.Errorf.wp_proof 10047045420799555152
+axiom klog.Verbose.Infof.wp_proof 10410296231304240507
+axiom pbCompactionRequestT_reg 12510154846888686234
+axiom pbCompactionResponseT_reg 13889822365845910111
+axiom pbDeleteRangeRequestT_reg 10836479560183946450
+axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbPutRequestT_reg 3317330525982002370
+axiom pbPutResponseT_reg 6176237473032052259
+axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeResponseT_reg 12064044941462686315
+axiom proto.EqualStatus.wp_proof 1565255803338756672
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

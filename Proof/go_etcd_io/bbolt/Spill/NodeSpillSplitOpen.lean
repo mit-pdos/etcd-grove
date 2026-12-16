@@ -244,7 +244,6 @@ theorem split_open_top (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (bl 
     · iexact Hrf
     · iapply (BigSepL.bigSepL_append).2
       iframe
-      iapply BigSepL.bigSepL_nil.2; iempintro
     have hfr : ∀ x ∈ (x0 :: rest).drop 1, X1.t.objs !! x.1 = none := fun x hx => by
         have hm : x.1 ∈ (pieceRecs rN false rest (cutWs (rest.map (·.2.2))
             (rN.ws.drop x0.2.2.length)) false).map (·.1) := by

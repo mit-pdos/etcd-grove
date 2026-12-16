@@ -12,7 +12,7 @@ roots ^mvcc\.treeIndex\.wp_(Compact|Keep)$
 roots ^mvcc\.keyIndex\.wp_(compact|keep|doCompact)$
 roots ^mvcc\.wp_(Unsafe)?(Set|Read)(Scheduled|Finished)Compact$
 roots ^schedule\.(job\.)?wp_(NewJob|Do|Name)$
-axiom go_humanize.Bytes.wp_proof 14568878074299951299
+axiom go_humanize.Bytes.wp_proof 16829511260425307291
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

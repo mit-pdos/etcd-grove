@@ -93,8 +93,8 @@ theorem tmpClaims_walTmpsRes (j : Ino) (b b' : GoString) (hb : b ∈ walTmps) (h
     simp only [walTmps, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hb hb' ⊢
     rcases hb with rfl | rfl <;> rcases hb' with rfl | rfl
     · exact absurd rfl e
-    · iintro ⟨H0, H1⟩; iframe H0 H1; iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-    · iintro ⟨H1, H0⟩; iframe H0 H1; iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+    · iintro ⟨H0, H1⟩; iframe H0 H1
+    · iintro ⟨H1, H0⟩; iframe H0 H1
     · exact absurd rfl e
 
 /-- **The open handle's tail record removed** from the invariant's part (see the file header): the

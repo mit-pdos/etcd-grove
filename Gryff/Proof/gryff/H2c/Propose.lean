@@ -95,9 +95,7 @@ theorem wp_propose_send (ρ : Repl2Names) (gR ch pp : Loc) (ps : List Proposal) 
     have : i < ps.length := by
       have := (List.getElem?_eq_some_iff.1 hi).1; omega
     rw [List.getElem?_append_left this]; exact Hpr'
-  isplitr
-  · ipureintro; rw [Nat.zero_add, Hl, List.getElem?_append_right (Nat.le_refl _)]; simp
-  · iapply BigSepL.bigSepL_nil.2; itrivial
+  ipureintro; rw [Nat.zero_add, Hl, List.getElem?_append_right (Nat.le_refl _)]; simp
 
 end
 

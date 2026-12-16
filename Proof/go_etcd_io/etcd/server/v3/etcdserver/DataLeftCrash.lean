@@ -249,7 +249,6 @@ theorem dataCl_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataSu
     · unfold osClaims
       simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
       iframe H3
-      iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- A file of the new generation taken from the crash rest without the old generation's resources: the new
 generation's start resources of what the crash kept (named files are kept). -/
@@ -367,7 +366,6 @@ theorem dataClE_claims (L : GooseLocalGS GF) (e : Bool) (jd : Ino) (cd : DirCl) 
     · unfold osClaims
       simp only [BigSepL.bigSepL_cons, BigSepL.bigSepL_nil]
       iframe H3
-      iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- Two roots of one name are one (`RootsOk`'s distinct names). -/
 theorem roots_fst_inj {R : List (GoString × Ino)} (h : (R.map (·.1)).Nodup) {a : GoString} {j j' : Ino}

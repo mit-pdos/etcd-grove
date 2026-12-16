@@ -248,7 +248,7 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
         iapply Hchain $$ [-] []
         rotate_left
         · itrivial
-        iapply srvChainWP_of_ok
+        iapply srvChainWP_of_ok (Rs := Rs)
         iframe #
         iframe
         isplit
