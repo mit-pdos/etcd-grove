@@ -69,6 +69,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   bootstrapBackend_unfold : FuncUnfold bootstrapBackend [] bootstrapBackend.impl
   maybeDefragBackend_unfold : FuncUnfold maybeDefragBackend [] maybeDefragBackend.impl
   bootstrapCluster_unfold : FuncUnfold bootstrapCluster [] bootstrapCluster.impl
+  bootstrapExistingClusterNoWAL_unfold : FuncUnfold bootstrapExistingClusterNoWAL [] bootstrapExistingClusterNoWAL.impl
   bootstrapNewClusterNoWAL_unfold : FuncUnfold bootstrapNewClusterNoWAL [] bootstrapNewClusterNoWAL.impl
   bootstrapClusterWithWAL_unfold : FuncUnfold bootstrapClusterWithWAL [] bootstrapClusterWithWAL.impl
   newestSnapshotEntry_unfold : FuncUnfold newestSnapshotEntry [] newestSnapshotEntry.impl
@@ -230,6 +231,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.bootstrapBackend_unfold
   Assumptions.maybeDefragBackend_unfold
   Assumptions.bootstrapCluster_unfold
+  Assumptions.bootstrapExistingClusterNoWAL_unfold
   Assumptions.bootstrapNewClusterNoWAL_unfold
   Assumptions.bootstrapClusterWithWAL_unfold
   Assumptions.newestSnapshotEntry_unfold
