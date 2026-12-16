@@ -168,8 +168,8 @@ theorem requireLeaderKeys_of_init :
   · iapply isPkgInit_access $$ Hp
   icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkl, #Hhl, -, -, -, -, -, -⟩
   isplitl
-  · iexact Hkl
-  · iexact Hhl
+  · iexists _; iexact Hkl
+  · iexists _; iexact Hhl
 
 set_option maxHeartbeats 0 in
 theorem lessor.closeRequireLeader.wp_proof

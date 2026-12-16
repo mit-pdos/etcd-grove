@@ -411,7 +411,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
         globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
       (∃ v5 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#Hverv, -⟩
   ihave #Hpmem : isPkgInit (PROP := IProp GF)

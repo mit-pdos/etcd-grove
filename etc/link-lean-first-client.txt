@@ -128,7 +128,13 @@ errors_IsStatusErr: =_root_.Perennial.errors.wp_Is
 errors_IsDeadlineExceeded: =_root_.Perennial.errors.wp_Is
 contextErrToGRPCErr: errors_IsDeadlineExceeded errors_Is status_Error
 waitRetryBackoff: contextErrToGRPCErr
-withVersion:
+# (pinEr, 2026-12-16) `withVersion` and `WithRequireLeader` proved over their translated bodies
+# (`client/v3/ctx.go:28-51`), over grpc's `metadata` (proved over its bodies)
+metadata_MD__Copy:
+metadata_MD__Set: strings_ToLower
+metadata_Pairs: strings_ToLower
+metadata_NewOutgoingContext: =_root_.Perennial.context.wp_WithValue
+withVersion: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 # (the auth plan's C1, 2026-10-28) the token fetch: the credentials' token cell (its two methods
 # under the read/write lock, trust-boundary axioms: `notes/c1-plan.md`, finding 2) and
 # `Authenticate` through the client's `Auth`.
@@ -259,7 +265,7 @@ context_ValueKeepAlive:
 context_WithValue:
 v3_lessor__keepAliveCtxCloser: context_ValueKeepAlive
 v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor__recvKeepAliveLoop v3_lessor__deadlineLoop
-WithRequireLeader:
+WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # Item 5 (client construction, branch `construct`): `clientv3.New` (client.go: `New`, `newClient`,
 # `SetEndpoints`, `credentialsForEndpoint`, `authority`, `dialSetupOpts`, `dial`,

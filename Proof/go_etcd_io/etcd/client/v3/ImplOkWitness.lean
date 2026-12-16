@@ -4,8 +4,8 @@ model body, proved in every semantics instance with Lean's three axioms only, so
 `X.impl` as the model turns the axiom into a theorem (coordinator-E 7742304004, 7742502006).
 - `Client.Close`: the model returns `nil`; the post claims only that it returns with some error, which
   the real `Close` does (`client.go:147-159`: every step returns, `notes/axiom-review/pinN6-clientv3.md`).
-`streamKeyFromCtx`, `WithRequireLeader` and `withVersion` have none (same note: they need a shared model of
-grpc's outgoing metadata, and `streamKeyFromCtx` also of `fmt`'s `%+v` of a map).
+`streamKeyFromCtx` has none (same note: it needs a shared model of grpc's outgoing metadata and of `fmt`'s `%+v` of a
+map; `withVersion` and `WithRequireLeader`, pinEr 2026-12-16, are proved over their translated bodies).
 -/
 module
 
