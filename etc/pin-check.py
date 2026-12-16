@@ -358,7 +358,7 @@ TESTS = os.path.join("etc", "pin-tests", "PinCheckTests.lean")
 def selftest():
     """The gate's own tests: every axiom of `etc/pin-tests/PinCheckTests.lean` named `clear_*` has no
     finding, every `flag_<M>_*` a `dyn`/`dyn-cb` finding for `.M`. And the controls, which show the
-    `clear_` tests are not vacuous: with the rule off (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`:
+    `clear_` tests are not vacuous: with the rule off (`clear_g1_*`: `--no-tyeq`; `clear_g2_*`, `clear_g3_*`:
     `--no-msguard`) each has a `dyn`/`dyn-cb` finding, and `clear_g1_*` also with `--no-subst` (G-1's
 substitution alone off: the type-fact rule before it does not clear them)."""
     def run(*flags):
@@ -389,7 +389,7 @@ substitution alone off: the type-fact rule before it does not clear them)."""
             m = "." + last.split("_")[1]
             if not any(k in ("dyn", "dyn-cb") and key == m for k, key in rows):
                 bad.append(f"{last}: expected a dyn finding {m}, got {rows}")
-    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard")):
+    for rule, flag in (("g1", "--no-tyeq"), ("g1", "--no-subst"), ("g2", "--no-msguard"), ("g3", "--no-msguard")):
         ctl = run(flag)
         for last, rows in sorted(ctl.items()):
             if last.startswith(f"clear_{rule}_"):

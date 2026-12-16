@@ -802,6 +802,41 @@ def isVarApp (e : Expr) : Bool :=
   | .const c _ => c == `_pinCheckVar
   | _ => false
 
+/-! ### Guards contradicted by a later type fact (G-3; coordinator-E, #94 7757790827)
+
+A method-set condition `methodSet T !! m = some _` taken as a hypothesis (the left side of a
+`→`/`-∗`, an `if`'s condition in its `then` branch) or asserted as a fact (a conjunct of a `∗`/`∧`
+scope, inside a `⌜…⌝`, Lean `∧`s split) is **held** in the scope it governs, and G-2's check
+(`guardFalse`) is repeated wherever a scope's type facts grow (`walk`'s `under`): when a type fact in
+force there fixes `T` to a type whose exact method set (a `go.MethodSetIs` fact of a class the axiom
+takes) lacks `m`, that scope is contradictory and not walked. The type fact must be in force on the
+path being walked: one of that scope's own type facts (a conjunct beside it, a wand's left side
+enclosing it, the axiom's hypotheses), in the alternative of a disjunction the walk is in. A fact in one
+disjunct does not discharge the other disjunct's path (`∨`: each alternative walked, the others
+unaffected), and a fact on the left side of a sibling wand is not in force at all (`eqAlts` stops at a
+wand), so neither prunes anything: `flag_*_g3_disj`, `flag_*_g3_wandside`. Held conditions do not
+cross a definition's unfolding (it starts with none: fewer prunes, never more). `grpcErrMethodsOk`'s
+`⌜methodSet e.ty !! "Is" = some _⌝ → … descIs (ok e) m -∗ … methods e.ty "Is"` (the `EtcdError`
+disjunct of `descIs`: `EtcdError` has no `Is`) and `fmt.wrapErrIs`'s asserted `methodSet ii.ty !!
+"Unwrap" = some _` beside a type fact `ii.ty = *errors.errorString` (which has no `Unwrap`) are the
+cases. -/
+
+/-- The method-set conditions `methodSet _ !! _ = some _` of a proposition (inside `⌜…⌝`, `□`, Lean
+`∧`s split): those `walk` holds (G-3). -/
+def guardsOf (e : Expr) : List Expr :=
+  let rec go (p : Expr) (fuel : Nat) : List Expr :=
+    match fuel with
+    | 0 => []
+    | fuel + 1 =>
+      let p := p.consumeMData
+      if p.isAppOfArity ``And 2 then go (p.getArg! 0) fuel ++ go (p.getArg! 1) fuel
+      else if p.isAppOfArity ``Eq 3 &&
+          ((p.getArg! 1).consumeMData.isAppOf ``Option.some || (p.getArg! 2).consumeMData.isAppOf ``Option.some) &&
+          (p.find? fun x => x.isConstOf `Perennial.methodSet || x.isConstOf `Perennial.GoTypeFns.methodSet ||
+            x.isConstOf `Perennial.GMap.lookup).isSome then [p]
+      else []
+  go (pureOf e) 16
+
 /-! ### Direct claims and claims through a callback (etcd-grove#94 `dyn`, change 2)
 
 The walk keeps, beside the polarity, the stack of the left sides it is in: `0` the left side of a
@@ -835,8 +870,8 @@ def runMeta (env : Environment) (x : MetaM α) (hb : Nat := 0) : IO α := do
 abbrev SeenKey := Expr × Bool × UInt64
 
 partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet SeenKey))
-    (prov : String) (pos : Bool) (fl : List UInt8) (eqs : Eqs) (e : Expr) : IO Unit := do
-  let sk : SeenKey := (e, pos, mixHash (hash fl) (hash eqs))
+    (prov : String) (pos : Bool) (fl : List UInt8) (eqs : Eqs) (gs : List Expr) (e : Expr) : IO Unit := do
+  let sk : SeenKey := (e, pos, mixHash (mixHash (hash fl) (hash eqs)) (hash gs))
   if (← seen.get).contains sk then return
   seen.modify (·.insert sk)
   let env := cx.env
@@ -852,15 +887,19 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       add "dynT" (methKey env t m) (methImplName env t m) ms
     else add "method" (methKey env t m) (methImplName env t m)
   let walkAt := walk cx acc seen prov
-  let go := walkAt pos fl eqs
+  let go := walkAt pos fl eqs gs
   let alts (l : Expr) : List Eqs := if cx.tyeq then eqAlts env l else [[]]
   let inst (d b : Expr) : IO Expr := do
     if cx.tyeq && (← needsName cx d) then return b.instantiate1 (← freshVar cx)
     return b.instantiate1 dummy
-  -- a scope under the facts of `alt` (type facts added, substitutions applied: G-1)
-  let under (alt : Eqs) (es : List Expr) : IO Unit := do
+  -- a scope under the facts of `alt` (type facts added, substitutions applied: G-1), holding the
+  -- method-set conditions `gs'`: not walked if one is false under its type facts (G-3)
+  let under (alt : Eqs) (gs' : List Expr) (es : List Expr) : IO Unit := do
     let (eqs', es') := extendScope eqs (if cx.subst then alt else alt.filter (!isSubstFact ·)) es
-    for x in es' do walkAt pos fl eqs' x
+    if cx.guards && !gs'.isEmpty then
+      let ms ← cx.msets.get
+      if gs'.any (guardFalse ms env eqs') then return
+    for x in es' do walkAt pos fl eqs' gs' x
   -- a method-set guard the axiom's classes decide false (G-2)
   let gFalse (cond : Expr) : IO Bool := do
     if !cx.guards then return false
@@ -868,7 +907,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
   match e with
   | .forallE _ d b _ =>
     let nondep := !b.hasLooseBVar 0
-    walkAt (!pos) (pushFlip fl (if nondep && isVarApp b then 1 else 0)) eqs d
+    walkAt (!pos) (pushFlip fl (if nondep && isVarApp b then 1 else 0)) eqs gs d
     match memForall? b with
     | some (xs, body) =>
       -- `∀ x ∈ [a, ...], P x`: walk `P a`, ... (the membership proof instantiated by a dummy)
@@ -878,7 +917,8 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       if nondep then
         -- `c → P` with `c` a false method-set guard: `True`
         if ← gFalse d then return
-        for alt in alts d do under alt [b']
+        let gs' := gs ++ guardsOf d
+        for alt in alts d do under alt gs' [b']
       else go b'
   | .lam _ d b _ => go d; go (← inst d b)
   | .letE _ t v b _ => go t; go v; go (b.instantiate1 v)
@@ -893,21 +933,24 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       if (c == nWand || c == nImp || c == nEntails) && n ≥ 2 then
         for a in args[:n-2] do go a
         let l := args[n-2]!; let r := args[n-1]!
-        walkAt (!pos) (pushFlip fl (if isVarApp r then 1 else 0)) eqs l
+        walkAt (!pos) (pushFlip fl (if isVarApp r then 1 else 0)) eqs gs l
         -- `⌜c⌝ -∗ P` / `⌜c⌝ → P` with `c` a false method-set guard: `True`
         if ← gFalse l then return
-        for alt in alts l do under alt [r]
+        let gs' := gs ++ guardsOf l
+        for alt in alts l do under alt gs' [r]
         return
       if ((c == nSep || c == nAnd) && n == 4) || (c == ``And && n == 2) then
         let cs := conjuncts e
         let as := if cx.tyeq then cs.foldl (fun a l => prodAlts a (eqAlts env l)) [[]] else [[]]
-        for alt in as do under alt cs
+        let gs' := gs ++ cs.flatMap guardsOf
+        for alt in as do under alt gs' cs
         return
       if (c == ``ite || c == ``dite) && n == 5 then
         go args[0]!; go args[1]!; go args[2]!
         -- `if c then A else B` with `c` a false method-set guard: `B`
         unless ← gFalse args[1]! do
-          for alt in (if cx.tyeq then propAlts env args[1]! else [[]]) do under alt [args[3]!]
+          for alt in (if cx.tyeq then propAlts env args[1]! else [[]]) do
+            under alt (gs ++ guardsOf args[1]!) [args[3]!]
         go args[4]!
         return
       -- a `match` on a constructor (`GoInterface.ok ⟨T, v⟩` after a G-1 substitution): its branch
@@ -920,7 +963,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
           catch _ => pure none
         if let some e' := r then go e'; return
       if bothWays.contains c then
-        for a in args do walkAt pos (pushFlip fl 2) eqs a
+        for a in args do walkAt pos (pushFlip fl 2) eqs gs a
         return
       if (c == nForall || c == nExists) then
         for a in args do go a
@@ -957,7 +1000,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
                     let seen' ← IO.mkRef ({} : Std.HashSet SeenKey)
                     let t0 ← cx.trunc.get
                     cx.trunc.set false
-                    walk cx acc' seen' c.toString pos fl ceqs e'.headBeta
+                    walk cx acc' seen' c.toString pos fl ceqs [] e'.headBeta
                     let r := (← acc'.get, ← cx.trunc.get)
                     cx.trunc.set (t0 || r.2)
                     -- a truncated walk is not cached (a later walk may have fuel left)
@@ -977,7 +1020,7 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
               if (← cx.fuel.get) = 0 then cx.trunc.set true; pure false
               else
                 cx.fuel.modify (· - 1)
-                walk cx acc seen c.toString pos fl eqs e'.headBeta; pure true
+                walk cx acc seen c.toString pos fl eqs [] e'.headBeta; pure true
         else pure false
       unless unfolded do
         for a in args do go a
@@ -1229,7 +1272,7 @@ def checkSpecHyp (cx : Ctx) (cmemo : ClassMemo) (pinTys : Array Expr) (t : Expr)
   let seen ← IO.mkRef ({} : Std.HashSet SeenKey)
   let f0 ← cx.fuel.get
   cx.fuel.set 20000
-  walk cx acc seen "" true [] [] t
+  walk cx acc seen "" true [] [] [] t
   cx.fuel.set f0
   for ((kind, key), d) in (← acc.get) do
     unless d.pos do continue
@@ -1290,13 +1333,16 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.Hash
   let seenH ← IO.mkRef ({} : Std.HashSet SeenKey)
   let seenC ← IO.mkRef ({} : Std.HashSet SeenKey)
   for (hyps, other, concl) in insts do
-    for h in hyps do walk cx accH seenH "" true [] [] h
-    for o in other do walk cx accC seenC "" false [] [] o
+    for h in hyps do walk cx accH seenH "" true [] [] [] h
+    for o in other do walk cx accC seenC "" false [] [] [] o
     -- the hypotheses' type facts hold in the conclusion
     let alts := if cx.tyeq then hyps.foldl (fun a h => prodAlts a (eqAlts env h)) [[]] else [[]]
     for alt in alts do
       let (eqs', cs) := extendScope [] (if cx.subst then alt else alt.filter (!isSubstFact ·)) [concl]
-      for c in cs do walk cx accC seenC "" true [] eqs' c
+      -- the hypotheses' method-set conditions held in the conclusion (G-3)
+      let hgs := hyps.toList.flatMap guardsOf
+      unless cx.guards && hgs.any (guardFalse (← cx.msets.get) env eqs') do
+        for c in cs do walk cx accC seenC "" true [] eqs' hgs c
   -- a method a type fact fixed (`dynT`, its key `T.m`): pinned, it is no finding; unpinned, it stays
   -- the interface-method finding it was (`dyn .m`, so that the rewrite only clears findings); both
   -- listed (`dyn-typed`) with the type
