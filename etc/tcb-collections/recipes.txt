@@ -7,16 +7,16 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
-axiom fmt.Sscanf.wp_proof 3063580226905523731
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
+axiom fmt.Sscanf.implOk 11943292000790109661
+axiom grpc.ClientConn.Invoke.wp_proof 4305413051878093880
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
 axiom pbDeleteRangeResponseT_reg 2175687370221489318
 axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 10169320547021492315
-axiom pbTxnResponseT_reg 12988445844586903476
+axiom pbTxnRequestT_reg 11411097328395423977
+axiom pbTxnResponseT_reg 4909425465121700338
 axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
@@ -68,6 +68,10 @@ opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -84,6 +88,14 @@ opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

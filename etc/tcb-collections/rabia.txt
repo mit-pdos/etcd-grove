@@ -27,21 +27,21 @@ axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 1674604408013815047
 axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 6568657912729063725
 axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 16511513367928369784
 axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4580581003674777832
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 17657803943099980074
-axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 8684033897607449332
-axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 14311450745580465370
-axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 409175413018651953
-axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 1608700515625229761
-axiom Perennial.os.signal.Notify.implOkQuietSigs 6460324569243999945
-axiom Perennial.runtime.init_0_implOk 2073597028867437181
-axiom Perennial.runtime.init_1_implOk 15652516644263370511
-axiom Perennial.runtime.init_2_implOk 12904811012962445282
-axiom Perennial.runtime.init_3_implOk 11405850961360547074
-axiom Perennial.runtime.init_4_implOk 9269803476589998276
-axiom Perennial.runtime.init_5_implOk 8520621303373712997
-axiom Perennial.runtime.init_6_implOk 14790977979257234402
-axiom Perennial.runtime.init_7_implOk 17592556157448232472
-axiom Perennial.runtime.init_8_implOk 17599075784069135901
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 1737069171030903664
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 5397014779651226686
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 7599032177388144
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 726480464442555427
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 12554893541384083435
+axiom Perennial.os.signal.Notify.implOkQuietSigs 5558691017405861651
+axiom Perennial.runtime.init_0_implOk 1826516768447594204
+axiom Perennial.runtime.init_1_implOk 6800558939145117807
+axiom Perennial.runtime.init_2_implOk 5656502263473519989
+axiom Perennial.runtime.init_3_implOk 13501467422921029709
+axiom Perennial.runtime.init_4_implOk 14691960782323200395
+axiom Perennial.runtime.init_5_implOk 17325883398916983782
+axiom Perennial.runtime.init_6_implOk 8296636763046924183
+axiom Perennial.runtime.init_7_implOk 17045065455593334413
+axiom Perennial.runtime.init_8_implOk 14560803107469189001
 opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«0».impl
 opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«1».impl
 opaque Perennial.github_com.gogo.protobuf.proto.RegisterEnum.impl
@@ -50,5 +50,17 @@ opaque Perennial.github_com.gogo.protobuf.proto.RegisterType.impl
 opaque Perennial.github_com.gogo.protobuf.proto.init.«0».impl
 opaque Perennial.github_com.gogo.protobuf.proto.init.«1».impl
 opaque Perennial.github_com.gogo.protobuf.proto.init.«2».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
 opaque Perennial.os.signal.Notify.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

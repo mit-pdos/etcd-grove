@@ -8,7 +8,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 17721799105582811586
+axiom grpc.ClientConn.Invoke.wp_proof 4305413051878093880
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.Infof.implOk 11012820727328690850
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -70,6 +70,10 @@ opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.k8s_io.apimachinery.pkg.api.meta.GetItemsPtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
@@ -114,6 +118,14 @@ opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

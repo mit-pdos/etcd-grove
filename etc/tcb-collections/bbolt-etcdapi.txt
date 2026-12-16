@@ -12,17 +12,29 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/
 axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
 axiom Perennial.runtime.GOOS_linux 7995385772255439103
-axiom Perennial.runtime.init_0_implOk 2073597028867437181
-axiom Perennial.runtime.init_1_implOk 15652516644263370511
-axiom Perennial.runtime.init_2_implOk 12904811012962445282
-axiom Perennial.runtime.init_3_implOk 11405850961360547074
-axiom Perennial.runtime.init_4_implOk 9269803476589998276
-axiom Perennial.runtime.init_5_implOk 8520621303373712997
-axiom Perennial.runtime.init_6_implOk 14790977979257234402
-axiom Perennial.runtime.init_7_implOk 17592556157448232472
-axiom Perennial.runtime.init_8_implOk 17599075784069135901
-axiom os.Getpagesize.implOk 6133761064333032502
-axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
-axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom strings.ToLower.wp_proof 9617650465646616630
+axiom Perennial.runtime.init_0_implOk 1826516768447594204
+axiom Perennial.runtime.init_1_implOk 6800558939145117807
+axiom Perennial.runtime.init_2_implOk 5656502263473519989
+axiom Perennial.runtime.init_3_implOk 13501467422921029709
+axiom Perennial.runtime.init_4_implOk 14691960782323200395
+axiom Perennial.runtime.init_5_implOk 17325883398916983782
+axiom Perennial.runtime.init_6_implOk 8296636763046924183
+axiom Perennial.runtime.init_7_implOk 17045065455593334413
+axiom Perennial.runtime.init_8_implOk 14560803107469189001
+axiom os.Getpagesize.implOk 12657583907710482116
+axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom sort.SliceIsSorted.implOk 8378477235256374625
+axiom strings.ToLower.implOk 14179716517871294689
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

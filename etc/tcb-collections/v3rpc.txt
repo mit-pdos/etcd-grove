@@ -22,21 +22,21 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 5144985388051148841
-axiom EtcdServer.rangeStream.implOk 8528080365138980465
+axiom EtcdServer.leaseTimeToLive.implOk 15344271135115305127
+axiom EtcdServer.rangeStream.implOk 3252528782518218399
 axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
-axiom RangeRequest.String.implOk 960913599424836683
+axiom RangeRequest.String.implOk 7209948192738880569
 axiom bcrypt.GenerateFromPassword.wp_proof 2280450954552283424
 axiom context.WithValue.wp_proof 3687124216415926683
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpcProtoCodec 7794370145637553488
-axiom grpc_prometheus.NewServerMetrics.implOk 9217984888539799284
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 110929583130979044
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11703388723066998466
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 15349240929404577045
+axiom grpc_prometheus.NewServerMetrics.implOk 5252169287783997614
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 2678223916625109998
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 3671250566091544840
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 11462534126539299155
 axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
-axiom leasehttp.RenewHTTP.wp_proof 7830988553110828217
+axiom leasehttp.RenewHTTP.wp_proof 541273384120145871
 axiom otelgrpc.NewServerHandler.wp_proof 8140810940544214073
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
@@ -59,19 +59,19 @@ axiom proto.MarshalIRR.wp_proof 3009180736847926807
 axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
-axiom reflect.DeepEqual.wp_proof_pgidSet 18443100640079239074
-axiom sort.SliceIsSorted.wp_proof 11399543899306525664
-axiom storage.NewBackendQuota.wp_proof 17460387759300693095
-axiom strings.ToLower.wp_proof 9617650465646616630
+axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom sort.SliceIsSorted.implOk 8378477235256374625
+axiom storage.NewBackendQuota.wp_proof 16633636815010500997
+axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.wp_proof 10542370492078744684
 axiom types.NewURLs.wp_proof 7581241202306322177
 axiom v3rpc.codec_proto 16487093407909747586
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 2268838793940865089
+axiom v3rpc.logUnaryRequestStats.implOk 18015088299263080783
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 15715068675925605808
-axiom zap.Stack.implOk 57401958424476983
+axiom zap.Stack.implOk 5409931862271994357
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
@@ -122,6 +122,10 @@ opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -138,6 +142,14 @@ opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
