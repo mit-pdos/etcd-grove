@@ -1146,7 +1146,10 @@ again (`RoundTrip` must not modify it). (k8s 7f-4, Addendum T-i, the fix of a re
 (`reqCtxBg`): without it, a context whose `Value` panics at `httptrace`'s key, or holds a
 `*ClientTrace`, made `RoundTrip` panic, and a done context's own error came back. (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) A round tripper of
 dynamic type `*http.Transport` holds a pointer `tr` with `transportOk tr`: its only producer is `NewTimeoutTransport`,
-whose `&http.Transport{...}` it is; `CloseIdleConnections` takes it. -/
+whose `&http.Transport{...}` it is; `CloseIdleConnections` takes it. It claims more of NTT's post, true of Go
+(coordinator-E #94 7786436695): on success `NewTimeoutTransport` returns `NewTransport`'s non-nil `*http.Transport`
+(client/pkg/v3 `transport/timeout_transport.go:28-51`, `transport/transport.go:41`), and `CloseIdleConnections` on it
+returns (go1.27.3 `net/http/transport.go:949-990`); the witness's nil `*Transport` serves only consistency. -/
 def roundTripperOk (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜rt = GoInterface.ok ti⌝ ∗
     □ (⌜ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty⌝ -∗
