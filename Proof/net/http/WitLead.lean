@@ -6,7 +6,7 @@ is `False`: `RoundTrip` returns its dial's error, go1.27.3 `net/http/transport.g
 -/
 module
 
-public import Proof.net.http.Axioms
+public import Proof.net.http.AxiomsCore
 public import Proof.net.http.InterpAll
 
 @[expose] public section
