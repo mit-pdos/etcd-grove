@@ -65,6 +65,19 @@ bodies, all checked mechanically (`etc/PinCheck.lean`, "Witnesses";
 coordinator-E #94 7746664961). Such a witness holds in every instance, so no table choice refutes
 the axiom.
 
+**G-6, shared interpretations of sealed opaques** (coordinator-E #94 7761141087, 7763783123): a
+witness may also read a non-`val` opaque `c` (a sealed predicate, a registry) as its interpretation, a
+definition `c.interp` of `c`'s type (the constant itself; any other replacement is rejected), accepted
+only as a unit: in each Lean run, every axiom of the run whose statement names `c` must have a valid
+witness (reading `c` as `c.interp`, or keeping `c`), or every witness of the run reading `c` as
+`c.interp` is rejected, to a fixpoint (`etc/PinCheck.lean`, "Witnesses"). So a witness can be valid
+in one run and not in another (another run has another axiom naming `c`, or not the witness module):
+an axiom's witness counts only if it is valid in **every** run that walked the axiom (`findings`
+keeps a walk without a valid witness when there is one). The runs' `interpUnit` records (per
+interpreted opaque: the axioms naming it with their witnesses, and, informationally, `interpReach`:
+those reaching it only through definitions) and `interpBad` (a `c.interp` ignored: not of `c`'s
+type) are listed; `--no-unit` (the unit rule off) is for comparison.
+
 and classifies the Go function by the pins of the whole environment: `translated` (some package's
 `Assumptions` pins it to a translated body), `trusted` (to a `TrustedCode` definition),
 `trusted-opaque` (to an `opaque`) or `names-only` (pinned nowhere). For each axiom it also prints
@@ -73,7 +86,7 @@ collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
                      [--md FILE] [--fuel N] [--no-tyeq] [--no-msguard] [--no-witness] [--no-uly-iface]
-                     [--no-closure] [--no-extstep] [--witness-any-opaque] [-v]
+                     [--no-closure] [--no-extstep] [--witness-any-opaque] [--no-unit] [-v]
     etc/pin-check.py --selftest
 
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
@@ -85,7 +98,7 @@ finding still fails), and renames a line `unpinned AX T.M` that the named-interf
 `--no-msguard` (method-set guards not decided), `--no-witness` (witnesses ignored), `--no-uly-iface`
 and `--no-closure` (also with `--reuse-raw`: the kept closure findings dropped), `--no-extstep` (G-5
 off: extensions' `ExtSemantics` unfolded) and `--witness-any-opaque` (a witness may replace any opaque,
-not only `val` bodies) show what those rules
+not only `val` bodies) and `--no-unit` (G-6's unit rule off) show what those rules
 change; never with `--check --update`. A valid witness that takes a class its axiom does not is
 listed (informational: "a witness takes no class its axiom lacks", #94).
 
@@ -232,12 +245,60 @@ def category(d, o=None):
 
 
 def findings(objs):
-    """Per axiom name: its `ax` object (the first group's walk that found it)."""
+    """Per axiom name: its `ax` object (the first group's walk that found it), but a walk without a
+    valid witness when some group's has none: a witness counts only if it is valid in every run that
+    walked the axiom (G-6: a witness reading a sealed opaque as its interpretation is valid only where
+    that interpretation is a unit, which depends on the run's axioms)."""
     axs = {}
     for o in objs:
-        if o.get("t") == "ax" and o["name"] not in axs:
+        if o.get("t") != "ax":
+            continue
+        p = axs.get(o["name"])
+        if p is None or (p.get("witness") and not o.get("witness")):
             axs[o["name"]] = o
     return axs
+
+
+def interp_records(objs):
+    """G-6's records: per interpreted opaque, its `interpUnit` records (one per run that had one),
+    and the `interpBad` ones."""
+    units, bad = collections.defaultdict(list), {}
+    for o in objs:
+        if o.get("t") == "interpUnit":
+            units[o["opaque"]].append(o)
+        elif o.get("t") == "interpBad":
+            bad[o["opaque"]] = o["why"]
+    return units, bad
+
+
+def report_interps(objs, verbose):
+    """G-6's report (informational): the interpreted opaques, whether each is a unit in every run,
+    the axioms reaching one only through definitions, and the ignored `c.interp`s."""
+    units, bad = interp_records(objs)
+    if units:
+        print(f"\n{PROG}: G-6: {len(units)} sealed opaques read as their interpretation by some witness:")
+        for c in sorted(units):
+            rs = units[c]
+            ok = all(r["unit"] for r in rs)
+            print(f"    {short(c)}: " + ("a unit in every run" if ok else
+                  "NOT a unit: " + "; ".join(sorted({r['why'] for r in rs if not r['unit']}))))
+            naming = {(n["axiom"], n["witness"]) for r in rs for n in r["naming"]}
+            reach = {(n["axiom"], n["witness"]) for r in rs for n in r["interpReach"]}
+            if verbose:
+                for a, w in sorted(naming):
+                    print(f"        names it: {short(a)}  ({'by ' + short(w) if w else 'no witness'})")
+            vc = sorted({(v, tuple(ts)) for r in rs for v, ts in r.get("valConflicts") or []})
+            if vc:
+                print(f"        `val` opaques its witnesses replace by different terms (not gated): "
+                      + "; ".join(f"{short(v)} := {' | '.join(ts)}" for v, ts in vc))
+            if reach:
+                print(f"        reach it only through definitions ({len(reach)}; not gated): "
+                      + ", ".join(f"{short(a)} ({'by ' + short(w) if w else 'no witness'})"
+                                  for a, w in sorted(reach)[:None if verbose else 10]))
+    if bad:
+        print(f"\n{PROG}: G-6: {len(bad)} `c.interp` definitions ignored (not an interpretation of `c`):")
+        for c in sorted(bad):
+            print(f"    {short(c)}: {bad[c]}")
 
 
 def closure_findings(o):
@@ -434,6 +495,24 @@ def write_md(path, axs, reach, colls):
 
 
 TESTS = os.path.join("etc", "pin-tests", "PinCheckTests.lean")
+# G-6's selftest expectations: the reason a test's witness is rejected for (a substring); per
+# interpreted opaque, whether it is a unit and the axioms reaching it only through definitions; the
+# opaques whose `c.interp` is ignored
+G6_WANT_REJECT = {
+    "flag_Error_g6u_a": "g6Q's interpretation is not a unit: ",
+    "flag_Error_g6_other": "replaced by a term other than its interpretation",
+    "flag_Error_g6_badty": "is no interpretation of it",
+    "flag_Error_g6_none": "replaces opaques that are not function bodies",
+    "flag_Error_g6u_fix1": "g6U's interpretation is not a unit: ",
+    "flag_Error_g6u_fix2": "g6V's interpretation is not a unit: ",
+}
+G6_WANT_UNIT = {
+    "g6P": (True, ["clear_g6_reach"]),
+    "g6Q": (False, []),
+    "g6U": (False, []),
+    "g6V": (False, []),
+}
+G6_WANT_BAD = ["g6S"]
 
 
 def selftest():
@@ -447,7 +526,9 @@ def selftest():
     `closure_*` with `--no-closure` no finding; `clear_g5_*` with `--no-extstep` an `unpinned` finding;
     `clear_w3_*` a `dyn`/`dyn-cb` finding when witnesses are ignored; `flag_*_w3_*` with
     `--witness-any-opaque` no finding (its witness, which replaces an opaque predicate, is what the
-    val-only restriction rejects)."""
+    val-only restriction rejects); `flag_*_g6u_*` with `--no-unit` no finding (G-6: rejected by the
+    unit rule alone). And `G6_WANT`: the reasons G-6's negative tests are rejected for, and its
+    `interpUnit`/`interpBad` records."""
     def run(*flags):
         r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"),
                                             f"--test={TESTS}", *flags),
@@ -456,7 +537,9 @@ def selftest():
         if r.returncode != 0:
             sys.stderr.write(r.stdout[-4000:] + r.stderr[-4000:])
             sys.exit(f"{PROG}: selftest: etc/PinCheck.lean exited {r.returncode}")
-        axs = findings(json.loads(l) for l in r.stdout.splitlines() if l.startswith("{"))
+        objs = [json.loads(l) for l in r.stdout.splitlines() if l.startswith("{")]
+        axs = findings(objs)
+        run.objs, run.axs = objs, axs
         out, nowit = {}, {}
         for name, o in axs.items():
             rows = [(category(d, o), d["key"]) for d in o["deps"] if category(d, o)]
@@ -468,6 +551,27 @@ def selftest():
         return out, nowit
     res, nowit = run()
     bad, n = [], 0
+    # G-6: the rejection reasons, and the unit records
+    last_ax = {k.rsplit(".", 1)[-1]: o for k, o in run.axs.items()}
+    for last, want in G6_WANT_REJECT.items():
+        n += 1
+        o = last_ax.get(last)
+        whys = [w for _, w in (o or {}).get("witnessRejected") or []]
+        if o is None or not any(want in w for w in whys):
+            bad.append(f"{last}: expected its witness rejected for '{want}', got {whys}")
+    units, ibad = interp_records(run.objs)
+    units = {c.rsplit(".", 1)[-1]: rs for c, rs in units.items()}
+    ibad = {c.rsplit(".", 1)[-1] for c in ibad}
+    for c, (unit, reach) in G6_WANT_UNIT.items():
+        n += 1
+        rs = units.get(c)
+        got = None if not rs else (rs[0]["unit"], sorted(x["axiom"].rsplit(".", 1)[-1] for x in rs[0]["interpReach"]))
+        if got != (unit, reach):
+            bad.append(f"interpUnit {c}: expected (unit, interpReach) {(unit, reach)}, got {got}")
+    for c in G6_WANT_BAD:
+        n += 1
+        if c not in ibad:
+            bad.append(f"interpBad {c}: expected, got {sorted(ibad)}")
     for last, rows in sorted(res.items()):
         if last.startswith("clear_"):
             n += 1
@@ -506,6 +610,12 @@ def selftest():
             n += 1
             if rows:
                 bad.append(f"{last} with --witness-any-opaque (control): expected no finding, got {rows}")
+    ctl, _ = run("--no-unit")
+    for last, rows in sorted(ctl.items()):
+        if last.startswith("flag_") and "_g6u_" in last:
+            n += 1
+            if rows:
+                bad.append(f"{last} with --no-unit (control): expected no finding, got {rows}")
     ctl, _ = run("--no-uly-iface")
     for last, rows in sorted(ctl.items()):
         if last.startswith("flag_") and "_ul_" in last:
@@ -544,6 +654,7 @@ def main():
     ap.add_argument("--no-closure", action="store_true")
     ap.add_argument("--no-extstep", action="store_true")
     ap.add_argument("--witness-any-opaque", action="store_true")
+    ap.add_argument("--no-unit", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
@@ -552,9 +663,9 @@ def main():
     global USE_WITNESS
     USE_WITNESS = not a.no_witness
     if (a.no_tyeq or a.no_witness or a.no_msguard or a.no_uly_iface or a.no_closure or a.no_extstep
-            or a.witness_any_opaque) and (a.update or a.init):
+            or a.witness_any_opaque or a.no_unit) and (a.update or a.init):
         sys.exit(f"{PROG}: --no-tyeq/--no-msguard/--no-witness/--no-uly-iface/--no-closure/--no-extstep/"
-                 "--witness-any-opaque are for "
+                 "--witness-any-opaque/--no-unit are for "
                  "comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
@@ -585,7 +696,7 @@ def main():
         extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else []) \
             + (["--no-msguard"] if a.no_msguard else []) + (["--no-uly-iface"] if a.no_uly_iface else []) \
             + (["--no-closure"] if a.no_closure else []) + (["--no-extstep"] if a.no_extstep else []) \
-            + (["--witness-any-opaque"] if a.witness_any_opaque else [])
+            + (["--witness-any-opaque"] if a.witness_any_opaque else []) + (["--no-unit"] if a.no_unit else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")
@@ -624,6 +735,7 @@ def main():
     axs = findings(objs)
     absent = [n for n in names if n not in axs]
     report(axs, reach, colls, a.v)
+    report_interps(objs, a.v)
     if absent:
         print(f"\n{PROG}: {len(absent)} axioms of {os.path.relpath(a.json)} absent from the imported "
               "environments: " + ", ".join(short(n) for n in absent[:20]))
