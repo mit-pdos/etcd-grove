@@ -25,6 +25,8 @@ public import Perennial.Proof.sort
 public import Perennial.Proof.context
 public import Perennial.Proof.bytes
 public import Perennial.Proof.math
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.sync.atomic.Base
 public import Proof.os.PkgInit
 public import Proof.net.url.PkgInit
 public import Spec.go_uber_org.zap.Defs
@@ -66,17 +68,7 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.za
 
 end go_uber_org.zap.internal.color
 
--- `Logger.check` names its stack capture; its package variable is skipped (zap-z1, 2026-11-23)
-namespace go_uber_org.zap.internal.stacktrace
-
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
-  define_is_pkg_init iprop(True)
-instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
-  build_get_is_pkg_init_wf
-
-end go_uber_org.zap.internal.stacktrace
-
--- `bufferpool` calls its `NewPool` (zap-z1, 2026-11-23)
+-- `bufferpool` calls its `NewPool` (zap-z1, 2026-11-23); before `stacktrace`, which imports it (pinC zap, 2026-12-16)
 namespace go_uber_org.zap.buffer
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap.buffer :=
@@ -85,6 +77,17 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.za
   build_get_is_pkg_init_wf
 
 end go_uber_org.zap.buffer
+
+-- `Logger.check` names its stack capture (zap-z1, 2026-11-23); its package variable `_stackPool`, skipped until
+-- pinC zap (2026-12-16), is translated: a pool no proof reads, so its fact is `True`
+namespace go_uber_org.zap.internal.stacktrace
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
+  build_get_is_pkg_init_wf
+
+end go_uber_org.zap.internal.stacktrace
 
 -- `Logger.check` reads its `Get`; its variables hold a buffer pool and its `Get` method value (zap-z1, 2026-11-23)
 namespace go_uber_org.zap.internal.bufferpool
