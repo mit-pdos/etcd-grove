@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedInstallLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingWalkPostLinked
@@ -31,19 +32,6 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [HasExt idIssueExt]
 set_option maxHeartbeats 1800000
-
-abbrev incomingTM (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName)
-    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) : TMFam GF :=
-  if fresh then freshClaimRow cl tag lw Ir Q else rtClaimRow cl tag lw Ir Q
-
-abbrev incomingMeta (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName) : TMFam GF :=
-  if fresh then freshRtMeta cl tag lw else rtMeta cl tag
-
-abbrev incomingCIP (fresh : Bool) (g lw : GName) (cl : Cluster) :=
-  if fresh then ciSavedFreshAt (GF := GF) g lw cl else ciSavedAt g cl
-
-abbrev incomingTrip (fresh : Bool) (lw : GName) :=
-  if fresh then freshCITriple (GF := GF) lw else srvCITriple
 
 theorem incomingCreate_mode (fresh : Bool) (cl : Cluster) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
     (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF) (Lk : TLink GF)
