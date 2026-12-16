@@ -59288,3 +59288,26 @@ resp R γk 200 w`, which `streamReader.dial`'s post now gives (from `RoundTrip`'
 No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (via the pinB lead).
+
+## 2026-12-16: `withVersion`/`WithRequireLeader` trust-boundary specs not provable over their bodies (pinE)
+
+Spec: `Proof/go_etcd_io/etcd/client/v3/ImplOk.lean`, `withVersion.implSpec` (axiom `withVersion.implOk`) and
+`WithRequireLeader.implSpec` (axiom `WithRequireLeader.implOk`); `ctxOk`'s `ctxErrs` case (`ctxWithCancelOk`).
+
+Defect: not false of Go, but not provable over the bodies as stated. Both build `&valueCtx{ctx, key, val}` (go1.27.3
+`context.go` `WithValue`; grpc v1.84.0 `metadata.go:243-245`; etcd `client/v3/ctx.go:27-38`), whose `Value(k)` and
+`parentCancelCtx` run `context.value(ctx, k)`, a type switch over ctx's dynamic type that reads the fields of
+`*valueCtx`/`*cancelCtx`/`*timerCtx`/`withoutCancelCtx` parents. The specs' facts about ctx are WP facts about
+`ctx.Value` (`valueAt`) and `parentCancelCtx(ctx)`, which do not cross `value()`: `withVersion`'s `ctxOk ci` fails in the
+`isContext` and `ctxErrs` cases; `WithRequireLeader`'s watchCtx case fails in three WP-to-WP transfers.
+
+Evidence: the ctxerr helper's proof attempts (/shared/tmp/ps2/pinE/ctxerr/UNPROVABLE.md).
+
+Change (proposed, option (b)): the chain form. `ctxWithCancelOk` as `context.ctxValue ci cancelCtxKeyAny (not
+*cancelCtx)` instead of `valueAt`; `WithRequireLeader`'s three transfers as `ctxValue ctx k R -∗ ctxValue c k R`
+(`ctxValue_valueCtx`); producers of a foreign context get the chain form from their WP form by a `_raw` law over
+Perennial's `foreignCtxValue` root (perennial#753). Then both `implOk` axioms are proved over the translated bodies.
+Alternatives: (a) `ctxOk`'s `isContext` case carries `innerCancelCtx` (18 files); (c) extra premises on
+`withVersion.spec` (moves the requirement into the interceptors' `ctxOk`). No top-level statement changes.
+
+Decision: pending: coordinator-E on #91 (pinE2 post).
