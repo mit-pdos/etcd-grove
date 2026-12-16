@@ -464,6 +464,14 @@ def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErrP Q err }}
 
+def ReadAll_resp_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64),
+    ⊢ {{ respReaderP Q H rd R γk st [] }}
+        (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+          ∃ bs : List w8, sl ↦* bs ∗ respReaderP Q H rd R γk st bs ∗ errStrOk err ∗
+            □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
+
 def RespClose_implSpec1P (impl : val) (t : go.GoType) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8),
     rd = GoInterface.ok ri → ri.ty = t →
@@ -677,8 +685,16 @@ theorem `WithContext_implOk_lit`. -/
 axiom WithContext_implOk [_root_.Perennial.net.http.Assumptions] :
     WithContext_implSpecP _root_.Perennial.net.http.Request.WithContext.impl (httpPredsLit : HttpPreds GF)
 
-/-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
-axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
+/-- `io.ReadAll` of a response body (`ReadAll_resp_spec`).
+(etcd-grove#94 pinH H1v, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`), so that
+the statement names each opaque it speaks of (pin gate G-6, as H0 did for the others); the old statement is the
+theorem `ReadAll_resp_ok`. -/
+axiom ReadAll_resp_okP [_root_.Perennial.io.Assumptions] (H : HttpNet GF) :
+    ReadAll_resp_specP (httpPredsLit : HttpPreds GF) H
+
+/-- `ReadAll_resp_okP` at its old statement, `ReadAll_resp_spec` (`rfl` of the predicates). -/
+theorem ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H :=
+  ReadAll_resp_okP H
 
 /-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`).
 (etcd-grove#94 batch B r3, 2026-12-16) Typed (`respRead_typedSpec`): its body a `noBody`, `*body`, `*bodyEOFSignal`,

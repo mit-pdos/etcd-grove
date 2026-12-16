@@ -690,9 +690,9 @@ dyn http.MaxBytesReader_implOk .Unwrap
 dyn http.ReadAll_any_okP .Error
 dyn http.ReadAll_any_okP .Is
 dyn http.ReadAll_any_okP .Unwrap
-dyn http.ReadAll_resp_ok .Error
-dyn http.ReadAll_resp_ok .Is
-dyn http.ReadAll_resp_ok .Unwrap
+dyn http.ReadAll_resp_okP .Error
+dyn http.ReadAll_resp_okP .Is
+dyn http.ReadAll_resp_okP .Unwrap
 dyn http.ReqBodyClose_implOk .Error
 dyn http.ReqBodyClose_implOk .Is
 dyn http.ReqBodyClose_implOk .Unwrap
