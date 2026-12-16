@@ -1480,8 +1480,23 @@ func (s *serverTransportStream) Write(hdr []byte, data mem.BufferSlice, _ *write
 
 // ReadMessageHeader reads the next message's 5-byte header (recvBufferReader.readMessageHeader for
 // the server: a done context's error at once).
+//
+// MODEL: a done context may win over a queued item, at the model's choice (modelChoose; in Go the
+// queued item, as before), as in grpc-go v1.84.0, whose readMessageHeader is a select on ctxDone and
+// the receive buffer, either of which Go may pick when both are ready
+// (internal/transport/transport.go:280-287): so a handler whose stream was canceled (a client's
+// RST_STREAM, its connection's failure: Close) may see status Canceled while requests are still
+// queued. Until 2026-12-16 the model returned every queued item first.
+// internal/grpcdifftest/servercancel_test.go, TestServerRecvCanceledWithQueued.
 func (s *serverTransportStream) ReadMessageHeader(header []byte) error {
 	for {
+		select {
+		case <-s.ctx.Done():
+			if modelChoose() {
+				return contextErr(s.ctx.Err())
+			}
+		default:
+		}
 		m, ok, ch := s.recv.take()
 		if ok {
 			if m.err != nil {

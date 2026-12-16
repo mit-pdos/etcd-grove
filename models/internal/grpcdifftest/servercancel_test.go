@@ -1,8 +1,10 @@
 package grpcdifftest_test
 
 import (
+	"context"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -135,4 +137,78 @@ func TestServerRecvAfterMalformed(t *testing.T) {
 func TestServerRecvAfterStop(t *testing.T) {
 	err := serverRecvEnd(t, func(s *grpc.Server, _ *proxy) { go s.Stop() })
 	wantStatus(t, err, codes.Canceled, "context canceled")
+}
+
+// firstRecvServer is the echo service whose Bidi handler waits for its stream's cancellation, then
+// reports what its first Recv returns (true: a request; false: an error, with the error).
+type firstRecvServer struct {
+	*svc.Server
+	out chan firstRecv
+}
+
+type firstRecv struct {
+	msg bool
+	err error
+}
+
+func (s *firstRecvServer) Bidi(stream grpc.BidiStreamingServer[svc.Msg, svc.Msg]) error {
+	<-stream.Context().Done()
+	_, err := stream.Recv()
+	s.out <- firstRecv{msg: err == nil, err: err}
+	return err
+}
+
+// TestServerRecvCanceledWithQueued: a handler whose stream the client canceled after sending
+// requests (they are queued at the server, before the RST_STREAM, when the stream's context is done)
+// may see either a queued request or status Canceled "context canceled" from its next Recv: grpc-go
+// v1.84.0's recvBufferReader.readMessageHeader selects on ctxDone and the receive buffer, and Go picks
+// either ready case (internal/transport/transport.go:280-287). Both outcomes must be reachable.
+// Until 2026-12-16 the model always returned the queued requests first. The model makes this choice
+// with modelChoose, so it is run with GRPC_MODEL_CHOOSE=random (run.sh); in Go's common choice it
+// keeps the queued requests first, one of grpc-go's outcomes.
+func TestServerRecvCanceledWithQueued(t *testing.T) {
+	if model && os.Getenv("GRPC_MODEL_CHOOSE") != "random" {
+		t.Skip("the model's choice; run with GRPC_MODEL_CHOOSE=random")
+	}
+	srv := &firstRecvServer{Server: svc.New(), out: make(chan firstRecv, 200)}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := grpc.NewServer()
+	svc.RegisterEchoServer(s, srv)
+	go s.Serve(l)
+	t.Cleanup(s.Stop)
+	_, c := dial(t, l.Addr().String())
+	var msgs, canceled int
+	for i := 0; i < 100 && (msgs == 0 || canceled == 0); i++ {
+		ctx, cancel := context.WithCancel(ctx5(t))
+		st, err := c.Bidi(ctx)
+		if err != nil {
+			cancel()
+			continue // the model may refuse a stream (random choices)
+		}
+		for j := 0; j < 3; j++ {
+			st.Send(svc.M(fresh() + " echo x"))
+		}
+		// Let the requests reach the server before the RST_STREAM (grpc-go's client drops a
+		// stream's unwritten data frames once it is canceled).
+		time.Sleep(20 * time.Millisecond)
+		cancel()
+		var r firstRecv
+		select {
+		case r = <-srv.out:
+		case <-time.After(500 * time.Millisecond):
+			continue // the stream was refused or never dispatched
+		}
+		if r.msg {
+			msgs++
+		} else {
+			wantStatus(t, r.err, codes.Canceled, "context canceled")
+			canceled++
+		}
+	}
+	if msgs == 0 || canceled == 0 {
+		t.Fatalf("outcomes: %d queued requests, %d Canceled; want both", msgs, canceled)
+	}
 }
