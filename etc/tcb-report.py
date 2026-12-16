@@ -73,7 +73,10 @@ whole import closure's `.olean`s, proofs included), as etc/gates.sh does.
 
 Needs an up-to-date build of the root modules: it never builds, and exits saying so
 if `lake build --no-build` finds them out of date (`$LAKE_OPTS` is passed to lake, e.g.
-`--packages=<file>` when the build used it).  For a Goose verification project laid out as
+`--packages=<file>` when the build used it). `--check --update` (with or without `--reuse`)
+also refuses, writing nothing, unless the JSON was computed on the current build (its meta line's
+build fingerprint, etc/proof_roots.py's `check_update`), so a failed or partial `lake build` never
+yields a baseline.  For a Goose verification project laid out as
 CLAUDE.md describes (`Spec/<pkg>/`, `Proof/<pkg>/` with a `Link.lean` per package, the
 projects and parts of `etc/goose.py`; etc/proof_roots.py); nothing in it names a
 project.  The TCB is read off the elaborated environment, not the source text, so
@@ -1041,6 +1044,12 @@ def main():
             recs = tables[t].setdefault(o["name"], [])
             if all(x["module"] != o["module"] for x in recs):
                 recs.append(o)
+    if args.check and args.update:
+        # write no baseline from a broken or partial build, nor from a JSON of another build
+        # (etc/proof_roots.py's `check_update`; etcd-grove#91, 2026-12-16)
+        proof_roots.check_update("tcb", args.json, what=(
+            "the collections" if args.collection else "the roots' baseline" if args.roots
+            else os.path.relpath(BASELINE, ROOT)))
     roots_by_name = collections.defaultdict(list)
     for r in roots.values():
         roots_by_name[r["name"]].append(r)

@@ -15,11 +15,14 @@ no `dyn`; `closure_*` with `--no-closure` none.
 The `flag_` axioms are the negative tests of the rules that clear rows: each is a `clear_` axiom with
 the one thing changed that makes the rule inapplicable (no class fixing the entry or the method set,
 no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide;
-for G-3, a type fact in one disjunct only or on a sibling wand's left side).
+for G-3, a type fact in one disjunct only or on a sibling wand's left side; for G-5, an `ExtSemantics`
+declared outside an extension's module, or a table claim beside the semantics; for the witness
+restriction, a witness that replaces an opaque predicate).
 Not part of the lakefile; never imported. These axioms are tests of the tool, not assumptions.
 -/
 import Perennial.Proof.errors.Base
 import Spec.fmt.ErrorfWrap
+import Perennial.GooseLang.Ext.Reflect.Impl
 
 noncomputable section
 
@@ -256,6 +259,66 @@ axiom flag_Is_g3_noclass :
 axiom flag_Unwrap_g3_wraperr_untyped [errors.Assumptions] :
   ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString),
     EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
+
+/-! ### G-5: an extension's `ExtSemantics` instance is not unfolded -/
+
+/-- an extension list with the reflection extension, whose step resolves `FuncResolve f ts` for an
+`f` it quantifies over (`ReflectOpStep`) -/
+@[reducible] def tExts : GooseExts := ⟨[reflectExt]⟩
+@[reducible] def tSem : @GooseSemantics tExts := letI := tExts; ⟨(reflect_semantics, ⟨⟩)⟩
+
+axiom clear_g5_reflect : @GooseSemantics.sems tExts tSem = @GooseSemantics.sems tExts tSem
+
+/-- an extension declared here, outside an extension's module, whose step names a function: unfolded,
+its entry found -/
+def tExtL : GooseExt where
+  name := "pintest"
+  Val := Empty
+  LocalState := Unit
+  GlobalState := Unit
+
+def tExtLSem : ExtSemantics tExtL where
+  step := fun _ _ _ _ _ _ e' _ _ _ => e' = Val (GoInstruction (FuncResolve go!"pintest.F" []))
+  crash _ _ := True
+
+@[reducible] def tExtsL : GooseExts := ⟨[tExtL]⟩
+@[reducible] def tSemL : @GooseSemantics tExtsL := letI := tExtsL; ⟨(tExtLSem, ⟨⟩)⟩
+
+axiom unpin_g5_local : @GooseSemantics.sems tExtsL tSemL = @GooseSemantics.sems tExtsL tSemL
+
+/-- the reflection semantics beside a claim about the entry `pintest.G`: the claim is still found -/
+axiom unpin_g5_beside (v : val) :
+  @GooseSemantics.sems tExts tSem = @GooseSemantics.sems tExts tSem ∧
+  (⊢ (iprop(WP (App (Val (GoInstruction (FuncResolve go!"pintest.G" []))) (Val v)) {{ fun _ => iprop(True) }}) : IProp GF))
+
+/-! ### Witnesses replace only function bodies (`val` opaques)
+
+(The axioms take the section's `[GooseSemantics]` explicitly: a theorem includes it, an axiom only
+when used, and a witness taking a class its axiom lacks is rejected for that.) -/
+
+opaque wImpl [GooseExts] [GoGlobalContext] : val
+opaque wPred : Prop
+opaque wPredOf [GooseExts] [GoGlobalContext] : val → Prop
+
+/-- a witness replacing the body `wImpl` -/
+axiom clear_w3_val [GooseSemantics] : ∀ ei : GoInterfaceOk, wImpl = #(methods ei.ty go!"Error" ei.v) ∨ True
+theorem clear_w3_val_witness : ∀ ei : GoInterfaceOk, (#() : val) = #(methods ei.ty go!"Error" ei.v) ∨ True :=
+  fun _ => Or.inr trivial
+
+/-- a witness replacing the body and keeping the predicate as it is -/
+axiom clear_w3_keep [GooseSemantics] : ∀ ei : GoInterfaceOk, (wPred → wImpl = #(methods ei.ty go!"Error" ei.v)) ∨ True
+theorem clear_w3_keep_witness : ∀ ei : GoInterfaceOk, (wPred → (#() : val) = #(methods ei.ty go!"Error" ei.v)) ∨ True :=
+  fun _ => Or.inr trivial
+
+/-- the body as an argument of an opaque predicate: replaced there, the predicate kept -/
+axiom clear_w3_inner [GooseSemantics] : ∀ ei : GoInterfaceOk, wPredOf wImpl ∨ (#(methods ei.ty go!"Error" ei.v) = #(methods ei.ty go!"Error" ei.v))
+theorem clear_w3_inner_witness : ∀ ei : GoInterfaceOk, wPredOf (#() : val) ∨ (#(methods ei.ty go!"Error" ei.v) = #(methods ei.ty go!"Error" ei.v)) :=
+  fun _ => Or.inr rfl
+
+/-- a "witness" replacing the opaque predicate `wPred` by `True`: proves another statement, rejected -/
+axiom flag_Error_w3_pred [GooseSemantics] : ∀ ei : GoInterfaceOk, wPred ∨ wImpl = #(methods ei.ty go!"Error" ei.v)
+theorem flag_Error_w3_pred_witness : ∀ ei : GoInterfaceOk, True ∨ (#() : val) = #(methods ei.ty go!"Error" ei.v) :=
+  fun _ => Or.inl trivial
 
 end PinTest
 end Perennial

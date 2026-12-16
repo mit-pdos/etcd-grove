@@ -528,6 +528,100 @@ def check_built(prog, env):
              f"(exit {r.returncode}):\n" + "\n".join(out.splitlines()[-20:]))
 
 
+# The refusal gate for baseline writers (etcd-grove#91, 2026-12-16): a `--check --update` of
+# `etc/tcb-report.py` (the trust base, a collection) or `etc/pin-check.py` writes a baseline only
+# from data computed on the build as it is now, and only when that build is complete and up to
+# date. On 2026-12-16 `lake build` died mid-way (EMFILE) and `tcb-report.py --reuse --collection
+# ... --check --update` rewrote the collections from a `.lake/tcb.json` of an earlier build: `--reuse`
+# skipped `check_built`, and nothing tied the JSON to the build it was computed on.
+BUILD_LIB = os.path.join(ROOT, ".lake", "build", "lib", "lean")
+BUILD_ARTIFACTS = (".olean", ".olean.server", ".olean.private", ".ilean", ".ir")
+
+
+def build_fingerprint(lib=None, manifest=None):
+    """A fingerprint of the build as it is now: every compiled module's artifacts under `lib`
+    (`.lake/build/lib/lean`, every lean_lib of the lakefile, the parts' too) by path, size, inode
+    and mtime -- a module recompiled, restored from Lake's artifact cache (a new file or link) or
+    removed changes it -- and `lake-manifest.json` (the packages' builds are fixed by their pins).
+    Cheap (stats only, no hashing)."""
+    lib = lib or BUILD_LIB
+    h = hashlib.sha256()
+    try:
+        with open(manifest or os.path.join(ROOT, "lake-manifest.json"), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        h.update(b"no manifest")
+    entries, stack, n = [], [lib], len(lib) + 1
+    while stack:
+        d = stack.pop()
+        try:
+            it = os.scandir(d)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        with it:
+            for e in it:
+                if e.is_dir(follow_symlinks=False):
+                    stack.append(e.path)
+                elif e.name.endswith(BUILD_ARTIFACTS):
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+                    entries.append(f"{e.path[n:]}\0{st.st_size}\0{st.st_ino}\0{st.st_mtime_ns}")
+    entries.sort()
+    h.update(f"{len(entries)}\n".encode())
+    h.update("\n".join(entries).encode())
+    return h.hexdigest()[:32]
+
+
+_BUILT_FP = None  # the fingerprint of the build `check_built_once` found up to date, this process
+
+
+def check_built_once(prog, env):
+    """`check_built`, once per process while the build does not change (its fingerprint)."""
+    global _BUILT_FP
+    fp = build_fingerprint()
+    if fp != _BUILT_FP:
+        check_built(prog, env)
+        _BUILT_FP = fp
+
+
+def json_meta(path):
+    """The `meta` line of a `.lake/tcb.json`, or None."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            o = json.loads(f.readline() or "null")
+    except (OSError, ValueError):
+        return None
+    return o if isinstance(o, dict) and o.get("t") == "meta" else None
+
+
+def check_update(prog, json_path, env=None, what="a baseline"):
+    """Exit, writing nothing, unless `what` may be written from `json_path` (`etc/tcb-report.py`'s
+    output): the build of every root module is complete and up to date (`check_built`), and
+    `json_path` was computed on this very build (its meta line's `build` is `build_fingerprint()`,
+    taken after `check_built` and unchanged through the run), of every current root module."""
+    if env is None:
+        env = dict(os.environ)
+        env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
+    check_built_once(prog, env)
+    meta = json_meta(json_path)
+    rerun = (f"rerun `etc/tcb-report.py` without --reuse after a complete `lake build`, "
+             f"then the update")
+    if meta is None:
+        sys.exit(f"{prog}: refusing to write {what}: {shown(json_path)} has no meta line; {rerun}")
+    want = root_modules()
+    if meta.get("modules") != want:
+        missing = sorted(set(want) - set(meta.get("modules") or ()))
+        sys.exit(f"{prog}: refusing to write {what}: {shown(json_path)} is not of every current root "
+                 f"module ({len(missing)} missing: {', '.join(missing[:5])}); {rerun}")
+    if meta.get("build") != build_fingerprint():
+        why = ("the build changed while it was computed" if meta.get("build") == "changed"
+               else "it was computed on another build than the current one" if meta.get("build")
+               else "it records no build fingerprint (an older etc/proof_roots.py)")
+        sys.exit(f"{prog}: refusing to write {what}: {shown(json_path)}: {why}; {rerun}")
+
+
 def _avail_mem_bytes():
     """Available memory for sizing parallel `tcb-report.lean` lanes: min of `/proc/meminfo`'s
     `MemAvailable` and cgroup v2 `memory.max` (if bounded)."""
@@ -627,6 +721,10 @@ def run(json_path, prog):
         check_built(prog, env)
         runs = fut_runs.result()
         script = fut_script.result()
+    # the build the JSON is computed on (`check_update`: a baseline is written only from a JSON of
+    # the current build); "changed" if a build ran under this run
+    global _BUILT_FP
+    build_fp = _BUILT_FP = build_fingerprint()
     # this process's own temporary files (two runs in one worktree, as `etc/gates.sh`'s collection
     # and errorf-wrap checks after a failed trust-base check, truncated and removed each other's,
     # 2026-12-06); each group's output is read back through the file object its run wrote, so a
@@ -703,8 +801,10 @@ def run(json_path, prog):
             if rc != 0:
                 sys.exit(f"{prog}: etc/tcb-report.lean {' '.join(mods)} failed (exit {rc})")
         with open(tmp, "wb") as f:
+            if build_fingerprint() != build_fp:
+                build_fp = "changed"
             meta = {"t": "meta", "modules": sorted(m for r in runs for m in r), "head": git_head(),
-                    "watch": watch_args()}
+                    "watch": watch_args(), "build": build_fp}
             f.write(json.dumps(meta).encode() + b"\n")
             for g in files:
                 g.seek(0)
