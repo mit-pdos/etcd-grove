@@ -13,6 +13,9 @@ module
 public import Proof.go_etcd_io.bbolt.Inv.Locks
 public import Proof.go_etcd_io.bbolt.Model.StoreFlOK
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

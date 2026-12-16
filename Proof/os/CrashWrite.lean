@@ -19,6 +19,9 @@ finish keeps `WIn` (and the bytes written so far). Lean-first (no Rocq counterpa
 module
 
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 
