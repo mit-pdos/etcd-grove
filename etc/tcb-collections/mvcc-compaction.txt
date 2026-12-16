@@ -12,7 +12,8 @@ roots ^mvcc\.treeIndex\.wp_(Compact|Keep)$
 roots ^mvcc\.keyIndex\.wp_(compact|keep|doCompact)$
 roots ^mvcc\.wp_(Unsafe)?(Set|Read)(Scheduled|Finished)Compact$
 roots ^schedule\.(job\.)?wp_(NewJob|Do|Name)$
-axiom go_humanize.Bytes.wp_proof 16829511260425307291
+axiom go_humanize.Bytes.implOk 16295714924032601532
+opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -25,9 +26,23 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
+opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.go_uber_org.zap.Stack.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.os.Getpagesize.impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
