@@ -39,14 +39,6 @@ noncomputable section
 
 namespace Perennial
 
-/-! STAND-INS, to remove with the Perennial pin bump that adds them (#94 pinE, coordinator-E 7777268758:
-`errors.TreeTypes`, family 2; `callerSupplied`, families 3 and 4b). The gate matches both by name. -/
-namespace errors
-def TreeTypes [GooseExts] (S : GoError → Prop) (Ts : List go.GoType) : Prop :=
-  ∀ ii : GoInterfaceOk, S (interface.ok ii) → ii.ty ∈ Ts
-end errors
-def callerSupplied {PROP : Type _} (P : PROP) : PROP := P
-
 namespace PinTest
 
 open Iris Iris.BI
