@@ -16,8 +16,15 @@
 # `axiom X`/`sorry X`: the baseline (`--check --update`).
 roots ^Gryff/Proof/gryff/
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
-axiom Perennial.net.http.wp_init_first 15783166059550836964
-axiom Perennial.net.http.wp_initialize' 10950528537889944463
+axiom Perennial.runtime.init_0_implOk 3768994200788232767
+axiom Perennial.runtime.init_1_implOk 7949368903754388329
+axiom Perennial.runtime.init_2_implOk 136607678837827177
+axiom Perennial.runtime.init_3_implOk 5022992550949383974
+axiom Perennial.runtime.init_4_implOk 7731971217495514088
+axiom Perennial.runtime.init_5_implOk 11435477804841140132
+axiom Perennial.runtime.init_6_implOk 7419784596393097265
+axiom Perennial.runtime.init_7_implOk 14927420686281418481
+axiom Perennial.runtime.init_8_implOk 11835041363635384168
 opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
 opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
