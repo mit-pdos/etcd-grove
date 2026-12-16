@@ -8,7 +8,7 @@ head (`cli_read_rawHead`: the client's head, which opens a call), claims the att
 or answered at once, it drains the connection (`drainReads`). Dispatched, it dispatches the call at the
 server's final metadata (`srv_dispatch`, `call_dispatch`) and calls `handle(s)` once, with
 `srvDispatched` (`InvGrpcSrvRead.lean`); then it reads the stream's messages (`upAt` facts, at the
-queue's meaning `srvRecvI`), its close (`upClosed`), its cancel and anything else (`closeStream`) until
+queue's meaning `srvRecvI`), its close (`upClosed`), its cancel, a read error and anything else (`closeStream`, canceled) until
 the connection ends.
 -/
 module

@@ -2,12 +2,14 @@
 The proof of `grpc.serverTransport.Close` (`Spec/google_golang_org/grpc/serverTransport__Close.lean`):
 under `t.mu`, the first call sets `closed` and closes the `done` broadcast channel (the lock invariant
 then holds it closed); the connection's `Close` (`close_au`); the stream's end through `closeStream`,
-its error a `connectionError` (`srvEndErr`).
+its error `contextErr(context.Canceled)` (`srvEndErr`; grpc-go's `Close` cancels its streams; `err` is
+only logged, and the premise on its `Error` method is no longer used).
 -/
 module
 
 public import Spec.google_golang_org.grpc.serverTransport__Close
 public import Spec.google_golang_org.grpc.serverTransportStream__closeStream
+public import Spec.google_golang_org.grpc.contextErr
 public import Net.Spec.net.Conn__Close
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
@@ -35,7 +37,8 @@ theorem grpc.serverTransport.Close.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_ConnClose : net.Conn.Close.spec (GF := GF) (hG := hG))
-    (wp_closeStream : grpc.serverTransportStream.closeStream.spec (GF := GF) (hG := hG)) :
+    (wp_closeStream : grpc.serverTransportStream.closeStream.spec (GF := GF) (hG := hG))
+    (wp_contextErr : grpc.contextErr.spec (GF := GF) (hG := hG)) :
     grpc.serverTransport.Close.spec (GF := GF) (hG := hG) := by
   intro t Svc Ps sc γ ei
   wp_start as ⟨#Ht, #HE⟩
@@ -95,13 +98,18 @@ theorem grpc.serverTransport.Close.wp_proof
     · icases Hs with (%hn | #HsH)
       · exact absurd hn hsp
       simp only [hsp, decide_false]
+      ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+      · iPkgInit
+      ihave #Hci0 := _root_.Perennial.context.isInit_access $$ Hctxp
+      icases Hci0 with ⟨-, -, ⟨%ec, #Hec, -⟩, -⟩
+      ihave #Hce := _root_.Perennial.context.isCtxErr_of_Canceled ec $$ Hctxp Hec
       (try wp_auto)
-      iunfold _root_.Perennial.fmt.stringMethodSpec at HE
-      wp_apply HE as %emsg
+      wp_apply (wp_contextErr ec) $$ [] as %e ⟨%he, -, -⟩
+      · iframe #
       (try wp_auto)
       wp_apply wp_closeStream $$ []
       · iframe HsH
-        ipureintro; exact .inl ⟨emsg, rfl⟩
+        ipureintro; exact he.1
       (try wp_auto)
       iapply HΦ
       itrivial
