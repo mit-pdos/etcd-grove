@@ -13,10 +13,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 7923379757727451288
-axiom EtcdServer.monitorClusterVersions.implOk 3968082071234229836
-axiom EtcdServer.monitorStorageVersion.implOk 14161776481885059402
+axiom EtcdServer.monitorClusterVersions.implOk 15851065580992507993
+axiom EtcdServer.monitorStorageVersion.implOk 2487775122157985051
 axiom NewLoggableTxnRequest.wp_proof 3659667964088060645
-axiom NewRaftLoggerZap.implOk 12801088660539064244
+axiom NewRaftLoggerZap.implOk 10586793799392995957
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 17132857654028914276
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7158757850148338016
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 1560303858235137648
@@ -198,12 +198,12 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 16126459745156903937
 axiom transport.NewTimeoutTransport.wp_proof 12466221598617445139
-axiom txn.WarnOfExpensiveRequest.implOk 13217488167679727829
-axiom txn.WarnOfFailedRequest.implOk 17957283400922233703
+axiom txn.WarnOfExpensiveRequest.implOk 5232603338403859352
+axiom txn.WarnOfFailedRequest.implOk 17835772925326461366
 axiom types.NewURLs.wp_proof 7581241202306322177
 axiom v3rpc.codec_proto 16487093407909747586
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 7819965273673167764
+axiom v3rpc.logUnaryRequestStats.implOk 2268838793940865089
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom wait.Jitter.implOk 12862567208245482866
