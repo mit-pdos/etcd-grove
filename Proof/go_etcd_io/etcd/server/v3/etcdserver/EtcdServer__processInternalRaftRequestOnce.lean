@@ -182,7 +182,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     as %dsl %merr Hmres
   · iframe #
   (try wp_auto)
-  icases Hmres with (⟨%Hmerr, %bs, Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, %_HmTy, #HaE, #HmNc, %HmIs, #HmMsg⟩)
+  icases Hmres with (⟨%Hmerr, %bs, Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, #HaE, #HmNc, %HmIs, #HmMsg⟩)
   · subst Hmerr
     (try wp_auto)
     ihave %Hbslen := ownSlice_len _ _ _ $$ Hbs
