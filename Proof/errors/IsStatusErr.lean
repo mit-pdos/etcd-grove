@@ -5,7 +5,8 @@ trust-boundary axiom until #45 (2026-11-25).
 
 The tree is the error alone (`statusErrOk`: a leaf). Its `Is` method, if it has one, answers
 `true` only for a target with the same description (`grpcErrMethodsOk`'s `Is` clause, at the
-descriptions the caller fixes or at some descriptions of the two). The target is comparable with
+descriptions the caller fixes or at some descriptions of the two; the target's is passed under the
+clause's `*status.Error` premise, which it does not need). The target is comparable with
 it (`errors.ComparableErr`): an `EtcdError` by its two fields (`etcdError_comparable`), a pointer
 error, `deadlineExceededError{}` (`deadlineExceededError_comparable`), each with the error's
 typing (`stTypedErr`). Go's walk answers `true` only at the error if it is the target or its `Is`
@@ -112,7 +113,12 @@ theorem errors.IsStatusErr.wp_proof
           iintro !> %Ψ - HΨ
           cases dm with
           | none =>
-            iapply HIs' $$ %target %me %mt %Ψ Hme Hmt
+            ihave Ht : ∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+                tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+                descIs target mt $$ []
+            · iintro %tii %-
+              iexact Hmt
+            iapply HIs' $$ %target %me %mt %Ψ Hme Ht
             inext
             iintro %b %-
             iapply HΨ
@@ -123,7 +129,12 @@ theorem errors.IsStatusErr.wp_proof
             obtain ⟨m, m'⟩ := p
             iunfold isDescs at Hds
             icases Hds with ⟨#Hd1, #Hd2⟩
-            iapply HIs' $$ %target %m %m' %Ψ Hd1 Hd2
+            ihave Ht : ∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+                tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+                descIs target m' $$ []
+            · iintro %tii %-
+              iexact Hd2
+            iapply HIs' $$ %target %m %m' %Ψ Hd1 Ht
             inext
             iintro %b %hb
             iapply HΨ

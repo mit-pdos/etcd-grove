@@ -100,7 +100,7 @@ theorem status.Error.wp_proof
       · iintro -
         iexists s, c, msg
         iexact Hg
-      iintro - !> %target %m₁ %m' %Ψ #Hd #Ht HΨ
+      iintro - !> %target %m₁ %m' %Ψ #Hd Ht HΨ
       ihave ⟨%s₁, %c₁, #Hg₁⟩ := descIs_GRPC _ m₁ hGS hne $$ Hd
       ihave %hag := status.grpcStatusIs_agree _ _ _ _ _ _ _ $$ Hg Hg₁
       obtain ⟨-, -, rfl⟩ := hag
