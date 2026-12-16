@@ -6,19 +6,25 @@ compared with its name:
 - `clear_*`: no finding;
 - `flag_<M>_*`: a `dyn`/`dyn-cb` finding for the interface method `.M` (other findings allowed);
 - `unpin_*`: an `unpinned` finding and no `dyn`;
-- `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`.
+- `closure_*`: a finding of the translate-closure rule (`closure`), and none with `--no-closure`;
+- `cs_<M>_*`: a `cs` finding (G-8) for `.M`, and no `dyn`/`dyn-cb` one; the predicate some name is
+  checked too (`etc/pin-check.py`, `CS_WANT_VIA`).
 
 G-6 (shared interpretations): `flag_<M>_g6u_*` with `--no-unit` has no finding; the rejection reasons
 and the `interpUnit`/`interpBad` records of some are checked too (`etc/pin-check.py`, `G6_WANT`).
 
 Controls (`etc/pin-check.py --selftest`): `clear_g1_*` with `--no-tyeq`/`--no-subst` and `clear_g2_*`
 with `--no-msguard` have a `dyn` finding; `flag_<M>_ul_*` with `--no-uly-iface` an `unpinned` one and
-no `dyn`; `closure_*` with `--no-closure` none.
+no `dyn`; `closure_*` with `--no-closure` none; `clear_g7_*` with `--no-treetypes` a `dyn` finding;
+`cs_*` with `--no-cs` a `dyn`/`dyn-cb` finding.
 
 The `flag_` axioms are the negative tests of the rules that clear rows: each is a `clear_` axiom with
 the one thing changed that makes the rule inapplicable (no class fixing the entry or the method set,
 no fact, a fact about another variable, a fact out of scope, a guard the method set does not decide;
-for G-3, a type fact in one disjunct only or on a sibling wand's left side; for G-5, an `ExtSemantics`
+for G-3, a type fact in one disjunct only or on a sibling wand's left side; for G-7, a `TreeTypes` fact
+in one disjunct only, on a sibling wand's left side, about another predicate or over a list that is not
+a literal, or a type of the list whose method set no class fixes; for G-8, a method outside the marker;
+for G-5, an `ExtSemantics`
 declared outside an extension's module, or a table claim beside the semantics; for the witness
 restriction, a witness that replaces an opaque predicate).
 Not part of the lakefile; never imported. These axioms are tests of the tool, not assumptions.
@@ -30,6 +36,15 @@ import Perennial.GooseLang.Ext.Reflect.Impl
 noncomputable section
 
 namespace Perennial
+
+/-! STAND-INS, to remove with the Perennial pin bump that adds them (#94 pinE, coordinator-E 7777268758:
+`errors.TreeTypes`, family 2; `callerSupplied`, families 3 and 4b). The gate matches both by name. -/
+namespace errors
+def TreeTypes [GooseExts] (S : GoError → Prop) (Ts : List go.GoType) : Prop :=
+  ∀ ii : GoInterfaceOk, S (interface.ok ii) → ii.ty ∈ Ts
+end errors
+def callerSupplied {PROP : Type _} (P : PROP) : PROP := P
+
 namespace PinTest
 
 open Iris Iris.BI
@@ -288,6 +303,101 @@ axiom flag_Is_g3_noclass :
 axiom flag_Unwrap_g3_wraperr_untyped [errors.Assumptions] :
   ⊢ (iprop(∃ (ii : GoInterfaceOk) (inner : GoInterface) (pre : GoString),
     EtcdGrove.fmt.wrapErrIs (GF := GF) ii inner pre) : IProp GF)
+
+/-! ### G-7: a hypothesis `S (ok ii)` split by a `TreeTypes S Ts` fact in force -/
+
+/-- the `errTreeTerm` shape: a tree over a predicate `S` the producer chooses, with its types -/
+axiom clear_g7_split [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy]⌝ ∗ errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- two types, each of whose method set a class fixes (neither has `Is` nor `Unwrap`) -/
+axiom clear_g7_two [errors.Assumptions] [go.MethodSetIs unknownTy []] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- `Ts = []`: the hypothesis is false, its scope not walked -/
+axiom clear_g7_empty (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoError → Prop)
+    (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S ([] : List go.GoType)⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact as the axiom's own hypothesis, about its predicate binder -/
+axiom clear_g7_hyp [errors.Assumptions] (S : GoError → Prop) (h : errors.TreeTypes S [esTy])
+    (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the hypothesis `S (ok ii)` first, the `TreeTypes` fact later on the path; a typed `Error` the class pins -/
+axiom clear_g7_later [errors.Assumptions] :
+  ⊢ (iprop(∀ S : GoError → Prop, ∀ ii : GoInterfaceOk, ⌜S (interface.ok ii)⌝ -∗
+    ⌜errors.TreeTypes S [esTy]⌝ -∗ errMethod (GF := GF) ii) : IProp GF)
+
+/-- the fact holds in one alternative only: the other path stays -/
+axiom flag_Is_g7_disj [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy] ∨ True⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact is on the left side of a sibling wand: not in force -/
+axiom flag_Is_g7_wandside [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, (⌜errors.TreeTypes S [esTy]⌝ -∗ emp) ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the fact is about another predicate -/
+axiom flag_Is_g7_otherS [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ (S S' : GoError → Prop), ⌜errors.TreeTypes S' [esTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- the list is not a literal -/
+axiom flag_Is_g7_nonlit [errors.Assumptions] (Ts : List go.GoType) (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S Ts⌝ ∗ errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- one type of the list whose method set no class fixes: its alternative stays -/
+axiom flag_Is_g7_unknown [errors.Assumptions] (I : GoInterfaceOk → Bool → Prop)
+    (U : GoInterfaceOk → List GoError → Prop) (target : GoError) :
+  ⊢ (iprop(∃ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ ∗
+    errors.errorWalkTree (GF := GF) S I U target) : IProp GF)
+
+/-- one type of the list whose `Error` no class pins -/
+axiom flag_Error_g7_unknown [errors.Assumptions] :
+  ⊢ (iprop(∀ S : GoError → Prop, ⌜errors.TreeTypes S [esTy, unknownTy]⌝ -∗ ∀ ii : GoInterfaceOk,
+    ⌜S (interface.ok ii)⌝ -∗ errMethod (GF := GF) ii) : IProp GF)
+
+/-! ### G-8: an interface method inside `callerSupplied` is `cs`, naming the predicate -/
+
+/-- a caller-supplied error passed on (the `cs` rows' predicate) -/
+def passOn (e : GoInterface) : IProp GF := callerSupplied (errSaysEx (GF := GF) e)
+
+/-- the same, nested in another marked predicate: the innermost names the row -/
+def passOnTwice (e : GoInterface) : IProp GF := callerSupplied (passOn (GF := GF) e)
+
+/-- an untyped error passed on: `cs .Error via PinTest.passOn`, not `dyn` -/
+axiom cs_Error_g8_untyped [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, passOn (GF := GF) err) : IProp GF)
+
+/-- the marker written in the statement itself: `via -` -/
+axiom cs_Error_g8_stmt [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, callerSupplied (errSaysEx (GF := GF) err)) : IProp GF)
+
+/-- nested markers: the innermost (`passOn`'s) names the row -/
+axiom cs_Error_g8_nested [errors.Assumptions] :
+  ⊢ (iprop(∃ err : GoInterface, passOnTwice (GF := GF) err) : IProp GF)
+
+/-- a typed occurrence whose type is not pinned stays a finding, `cs` -/
+axiom cs_Error_g8_typedunpinned :
+  ⊢ (iprop(∃ (err : GoInterface) (l : Loc), ⌜err = interface.mkOk esTy #l⌝ ∗ passOn (GF := GF) err) : IProp GF)
+
+/-- a typed occurrence inside the marker, pinned by the class: no finding -/
+axiom clear_g8_typed [errors.Assumptions] :
+  ⊢ (iprop(∃ (err : GoInterface) (l : Loc), ⌜err = interface.mkOk esTy #l⌝ ∗ passOn (GF := GF) err) : IProp GF)
+
+/-- a producer-side claim outside the marker, beside a passed-on one: still `dyn` -/
+axiom flag_Error_g8_outside [errors.Assumptions] :
+  ⊢ (iprop(∃ (err err2 : GoInterface), passOn (GF := GF) err ∗ errSaysEx (GF := GF) err2) : IProp GF)
 
 /-! ### G-5: an extension's `ExtSemantics` instance is not unfolded -/
 
