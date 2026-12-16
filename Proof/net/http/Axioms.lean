@@ -4,7 +4,8 @@ of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration 
 protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
 statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
-here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
+here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`, and (#94 pinB r1, 2026-12-16) `ReadFull_resp_ok` over it
+and `respRead_ok`; `Header.Set` and `Get`'s
 (`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
 `Proof/net/http/Proved.lean`, over net/http's and net/textproto's code.
 
@@ -371,9 +372,6 @@ Typed (`respWrite_typedSpec`): its writer a `*response`, whose method the `Assum
 `respWrite_ok` is a theorem from it (`notes/axiom-review/pinS-http2.md`). -/
 axiom respWrite_typedOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : respWrite_typedSpec H
 
-/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`). -/
-axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
-
 /-- (stage 5f: the stream reader's `stop`) a response body's `Close` from any goroutine
 (`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). -/
 axiom RespCloseAny_ok : RespCloseAny_spec (GF := GF)
@@ -550,6 +548,75 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
     · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn, Hpre'.1⟩
     isplitr
     · ipureintro; exact Hpre'
+    by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+    · rw [He'.2.2.1 h]
+      iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM
+    · rw [He'.2.2.2 h]
+      iexact HE
+
+/-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`): Perennial's `io.ReadFull`
+(#94 pinB r1, 2026-12-16; until then an axiom) over the body's `Read`s (`respRead_ok`), the reader's contract
+`io.readerOk` with its state the reader and the prefix fact, its errors' `errStrOk`; `io.ErrUnexpectedEOF` is an
+`errors.New` error. -/
+theorem ReadFull_resp_ok (H : HttpNet GF) : ReadFull_resp_spec H := by
+  intro rd R γk st r p xs hnn
+  iintro %Φ !> ⟨#Hpkg, Hr, #Hw, Hp⟩ HΦ
+  cases rd with
+  | nil => exact absurd rfl hnn
+  | ok ri =>
+  ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
+  unfold _root_.Perennial.io.isInit
+  iNamed Hi
+  iunfold _root_.Perennial.errors.newVar at HEOF HErrUnexpectedEOF
+  icases HEOF with ⟨%xe, #He, -⟩
+  icases HErrUnexpectedEOF with ⟨%xu, #Hu, #_, #HuM⟩
+  ihave #Hrd : _root_.Perennial.io.readerOk ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) $$ []
+  · unfold _root_.Perennial.io.readerOk
+    iintro !> %r' %p' %xs' %Ψ !> ⟨-, ⟨Hr', -⟩, Hp'⟩ HΨ
+    iapply (respRead_ok H _ ri R γk st r' p' xs' _ rfl) $$ [$Hr' $Hp']
+    · iexact He
+    iintro !> %n %err ⟨%ys, %Hy, #Hw', Hp', Hr', #Herr, -, %Hpt, -⟩
+    iapply HΨ
+    iexists ys
+    isplitr
+    · ipureintro; exact Hy
+    isplitl [Hp']
+    · iexact Hp'
+    isplitl [Hr']
+    · isplitl [Hr']
+      · iexact Hr'
+      · iexact Hw'
+    isplitr
+    · unfold _root_.Perennial.io.errAt
+      cases err with
+      | nil => ileft; ipureintro; rfl
+      | ok ei => iright; imodintro; iexact Herr
+    · ipureintro; exact Hpt
+  wp_apply (_root_.Perennial.io.wp_ReadFull ri (fun _ _ => True)
+      (fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+        □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+      (fun _ e => errStrOk e) r p xs _ _) $$ [Hr Hp]
+    as %n %err ⟨%ys, %Hys, Hp, ⟨Hr, #Hw'⟩, #Hres⟩
+  · try simp only []
+    iframe Hrd He Hu Hp Hr Hw
+    ipureintro; intro _ _; trivial
+  iapply HΦ
+  iexists ys
+  iframe Hp Hr Hw'
+  unfold _root_.Perennial.io.readFullRes
+  icases Hres with (%Hok | ⟨%e, %He', #HE⟩)
+  · isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun _ => Hok.1⟩
+    rw [Hok.2]; iapply errStrOk_nil
+  · have hnn' : err ≠ GoInterface.nil := by
+      by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
+      · rw [He'.2.2.1 h]; intro h'; cases h'
+      · rw [He'.2.2.2 h]; exact He'.2.1
+    isplitr
+    · ipureintro; exact ⟨Hys.1, Hys.2, fun h => absurd h hnn'⟩
     by_cases h : e = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe ∧ ys ≠ []
     · rw [He'.2.2.1 h]
       iapply errorString_errStrOk xu go!"unexpected EOF" $$ HuM
