@@ -58795,6 +58795,25 @@ TopLevelRobustness) unchanged at top level.
 
 Decision: pending: coordinator-E on #94 (with the Perennial model, Upamanyu).
 
+### 2026-12-16 (rework), #94 pinP2, helper syncmap: `syncMapOwn` over the reworked model (root indirection), proofs moved to Perennial
+
+Spec: `Proof/sync/MapDefs.lean`'s `syncMapOwn`, `strKey`; `Spec/sync/Map__{Load,Store,Delete}.lean` (statements
+unchanged).
+
+Defect: the trusted-base review found the first model wrong: `Map` held `head` itself, so a copy made after the
+first use shared only the immutable list (`m.Store(1,1); m2 := m; m2.Store(1,2); m.Load(1)` gave 1, Go gives 2).
+
+Change (vocabulary only; no statement callers see changes):
+- the model's `Map` is `root atomic.Pointer[mapRoot]`, the root allocated at the first use (`mapGetRoot`), `Clear`
+  storing a new one; `syncMapOwn` becomes an abbreviation of Perennial's `sync.ownMap`: `root`'s whole
+  `ownPointer` at `nil` and empty contents, or `root`'s persistent `ownPointer` to the root `r` with `r`'s whole
+  `head` and the list (the persistent root rules out `Clear`, which has no spec);
+- `strKey` an abbreviation of Perennial's `sync.mapStrKey` (same body);
+- the specs and proofs of `Load`/`Store`/`Delete` move to Perennial (`Perennial/{Spec,Proof}/sync/Map__*.lean`,
+  for the witness gate); etcd-grove's `wp_proof`s are Perennial's linked results, its spec statements unchanged.
+
+Decision: pending: coordinator-E on #94 (the lead; coordinator-E for the Perennial model's review).
+
 ### 2026-12-16, #94 pinP2 (helper refl), zeldovich-proving-2, `sort.SliceIsSorted.spec`: two premises for the proof over the translated body (branch `p2-pinP2-refl/2026-12-16`)
 
 Spec: `Spec/sort/SliceIsSorted.lean`, `EtcdGrove.sort.SliceIsSorted.spec`; until now the axiom
