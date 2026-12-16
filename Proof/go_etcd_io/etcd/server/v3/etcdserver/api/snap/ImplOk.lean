@@ -129,7 +129,7 @@ include sem in
 /-- The trust boundary of `snap.Snapshotter.SaveDBFrom` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.SaveDBFrom.wp_proof`, over the table entry); see `Snapshotter__SaveDBFrom.lean`'s
 docstring and the spec's. -/
-axiom snap.Snapshotter.SaveDBFrom.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
+axiom snap.Snapshotter.SaveDBFrom.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] [_root_.Perennial.errors.Assumptions] :
   snap.Snapshotter.SaveDBFrom.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 
