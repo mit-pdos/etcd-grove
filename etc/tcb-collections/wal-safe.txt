@@ -29,6 +29,7 @@ axiom prometheus.NewHistogram.implOk 3373839627032689476
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom strings.ToLower.wp_proof 9617650465646616630
 axiom time.Time.Format.wp_proofBroken 4618445846721919935
+opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl

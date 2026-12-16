@@ -15,6 +15,7 @@ roots ^Proof/go_etcd_io/etcd/server/v3/storage/wal/Link\.lean
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.wp_proof 18255759091157858522
 axiom time.Time.Format.wp_proofBroken 4618445846721919935
+opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
