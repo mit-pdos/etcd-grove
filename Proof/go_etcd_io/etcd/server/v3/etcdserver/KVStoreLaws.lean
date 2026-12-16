@@ -8,6 +8,8 @@ generic one of `KVStoreCore.lean` at the raft witness `kvNx γr` and the compact
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
 @[expose] public section
 

@@ -12,7 +12,6 @@ it is view-backed (`PageSt.view`, N2).
 -/
 module
 
-public import Proof.go_etcd_io.bbolt.Inv.Store
 public import Proof.go_etcd_io.bbolt.Model.LTree
 public import Proof.go_etcd_io.bbolt.Inv.LoanDefs
 

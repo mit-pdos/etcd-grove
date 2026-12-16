@@ -15,10 +15,9 @@ lives beside `isBackend` rather than in it: `isStopChans`). Lean-first (no Rocq 
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 public import Perennial.Ghost.SavedProp
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 
 @[expose] public section
 

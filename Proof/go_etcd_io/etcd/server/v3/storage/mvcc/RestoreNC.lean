@@ -9,6 +9,9 @@ module
 
 public import Spec.go_uber_org.zap.Defs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__restore
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
 
 @[expose] public section
 

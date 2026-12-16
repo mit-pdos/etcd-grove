@@ -34,6 +34,9 @@ public import GooseLang.Ext.Fs.TreeSharedCoh
 public import GooseLang.Ext.Fs.TreeCommit
 public import Proof.os.CrashFile
 public import Spec.go_etcd_io.bbolt.ApiCrash
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 
