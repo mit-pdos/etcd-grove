@@ -3,7 +3,7 @@
 # `net/httpdriver`: a machine's first initialization
 
 Both commands import `httpdriver` only, whose initializer runs, innermost first, `primitive`, `sync`,
-`strconv`, net/http's (its first run on the machine, over the interim axiom `net.http.wp_init_first`:
+`strconv`, net/http's (its first run on the machine, by `net.http.wp_init_first`:
 its `use121` is `false` under the environment premise `GodebugHttpmuxgo121Not1`, and the server's
 variables, `httpSrvEnv`, as `wp_init_first_mux` builds them), `net`, `io`, `bufio`; then allocates and
 stores its variable (`drvFacts`). Here from a table in which the owned packages are not initialized yet

@@ -27,9 +27,16 @@ axiom Perennial.encoding.gob.opaqueInitsOk 8634308199381388914
 axiom Perennial.encoding.gob.wireBytes_exists 7103369809988275534
 axiom Perennial.encoding.gob.wireBytes_peel 15891221797887876713
 axiom Perennial.encoding.gob.wireFits_of 11756192190419557718
-axiom Perennial.net.http.wp_init_first 15783166059550836964
-axiom Perennial.net.http.wp_initialize' 10950528537889944463
 axiom Perennial.os.signal.Notify.implOkUsr1Sigs 346479029766998731
+axiom Perennial.runtime.init_0_implOk 3768994200788232767
+axiom Perennial.runtime.init_1_implOk 7949368903754388329
+axiom Perennial.runtime.init_2_implOk 136607678837827177
+axiom Perennial.runtime.init_3_implOk 5022992550949383974
+axiom Perennial.runtime.init_4_implOk 7731971217495514088
+axiom Perennial.runtime.init_5_implOk 11435477804841140132
+axiom Perennial.runtime.init_6_implOk 7419784596393097265
+axiom Perennial.runtime.init_7_implOk 14927420686281418481
+axiom Perennial.runtime.init_8_implOk 11835041363635384168
 opaque Perennial.encoding.gob.Decoder.Decode.impl
 opaque Perennial.encoding.gob.Encoder.Encode.impl
 opaque Perennial.encoding.gob.NewDecoder.impl

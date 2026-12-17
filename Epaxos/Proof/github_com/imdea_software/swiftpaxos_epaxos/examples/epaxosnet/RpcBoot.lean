@@ -14,7 +14,7 @@ initialization table `g` is `False` at both: in the kit's commands net/rpc's ini
 first to reach net/http's), ends in a table `g'` that agrees with `g` elsewhere and meets net/rpc's
 `GetIsPkgInitProp`, and returns those resources. Proved from `Net/`'s
 `net.rpc.wp_init_first_http` (net/rpc's initializer, proved; net/http's first run inside it, Net's
-`net.http.wp_init_first_mux`, over the interim axiom `net.http.wp_init_first`, on a machine of at most `2 ^ 30` threads), given
+`net.http.wp_init_first_mux`, by `net.http.wp_init_first`, on a machine of at most `2 ^ 30` threads), given
 `NewServer`'s spec with an owned registry (which the linking modules pass).
 -/
 module

@@ -53,13 +53,11 @@ axiom Perennial.k8s_io.apiserver.pkg.features.init_0_implOk 13948739998502420798
 axiom Perennial.k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker_init 8789546354781790821
 axiom Perennial.k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate_init 1036633488596214801
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
-axiom Perennial.net.http.ReadResponse.wp_proof_resp 10288814486189375852
-axiom Perennial.net.http.Serve.wp_proof 16993615342895772335
-axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 1622885995748554258
+axiom Perennial.net.http.ReadResponse.wp_proof_resp 1924118604444238270
+axiom Perennial.net.http.Serve.wp_proof 5386468650126746226
+axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 8431552916595594699
 axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
-axiom Perennial.net.http.wp_init_first 15783166059550836964
-axiom Perennial.net.http.wp_initialize' 10950528537889944463
 axiom Perennial.os.signal.Notify.implOkQuietSigs 8239736075569885648
 axiom Perennial.os.signal.Notify.implOkUsr1Sigs 346479029766998731
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595

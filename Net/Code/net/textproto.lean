@@ -88,36 +88,11 @@ opaque wstateCR [GooseExts] [GoGlobalContext] : val
 
 opaque wstateData [GooseExts] [GoGlobalContext] : val
 
-noncomputable def errMessageTooLarge [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/textproto.errMessageTooLarge"
-
-opaque errMessageTooLarge.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def colon [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/textproto.colon"
-
-opaque colon.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def nl [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/textproto.nl"
-
-opaque nl.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def commonHeader [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/textproto.commonHeader"
 
 noncomputable def commonHeaderOnce [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/textproto.commonHeaderOnce"
-
-noncomputable def crnl [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/textproto.crnl"
-
-opaque crnl.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def dotcrnl [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/textproto.dotcrnl"
-
-opaque dotcrnl.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def NewReader [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/textproto.NewReader"
@@ -702,6 +677,29 @@ noncomputable def isASCIISpace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `errMessageTooLarge` (`var errMessageTooLarge = errors.New("message too large")`): Its initializer (reader.go:22) calls `errors.New` of a constant, which allocates an `*errorString`.
+So it terminates, cannot panic and has no effect beyond its variable.
+- `colon` (`var colon = []byte(":")`): Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),
+with no call. Each terminates, cannot panic and has no effect beyond its variable.
+- `nl` (`var nl = []byte("\n")`): Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),
+with no call. Each terminates, cannot panic and has no effect beyond its variable.
+- `crnl` (`var crnl = []byte{'\r', '\n'}`): Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),
+with no call. Each terminates, cannot panic and has no effect beyond its variable.
+- `dotcrnl` (`var dotcrnl = []byte{'.', '\r', '\n'}`): Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),
+with no call. Each terminates, cannot panic and has no effect beyond its variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"net/textproto.errMessageTooLarge", "Its initializer (reader.go:22) calls `errors.New` of a constant, which allocates an `*errorString`.\nSo it terminates, cannot panic and has no effect beyond its variable.", "var errMessageTooLarge = errors.New(\"message too large\")"⟩,
+  ⟨"net/textproto.colon", "Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),\nwith no call. Each terminates, cannot panic and has no effect beyond its variable.", "var colon = []byte(\":\")"⟩,
+  ⟨"net/textproto.nl", "Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),\nwith no call. Each terminates, cannot panic and has no effect beyond its variable.", "var nl = []byte(\"\\n\")"⟩,
+  ⟨"net/textproto.crnl", "Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),\nwith no call. Each terminates, cannot panic and has no effect beyond its variable.", "var crnl = []byte{'\\r', '\\n'}"⟩,
+  ⟨"net/textproto.dotcrnl", "Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),\nwith no call. Each terminates, cannot panic and has no effect beyond its variable.", "var dotcrnl = []byte{'.', '\\r', '\\n'}"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.net.textproto where
   pkgImportedPkgs := [pkg_id.sync]
 
@@ -713,23 +711,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val dotcrnl.init) (Val #())))))
-  (App (Val doExecute)
-  (App (Val crnl.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val nl.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val colon.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val errMessageTooLarge.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val _root_.Perennial.sync.initialize') (Val #())))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc commonHeader (go.GoType.MapType go.string go.string))) (Val #()))))))
   (App (Val doExecute)

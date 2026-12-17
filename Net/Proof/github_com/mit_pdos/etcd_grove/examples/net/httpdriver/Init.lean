@@ -3,7 +3,7 @@ Package initialization of `github_com.mit_pdos.etcd_grove.examples.net.httpdrive
 (item 8, 2026-10-17): its `wp_initialize'`.
 
 Its fact is `True`. Its initializer allocates its variable, initializes its imports (net/http's by
-its interim axiom, `Net/Proof/net/http/Init.lean`) and stores `reached`'s function value.
+its proof, `Net/Proof/net/http/Init.lean`) and stores `reached`'s function value.
 -/
 module
 

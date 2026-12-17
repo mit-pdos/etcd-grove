@@ -23,6 +23,7 @@ public import Proof.crypto.tls.PkgInit
 public import Net.Proof.net.textproto.Base
 public import Net.Proof.mime.multipart.Base
 public import Net.Proof.net.http.internal.ascii.Base
+public import Net.Proof.net.http.internal.Base
 public import Net.Proof.vendor.golang_org.x.net.http.httpguts.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.strings.Base

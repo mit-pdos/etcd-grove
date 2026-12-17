@@ -66,7 +66,15 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
              "numLeadingCRorLF", "isTokenBoundary", "CanonicalHeaderKey",
              # (#94 pinC, 2026-12-16) over Perennial's `strconv.AppendInt` (translated, perennial#754),
              # `fmt.Fprintf` (its Go model) and bufio.Writer's translated methods (server.go:1610)
-             "writeStatusLine"]
+             "writeStatusLine",
+             # (#61 steps 2-3, 2026-12-16) the package variables the translated bodies read, with their
+             # initializers (until then untranslated: allocated inside opaque initializers, or not at all,
+             # and `net.http.wp_init_first` claimed them), so that net/http's initializer is proved
+             "errTooLarge", "uniqNameNext", "uniqNameMu", "NoBody", "ErrServerClosed", "ErrHijacked",
+             "bufioReaderPool", "bufioWriter2kPool", "bufioWriter4kPool", "ErrBodyReadAfterClose",
+             "testHookServerServe", "rstAvoidanceDelay", "excludedHeadersNoBody", "crlf", "aLongTimeAgo",
+             "ServerContextKey", "LocalAddrContextKey", "ErrContentLength", "ErrBodyNotAllowed",
+             "ErrAbortHandler"]
 
 # servemux121.go's `var httpmuxgo121 = godebug.New("httpmuxgo121")` and its `init` (gc's `init.1`;
 # `http2.go`'s is `init.0`): internal/godebug is not translated; modelled over the run's setting
@@ -77,7 +85,10 @@ translate = ["!*", "modelReadLine", "modelReadMIMEHeader", "trimLine", "errMessa
 # chunked body, the response's final flush, GODEBUG, an iterator and a helper that Perennial or the part's
 # `net` translate as names only). Each an `opaque` `X.impl`, the same in every instance, to which net/http's
 # `Assumptions` pin the table entry; nothing is claimed about it. Until then names-only.
-trusted = ["httpmuxgo121", "init.1", "stuck",
+# (#61, 2026-12-16; Upamanyu's decision, #61 2026-11-30) and `http2.go`'s `init` (gc's `init.0`),
+# modelled as doing nothing (Net/TrustedCode/net/http.lean: it writes only variables of the
+# untranslated `net/http/internal/http2`, which nothing translated reads).
+trusted = ["httpmuxgo121", "init.0", "init.1", "stuck",
            "Header.WriteSubset", "response.finishRequest", "body.readTrailer",
            "Server.setHTTP2Config", "stripHostPort", "parseContentLength", "foreachHeaderElement"]
 imports = ["!*", "errors", "fmt", "io", "bufio", "net", "net/url", "net/textproto", "strings",
@@ -85,7 +96,126 @@ imports = ["!*", "errors", "fmt", "io", "bufio", "net", "net/url", "net/textprot
            "crypto/tls", "math", "sort", "vendor/golang.org/x/net/http/httpguts", "golang.org/x/net/http/httpguts",
            "mime/multipart", "log", "net/http/internal/ascii", "slices",
            # (#94 pinC http, 2026-12-16) `ServeMux.matchingMethods`'s `maps.Keys`
-           "maps"]
+           "maps",
+           # (#61, 2026-12-16) `ErrBodyNotAllowed`'s and `ErrAbortHandler`'s initializers
+           # (`internal.ErrBodyNotAllowed`, `internal.ErrAbortHandler`)
+           "net/http/internal"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# --- skipped package variables (#61, 2026-12-16; the main tree's `Code/net/http.toml`, #23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-12-16
+# their initializers were untranslated opaque constants, run by net/http's initializer, whose
+# `wp_initialize'` was an interim axiom). goose refuses a reference to one from translated code, so
+# no verified code reads them; each reason says why not running the initializer is unobservable.
+[[skip]]
+names = ["DefaultClient", "sentinelHandler", "timeFormats", "headerSorterPool",
+  "ErrNotSupported", "ErrUnexpectedTrailer", "ErrMissingBoundary", "ErrNotMultipart",
+  "ErrHeaderTooLong", "ErrShortBody", "ErrMissingContentLength", "reqWriteExcludeHeader",
+  "multipartByReader", "respExcludeHeader", "colonSpace", "copyBufPool", "extraHeaderKeys",
+  "headerContentLength", "headerDate", "stateName", "socksnoDeadline", "ErrLineTooLong",
+  "suppressedHeaders304", "suppressedHeadersNoBody", "singleCRLF", "doubleCRLF",
+  "ErrSkipAltProtocol", "testHookProxyConnectTimeout", "maxWriteWaitBeforeConnReuse", "errTimeout",
+  "errRequestCanceled", "testHookEnterRoundTrip", "testHookWaitResLoop",
+  "testHookRoundTripRetried", "testHookPrePendingDial", "testHookPostPendingDial", "testHookMu",
+  "testHookReadLoopBeforeNextRead", "gzipPool"]
+reason = """
+Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+function values (built, not called) and other package variables' values or addresses, with no call.
+Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
+has no effect beyond its variable."""
+
+[[skip]]
+names = ["ErrSchemeMismatch", "errBlankCookie", "errEqualNotFoundInCookie",
+  "errInvalidCookieName", "errInvalidCookieValue", "errCookieNumLimitExceeded",
+  "errCrossOriginRequest", "errCrossOriginRequestFromOldBrowser", "errInvalidUnsafePath",
+  "errSeeker", "errNoOverlap", "errMissingSeek", "errMissingReadDir", "ErrMissingFile",
+  "ErrNoCookie", "errMissingHost", "ErrNoLocation", "ErrWriteAfterFlush", "ErrHandlerTimeout",
+  "errTrailerEOF", "errCannotRewind", "errKeepAlivesDisabled",
+  "errConnBroken", "errCloseIdle", "errTooManyIdle", "errTooManyIdleHost", "errCloseIdleConns",
+  "errReadLoopExiting", "errIdleConnTimeout", "errServerClosedIdle", "errCallerOwnsConn",
+  "errClosedEarly", "errRequestCanceledConn", "errRequestDone", "errReadOnClosedResBody",
+  "errConcurrentReadOnResBody", "ErrUseLastResponse"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values: `errors.New` of
+a constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond
+its variable."""
+
+[[skip]]
+names = ["httpcookiemaxnum", "httpservecontentkeepheaders", "httpservecontentmaxranges",
+  "http2server", "httplaxcontentlength", "http2client"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values:
+`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
+is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
+its variable."""
+
+[[skip]]
+names = ["cookieNameSanitizer", "headerNewlineToSpace", "htmlReplacer"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values:
+`strings.NewReplacer` of an even number of constants allocates a replacer. So each terminates,
+cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["unixEpochTime", "socksaLongTimeAgo"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values:
+`time.Unix`/`time.Date` of constants compute a `Time`. So each terminates, cannot panic and has no
+effect beyond its variable."""
+
+[[skip]]
+names = ["nopCloserType", "nopCloserWriterToType"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values:
+`reflect.TypeOf`/`TypeFor` (and `Elem`) read the static type descriptor of a type; `io.NopCloser`
+wraps a reader in a new value. So each terminates, cannot panic and has no effect beyond its
+variable."""
+
+[[skip]]
+names = ["DefaultTransport"]
+reason = """
+Its initializer calls, besides literals of constants and other variables' values:
+`defaultTransportDialContext` returns the dialer's method value. So it terminates, cannot panic and
+has no effect beyond its variable."""
+[[skip]]
+names = ["_@http.go:200"]
+reason = """
+An interface check: `NoBody` converted to `io.WriterTo`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@http.go:201"]
+reason = """
+An interface check: `NoBody` converted to `io.ReadCloser`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@http2.go:162"]
+reason = """
+An interface check: `http2ResponseWriter{}` converted to `CloseNotifier`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@http2.go:163"]
+reason = """
+An interface check: `http2ResponseWriter{}` converted to `Flusher`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@http2.go:164"]
+reason = """
+An interface check: `http2ResponseWriter{}` converted to `io.StringWriter`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@server.go:1832"]
+reason = """
+An interface check: a nil pointer converted to `closeWriter`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@server.go:4064"]
+reason = """
+An interface check: a nil pointer converted to `Pusher`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@transport.go:2002"]
+reason = """
+An interface check: a nil pointer converted to `io.ReaderFrom`. No call, no panic, no effect."""
+# --- end of skipped package variables ---
