@@ -55,7 +55,8 @@ def Serve_implSpec (impl : val) (H : HttpNet GF) : Prop := Serve_specOf impl H
 def MaxBytesReader_implSpec (impl : val) : Prop :=
   ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
-    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+          readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
           respHdrs wr hs }}
         (App (App (App (Val impl) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))
@@ -175,6 +176,18 @@ def RespHeader_typedSpec : Prop :=
         (App (Val #(methods wi.ty go!"Header" wi.v)) (Val #()))
       {{ (hm : Loc), RET #hm; hdrOwn hm hs ∗ (∀ hs', hdrOwn hm hs' -∗ respHdrs wr hs') }}
 
+/-- (etcd-grove#94 pinB4, 2026-12-16, coordinator-E 7778942194) `(*response).requestTooLarge()` (go1.27.3
+`net/http/server.go:566-572`) of a server's writer whose header map holds `hs`: `w.closeAfterReply = true`,
+`w.requestBodyLimitHit = true` (not seen by `respHdrs`), and `w.Header().Set("Connection", "close")` if
+`!w.wroteHeader`; so the map afterwards holds `hs` or `hdrSet hs "Connection" "close"`. -/
+def requestTooLarge_typedSpec : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (hs : List (GoString × GoString)),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    ⊢ {{ respHdrs (GF := GF) wr hs }}
+        (App (Val #(methods wi.ty go!"requestTooLarge" wi.v)) (Val #()))
+      {{ RET #(); ∃ hs' : List (GoString × GoString), respHdrs wr hs' ∗
+          ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝ }}
+
 def Flush_typedSpec (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName)
     (st : Option w64) (w : List w8),
@@ -264,27 +277,6 @@ record `httpPredsLit` and the opaque bodies, so that each names every opaque it 
 statement is a theorem from its axiom (`rfl` of the predicates, `MethodUnfold` of the entry). -/
 
 def Serve_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop := Serve_specOfP impl Q H
-
-def MaxBytesReader_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
-  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
-    (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
-    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
-          respHdrsP Q wr hs }}
-        (App (App (App (Val impl) (Val #wr))
-          (Val #(GoInterface.ok ri))) (Val #n))
-      {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
-          -- (etcd-grove#94 N2b, 2026-12-15) a `*maxBytesReader` (`request.go:1213`), whose `Read` the
-          -- `Assumptions` pin to `maxBytesReader.Read.impl`
-          ⌜lr.ty = go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty⌝ ∗
-          ∃ S' : List w8 → IProp GF,
-            ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
-            -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
-            -- reader's after the same `r`
-            io.readerOkOut io.scratchOut lr S'
-              (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e))) ∗ S' [] ∗
-            □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
-              ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrsP Q wr hs' ∗
-              ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
 
 def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
@@ -376,6 +368,15 @@ def RespHeader_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
     ⊢ {{ respHdrsP Q wr hs }}
         (App (App (Val impl) (Val wi.v)) (Val #()))
       {{ (hm : Loc), RET #hm; hdrOwn hm hs ∗ (∀ hs', hdrOwn hm hs' -∗ respHdrsP Q wr hs') }}
+
+/-- `requestTooLarge_typedSpec` of the body `impl`, over the predicates `Q` (as H0's `_implSpecP`s). -/
+def requestTooLarge_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
+  ∀ (wr : GoInterface) (wi : GoInterfaceOk) (hs : List (GoString × GoString)),
+    wr = GoInterface.ok wi → wi.ty = go.GoType.PointerType _root_.Perennial.net.http.response.ty →
+    ⊢ {{ respHdrsP Q wr hs }}
+        (App (App (Val impl) (Val wi.v)) (Val #()))
+      {{ RET #(); ∃ hs' : List (GoString × GoString), respHdrsP Q wr hs' ∗
+          ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝ }}
 
 def Flush_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (wi : GoInterfaceOk) (a : GoString) (R : HReq) (γk : GName)
@@ -621,15 +622,17 @@ axiom bodyStreamRead_implOk [_root_.Perennial.net.http.Assumptions] :
       (httpPredsLit : HttpPreds GF)
 
 
-/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). (etcd-grove#94 N2b,
-2026-12-15) Its post pins the returned reader to a `*maxBytesReader` (go1.27.3 `request.go:1213`), and takes
-`net.http.Assumptions`, which pin that type's `Read` to `maxBytesReader.Read.impl`: the post's `io.readerOkOut` is a claim
-about that body, the same in every instance.
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `MaxBytesReader_implOk_lit`. -/
-axiom MaxBytesReader_implOk [_root_.Perennial.net.http.Assumptions] :
-    MaxBytesReader_implSpecP _root_.Perennial.net.http.MaxBytesReader.impl (httpPredsLit : HttpPreds GF)
+/-- `(*response).requestTooLarge()` (`requestTooLarge_typedSpec`; etcd-grove#94 pinB4, 2026-12-16, coordinator-E
+7778942194): go1.27.3 `net/http/server.go:566-572` sets `Connection: close` in the handler's header map unless the
+header was already written, and two `*response` fields `respHdrs` does not see. Goose `trusted` (`response`'s type is not
+translated); the `Assumptions` pin `*response`'s method to `response.requestTooLarge.impl`. Its one caller is
+`maxBytesReader.Read` (translated, `request.go:1262-1268`), past its limit; Go check of both paths
+(`examples/axiomcx/requesttoolarge`). Replaces `MaxBytesReader_implOk` (now a theorem over the translated
+`MaxBytesReader` and `maxBytesReader.Read`).
+(Stated, as H0's axioms, over the literal record of the sealed predicates and the opaque body, so that it names the
+opaques it speaks of, pin gate G-6; `requestTooLarge_typedOk` is the theorem from it.) -/
+axiom requestTooLarge_implOk [_root_.Perennial.net.http.Assumptions] :
+    requestTooLarge_implSpecP _root_.Perennial.net.http.response.requestTooLarge.impl (httpPredsLit : HttpPreds GF)
 
 /-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674).  (etcd-grove#94 batch S http2, 2026-12-16)
 Typed (`ReqBodyClose_typedSpec`): its body a `*body`, `noBody` or `*expectContinueReader` (`srvBodyTyOk`), whose method the `Assumptions` pin (goose `trusted`, `noBody.Close` translated);
@@ -890,6 +893,15 @@ theorem respWriteHeader_typedOk (H : HttpNet GF) : respWriteHeader_typedSpec H :
 theorem RespHeader_typedOk : RespHeader_typedSpec (GF := GF) := by
   intro wr wi hs hw hty
   have h := RespHeader_implOk (GF := GF) wr wi hs hw hty
+  simp only [respHdrsP_lit] at h
+  rw [hty]
+  wp_start as Hpre
+  wp_apply h $$ [$Hpre]
+  iexact HΦ
+
+theorem requestTooLarge_typedOk : requestTooLarge_typedSpec (GF := GF) := by
+  intro wr wi hs hw hty
+  have h := requestTooLarge_implOk (GF := GF) wr wi hs hw hty
   simp only [respHdrsP_lit] at h
   rw [hty]
   wp_start as Hpre
@@ -1324,6 +1336,377 @@ theorem ReadFull_resp_ok (H : HttpNet GF) : ReadFull_resp_spec H := by
 end readFull
 
 
+section maxBytes
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [io_sem : _root_.Perennial.io.Assumptions] [errors_sem : _root_.Perennial.errors.Assumptions]
+variable [package_sem : _root_.Perennial.net.http.Assumptions]
+
+open Iris.ProofMode
+
+/-- (etcd-grove#94 pinB4) What an error of `MaxBytesReader`'s reader means after it delivered `r`: the post's error
+predicate (`MaxBytesReader_spec`). -/
+def mbrErr (E : List w8 → GoInterface → IProp GF) (r : List w8) (e : GoInterface) : IProp GF :=
+  iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e))
+
+/-- (etcd-grove#94 pinB4) **The state of `MaxBytesReader(wr, ri, n)`'s `*maxBytesReader` at `l`, having delivered
+`r`** (go1.27.3 `net/http/request.go:1226-1232`): its fields, the limit `n0` (`n` clamped at `0`, `:1210-1212`) less
+what it delivered left in `n`; with no sticky error, the wrapped reader at `S r` and the header map as it was; with
+one, the error's meaning, and the wrapped reader somewhere past `r` (at `S` or, after its error, `F`) and the header map
+unchanged or with `Connection: close` (past the limit, `requestTooLarge`). -/
+def mbrState (l : Loc) (wr : GoInterface) (ri : GoInterfaceOk) (n0 : w64) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (hs : List (GoString × GoString)) (r : List w8) : IProp GF :=
+  iprop(∃ (nr : w64) (err : GoInterface),
+    l ↦ ({ w' := wr, r' := GoInterface.ok ri, i' := n0, n' := nr, err' := err } :
+      _root_.Perennial.net.http.maxBytesReader) ∗
+    ⌜0 ≤ sint.Z nr ∧ sint.Z nr + r.length = sint.Z n0⌝ ∗
+    ((⌜err = GoInterface.nil⌝ ∗ S r ∗ respHdrs wr hs) ∨
+     (⌜err ≠ GoInterface.nil ∧ io.ptrTyped err⌝ ∗ □ mbrErr E r err ∗
+       ∃ (r' : List w8) (hs' : List (GoString × GoString)), ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
+         ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝)))
+
+/-- A call of `Read` of a reader keeping `readerOkUntil`, kept folded in the caller's context. -/
+theorem wp_readerOkUntil_Read (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (r : List w8) (p : GoSlice) (xs : List w8) :
+    {{ readerOkUntil (GF := GF) Out ri S F E ∗ S r ∗ p ↦* xs }}
+      (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ ys c : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧ Out xs ys c⌝ ∗
+          p ↦* c ∗
+          ((⌜err = GoInterface.nil⌝ ∗ S (r ++ ys)) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ F (r ++ ys))) ∗
+          io.errAt E (r ++ ys) err ∗ ⌜io.ptrTyped err⌝ }} := by
+  iintro %Φ ⟨#Hr, HS, Hp⟩ HΦ
+  unfold readerOkUntil
+  iapply Hr $$ %r %p %xs [HS Hp] HΦ
+  iframe HS Hp
+
+/-- (etcd-grove#94 pinB4) `maxBytesReader.Read` (translated, go1.27.3 `net/http/request.go:1234-1270`) keeps
+`io.readerOkOut io.scratchOut` from `mbrState`. -/
+theorem mbr_readerOk (l : Loc) (wr : GoInterface) (ri : GoInterfaceOk) (n0 : w64) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (hs : List (GoString × GoString)) :
+    isPkgInit (PROP := IProp GF) pkg_id.io ∗ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗
+      □ (∀ r e, E r e -∗ mbErrTree e) ⊢
+    io.readerOkOut io.scratchOut
+      ⟨go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty, #l⟩
+      (mbrState l wr ri n0 S F E hs) (mbrErr E) := by
+  iintro ⟨#Hio, #Hrd, #HEt⟩
+  unfold io.readerOkOut
+  iintro !> %r %p %xs %Φ !> ⟨HS, Hp⟩ HΦ
+  simp only [method_unfold]
+  unfold _root_.Perennial.net.http.maxBytesReader.Read.impl
+  unfold mbrState
+  icases HS with ⟨%nr, %err, Hl, %Hn, HS⟩
+  ihave %Hlen := ownSlice_len $$ Hp
+  ihave %Hwf := ownSlice_wf $$ Hp
+  cases err with
+  | ok ei =>
+    -- the sticky error: `0, l.err` (`request.go:1235-1237`)
+    icases HS with (⟨%Hc, -⟩ | ⟨%Hc, #He, Hrest⟩)
+    · exact absurd Hc (by intro h; cases h)
+    wp_auto
+    iapply HΦ
+    iexists [], xs
+    simp only [List.append_nil, List.length_nil]
+    iframe Hp
+    isplitr
+    · ipureintro; exact ⟨by rfl, by omega, io.scratchOut_law.refl xs⟩
+    isplitl [Hl Hrest]
+    · iexists nr, GoInterface.ok ei
+      iframe Hl
+      isplitr
+      · ipureintro; exact Hn
+      iright
+      iframe He
+      isplitr
+      · ipureintro; exact Hc
+      iexact Hrest
+    isplitr
+    · unfold io.errAt; iright; iexact He
+    ipureintro; exact Hc.2
+  | nil =>
+  icases HS with (⟨-, HS, Hh⟩ | ⟨%Hc, -⟩)
+  rotate_left
+  · exact absurd rfl Hc.1
+  wp_auto
+  wp_if_destruct
+  · -- `len(p) == 0`: `0, nil` (`request.go:1238-1240`)
+    iapply HΦ
+    iexists [], xs
+    simp only [List.append_nil, List.length_nil]
+    iframe Hp
+    isplitr
+    · ipureintro; exact ⟨by rfl, by omega, io.scratchOut_law.refl xs⟩
+    isplitl [Hl HS Hh]
+    · iexists nr, GoInterface.nil
+      iframe Hl
+      isplitr
+      · ipureintro; exact Hn
+      ileft; iframe HS Hh; ipureintro; rfl
+    isplitr
+    · unfold io.errAt; ileft; ipureintro; rfl
+    ipureintro; exact io.ptrTyped_nil
+  have Hp0 : 0 < sint.Z p.len := by
+    have : p.len ≠ W64 0 := Hif
+    have : sint.Z p.len ≠ 0 := by intro h; apply this; word
+    omega
+  -- `p = p[:l.n+1]` if `len(p)-1 > l.n` (`request.go:1245-1247`): the wrapped reader reads `k` bytes
+  wp_join iprop(∃ (q : GoSlice) (k : Nat), "p" ∷ p_ptr ↦ q ∗ "Hq" ∷ q ↦* xs.take k ∗
+      "Hback" ∷ (∀ c : List w8, ⌜c.length = k⌝ -∗ q ↦* c -∗ p ↦* (c ++ xs.drop k)) ∗
+      "Hl" ∷ l ↦ ({ w' := wr, r' := GoInterface.ok ri, i' := n0, n' := nr, err' := GoInterface.nil } :
+        _root_.Perennial.net.http.maxBytesReader) ∗
+      "l" ∷ l_ptr ↦ l ∗
+      "%Hk" ∷ ⌜0 < k ∧ k ≤ xs.length ∧ (k : Int) ≤ sint.Z nr + 1⌝) with [p Hp Hl l]
+  · have Hlt : sint.Z (p.len - W64 1) = sint.Z p.len - 1 := by word
+    have Hb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (nr + W64 1) ∧
+        sint.Z (nr + W64 1) ≤ sint.Z p.cap := by
+      refine ⟨by decide, ?_, ?_⟩ <;> word
+    simp only [Hb, _root_.and_self, ↓reduceIte]
+    wp_auto
+    icases (ownSlice_split_all (nr + W64 1) p _ _ ⟨by word, by word⟩).1 $$ Hp with ⟨Hp1, Hp2⟩
+    isplitr
+    · ipureintro; rfl
+    iexists _, sint.nat (nr + W64 1)
+    iframe p Hp1 Hl l
+    isplitl [Hp2]
+    · iintro %c %hc Hc
+      iapply ownSlice_trivial_slice_2
+      iapply (ownSlice_combine (GF := GF) (V := w8) (nr + W64 1) p (DFrac.own 1) c
+        (xs.drop (sint.nat (nr + W64 1))) (W64 0) p.len ⟨by rw [hc]; word, by decide, by word, by word⟩) $$ Hc Hp2
+    ipureintro
+    have h1 := Hlen.1
+    refine ⟨by word, by word, by word⟩
+  · iexists p, xs.length
+    rw [List.take_length]
+    iframe p Hp Hl l
+    isplitr
+    · iintro %c %hc Hc
+      rw [List.drop_length, List.append_nil]
+      iexact Hc
+    ipureintro
+    have : sint.Z (p.len - W64 1) = sint.Z p.len - 1 := by word
+    have h1 := Hlen.1
+    refine ⟨by word, Nat.le_refl _, by word⟩
+  iintro ⟨%q, %k, HR⟩
+  iNamed HR
+  wp_auto
+  wp_apply (wp_readerOkUntil_Read io.scratchOut ri S F E r q (xs.take k)) $$ [HS Hq]
+    as %nw %errw ⟨%ys, %c, %Hys, Hq, HSF, #Herrw, %Htyw⟩
+  · iframe Hrd HS Hq
+  obtain ⟨Hnw, Hyk, Hc⟩ := Hys
+  have Hkx : (xs.take k).length = k := by rw [List.length_take]; omega
+  have Hcl : c.length = k := by rw [Hc.2, Hkx]
+  ihave Hp := Hback $$ %c %Hcl Hq
+  have Hout : io.scratchOut xs ys (c ++ xs.drop k) := by
+    refine ⟨Hc.1.trans (List.prefix_append _ _), ?_⟩
+    rw [List.length_append, List.length_drop, Hcl]; omega
+  wp_if_destruct
+  · -- `n <= l.n`: `l.n -= n; l.err = err; return n, err` (`request.go:1250-1254`)
+    iapply HΦ
+    iexists ys, (c ++ xs.drop k)
+    iframe Hp
+    isplitr
+    · ipureintro; exact ⟨Hnw, by omega, Hout⟩
+    cases errw with
+    | nil =>
+      icases HSF with (⟨-, HS⟩ | ⟨%Hne, -⟩)
+      rotate_left
+      · exact absurd rfl Hne
+      isplitl [Hl HS Hh]
+      · iexists _, GoInterface.nil
+        iframe Hl
+        isplitr
+        · ipureintro
+          simp only [List.length_append]
+          constructor <;> word
+        ileft; iframe HS Hh; ipureintro; rfl
+      isplitr
+      · unfold io.errAt; ileft; ipureintro; rfl
+      ipureintro; exact io.ptrTyped_nil
+    | ok ee =>
+      icases HSF with (⟨%Hne, -⟩ | ⟨-, HF⟩)
+      · exact absurd Hne (by intro h; cases h)
+      unfold io.errAt
+      icases Herrw with (%Hne | #HE)
+      · exact absurd Hne (by intro h; cases h)
+      ihave #Hme : iprop(□ mbrErr E (r ++ ys) (GoInterface.ok ee)) $$ []
+      · imodintro
+        unfold mbrErr
+        isplitr
+        · iapply HEt $$ HE
+        iintro %x - -
+        iexact HE
+      isplitl [Hl HF Hh]
+      · iexists _, GoInterface.ok ee
+        iframe Hl
+        isplitr
+        · ipureintro
+          simp only [List.length_append]
+          constructor <;> word
+        iright
+        iframe Hme
+        isplitr
+        · ipureintro; exact ⟨(by intro h; cases h), Htyw⟩
+        iexists (r ++ ys), hs
+        iframe Hh
+        isplitr
+        · ipureintro; exact List.prefix_refl _
+        isplitl [HF]
+        · iright; iexact HF
+        ipureintro; left; rfl
+      isplitr
+      · iright; iexact Hme
+      ipureintro; exact Htyw
+  -- past the limit (`request.go:1256-1269`)
+  ihave %Hwty := respHdrs_ty $$ Hh
+  obtain ⟨wi, rfl, hty⟩ := Hwty
+  have hts : go.typeSetContains wi.ty _root_.Perennial.net.http.requestTooLarger.ty = true := by
+    rw [hty]; go_type_set
+  simp only [hts, ↓reduceIte]
+  wp_auto
+  wp_apply (requestTooLarge_typedOk (GoInterface.ok wi) wi hs rfl hty) $$ [$Hh] as ⟨%hs', Hh, %Hhs'⟩
+  -- `l.err = &MaxBytesError{l.i}; return n, l.err` with `n = l.n` (as it was)
+  wp_alloc me as Hme
+  wp_auto
+  have Hnr : sint.nat nr < ys.length := by word
+  have Hty : (ys.take (sint.nat nr)).length = sint.nat nr := by rw [List.length_take]; omega
+  have Hpt : io.ptrTyped (interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty) #me) := by
+    intro ii T h1 _; cases h1; exact ⟨me, rfl⟩
+  ihave #Hme : iprop(□ mbrErr E (r ++ ys.take (sint.nat nr)) (interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty) #me)) $$ []
+  · imodintro
+    unfold mbrErr
+    isplitr
+    · unfold mbErrTree
+      iexists (· = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty) #me)
+      isplitr
+      · ipureintro; rfl
+      iapply _root_.Perennial.errors.isErrorTree_leaf
+      · have h := fun m => go.method_set_is (t := go.GoType.PointerType _root_.Perennial.net.http.MaxBytesError.ty) m
+        have hAs := h go!"As"; have hU := h go!"Unwrap"
+        simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hAs hU
+        simp [_root_.Perennial.errors.isLeafError, hAs, hU]
+      · unfold _root_.Perennial.errors.AsTypeTyped
+        split
+        · rename_i h; exfalso; simp [go.is_underlying, go.isInterfaceType] at h
+        · intro _; exact ⟨me, rfl⟩
+    iintro %x Hx %Heq
+    ihave HEOF := io.eof_of_init $$ Hio
+    iunfold errors.newVar at HEOF
+    icases HEOF with ⟨%xe, #HEOF, -⟩
+    unfold ioEOF
+    ihave %Hx := typedPointsto_agree_wand _ _ _ _ _ $$ Hx HEOF
+    subst Hx
+    exfalso
+    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Heq
+    have h := Heq.1
+    simp only [go.GoType.PointerType.injEq] at h
+    unfold _root_.Perennial.net.http.MaxBytesError.ty _root_.Perennial.errors.errorString.ty at h
+    simp at h
+  iapply HΦ
+  iexists ys.take (sint.nat nr), (c ++ xs.drop k)
+  iframe Hp
+  isplitr
+  · ipureintro
+    refine ⟨by rw [Hty]; word, by omega, (List.take_prefix _ _).trans Hout.1, Hout.2⟩
+  isplitl [Hl HSF Hh]
+  · iexists _, _
+    iframe Hl
+    isplitr
+    · ipureintro
+      simp only [List.length_append, Hty]
+      constructor <;> word
+    iright
+    iframe Hme
+    isplitr
+    · ipureintro; exact ⟨(by intro h; cases h), Hpt⟩
+    iexists (r ++ ys), hs'
+    iframe Hh
+    isplitr
+    · ipureintro; exact (List.prefix_append_right_inj r).2 (List.take_prefix _ _)
+    isplitl [HSF]
+    · icases HSF with (⟨-, HS⟩ | ⟨-, HF⟩)
+      · ileft; iexact HS
+      · iright; iexact HF
+    ipureintro; exact Hhs'
+  isplitr
+  · unfold io.errAt; iright; iexact Hme
+  ipureintro; exact Hpt
+
+/-- **`http.MaxBytesReader`** (`MaxBytesReader_implSpec` of the translated body, go1.27.3 `net/http/request.go:1209-1214`;
+etcd-grove#94 pinB4, 2026-12-16: until then the axiom `MaxBytesReader_implOk` over a trusted body): `n` clamped at `0`,
+a fresh `&maxBytesReader{w, r, n, n}`, whose `Read` keeps `mbrState` (`mbr_readerOk`). -/
+theorem MaxBytesReader_implOk :
+    MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl := by
+  intro wr ri S F E n hs
+  iintro %Φ !> ⟨#Hio, #Hrd, #HEt, HS, Hh⟩ HΦ
+  unfold _root_.Perennial.net.http.MaxBytesReader.impl
+  wp_auto
+  wp_join iprop(∃ n0 : w64, "n" ∷ n_ptr ↦ n0 ∗ "%Hn0" ∷ ⌜0 ≤ sint.Z n0 ∧ sint.nat n0 ≤ sint.nat n⌝) with [n]
+  · iexists W64 0
+    iframe n
+    ipureintro; constructor <;> word
+  · iexists n
+    iframe n
+    have h0 : sint.Z (W64 0) = 0 := rfl
+    have h1 : 0 ≤ sint.Z n := by rw [h0] at Hif; omega
+    ipureintro; exact ⟨h1, Nat.le_refl _⟩
+  iintro ⟨%n0, HR⟩
+  iNamed HR
+  wp_auto
+  wp_alloc l as Hl
+  wp_auto
+  iapply HΦ $$ %(⟨go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty, #l⟩ : GoInterfaceOk)
+  isplitr
+  · ipureintro; rfl
+  iexists mbrState l wr ri n0 S F E hs
+  isplitr
+  · ipureintro
+    intro r
+    unfold mbrState
+    iintro ⟨%nr, %err, -, %H, -⟩
+    ipureintro
+    word
+  isplitr
+  · have hmb := mbr_readerOk (GF := GF) l wr ri n0 S F E hs
+    unfold mbrErr at hmb
+    iapply hmb
+    isplitr
+    · iexact Hio
+    isplitr
+    · iexact Hrd
+    iexact HEt
+  isplitl [Hl HS Hh]
+  · unfold mbrState
+    iexists n0, GoInterface.nil
+    iframe Hl
+    isplitr
+    · ipureintro; simp only [List.length_nil]; constructor <;> word
+    ileft; iframe HS Hh; ipureintro; rfl
+  imodintro
+  iintro %r Hs
+  unfold mbrState
+  icases Hs with ⟨%nr, %err, -, -, Hc⟩
+  icases Hc with (⟨-, HS, Hh⟩ | ⟨-, -, Hrest⟩)
+  · iexists r, hs
+    iframe Hh
+    isplitr
+    · ipureintro; exact List.prefix_refl _
+    isplitl [HS]
+    · ileft; iexact HS
+    ipureintro; left; rfl
+  iexact Hrest
+
+/-- `MaxBytesReader_spec` from `MaxBytesReader_implOk` on the body the `Assumptions` pin the entry to. -/
+theorem MaxBytesReader_ok : MaxBytesReader_spec (GF := GF) := by
+  unfold MaxBytesReader_spec
+  simp only [func_unfold]
+  exact MaxBytesReader_implOk
+
+end maxBytes
+
 section derived
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1336,10 +1719,6 @@ open Iris.ProofMode
 /-- `Serve_implOk`'s old statement, `Serve_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem Serve_implOk_lit (H : HttpNet GF) : Serve_implSpec (GF := GF) _root_.Perennial.net.http.Serve.impl H :=
   Serve_implOk H
-
-/-- `MaxBytesReader_implOk`'s old statement, `MaxBytesReader_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
-theorem MaxBytesReader_implOk_lit : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl :=
-  MaxBytesReader_implOk
 
 /-- `Error_implOk`'s old statement, `Error_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem Error_implOk_lit (H : HttpNet GF) : Error_implSpec (GF := GF) _root_.Perennial.net.http.Error.impl H :=
@@ -1378,12 +1757,6 @@ theorem Serve_ok (H : HttpNet GF) : Serve_spec H := by
   unfold Serve_spec
   simp only [func_unfold]
   exact Serve_implOk_lit H
-
-/-- `MaxBytesReader_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
-theorem MaxBytesReader_ok : MaxBytesReader_spec (GF := GF) := by
-  unfold MaxBytesReader_spec
-  simp only [func_unfold]
-  exact MaxBytesReader_implOk_lit 
 
 /-- `Error_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
 theorem Error_ok (H : HttpNet GF) : Error_spec H := by

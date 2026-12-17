@@ -179,6 +179,7 @@ class response.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_Header_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Header" response.Header.impl
   ptr_Write_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Write" response.Write.impl
   ptr_WriteHeader_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"WriteHeader" response.WriteHeader.impl
+  ptr_requestTooLarge_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"requestTooLarge" response.requestTooLarge.impl
 
 attribute [instance] response.TypeAssumptions.type_repr
   response.TypeAssumptions.underlying
@@ -189,6 +190,7 @@ attribute [instance] response.TypeAssumptions.type_repr
   response.TypeAssumptions.ptr_Header_unfold
   response.TypeAssumptions.ptr_Write_unfold
   response.TypeAssumptions.ptr_WriteHeader_unfold
+  response.TypeAssumptions.ptr_requestTooLarge_unfold
 
 class writerOnly.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying writerOnly.underlying writerOnly
@@ -1219,29 +1221,6 @@ attribute [instance] requestAndChan.TypeAssumptions.type_repr
   requestAndChan.TypeAssumptions.set_callerGone
   requestAndChan.TypeAssumptions.method_set
   requestAndChan.TypeAssumptions.ptr_method_set
-
-class writeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying writeRequest.underlying writeRequest
-  underlying : go.UnderlyingDirectedEq writeRequest.ty writeRequest.underlying
-  get_req : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"req") #x (Val #(x.req'))
-  set_req : ∀ (x : writeRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"req") (PairV #x #y) (Val #(({ x with req' := y } : writeRequest)))
-  get_ch : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"ch") #x (Val #(x.ch'))
-  set_ch : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"ch") (PairV #x #y) (Val #(({ x with ch' := y } : writeRequest)))
-  get_continueCh : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"continueCh") #x (Val #(x.continueCh'))
-  set_continueCh : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"continueCh") (PairV #x #y) (Val #(({ x with continueCh' := y } : writeRequest)))
-  method_set : go.MethodSetIs writeRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType writeRequest.ty) []
-
-attribute [instance] writeRequest.TypeAssumptions.type_repr
-  writeRequest.TypeAssumptions.underlying
-  writeRequest.TypeAssumptions.get_req
-  writeRequest.TypeAssumptions.set_req
-  writeRequest.TypeAssumptions.get_ch
-  writeRequest.TypeAssumptions.set_ch
-  writeRequest.TypeAssumptions.get_continueCh
-  writeRequest.TypeAssumptions.set_continueCh
-  writeRequest.TypeAssumptions.method_set
-  writeRequest.TypeAssumptions.ptr_method_set
 
 end net.http
 
