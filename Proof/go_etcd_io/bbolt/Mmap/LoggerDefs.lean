@@ -50,9 +50,10 @@ theorem wp_boltLog (li : GoInterfaceOk) (m fmtS : GoString) (vs : List w8) (args
     (args ↦*{dq} xs -∗ R -∗ Φ #()) -∗
     WP (App (App (Val #(methods li.ty m li.v)) (Val #fmtS)) (Val #args)) {{ Φ }} := by
   iintro #Hlg Hs Ha HR HΦ
-  simp only [boltLogger]
-  ihave #H := Hlg $$ %m %fmtS %vs %args %xs %dq %R []
-  · ipureintro; exact ⟨hm, hv, hl⟩
+  ihave #H0 := boltLogger_call li m hm $$ Hlg
+  unfold boltLogCallOk
+  ihave #H := H0 $$ %fmtS %vs %args %xs %dq %R []
+  · ipureintro; exact ⟨hv, hl⟩
   iapply H $$ [Hs Ha HR]
   · iframe
   inext
@@ -71,7 +72,7 @@ theorem logArgOk_of_fmtErrorOk (R : IProp GF) (v : w8) (hv : v ∈ methodVerbs)
     iright; ileft
     isplitr
     · ipureintro; exact hv
-    · iexact H
+    · unfold callerSupplied; iexact H
 
 omit hos package_sem in
 /-- A value `fmt` formats with no method (`fmt.ArgWf`: a string, an integer) is a good log

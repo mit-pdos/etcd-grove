@@ -76,8 +76,10 @@ def stringMethodWith (R : IProp GF) (ii : GoInterfaceOk) (m : GoString) : IProp 
 `fmt/print.go` `handleMethods`; round 8: by signature, and errors through `fmtErrorOk`). One of:
 - `nil`, or a value `fmt` formats with no method and no pointee (`fmt.ArgWf`: the basic types
   and method-free named integers), under any verb;
-- an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`; `fmt` checks
-  `error` before `Stringer`, so `String` is never called);
+- an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`, and **its own
+  spec of `Error()`**, supplied by whoever calls the logger with it: `callerSupplied`, as for a
+  Stringer below, no list of error types; `fmt` checks `error` before `Stringer`, so `String` is
+  never called);
 - a **Stringer** under a method verb: `String() string`, no `Format`, and no `Error() string`
   (so Go's `case error` does not match), carrying **its own spec of `String()`**: it returns given
   `R` (`stringMethodWith`), supplied by whoever calls the logger with it (`callerSupplied`: the
@@ -94,7 +96,7 @@ by reflection through a pointer. -/
 def logArgOk (R : IProp GF) (v : w8) : GoInterface → IProp GF
   | .nil => iprop(True)
   | .ok ii => iprop(⌜_root_.Perennial.fmt.ArgWf ii⌝ ∨
-      (⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)) ∨
+      (⌜v ∈ methodVerbs⌝ ∗ callerSupplied (fmtErrorOk (.ok ii))) ∨
       (⌜methodSet ii.ty !! go!"Format" = none ∧
           methodSet ii.ty !! go!"Error" ≠ some noArgStringSig ∧
           methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs⌝ ∗
@@ -103,11 +105,25 @@ def logArgOk (R : IProp GF) (v : w8) : GoInterface → IProp GF
         ⌜ii.ty = go.GoType.SliceType go.byte ∧ ii.v = #s⌝ ∗
         □ (R -∗ ∃ dq : DFrac, s ↦*{dq} b ∗ (s ↦*{dq} b -∗ R))))
 
-/-- **`l` is a `bolt.Logger` bbolt may call** (round 7, D20'). Persistently, from any goroutine:
-each of `boltLogMethods`, called with a format `fmtS` whose verbs are `vs` (`fmtVerbs`, one per
-argument) and arguments `xs` each `logArgOk R` under its verb, with `R`, returns, giving back the
-argument slice and `R`; it keeps no argument (it formats before returning). For the backend's zap
-logger (`newBoltLoggerZap`, trusted) this is true of zap's standard cores: `SugaredLogger`'s
+/-- **One logging method `f` of a `bolt.Logger`** (`f` its method value, `methods li.ty m li.v`).
+Persistently, from any goroutine: called with a format `fmtS` whose verbs are `vs` (`fmtVerbs`, one
+per argument) and arguments `xs` each `logArgOk R` under its verb, with `R`, it returns, giving
+back the argument slice and `R`; it keeps no argument (it formats before returning). -/
+def boltLogCallOk (f : val) : IProp GF :=
+  iprop(□ ∀ (fmtS : GoString) (vs : List w8) (args : GoSlice) (xs : List GoInterface) (dq : DFrac)
+      (R : IProp GF),
+      ⌜fmtVerbs fmtS = some vs ∧ vs.length = xs.length⌝ -∗
+      {{ args ↦*{dq} xs ∗ ([∗list] p ∈ vs.zip xs, logArgOk R p.1 p.2) ∗ R }}
+        (App (App (Val f) (Val #fmtS)) (Val #args))
+      {{ RET #(); args ↦*{dq} xs ∗ R }})
+
+instance boltLogCallOk_persistent (f : val) : Persistent (boltLogCallOk (GF := GF) f) := by
+  unfold boltLogCallOk; infer_instance
+
+/-- **`l` is a `bolt.Logger` bbolt may call** (round 7, D20'): each of `boltLogMethods` is a
+`boltLogCallOk`, one conjunct per method, named literally (2026-12-17, #94: a method name
+quantified in a pure premise made the pin gate key the call `T.?`). For the backend's zap logger
+(`newBoltLoggerZap`) this is true of zap's standard cores: `SugaredLogger`'s
 `Debugf`/`Errorf`/`Infof`/`Warnf` format with `fmt.Sprintf` synchronously (or not at all at a
 disabled level), never panic or exit at these levels, and are safe for concurrent use; a
 user-supplied `zapcore.Core` that panics in `Write` is outside it. The nil logger is not a
@@ -115,15 +131,39 @@ user-supplied `zapcore.Core` that panics in `Write` is outside it. The nil logge
 def boltLogger (l : GoInterface) : IProp GF :=
   match l with
   | .nil => iprop(False)
-  | .ok li => iprop(□ ∀ (m : GoString) (fmtS : GoString) (vs : List w8) (args : GoSlice)
-      (xs : List GoInterface) (dq : DFrac) (R : IProp GF),
-      ⌜m ∈ boltLogMethods ∧ fmtVerbs fmtS = some vs ∧ vs.length = xs.length⌝ -∗
-      {{ args ↦*{dq} xs ∗ ([∗list] p ∈ vs.zip xs, logArgOk R p.1 p.2) ∗ R }}
-        (App (App (Val #(methods li.ty m li.v)) (Val #fmtS)) (Val #args))
-      {{ RET #(); args ↦*{dq} xs ∗ R }})
+  | .ok li => iprop(boltLogCallOk #(methods li.ty go!"Debugf" li.v) ∗
+      boltLogCallOk #(methods li.ty go!"Errorf" li.v) ∗
+      boltLogCallOk #(methods li.ty go!"Infof" li.v) ∗
+      boltLogCallOk #(methods li.ty go!"Warningf" li.v))
 
 instance boltLogger_persistent (l : GoInterface) : Persistent (boltLogger (GF := GF) l) := by
   unfold boltLogger; split <;> infer_instance
+
+/-- Each of `boltLogMethods` of a `boltLogger` is a `boltLogCallOk`. -/
+theorem boltLogger_call (li : GoInterfaceOk) (m : GoString) (hm : m ∈ boltLogMethods) :
+    boltLogger (GF := GF) (.ok li) ⊢ boltLogCallOk #(methods li.ty m li.v) := by
+  simp only [boltLogMethods, List.mem_cons, List.not_mem_nil, or_false] at hm
+  unfold boltLogger
+  iintro ⟨#H1, #H2, #H3, #H4⟩
+  rcases hm with rfl | rfl | rfl | rfl
+  · iexact H1
+  · iexact H2
+  · iexact H3
+  · iexact H4
+
+/-- A logger whose every one of `boltLogMethods` is a `boltLogCallOk` is a `boltLogger`. -/
+theorem boltLogger_intro (li : GoInterfaceOk) :
+    □ (∀ m : GoString, ⌜m ∈ boltLogMethods⌝ -∗ boltLogCallOk (GF := GF) #(methods li.ty m li.v)) ⊢
+      boltLogger (.ok li) := by
+  iintro #H
+  unfold boltLogger
+  isplitl
+  · iapply H; ipureintro; decide
+  isplitl
+  · iapply H; ipureintro; decide
+  isplitl
+  · iapply H; ipureintro; decide
+  · iapply H; ipureintro; decide
 
 end vocab
 

@@ -38,11 +38,13 @@ theorem discardLogger_boltLogger' :
   icases bboltRootInit_discard $$ Hpkg with ⟨%l, #Hd⟩
   iexists _
   iframe Hd
-  unfold boltLogger
   simp only [interface.mkOk]
+  iapply boltLogger_intro
   imodintro
-  iintro %m %fmtS %vs %args %xs %dq %R %hm
-  obtain ⟨hm, -, -⟩ := hm
+  iintro %m %hm
+  unfold boltLogCallOk
+  imodintro
+  iintro %fmtS %vs %args %xs %dq %R -
   simp only [boltLogMethods, List.mem_cons, List.not_mem_nil, or_false] at hm
   rcases hm with rfl | rfl | rfl | rfl
   all_goals
