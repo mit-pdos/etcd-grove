@@ -659,6 +659,45 @@ def idxCmpOwn (γ : IdxNames) (q : Qp) (L : List IdxEntry) (cmax : Int) : IProp 
 runs on the FIFO scheduler): the revision of the last compaction, `-1` if none. -/
 def idxCompactor (γ : IdxNames) (c : Int) : IProp GF := ghostVar γ.cmp (1 : Qp).half (c, ([] : List Loc))
 
+/-- **A bound `c` of the index's compaction level** (`treeIndex.Keep`'s premise; defrag-proof,
+2026-12-17): a part of the compaction revision's authority at `c` (a reader under `s.mu`), or the
+compactor's token at `c` (the compaction job, before it compacts the index: `scheduleCompaction`'s
+`Keep` calls, the fork's `3677461a6`), by `b`. Either bounds every key's level (`idxLevelUB_lb`). -/
+def idxLevelUB (b : Bool) (γ : IdxNames) (q : Qp) (c : Int) : IProp GF :=
+  if b then crevUB γ q c else idxCompactor γ c
+
+@[simp] theorem idxLevelUB_true (γ : IdxNames) (q : Qp) (c : Int) :
+    idxLevelUB (GF := GF) true γ q c = crevUB γ q c := rfl
+
+@[simp] theorem idxLevelUB_false (γ : IdxNames) (q : Qp) (c : Int) :
+    idxLevelUB (GF := GF) false γ q c = idxCompactor γ c := rfl
+
+/-- The compaction levels of the lock's tree (`cmax`, with its lower bound `crevLb` and its
+compactor's part `idxCmpOwn`) are at most a bound `idxLevelUB`'s. -/
+theorem idxCompactor_lb (γ : IdxNames) (q' : Qp) (c cmax : Int) (L : List IdxEntry) :
+    ⊢ idxCompactor (GF := GF) γ c -∗ idxCmpOwn γ q' L cmax -∗ ⌜cmax ≤ c⌝ := by
+  iintro Hl Hco
+  unfold idxCmpOwn idxCompactor
+  icases Hco with ⟨%cc, %P, Hg, %Hp⟩
+  ihave %he := ghostVar_agree γ.cmp _ _ _ _ $$ Hl Hg
+  ipureintro
+  have h1 : cc = c := (Prod.mk.inj he).1.symm
+  have h2 := Hp.1
+  omega
+
+theorem idxLevelUB_lb (b : Bool) (γ : IdxNames) (q q' : Qp) (c cmax : Int) (L : List IdxEntry)
+    (hc : b = true → -1 ≤ c) (hcm : -1 ≤ cmax) :
+    ⊢ idxLevelUB (GF := GF) b γ q c -∗ crevLb γ cmax -∗ idxCmpOwn γ q' L cmax -∗ ⌜cmax ≤ c⌝ := by
+  cases b
+  · rw [idxLevelUB_false]
+    iintro Hl - Hco
+    ihave %h := idxCompactor_lb γ q' c cmax L $$ Hl Hco
+    ipureintro; exact h
+  · rw [idxLevelUB_true]
+    iintro Hl Hlb -
+    ihave %h := crevUB_lb γ q c cmax (hc rfl) hcm $$ Hl Hlb
+    ipureintro; exact h
+
 /-- The writers keep every key index in the tree (they add some). -/
 theorem idxCmpOwn_mono (γ : IdxNames) (q : Qp) (L L' : List IdxEntry) (cmax : Int)
     (h : ∀ p ∈ L.map Prod.fst, p ∈ L'.map Prod.fst) :

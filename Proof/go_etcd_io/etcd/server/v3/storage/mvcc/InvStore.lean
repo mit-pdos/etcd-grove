@@ -275,6 +275,9 @@ structure StoreNames where
   holds its epoch's entry, persistent, and a ticket of `g`, and learns at `readerPool_lateIn` whether
   its epoch is still the current one -/
   rc : GName := 0
+  /-- (defrag-proof, 2026-12-17) the compaction job's slot of the index's lock (`idxJobSlot`, in `physOk`;
+  the job's half in `compactTok`): the fork's `3677461a6` makes the job call `Keep`. Physical -/
+  jslot : GName := 0
 
 instance idxNames_countable : Pos.Countable IdxNames :=
   countableOfLeftInverse (fun x : IdxNames => (x.hist, x.nev, x.log, x.crev, x.cmp))
@@ -312,8 +315,8 @@ instance kbReal_countable : Pos.Countable KBReal :=
 
 instance storeNames_countable : Pos.Countable StoreNames :=
   countableOfLeftInverse
-    (fun x : StoreNames => (((((((x.idx, x.bucket, x.clog, x.leases, x.revs, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.cok, x.watchQ, x.wr, x.wk, x.wv, x.cur, x.rst, x.tk, x.tko, x.wsd, x.tkw), x.tkr), x.mwk), x.cm, x.sx), x.cperm), x.api), (x.rcv, x.jc, x.rcl, x.rc)))
-    (fun r3 => let r2 := r3.1; let r1 := r2.1; let r0 := r1.1; let r := r0.1; let q := r.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, q.2, r.2, r0.2.1, r0.2.2, r1.2, r2.2, r3.2.1, r3.2.2.1, r3.2.2.2.1, r3.2.2.2.2⟩)
+    (fun x : StoreNames => (((((((x.idx, x.bucket, x.clog, x.leases, x.revs, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.cok, x.watchQ, x.wr, x.wk, x.wv, x.cur, x.rst, x.tk, x.tko, x.wsd, x.tkw), x.tkr), x.mwk), x.cm, x.sx), x.cperm), x.api), (x.rcv, x.jc, x.rcl, x.rc, x.jslot)))
+    (fun r3 => let r2 := r3.1; let r1 := r2.1; let r0 := r1.1; let r := r0.1; let q := r.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, q.2, r.2, r0.2.1, r0.2.2, r1.2, r2.2, r3.2.1, r3.2.2.1, r3.2.2.2.1, r3.2.2.2.2.1, r3.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- **The store's physical ghost names** (D22 receiver epochs, S5b, 2026-10-22): those of one
@@ -342,23 +345,26 @@ structure PhysNames where
   /-- (the job, 2026-11-06) the job's cursor and the records' lower bounds (`StoreNames.jc`, `rcl`) -/
   jc : GName
   rcl : GName
+  /-- (defrag-proof, 2026-12-17) the compaction job's slot of the index's lock (`idxJobSlot`) -/
+  jslot : GName
 
 instance physNames_countable : Pos.Countable PhysNames :=
   countableOfLeftInverse
-    (fun x : PhysNames => (((x.nev, x.cmp, x.bucket, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.wk, x.wv), x.mwk, x.sx), (x.rcv, x.jc, x.rcl)))
-    (fun q' => let q := q'.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2, q.2.1, q.2.2, q'.2.1, q'.2.2.1, q'.2.2.2⟩)
+    (fun x : PhysNames => (((x.nev, x.cmp, x.bucket, x.hook, x.hookFn, x.kb, x.cmeta, x.fin, x.sch, x.wk, x.wv), x.mwk, x.sx), (x.rcv, x.jc, x.rcl, x.jslot)))
+    (fun q' => let q := q'.1; let p := q.1; ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2.2, q.2.1, q.2.2, q'.2.1, q'.2.2.1, q'.2.2.2.1, q'.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- The physical names of the store's names `γ`. -/
 def StoreNames.phys (γ : StoreNames) : PhysNames :=
   ⟨γ.idx.nev, γ.idx.cmp, γ.bucket, γ.hook, γ.hookFn, γ.kb, γ.cmeta, γ.fin, γ.sch, γ.wk, γ.wv, γ.mwk,
-    γ.sx, γ.rcv, γ.jc, γ.rcl⟩
+    γ.sx, γ.rcv, γ.jc, γ.rcl, γ.jslot⟩
 
 /-- **The store's names `γ` at the physical names `p`** (S5b): the logical names `γ`'s. -/
 def StoreNames.withPhys (γ : StoreNames) (p : PhysNames) : StoreNames :=
   ⟨⟨γ.idx.hist, p.nev, γ.idx.log, γ.idx.crev, p.cmp⟩, p.bucket, γ.clog, γ.leases, γ.revs, p.hook,
     p.hookFn, p.kb, p.cmeta, p.fin, p.sch, γ.cok, γ.watchQ, γ.wr, p.wk, p.wv, γ.cur, γ.rst, γ.tk,
-    γ.tko, γ.wsd, γ.tkw, γ.tkr, p.mwk, γ.cm, p.sx, γ.cperm, γ.api, p.rcv, p.jc, p.rcl, γ.rc⟩
+    γ.tko, γ.wsd, γ.tkw, γ.tkr, p.mwk, γ.cm, p.sx, γ.cperm, γ.api, p.rcv, p.jc, p.rcl, γ.rc,
+    p.jslot⟩
 
 @[simp] theorem StoreNames.withPhys_phys (γ : StoreNames) (p : PhysNames) :
     (γ.withPhys p).phys = p := rfl
@@ -367,6 +373,9 @@ def StoreNames.withPhys (γ : StoreNames) (p : PhysNames) : StoreNames :=
 
 @[simp] theorem StoreNames.withPhys_api (γ : StoreNames) (p : PhysNames) :
     (γ.withPhys p).api = γ.api := rfl
+
+@[simp] theorem StoreNames.withPhys_jslot (γ : StoreNames) (p : PhysNames) :
+    (γ.withPhys p).jslot = p.jslot := rfl
 
 @[simp] theorem StoreNames.withPhys_withPhys (γ : StoreNames) (p p' : PhysNames) :
     (γ.withPhys p).withPhys p' = γ.withPhys p' := rfl
@@ -3008,6 +3017,10 @@ def jobCur (γ : StoreNames) (jc : Int × Rev) : IProp GF :=
   | some d => if d.cm = true then ghostVar γ.jc (1 : Qp).half jc else iprop(True)
   | none => iprop(True)
 
+/-- **The compaction job's half of its slot's ghost variable**, the slot home (`idxJobSlot`;
+defrag-proof, 2026-12-17). -/
+def jobSlotKey (γ : StoreNames) : IProp GF := ghostVar γ.jslot (1 : Qp).half true
+
 /-- **The index compactor's token, at or below `c`** (exclusive): the index's compactor token
 (`idxCompactor`, `treeIndex.Compact`'s) at the revision of the last compaction of the index, at most
 `c` (a compaction job at `c` may find the index compacted below it: an earlier job interrupted
@@ -3016,14 +3029,14 @@ the job's budgets (`compactJobResM`: a compacting real store's reader token and 
 question 5's core stage, part (1)), handed from job to job with it. -/
 def compactTok (γ : StoreNames) (c : Int) : IProp GF :=
   iprop((∃ c' : Int, ⌜c' ≤ c⌝ ∗ idxCompactor γ.idx c') ∗ compactJobResM γ.kb ∗
-    ∃ jc : Int × Rev, jobCur γ jc ∗ ⌜jc.1 ≤ c⌝)
+    (∃ jc : Int × Rev, jobCur γ jc ∗ ⌜jc.1 ≤ c⌝) ∗ jobSlotKey γ)
 
 /-- The compactor's token is good at any higher revision. -/
 theorem compactTok_mono (γ : StoreNames) (c c' : Int) (h : c ≤ c') :
     compactTok (GF := GF) γ c ⊢ compactTok γ c' := by
   unfold compactTok
-  iintro ⟨⟨%c₀, %h₀, H⟩, Hj, %jc, Hc, %hjc⟩
-  iframe Hj
+  iintro ⟨⟨%c₀, %h₀, H⟩, Hj, ⟨%jc, Hc, %hjc⟩, Hk⟩
+  iframe Hj Hk
   isplitl [H]
   · iexists c₀
     iframe H
@@ -5111,6 +5124,35 @@ instance stopPayAt_persistent (γx : GName) (γs : schedule.SchedNames) (o : Sto
     Persistent (stopPayAt (GF := GF) (hG := hG) γx γs o) := by
   unfold stopPayAt; infer_instance
 
+/-- The invariant of the compaction job's index slot. -/
+def idxJobSlotN : Namespace := nroot .@ "mvcc_idx_job_slot"
+
+/-- **The compaction job's slot of the index's lock** (persistent; defrag-proof, 2026-12-17): half of the
+ghost variable `γ.jslot` (a physical name, one per index), `true` with a reader slot of `o.ti`'s
+`RWMutex` (the slot home), `false` while the job holds the slot; the job holds the other half
+(`jobSlotKey`, in `compactTok`, at `true` between its uses). The job (`scheduleCompaction`) calls `Keep`
+before it compacts the index (the fork's `3677461a6`). `NewStore` and `Restore` make one per index. -/
+def idxJobSlot (γ : StoreNames) (o : StoreObjs) : IProp GF :=
+  inv idxJobSlotN iprop(∃ b : Bool, ghostVar γ.jslot (1 : Qp).half b ∗
+    ((⌜b = true⌝ ∗ idxReader o.ti γ.idx) ∨ ⌜b = false⌝))
+
+instance idxJobSlot_persistent (γ : StoreNames) (o : StoreObjs) :
+    Persistent (idxJobSlot (GF := GF) γ o) := by
+  unfold idxJobSlot; infer_instance
+
+/-- A new index's job slot, from the slot ghost variable and one of the index's reader slots. -/
+theorem idxJobSlot_alloc (γ : StoreNames) (o : StoreObjs) :
+    ⊢ ghostVar (GF := GF) γ.jslot 1 true -∗ idxReader o.ti γ.idx ={⊤}=∗
+      idxJobSlot γ o ∗ jobSlotKey γ := by
+  iintro Hg Hs
+  icases (ghostVar_split_half (GF := GF) γ.jslot 1 true).1 $$ Hg with ⟨Hk, Hg⟩
+  imod (inv_alloc idxJobSlotN ⊤ iprop(∃ b : Bool, ghostVar γ.jslot (1 : Qp).half b ∗
+      ((⌜b = true⌝ ∗ idxReader o.ti γ.idx) ∨ ⌜b = false⌝))) $$ [Hg Hs] with #Hinv
+  · inext; iexists true; iframe Hg; ileft; iframe Hs; ipureintro; rfl
+  imodintro
+  unfold idxJobSlot jobSlotKey
+  iframe Hinv Hk
+
 /-- **What the store's objects `o` are at its names `γ`** (persistent; D22 receiver epochs, S5b:
 until then `isStore`'s, at the pinned objects): the backend's contract at `γ`'s view, tokens, put
 condition and lock resource, with the batch lock's invariant recorded (`hookP`) and the deposit
@@ -5127,6 +5169,7 @@ def physOk (s : Loc) (γ : StoreNames) (o : StoreObjs) : IProp GF :=
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb) ∗
     "#Hdep" ∷ □ Dep ∗
     "#Hti" ∷ isTreeIndex o.ti γ.idx ∗
+    "#Hjslot" ∷ idxJobSlot γ o ∗
     "#HisSched" ∷ schedule.isFifo o.ssched γ.sch ∗
     -- (question 5's core stage, part (1)) the compaction facts, by the mode
     "#HmwP" ∷ physCmp s γ ∗
@@ -5288,6 +5331,22 @@ theorem rep_nReaders (P : IProp GF) :
       [∗list] _x ∈ List.replicate nReaders (), P := by
   apply rep_le
   exact Nat.le_trans (Nat.sub_le _ _) backend.rdStockN_le
+
+/-- The index's slots: one for the compaction job's slot (`idxJobSlot`; defrag-proof, 2026-12-17), and
+the readers' (`rep_nReaders`). -/
+theorem rep_nReaders_job (P : IProp GF) :
+    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), P) ⊢
+      P ∗ [∗list] _x ∈ List.replicate nReaders (), P := by
+  have h0 := backend.rdStockN_le
+  have h1 := nReaders_val
+  unfold nReaders at h1
+  obtain ⟨k, hk⟩ : ∃ k, Int.toNat sync.rwmutex.actualMaxReaders = k + 1 :=
+    ⟨Int.toNat sync.rwmutex.actualMaxReaders - 1, by omega⟩
+  rw [hk, List.replicate_succ]
+  iintro H
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, H⟩
+  iframe H1
+  iapply rep_le P nReaders k (by unfold nReaders; omega) $$ H
 
 /-- **A slot of the readers' pool** (D22 receiver epochs, S4, 2026-10-22; S5a: with the backend's
 reader token): a reader slot of the store's index's lock (of the objects `o`'s index; S5b: the
@@ -7785,6 +7844,50 @@ token given up by `NewStore`, so `Close`'s contract let a holder of `isStore` co
 def storeCloser (s : Loc) (γ : StoreNames) : IProp GF :=
   iprop(∃ o : StoreObjs, fieldShareAt s γ (1 : Qp).half.half o ∗ isStopChan o.sstop ∗
     stopCloser o.sstop ∗ schedule.schedStopTok γ.sch ∗ compactQueue γ (-1))
+
+/-- The job takes its slot (its key at `true` finds it home). -/
+theorem idxJobSlot_take (γ : StoreNames) (o : StoreObjs) :
+    ⊢ idxJobSlot (GF := GF) γ o -∗ jobSlotKey γ -∗ £ 1 ={⊤}=∗
+      idxReader o.ti γ.idx ∗ ghostVar γ.jslot (1 : Qp).half false := by
+  iintro #Hinv Hk Hlc
+  unfold idxJobSlot jobSlotKey
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  icases Hi with ⟨%b, Hg, Hs⟩
+  ihave %he := ghostVar_agree γ.jslot _ _ _ _ $$ Hk Hg
+  subst he
+  icases Hs with (⟨-, Hs⟩ | %hb)
+  rotate_left
+  · cases hb
+  ihave Hfull : ghostVar (GF := GF) γ.jslot 1 true $$ [Hk Hg]
+  · iapply (ghostVar_split_half (GF := GF) γ.jslot 1 true).2; iframe Hk Hg
+  imod ghostVar_update false γ.jslot true $$ Hfull with Hfull
+  icases (ghostVar_split_half (GF := GF) γ.jslot 1 false).1 $$ Hfull with ⟨Hk, Hg⟩
+  imod Hclose $$ [Hg] with -
+  · inext; iexists false; iframe Hg; iright; ipureintro; rfl
+  imodintro
+  iframe Hs Hk
+
+/-- The job gives its slot back (its key at `false` finds it out). -/
+theorem idxJobSlot_give (γ : StoreNames) (o : StoreObjs) :
+    ⊢ idxJobSlot (GF := GF) γ o -∗ idxReader o.ti γ.idx -∗
+      ghostVar γ.jslot (1 : Qp).half false -∗ £ 1 ={⊤}=∗ jobSlotKey γ := by
+  iintro #Hinv Hs Hk Hlc
+  unfold idxJobSlot jobSlotKey
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  icases Hi with ⟨%b, Hg, Hs'⟩
+  ihave %he := ghostVar_agree γ.jslot _ _ _ _ $$ Hk Hg
+  subst he
+  iclear Hs'
+  ihave Hfull : ghostVar (GF := GF) γ.jslot 1 false $$ [Hk Hg]
+  · iapply (ghostVar_split_half (GF := GF) γ.jslot 1 false).2; iframe Hk Hg
+  imod ghostVar_update true γ.jslot false $$ Hfull with Hfull
+  icases (ghostVar_split_half (GF := GF) γ.jslot 1 true).1 $$ Hfull with ⟨Hk, Hg⟩
+  imod Hclose $$ [Hg Hs] with -
+  · inext; iexists true; iframe Hg; ileft; iframe Hs; ipureintro; rfl
+  imodintro
+  iexact Hk
 
 end hookLc
 

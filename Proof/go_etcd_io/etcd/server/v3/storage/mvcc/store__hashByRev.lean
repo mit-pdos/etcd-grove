@@ -181,16 +181,16 @@ theorem mvcc.store.hashByRev.wp_proof
          | (iright; iright; iexact HeF))
     | -- the walk
       (-- `s.kvindex.Keep(rev)`, under the index slot
-       ihave HcrevM : mvcc.crevUB (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
-       · rw [mvcc.crevUB_withPhys]; iexact HcrevM
-       wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM]
+       ihave HcrevM : mvcc.idxLevelUB true (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
+       · rw [mvcc.idxLevelUB_true, mvcc.crevUB_withPhys]; iexact HcrevM
+       wp_apply (hKeep o.ti _ (.cert log) _ true _ cm) $$ [$HtiR $HcrevM]
          as %keep ⟨HtiR, Hkn, HcrevM, %K, Hkeep, -⟩
        · iframe #
          rw [mvcc.idxKnows_cert]
          iframe #
          isplitl []
          · rw [mvcc.idxCert_withPhys]; iexact Hcert
-         ipureintro; exact HcM
+         ipureintro; exact fun _ => HcM
        (try wp_auto)
        -- `exactKeep := false`; if `len(keep) == 0 && compactRev > 0`, `keep, exactKeep =
        -- s.kvindex.Keep(compactRev), true` (etcd-io/etcd#22515), under the same index slot
@@ -201,11 +201,11 @@ theorem mvcc.store.hashByRev.wp_proof
        all_goals (try wp_auto)
        all_goals first
          | (iclear Hkeep
-            wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+            wp_apply (hKeep o.ti _ (.cert log) _ true _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
             · iframe #
               isplitl []
               · iExactEq Hti; rfl
-              ipureintro; exact HcM
+              ipureintro; exact fun _ => HcM
             (try wp_auto))
          | skip
        all_goals
