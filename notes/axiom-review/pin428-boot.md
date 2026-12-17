@@ -48,12 +48,112 @@ Paths: `bootOkK > backend.newPostK(M) > backend.isBackendS > backend.hooksSpecH`
 ## `.String` (dyn-cb): bbolt's log arguments (done)
 
 Path: `... > bbolt.dbLogger > bbolt.boltLogger > bbolt.logArgOk > bbolt.stringMethodWith` (the logger contract's
-precondition). `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options`
+precondition). `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options ∨ ii.ty = *bbolt.Bucket` (the third after E's whole-package check, below)
 (`Spec/go_etcd_io/bbolt/Logger.lean`): keys `io/fs.FileMode.String`, `*bbolt.Options.String`, both translated. A
 restriction of the contract's precondition (a `boltLogger` claims less; its producers `newBoltLoggerZap` and
 `discardLogger` ignore the arguments); the two Stringer producers (`Open/FileModeString.lean`, `Open/LogFmt.lean`)
 state the type. Go: bbolt `db.go:217` (`Open` logs `mode`, `options` with `%s`), the only Stringer arguments of the
 verified code's log calls.
+
+## The whole-package check of bbolt's log calls (coordinator-E 7792431135)
+
+`logArgOk` restricts what a `boltLogger` must accept, so every axiom whose statement holds a `boltLogger`
+and runs bbolt code claims that the code passes only the listed Stringers. Checked over the **whole**
+bbolt package at `8ca0aa7c0` (not only the verified code): `git grep` of every `Debug(f)`/`Info(f)`/
+`Warning(f)`/`Error(f)`/`Fatal(f)`/`Panic(f)` call on `lg`, a `Logger` or `db.Logger()`, outside tests,
+`cmd/` and `internal/tests`, `internal/btesting`: 74 call sites (below). `fmt` calls `String` only under
+`%v %s %x %X %q` (`handleMethods`), and an `error` argument goes to `Error` first (`fmtErrorOk`). The
+arguments under those verbs are strings (`path`, `db.path`, `tx.db.path`, `db.Path()`,
+`runtime.GOOS/GOARCH`), `[]byte` keys (`key`, `newKey`, `%q`/`%s`), errors (`err`, `zerr`, `txErr`,
+`cerr`, `err0`, `err1`), and three Stringers:
+- `db.go:217`: `mode` (`os.FileMode` = `fs.FileMode`) and `options` (`*Options`, `db.go:1613`);
+- `bucket.go:382` (`MoveBucket`, the same-bucket error): `b` and `dstBucket`, `*Bucket`, a Stringer through
+  its embedded `*common.InBucket` (`bucket.go:35`; `String` at `internal/common/bucket.go:52`, promoted;
+  goose's `Bucket.TypeAssumptions.ptr_String_unfold`).
+
+So `*Bucket` is added to the disjunction (`Spec/go_etcd_io/bbolt/Logger.lean`): a `boltLogger` must
+accept it too (its producers, `newBoltLoggerZap` and `discardLogger`, take any Stringer as before). The
+other Stringer types of bbolt (`*DB` `db.go:174`, `*common.Page` `page.go:214`) are passed to no log call.
+etcd's backend (etcd `319645612`, `server/storage/backend/backend.go:233,1156-1158`) only builds the
+`zapBoltLogger` and hands it to bbolt (`bopts.Logger`); it makes no call into the bbolt logger itself.
+
+Call sites (bbolt `8ca0aa7c0`):
+```
+bucket.go:155:		lg.Debugf("Creating bucket %q", key)
+bucket.go:158:				lg.Errorf("Creating bucket %q failed: %v", key, err)
+bucket.go:160:				lg.Debugf("Creating bucket %q successfully", key)
+bucket.go:212:		lg.Debugf("Creating bucket if not exist %q", key)
+bucket.go:215:				lg.Errorf("Creating bucket if not exist %q failed: %v", key, err)
+bucket.go:217:				lg.Debugf("Creating bucket if not exist %q successfully", key)
+bucket.go:280:		lg.Debugf("Deleting bucket %q", key)
+bucket.go:283:				lg.Errorf("Deleting bucket %q failed: %v", key, err)
+bucket.go:285:				lg.Debugf("Deleting bucket %q successfully", key)
+bucket.go:344:		lg.Debugf("Moving bucket %q", key)
+bucket.go:347:				lg.Errorf("Moving bucket %q failed: %v", key, err)
+bucket.go:349:				lg.Debugf("Moving bucket %q successfully", key)
+bucket.go:361:		lg.Errorf("The source and target buckets are not in the same db file, source bucket in %s and target bucket in %s", b.tx.db.Path(), dstBucket.tx.db.Path())
+bucket.go:375:		lg.Errorf("An incompatible key %s exists in the source bucket", newKey)
+bucket.go:382:		lg.Errorf("The source bucket (%s) and the target bucket (%s) are the same bucket", b, dstBucket)
+bucket.go:395:		lg.Errorf("An incompatible key %s exists in the target bucket", newKey)
+bucket.go:459:		lg.Debugf("Putting key %q", key)
+bucket.go:462:				lg.Errorf("Putting key %q failed: %v", key, err)
+bucket.go:464:				lg.Debugf("Putting key %q successfully", key)
+bucket.go:508:		lg.Debugf("Deleting key %q", key)
+bucket.go:511:				lg.Errorf("Deleting key %q failed: %v", key, err)
+bucket.go:513:				lg.Debugf("Deleting key %q successfully", key)
+db.go:217:		lg.Infof("Opening db file (%s) with mode %s and with options: %s", path, mode, options)
+db.go:220:				lg.Errorf("Opening bbolt db (%s) failed: %v", path, err)
+db.go:222:				lg.Infof("Opening bbolt db (%s) successfully", path)
+db.go:245:		lg.Errorf("failed to open db file (%s): %v", path, err)
+db.go:259:		lg.Errorf("failed to lock db file (%s), readonly: %t, error: %v", path, db.readOnly, err)
+db.go:274:		lg.Errorf("failed to get db file's stats (%s): %v", path, err)
+db.go:278:		lg.Errorf("failed to read db file's initial pages (%s): %v", path, zerr)
+db.go:285:			lg.Errorf("failed to initialize db file (%s): %v", path, err)
+db.go:292:			lg.Errorf("failed to get page size from db file (%s): %v", path, err)
+db.go:309:			lg.Errorf("failed to repair db file's meta pages (%s): %v", path, err)
+db.go:314:			lg.Errorf("failed to sync db file (%s): %v", path, err)
+db.go:330:		lg.Errorf("failed to map db file (%s): %v", path, err)
+db.go:350:			lg.Errorf("starting readwrite transaction failed: %v", txErr)
+db.go:566:		lg.Errorf("getting file size failed: %v", err)
+db.go:575:		lg.Errorf("getting map size failed: %v", err)
+db.go:591:			db.Logger().Errorf("[GOOS: %s, GOARCH: %s] maximum db size reached, size: %d, db.MaxSize: %d", runtime.GOOS, runtime.GOARCH, size, db.MaxSize)
+db.go:617:		lg.Errorf("[GOOS: %s, GOARCH: %s] mmap failed, size: %d, error: %v", runtime.GOOS, runtime.GOARCH, size, err)
+db.go:648:		lg.Errorf("both meta pages are invalid, meta0: %v, meta1: %v", err0, err1)
+db.go:671:		db.Logger().Errorf("[GOOS: %s, GOARCH: %s] munmap failed, db.datasz: %d, error: %v", runtime.GOOS, runtime.GOARCH, db.datasz, err)
+db.go:719:		db.Logger().Errorf("[GOOS: %s, GOARCH: %s] munlock failed, fileSize: %d, db.datasz: %d, error: %v", runtime.GOOS, runtime.GOARCH, fileSize, db.datasz, err)
+db.go:729:		db.Logger().Errorf("[GOOS: %s, GOARCH: %s] mlock failed, fileSize: %d, db.datasz: %d, error: %v", runtime.GOOS, runtime.GOARCH, fileSize, db.datasz, err)
+db.go:758:		db.Logger().Errorf("writeAt failed: %v", err)
+db.go:762:		db.Logger().Errorf("[GOOS: %s, GOARCH: %s] fdatasync failed: %v", runtime.GOOS, runtime.GOARCH, err)
+db.go:767:		db.Logger().Errorf("writeAt failed: %v", err)
+db.go:771:		db.Logger().Errorf("[GOOS: %s, GOARCH: %s] fdatasync failed: %v", runtime.GOOS, runtime.GOARCH, err)
+db.go:985:		lg.Debugf("Starting a new transaction [writable: %t]", writable)
+db.go:988:				lg.Errorf("Starting a new transaction [writable: %t] failed: %v", writable, err)
+db.go:990:				lg.Debugf("Starting a new transaction [writable: %t] successfully", writable)
+db.go:1312:		lg.Debugf("Syncing bbolt db (%s)", db.path)
+db.go:1315:				lg.Errorf("[GOOS: %s, GOARCH: %s] syncing bbolt db (%s) failed: %v", runtime.GOOS, runtime.GOARCH, db.path, err)
+db.go:1317:				lg.Debugf("Syncing bbolt db (%s) successfully", db.path)
+db.go:1416:			db.Logger().Errorf("[GOOS: %s, GOARCH: %s] maximum db size reached, minSize: %d (allocSize: %d), db.MaxSize: %d", runtime.GOOS, runtime.GOARCH, minsz, nextAllocSize, db.MaxSize)
+db.go:1443:		lg.Errorf("getting file size failed: %v", err)
+db.go:1459:				lg.Errorf("[GOOS: %s, GOARCH: %s] truncating file failed, size: %d, db.datasz: %d, error: %v", runtime.GOOS, runtime.GOARCH, sz, db.datasz, err)
+db.go:1464:			lg.Errorf("[GOOS: %s, GOARCH: %s] syncing file failed, db.datasz: %d, error: %v", runtime.GOOS, runtime.GOARCH, db.datasz, err)
+logger.go:123:	l.Logger.Panic(v...)
+logger.go:127:	l.Logger.Panicf(format, v...)
+tx.go:175:		lg.Debugf("Committing transaction %d", txId)
+tx.go:178:				lg.Errorf("Committing transaction failed: %v", err)
+tx.go:180:				lg.Debugf("Committing transaction %d successfully", txId)
+tx.go:206:		lg.Errorf("spilling data onto dirty pages failed: %v", err)
+tx.go:223:			lg.Errorf("committing freelist failed: %v", err)
+tx.go:237:			lg.Errorf("growing db size failed, pgid: %d, pagesize: %d, error: %v", tx.meta.Pgid(), tx.db.pageSize, err)
+tx.go:246:		lg.Errorf("writing data failed: %v", err)
+tx.go:269:		lg.Errorf("writeMeta failed: %v", err)
+tx.go:423:				lg.Errorf("failed to close the file (%s): %v", tx.db.path, cerr)
+tx.go:425:			lg.Warningf("The underlying file has changed, so reuse the already opened file (%s): %v", tx.db.path, err)
+tx.go:511:		lg.Errorf("allocating failed, txid: %d, count: %d, error: %v", tx.meta.Txid(), count, err)
+tx.go:552:				lg.Errorf("writeAt failed, offset: %d: %v", offset, err)
+tx.go:575:			lg.Errorf("[GOOS: %s, GOARCH: %s] fdatasync failed: %v", runtime.GOOS, runtime.GOARCH, err)
+tx.go:619:		lg.Errorf("writeAt failed, pgid: %d, pageSize: %d, error: %v", p.Id(), tx.db.pageSize, err)
+tx.go:626:			lg.Errorf("[GOOS: %s, GOARCH: %s] fdatasync failed: %v", runtime.GOOS, runtime.GOARCH, err)
+```
 
 ## Left (rows stay), and why
 
