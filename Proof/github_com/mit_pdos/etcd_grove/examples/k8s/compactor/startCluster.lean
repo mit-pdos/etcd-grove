@@ -342,7 +342,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         iprop(etcdstart.etcdKVAt a E { xj.2.ρ with wait := γw } xj.2.ρ.rd cid mid ∗
           etcdstart.watchRegAt a sj E xj.2.ρ.rd R ∗ etcdKVNRAt a))) $$ [Hbj] as %br %berr Hbr
     · iframe; iframe #
-    icases Hbr with (⟨%Hberr, Hob, ⟨#Hkv, #Hwr, #Hnrb⟩, -⟩ | %Hberr)
+    icases Hbr with (⟨%Hberr, Hob, ⟨#Hkv, #Hwr, #Hnrb⟩⟩ | %Hberr)
     rotate_left
     · cases berr with
       | nil => exact absurd rfl Hberr
