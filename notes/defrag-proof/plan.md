@@ -513,3 +513,21 @@ stronger guarantees: a caller now holds or receives the generation's shares.
    `db`, but m1's extraction lemmas read `dbCrashKeep` at a fixed inode today.
 2. The server lending the whole path claim to `Defragment` under `bemu.RLock` (row 6).
 3. Build time: every iteration is a near-full rebuild.
+
+**Amendment (approved, coordinator-E, #92, 2026-12-17): `inoCur`, and two landings.**
+- **The path claim's quarter is replaced by `inoCur γv q i`**, a ghost variable naming the current generation's
+  file. One half is in the path claim (`bPathQ γv path q J := ∃ i, inoCur γv (q/2) i ∗ nameAtFQJ path q i J`).
+  The other half is in `dbRestF` (in `ownDB`, the batch lock's), and `Close` hands it to `bClosed`.
+  - Why: the path claim is split among the server's rows, and `OpenSnapshotBackend` consumes the old backend's
+    claim when it renames a snapshot onto `db`. So a `genCur` share inside it could be fractioned and dropped,
+    and the generation could never be advanced again.
+  - `inoCur` is enough for what the claim is for: `bPath_join` at `Close`, and the swap, which holds both halves
+    (the batch lock's and the caller's claim).
+  - `genCur` keeps three holders: the commit invariant ½, the batch lock ¼, `b.mu`'s guard ¼.
+  - `New` allocates both, so the producer argument is unchanged.
+- **Two landings.**
+  1. The re-keying, with no change in behaviour: the virtual names, `genCur`/`genAt`/`txGen`/`inoCur`, and every
+     wrapper and call site, crash code included (the type change reaches it). `New` allocates generation 0, and
+     nothing advances it.
+  2. The swap: the `swapping` case in `cmtBody` and `cmtBodyK`, the swap stop, `finishDefrag`,
+     `defragNonBlocking` and `Defrag`, in plain and crash modes together. The `m1` owners were warned on #92.
