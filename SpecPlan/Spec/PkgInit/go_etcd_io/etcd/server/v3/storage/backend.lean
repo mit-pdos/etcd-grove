@@ -5,7 +5,10 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.backend
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.hash.crc32
 public import Perennial.Proof.io.Base
+public import SpecPlan.Spec.PkgInit.os
+public import SpecPlan.Spec.PkgInit.path.filepath
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Proof.time.Base

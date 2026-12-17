@@ -35,6 +35,11 @@ public import Proof.go_etcd_io.bbolt.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BboltOptsDefs
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.PkgInit
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
+-- (defrag plan step 2, 2026-12-17) the defragmentation's imports
+public import Proof.os.PkgInit
+public import Proof.path.filepath.PkgInit
+public import Proof.hash.PkgInit
+public import Proof.hash.crc32.PkgInit
 
 @[expose] public section
 
@@ -80,13 +85,46 @@ def histSpec (h : GoInterfaceOk) : IProp GF :=
 instance histSpec_persistent (h : GoInterfaceOk) : Persistent (histSpec (GF := GF) h) := by
   unfold histSpec; infer_instance
 
+/-- The safe-range bucket registry's invariant's namespace. -/
+abbrev srRegN : Namespace := nroot .@ "backend_srReg"
+
+/-- **The safe-range bucket registry holds only `key`** (defrag plan step 2, 2026-12-17; persistent):
+the `sync.Map` `safeRangeBucketNames` (`batch_tx.go:56`) holds, as a `sync.Map` of string keys, only
+the name `"key"`. Its one writer is `RegisterSafeRangeBucket`, whose one caller is `schema`'s `init`
+(`bucket.go:61`), registering the safe-range buckets of `AllBuckets`: `Key` alone (`bucket.go:43-55`).
+The backend's initializer makes it from the zero map (empty). Its reader is the defragmentation's
+`isRegisteredSafeRangeBucket`. -/
+def srRegOk : IProp GF :=
+  inv srRegN iprop(∃ M : GMap GoString GoInterface,
+    _root_.Perennial.sync.ownMap (hG := hG) (globalAddr safeRangeBucketNames) M ∗
+    ⌜∀ k v, M.lookup k = some v → k = go!"key"⌝)
+
+instance srRegOk_persistent : Persistent (srRegOk (GF := GF) (hG := hG)) := by
+  unfold srRegOk; infer_instance
+
+/-- The registry's invariant, from the initializer's zero map. -/
+theorem srRegOk_alloc :
+    typedPointsto (GF := GF) (globalAddr safeRangeBucketNames) (zero_val _root_.Perennial.sync.Map)
+      (DFrac.own 1) ⊢ |={⊤}=> srRegOk (hG := hG) := by
+  iintro Hm
+  imod _root_.Perennial.sync.ownMap_zero (hG := hG) _ $$ Hm with Hm
+  unfold srRegOk
+  iapply inv_alloc
+  inext
+  iexists ∅
+  iframe Hm
+  ipureintro
+  intro k v h
+  simp [GMap.lookup_empty] at h
+
 /-- The backend's package facts: the commit's histograms of `metrics.go` (`rebalanceSec`,
 `spillSec`, `writeSec`, `commitSec`), each a fixed interface value whose `Observe` returns; and
 (item 8, 2026-10-17: until then a premise of `New`) `boltOpenOptions` (`boltOpenOptionsOk`); and
 (2026-11-07, for `DefaultBackendConfig`'s loads) the defaults of `backend.go`, which nothing writes
 after the initializer: `defaultBatchInterval = 100 * time.Millisecond`, `defaultBatchLimit = 10000`,
 `InitialMmapSize = 10 * 1024 * 1024 * 1024`; (2026-11-21) the histogram `snapshotTransferSec` and
-`minSnapshotWarningTimeout = 30 * time.Second` (`Snapshot`'s goroutine's). -/
+`minSnapshotWarningTimeout = 30 * time.Second` (`Snapshot`'s goroutine's); (2026-12-17) the safe-range
+bucket registry's invariant (`srRegOk`). -/
 abbrev backendInit : IProp GF :=
   iprop((∃ h : GoInterfaceOk, globalAddr rebalanceSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     (∃ h : GoInterfaceOk, globalAddr spillSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
@@ -100,7 +138,9 @@ abbrev backendInit : IProp GF :=
     (∃ h : GoInterfaceOk, globalAddr snapshotTransferSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     -- (backend-snapshot B4, 2026-11-21) `minSnapshotWarningTimeout = 30 * time.Second`, which only the
     -- initializer writes (a `var` for etcd's tests): the floor of `Snapshot`'s ticker interval
-    globalAddr minSnapshotWarningTimeout ↦□ (W64 30000000000))
+    globalAddr minSnapshotWarningTimeout ↦□ (W64 30000000000) ∗
+    -- (defrag plan step 2, 2026-12-17) the safe-range bucket registry holds only `key`
+    srRegOk)
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend :=
   define_is_pkg_init backendInit

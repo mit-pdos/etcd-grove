@@ -30,6 +30,11 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   "unsafeReadAuthEnabled", "unsafeReadAuthRevision", "unsafeGetUser", "unsafeGetAllUsers", "unsafeGetRole", "unsafeGetAllRoles",
   "alarmBucketName", "clusterBucketName", "membersBucketName", "membersRemovedBucketName", "testBucketName",
   "Alarm", "Cluster", "Members", "MembersRemoved", "Test", "AllBuckets",
+  # (defrag plan step 2, 2026-12-17) the `init` function (bucket.go), with its body: it registers the
+  # safe-range buckets (`key`) with the backend, whose translated defragmentation reads the registry
+  # (until then a trusted no-op model, TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean,
+  # etcd-grove#32; before 2026-11-23 names-only, the axiom `initFuncsOk`)
+  "init.0",
   "ScheduledCompactKeyName", "FinishedCompactKeyName", "MetaConfStateName", "ClusterClusterVersionKeyName",
   "ClusterDowngradeKeyName", "MetaStorageVersionName", "emptyStorageVersion",
   # (keepfix (c), 2026-11-27) the raft term saved with the consistent index: its key name, reader and
@@ -97,9 +102,6 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # with their bodies, for `RaftCluster.SetVersion`/`SetDowngradeInfo`: proved over the backend's batch-tx
   # specs and (the downgrade record) the encoding/json model's `Marshal` of a `*version.DowngradeInfo`
   "membershipBackend.MustSaveClusterVersionToBackend", "membershipBackend.MustSaveDowngradeToBackend"]
-# (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
-# (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
-trusted = ["init.0"]
 imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/version", "bytes", "encoding/binary", "google.golang.org/protobuf/proto", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/client/pkg/v3/verify",
   "go.uber.org/zap", "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/etcd/api/v3/etcdserverpb",
   "go.etcd.io/etcd/server/v3/lease/leasepb", "go.etcd.io/etcd/client/pkg/v3/types",

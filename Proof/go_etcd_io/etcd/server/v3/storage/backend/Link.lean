@@ -10,6 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BackendConfig__mmapSize
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewHooks
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegisterSafeRangeBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideApply
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledInsideUnittest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ValidateCalledOutSideApply
@@ -80,6 +81,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__UnsafeRange
 public import Proof.github_com.dustin.go_humanize.Bytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.hooks__OnPreCommitUnsafe
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.isRegisteredSafeRangeBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBucketBuffer
@@ -106,6 +108,8 @@ public import Proof.sort.stable
 public import Proof.sort.swapRange
 public import Proof.sort.symMerge
 public import Proof.strings.ToLower
+public import Proof.sync.Map__Load
+public import Proof.sync.Map__Store
 public import Proof.syscall.Exit
 public import Proof.syscall.Getenv
 public import Proof.syscall.envGet
@@ -696,6 +700,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+theorem sync.Map.wp_Store :
+    EtcdGrove.sync.Map.Store.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.sync.Map.Store.wp_proof
+
+theorem wp_RegisterSafeRangeBucket :
+    EtcdGrove.backend.RegisterSafeRangeBucket.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.RegisterSafeRangeBucket.wp_proof sync.Map.wp_Store
+
 theorem wp_DefaultBackendConfig :
     EtcdGrove.backend.DefaultBackendConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.DefaultBackendConfig.wp_proof
@@ -719,6 +731,14 @@ theorem backend.wp_Close :
 theorem backend.wp_Snapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.Snapshot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn time.Duration.wp_Seconds
+
+theorem sync.Map.wp_Load :
+    EtcdGrove.sync.Map.Load.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.sync.Map.Load.wp_proof
+
+theorem wp_isRegisteredSafeRangeBucket :
+    EtcdGrove.backend.isRegisteredSafeRangeBucket.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.isRegisteredSafeRangeBucket.wp_proof sync.Map.wp_Load
 
 theorem snapshot.wp_Close [HasExt reflectExt] :
     EtcdGrove.backend.snapshot.Close.spec (GF := GF) (hG := hG) :=

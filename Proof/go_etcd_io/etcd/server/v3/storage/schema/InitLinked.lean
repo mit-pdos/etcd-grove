@@ -25,6 +25,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InitLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.InitLinked
 public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.InitLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegisterSafeRangeBucket
+public import Proof.sync.Map__Store
 public import Proof.runtime.PkgInitExt
 public import Proof.runtime.PkgInitExtRaft
 
@@ -228,7 +230,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of MetaTermKeyName))
   -- translated initializer of MetaConfStateName))
   try wp_auto
-  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩
+  wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sab ⟨Hsab, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   try wp_auto
   wp_apply wp_string_to_bytes go!"scheduledCompactRev" as %ssc ⟨Hssc, -⟩
@@ -298,9 +300,14 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc
   try wp_auto
-  -- the translated init.«0»
-  wp_func_call
-  wp_call
+  -- the translated init.«0», by its spec
+  ipersist Hskey
+  wp_apply (EtcdGrove.schema.wp_init_register (EtcdGrove.backend.RegisterSafeRangeBucket.wp_proof EtcdGrove.sync.Map.Store.wp_proof) _ _ _ skey) $$ [Hd2 $HAllBuckets $Hsab $Hskey] as ⟨HAllBuckets, -⟩
+  · ipureintro
+    intro b hb
+    simp (config := {decide := true}) [sint.nat, BitVec.toInt, List.set] at hb
+    rcases hb with h | h | h | h | h | h | h | h | h | h <;> subst h <;>
+      exact ⟨_, rfl, fun h => by first | rfl | simp at h⟩
   try wp_auto
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.version.V3_8))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.version.V3_7))
@@ -329,7 +336,6 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of leaseBucketName))
   -- translated initializer of metaBucketName))
   -- translated initializer of keyBucketName))
-  ipersist Hskey
   ipersist Hsmeta
   ipersist Hsci
   ipersist Hsterm
@@ -337,12 +343,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist Hsdis
   ipersist Hsauth
   ipersist Hsausers
+  ipersist Hsaroles
   ipersist HAllBuckets
   ipersist HScheduledCompactKeyName
   ipersist HFinishedCompactKeyName
   ipersist Hssc
   ipersist Hsfc
-  ipersist Hsaroles
   ipersist Hsae
   ipersist Hsar
   ipersist HKey

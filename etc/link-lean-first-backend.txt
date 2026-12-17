@@ -185,3 +185,9 @@ pool_Pool__Get:
 os_Exit: syscall_Exit
 syscall_Exit:
 pool_Pool__Put:
+# (defrag plan step 2, 2026-12-17) the safe-range bucket registry (`batch_tx.go`), over `sync.Map`'s proved
+# `Store`/`Load` (the registry invariant `srRegOk`, the package fact)
+sync_Map__Store:
+sync_Map__Load:
+RegisterSafeRangeBucket: sync_Map__Store
+isRegisteredSafeRangeBucket: sync_Map__Load

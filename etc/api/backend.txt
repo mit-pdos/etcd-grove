@@ -69,6 +69,10 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ConcurrentReadTx
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommit
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__LockForSafeRangeDelete
+# (defrag plan step 2, 2026-12-17) the safe-range registry's writer: schema's `init` loop (`InitRegister`)
+# takes its spec, schema's generated initializer (`InitLinked`) its proof
+importable Spec.go_etcd_io.etcd.server.v3.storage.backend.RegisterSafeRangeBucket
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RegisterSafeRangeBucket
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ReadTx
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Size

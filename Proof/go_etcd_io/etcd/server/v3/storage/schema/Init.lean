@@ -13,9 +13,10 @@ the auth bucket's two key names and the auth backend's `authEnabled`/`authDisabl
 name (lease timing S5 stage B, 2026-12-07). Its initializer allocates and sets those translated variables (with the buckets'
 names), initializes its imports and runs its other variables' initializers, all translated
 (prove-initleft, 2026-11-21: `schemaChanges`, a map literal keyed by `version`'s versions, and the
-interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its `init` function
-(`bucket.go`), whose trusted model does nothing (`TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean`,
-etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it returns).
+interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its translated `init`
+function (`bucket.go`: it registers `Key`, the one safe-range bucket of `AllBuckets`, with the backend;
+`InitRegister.lean`, defrag plan step 2, 2026-12-17; from 2026-11-23 a trusted model that did nothing,
+etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns).
 -/
 module
 
@@ -39,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.Init
 public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.github_com.Masterminds.semver.v3.MapKey
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.InitRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

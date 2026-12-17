@@ -68,11 +68,22 @@ translate = ["!*",
   # (pinS boot, 2026-12-16, etcd-grove#94) `newBoltLoggerZap` (until then names-only, the trust-boundary
   # axiom `backend.newBoltLoggerZap.wp_proof` over the table entry) and its logger's `Warningf` (the
   # other methods bbolt calls, `Debugf`/`Errorf`/`Infof`, are the embedded `*zap.SugaredLogger`'s)
-  "newBoltLoggerZap", "zapBoltLogger.Warningf", "zapBoltLogger.Debugf", "zapBoltLogger.Errorf", "zapBoltLogger.Infof"]
+  "newBoltLoggerZap", "zapBoltLogger.Warningf", "zapBoltLogger.Debugf", "zapBoltLogger.Errorf", "zapBoltLogger.Infof",
+  # (defrag plan step 2, 2026-12-17) the safe-range bucket registry (batch_tx.go) and the
+  # defragmentation (backend.go), with their bodies: `Defrag`, the blocking and non-blocking paths,
+  # the temporary database's creation, clean-up and swap, the bulk copy and its catch-up
+  "safeRangeBucketNames", "RegisterSafeRangeBucket", "isRegisteredSafeRangeBucket",
+  "backend.Defrag", "backend.defrag", "backend.createDefragTmpDB", "backend.cleanupTmpDB",
+  "backend.finishDefrag", "backend.defragBlocking", "backend.defragNonBlocking", "defragdb",
+  "defragdbAndTrackLastKeys", "catchUpDefrag", "verifyBulkCopyConsistency", "hashBucketUpToKey"]
 imports = ["!*", "bytes", "encoding/hex", "errors", "fmt", "io", "math", "sort", "sync", "sync/atomic", "syscall", "time",
   "go.uber.org/zap", "go.etcd.io/bbolt", "go.etcd.io/bbolt/errors",
   "go.etcd.io/etcd/client/pkg/v3/verify",
-  "github.com/prometheus/client_golang/prometheus", "github.com/dustin/go-humanize"]
+  "github.com/prometheus/client_golang/prometheus", "github.com/dustin/go-humanize",
+  # (defrag plan step 2, 2026-12-17) the defragmentation's: the temporary file and the swap
+  # (`os`, `path/filepath`; `syncParentDir`, over `fileutil`, stays names only), `hashBucketUpToKey`'s
+  # checksum (`hash`, `hash/crc32`)
+  "os", "path/filepath", "hash", "hash/crc32"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

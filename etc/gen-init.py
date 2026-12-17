@@ -2697,10 +2697,14 @@ the auth bucket's two key names and the auth backend's `authEnabled`/`authDisabl
 name (lease timing S5 stage B, 2026-12-07). Its initializer allocates and sets those translated variables (with the buckets'
 names), initializes its imports and runs its other variables' initializers, all translated
 (prove-initleft, 2026-11-21: `schemaChanges`, a map literal keyed by `version`'s versions, and the
-interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its `init` function
-(`bucket.go`), whose trusted model does nothing (`TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean`,
-etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it returns).''',
-    imports=['Proof.github_com.Masterminds.semver.v3.MapKey'],
+interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its translated `init`
+function (`bucket.go`: it registers `Key`, the one safe-range bucket of `AllBuckets`, with the backend;
+`InitRegister.lean`, defrag plan step 2, 2026-12-17; from 2026-11-23 a trusted model that did nothing,
+etcd-grove#32; until then the trust-boundary axiom `initFuncsOk` said it returns).''',
+    imports=['Proof.github_com.Masterminds.semver.v3.MapKey',
+             # (defrag plan step 2, 2026-12-17) the `init` loop's spec and the registry's `Store`
+             'Proof.go_etcd_io.etcd.server.v3.storage.schema.InitRegister',
+             'Proof.go_etcd_io.etcd.server.v3.storage.backend.RegisterSafeRangeBucket', 'Proof.sync.Map__Store'],
     alloc_types={'schemaChanges': 'Loc', 'MetaTermKeyName': 'GoSlice', 'MetaLeasePrimaryClaimName': 'GoSlice', 'MetaConsistentIndexKeyName': 'GoSlice',
                  'Meta': 'GoInterface', 'Key': 'GoInterface', 'metaBucketName': 'GoSlice',
                  'keyBucketName': 'GoSlice', 'authEnabled': 'GoSlice', 'authDisabled': 'GoSlice',
@@ -2739,7 +2743,8 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                             'wp_apply wp_string_to_bytes go!"test" as %_ ⟨-, -⟩', 'try wp_auto'],
         # the buckets (stepped by `wp_auto`), `AllBuckets`' slice literal, then the key names
         'MetaConfStateName': ['try wp_auto',
-                              'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %_ ⟨-, -⟩',
+                              # (defrag plan step 2, 2026-12-17) `AllBuckets`' slice kept, for the `init` loop
+                              'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sab ⟨Hsab, -⟩',
                               'simp only [go.arrayLiteralSize, List.foldl]', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"scheduledCompactRev" as %ssc ⟨Hssc, -⟩', 'try wp_auto',
                               'wp_apply wp_string_to_bytes go!"finishedCompactRev" as %sfc ⟨Hsfc, -⟩', 'try wp_auto',
@@ -2793,7 +2798,20 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
              'wp_apply (wp_mapInsert (K := github_com.Masterminds.semver.v3.Version) (V := GoSlice) '
              'github_com.Masterminds.semver.v3.Version.ty) $$ Hmsc as Hmsc']] + ['try wp_auto'],
     },
-    finish=['ipersist Hskey', 'ipersist Hsmeta', 'ipersist Hsci', 'ipersist Hsterm',
+    # (defrag plan step 2, 2026-12-17) the translated `init` (`bucket.go:61`), by its spec: it registers
+    # `Key`, the one safe-range bucket of `AllBuckets`, with the backend (`InitRegister.lean`)
+    initfn_apply={'init.«0»': [
+        'ipersist Hskey',
+        'wp_apply (EtcdGrove.schema.wp_init_register '
+        '(EtcdGrove.backend.RegisterSafeRangeBucket.wp_proof EtcdGrove.sync.Map.Store.wp_proof) _ _ _ skey) '
+        '$$ [{Hd:go_etcd_io.etcd.server.v3.storage.backend} $HAllBuckets $Hsab $Hskey] as ⟨HAllBuckets, -⟩',
+        '· ipureintro',
+        '  intro b hb',
+        '  simp (config := {decide := true}) [sint.nat, BitVec.toInt, List.set] at hb',
+        '  rcases hb with h | h | h | h | h | h | h | h | h | h <;> subst h <;>',
+        '    exact ⟨_, rfl, fun h => by first | rfl | simp at h⟩',
+        'try wp_auto']},
+    finish=['ipersist Hsmeta', 'ipersist Hsci', 'ipersist Hsterm',
             'ipersist Hsen', 'ipersist Hsdis', 'ipersist Hsauth', 'ipersist Hsausers', 'ipersist Hsaroles',
             'ipersist Hsae', 'ipersist Hsar',
             'ipersist HKey', 'ipersist HMeta', 'ipersist HMetaConsistentIndexKeyName',
@@ -3192,6 +3210,9 @@ _B = SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']
 # `syscall.MAP_POPULATE`): its allocation persisted, and `boltOpenOptionsOk` from it (until then the
 # trust-boundary axiom `boltOpenOptions_init`)
 _B['alloc_types']['boltOpenOptions'] = 'Loc'
+# (defrag plan step 2, 2026-12-17) the safe-range bucket registry `safeRangeBucketNames` (a zero
+# `sync.Map`, `batch_tx.go:56`), translated: its invariant `srRegOk` (only `"key"` registered) from the zero map
+_B['alloc_types']['safeRangeBucketNames'] = '_root_.Perennial.sync.Map'
 _B['before']['boltOpenOptions'] = ['try wp_auto', 'irename : (_ ↦ (_ : _root_.Perennial.go_etcd_io.bbolt.Options) : IProp GF) => HpbOO']
 _B['doc'] = _B['doc'].replace("hold `Histogram`s whose `Observe` returns.", "hold `Histogram`s whose `Observe` returns, and `boltOpenOptions` (`boltOpenOptionsOk`).")
 # (2026-11-07, R10) the defaults `DefaultBackendConfig` loads (translated stores of constants)
@@ -3203,7 +3224,9 @@ _B['finish'] = (['ipersist HcommitSec', 'ipersist HrebalanceSec', 'ipersist Hspi
                  'ipersist HminSnapshotWarningTimeout',
                  'ipersist HboltOpenOptions', 'ipersist HpbOO', 'ipersist HdefaultBatchInterval',
                  'ipersist HdefaultBatchLimit', 'ipersist HInitialMmapSize',
-                 'ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []', '· iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO', '  ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩'] + FIN_PRE[:6] +
+                 'ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []', '· iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO', '  ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩',
+                 # (defrag plan step 2, 2026-12-17) the registry's invariant, from the zero map
+                 'imod (go_etcd_io.etcd.server.v3.storage.backend.srRegOk_alloc (hG := hG)) $$ HsafeRangeBucketNames with #HsrReg'] + FIN_PRE[:6] +
                 ['imodintro', 'unfold backendInit',
                  # `minSnapshotWarningTimeout`'s store: `30 * time.Second`, unevaluated
                  'rw [show (W64 30000000000 : w64) = W64 30 * W64 1000000000 from by decide]',
