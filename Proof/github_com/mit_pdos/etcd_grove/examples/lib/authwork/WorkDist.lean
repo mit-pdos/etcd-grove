@@ -781,7 +781,7 @@ theorem Work.wp_proof_dist
   wp_apply (wp_WatchOn cl w [a] V Γ cfg γR Lw wci wcd' (akOut who) go!"c/" _ [withPrefixM, withRevM (W64 1)]
       (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR' (outTokOkS_reqMd _ who (akPrin_bad hP)))
     $$ [] as %wch %γw ⟨#Hsp, Hcons, -⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_c_okD

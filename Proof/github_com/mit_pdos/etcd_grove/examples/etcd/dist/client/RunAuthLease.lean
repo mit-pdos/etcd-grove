@@ -788,7 +788,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply (wp_Revoke ucl ulp au V Γ midu ucfg γR Lset mu rctx rcd none lu (revoked γc) hau hauth hlm hγR
       (outTokOk_none _)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
     iunfold writeAuD
     ihave #Hrvk := cell_revokeUAu Γ.kv γc lz lu ps3 hps3
       (opGrantD Γ.kv (principalOf ucfg) (.leaseRevoke lu) Lset) $$ [Hinv HlbU Hps3 Hal1]

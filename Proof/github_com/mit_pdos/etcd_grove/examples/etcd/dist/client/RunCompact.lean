@@ -792,7 +792,7 @@ theorem RunCompact.wp_proof
         pk optsSl ([withRevM (W64 2)] : List (OpFull → OpFull)) (W64 2)
         (fun σ => iprop(⌜cwSeen σ₀ l0 pk σ⌝)))
       $$ [] as %wch %γw ⟨#Hsp, Hcons, Hcur⟩
-    · iframe #
+    · unfold callerSupplied; iframe #
       isplitr
       · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
       ipureintro; exact cw_watch_ok pk Hpkl

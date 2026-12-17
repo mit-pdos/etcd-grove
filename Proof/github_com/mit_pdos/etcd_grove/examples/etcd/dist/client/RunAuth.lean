@@ -374,7 +374,7 @@ theorem RunAuth.wp_proof
       _ _ [withPrefixM, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR
       (outTokOkS_none _)) $$ []
     as %hch %γh ⟨#Hhsp, Hhcons, Hhcur⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_all_okD
@@ -458,7 +458,7 @@ theorem RunAuth.wp_proof
       _ _ [withRangeM hi, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR
       (outTokOkS_none _)) $$ []
     as %uch %γu ⟨#Husp, Hucons, Hucur⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_ab_okD

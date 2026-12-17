@@ -55,8 +55,8 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 4165203797731447641
-axiom etcd_dist.Watch_dist.wp_proof 14978730659718126007
+axiom etcd_dist.Serve_dist.wp_proof 3638836866191782274
+axiom etcd_dist.Watch_dist.wp_proof 16286857948261314544
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532

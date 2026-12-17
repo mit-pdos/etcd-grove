@@ -85,7 +85,7 @@ theorem grantPut.wp_proof
   (try wp_auto)
   wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 946080000) Qg Hau Hls Hauth Hrev HγR
       (outTokOk_none _)) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)

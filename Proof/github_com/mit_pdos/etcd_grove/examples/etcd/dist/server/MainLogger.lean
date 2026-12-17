@@ -213,7 +213,7 @@ theorem MainLogger.wp_proof
       wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
       wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
         as %serr -
-      · isplitr
+      · unfold callerSupplied; isplitr
         · iexact Hz
         isplitr
         · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg', Or.inl rfl⟩
@@ -792,7 +792,7 @@ theorem MainLogger.wp_proof
     -- the start's `NamesInj`, the request names' history the view's)
     wp_apply (wp_Serve_dist srv m.client ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn
         idm (c.view true) none (fun _ => Hinj.2)) $$ [Hup] as %serr -
-    · isplitr
+    · unfold callerSupplied; isplitr
       · iexact Hzlg
       isplitr
       · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr ⟨Hhist, by rw [hraft]; rfl⟩⟩

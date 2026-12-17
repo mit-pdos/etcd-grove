@@ -50,9 +50,10 @@ theorem Serve_dist.wp_proof_lit [_root_.Perennial.context.Assumptions] [_root_.P
     Serve_dist.spec (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ wl hau
   iintro %Φ ⟨Hinit, Hlg, %Hp, Hm, Hwl, Ha⟩ HΦ
+  unfold callerSupplied
   ihave Hm' := memberUpIf_procOk Γ.auth s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) $$ Hm
   iapply (Serve_dist.wp_proof s a ρ E₀ lg γn mid Γ wl hau) $$ [Hinit Hlg Hm' Hwl Ha]
-  · iframe Hinit Hlg Hwl Ha Hm'
+  · unfold callerSupplied; iframe Hinit Hlg Hwl Ha Hm'
     ipureintro
     exact Hp
   iexact HΦ

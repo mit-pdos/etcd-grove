@@ -59600,3 +59600,20 @@ is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd
 `outgoingCtxOk` and reads its `V k`; it still proves.
 
 Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).
+### 2026-12-16, #94 pin428 G1, zeldovich-proving-2, the eight interim dist axioms: dist reps marked callerSupplied (branch `p2-pin428-g1/2026-12-16`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{ServeDist,WatchDist,WatchOnDist,LeaseGrantOnDist,
+LeaseLeasesOnDist,LeaseRevokeOnDist,LeaseTimeToLiveOnDist}.lean`: `Serve_dist.spec`, `Watch_dist.spec`,
+`RequestProgress_dist.spec`, `authd.WatchOn_dist.spec`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist.spec`
+(the axioms `*_dist.wp_proof`).
+
+Defect: none (meaning unchanged). Pin gate G-8: every `dyn`/`dyn-cb` row of these eight axioms (368, #94 pin428 G1)
+comes from one caller-supplied precondition conjunct, the caller's rep (`memberUpL`/`memberUpOnL`, `watchClientAt`,
+`watchUserAt`, `leaseUserAt`), which coordinator-E's ruling (i) leaves as caller-supplied (#94 7757790827, 7760651006;
+`notes/axiom-review/pindist.md` "(i)").
+
+Change: that conjunct is wrapped in `Perennial.callerSupplied` (`callerSupplied P := P`) at the spec only; the shared
+predicates are untouched. Callers that frame the rep unfold the mark (`unfold callerSupplied`). The gate reports the rows
+as `cs AX .M via <def>`. Statement text changed by `rfl`; no top-level statement changes.
+
+Decision: approved by coordinator-E as designed, hand-added `cs` lines accepted (#94 7790513163; ruling (i) 7757790827).
