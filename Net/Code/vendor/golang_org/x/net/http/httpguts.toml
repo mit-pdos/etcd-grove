@@ -10,3 +10,15 @@ translate = ["!*", "ValidHeaderFieldName", "isTokenTable", "ValidHeaderFieldValu
              "ValidHostHeader", "validHostByte"]
 imports = ["!*"]
 translate_types = true
+
+# --- skipped package variables (#61, 2026-12-16) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until then its
+# initializer was an untranslated opaque constant). goose refuses a reference to one from translated
+# code, so no verified code reads it.
+[[skip]]
+names = ["badTrailer"]
+reason = """
+Literals: a map literal of constant keys and values (guts.go:28), with no call. It terminates,
+cannot panic (its keys are distinct constants the compiler checks) and has no effect beyond its
+variable."""
+# --- end of skipped package variables ---

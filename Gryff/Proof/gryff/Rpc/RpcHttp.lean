@@ -19,8 +19,8 @@ made once from `lisUnset la` at the start (`rpcLisP_set`).
 superset (`Server/RpcEnv.lean`'s `withErr_errOk`).
 
 **A machine's boot resources** (`serverBoot`): net/http's and net/rpc's initializers, run the first
-time on a machine, leave owned state (`Net/Proof/net/{http,rpc}/InitFirst.lean`, Net's interim
-axioms `wp_init_first`): the right to register on `DefaultServeMux` (`muxOwn`), the codec registry
+time on a machine, leave owned state (`Net/Proof/net/{http,rpc}/InitFirst.lean`, Net's
+`wp_init_first`, proved): the right to register on `DefaultServeMux` (`muxOwn`), the codec registry
 at `nil` (`codecUnset`, which `rpc.SetCodec`, the kit's `Register()`, takes) and `DefaultServer`'s
 owned, empty registry; with their package facts (`httpEnv`, `rpcInit`) they make `httpInitRes` and
 `rpcInitRes` (`httpInitRes_of_first`, `rpcInitRes_of_first`), which a server machine's boot

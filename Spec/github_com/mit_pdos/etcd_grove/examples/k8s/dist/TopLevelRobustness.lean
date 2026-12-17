@@ -105,6 +105,7 @@ does, on well-formed and malformed deployments alike).
 **Not covered**: a k8s machine crashing (an orchestrator's or a client machine's: Frans's scope, 2026-12-15;
 the orchestrators keep the histories they check in memory); in `k8s_robust_nocrash.spec`, members crashing;
 auth; etcd's own compactor; a timed-out check.
+gRPC over TLS (etcd's TLS client listeners, served through `grpc.Server.ServeHTTP`); the deployments serve plaintext gRPC only.
 
 **Trusted gap**: the test's machine processes (`dist_test.go`'s `k8s FILE.json` entry, etcd-dist's
 `cmd/server`) parse a JSON file the harness writes from the deployment; the parsing is not

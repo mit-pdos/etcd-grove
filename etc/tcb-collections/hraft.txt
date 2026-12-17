@@ -11,9 +11,9 @@
 # (examples/hraftnet/rserver/, its Link). The antithesis theorem and proofs (examples/antithesis/) are
 # under the same pattern too (their own collections: hraft-antithesis*.txt). All of raft's 188 proofs
 # are linked (`io.Copy`'s two specs by Proof/io/Copy.lean, over Perennial's sync.Pool), and every proof
-# of the driver. The closed theorems' `#print axioms`: Lean's three and Net/'s interim axiom
-# net.http.wp_initialize' (the machines' boots run net/rpc's initializer, which runs net/http's), as
-# craq's; none of hraft's own.
+# of the driver. The closed theorems' `#print axioms`: Lean's three and runtime's nine `init_N_implOk`
+# (the machines' boots run net/rpc's initializer, which runs net/http's, proved since #61, 2026-12-16,
+# where Net/'s interim axiom net.http.wp_initialize' stood), as craq's; none of hraft's own.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/hraft.txt --check    against the lines below
@@ -22,7 +22,15 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Hraft/Proof/github_com/hashicorp/
-axiom Perennial.net.http.wp_initialize' 10950528537889944463
+axiom Perennial.runtime.init_0_implOk 3768994200788232767
+axiom Perennial.runtime.init_1_implOk 7949368903754388329
+axiom Perennial.runtime.init_2_implOk 136607678837827177
+axiom Perennial.runtime.init_3_implOk 5022992550949383974
+axiom Perennial.runtime.init_4_implOk 7731971217495514088
+axiom Perennial.runtime.init_5_implOk 11435477804841140132
+axiom Perennial.runtime.init_6_implOk 7419784596393097265
+axiom Perennial.runtime.init_7_implOk 14927420686281418481
+axiom Perennial.runtime.init_8_implOk 11835041363635384168
 opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
 opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl

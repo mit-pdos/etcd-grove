@@ -15,6 +15,7 @@ public import Perennial.GeneratedProof.maps
 public import Perennial.GeneratedProof.math
 public import Net.GeneratedProof.mime.multipart
 public import Net.GeneratedProof.net
+public import Net.GeneratedProof.net.http.internal
 public import Net.GeneratedProof.net.http.internal.ascii
 public import Net.GeneratedProof.net.textproto
 public import GeneratedProof.net.url

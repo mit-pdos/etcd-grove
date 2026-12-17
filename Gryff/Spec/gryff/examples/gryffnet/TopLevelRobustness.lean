@@ -66,8 +66,8 @@ checked by `etc/prophcheck`), the net/rpc model's codec generated from `examples
 (`models/net/rpc/rpcgen.py`), Net's net/rpc and net/http models (translated), and the named axioms
 listed in `etc/tcb-collections/gryff.txt`: `context.WithCancel.wp_proofValBg`,
 `context.WithValue.wp_proofPtr` (Net's interim), `math.rand.Seed.wp_proof` (an environment claim: the
-deployment does not set `GODEBUG=randseednop=0`), Net's interim `net.http.wp_init_first` and
-`net.http.wp_initialize'`, and the opaque `net.http.godebugHttpmuxgo121`.
+deployment does not set `GODEBUG=randseednop=0`), and the opaque `net.http.godebugHttpmuxgo121`. (Net's
+`net.http.wp_init_first` and `net.http.wp_initialize'`, interim axioms until 2026-12-16, are proved, #61.)
 
 This file holds everything the theorem is stated in beyond the translated Go and the framework, in
 reading order: the deployment (`gryff_dist.Deployment`, Go's `gryffnet.Deployment` field by field),

@@ -1808,7 +1808,9 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
     finish=['ipersist HVersion', 'ipersist HV3_6', 'ipersist HMinClusterVersion',
             'ipersist HV3_7', 'ipersist HV3_8',
             # (b1-schema, 2026-12-04) `V3_5`, which `schema.UnsafeDetectSchemaVersion` returns
-            'ipersist HV3_5'] + FIN_PRE[:6],
+            'ipersist HV3_5',
+            # (pinEr, 2026-12-16) `APIVersion`, which `client/v3`'s `withVersion` sends
+            'ipersist HAPIVersion'] + FIN_PRE[:6],
 )
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
@@ -2763,7 +2765,8 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '    globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗',
             '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
             '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
-            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []',
+            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗',
+            '    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
             'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩',
             'try wp_auto',
@@ -8001,7 +8004,7 @@ NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.net.rpcdriver',
 # slice literal) are allocated and stored
 NET_SPECIAL['github_com.mit_pdos.etcd_grove.examples.net.rpcdriver'] = dict(
     doc='''Its fact is `True`. Its initializer allocates its variables, initializes its imports (net/http's
-by its interim axiom, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
+by its proof, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
 `Net/Proof/net/rpc/InitLinked.lean`) and stores
 `reached`'s function value and `failMsgs`'s slice literal.''',
     alloc_types=_ALLOC_ANY,
@@ -8015,31 +8018,63 @@ by its interim axiom, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
 NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.net.httpdriver']
 NET_SPECIAL['github_com.mit_pdos.etcd_grove.examples.net.httpdriver'] = dict(
     doc='''Its fact is `True`. Its initializer allocates its variable, initializes its imports (net/http's by
-its interim axiom, `Net/Proof/net/http/Init.lean`) and stores `reached`'s function value.''',
+its proof, `Net/Proof/net/http/Init.lean`) and stores `reached`'s function value.''',
     alloc_types=_ALLOC_ANY,
     before={'reached': ['try wp_auto']})
-# (rpc-driver, 2026-11-24) The part's packages whose `wp_initialize'` is an interim trust-boundary
-# axiom (`Net/Proof/<pkg>/Init.lean`, hand-written; its fact in `PkgInit.lean`): net/rpc's and
-# net/http's models, whose closures reach initializers not translated (retired by L2 step 6,
-# notes/library-drivers.md). The generated initializers importing them take them as external
+# (#61, 2026-12-16) net/http's imports in the part (until then reached only by net/http's interim
+# axiom): `net/textproto`, `mime/multipart`, `net/http/internal/ascii` (facts `True`), httpguts (its
+# fact `tokenTable`: `isTokenTable` holds `fieldByte`, by evaluation of the array literal) and
+# `net/http/internal` (its fact `internalInit`: `ErrBodyNotAllowed`, `ErrAbortHandler`, read by
+# net/http's initializer).
+NET_PKGS += ['net.textproto', 'mime.multipart', 'net.http.internal.ascii',
+             'vendor.golang_org.x.net.http.httpguts', 'net.http.internal']
+# (the part's textproto is not the main tree's: its variables skipped, its fact `True`; not
+# `SPECIAL['net.textproto']`)
+NET_SPECIAL['net.textproto'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates `commonHeader` and `commonHeaderOnce` (no initializer:
+`initCommonHeader` fills the map, under the `sync.Once`) and initializes `sync` (#61, 2026-12-16; its
+other variables skipped, `Net/Code/net/textproto.toml`).''',
+    alloc_types={'commonHeaderOnce': '_root_.Perennial.sync.Once', 'commonHeader': 'Loc'})
+NET_SPECIAL['vendor.golang_org.x.net.http.httpguts'] = dict(
+    doc='''Its fact (`tokenTable`, `httpguts/TokenTable.lean`): `isTokenTable` holds, for each byte `c`,
+`net.http.fieldByte c`, read-only for good. Its initializer allocates `isTokenTable` and `validHostByte`
+and stores their array literals (#61, 2026-12-16: until then its fact was `True`).''',
+    alloc_types={'isTokenTable': 'GoArray Bool 256', 'validHostByte': 'GoArray Bool 256'},
+    before={'isTokenTable': ['try wp_auto'], 'validHostByte': ['try wp_auto']},
+    finish=['ipersist HisTokenTable'] + FIN_PRE + ['unfold tokenTable', 'iexists _; iframe HisTokenTable',
+            'ipureintro', 'set_option maxRecDepth 100000 in decide'],
+)
+NET_SPECIAL['net.http.internal'] = newvars_cfg(dict(
+    doc='''Its fact (`internalInit`, `internal/Base.lean`): `ErrBodyNotAllowed` and `ErrAbortHandler` hold
+their `errors.New` errors (`errorsNewVar`). Its initializer allocates them, initializes its imports and runs
+their translated initializers (#61, 2026-12-16: net/http's initializer reads them).''',
+    finish=['ipersist HErrBodyNotAllowed', 'ipersist HErrAbortHandler'] + FIN_PRE + [
+            'unfold net.http.internal.internalInit EtcdGrove.errorsNewVar',
+            'isplitl []', '· iexists _; iframe HErrBodyNotAllowed; iexact MErrBodyNotAllowed',
+            'iexists _; iframe HErrAbortHandler; iexact MErrAbortHandler'],
+), ['ErrBodyNotAllowed', 'ErrAbortHandler'])
+# (rpc-driver, 2026-11-24) The part's packages whose `wp_initialize'` is hand-written in their
+# `Net/Proof/<pkg>/Init.lean` (its fact in `PkgInit.lean`), not generated: net/http's model (#61,
+# 2026-12-16: proved, with its first-run `InitFirst.lean`; until then both interim trust-boundary
+# axioms, and net/rpc's too until 2026-11-28, below). The generated initializers importing them take them as external
 # (`ExternalInit`, registered in the part's `Proof/runtime/PkgInitNet.lean`), their imports those
 # of the translation (the programs' tables hold their closures: the main tree's `bufio`, `net/url`,
 # `path`, `crypto/tls`, ..., with the main tree's facts). `Dsverify/` keeps them as hypotheses
 # (`InitHyp`) over the same facts.
-NET_AXIOM_INITS = ['net.http']
+NET_HAND_INITS = ['net.http']
 # (issue #61, 2026-11-28) The part's packages whose `wp_initialize'` is proved by hand in a linking
 # module (the module, unprefixed): net/rpc's model, `Net/Proof/net/rpc/InitLinked.lean` (from
-# `InitFirst.lean`'s `wp_initialize'_of` and `NewServer`'s proof; until then in `NET_AXIOM_INITS`).
+# `InitFirst.lean`'s `wp_initialize'_of` and `NewServer`'s proof; until then in `NET_HAND_INITS`).
 # External as the axiom packages are; the generated initializers importing them are split
 # (`split`: the module is a linking one).
 NET_LINKED_INITS = {'net.rpc': 'Proof.net.rpc.InitLinked'}
-NET_EXT_INITS = NET_AXIOM_INITS + list(NET_LINKED_INITS)
+NET_EXT_INITS = NET_HAND_INITS + list(NET_LINKED_INITS)
 NET_EXT_MOD = 'Proof.runtime.PkgInitNet'
 EXT_NET_DOC = """/-
 The part `Net/`'s registrations of external package initializers (`ExternalInit`,
 `Proof/runtime/PkgInitExt.lean`) whose translations are not Perennial's: net/rpc's and net/http's
-models, whose `wp_initialize'` is hand-written: net/http's an interim trust-boundary axiom
-(`Net/Proof/net/http/Init.lean`; `NET_AXIOM_INITS`), net/rpc's proved (`Net/Proof/net/rpc/InitLinked.lean`;
+models, whose `wp_initialize'` is hand-written: net/http's proved (`Net/Proof/net/http/Init.lean`;
+`NET_HAND_INITS`), net/rpc's proved (`Net/Proof/net/rpc/InitLinked.lean`;
 `NET_LINKED_INITS`). Generated by `etc/gen-init.py` (`net_inits`); do not edit.
 -/"""
 NET_PKGS += [f'github_com.mit_pdos.etcd_grove.examples.net.{ex}.cmd.{n}'
@@ -8154,8 +8189,8 @@ def net_inits(main_txt):
         INIT_MODULE_OVERRIDE.clear()
 
     def axiom_fix(txt):
-        # an axiom package's `wp_initialize'` is the part's hand-written `Init.lean`'s
-        for p in NET_AXIOM_INITS:
+        # a hand-written package's `wp_initialize'` is the part's hand-written `Init.lean`'s
+        for p in NET_HAND_INITS:
             txt = txt.replace(f'public import Perennial.Proof.{p}.Link\n', f'public import Proof.{p}.Init\n')
         return txt
     raw = [(path, axiom_fix(txt)) for path, txt in raw]
@@ -8786,7 +8821,7 @@ imports and runs its translated initializer.''',
 # craq (notes/craq-plain-plan.md): its own part `Craq/` (etc/goose.py's project craq): go-craq's
 # packages and the driver `craqnet` (every machine's program: `craqnet`'s initialization, then its entry
 # point; its package table, `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external;
-# their `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`). Until
+# their `wp_initialize'` and first-run `wp_init_first` Net's proofs, `NET_HAND_INITS`). Until
 # 2026-12-01 the kit `etc/dsv/craq.py`.
 CRAQ_PKG = 'github_com.despreston.go_craq'
 
@@ -8928,7 +8963,7 @@ keeps them from its own boot (as gryff's, `Gryff/Proof/gryff/Boot/Defs.lean`).''
 # checker, tracer and collector); every machine runs `hraftnet`'s, `rserver`'s or `antithesis`'s
 # initialization, then its entry point over the deployment value (their package tables,
 # `PkgTable.lean`). net/rpc's and net/http's initializers are `Net/`'s (external; their
-# `wp_initialize'` and first-run `wp_init_first` Net's interim axioms, `NET_AXIOM_INITS`), as craq's.
+# `wp_initialize'` and first-run `wp_init_first` Net's proofs, `NET_HAND_INITS`), as craq's.
 # `examples/lib/durable` is translated with its bodies into the part (its own translation of a package
 # the main tree keeps trusted): its configuration is WalTester's. Until 2026-12-01 the kit
 # `etc/dsv/hraft.py` (notes/dsv-hraft.md).
@@ -9259,7 +9294,7 @@ PLAIN_PARTS = [
     # the fork's packages and the driver `epaxosnet` (every machine's program; its package table,
     # `PkgTable.lean`). gods, bufio and encoding/json are the main tree's (`main`); net/rpc's and
     # net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
-    # `wp_init_first` Net's interim axioms). (Until 2026-12-01 the kit `etc/dsv/epaxos.py`, into
+    # `wp_init_first` Net's proofs). (Until 2026-12-01 the kit `etc/dsv/epaxos.py`, into
     # `Dsverify/`, with the driver's seventeen commands' tables.)
     Part(
         name='epaxos', root='Epaxos',
@@ -9504,7 +9539,7 @@ def part_raw(k, base, ext=None):
             elif hyp_mode(q) == 'known':
                 inv[q]['imports'] = [i for i in inv[q]['imports'] if i in inv]
         # (dsv-fix2, 2026-11-25) net/rpc's and net/http's models, when not a hypothesis of the
-        # part: external, their `wp_initialize'` `Net/`'s interim axioms (`NET_AXIOM_INITS`), as in
+        # part: external, their `wp_initialize'` `Net/`'s proofs (`NET_HAND_INITS`), as in
         # `Net/`'s programs
         netax = [q for q in NET_EXT_INITS if q not in hyp and q in inv]
         for q in netax:

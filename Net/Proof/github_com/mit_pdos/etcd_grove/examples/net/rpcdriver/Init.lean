@@ -5,7 +5,7 @@ Package initialization of `github_com.mit_pdos.etcd_grove.examples.net.rpcdriver
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact is `True`. Its initializer allocates its variables, initializes its imports (net/http's
-by its interim axiom, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
+by its proof, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
 `Net/Proof/net/rpc/InitLinked.lean`) and stores
 `reached`'s function value and `failMsgs`'s slice literal.
 -/

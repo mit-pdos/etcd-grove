@@ -68,8 +68,8 @@ network). Trusted besides: the Goose translation of the fork and the driver
 (`Craq/Code/github_com/despreston/`), the net/rpc and net/http models (`Net/`) with the codec generated
 from `examples/craqnet/rpc.toml` (`models/net/rpc/rpcgen.py`), and the named axioms listed in
 `etc/tcb-collections/craq.txt`: craq's three of Go's `log` (`log.Default`, `*Logger`'s `Printf` and
-`Println` on the operands craq logs, `Craq/LogAx.lean`), Net's interim `net.http.wp_initialize'` and
-`net.http.wp_init_first`. `http.ListenAndServe` is Net's, proved (`net.http.ListenAndServe.spec_rpc`).
+`Println` on the operands craq logs, `Craq/LogAx.lean`). (Net's `net.http.wp_initialize'` and
+`net.http.wp_init_first`, interim axioms until 2026-12-16, are proved, #61.) `http.ListenAndServe` is Net's, proved (`net.http.ListenAndServe.spec_rpc`).
 
 This file holds everything the theorem is stated in beyond the translated Go and the framework, in
 reading order: the deployment (`craq_dist.Deployment`, Go's `craqnet.Deployment` field by field), the

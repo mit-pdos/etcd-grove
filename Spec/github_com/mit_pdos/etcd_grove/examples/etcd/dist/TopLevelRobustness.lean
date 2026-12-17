@@ -87,6 +87,8 @@ but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a
   by incarnation). The idutil model's clock assumption (the wall clock does not step back across a
   restart, `nonissues/etcd-request-id-restart-reuse.md`) then spans machine restarts.
 
+**Not covered**: gRPC over TLS (etcd's TLS client listeners, served through `grpc.Server.ServeHTTP`); the deployments serve plaintext gRPC only.
+
 **Trusted gap**: the binaries (`cmd/{server,client,node}`) parse a JSON file the harness writes from the
 deployment; the parsing is not translated, so the boot programs are the entry points applied to the
 deployment's Go value.
