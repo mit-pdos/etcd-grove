@@ -316,3 +316,200 @@ the names done; the registered bucket's copy as the catch-up's (`bkCov`), `lastK
 Spec fixes (ledger 2026-12-17): `R` back in the post when the temporary `Begin(true)` fails; the premise `bulkFits`
 (a `Put` error would leave the temporary writer holding loans of the live transaction, whose deferred `Rollback` runs
 first, `backend.go`'s defer order).
+
+## `finishDefrag`: the generation-indexed backend (design for approval, 2026-12-17; coordinator-E's decision (A), #92)
+
+**Why.** `finishDefrag` (`backend.go:568`) closes bbolt's database, renames the temporary file onto `db` and
+opens it again: a new `*bolt.DB` with new bbolt names. Today the backend's names fix one database for its whole
+life:
+- `BNames.db : DBNames` (= `bbolt.BoltName`, fields `gs ns lvl`);
+- the persistent `isDB db γ.db` and `bDBAt γ db path` in `isBackend`;
+- `b.mu`'s guard over a fixed `b.db ↦ db`.
+
+**Shape: the database's names become virtual; the generation lives behind them.**
+- `BNames.db`'s type becomes `VName := { g : GName, ns : Namespace, lvl : Nat }`.
+- Every generation's real names have the same `ns` (`dbNs path`: the path does not change) and the same `lvl`
+  (0; bbolt's `Open.spec` lets the caller pick both). So the 216 uses of `γ.db.ns` and the 5 uses of
+  `γ.db.lvl` stay as they are.
+- The wrappers of `InvBbolt.lean` keep their names and signatures and look the generation up: `dbHalf`,
+  `dbHalfV`, `ownDB`, `isDB`, `txLive`, `txBytes`, `ownWTxG`, `wBkt`, `ownCur`, `txDB`, `curAt`, `wrTok`,
+  `wTxWr`, `rdRest`, `dbRestF`, `bPath`, `bClosed`, `dbFile`, and in `InvBackend`, `rdB`/`rdSlices`/`kvsOutRd`.
+- So the text of the ~1250 occurrences of `γ.db` outside bbolt stays as it is. What changes is:
+  - the wrappers' bodies;
+  - the ~70 places that pass `γ.db` to a raw `bbolt.*` predicate (`CommitK` 33, `batchTx__commit` 15,
+    `BeginGlue` 15, `backend__Close`, `CmtSyncOpen`, `InvStop`);
+  - the places that unfold a wrapper to call bbolt;
+  - `isBackend`'s pinned pointer.
+
+**Ghost state** (under `γ.db.g`):
+- `Gen := { k : Nat, db : Loc, names : BoltName, ino : Option Ino }`: generation `k`'s pointer, its bbolt names
+  (`names.ns = γ.db.ns ∧ names.lvl = γ.db.lvl`) and, in crash mode, its file's inode.
+- `genAt γv k gd` (persistent): a discarded element of a ghost map `k ↦ gd`, the history. The transaction-level
+  wrappers use it, because a transaction can outlive the time its generation is current: a reader's `txLive`, or
+  the old interval's rollback after the swap.
+- `txGen γv tx k` (persistent): the generation a transaction was begun on. The begin glue allocates it
+  (`unsafeBegin`, `BeginGlue`; both proved).
+  - The transaction-level wrappers become `∃ k gd, txGen γv tx k ∗ genAt γv k gd ∗ bbolt.X tx gd.names …`.
+  - Two wrappers of one transaction agree on `gd` through `txGen`, so laws such as `txLive_agree` keep their
+    statements.
+- `genCur γv q og` (`og : Option Gen`): the current generation. A ghost variable whose whole is 1, held in four
+  quarters:
+  1. **The commit invariant's**, inside the virtual `dbHalf`: `∃ gd, genCur γv ¼ (some gd) ∗ boltState gd.names ½ D`.
+     In crash mode it is inside the virtual `dbCrashKeep`.
+  2. **The batch lock's**, inside `ownDB`, in `batchPhys`.
+  3. **`b.mu`'s guard.** `isBackend`'s `isRWMutexGuard (bF "mu" b) (fun q => bF "db" b ↦{q} db)` becomes
+     `fun q => ∃ db gd, bF "db" b ↦{q} db ∗ genCur γv (q/4) (some gd) ∗ ⌜gd.db = db⌝`. `batchPhys`' and `bmSlot`'s
+     `ownRWMutex` take the same function.
+  4. **The path claim's**: `bPath γv path := ∃ gd i, genCur γv ¼ (some gd) ∗ ⌜gd.ino = some i ∨ …⌝ ∗
+     boltIno gd.names i ∗ nameAtF path i`. `New` gives it to the caller, as today.
+- `isBackend` loses `isDB db γ.db` and `bDBAt γ db path`. Their place is taken by the persistent `bFile γ path`:
+  the path, with `dbFile`'s `γ.db.ns = dbNs path`.
+- `bDB γ db` (in `bmSlot` and `bDBOutGX`) becomes "`db` is generation `k`'s pointer":
+  `∃ k gd, genAt γv k gd ∗ ⌜gd.db = db⌝`.
+
+**How readers, the batch and the commit invariant read the current generation.**
+- **Readers.** Every `Begin` runs under `b.mu.RLock`: `unsafeBegin` from the batch lock's slot, `Snapshot`, and
+  `defragNonBlocking`'s `odb` read.
+  - The reader's guard share names `gd`, with `gd.db = b.db`. `isBolt` comes from `genAt`.
+  - `BeginGlue`'s hook opens the commit invariant. Its quarter agrees with the reader's share (`ghostVar`
+    agreement), so bbolt's `Begin` atomic update is at `gd.names`, as it is today at `γ.db`.
+- **The batch.** A commit holds the batch lock. Its quarter agrees with the commit invariant's, as `dbHalf`'s two
+  halves agree today.
+- **The readers' shared transaction** (`rtRes`, `rtPhB`, `wgBody`, `rdShare`, `baseRd`) holds only
+  transaction-level wrappers and needs no current share. A reader that keeps an old interval's transaction across
+  a swap keeps its `genAt` and its `txGen`.
+
+**The swap state.** The commit invariant's body gets a third case, beside "open at `Dc`" and `bStopped`.
+- `swapping` is `genCur γv ¼ none ∗ fkRd γ P (Dc, ⟨∅, 0⟩) ∗ cmtRegs γ P W Pk Dc`, without the bbolt half.
+- In crash mode it holds, in place of the record, the durability facts that the file at `path` holds `Dc`
+  durably, whichever inode the durable directory names. This is `RenStep`'s shape: the same reasoning that
+  `OpenSnapshotBackend`'s rename onto `db` already uses.
+- Anyone else who opens the invariant holds one of the other three quarters, at `some gd`. Agreement with `none`
+  refutes the case, so only the stop-the-world `finishDefrag` ever sees it.
+
+**How `finishDefrag` advances it.** The swap is stop-the-world: it holds the batch lock, `b.mu.Lock` and
+`readTx.Lock`, and it takes the path claim from `Defrag`'s caller.
+1. **The swap stop.** `unsafeCommit(true)` runs in a new commit mode, not `CommitAndStop`'s.
+   - It commits. Then, holding all four quarters (the batch's, the `b.mu` writer's, the path claim's and the
+     invariant's own), it sets `genCur` to `none`.
+   - It takes the invariant's bbolt half at `Dc` out and leaves `swapping` at `Dc`. The registrations and `fkRd`
+     are untouched (they are data only). The batch lock's `ownDB` gives up its half too.
+   - `bStopped` is not touched: the backend stays open (`bOpen`), and the caller keeps its share.
+2. **`catchUpDefrag`** (proved). The temporary database's committed data is `D` with `Pd D`, and
+   `Pd D := D = Dc`: `Dc` is the stopped commit's data, which the catch-up's read transaction sees through
+   `BeginGlue`. **The data are equal by the catch-up's post.**
+3. **`b.db.Close()`** (`DB.Close.spec`).
+   - Plain mode: `.caller false`, with `boltState gd.names 1 Dc` (both halves).
+   - Crash mode: `.inv`, with the record's atomic update.
+   - Old readers that still hold transactions do not block the proof: `Close`'s spec waits for them inside bbolt.
+4. **`tmpdb.Sync()`, `tmpdb.Close()`.** The temporary database is plain, with its own names `γt`. This gives
+   `bClosed γt Dc`, durable after the sync.
+5. **`os.Rename(tdbp, dbp)`** (`Spec/os/Rename*`): the path claim's `nameAtF path i` moves to the temporary
+   file's inode `it`. `syncParentDir` makes the rename durable (`renamedDur`). It is fileutil's `OpenDir`,
+   `Fsync` and `Close`, which needs the fileutil split.
+6. **`bolt.Open(dbp, …)`**, with `N := γ.db.ns` and `l := γ.db.lvl`.
+   - It gives `γn`, `isBolt db' γn`, `boltState γn 1 Dc` (the file holds `Dc`), `boltWr` and the closer; in crash
+     mode, also the new record of `it`.
+   - `gd' := {k+1, db', γn, it}`, and `genAt γv (k+1) gd'` is allocated.
+7. **Set `genCur` to `some gd'`**, again with all four quarters.
+   - `dbHalf` (the ¼ and bbolt's ½ at `Dc`) goes back into the invariant's open case, at the same `Dc`, with the
+     same registrations and `fkRd`.
+   - The batch gets `ownDB` at `gd'`, and the path claim goes back to the caller at `gd'`.
+   - `b.db := db'` under the write lock re-establishes the guard.
+8. **`b.batchTx.tx = unsafeBegin(true)`, `readTx.reset()`, `readTx.tx = unsafeBegin(false)`**, as `New` does,
+   at the new generation. The interval's invariant starts afresh at `Dc`.
+
+The views (the batch's, the readers', the committed and the durable) never change, because the data is `Dc`
+throughout. This is the frame `Defrag`'s spec states.
+
+**The mark is carried over.** Two pieces of the defrag's ghost state are data-level backend state, not bbolt
+names:
+- the defrag mark `dmark` (`BeginGlue`'s hook: "a defrag reader holds a snapshot at `Dm`", which makes the
+  catch-up's `catchUpOk` hold);
+- `srdRight`, `safeRangeDeleteMu`'s token.
+
+The swap leaves both as they are, and `defragNonBlocking`'s deferred unlocks release them.
+
+**Error paths.**
+- `catchUpDefrag`'s error restores the transactions at the same generation. So the swap stop also allows "back to
+  open at the old `gd`": `genCur` goes back to `some gd` and the half goes back in.
+- `lg.Fatal` after the close is an exit (`AngelicExit`).
+
+**The backend specs that change.**
+- *Same text, changed meaning.* Every spec stated over `isBackend`, `isBackendS`, `batchLocked`, `rdTok`,
+  `rtHeldBL`, `newPostK*`, `bPath` or `bFile`: `New` and the storage openers (`OpenBackend*Plain`,
+  `RecoverSnapshotBackendPlain`), `Close`, and the batch and read APIs. The polarity walk below lists the
+  axioms among them.
+- *Changed text:*
+  - `backend.Defrag` (new; plan §2(d)): its pre and post gain the path claim `bPath γ.db path`.
+  - `defragNonBlocking`, `finishDefrag`, `createDefragTmpDB`, `cleanupTmpDB` and `syncParentDir` (new).
+  - The spec of the swap stop's `unsafeCommit(true)` (internal: a third `payIn` case).
+  - Crash mode's tag: `tagIno`'s inode moves into the generation. `bModeTag γ t` keeps only crash-or-plain and
+    the names `gk gic gout`.
+- *Server side.*
+  - `recoverSnapshot`, `applySnapshot` and `bootstrapBackendRestartAt` (`bPathQ γo.db …`, `renStep … γo.db`) keep
+    their text, now over the virtual name.
+  - `EtcdServer.Defragment` gets the whole path claim from the server's rows (the `srvRowShare` halves) under
+    `bemu.RLock`. Defrag holds `bemu.RLock` for the whole call (server.go:988), so `applySnapshot`'s `bemu.Lock`
+    excludes it. This lending protocol is row 6's design, not the backend port's.
+
+**Size** (Lean lines touched, ± 40%):
+
+| part | lines |
+|---|---|
+| virtual names, `Gen`, `genAt`/`txGen`/`genCur`, the wrappers and their laws (`InvBbolt`: 742 lines today) | 700-1000 |
+| `isBackend*`, `b.mu`'s guard, `batchPhys`, `bmSlot`, `bDB`, `bDBOutGX`, `cmtBody*`'s swap case, the agreement steps at the commit invariant's openers | 600-900 |
+| raw-bbolt call sites (`CommitK`, `batchTx__commit`, `BeginGlue`, `unsafeBegin`, `Snapshot`, `Close`, `CmtSyncOpen`, `NewAlloc`, `newBackend`, the storage openers) | 900-1400 |
+| crash mode: the generation's inode, the swap case's crash image, m1's extraction lemmas (`DataUBackendFx`, `RecPreK`, `BootRestartG`, `DataRestartOpen`, `Restart*Linked`) | 700-1200 |
+| re-keying subtotal (existing lines touched) | **2900-4500** |
+| new proofs: the swap stop, `finishDefrag`, `defragNonBlocking`, `Defrag`, `createDefragTmpDB`, `cleanupTmpDB`, `syncParentDir` | 1800-2800 |
+| **total** | **4700-7300** |
+
+Every step rebuilds most of the tree: `InvBbolt`'s cone is 8459 modules, 1.57M lines (`etc/importers.py
+--count`). The server's path lending (row 6, 300-600 lines) is not counted here.
+
+**The polarity walk, done early.**
+- *Seeds:* the design's `BNames.db`, `BNames.dbf` and `bModeTag`. Every definition whose body reaches them changes
+  meaning.
+- *Method:* the scratch walker of the defrag-reg walks, run over the 173 axioms of `etcd-dist.txt` ∪
+  `etcd-robust.txt` and the four bootstrap/`NewBackendQuota` axioms.
+- *Result:* 14 axioms reach the seeds. The table gives the outermost changed predicates at each polarity:
+
+| axiom | POS (the axiom gives it) | neg (the axiom takes it) |
+|---|---|---|
+| `bootstrap.wp_proofOne`, `wp_proofUnserved`, `wp_proof_dist` | `newPostK`, `newPostKM`, `bFile`, `BNames.db` (in `bPath γB.db path`), `rdTok`, `rtHeldBL`, `mvccWReg`, `bNames_countable` | `isBackend`, `rdTok`, `rtHeldBL`, `bNames_countable` |
+| `bootstrap.wp_proofRestart` | `isBackendS`, `isStopChansM`, `rdPool`, `rdAuth`, `rdStock`, `bFile`, `BNames.db`, `rdTok`, `rtHeldBL`, `mvccWReg` | `isBackend`, `rdTok`, `rtHeldBL` |
+| `etcd_dist.Serve_dist` | `isBackend`, `batchLocked`, `rdPool`, `rdTok`, `rtHeldBL`, `isMvcc`, `mvccOpen`, `mvccBackend`, `mvccDeleter`, `storageBL` | the same |
+| `EtcdServer.leaseTimeToLive.implOk` | `isBackend` (through `isApplyLessor`'s `grantBackend`), `batchLocked`, `rdTok`, `rtHeldBL`, `isMvcc`, … | the same |
+| `EtcdServer.monitorStorageVersion.implOk` | `rdTok` (`bkRT`), `bNames_countable` (`bemuP`) | `isBackend`, `rdPool`, `rdTok` |
+| `Watch_dist`, `RequestProgress_dist`, `authd.WatchOn_dist`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist` | `isMvcc` | `isMvcc` |
+
+`NewBackendQuota.wp_proof` does not reach the seeds. `bNames_countable` is a hit only because the type of a
+`BNames` field changes (it derives countability from the fields), not because of a claim.
+
+**The producer argument** (for every POS `isBackend`, `isBackendS`, `newPostK*`, `bPath` and `bFile`).
+- **Where the authority is allocated.** The generation authority is `genCur` whole and the history's first
+  element `genAt γv 0 gd0`.
+  - `NewAlloc.lean` allocates it, in the proved `backend.New`, at the place `γ.dbf` is allocated today
+    (`dghostVar_alloc ((db, path))`, line 1012), right after bbolt's `Open` gives `gd0`'s names.
+  - `New` hands it out as the four quarters: into the commit invariant, the batch lock, `b.mu`'s guard and the
+    caller's `bPath`.
+  - No other code allocates it, and only `finishDefrag` (proved) advances it.
+- **The four bootstrap axioms** produce `newPostK*`/`isBackendS` and `bPath`. In Go they get them by calling
+  `storage.OpenBackend`/`RecoverSnapshotBackend`, which call `backend.New` (`OpenBackendPlain`, proved), and
+  `New`'s post is exactly `newPostKM`. So their claim is what the proved opener gives, at generation 0.
+- **`Serve_dist`'s POS `isBackend`** is inside `memberUpL`'s `srvRunPool` invariant: it is the backend the
+  bootstrap gave, passed through.
+- **`leaseTimeToLive.implOk`'s POS** is inside `isServerReadM` (`grantBackend`): the same backend, read from the
+  server's state, which bootstrap produced.
+
+None of them can produce a generation that `New` did not allocate: `genCur` and `genAt` are reachable only
+through predicates whose sole producer is the proved `New`. The neg occurrences are consumers, and they get
+stronger guarantees: a caller now holds or receives the generation's shares.
+
+**Risks.**
+1. The crash-mode swap case. The file that `path` names must hold `Dc` durably across the close/rename/open window,
+   whichever inode the durable directory names. `RenStep`'s machinery covers `OpenSnapshotBackend`'s rename onto
+   `db`, but m1's extraction lemmas read `dbCrashKeep` at a fixed inode today.
+2. The server lending the whole path claim to `Defragment` under `bemu.RLock` (row 6).
+3. Build time: every iteration is a near-full rebuild.

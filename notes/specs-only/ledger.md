@@ -60100,3 +60100,32 @@ type predicate not worth a design now); 24 `cs … via bbolt.logArgOk` lines and
   live `key` bucket is one `Put` accepts), discharged by the caller as `catchUpOk`'s key bound is.
 
 Decision: applied with the proof (untrusted: a proved spec and its vocabulary; no axiom reaches them).
+
+### 2026-12-17, #92 defrag plan step 3, defrag-proof lead: the backend's database becomes generation-indexed, for `finishDefrag` (design; branch `defrag-gen-design/2026-12-17`)
+
+- **Defect.** `isBackend` (and `isBackendS`/`isBackendXH`/`isBackendX`) pins one bbolt database for the backend's
+  whole life:
+  - `BNames.db : bbolt.BoltName`;
+  - the persistent `isDB db γ.db` and `bDBAt γ db path`;
+  - `b.mu`'s guard over a fixed `b.db ↦ db`.
+
+  `finishDefrag` closes that database and opens the renamed temporary file: a new pointer, with bbolt names that
+  `Open` allocates afresh. So no proof of `finishDefrag`, and therefore of `Defrag` (which the target needs), can
+  re-establish the persistent `isBackend` the caller holds.
+- **Evidence.** `backend.go:568-633` (`b.db.Close()`, `os.Rename`, `b.db, err = bolt.Open(dbp, …)`). `Open.spec`'s
+  post is `∃ γ, … isBolt db γ`, with fresh `γ.gs`.
+- **Proposed change** (`notes/defrag-proof/plan.md`, "`finishDefrag`: the generation-indexed backend"):
+  - `BNames.db` becomes a virtual name `{g, ns, lvl}`.
+  - The wrappers of `InvBbolt` look the generation up: through `genCur` (current, four quarters: the commit
+    invariant, the batch lock, `b.mu`'s guard, the path claim), `genAt` (history) and `txGen` (a transaction's
+    generation).
+  - `isBackend` keeps `bFile γ path` and no longer pins the pointer.
+  - The commit invariant gets a `swapping` case, which only the stop-the-world swap reaches.
+  - `Defrag`'s spec gains the path claim `bPath γ.db path` in its pre and post.
+  - Every spec over the backend's predicates keeps its text. Their meaning changes through the definitions.
+  - Polarity walk: 14 axioms (table in the plan). The POS ones are bootstrap ×4, `Serve_dist` and
+    `leaseTimeToLive.implOk`, whose backend comes from the proved `backend.New`, which allocates the
+    generation authority.
+  - Size: 4700-7300 lines touched.
+
+Decision: pending (coordinator-E).
