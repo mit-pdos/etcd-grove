@@ -49,7 +49,7 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltR at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %k0, %HE, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep⟩
+    Hserve, Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep, #Hcca⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩

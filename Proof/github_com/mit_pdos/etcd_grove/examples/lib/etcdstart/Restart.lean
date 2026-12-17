@@ -71,7 +71,9 @@ def memberBuiltR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E .none ∗ srvStop.keep s cfg E γrn γk)
+    srvLeaseRd s E .none ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#92, 2026-12-17) the TLS fallback off (`memberBuilt`'s)
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **The cluster's persistent facts a restart reuses** (restart S7.4, P4-a of
 `notes/restart-s7-probe.md`, approved by etcd-grove-81 2026-11-14): the persistent part of

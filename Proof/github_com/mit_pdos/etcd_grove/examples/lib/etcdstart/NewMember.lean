@@ -84,7 +84,7 @@ theorem NewMember.wp_proof
   iunfold memberBuilt at Hmb
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
-    Hlgm, Hrc, #Hnm, Htokp, HServeR, #Hlr, Hkeep⟩
+    Hlgm, Hrc, #Hnm, Htokp, HServeR, #Hlr, Hkeep, #Hcca⟩
   -- (2026-10-24, rafthttp stage 6d) the listener serves the peer address with the raft protocol
   -- (the program start's reservation)
   imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis

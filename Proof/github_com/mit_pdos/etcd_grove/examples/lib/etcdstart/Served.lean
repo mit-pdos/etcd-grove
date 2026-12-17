@@ -246,6 +246,28 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   unfold kvServeStocks
   iframe Hstk Hrun
 
+/-- **A started member's TLS fallback, off** (#92, 2026-12-17): the configuration field
+`ClientCertAuthEnabled` of a started member is `false` (`NewServer.spec`'s post at `newServer`'s
+literal, kept through `memberBuilt`), persistent, beside the member itself: what `kv_servedNR` takes
+besides `memberUp_served`'s. -/
+theorem memberUp_cca (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+    (γn : NetNames GF) (id : w64) (m : lease.Mode) :
+    memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
+      memberUp s ρ E₀ lg γn id m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false := by
+  iintro Hup
+  iunfold memberUp at Hup
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14,
+    #Hcca⟩
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14]
+  · iunfold memberUp
+    iexists E, cfg, γw
+    isplitr; · ipureintro; exact HEc
+    isplitl [H1]; · iexact H1
+    isplitl [H2]; · iexact H2
+    iframe
+    iframe #
+  · iexact Hcca
+
 /-- **A member started with auth on, from its parts** (N6, 2026-11-06; `memberUpOn`'s introduction,
 for a starter outside the package, authkv's `startServer`): its conjuncts (per-type stage B2: with
 the gRPC run pool's raw stocks), the views in its mode (`E.authOn`, `true`). (Until per-type stage

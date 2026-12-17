@@ -492,7 +492,10 @@ def memberBuilt (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk)
+    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#92, 2026-12-17) the TLS fallback off: `NewServer.spec`'s post at the configuration's
+    -- `ClientCertAuthEnabled`, which `newServer`'s literal leaves `false` (what `kv_servedNR` takes)
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **What the partitioner takes of a member** (2026-10-24, rafthttp stage 6d): its place in the
 network (`srvNetMember`, with its transport `τ`) and one of its transport's reader tokens
@@ -566,7 +569,9 @@ def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : 
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd))
+    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
+    -- (#92, 2026-12-17) the TLS fallback off (`memberBuilt`'s; `memberUp_cca`)
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **A started member that will not serve, split for its stop** (R2c review F4, 2026-11-06): the
 request view and the `GoAttach` resources (what `AppliedIndex()` and the goroutines need), and what a
@@ -582,7 +587,7 @@ theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc
         srvStopReaders E := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, ⟨%dd, Hr⟩, -⟩
   isplitl [Hgo]
   · iexists E, γw
     iframe Hreq Hgo

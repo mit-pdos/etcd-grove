@@ -107,7 +107,7 @@ theorem memberUp_splitStop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s 
         srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E := by
   iintro Hup
   iunfold etcdstart.memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, -, Hgo, -, -, -, -, -, -, -, ⟨%dd, Hr⟩, -⟩
   ihave #Hb : srvRevokeBuilt s E $$ [Hstk]
   · iunfold srvServeStock at Hstk
     icases Hstk with ⟨#Hb, -⟩

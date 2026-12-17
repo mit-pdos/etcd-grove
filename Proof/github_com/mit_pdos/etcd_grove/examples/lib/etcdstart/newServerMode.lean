@@ -133,7 +133,7 @@ theorem newServerMode.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -160,6 +160,9 @@ theorem newServerMode.wp_proof
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
   icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
+  -- (#92) the TLS fallback off: the literal leaves `ClientCertAuthEnabled` false
+  ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+  · iExactEq Hcca <;> rfl
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
@@ -420,7 +423,7 @@ theorem newServerMode.wp_proofF
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; isplitl [HR]; · iexact HR
     ileft; iframe Htok; ipureintro; exact Herr
@@ -448,6 +451,9 @@ theorem newServerMode.wp_proofF
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
   icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
+  -- (#92) the TLS fallback off: the literal leaves `ClientCertAuthEnabled` false
+  ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+  · iExactEq Hcca <;> rfl
   iapply HΦ
   isplitl [HR]; · iexact HR
   iright
@@ -553,7 +559,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, -, Hkeep⟩)
+    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, #Hcca, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -575,6 +581,9 @@ theorem newServerMode.wp_proofRestart
   -- the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
   icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
+  -- (#92) the TLS fallback off: the literal leaves `ClientCertAuthEnabled` false
+  ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+  · iExactEq Hcca <;> rfl
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
