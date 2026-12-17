@@ -32,7 +32,9 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **An attempt's outcome** (`grpcInvokerOk`'s post, at the trivial resource and no peer buffer). -/
+/-- **An attempt's outcome** (`grpcInvokerOk`'s post, at the trivial resource and no peer buffer; #92,
+2026-12-17: without its clause on the retired certificate `noRefusalAt`, the flag `isGrpcRpcsNR` its
+no-refusal clause). -/
 def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
@@ -40,8 +42,6 @@ def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (
       go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
       (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
       ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-      ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
-        d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
       (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
       (⌜d ∈ handlerDescs⌝ -∗ Ψe d)))
 
@@ -103,7 +103,10 @@ theorem plain_Invoke (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := 
   · iright
     ihave He := grpcAttemptErr_arm _ _ _ _ _ err $$ He
     iunfold grpcAttemptErrArm at He
-    iexact He
+    icases He with ⟨Ha, Hb, Hc, Hd, He, Hf, %d, Hg, -, Hh, Hi⟩
+    iframe Ha Hb Hc Hd He Hf
+    iexists d
+    iframe Hg Hh Hi
 
 /-- **A call that fails at once** (`grpcInvokerDone`): with a context already cancelled, or on a closed
 connection with a quiet context, the call fails with a status of code `Canceled`. -/

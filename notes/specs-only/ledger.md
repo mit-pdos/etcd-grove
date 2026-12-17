@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-17: `cluster3.StartBridge`'s post drops the bridge's `noRefusalAt` implication; the no-refusal flags come through its `P` (norefusal helper G, branch `p2-norefusal-G/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
+
+- **Spec.** `cluster3.StartBridge.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartBridge.lean`,
+  proved over `bridge.New.spec`; not a top-level statement). SpecPlan: no counterpart (an example's helper).
+- **Defect.** The success arm carries `⌜noRefusalAt client → noRefusalAt addr⌝`, read off `bridge.New.spec`'s
+  `⌜noRefusalAt addr → noRefusalAt a⌝`; the certificate `noRefusalAt` is produced only by the axiom `etcd_noRefusal`,
+  which #92 deletes, and the conjunct of `bridge.New.spec` goes with it (the lead's step).
+- **Evidence.** The bridge's address serves its target's table (`etcdstart.grpcServerAt_bridge`, the table term with its
+  flags `nrs`), so the flags `isGrpcRpcNR` hold at the bridge's address whenever the caller's `P` (what holds at every
+  address serving the table, `etcdstart.tableAt`) includes them: `kv_servedNR`'s table and (this branch)
+  `kv_lease_served_core`'s/`kv_lease_served_watch`'s table now carry `etcdKVNRAt a`, and `cluster3.memberRegs a` keeps
+  it, so `StartCluster` gets `etcdKVNRAt b` at each bridge from `P b`.
+- **Change (before → after).** Post's success arm `⌜err = nil⌝ ∗ ownBridge br client false ∗ P addr ∗
+  ⌜noRefusalAt client → noRefusalAt addr⌝` → `⌜err = nil⌝ ∗ ownBridge br client false ∗ P addr` (a weaker post).
+  Callers: `cluster3.StartCluster` (ported: `memberRegs` carries the flag), `txnlinfaultsN.startCluster` (ported: its `P`
+  adds `etcdKVNRAt a`), `k8s/{etcd3,compactor}/startCluster` (helper F's: their `%Hfw` goes, `P` adds `etcdKVNRAt a`).
+  No axiom, no trusted code.
+- **Same branch, the vocabulary of other (non-top-level) specs.** `cluster3.memberServed`, `cluster3.memberAt`
+  (`StartMember.spec`'s and `StartCluster.spec`'s posts): `⌜noRefusalAt client⌝`, `⌜noRefusalAt b⌝`, `⌜noRefusalAt c⌝` →
+  the persistent `etcdKVNRAt client`/`b`/`c`, and `cluster3.memberRegs a` gains `etcdKVNRAt a`;
+  `txnlinfaultsN.clusterUp` (`startCluster.spec`'s post): `∀ sv ∈ svs, … ∧ noRefusalAt sv.addr` → `[∗list] sv ∈ svs,
+  etcdKVNRAt sv.addr`; `grpcdriver.invokeOut` (the driver client's `Echo`/`Fail`/`Meta`/`unary` posts) drops its conjunct
+  `⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) → d ∉ refusalDescs⌝` (its flag clause `isGrpcRpcsNR addrs method -∗ …`
+  stays). Each a certificate replaced by the flags it stood for, or a clause on the certificate dropped; no top-level
+  statement changes (`clientWriteOnce` comes from the flags, `cluster3.kvWriteNR_of_etcdKVNRAt`).
+- **Decision:** pending coordinator-E, #92.
+
 ## 2026-12-17: the k8s client's range-error soundness reads the no-refusal flag, not the `noRefusalAt` certificate (norefusal helper B, branch `p2-norefusal-B/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
 
 - **Spec.** `kubernetes.Client.Get.spec`, `kubernetes.Client.List.spec` (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`, proved:
