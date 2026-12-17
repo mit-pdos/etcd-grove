@@ -50,10 +50,9 @@ theorem wp_boltLog (li : GoInterfaceOk) (m fmtS : GoString) (vs : List w8) (args
     (args ↦*{dq} xs -∗ R -∗ Φ #()) -∗
     WP (App (App (Val #(methods li.ty m li.v)) (Val #fmtS)) (Val #args)) {{ Φ }} := by
   iintro #Hlg Hs Ha HR HΦ
-  ihave #H0 := boltLogger_call li m hm $$ Hlg
-  unfold boltLogCallOk
-  ihave #H := H0 $$ %fmtS %vs %args %xs %dq %R []
-  · ipureintro; exact ⟨hv, hl⟩
+  simp only [boltLogger]
+  ihave #H := Hlg $$ %m %fmtS %vs %args %xs %dq %R []
+  · ipureintro; exact ⟨hm, hv, hl⟩
   iapply H $$ [Hs Ha HR]
   · iframe
   inext

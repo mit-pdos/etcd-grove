@@ -79,11 +79,9 @@ theorem backend.newBoltLoggerZap.wp_proof
   split
   rotate_left
   · itrivial
-  try simp only [interface.mkOk]
-  iapply bbolt.boltLogger_intro
-  iintro !> %m %hm
-  unfold bbolt.boltLogCallOk
-  iintro !> %fmtS %vs %args %xs %dq %R - %Ψ !> ⟨Hargs, -, HR⟩ HΨ
+  unfold bbolt.boltLogger
+  iintro !> %m %fmtS %vs %args %xs %dq %R %Hm %Ψ !> ⟨Hargs, -, HR⟩ HΨ
+  obtain ⟨hm, -, -⟩ := Hm
   simp only [bbolt.boltLogMethods, List.mem_cons, List.mem_nil_iff, or_false] at hm
   rcases hm with rfl | rfl | rfl | rfl
   · rw [method_unfold]

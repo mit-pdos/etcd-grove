@@ -59736,14 +59736,20 @@ supplies: the pre-G3 text (true of zap: `fmt` calls `String` exactly as the carr
 no `String` method of any type claimed. Pin gate: the `.String` rows are `cs ... via bbolt.logArgOk`, no `dyn`/`dyn-cb`.
 
 Scope addition (coordinator, 2026-12-17, same branch): the bootstrap axioms' other bbolt-logger rows.
-- `.?`: `boltLogger` quantified over the method name (`∀ m, ⌜m ∈ boltLogMethods ∧ …⌝ -∗ … methods li.ty m li.v …`), so
-  the gate keyed the call `T.?`. Now `boltLogger (.ok li)` is the separating conjunction of `boltLogCallOk #(methods li.ty
-  go!"Debugf" li.v)`, `…"Errorf"…`, `…"Infof"…`, `…"Warningf"…` (`boltLogCallOk f`: the old per-call triple, of the method
-  value `f`); laws `boltLogger_call` (each of `boltLogMethods`) and `boltLogger_intro` give the old shape to consumers
-  (`wp_boltLog`) and producers (`discardLogger`, `newBoltLoggerZap`). Same meaning (a conjunction over the four literal
-  names is the bounded quantifier); no polarity change.
+- `.?`: tried and withdrawn (measured, run 3 of the branch). `boltLogger` quantifies over the method name
+  (`∀ m, ⌜m ∈ boltLogMethods ∧ …⌝ -∗ … methods li.ty m li.v …`), so the gate keys the call `.?`. Restated with one
+  conjunct per literal name (`boltLogCallOk #(methods li.ty go!"Debugf" li.v)` ∗ …), it built, but the gate then reports
+  `dyn .Debugf .Errorf .Infof .Warningf` for each of the four bootstrap axioms (16 new `dyn` lines), and `cs .Debugf
+  .Errorf .Infof .Warningf` in place of one `cs .?` for the eight dist axioms: nothing on the path fixes the logger's
+  dynamic type (`dbLogger lg` in bbolt's invariant holds whatever logger Open's caller passed, or bbolt's own
+  `discardLogger`), so a literal name only splits the one `.?` into four unpinned entries. And the bootstrap `.?` row
+  stays anyway, from raft's `isLogger` (not this branch's). Kept the quantified form. The bbolt source of `.?` clears
+  only with a type fact for the logger on the path (etcd's backend passes `newBoltLoggerZap`'s `*zapBoltLogger`, whose
+  post already says so; bbolt's invariant is generic over Open's caller, so the fact would have to come through a
+  backend-side predicate): left to coordinator-E.
 - `.Error`: `logArgOk`'s error alternative `⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)` is `⌜v ∈ methodVerbs⌝ ∗
   callerSupplied (fmtErrorOk (.ok ii))`: the logged error's `Error()` spec (`fmtErrorOk` is by signature, no type list
-  already) is supplied by the logger's caller, as the Stringer's `String`. Identity mark, same meaning.
+  already) is supplied by the logger's caller, as the Stringer's `String`. Identity mark, same meaning. The bootstrap
+  `.Error` row stays, from `http.errStrOk` (net/http, not this branch's); the bbolt path is now `cs .Error via bbolt.logArgOk`.
 
 Decision: pending (coordinator-E, #94).
