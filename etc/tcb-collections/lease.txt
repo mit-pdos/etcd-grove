@@ -13,7 +13,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_core 8582682164233571869
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
 axiom grpc.ClientConn.NewStream.wp_proof 4624470817134468245
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
@@ -153,6 +153,5 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque streamRepModelOf
 opaque streamReqModelOf

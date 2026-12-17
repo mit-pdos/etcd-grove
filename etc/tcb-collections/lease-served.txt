@@ -15,7 +15,7 @@ roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLeas
 axiom RangeRequest.String.implOk 6785211814919376463
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
 axiom grpc.ClientConn.NewStream.wp_proof 4624470817134468245
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
@@ -182,7 +182,6 @@ opaque http.httpCliP
 opaque http.httpSrvP
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels

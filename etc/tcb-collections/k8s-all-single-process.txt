@@ -55,7 +55,7 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 17457728065273387412
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bridge.New.wp_proof 2604329735083648600
+axiom bridge.New.wp_proof 7018222190713342746
 axiom bridge.bridge.Blackhole.wp_proof 1077275235007949049
 axiom bridge.bridge.DropConnections.wp_proof 11117821802328659167
 axiom bridge.bridge.Unblackhole.wp_proof 18215317000046671037
@@ -68,15 +68,13 @@ axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_noRefusal 17800315000387929232
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom goose_adequacy_start 15823962743124818454
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
 axiom grpc.ClientConn.NewStream.wp_proof 4624470817134468245
-axiom grpc.Server.Serve.wp_proof 11219291455086114731
+axiom grpc.Server.Serve.wp_proof 14199478219889419707
 axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
-axiom grpcSrvAtLis 3754164526864640788
 axiom grpc_prometheus.NewServerMetrics.implOk 6065667000278412362
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 12357906213370812124
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11143097727757885121
@@ -404,7 +402,6 @@ opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
-opaque noRefusalAt
 opaque probing.newProberRet
 opaque promSrvMetricsRaw
 opaque promUnaryIc

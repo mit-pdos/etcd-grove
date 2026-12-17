@@ -15,10 +15,9 @@ axiom addrClaim 2856782305012976628
 axiom context.WithCancelValCtx.wp_core 1136857575900831857
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
 axiom grpc.ClientConn.NewStream.wp_proof 4624470817134468245
 axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
-axiom grpcSrvAtLis 3754164526864640788
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -207,7 +206,6 @@ opaque http.httpCliP
 opaque http.httpSrvP
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels

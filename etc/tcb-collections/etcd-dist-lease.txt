@@ -10,7 +10,7 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom Client.Close.implOk 10853233041461387869
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
 axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
@@ -155,7 +155,6 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque prometheus.vecLabels
 opaque streamRepModelOf

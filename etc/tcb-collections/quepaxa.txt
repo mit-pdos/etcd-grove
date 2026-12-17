@@ -54,10 +54,9 @@ axiom Perennial.raxos.msg.pbDecisionsT_reqReg 11025983884681059360
 axiom Perennial.raxos.msg.pbEmptyT_repReg 16054700545273086106
 axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 1513278355434111583
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 6730560301609854583
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
-axiom grpc.Server.Serve.wp_proof 11219291455086114731
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
+axiom grpc.Server.Serve.wp_proof 14199478219889419707
 axiom grpcCliPI_preface 8398850085999165189
-axiom grpcSrvAtLis 3754164526864640788
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
@@ -109,7 +108,6 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque noRefusalAt
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

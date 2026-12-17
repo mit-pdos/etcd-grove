@@ -43,20 +43,19 @@ axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 7790894341099464310
-axiom etcd_dist.Watch_dist.wp_proof 8622434668107608594
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 8320395413568417480
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 8240805641906779746
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 10322344918007317757
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 5029204042023406238
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 9181994044888340742
+axiom etcd_dist.RequestProgress_dist.wp_proof 1917012864145965201
+axiom etcd_dist.Watch_dist.wp_proof 3281900812461723305
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17056998135736800063
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 2332902102861227541
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 15152889416212537766
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 13562485357800622049
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 8899945753941957861
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
-axiom grpc.Server.Serve.wp_proof 11219291455086114731
+axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
+axiom grpc.Server.Serve.wp_proof 14199478219889419707
 axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
-axiom grpcSrvAtLis 3754164526864640788
 axiom grpc_prometheus.NewServerMetrics.implOk 6065667000278412362
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 12357906213370812124
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11143097727757885121
@@ -346,7 +345,6 @@ opaque io.pipeW
 opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque probing.newProberRet
 opaque promSrvMetricsRaw
 opaque promUnaryIc
