@@ -53,12 +53,12 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 545832740193913884
+axiom rafthttp.addPeerToProber.implOk 2549684404202979017
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
-axiom storage.NewBackendQuota.wp_proof 17643203638311633456
+axiom storage.NewBackendQuota.wp_proof 6840564592067742313
 axiom strings.ToLower.implOk 14179716517871294689
 axiom types.NewURLs.implOk 1051303207176556324
 axiom zap.Stack.implOk 9221018875979401598
