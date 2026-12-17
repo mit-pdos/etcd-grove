@@ -123,7 +123,7 @@ axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom os.Getpagesize.implOk 3604972496480441888
-axiom otelgrpc.NewServerHandler.implOk 9644240090054866602
+axiom otelgrpc.NewServerHandler.implOk 12686889818837810879
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234

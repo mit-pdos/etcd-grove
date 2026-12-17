@@ -13,7 +13,7 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.implOk 167685397474556114
-axiom EtcdServer.leaseTimeToLive.implOk 16847926165125431697
+axiom EtcdServer.leaseTimeToLive.implOk 3837858990159812151
 axiom EtcdServer.monitorClusterVersions.implOk 7340828298428449274
 axiom EtcdServer.monitorStorageVersion.implOk 10345940242693513749
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
@@ -104,7 +104,7 @@ axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
 axiom membership.RaftCluster.String.implOk 5988718191538342731
 axiom netutil.normalizeHost.implOk 10942773460739503696
 axiom os.Getpagesize.implOk 3604972496480441888
-axiom otelgrpc.NewServerHandler.implOk 9644240090054866602
+axiom otelgrpc.NewServerHandler.implOk 12686889818837810879
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
