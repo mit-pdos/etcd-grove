@@ -131,10 +131,17 @@ if [ -f .lake/tcb.json ] && python3 etc/axiom-tok-check.py --dump-names > "$tmp/
   spec_pid=$!; spec=1
 fi
 # 3. the trust base and every collection (only after a successful build: tcb-report refuses otherwise)
+# the lines of tcb-report's --check that name a change of the trust base (printed in full on a failure)
+TCB_DIFF_RE='^tcb: (CHANGED meaning|NEW |no fingerprint recorded|gone from the trust base|criterion failure gone|elaboration error)'
+
 if python3 etc/tcb-report.py --check > "$tmp/tcb.log" 2>&1; then
   echo "tcb: $(grep 'trust base matches' "$tmp/tcb.log" | tail -1 | sed 's/^tcb: //')"
 else
-  echo "tcb: FAILED"; grep -v "root theorems\|distinct trust bases" "$tmp/tcb.log" | tail -20; fail=1
+  echo "tcb: FAILED"
+  # every CHANGED/NEW/gone line in full (an approval is made against this list: a truncated one hid 9
+  # of 21 re-recorded fingerprints, 2026-12-17, #91), then the tail of the rest
+  grep -E "$TCB_DIFF_RE" "$tmp/tcb.log"
+  grep -v "root theorems\|distinct trust bases" "$tmp/tcb.log" | grep -vE "$TCB_DIFF_RE" | tail -20; fail=1
 fi
 # its selftest: which `opaque`s etc/tcb-report.lean counts, on an environment of its own (seconds)
 python3 etc/tcb-report.py --selftest > "$tmp/tcbs.log" 2>&1 || { echo "tcb selftest: FAILED"; tail -10 "$tmp/tcbs.log"; fail=1; }
@@ -198,7 +205,8 @@ coll_bad=$((ncoll - coll_ok))
 if [ "$(cat "$tmp/c.status" 2>/dev/null)" != 0 ] || [ "$coll_bad" != 0 ]; then
   [ "$coll_bad" != 0 ] || coll_bad="?"
   grep "^tcb: collection .*: FAILED" "$tmp/c.log" | sed 's/^tcb: //'
-  grep -v "root theorems\|distinct trust bases\|^tcb: trust base matches" "$tmp/c.log" | tail -20; fail=1
+  grep -E "$TCB_DIFF_RE" "$tmp/c.log"
+  grep -v "root theorems\|distinct trust bases\|^tcb: trust base matches" "$tmp/c.log" | grep -vE "$TCB_DIFF_RE" | tail -20; fail=1
 fi
 echo "collections: $coll_ok match, $coll_bad differ"
 return $fail
