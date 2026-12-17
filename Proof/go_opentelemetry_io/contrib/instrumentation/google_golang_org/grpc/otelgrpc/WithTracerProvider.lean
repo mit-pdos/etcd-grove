@@ -31,35 +31,55 @@ theorem otelgrpc.WithTracerProvider.wp_proof : otelgrpc.WithTracerProvider.spec 
   ipersist tp
   imodintro
   iapply HΦ
-  unfold otelSrvOptOk
-  iexists _
   isplitr
-  · ipureintro; rw [recv_eq_func_mk]
-  imodintro
-  iintro %c %cv
-  imodintro
-  iintro %Ψ Hc HΨ
-  rcases tp with tpi | _
-  · icases Hp with (%Hnil | #Hok)
-    · cases Hnil
-    wp_auto
-    iapply HΨ
+  · unfold otelSrvOptOk
     iexists _
-    iframe
-    iunfold otelCfgStep
-    iright
-    iright
-    iexists _
-    iframe #
-    ipureintro; rfl
-  · -- `tp` nil: the closure does nothing
-    wp_auto
-    iapply HΨ
-    iexists cv
-    iframe
-    iunfold otelCfgStep
-    ileft
-    ipureintro; rfl
+    isplitr
+    · ipureintro; rw [recv_eq_func_mk]
+    imodintro
+    iintro %c %cv
+    imodintro
+    iintro %Ψ Hc HΨ
+    rcases tp with tpi | _
+    · icases Hp with (%Hnil | #Hok)
+      · cases Hnil
+      wp_auto
+      iapply HΨ
+      iexists _
+      iframe
+      iunfold otelCfgStep
+      iright
+      iright
+      iexists _
+      iframe #
+      ipureintro; rfl
+    · -- `tp` nil: the closure does nothing
+      wp_auto
+      iapply HΨ
+      iexists cv
+      iframe
+      iunfold otelCfgStep
+      ileft
+      ipureintro; rfl
+  · -- (#94 pin32 G2) a non-nil `tp`: the option sets the provider
+    rcases tp with tpi | _
+    · icases Hp with (%Hnil | #Hok)
+      · cases Hnil
+      iright
+      unfold otelSrvProvOpt
+      iexists _
+      isplitr
+      · ipureintro; rw [recv_eq_func_mk]
+      imodintro
+      iintro %c %cv
+      imodintro
+      iintro %Ψ Hc HΨ
+      wp_auto
+      iapply HΨ
+      iexists _
+      iframe
+      iframe #
+    · ileft; ipureintro; rfl
 
 end proof
 

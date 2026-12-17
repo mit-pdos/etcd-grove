@@ -151,7 +151,7 @@ theorem v3rpc.Server.wp_proof
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
-    #Htos, #Hoo, #Hmcs, #Hmvcc⟩
+    #Htos, #Hoo, #Hprov, #Hmcs, #Hmvcc⟩
   ihave #Hlg0o := zapLoggerOk_orNil _ $$ Hlg0n
   -- the six `ServiceDesc`s: `v3rpc`'s package fact (item 8)
   ihave #Hdescs : (v3rpc.svcDescsOk : IProp GF) $$ []
@@ -230,6 +230,9 @@ theorem v3rpc.Server.wp_proof
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho1
     · ipureintro; exact ⟨rfl, rfl⟩
   · (try wp_auto)
+    -- (#94 pin32 G2) tracing on: one option sets the provider
+    icases Hprov with (%Hoff | #Hprov)
+    · exfalso; simp_all
     wp_apply (hOtel C.tsl C.tos) as %h ⟨%hl, %Hhl, #Hh⟩
     · iframe #
     subst Hhl

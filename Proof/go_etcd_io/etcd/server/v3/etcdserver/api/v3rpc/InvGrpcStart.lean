@@ -692,7 +692,10 @@ structure v3rpc.GrpcCfg (GF : BundledGFunctors) [GooseExts] where
 read-only, as `NewServer` left them; (2026-10-31) the transaction budget within protobuf's
 recursion limit (`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (2026-11-21) the
 watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s); (2026-12-04, #81
-grpc-otelopt, ledger) each tracing option `otelSrvOptOk`, what `otelgrpc.NewServerHandler` takes. -/
+grpc-otelopt, ledger) each tracing option `otelSrvOptOk`, what `otelgrpc.NewServerHandler` takes; (#94 pin32
+G2, 2026-12-17, ledger) with tracing on, one option setting the tracer provider (`otelSrvProvOpt`, which
+`NewServerHandler` also takes: etcd's `embed` sets `TracerOptions`, `WithTracerProvider` among them, exactly when
+tracing is on, etcd d3feef9bc `server/embed/etcd.go:242-251`, `server/embed/config_tracing.go:98-107`). -/
 def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
   iprop(v3rpc.raftKV s C.A ∗ v3rpc.watchSrvOk s C.E C.tag ∗
     srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ v3rpc.srvIdsOk s ∗
@@ -708,7 +711,7 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"Metrics" ↦□ C.mt ∗
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ C.tr ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
-    ([∗list] o ∈ C.tos, otelSrvOptOk o) ∗
+    ([∗list] o ∈ C.tos, otelSrvOptOk o) ∗ (⌜C.tr = false⌝ ∨ ∃ o, ⌜o ∈ C.tos⌝ ∗ otelSrvProvOpt o) ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
     □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ)
 

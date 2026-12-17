@@ -31,16 +31,17 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `otelgrpc.NewServerHandler.spec` of the body `impl` in place of the table entry (etcd-grove#94 pinS mw), its
-post over `trace.isSpanRaw` (`grpcStatsHandlerOkRaw`, #94 pin428 G2, 2026-12-16: the span in the contexts the
-handler hands back is its own tracer's, otel's global provider's without a `WithTracerProvider` option, so not
-under `trace.isSpan`'s caller-supplied disjunct; the same facts, `grpcStatsHandlerOk_of_raw`). -/
+/-- `otelgrpc.NewServerHandler.spec` of the body `impl` in place of the table entry (etcd-grove#94 pinS mw). (#94
+pin428 G2, 2026-12-16, until pin32 G2: the post over `trace.isSpanRaw`, `grpcStatsHandlerOkRaw`, since without a
+`WithTracerProvider` option the spans are otel's global provider's.) (#94 pin32 G2, 2026-12-17) The premise asks for
+an option setting the provider (`otelSrvProvOpt`), so the handler's tracer is the caller's provider's and its spans
+are under `trace.isSpan`'s caller-supplied disjunct: the post is `grpcStatsHandlerOk`. -/
 abbrev otelgrpc.NewServerHandler.implSpec (impl : val) : Prop :=
   ∀ (sl : GoSlice) (os : List GoInterface),
-  {{ (sl ↦*□ os ∗ [∗list] o ∈ os, otelSrvOptOk o : IProp GF) }}
+  {{ (sl ↦*□ os ∗ ([∗list] o ∈ os, otelSrvOptOk o) ∗ (∃ o, ⌜o ∈ os⌝ ∗ otelSrvProvOpt o) : IProp GF) }}
     (App (Val impl) (Val #sl))
   {{ (h : GoInterface), RET #h; ∃ l : Loc, ⌜h = interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l⌝ ∗
-      grpcStatsHandlerOkRaw (interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l) }}
+      grpcStatsHandlerOk (interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l) }}
 
 end stmts
 
@@ -58,8 +59,12 @@ W3C trace context and baggage, or its tracer provider to one whose tracers' `Sta
 triple of `otelTracerOk`; a nil option panics in `newConfig`, an option carrying user code makes the
 handler run it, `notes/axiom-review/otelgrpc-newserverhandler-options.md`) and returns a `*serverHandler`, never nil (its one `return h`, of
 `h := &serverHandler{config: c}`, otelgrpc v0.71.0 `stats_handler.go:55,91`; the meters' errors are
-handled and fall through): `grpcStatsHandlerOk` of it (stated over `trace.isSpanRaw`,
-`grpcStatsHandlerOkRaw`, #94 pin428 G2) (since 2026-12-04, #81 D2 §1, a definition: the
+handled and fall through): `grpcStatsHandlerOk` of it (#94 pin32 G2, 2026-12-17: with one option `otelSrvProvOpt`
+among them, the provider the handler runs with is one the caller supplied, `otelTracerProviderOk`: `newConfig`
+starts from otel's global providers and applies the options in order, `config.go:65-84`, that option sets the
+provider, and every later one leaves it or sets another `otelTracerProviderOk` one; so the tracer is
+`otelTracerOk` and the spans it starts are the caller's provider's, `trace.isSpan`'s caller-supplied disjunct;
+from pin428 G2 until then the post was over `trace.isSpanRaw`, there being no such premise) (since 2026-12-04, #81 D2 §1, a definition: the
 four triples of `InvGrpcStats.lean`). Its `TagConn` returns its context and its `HandleConn` does nothing
 (`stats_handler.go:95-101`); its `TagRPC` (`:104-163`) extracts the propagated span context and baggage
 (`WithValue` at otel's keys), starts a span with its tracer (etcd's provider: an SDK or no-op span) and

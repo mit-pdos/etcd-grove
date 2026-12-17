@@ -49,3 +49,14 @@ The callers that read a span's methods route through `trace.isSpan_raw` (the ser
 `raftRequest`, mvcc's `watchStream.Watch`); `trace.SpanFromContext.wp_proof` returns the no-op span through the typed
 disjunct; `traceutil.Tracer.Start.implOk_witness` (the model returns otel's `noop.Span`, of package `trace/noop`, not
 `trace.noopSpan`) through `trace.isSpan_of_raw`.
+
+## Superseded by route (a) (#94 pin32 G2, 2026-12-17)
+
+Route (a) was taken after all (coordinator-E, #94 7793765791): `otelgrpc.NewServerHandler`'s premise requires an
+option setting the tracer provider (`otelSrvProvOpt`, `otelgrpc/Defs.lean`; `WithTracerProvider.spec` gives it for a
+non-nil provider), so its post is `grpcStatsHandlerOk` again and the raw forms (`grpcStatsHandlerOkRaw`,
+`statsCtxOkRaw`, `grpcRunCtxRaw`, `trace.spanCtxOkCRaw`, `trace.spanCtxOkRaw` and their laws) are gone.
+`v3rpc.grpcCfgOk` carries `⌜C.tr = false⌝ ∨ ∃ o ∈ C.tos, otelSrvProvOpt o`, and the configuration premise the route
+lacked is the examples' own: the etcdstart/dist facts that said `cfg.TracerOptions' = slice.nil` now say
+`(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false)` (their `ServerConfig` literals leave
+tracing off). Ledger: "2026-12-17, #94 pin32", G2.

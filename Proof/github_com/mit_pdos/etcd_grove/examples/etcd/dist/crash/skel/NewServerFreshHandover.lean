@@ -765,7 +765,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     _ _ _ _ _ _ _ _ (stageLink γil) stagePr qo)
   isplitr
-  · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hk.1⟩
+  · ipureintro; exact ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, hk.1⟩
   isplitr
   · ipureintro; exact hStart
   -- (G2) the monitors off, from the deployment's configuration (as `MainLogger`'s first start)

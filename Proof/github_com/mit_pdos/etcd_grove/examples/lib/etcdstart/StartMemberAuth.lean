@@ -244,7 +244,7 @@ theorem StartMemberAuth.wp_proof
     iapply srvTLSId_false srv $$ [Ht]
     iframe Ht
     iExactEq Hcca; rfl
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨hagree, hγa, rfl, ⟨rfl, rfl⟩, rfl, rfl⟩
 
 end proof
 
