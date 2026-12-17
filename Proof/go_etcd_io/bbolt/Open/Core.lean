@@ -150,10 +150,11 @@ theorem openNames_alloc (γbq γcn : GName) (l : Nat) (C : CommitSt) (E : CoPset
   imod wr_alloc (GF := GF) 1 with ⟨%γwr, Hwra, Hwrf⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γwtk, Hwtk⟩
   imod ghostVar_alloc (GF := GF) (((1 : Qp), 0, 0) : Qp × Nat × Nat) with ⟨%γwq, Hwq⟩
+  imod wr_alloc (GF := GF) 0 with ⟨%γwm, Hwma, Hwmf⟩
   imod sync.mutexFresh_alloc (GF := GF) with ⟨%γrwl, Hrwl⟩
   imodintro
   iexists ⟨γst, γbq, γcur, γfl, γrds, γfltx, γmtok, γmap, γout, γmlk, γwv, γtxs, γdbl,
-    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, γwr, γwtk, γwq, γrwl, l⟩
+    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, γwr, γwtk, γwq, γwm, γrwl, l⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   unfold openNames openWr
@@ -430,7 +431,7 @@ theorem open_core [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)] (
 idle with its freelist (after `loadFreelist`), the spare pair, the committed txid's receipt
 (`⧖ C.txid`, B10; `t0` the current txid), the opening over (`opnShot`, batch 41), and the full database. -/
 theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc)
-    (w : WDb) (hw : wdbOK w) :
+    (w : WDb) (hw : wdbOK w) (hms : w.ms ≠ none) :
     isBoltCoreP (GF := GF) B N db p sp w.C.txid ∗
       threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗
       db.[DB, go!"rwlock"] ↦ (zero_val sync.Mutex) ∗
@@ -444,7 +445,7 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
   imod dghostVar_persist B.opn 1 true $$ Hopn with #Hopn
   ihave #Hshot : opnShot (GF := GF) B $$ [Hopn]
   · unfold opnShot; iexact Hopn
-  imod wr_slot_init B N db p sp w.C.txid E w hw $$ [Hwro Hrw2 Hcore Hst Hfl Hsp] with ⟨#Hslot, Htk, Hwr, Hmf⟩
+  imod wr_slot_init B N db p sp w.C.txid E w hw hms $$ [Hwro Hrw2 Hcore Hst Hfl Hsp] with ⟨#Hslot, Htk, Hwr, Hmf⟩
   · iframe Hwro Hrw2; unfold wdbOwn; iframe; iframe #
   imod sync.init_Mutex_at B.rwl (rwR (GF := GF) B db p sp w.C.txid) E _ $$ Hrwl Hmf [Htk Hcls] with #Hrw
   · inext
@@ -452,6 +453,7 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
     ileft
     iframe
   imodintro
+  ihave Hwr := boltWrDef_unmap B 1 false true $$ Hwr
   iframe Hwr
   unfold isBoltDef isBoltP
   iexists p, sp, w.C.txid

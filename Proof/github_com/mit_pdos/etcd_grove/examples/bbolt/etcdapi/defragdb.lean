@@ -229,6 +229,17 @@ private theorem dfg_tx_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsE
   have h := (bbolt.boltTx_fractional (GF := GF) tx γ T).fractional (1 : Qp).half (1 : Qp).half
   rwa [Qp.half_add_half] at h
 
+/-- A writer's share given back by its `Commit` (its mapping flag forgotten), against the whole share it began with. -/
+private theorem dfg_wr_backM [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName) (e : GoInterface) :
+    ⊢ bbolt.txWr (GF := GF) tx γ 1 -∗
+      (∃ q m, bbolt.txWr tx γ q ∗ bbolt.boltWrM γ q false m ∗ ⌜e = GoInterface.nil → q = 1 → m = true⌝) -∗
+      bbolt.boltWr γ 1 false := by
+  iintro #Hw ⟨%q, %m, #Hw', Hb, -⟩
+  ihave %hq := bbolt.txWr_agree tx γ 1 q $$ [Hw Hw']
+  · iframe Hw Hw'
+  subst hq
+  iapply bbolt.boltWrM_boltWr; iexact Hb
+
 /-- A writer's share given back by its `Commit`/`rollback`, against the whole share it began with. -/
 private theorem dfg_wr_back [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName) :
     ⊢ bbolt.txWr (GF := GF) tx γ 1 -∗ (∃ q, bbolt.txWr tx γ q ∗ bbolt.boltWr γ q false) -∗ bbolt.boltWr γ 1 false := by
@@ -264,10 +275,13 @@ theorem defragdb.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  have hB1 := hBegin false tmpdb γt true (fun _ => iprop(emp)) 1 false
-  simp only [↓reduceIte] at hB1
-  wp_apply hB1 $$ [$Hit $Hwr] as %tmptx %err Hb
-  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr⟩)
+  -- the writer right without its mapping flag, no closer token lent
+  have hB1 := hBegin false tmpdb γt true (fun _ => iprop(emp)) 1 false false false
+  simp only [↓reduceIte, Bool.false_eq_true] at hB1
+  rw [← bbolt.boltWr_eq_M] at hB1
+  wp_apply hB1 $$ [$Hit Hwr] as %tmptx %err Hb
+  · iframe Hwr
+  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, -⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr, -, -⟩)
   rotate_left
   · -- the first `Begin(true)` failed
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -284,7 +298,7 @@ theorem defragdb.wp_proof
   subst Herr
   try wp_auto
   ihave Hau := defrag_readAU γo q D ν $$ Ho
-  have hB2 := hBegin false odb γo false (fun p : Data × Nat => iprop(⌜p = (D, ν)⌝ ∗ bbolt.boltStateV γo q D ν)) 1 false
+  have hB2 := hBegin false odb γo false (fun p : Data × Nat => iprop(⌜p = (D, ν)⌝ ∗ bbolt.boltStateV γo q D ν)) 1 false false false
   wp_apply hB2 $$ [Hlvl Hau] as %tx %err Hb
   · iframe Hio
     isimp only [Bool.false_eq_true, ↓reduceIte]
@@ -361,7 +375,7 @@ theorem defragdb.wp_proof
     obtain ⟨hrw, hbase, hcur⟩ := HTt
     rw [List.take_of_length_le hj, stateOfA_dumpA] at hcur
     wp_apply (hCommit false ttx γt Tt (fun _ => bbolt.boltState γt 1 Tt.cur) (bbolt.boltState γt 1 Dc))
-      $$ [Htt Ht] as %err ⟨#Hdone, Hwb, Hr⟩
+      $$ [Htt Ht] as %err ⟨#Hdone, -, Hwb, Hr⟩
     · iframe Htt
       isplitr; · ipureintro; exact hrw
       iframe Ht
@@ -377,7 +391,7 @@ theorem defragdb.wp_proof
     imodintro
     try wp_auto
     wp_apply wp_rollback tx γo (bbolt.TxView.ro Dr) $$ [$Htx] as ⟨-, Hlvl⟩
-    ihave Hwr := dfg_wr_back ttx γt $$ Htw Hwb
+    ihave Hwr := dfg_wr_backM ttx γt $$ Htw Hwb
     try wp_auto
     iapply HΦ
     iframe Ho Hlvl Hwr
@@ -475,7 +489,7 @@ theorem defragdb.wp_proof
       · -- more than `limit` entries: commit and begin again
         obtain ⟨hrw1, hbase1, hcur1⟩ := HTt
         wp_apply (hCommit false ttx1 γt Tt1 (fun _ => bbolt.boltState γt 1 Tt1.cur) (bbolt.boltState γt 1 Dc1))
-          $$ [Htt Ht] as %cerr ⟨#Hdone, Hwb, Hr⟩
+          $$ [Htt Ht] as %cerr ⟨#Hdone, -, Hwb, Hr⟩
         · iframe Htt
           isplitr; · ipureintro; exact hrw1
           iframe Ht
@@ -486,7 +500,7 @@ theorem defragdb.wp_proof
         iapply fupd_wp
         imod dfgPool_done tx γo (bbolt.TxView.ro Dr) ttx1 $$ [Hdone Hpool] with Hpl
         · iframe Hdone Hpool
-        ihave Hwr := dfg_wr_back ttx1 γt $$ Htw Hwb
+        ihave Hwr := dfg_wr_backM ttx1 γt $$ Htw Hwb
         imodintro
         icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
         rotate_left

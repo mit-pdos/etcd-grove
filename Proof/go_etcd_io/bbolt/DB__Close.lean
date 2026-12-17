@@ -520,8 +520,8 @@ private theorem DB.Close.wp_core
       ipureintro
       exact ⟨by simp, by simp, HF⟩
     try wp_auto
-    rw [show (⟨γ.gs.getD 27 default, γ.gs.getD 28 default, γ.gs.getD 29 default,
-      γ.gs.getD 30 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
+    rw [show (⟨γ.gs.getD 28 default, γ.gs.getD 29 default, γ.gs.getD 30 default,
+      γ.gs.getD 31 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
     wp_apply sync.Mutex.wp_Unlock (bnsOf γ.gs γ.lvl).rwl _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
       Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
     · iunfold rwR; iright; iunfold closedR
@@ -732,8 +732,8 @@ private theorem DB.Close.wp_core
   imodintro
   iframe Hnc
   -- the file given back; the caller's validity token kept by the closed database
-  rw [show (⟨γ.gs.getD 27 default, γ.gs.getD 28 default, γ.gs.getD 29 default,
-    γ.gs.getD 30 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
+  rw [show (⟨γ.gs.getD 28 default, γ.gs.getD 29 default, γ.gs.getD 30 default,
+    γ.gs.getD 31 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
   wp_apply sync.Mutex.wp_Unlock (bnsOf γ.gs γ.lvl).rwl _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
     Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
   · iunfold rwR; iright; iunfold closedR

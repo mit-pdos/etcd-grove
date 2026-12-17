@@ -42,15 +42,18 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.beginRWTx()`**: a write transaction at the committed data `D` (`TxView.wr D`), of `db`
 (`txDBDef`), holding the share `q` of the writer right it takes (`txWrDef`, R4-A); or an error
-(`beginErr`), the share back. -/
+(`beginErr`), the share back. (2026-12-17, the mapping flag) With the whole right, its mapping flag set
+(`m`), and the closer token (`cl`: the database open), there is no error. -/
 abbrev DB.beginRWTx.spec : Prop :=
-  ∀ (K : BC) (q : Qp) (s : Bool),
-  {{ K.full (GF := GF) ∗ boltWrDef K.B q s }}
+  ∀ (K : BC) (q : Qp) (s m cl : Bool),
+  {{ K.full (GF := GF) ∗ boltWrDef K.B q s m ∗ (if cl then ghostVar K.B.clo 1 () else emp) }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginRWTx")) (Val #()))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = interface.nil⌝ ∗ txDBDef K.B K.N tx K.db ∗ txWrDef tx K.B q ∗ ∃ D : Data,
+      (⌜err = interface.nil⌝ ∗ (if cl then ghostVar K.B.clo 1 () else emp) ∗
+        txDBDef K.B K.N tx K.db ∗ txWrDef tx K.B q ∗ ∃ D : Data,
         boltTxDef K.B K.N tx 1 (TxView.wr D)) ∨
-      (⌜tx = null⌝ ∗ beginErr err ∗ boltWrDef K.B q s) }}
+      (⌜tx = null⌝ ∗ beginErr err ∗ boltWrDef K.B q s ∗ (if cl then ghostVar K.B.clo 1 () else emp) ∗
+        ⌜q = 1 → m = true → cl = true → False⌝) }}
 
 end spec
 
@@ -143,8 +146,8 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_IncTxid : internal.common.Meta.IncTxid.spec (GF := GF) (hG := hG))
     (wp_Release : internal.freelist.Interface.ReleasePendingPages.spec (GF := GF) (hG := hG)) :
     DB.beginRWTx.spec (GF := GF) (hG := hG) := by
-  intro K q s
-  wp_start as ⟨#Hfull, Hwr⟩
+  intro K q s m cc
+  wp_start as ⟨#Hfull, Hwr, Hcl⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
   ihave #Hrw : sync.isMutex K.B.rwl K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
@@ -188,6 +191,12 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iunfold closedR at Hclo
     icases Hclo with ⟨Hcls, Hnfb, %C2, %fl2, %ms2, Hcur2, Hst2, Hfl2, Hmap2, Hmf2, Hout2, Hwv2, Hop2,
       Hfli2, Hwa2⟩
+    -- the caller's closer token refutes it
+    rcases cc with _ | _
+    rotate_left
+    · try isimp only [↓reduceIte] at Hcl
+      iexfalso; iapply wr_clo_excl K.B $$ [Hnfb Hcl]; iframe
+    ihave Hwr := boltWrDef_unmap K.B q s m $$ Hwr
     wp_auto
     wp_apply sync.Mutex.wp_Unlock _ _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Hnfb Hcur2
       Hst2 Hfl2 Hmap2 Hmf2 Hout2 Hwv2 Hop2 Hfli2 Hwa2]
@@ -199,14 +208,16 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; rfl
-    iframe Hwr
-    unfold beginErr
+    iframe Hwr Hcl
     isplitr
-    · ipureintro; exact HNOn
-    ileft; iexact HNO
+    · unfold beginErr
+      isplitr
+      · ipureintro; exact HNOn
+      ileft; iexact HNO
+    · ipureintro; intro _ _ h; cases h
   -- the writer side idle: out of the writer slot (R4-A), the share deposited
-  imod wr_lock K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q s $$ [Hslot Htk Hwr]
-    with ⟨%w, %nw, %k, Hwo, Hwq, %Hwok⟩
+  imod wr_lock K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q s m $$ [Hslot Htk Hwr]
+    with ⟨%w, %nw, %k, Hwo, Hwq, %Hwok, %Hmap⟩
   · iframe; iframe #
   obtain ⟨Hwok, Hwsy, Hwk⟩ := Hwok
   icombine Hcls Hcls' gives % ⟨_, hcl⟩
@@ -250,11 +261,13 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; rfl
-    iframe Hwr
-    unfold beginErr
+    iframe Hwr Hcl
     isplitr
-    · ipureintro; exact HIMn
-    iright; ileft; iexact HIM
+    · unfold beginErr
+      isplitr
+      · ipureintro; exact HIMn
+      iright; ileft; iexact HIM
+    · ipureintro; intro hq hm _; exact Hmap hq hm hms
   iunfold mapFields at Hmf
   icases Hmf with ⟨Hdr, Hd, Hm0, Hm1, %Hb⟩
   have hbn : b ≠ Loc.null := fun e => by subst e; exact absurd Hb.2.1 (Int.lt_irrefl 0)
@@ -422,6 +435,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   ileft
   isplitr
   · ipureintro; rfl
+  iframe Hcl
   isplitl []
   · unfold txDBDef
     iexists ⟨K.db, n, true, .loan, q⟩

@@ -72,23 +72,25 @@ instance txWrDef_persistent (tx : Loc) (B : BNs) (q : Qp) : Persistent (txWrDef 
   unfold txWrDef; infer_instance
 
 /-- The slot's idle state. -/
-def wrIdle (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (n : Nat) : IProp GF :=
+def wrIdle (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (n L : Nat) : IProp GF :=
   iprop(∃ w : WDb, wdbOwn B db p sp t0 w ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
-    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w)⌝)
+    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w)⌝ ∗
+    ⌜L = 0 → w.ms ≠ none⌝)
 
 /-- The slot's state while a writer takes or gives back the idle side. -/
 def wrPend (B : BNs) (db : Loc) (n : Nat) : IProp GF :=
   iprop(∃ (q : Qp) (k : Nat), own B.wr (◯F{q} k : WrA) ∗
     ghostVar B.wq (1 : Qp).half (q, k, n) ∗ ghostVar B.wtk 1 () ∗
     (db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∨
-     ∃ v : w64, db.[DB, go!"datasz"] ↦{DFrac.own (1 : Qp).half} v))
+     ∃ v : w64, db.[DB, go!"datasz"] ↦{DFrac.own (1 : Qp).half} v) ∗
+    (∃ l : Nat, own B.wm (◯F{q} l : WrA)))
 
 /-- The slot's state while the registered writer `tx` is live. -/
 def wrHeld (B : BNs) (db : Loc) : IProp GF :=
   iprop(∃ (tx : Loc) (r : TxReg) (q : Qp) (k : Nat) (y : Qp × Nat × Nat),
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} tx ∗ own B.wr (◯F{q} k : WrA) ∗
-    ghostVar B.wq 1 y ∗ ghostVar B.wtk 1 () ∗ reg tx B r ∗
+    ghostVar B.wq 1 y ∗ ghostVar B.wtk 1 () ∗ reg tx B r ∗ (∃ l : Nat, own B.wm (◯F{q} l : WrA)) ∗
     ⌜r.rw = true ∧ r.wq = q ∧ 1 ≤ k⌝)
 
 /-- The slot's state once the database is closed (a quarter of the closer token: `Close` gives
@@ -104,7 +106,7 @@ quarter and the side's half), `wq` whole. -/
 def wrSync (B : BNs) (db : Loc) : IProp GF :=
   iprop(∃ k : Nat, own B.wr (◯F{1} k : WrA) ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half.half} (null : Loc) ∗
-    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x))
+    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ (∃ l : Nat, own B.wm (◯F{1} l : WrA)))
 
 omit hos in
 instance wrSync_timeless (B : BNs) (db : Loc) : Timeless (wrSync (GF := GF) B db) := by
@@ -125,8 +127,8 @@ instance wrClosed_timeless (B : BNs) (db : Loc) : Timeless (wrClosed (GF := GF) 
 
 /-- **The writer slot** (`inv (wrN N)`, in `isBoltP`). -/
 def wrSlot (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) : IProp GF :=
-  iprop(∃ n : Nat, own B.wr (●F n : WrA) ∗
-    (wrIdle B db p sp t0 n ∨ wrPend B db n ∨ wrHeld B db ∨ wrClosed B db ∨ wrSync B db))
+  iprop(∃ n L : Nat, own B.wr (●F n : WrA) ∗ own B.wm (●F L : WrA) ∗
+    (wrIdle B db p sp t0 n L ∨ wrPend B db n ∨ wrHeld B db ∨ wrClosed B db ∨ wrSync B db))
 
 /-! ## Exclusivity facts -/
 
@@ -234,6 +236,14 @@ theorem wr_clo_excl_q (B : BNs) (q : Qp) :
   simp only [Qp.val_add, Qp.val_one]; grind
 
 omit hos in
+/-- A writer's share given back, its mapping flag forgotten. -/
+theorem wrback_unmap (tx : Loc) (B : BNs) (m : Qp → Bool) :
+    (∃ q : Qp, txWrDef (GF := GF) tx B q ∗ boltWrDef B q false (m q)) ⊢
+      ∃ q : Qp, txWrDef tx B q ∗ boltWrDef B q false := by
+  iintro ⟨%q, Hw, Hb⟩
+  iexists q; iframe Hw; iapply boltWrDef_unmap; iexact Hb
+
+omit hos in
 /-- `txWr` agrees (`txWr_agree`). -/
 theorem txWrDef_agree (tx : Loc) (B : BNs) (q q' : Qp) :
     txWrDef (GF := GF) tx B q ∗ txWrDef tx B q' ⊢ ⌜q = q'⌝ := by
@@ -256,31 +266,39 @@ variable (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) 
 
 /-- **`beginRWTx` takes the idle side** (after `rwlock.Lock`, the database open): idle to pending,
 the share's fragment deposited, the token too. -/
-theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) :
-    inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B q s ⊢
+theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s m : Bool) :
+    inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B q s m ⊢
     |={E}=> ∃ (w : WDb) (n k : Nat), ▷ wdbOwn B db p sp t0 w ∗
       ghostVar B.wq (1 : Qp).half (q, k, n) ∗
-      ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w) ∧ (s = true → k = 0)⌝ := by
+      ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w) ∧ (s = true → k = 0)⌝ ∗
+      ⌜q = 1 → m = true → w.ms ≠ none⌝ := by
   iintro ⟨#Hinv, Htk, Hwr⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n, >Ha, Hs⟩
-  unfold boltWrDef
-  icases Hwr with ⟨%k, Hf, %hk⟩
+  icases Hi with ⟨%n, %L, >Ha, >HaM, Hs⟩
+  unfold boltWrDef boltWrK boltWmK
+  icases Hwr with ⟨⟨%k, Hf, %hk⟩, ⟨%l, Hfm, %hl⟩⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
-    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
+    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok, >%Hms⟩
+    icombine HaM Hfm gives %hv
+    have hmap : q = 1 → m = true → w.ms ≠ none := by
+      intro hq hm
+      subst hq
+      exact Hms (by rw [agree hv]; exact hl hm)
     icases Hq with ⟨%x, Hq⟩
     imod ghostVar_update (q, k, n) B.wq x $$ Hq with Hq
     ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half B.wq 1 (q, k, n)).1 $$ Hq
-    imod Hclose $$ [Ha Hf Hq1 Htk Hrw] with -
-    · inext; iexists n; iframe Ha; iright; ileft
-      unfold wrPend; iexists q, k; iframe
+    imod Hclose $$ [Ha HaM Hf Hfm Hq1 Htk Hrw] with -
+    · inext; iexists n, L; iframe Ha HaM; iright; ileft
+      unfold wrPend; iexists q, k; iframe; try (iexists l; iframe)
     imodintro
     iexists w, n, k
     iframe
-    ipureintro; exact ⟨Hok.1, Hok.2, hk⟩
+    isplitr
+    · ipureintro; exact ⟨Hok.1, Hok.2, hk⟩
+    · ipureintro; exact hmap
   · unfold wrPend
     icases Hpd with ⟨%q', %k', -, -, Htk', -⟩
     iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
@@ -314,7 +332,7 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
   iintro ⟨#Hinv, Hw, Hq⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n', >Ha, Hs⟩
+  icases Hi with ⟨%n', %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
@@ -322,7 +340,7 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
     icases Hq' with ⟨%x, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor⟩
+    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor, ⟨%l, Hfm⟩⟩
     icombine Hq Hq' gives %hqq
     have he := hqq.2
     simp only [Prod.mk.injEq] at he
@@ -330,13 +348,19 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
     icases Hor with (Hrw | ⟨%v, Hd⟩)
     · ihave Hq := (ghostVar_split_half B.wq 1 (q, k, n)).2 $$ [Hq Hq']
       · iframe
-      imod Hclose $$ [Ha Hw Hrw Hq] with -
-      · inext; iexists n; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
+      -- the failed remaps' count raised (the mapping flag given back unset)
+      imod wr_raise B.wm L l q $$ HaM Hfm with ⟨HaM, Hfm⟩
+      imod Hclose $$ [Ha HaM Hw Hrw Hq] with -
+      · inext; iexists n, L + 1; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
         isplitl [Hq]
         · iexists _; iexact Hq
-        · ipureintro; exact ⟨hw.1, hw.2.1⟩
+        · isplitr
+          · ipureintro; exact ⟨hw.1, hw.2.1⟩
+          · ipureintro; intro h; omega
       imodintro; iframe Htk
-      unfold boltWrDef; iexists k; iframe; ipureintro; exact hw.2.2
+      unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+      · iexists k; iframe; ipureintro; exact hw.2.2
+      · iexists l + 1; iframe; ipureintro; intro h; cases h
     · icases wdbOwn_dsz B db p sp t0 w $$ Hw with ⟨Hd', -⟩
       iexfalso; iapply wr_w64_whole_half $$ [Hd' Hd]; iframe
   · unfold wrHeld
@@ -346,7 +370,7 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrSync
-    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    icases Hsy with ⟨%k', -, -, -, ⟨%y, Hq'⟩, -⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`beginRWTx`, before its store of `db.rwtx`**: the slot's half of `db.rwtx` (`null`) for half
@@ -360,7 +384,7 @@ theorem wr_swap (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) :
   iintro ⟨#Hinv, Hq, Hd⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n', >Ha, Hs⟩
+  icases Hi with ⟨%n', %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
@@ -368,15 +392,15 @@ theorem wr_swap (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) :
     icases Hq' with ⟨%x, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor⟩
+    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor, ⟨%l, Hfm⟩⟩
     icombine Hq Hq' gives %hqq
     have he := hqq.2
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl, rfl⟩ := he
     icases Hor with (Hrw | ⟨%v', Hd'⟩)
     · ihave ⟨Hd1, Hd2⟩ := (typedPointsto_half_split _ v 1).1 $$ Hd
-      imod Hclose $$ [Ha Hf Hq' Htk Hd2] with -
-      · inext; iexists n; iframe Ha; iright; ileft; iexists q, k; iframe
+      imod Hclose $$ [Ha HaM Hf Hfm Hq' Htk Hd2] with -
+      · inext; iexists n, L; iframe Ha HaM; iright; ileft; iexists q, k; iframe; try (iexists l; iframe)
       imodintro; iframe
     · iexfalso; iapply wr_w64_whole_half $$ [Hd Hd']; iframe
   · unfold wrHeld
@@ -386,7 +410,7 @@ theorem wr_swap (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) :
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrSync
-    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    icases Hsy with ⟨%k', -, -, -, ⟨%y, Hq'⟩, -⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`beginRWTx` registers its transaction** (an accessor: the slot opened, the half of
@@ -402,7 +426,7 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
   iintro ⟨#Hinv, Hq, Hd, Hrw⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n', >Ha, Hs⟩
+  icases Hi with ⟨%n', %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
@@ -410,7 +434,7 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
     icases Hq' with ⟨%x, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor⟩
+    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor, ⟨%l, Hfm⟩⟩
     icombine Hq Hq' gives %hqq
     have he := hqq.2
     simp only [Prod.mk.injEq] at he
@@ -429,8 +453,8 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
     ihave Hq := (ghostVar_split_half B.wq 1 (q, k, n)).2 $$ [Hq Hq']
     · iframe
     imod wr_raise B.wr n k q $$ Ha Hf with ⟨Ha, Hf⟩
-    imod Hclose $$ [Ha Hf Hq Htk Hr2] with -
-    · inext; iexists n + 1; iframe Ha; iright; iright; ileft; unfold wrHeld
+    imod Hclose $$ [Ha HaM Hf Hfm Hq Htk Hr2] with -
+    · inext; iexists n + 1, L; iframe Ha HaM; iright; iright; ileft; unfold wrHeld
       iexists tx, r, q, k + 1, (q, k, n)
       iframe; iframe #
       ipureintro; exact ⟨hr.1, hr.2, by omega⟩
@@ -442,7 +466,7 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrSync
-    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    icases Hsy with ⟨%k', -, -, -, ⟨%y, Hq'⟩, -⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`Tx.close_w`, before its store of `db.rwtx`**: held to pending; the registration's half of
@@ -456,7 +480,7 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
   iintro ⟨#Hinv, #Hreg, %hrw, Hrw, Hd⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n, >Ha, Hs⟩
+  icases Hi with ⟨%n, %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
@@ -464,13 +488,13 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
     icombine Hrw Hrw' gives %h
     exact absurd h htx
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', -, -, -, Hor⟩
+    icases Hpd with ⟨%q', %k', -, -, -, Hor, -⟩
     icases Hor with (Hrw' | ⟨%v', Hd'⟩)
     · icombine Hrw Hrw' gives %h
       exact absurd h htx
     · iexfalso; iapply wr_w64_whole_half $$ [Hd Hd']; iframe
   · unfold wrHeld
-    icases Hhd with ⟨%tx', %r', %q, %k, %y, Hrw', Hf, Hq, Htk, #Hreg', %hr⟩
+    icases Hhd with ⟨%tx', %r', %q, %k, %y, Hrw', Hf, Hq, Htk, #Hreg', ⟨%l, Hfm⟩, %hr⟩
     icombine Hrw Hrw' gives %h
     subst h
     ihave %hrr : ⌜r = r'⌝ $$ [Hreg Hreg']
@@ -487,8 +511,9 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
     imod ghostVar_update (r.wq, k, n) B.wq y $$ Hq with Hq
     ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half B.wq 1 (r.wq, k, n)).1 $$ Hq
     ihave ⟨Hd1, Hd2⟩ := (typedPointsto_half_split _ v 1).1 $$ Hd
-    imod Hclose $$ [Ha Hf Hq1 Htk Hd2] with -
-    · inext; iexists n; iframe Ha; iright; ileft; unfold wrPend; iexists r.wq, k; iframe
+    imod Hclose $$ [Ha HaM Hf Hfm Hq1 Htk Hd2] with -
+    · inext; iexists n, L; iframe Ha HaM; iright; ileft; unfold wrPend; iexists r.wq, k; iframe
+      try (iexists l; iframe)
     imodintro
     iexists k, n
     iframe
@@ -505,16 +530,16 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
 /-- **`Tx.close_w`, after its store of `db.rwtx`**: pending to idle, the idle side deposited; the
 share's fragment (`k ≥ 1`: unsynced) and the token back. -/
 theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w64) (hk : 1 ≤ k)
-    (hw : wdbOK w) :
+    (hw : wdbOK w) (rs : Bool) (hrs : rs = true → w.ms ≠ none) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wq (1 : Qp).half (q, k, n) ∗
       db.[DB, go!"datasz"] ↦{DFrac.own (1 : Qp).half} v ∗ db.[DB, go!"rwtx"] ↦ (null : Loc) ∗
       (db.[DB, go!"datasz"] ↦ v -∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) -∗
         wdbOwn B db p sp t0 w) ⊢
-    |={E}=> ghostVar B.wtk 1 () ∗ boltWrDef B q false := by
+    |={E}=> ghostVar B.wtk 1 () ∗ boltWrDef B q false (rs && decide (q = 1)) := by
   iintro ⟨#Hinv, Hq, Hd, Hrw, Hw⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n', >Ha, Hs⟩
+  icases Hi with ⟨%n', %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
@@ -522,7 +547,7 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
     icases Hq' with ⟨%x, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor⟩
+    icases Hpd with ⟨%q', %k', Hf, Hq', Htk, Hor, ⟨%l, Hfm⟩⟩
     icombine Hq Hq' gives %hqq
     have he := hqq.2
     simp only [Prod.mk.injEq] at he
@@ -540,13 +565,36 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
     · iframe
     ihave Hq := (ghostVar_split_half B.wq 1 (q, k, n)).2 $$ [Hq Hq']
     · iframe
-    imod Hclose $$ [Ha Hw Hr2 Hq] with -
-    · inext; iexists n; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr2
-      isplitl [Hq]
-      · iexists _; iexact Hq
-      · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
-    imodintro; iframe Htk
-    unfold boltWrDef; iexists k; iframe; ipureintro; intro h; cases h
+    by_cases hrq : (rs && decide (q = 1)) = true
+    · -- the whole right, its mapping intact: the failed remaps' count reset
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hrq
+      obtain ⟨hrs1, hq1⟩ := hrq
+      subst hq1
+      imod wr_reset B.wm L l $$ HaM Hfm with ⟨HaM, Hfm⟩
+      imod Hclose $$ [Ha HaM Hw Hr2 Hq] with -
+      · inext; iexists n, 0; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hr2
+        isplitl [Hq]
+        · iexists _; iexact Hq
+        · isplitr
+          · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
+          · ipureintro; intro _; exact hrs hrs1
+      imodintro; iframe Htk
+      unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+      · iexists k; iframe; ipureintro; intro h; cases h
+      · iexists 0; iframe; ipureintro; intro _; rfl
+    · -- otherwise the count raised (the flag given back unset)
+      imod wr_raise B.wm L l q $$ HaM Hfm with ⟨HaM, Hfm⟩
+      imod Hclose $$ [Ha HaM Hw Hr2 Hq] with -
+      · inext; iexists n, L + 1; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hr2
+        isplitl [Hq]
+        · iexists _; iexact Hq
+        · isplitr
+          · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
+          · ipureintro; intro h; omega
+      imodintro; iframe Htk
+      unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+      · iexists k; iframe; ipureintro; intro h; cases h
+      · iexists l + 1; iframe; ipureintro; intro h; exact absurd h hrq
   · unfold wrHeld
     icases Hhd with ⟨%tx', %r, %q', %k', %y, -, -, Hq', -⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
@@ -554,7 +602,7 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
   · unfold wrSync
-    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    icases Hsy with ⟨%k', -, -, -, ⟨%y, Hq'⟩, -⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`DB.Close` takes the idle side** (after `rwlock.Lock`, the database open; its token from
@@ -570,23 +618,23 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
   iintro ⟨#Hinv, Htk, Hclo, Hor⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n, >Ha, Hs⟩
+  icases Hi with ⟨%n, %L, >Ha, >HaM, Hs⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
-    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
+    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok, >%Hms⟩
     ihave %hsy : ⌜s = true → p.cs = none → FsNoErr → wSynced w⌝ $$ [Ha Hor]
     · icases Hor with (%hs | Hwr)
       · ipureintro; intro h; rw [hs] at h; cases h
-      · unfold boltWrDef
-        icases Hwr with ⟨%k, Hf, %hk⟩
+      · unfold boltWrDef boltWrK
+        icases Hwr with ⟨⟨%k, Hf, %hk⟩, -⟩
         icombine Ha Hf gives %h
         have hnk := agree h
         ipureintro; intro h1; exact Hok.2 (by rw [hnk]; exact hk h1)
     ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half B.clo 1 ()).1 $$ Hclo
     ihave ⟨Hc2, Hc3⟩ := (ghostVar_split_half B.clo (1 : Qp).half ()).1 $$ Hc2
-    imod Hclose $$ [Ha Htk Hc3 Hrw Hq] with -
-    · inext; iexists n; iframe Ha; iright; iright; iright; ileft
+    imod Hclose $$ [Ha HaM Htk Hc3 Hrw Hq] with -
+    · inext; iexists n, L; iframe Ha HaM; iright; iright; iright; ileft
       unfold wrClosed; iframe
     imodintro
     iexists w
@@ -631,20 +679,20 @@ theorem wr_sync_begin (hE : ↑(wrN N) ⊆ E) (s : Bool) :
   iintro ⟨#Hinv, Hclo, Hwr⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n, >Ha, Hs⟩
-  unfold boltWrDef
-  icases Hwr with ⟨%k, Hf, -⟩
+  icases Hi with ⟨%n, %L, >Ha, >HaM, Hs⟩
+  unfold boltWrDef boltWrK boltWmK
+  icases Hwr with ⟨⟨%k, Hf, -⟩, ⟨%l, Hfm, -⟩⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
-    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
+    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok, >%Hms⟩
     ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half B.clo 1 ()).1 $$ Hclo
     ihave ⟨Hc2, Hc3⟩ := (ghostVar_split_half B.clo (1 : Qp).half ()).1 $$ Hc2
     ihave ⟨Hc3, Hc4⟩ := (ghostVar_split_half B.clo (1 : Qp).half.half ()).1 $$ Hc3
     ihave ⟨Hr1, Hr2⟩ := (typedPointsto_half_split _ (null : Loc) (1 : Qp).half).1 $$ Hrw
-    imod Hclose $$ [Ha Hf Hc4 Hr2 Hq] with -
-    · inext; iexists n; iframe Ha; iright; iright; iright; iright
-      unfold wrSync; iexists k; iframe
+    imod Hclose $$ [Ha HaM Hf Hfm Hc4 Hr2 Hq] with -
+    · inext; iexists n, L; iframe Ha HaM; iright; iright; iright; iright
+      unfold wrSync; iexists k; iframe; try (iexists l; iframe)
     imodintro
     iexists w
     isplitl [Hw]
@@ -700,7 +748,7 @@ theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
   iintro ⟨#Hinv, Hc1, Hc2, Hc3, Hr, Hw⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
-  icases Hi with ⟨%n, >Ha, Hs⟩
+  icases Hi with ⟨%n, %L, >Ha, >HaM, Hs⟩
   icases wdbOwn_rwtx B db p sp t0 w $$ Hw with ⟨Hrw, Hw⟩
   icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
@@ -708,7 +756,7 @@ theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
     icases Hid with ⟨-, >Hrw', -⟩
     iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
   · unfold wrPend
-    icases Hpd with ⟨%q', %k', -, -, -, Hor⟩
+    icases Hpd with ⟨%q', %k', -, -, -, Hor, -⟩
     icases Hor with (Hrw' | ⟨%v', Hd'⟩)
     · iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
     · ihave Hw := Hw $$ Hrw
@@ -721,7 +769,7 @@ theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
     icases Hcl with ⟨-, -, Hrw', -⟩
     iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
   · unfold wrSync
-    icases Hsy with ⟨%k, Hf, Hc4, Hr', Hq⟩
+    icases Hsy with ⟨%k, Hf, Hc4, Hr', Hq, ⟨%l, Hfm⟩⟩
     ihave Hr := (typedPointsto_half_split _ (null : Loc) (1 : Qp).half).2 $$ [Hr Hr']
     · iframe
     ihave Hw := Hw $$ Hrw
@@ -731,46 +779,61 @@ theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
     · iframe
     ihave Hc1 := (ghostVar_split_half B.clo 1 ()).2 $$ [Hc1 Hc2]
     · iframe
+    -- the failed remaps' count raised: `Sync` gives the flag back unset
+    imod wr_raise B.wm L l 1 $$ HaM Hfm with ⟨HaM, Hfm⟩
     cases ok
     · imod wr_raise B.wr n k 1 $$ Ha Hf with ⟨Ha, Hf⟩
-      imod Hclose $$ [Ha Hw Hr Hq] with -
-      · inext; iexists n + 1; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr
+      imod Hclose $$ [Ha HaM Hw Hr Hq] with -
+      · inext; iexists n + 1, L + 1; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hr
         isplitl [Hq]
         · iexact Hq
-        · ipureintro; exact ⟨hw.1, fun h => absurd h (by omega)⟩
+        · isplitr
+          · ipureintro; exact ⟨hw.1, fun h => absurd h (by omega)⟩
+          · ipureintro; intro h; omega
       imodintro; iframe Hc1
-      unfold boltWrDef; iexists k + 1; iframe; ipureintro; intro h; cases h
+      unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+      · iexists k + 1; iframe; ipureintro; intro h; cases h
+      · iexists l + 1; iframe; ipureintro; intro h; cases h
     · imod wr_reset B.wr n k $$ Ha Hf with ⟨Ha, Hf⟩
-      imod Hclose $$ [Ha Hw Hr Hq] with -
-      · inext; iexists 0; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr
+      imod Hclose $$ [Ha HaM Hw Hr Hq] with -
+      · inext; iexists 0, L + 1; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hr
         isplitl [Hq]
         · iexact Hq
-        · ipureintro; exact ⟨hw.1, fun _ => hw.2 rfl⟩
+        · isplitr
+          · ipureintro; exact ⟨hw.1, fun _ => hw.2 rfl⟩
+          · ipureintro; intro h; omega
       imodintro; iframe Hc1
-      unfold boltWrDef; iexists 0; iframe; ipureintro; intro _; rfl
+      unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+      · iexists 0; iframe; ipureintro; intro _; rfl
+      · iexists l + 1; iframe; ipureintro; intro h; cases h
 
 /-- **The writer right's names at `Open`** (`openNames`): the count at `1` with its whole fragment
 (`Open` gives `boltWr γ 1 false`), the token, `wq` whole. -/
 def openWr (B : BNs) : IProp GF :=
   iprop(own B.wr (●F 1 : WrA) ∗ own B.wr (◯F{1} 1 : WrA) ∗ ghostVar B.wtk 1 () ∗
-    ghostVar B.wq 1 (((1 : Qp), 0, 0) : Qp × Nat × Nat) ∗ sync.mutexFresh B.rwl)
+    ghostVar B.wq 1 (((1 : Qp), 0, 0) : Qp × Nat × Nat) ∗ sync.mutexFresh B.rwl ∗
+    own B.wm (●F 0 : WrA) ∗ own B.wm (◯F{1} 0 : WrA))
 
 /-- **`Open`'s writer phase**: the slot made, idle at `1`; the token (for `rwlock`'s resource) and
 the whole writer right, unsynced. -/
-theorem wr_slot_init (w : WDb) (hw : wdbOK w) :
+theorem wr_slot_init (w : WDb) (hw : wdbOK w) (hms : w.ms ≠ none) :
     openWr (GF := GF) B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
       wdbOwn B db p sp t0 w ⊢
-    |={E}=> inv (wrN N) (wrSlot B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B 1 false ∗
+    |={E}=> inv (wrN N) (wrSlot B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B 1 false true ∗
       sync.mutexFresh B.rwl := by
   unfold openWr
-  iintro ⟨⟨Ha, Hf, Htk, Hq, Hmf⟩, Hrw, Hw⟩
-  imod inv_alloc (wrN N) E (wrSlot (GF := GF) B db p sp t0) $$ [Ha Hq Hrw Hw] with #Hinv
-  · inext; unfold wrSlot; iexists 1; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
+  iintro ⟨⟨Ha, Hf, Htk, Hq, Hmf, HaM, Hfm⟩, Hrw, Hw⟩
+  imod inv_alloc (wrN N) E (wrSlot (GF := GF) B db p sp t0) $$ [Ha HaM Hq Hrw Hw] with #Hinv
+  · inext; unfold wrSlot; iexists 1, 0; iframe Ha HaM; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
     isplitl [Hq]
     · iexists _; iexact Hq
-    · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
+    · isplitr
+      · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
+      · ipureintro; intro _; exact hms
   imodintro; iframe Hinv Htk Hmf
-  unfold boltWrDef; iexists 1; iframe; ipureintro; intro h; cases h
+  unfold boltWrDef boltWrK boltWmK; isplitl [Hf]
+  · iexists 1; iframe; ipureintro; intro h; cases h
+  · iexists 0; iframe; ipureintro; intro _; rfl
 
 end lemmas
 

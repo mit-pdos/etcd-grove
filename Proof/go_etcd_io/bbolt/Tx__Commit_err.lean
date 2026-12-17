@@ -104,7 +104,8 @@ abbrev Tx.Commit_err.spec : Prop :=
         <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗ (∃ q, txWr tx γ q ∗ boltWr γ q false) ∗
+  {{ (err : GoInterface), RET #err; txDone tx ∗ txClosed tx ∗
+      (∃ q m, txWr tx γ q ∗ boltWrM γ q false m ∗ ⌜err = GoInterface.nil → q = 1 → m = true⌝) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs γ.lvl) ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
 
@@ -165,12 +166,12 @@ macro_rules
       subst hvret
       wp_auto
       iapply HΦ
-      icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
-      unfold txDone txWr boltWr
+      icases Hdone with ⟨Hdone, Hcld, %qw, #Hwq, Hbw⟩
+      unfold txDone txClosed txWr boltWrM
       rw [← hB]
-      iframe Hdone
+      iframe Hdone Hcld
       isplitl [Hbw]
-      · iexists qw; iframe Hbw; iexact Hwq
+      · iexists qw, false; iframe Hbw; iframe Hwq; ipureintro; intro h; cases h
       iright
       isplitr
       · ipureintro; exact fun h => by cases h
@@ -689,7 +690,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             cmExcl K r Xt (treeData wt.C, wt.C.txid) ∗
             ⌜cmTailOK fr T.cur T.base Xt wt X1.t.mv.pgid' ∧ Xt.t.mv.freelist' = W64 18446744073709551615⌝) ∨
         (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
-          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗ txDoneDef tx ∗
+          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗ txDoneDef tx ∗ txClosedDef tx ∗
             ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false)))))
       $$ [Hwb Hdbp Hwdb Hex err Hlgp tx Hau]
     · -- `NoFreelistSync` (`isBolt` records it: etcd opens bbolt so, `Open.spec`): `tx.meta.SetFreelist(PgidNoFreelist)`, no `commitFreelist`
@@ -808,7 +809,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               ⌜K.p.cs ≠ none → Xt.t.mv.pgid'.toNat * 4096 ≤ wg.m.size⌝) ∨
           (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
             ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗
-              txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false))))
+              txDoneDef tx ∗ txClosedDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false))))
         $$ [Hw Hwdb Hex err Hlgp tx]
       · by_cases hg : uint.Z X1.t.mv.pgid' < uint.Z Xt.t.mv.pgid'
         · rw [decide_eq_true hg]
@@ -1080,7 +1081,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               wp_apply wp_close K tx r ((Xt.clearPages pml).withMv (metaSummed Xt.t.mv)) ((some Xt.v, some (((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C.txid + 1), true, true) : WSt) ((((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).reslot m'' ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).W ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).wb).withC (pubC ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C (Xt.clearPages pml).t.mv Pg))
                 ⟨Xt.v, _, true, true, rfl, Or.inl rfl,
                   ⟨fun _ => by show wg.ms ≠ none; rw [hms]; simp, fun _ => rfl⟩, fun _ => rfl⟩
-                $$ [Hw Hwl Hrwl Hcls Hagr Hstq] as ⟨Hdone, Hch5, Hwrq⟩
+                $$ [Hw Hwl Hrwl Hcls Hagr Hstq] as ⟨Hdone, Hcld, Hch5, Hwrq⟩
               · unfold wtxEnd
                 iframe #
                 isplitl [Hw]
@@ -1096,8 +1097,10 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
                 · rw [hDn, hTx, WX.clearPages_mv, hcp.1]; iexact Hstq
                 ipureintro
                 exact ⟨hokF, hwrt, hrlt⟩
-              ihave Hdone : txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false $$ [Hdone Hwrq]
-              · iframe Hdone; iexact Hwrq
+              ihave Hdone : txDoneDef tx ∗ txClosedDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗
+                  boltWrDef K.B q false (true && decide (q = 1))
+                $$ [Hdone Hcld Hwrq]
+              · iframe Hdone Hcld; iexact Hwrq
               -- no commit handler
               ihave Hch5 : tx.[Tx, go!"commitHandlers"] ↦ (slice.nil : GoSlice) $$ [Hch5]
               · rw [← hcht]; iexact Hch5
@@ -1121,12 +1124,13 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
                 subst hvret
                 wp_auto
                 iapply HΦ
-                icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
-                unfold txDone txWr boltWr
+                icases Hdone with ⟨Hdone, Hcld, %qw, #Hwq, Hbw⟩
+                unfold txDone txClosed txWr boltWrM
                 rw [← hB]
-                iframe Hdone
+                iframe Hdone Hcld
                 isplitl [Hbw]
-                · iexists qw; iframe Hbw; iexact Hwq
+                · iexists qw, (true && decide (qw = 1)); iframe Hbw; iframe Hwq; ipureintro
+                  intro _ hq; simp [hq]
                 ileft
                 isplitr
                 · ipureintro; rfl
@@ -1196,12 +1200,12 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               subst hvret
               wp_auto
               iapply HΦ
-              icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
-              unfold txDone txWr boltWr
+              icases Hdone with ⟨Hdone, Hcld, %qw, #Hwq, Hbw⟩
+              unfold txDone txClosed txWr boltWrM
               rw [← hB]
-              iframe Hdone
+              iframe Hdone Hcld
               isplitl [Hbw]
-              · iexists qw; iframe Hbw; iexact Hwq
+              · iexists qw, false; iframe Hbw; iframe Hwq; ipureintro; intro h; cases h
               iright
               isplitr
               · ipureintro; exact fun h => by cases h

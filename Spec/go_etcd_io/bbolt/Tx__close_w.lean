@@ -36,7 +36,8 @@ cells, which `wtxW` holds at `X.v`). It reads the freelist's counts, clears `db.
 database's under `statlock`; the transaction is done. The `commitHandlers` field is given back
 (maintainer 12, item 2: `close` never writes it, and `Commit`'s handler loop reads it after
 `close`). R4-A: the writer's share `q` of the writer right is given back (`boltWrDef K.B q false`),
-with its record (`txWrDef`). -/
+with its record (`txWrDef`); (2026-12-17, the mapping flag) the flag set iff the mapping is intact (`wl`) and
+the share whole. -/
 abbrev Tx.close_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (X : WX) (ws : WSt) (w : WDb),
   (∃ v wt pb wl, ws = (some v, some wt, pb, wl) ∧
@@ -44,8 +45,8 @@ abbrev Tx.close_w.spec : Prop :=
     (wl = true → v = X.v)) →
   {{ wtxEnd (GF := GF) K tx r X ws w }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"close")) (Val #()))
-  {{ RET #(); txDoneDef tx ∗ tx.[Tx, go!"commitHandlers"] ↦ X.t.t.commitHandlers' ∗
-      ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false }}
+  {{ RET #(); txDoneDef tx ∗ txClosedDef tx ∗ tx.[Tx, go!"commitHandlers"] ↦ X.t.t.commitHandlers' ∗
+      ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false (ws.2.2.2 && decide (q = 1)) }}
 
 end spec
 

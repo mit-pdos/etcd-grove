@@ -113,7 +113,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
         ipureintro; exact HQ
     ihave Hau := bbolt.readAU_of_unversioned γ.db _ $$ Hau
     have h' := h false db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false
+      ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
@@ -237,7 +237,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
         iframe Hnc Hopen HR Hfk HB
         ipureintro; exact HQ
     have h' := h true db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
-      ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false
+      ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr

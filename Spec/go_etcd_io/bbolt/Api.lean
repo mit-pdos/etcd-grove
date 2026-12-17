@@ -129,6 +129,16 @@ holds a fragment (none is live), and with `s = true`, `k = n = 0`; `DB.Sync`, ow
 @[no_expose] def boltWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (s : Bool) : IProp GF :=
   boltWrDef (bnsOf γ.gs γ.lvl) q s
 
+/-- **A share `q` of the writer right, synced (`s`) or not, with the mapping flag `m`** (2026-12-17,
+ledger "bbolt's writer right gains a mapping-intact flag"): `boltWr γ q s` with, for the whole right
+(`q = 1`), `m = true` meaning no remap of the database's file has failed since the right was last
+given back intact: `Open` and a successful `Tx.Commit` of the whole right give `m = true`, so the
+next `DB.Begin(true)` with it cannot fail (the mapping it checks is intact). `boltWr` is `m = false`
+(`boltWrM_boltWr`). -/
+@[no_expose] def boltWrM [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (s m : Bool) :
+    IProp GF :=
+  boltWrDef (bnsOf γ.gs γ.lvl) q s m
+
 /-- **The share `q` of the writer right that the live writer `tx` of `γ` holds** (persistent; R4-A):
 `DB.Begin`'s writer gives it, and its `Commit`/`Rollback` give that share back (`boltWr γ q false`). -/
 @[no_expose] def txWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) : IProp GF :=
@@ -187,6 +197,11 @@ Takes `γ` (batch 21, approved by the user, 2026-11-04; the D-C precedent of `bo
 /-- `tx` was committed or rolled back (persistent): its statistics can be read. -/
 @[no_expose] def txDone [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) : IProp GF :=
   txDoneDef tx
+
+/-- **The writer `tx` closed** (2026-12-17, ledger "bbolt's writer right gains a mapping-intact flag"):
+what a later `Rollback` of it needs (it returns `ErrTxClosed`, `Tx.Rollback.spec` at `c = true`). -/
+@[no_expose] def txClosed [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) : IProp GF :=
+  txClosedDef tx
 
 /-- `b` is `tx`'s handle of the bucket named `n` at generation `g` (persistent). Its operations
 need `n` at generation `g` in the transaction's view: a deleted bucket's handle is never current
@@ -389,17 +404,31 @@ later gets it back at once). -/
 /-- Shares of the writer right split, keeping the flag (R4-A). -/
 theorem boltWr_split (γ : BoltName) (q1 q2 : Qp) (s : Bool) :
     boltWr (GF := GF) γ (q1 + q2) s ⊢ boltWr γ q1 s ∗ boltWr γ q2 s := by
-  unfold boltWr; exact boltWrDef_split _ q1 q2 s
+  unfold boltWr; exact boltWrDef_split _ q1 q2 s false
 
 /-- Shares of the writer right combine, with the flags' conjunction (R4-A: a writer's share comes back unsynced). -/
 theorem boltWr_combine (γ : BoltName) (q1 q2 : Qp) (s1 s2 : Bool) :
     boltWr (GF := GF) γ q1 s1 ∗ boltWr γ q2 s2 ⊢ boltWr γ (q1 + q2) (s1 && s2) := by
-  unfold boltWr; exact boltWrDef_combine _ q1 q2 s1 s2
+  unfold boltWr; exact boltWrDef_combine _ q1 q2 s1 s2 false false
 
 /-- The synced flag can be forgotten (R4-A). -/
 theorem boltWr_unsync (γ : BoltName) (q : Qp) (s : Bool) :
     boltWr (GF := GF) γ q s ⊢ boltWr γ q false := by
-  unfold boltWr; exact boltWrDef_unsync _ q s
+  unfold boltWr; exact boltWrDef_unsync _ q s false
+
+/-- `boltWr` is the mapping flag unset. -/
+theorem boltWr_eq_M (γ : BoltName) (q : Qp) (s : Bool) :
+    boltWr (GF := GF) γ q s = boltWrM γ q s false := by
+  unfold boltWr boltWrM; rfl
+
+/-- The mapping flag can be forgotten. -/
+theorem boltWrM_boltWr (γ : BoltName) (q : Qp) (s m : Bool) :
+    boltWrM (GF := GF) γ q s m ⊢ boltWr γ q s := by
+  unfold boltWrM boltWr; exact boltWrDef_unmap _ q s m
+
+@[instance] theorem boltWrM_timeless (γ : BoltName) (q : Qp) (s m : Bool) :
+    Timeless (boltWrM (GF := GF) γ q s m) := by
+  unfold boltWrM; infer_instance
 
 /-- A writer holds one share (R4-A). -/
 theorem txWr_agree (tx : Loc) (γ : BoltName) (q q' : Qp) :

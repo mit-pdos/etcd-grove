@@ -501,15 +501,21 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   unmap whose remap failed), `allocate` (`db.go:1241-1262`: `mmap`'s only caller after `Open`, inside a
   writer's `Commit`), `Tx.Rollback` (`tx.go:302-309`). bbolt's proof tracks the mapping already: the
   writer side's `w.ms` (`beginRWTx.lean`'s `ErrInvalidMapping` exit when `w.ms = none`).
-- **Change (before → after).** The writer right gains a flag `m`, "no remap has failed since the last
-  successful commit or `Open`", meaningful for the whole right (`q = 1`), as the sync flag `s` is: a
-  second counter beside the writer count, the failed remaps since the right was last whole and intact
-  (`boltWr γ q s` → `boltWrM γ q s m`, `boltWr γ q s := ∃ m, boltWrM γ q s m` kept for callers that do not
-  care). `Open` gives `m = true`; `Begin(true)`'s error branch requires `¬ (q = 1 ∧ m = true)`; a
-  successful `Commit` gives the share back with `m = (q = 1)`, a failed one with `m = false`;
-  `Rollback` and `DB.Sync` keep `m`. `Tx.Rollback.spec` gains a closed transaction (`txDone tx`):
-  returns `ErrTxClosed`, nothing changed. The writer slot's invariant ties the counter at `0` to an
-  intact mapping (`w.ms ≠ none`). All proved specs; no axiom, no trusted text.
+- **Change (before → after).** The writer right gains a flag `m`, "no remap has failed since the whole
+  right was last given back by a successful `Commit`", meaningful for the whole right (`q = 1`), as the sync
+  flag `s` is: a second counter (ghost name `wm`) beside the writer count, the failed remaps since then,
+  whose authority the writer slot holds and ties at `0` to an intact mapping (`w.ms ≠ none`).
+  `boltWr γ q s` stays, as the flag unset; `boltWrM γ q s m` is new (`boltWrM_boltWr` forgets the flag).
+  `DB.Begin.spec` takes `boltWrM γ q s m` and, optionally, the closer token (`cl`: the database open; given
+  back), and its error branch gains `⌜q = 1 → m = true → cl = true → False⌝`; `Tx.Commit.spec` gives the
+  share back as `∃ m, boltWrM γ q false m ∗ ⌜err = nil → q = 1 → m = true⌝` (a failed remap fails the
+  commit, so a success leaves the mapping intact) and the transaction closed (`txClosed tx`: its `db`
+  field cleared, not managed); `Tx.Rollback.spec` gains `c`, a closed writer (`txClosed`, after its
+  `Commit`): it returns an error (`ErrTxClosed`) and changes nothing. `Open`, `Rollback`, `DB.Sync` and a
+  failed `Commit` give the flag unset (`boltWr`): only the defragmentation's reopen after a successful
+  commit needs it. Internally: `DB.beginRWTx.spec` (the same refinement), `Tx.close_w.spec` (the flag set iff
+  the mapping is intact and the share whole; `txClosedDef`), `Tx.rollback(_f).spec`, `Tx.commitFreelist.spec`
+  (`txClosedDef`). All proved specs; no axiom, no trusted text.
 - **Decision:** approved, coordinator-E, #92 (2026-12-17).
 
 ## 2026-12-17: the backend's safe-range delete right and append premise, for a non-blocking defragmentation (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, plan step 2; refines (e) of the entry below)

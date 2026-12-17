@@ -1191,7 +1191,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   cases nfs
   · exact absurd hnfs (by decide)
   · -- `NoFreelistSync` (`Open.spec`'s options): done, no `hasSyncedFreelist()` call
-    have hOW := open_writer (GF := GF) ⊤ B N dbl { p with cs := cs } sp _ Hwok
+    have hOW := open_writer (GF := GF) ⊤ B N dbl { p with cs := cs } sp _ Hwok (by rw [hWms]; simp)
     rw [hWC, hWfl, hWfli] at hOW
     imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
     · iframe; iframe #
@@ -1973,13 +1973,15 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   have hWfl : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fl = fl := rfl
   have hWfli : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fli = fli :=
     rfl
+  have hWms : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).ms = some (base, L) :=
+    rfl
   generalize lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli = W
-    at Hwok hWC hWfl hWfli ⊢
+    at Hwok hWC hWfl hWfli hWms ⊢
   try wp_auto
   cases nfs
   · exact absurd hnfs (by decide)
   -- `NoFreelistSync` (the options'): done, no `hasSyncedFreelist()` call
-  have hOW := open_writer (GF := GF) ⊤ B N dbl p sp _ Hwok
+  have hOW := open_writer (GF := GF) ⊤ B N dbl p sp _ Hwok (by rw [hWms]; simp)
   rw [hWC, hWfl, hWfli] at hOW
   imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
   · iframe; iframe #

@@ -44,8 +44,11 @@ it; the fork's `2d39641` keeps the freed pages pending then), and the update was
 `R` comes back (the update unfired) and the committed data is still `D`. (After a failed remap the
 database has no mapping: every later `Begin` fails.) The view is a variable with `⌜T.rw⌝`
 (round 2: a caller holds `boltTx tx γ 1 T` with `T` built by `setBkt`/`dropBkt`, not a literal).
-Every outcome gives back the writer's share of the writer right, unsynced (`txWr`, `boltWr γ q false`, R4-A: `DB.Begin`
-took it).
+Every outcome gives back the writer's share of the writer right, unsynced (`txWr`, `boltWrM γ q false m`, R4-A: `DB.Begin`
+took it); (2026-12-17, ledger "bbolt's writer right gains a mapping-intact flag") a success of the whole right
+(`q = 1`) gives it with its mapping flag set (`m`: the next `Begin(true)` cannot fail), since a failed remap
+fails the commit. The transaction is closed either way (`txClosed`: a later `Rollback` of it returns
+`ErrTxClosed`).
 **A hidden reader slot** (round 2, review 1 finding 2): with `NoFreelistSync` (etcd's Linux
 default) the rollback of a failed commit rebuilds the freelist with `db.freepages()`, which
 opens a read transaction (`beginTx`: an `mmaplock` reader slot) and forks a goroutine. The
@@ -85,7 +88,8 @@ abbrev Tx.Commit.spec : Prop :=
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗ (∃ q, txWr tx γ q ∗ boltWr γ q false) ∗
+  {{ (err : GoInterface), RET #err; txDone tx ∗ txClosed tx ∗
+      (∃ q m, txWr tx γ q ∗ boltWrM γ q false m ∗ ⌜err = GoInterface.nil → q = 1 → m = true⌝) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ boltSynced γ ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
          ((∃ ν, Q ν) ∨ R))) }}

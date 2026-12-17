@@ -89,6 +89,9 @@ instance CsG.countable : Pos.Countable CsG :=
   idle, in the slot while a writer holds it or the database is closed;
 - `wq`: `ghostVar Qp`, the live writer's share (½ the slot, ½ `beginRWTx` until it registers the
   transaction, then whole in the slot);
+- `wm`: `FracAuth Nat`, the writer slot's count of failed remaps (2026-12-17, defrag plan step 2:
+  `boltWrM`'s mapping flag `m`): the authority in the slot, `0` only while the mapping is intact (the
+  writer side's `ms ≠ none`), the fragments `◯F{q} l` beside `wr`'s (`l = 0` when `m`);
 - `rwl`: `rwlock`'s names (`sync.isMutex B.rwl`, `sync.ownMutex B.rwl`; four entries of the list,
   allocated with the others, `sync.mutexFresh`, and the mutex initialized at them, `sync.init_Mutex_at`,
   2026-12-15).
@@ -123,6 +126,7 @@ structure BNs where
   wr : GName
   wtk : GName
   wq : GName
+  wm : GName
   rwl : internal.sync.LockNames
   lvl : Nat
   deriving Inhabited
@@ -136,14 +140,14 @@ def bnsOf (gs : List GName) (l : Nat) : BNs :=
    gs.getD 12 default, gs.getD 13 default, gs.getD 14 default, gs.getD 15 default,
    gs.getD 16 default, gs.getD 17 default, gs.getD 18 default, gs.getD 19 default,
    gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default,
-   gs.getD 24 default, gs.getD 25 default, gs.getD 26 default,
-   ⟨gs.getD 27 default, gs.getD 28 default, gs.getD 29 default, gs.getD 30 default⟩, l⟩
+   gs.getD 24 default, gs.getD 25 default, gs.getD 26 default, gs.getD 27 default,
+   ⟨gs.getD 28 default, gs.getD 29 default, gs.getD 30 default, gs.getD 31 default⟩, l⟩
 
 /-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl⟩` is the database's `BoltName`). -/
 def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
     B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn, B.wr, B.wtk, B.wq,
-    B.rwl.lk, B.rwl.wk, B.rwl.tr, B.rwl.sema]
+    B.wm, B.rwl.lk, B.rwl.wk, B.rwl.tr, B.rwl.sema]
 
 /-- `bnsOf`'s level is its argument. -/
 @[simp] theorem bnsOf_lvl (gs : List GName) (l : Nat) : (bnsOf gs l).lvl = l := rfl

@@ -70,7 +70,7 @@ theorem server.oneShot.wp_proof
   imodintro
   iframe Hnc
   -- what `Begin` takes, and what stays here, by the transaction's kind
-  ihave Hpk : (if w then bbolt.boltWr c.γ qw false
+  ihave Hpk : (if w then iprop(bbolt.boltWrM c.γ qw false false ∗ (if false then bbolt.boltCloser c.γ else emp))
         else iprop(levelTok c.γ.lvl ∗ readAUOf c.γ (readPost sn g c q.half tok))) ∗
       (if w then iprop(srvCell sn q.half (.live c) ∗ lpR tok ∗ levelTok c.γ.lvl) else emp)
       $$ [Hcell Hlp H1 Hwr]
@@ -79,11 +79,12 @@ theorem server.oneShot.wp_proof
       iframe H1
       iapply hRead g sn c q.half tok τc hγ.1
       iframe Hsrv Hlog Hclk Hcell Hlp Hcall
-    · isimp only [↓reduceIte]
+    · isimp only [↓reduceIte, Bool.false_eq_true]
+      rw [← bbolt.boltWr_eq_M]
       iframe
   icases Hpk with ⟨Hpre, Hkeep⟩
   try wp_auto
-  wp_apply (hBegin true db c.γ w (readPost sn g c q.half tok) qw false) $$ [Hbolt Hpre] as %tx %err Hpost
+  wp_apply (hBegin true db c.γ w (readPost sn g c q.half tok) qw false false false) $$ [Hbolt Hpre] as %tx %err Hpost
   · iframe Hbolt Hpre
   icases Hpost with (⟨%Herr, #Htxdb, %D, Htx⟩ | ⟨⟨%Herr, %Htx0⟩, -, Hback⟩)
   · -- `Begin` succeeded: the LP, the data's facts

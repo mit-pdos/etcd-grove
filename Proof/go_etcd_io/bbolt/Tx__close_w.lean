@@ -152,7 +152,7 @@ theorem Tx.close_w.wp_proof
   icases Hw with ⟨Hcore, %ms', Hmf', Hcells⟩
   iunfold wtxCore at Hcore
   icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, -, -, -, Hdb, -, Hstok, Hln⟩
-  obtain ⟨hdb, hrw, htxn, -, hrootn, -⟩ := Hc
+  obtain ⟨hdb, hrw, htxn, hmgf, hrootn, -⟩ := Hc
   rw [hdb]
   iunfold wdbLive at Hlive
   icases Hlive with ⟨Hcg, Hflo, Hpair, Hrcpt⟩
@@ -210,7 +210,7 @@ theorem Tx.close_w.wp_proof
     $$ [Hslot Hreg Hrwtx Hdsz] with ⟨%kk, %nn, Hrwtx, Hdsz, Hwq, %hkk⟩
   · iframe; iframe #; ipureintro; exact hrw
   wp_auto
-  imod wr_unpend K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top r.wq kk nn w _ hkk Hwok
+  imod wr_unpend K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top r.wq kk nn w _ hkk Hwok wl hwl.1
     $$ [Hslot Hwq Hdsz Hrwtx Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hfile Hpath Hmf Hosm Hfo Hfd Hmc
       Hmob Hwc Hwb Hjunk Hst Hflo Hpair Hrcpt] with ⟨Htk, Hbw⟩
   · iframe Hslot Hwq Hdsz Hrwtx
@@ -245,6 +245,7 @@ theorem Tx.close_w.wp_proof
   · iapply typedPointsto_combine _ _ _ hrootn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
+  rw [hmgf]
   by_cases hsp : K.sp = null
   · rw [decide_eq_true hsp]
     wp_auto
@@ -254,6 +255,8 @@ theorem Tx.close_w.wp_proof
     iframe Hch
     isplitl []
     · iunfold txDoneDef; iexists s; iexact Hsts
+    isplitl [Hdb Hmg]
+    · iunfold txClosedDef; iframe Hdb Hmg Hpkg
     iexists r.wq; iframe Hbw
     unfold txWrDef; iexists r; iframe Hreg; ipureintro; exact ⟨hrw, rfl⟩
   · rw [decide_eq_false hsp]
@@ -280,6 +283,8 @@ theorem Tx.close_w.wp_proof
     iframe Hch
     isplitl []
     · iunfold txDoneDef; iexists s; iexact Hsts
+    isplitl [Hdb Hmg]
+    · iunfold txClosedDef; iframe Hdb Hmg Hpkg
     iexists r.wq; iframe Hbw
     unfold txWrDef; iexists r; iframe Hreg; ipureintro; exact ⟨hrw, rfl⟩
 

@@ -61,7 +61,12 @@ private theorem bbolt.Tx.Commit.spec_upd (h : ∀ [ExtSemantics Fs.fsExt] [Fs.Fs
     isplitr
     · ipureintro; exact hrw
     iintro H; iexact H
-  iexact HΦ
+  inext
+  iintro %err ⟨Hd, -, ⟨%q, %m, Hw, Hb, -⟩, Hr⟩
+  iapply HΦ
+  iframe Hd Hr
+  iexists q; iframe Hw
+  iapply bbolt.boltWrM_boltWr; iexact Hb
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the

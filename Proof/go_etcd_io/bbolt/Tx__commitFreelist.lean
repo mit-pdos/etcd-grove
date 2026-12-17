@@ -66,7 +66,7 @@ abbrev Tx.commitFreelist.spec : Prop :=
         wdbW' fr K tx X1.v w1 ∗
         ⌜allocRes X X1 w.fl w1.fl w.wtxid (flCount w.fl) p id ∧ w1.C = w.C ∧
           X1.t.mv.pgid'.toNat * 4096 ≤ mapLen w1.ms ∧ (w1 = w.withFl w1.fl ∨ wdbRemap w w1)⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ txDoneDef tx ∗
+      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ txDoneDef tx ∗ txClosedDef tx ∗
         ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false)) }}
 
 end spec

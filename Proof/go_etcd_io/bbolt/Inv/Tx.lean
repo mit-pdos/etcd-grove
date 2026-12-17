@@ -475,6 +475,13 @@ def txDBDef (B : BNs) (N : Namespace) (tx db : Loc) : IProp GF :=
 /-- `tx` was committed or rolled back: its statistics, frozen. -/
 def txDoneDef (tx : Loc) : IProp GF := iprop(∃ s : TxStats, tx.[Tx, go!"stats"] ↦□ s)
 
+/-- **A writer closed** (2026-12-17, ledger "bbolt's writer right gains a mapping-intact flag"): `close`
+cleared its `db` field, and it was not managed (`Update`'s), so a later `Rollback` returns `ErrTxClosed`
+(`tx.go:302-306`) and changes nothing. -/
+def txClosedDef (tx : Loc) : IProp GF :=
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
+    tx.[Tx, go!"db"] ↦ (null : Loc) ∗ tx.[Tx, go!"managed"] ↦ false)
+
 /-- `b` is `tx`'s handle of bucket `n` at generation `g` (persistent); a reader's handle also
 holds its bucket's fields, persistently (`rBkt … DFrac.discard`, what `Bucket.Bucket_r` gives for
 a top-level bucket `n` of the reader's view), so that the public reader triples reach them. -/

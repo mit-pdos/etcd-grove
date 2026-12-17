@@ -475,7 +475,8 @@ theorem server.serve.wp_proof
     imod Hsh $$ Hnc with ⟨Hnc, Hcell, %qw, Hwr⟩
     imodintro
     iframe Hnc
-    ihave Hpk : (if w then bbolt.boltWr cfg.γ qw false else iprop(levelTok cfg.γ.lvl ∗
+    ihave Hpk : (if w then iprop(bbolt.boltWrM cfg.γ qw false false ∗ (if false then bbolt.boltCloser cfg.γ else emp))
+          else iprop(levelTok cfg.γ.lvl ∗
           readAUOf cfg.γ (readPost sn g cfg (sync.rfrac).half k.tok))) ∗
         (if w then iprop(srvCell sn (sync.rfrac).half (.live cfg) ∗ lpR k.tok ∗ levelTok cfg.γ.lvl) else emp)
         $$ [Hcell HlpR H1 Hwr]
@@ -484,11 +485,12 @@ theorem server.serve.wp_proof
         iframe H1
         iapply hRead g sn cfg (sync.rfrac).half k.tok τc hγ.1
         iframe Hsrv Hlog Hclk Hcell HlpR Hcall
-      · isimp only [↓reduceIte]
+      · isimp only [↓reduceIte, Bool.false_eq_true]
+        rw [← bbolt.boltWr_eq_M]
         iframe
     icases Hpk with ⟨Hpre, Hkeep⟩
     try wp_auto
-    wp_apply (hBegin true db cfg.γ w (readPost sn g cfg (sync.rfrac).half k.tok) qw false) $$ [Hbolt Hpre]
+    wp_apply (hBegin true db cfg.γ w (readPost sn g cfg (sync.rfrac).half k.tok) qw false false false) $$ [Hbolt Hpre]
       as %tx %err Hpost
     · iframe Hbolt Hpre
     icases Hpost with (⟨%Herr, #Htxdb, %D, Htx⟩ | ⟨⟨%Herr, %Htx0⟩, -, Hback⟩)
