@@ -139,6 +139,7 @@ def boltLogger (l : GoInterface) : IProp GF :=
 instance boltLogger_persistent (l : GoInterface) : Persistent (boltLogger (GF := GF) l) := by
   unfold boltLogger; split <;> infer_instance
 
+omit [ExtSemantics fsExt] [FsSemOk] hos in
 /-- Each of `boltLogMethods` of a `boltLogger` is a `boltLogCallOk`. -/
 theorem boltLogger_call (li : GoInterfaceOk) (m : GoString) (hm : m ∈ boltLogMethods) :
     boltLogger (GF := GF) (.ok li) ⊢ boltLogCallOk #(methods li.ty m li.v) := by
@@ -151,6 +152,7 @@ theorem boltLogger_call (li : GoInterfaceOk) (m : GoString) (hm : m ∈ boltLogM
   · iexact H3
   · iexact H4
 
+omit [ExtSemantics fsExt] [FsSemOk] hos in
 /-- A logger whose every one of `boltLogMethods` is a `boltLogCallOk` is a `boltLogger`. -/
 theorem boltLogger_intro (li : GoInterfaceOk) :
     □ (∀ m : GoString, ⌜m ∈ boltLogMethods⌝ -∗ boltLogCallOk (GF := GF) #(methods li.ty m li.v)) ⊢

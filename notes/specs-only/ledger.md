@@ -59735,4 +59735,15 @@ bootstrap posts' `dbLogger`, `newBoltLoggerZap.spec`) claims the logger accepts 
 supplies: the pre-G3 text (true of zap: `fmt` calls `String` exactly as the carried spec allows, and recovers a panic in it), with
 no `String` method of any type claimed. Pin gate: the `.String` rows are `cs ... via bbolt.logArgOk`, no `dyn`/`dyn-cb`.
 
+Scope addition (coordinator, 2026-12-17, same branch): the bootstrap axioms' other bbolt-logger rows.
+- `.?`: `boltLogger` quantified over the method name (`∀ m, ⌜m ∈ boltLogMethods ∧ …⌝ -∗ … methods li.ty m li.v …`), so
+  the gate keyed the call `T.?`. Now `boltLogger (.ok li)` is the separating conjunction of `boltLogCallOk #(methods li.ty
+  go!"Debugf" li.v)`, `…"Errorf"…`, `…"Infof"…`, `…"Warningf"…` (`boltLogCallOk f`: the old per-call triple, of the method
+  value `f`); laws `boltLogger_call` (each of `boltLogMethods`) and `boltLogger_intro` give the old shape to consumers
+  (`wp_boltLog`) and producers (`discardLogger`, `newBoltLoggerZap`). Same meaning (a conjunction over the four literal
+  names is the bounded quantifier); no polarity change.
+- `.Error`: `logArgOk`'s error alternative `⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)` is `⌜v ∈ methodVerbs⌝ ∗
+  callerSupplied (fmtErrorOk (.ok ii))`: the logged error's `Error()` spec (`fmtErrorOk` is by signature, no type list
+  already) is supplied by the logger's caller, as the Stringer's `String`. Identity mark, same meaning.
+
 Decision: pending (coordinator-E, #94).
