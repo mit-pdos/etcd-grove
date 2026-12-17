@@ -306,3 +306,13 @@ transaction split in halves (cursors, `Tx.Bucket`, `ForEach` on one; the other t
   whole right.
 - Keys and bucket names read off the live transaction (`txBytes`) are lent for each call (`txBytes_lend`) and given
   back at once; values stay lent until the temporary writer is done (`putLoan`).
+
+## The bulk copy's proof (step 2, proved 2026-12-17: `backend/defragdbAndTrackLastKeys.lean`, linked)
+
+The catch-up's structure (the live read transaction's two halves, the lending pool, the commit and reopen every
+`limit` entries, here inside `ForEach`'s visitor). Outer invariant: `bulkOk D T.cur lk` and the recorded names among
+the names done; the registered bucket's copy as the catch-up's (`bkCov`), `lastKey` the last visited entry's key
+(`txBytes` of the live transaction), cloned after `ForEach` (the last entry of the sorted `bktEnts` is the largest).
+Spec fixes (ledger 2026-12-17): `R` back in the post when the temporary `Begin(true)` fails; the premise `bulkFits`
+(a `Put` error would leave the temporary writer holding loans of the live transaction, whose deferred `Rollback` runs
+first, `backend.go`'s defer order).

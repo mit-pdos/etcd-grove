@@ -12,7 +12,8 @@ it with `BeginGlue`'s hook, which records `D` in the defragmentation mark); the 
 (empty, its whole writer right, its closer token lent to each `Begin(true)` and given back). A `nil` error
 gives the recorded keys (`bulkOk D Dt lk`, `Dt` the temporary database's committed data); on an error the
 temporary data is unspecified. Either way the live read transaction is rolled back (its level token, or
-`Rerr`). Lean-first (no Rocq counterpart).
+`Rerr`), or was never begun (`R` back: the temporary `Begin(true)` comes first and its error returns at
+once). The caller vouches that the live data's `key` entries fit a `Put` (`bulkFits`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -41,6 +42,7 @@ abbrev backend.defragdbAndTrackLastKeys.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (odb tmpdb : Loc) (γo γt : BoltName) (limit : w64) (νt : Nat) (st : Bool) (Pd : bbolt.Data → Prop)
     (R Rerr : IProp GF),
+  (∀ D, Pd D → bulkFits D) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBolt tmpdb γt ∗ boltWr γt 1 st ∗ boltCloser γt ∗ boltStateV γt 1 ∅ νt ∗
       R ∗
@@ -51,7 +53,7 @@ abbrev backend.defragdbAndTrackLastKeys.spec : Prop :=
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys))
       (Val #odb)) (Val #tmpdb)) (Val #limit))
   {{ (lkm : Loc) (err : GoInterface), RET (PairV #lkm #err);
-      (levelTok γo.lvl ∨ Rerr) ∗ boltCloser γt ∗
+      (levelTok γo.lvl ∨ Rerr ∨ R) ∗ boltCloser γt ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (D Dt : bbolt.Data) (lks : GMap GoString GoSlice)
           (lk : GMap GoString GoString) (ν : Nat) (s : Bool),
           ⌜Pd D ∧ bulkOk D Dt lk ∧ ∀ n, lk.lookup n ≠ none → lks.lookup n ≠ none⌝ ∗

@@ -60083,3 +60083,20 @@ Scope addition (coordinator, 2026-12-17, same branch): the bootstrap axioms' oth
 
 Decision: approved by coordinator-E (#94 7794435073), the `.?` withdrawal included (bbolt's `.?` left; a backend-side
 type predicate not worth a design now); 24 `cs … via bbolt.logArgOk` lines and 15 fingerprints re-recorded.
+
+### 2026-12-17, #92 defrag plan step 2, defrag-proof lead, `backend.defragdbAndTrackLastKeys.spec`: two defects the proof found (branch `defrag-bulk/2026-12-17`)
+
+- **Defect 1, `R` lost.** The post gave `levelTok γo.lvl ∨ Rerr`, but `tmpdb.Begin(true)` runs first and its error
+  returns before `odb.Begin(false)` is called, leaving the caller's `R` (the parameter triple's precondition) unused:
+  the post was unprovable on that path. Evidence: `backend.go:879-883` (the `beginErr` return precedes `odb.Begin`).
+  Change: the post gives `levelTok γo.lvl ∨ Rerr ∨ R`.
+- **Defect 2, a `Put` error cannot give the live transaction back.** A `Put` error inside `ForEach` returns with the
+  temporary writer live and holding the values lent from the live read transaction (`putLoan`, bbolt's "the value must
+  remain valid for the life of the transaction"); the deferred `tx.Rollback()` (registered after the `tmptx` closure)
+  runs first and needs the live transaction whole (`Tx.Rollback.spec`, `boltTx … 1`), which the loans prevent until the
+  temporary writer is done. Evidence: `backend.go:885-898` (defer order). In Go the window is harmless (the temporary
+  writer's rollback does not read the values), and a `Put` error needs live data bbolt itself would not have
+  committed, so no Go finding. Change: a premise `∀ D, Pd D → bulkFits D` (`DefragDefs.bulkFits`: every entry of the
+  live `key` bucket is one `Put` accepts), discharged by the caller as `catchUpOk`'s key bound is.
+
+Decision: applied with the proof (untrusted: a proved spec and its vocabulary; no axiom reaches them).

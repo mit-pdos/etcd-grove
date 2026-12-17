@@ -48,6 +48,16 @@ def bulkOk (D Dt : bbolt.Data) (lk : GMap GoString GoString) : Prop :=
   (∀ n k, lk.lookup n = some k → ∃ m, Dt.lookup n = some m ∧ m.lookup k ≠ none ∧
     ∀ kk, m.lookup kk ≠ none → ¬ go.GoStringLt k kk)
 
+/-- **The bulk copy's precondition on the live data `D`**: every entry of its safe-range bucket (`key`)
+is one `Bucket.Put` accepts (a non-empty key within `MaxKeySize`, key and value within the element bound),
+as every entry bbolt committed was. Needed because a `Put` error inside the copy returns with the
+temporary writer still holding values lent from the live read transaction, and the deferred
+`tx.Rollback()` of the live transaction runs before the temporary writer's (`backend.go:879-898`'s
+defer order), so that error path cannot give the read transaction back whole. -/
+def bulkFits (D : bbolt.Data) : Prop :=
+  ∀ md, D.lookup go!"key" = some md → ∀ k v, md.lookup k = some v →
+    k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
+
 end backend
 
 end EtcdGrove

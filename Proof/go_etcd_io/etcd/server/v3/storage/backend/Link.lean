@@ -80,6 +80,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__RUnlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__Unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__UnsafeRange
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys
 public import Proof.github_com.dustin.go_humanize.Bytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.hooks__OnPreCommitUnsafe
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.isRegisteredSafeRangeBucket
@@ -749,6 +750,10 @@ theorem wp_isRegisteredSafeRangeBucket :
 theorem wp_catchUpDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.catchUpDefrag.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal bbolt.Tx.wp_Commit bbolt.Bucket.wp_Put bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
+
+theorem wp_defragdbAndTrackLastKeys [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.defragdbAndTrackLastKeys.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback _root_.Perennial.bytes.wp_Clone bbolt.DB.wp_Sync
 
 theorem snapshot.wp_Close [HasExt reflectExt] :
     EtcdGrove.backend.snapshot.Close.spec (GF := GF) (hG := hG) :=
