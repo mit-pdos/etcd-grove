@@ -9,9 +9,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
-axiom Client.Close.implOk 167685397474556114
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
-axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
+axiom Client.Close.implOk 10853233041461387869
+axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
@@ -62,6 +62,7 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
@@ -152,7 +153,6 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

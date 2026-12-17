@@ -22,20 +22,19 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 14153462949850475588
-axiom EtcdServer.rangeStream.implOk 9868336466334581338
-axiom RangeRequest.String.implOk 8095109765231428264
+axiom EtcdServer.leaseTimeToLive.implOk 17835711024990044525
+axiom EtcdServer.rangeStream.implOk 14731063101452369499
+axiom RangeRequest.String.implOk 6785211814919376463
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc_prometheus.NewServerMetrics.implOk 1861556079362623113
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1452384026123203639
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 18227959440016376410
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 11349399972019194263
-axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
-axiom leasehttp.RenewHTTP.wp_proof 9970556963295695593
-axiom otelgrpc.NewServerHandler.implOk 1523994733387400979
+axiom grpc_prometheus.NewServerMetrics.implOk 6065667000278412362
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 12357906213370812124
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11143097727757885121
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 5959529598976892184
+axiom leasehttp.RenewHTTP.wp_proof 10897555148292819314
+axiom otelgrpc.NewServerHandler.implOk 1891423761250123944
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -56,14 +55,14 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 3887086760894874978
+axiom storage.NewBackendQuota.wp_proof 12681476413107741037
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 7726264062660816175
+axiom txnRequestStringer.String.implOk 10704976405887205912
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 17773471590197528290
+axiom v3rpc.logUnaryRequestStats.implOk 1119144162617868241
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
@@ -106,6 +105,7 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
@@ -210,7 +210,6 @@ opaque http.reqStreamRaw
 opaque http.respCloserRaw
 opaque http.respReaderOpq
 opaque http.transportOkRaw
-opaque lease.leasesNoExpiry
 opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
