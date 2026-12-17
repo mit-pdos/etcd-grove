@@ -279,3 +279,30 @@ less; post: it claims more, which needs a producer):
 No axiom produces `physOk` or `compactTok` in a post. The only producers are `mvcc.NewStore` (`NewStoreR`,
 `Api/NewStoreTimer`) and `store.Restore` (both branches), which are proved and allocate `jslot` and the slot from
 a real spare reader slot of the new index (`rep_nReaders_job`).
+
+## The catch-up's proof (step 2, in progress 2026-12-17)
+
+Spec: `Spec/go_etcd_io/etcd/server/v3/storage/backend/catchUpDefrag.lean` (landed with `defrag-catchup-proof`);
+vocabulary `backend/DefragDefs.lean` (`catchUpOk`, `bktUpTo`). The proof follows the etcdapi example's proved
+`defragdb` (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean`): the live read
+transaction split in halves (cursors, `Tx.Bucket`, `ForEach` on one; the other the lending pool `dfgPool` for
+`Put`'s values, given back at each commit by `putLoan_done`), the temporary writer at its whole right.
+
+- **Outer loop** (the root cursor over `rootCurEnts D`, index `j`): the writer's view `T` with `T.cur` equal to
+  `D` on the first `j` names and to `Dt` elsewhere; its base committed (`boltStateV γt 1 T.base ν`).
+  At the end every name of `D` is done and `Dt`'s names are `D`'s (`catchUpOk`), so `T.cur = D`; the final
+  `Commit` gives `boltStateV γt 1 D (ν + 1)`.
+- **A recorded safe-range bucket** (`lastKeys[n] = k`, `isRegisteredSafeRangeBucket` true): `tmptx.Bucket(n)`
+  exists (`catchUpOk`'s second clause); `Seek(k)` and the `Next` loop over `bktEnts md` from `seekIdx es k`,
+  the entry equal to `k` skipped; invariant: the bucket holds `md`'s entries at or below `k` (`bktUpTo`) plus the
+  visited ones; at the end it is `md`.
+- **Any other bucket**: `CreateBucketIfNotExists` (it holds `Dt n ⊆ md`, or nothing), `ForEach` putting every entry
+  of `md`; at the end it is `md` (insertion over a subset with equal values).
+- **Every `limit` entries** (both inner loops): `Commit` (its post: the whole right with the mapping flag set,
+  `txClosed`), `Begin(true)` with the flag and the closer token (no error: `DB.Begin.spec`), `tmptx.Bucket(n)`.
+- **Errors**: a `Put` error or a `Commit` error returns it; the deferred `tmptx.Rollback()` runs on a live writer
+  (`Tx.Rollback.spec` at `c = false`: the whole right back) or on the writer its `Commit` closed (`c = true`); then
+  the live transaction's deferred `Rollback` (its level token back). The post on an error: some committed data, the
+  whole right.
+- Keys and bucket names read off the live transaction (`txBytes`) are lent for each call (`txBytes_lend`) and given
+  back at once; values stay lent until the temporary writer is done (`putLoan`).
