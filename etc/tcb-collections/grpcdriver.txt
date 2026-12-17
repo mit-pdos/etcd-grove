@@ -24,7 +24,7 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_in
 axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
 axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
 axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
-axiom grpc.Server.Serve.wp_proof 7615363390805002052
+axiom grpc.Server.Serve.wp_proof 11386760209051932468
 axiom grpcSrvAtLis 3754164526864640788
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157

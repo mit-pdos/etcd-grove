@@ -59600,3 +59600,38 @@ is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd
 `outgoingCtxOk` and reads its `V k`; it still proves.
 
 Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).
+
+### 2026-12-16, #94 pin428 G2, zeldovich-proving-2, `trace.isSpan` split (3a): a typed no-op span or a caller-supplied span; otelgrpc's claim over `trace.isSpanRaw` (branch `p2-pin428-g2/2026-12-16`)
+
+Spec: `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), the span predicate of every spec that hands a
+span on (`trace.SpanFromContext.spec`, `traceutil.Tracer.Start.spec`, `trace.spanCtxOk`/`spanCtxOkC`, and through them
+`grpcRunCtx`, `statsCtxOk`, `grpcStatsHandlerOk`); `otelgrpc.NewServerHandler.implOk` (the axiom's post). SpecPlan: no
+counterpart (no divergence).
+
+Defect: the pin gate (#94, `etc/pin-check.py`) reported 18 rows (`otelgrpc.NewServerHandler.implOk` 6 `dyn`,
+`grpc.Server.Serve.wp_proof` 6 `dyn-cb`, `etcd_noRefusal` 6 `dyn-cb`; `.AddEvent .End .IsRecording .RecordError
+.SetAttributes .SetStatus`) from `trace.isSpan`, whose span type is open: the methods were stated of a value of any type,
+neither pinned nor marked as the caller's.
+
+Evidence: the span reaching these specs is otel's no-op `noopSpan` (`trace.SpanFromContext` on a context without one,
+translated, pinned by otel/trace's `Assumptions`) or the span of the tracer the program configured: etcd builds otelgrpc's
+stats handler only `if s.Cfg.EnableDistributedTracing` (etcd d3feef9bc `server/etcdserver/api/v3rpc/grpc.go:67-69`) and
+always with `otelgrpc.WithTracerProvider(traceProvider)`, the SDK provider (`server/embed/config_tracing.go:88-97`). Caveat
+(coordinator-E's condition, #94 7790513163): with no provider option otelgrpc starts its spans with otel's global
+provider, not the caller's; `otelSrvOptOk` allows no option, and the server proofs leave `EnableDistributedTracing` free
+with `TracerOptions` nil, so a premise requiring the option (route (a)) cannot be discharged by the callers, and the global
+provider's spans (`internal/global`) are not translated (route (b)).
+
+Change (meaning unchanged): `trace.isSpanRaw sp` := the old body; `trace.isSpan sp := (∃ x : trace.noopSpan, ⌜sp =
+interface.mkOk trace.noopSpan.ty #x⌝) ∨ callerSupplied (trace.isSpanRaw sp)`; laws `trace.isSpan_raw` (needs otel/trace's
+`Assumptions`, for the no-op span's translated methods, `trace.isSpanRaw_noopSpan`) and `trace.isSpan_of_raw`;
+`trace.isSpan_noopSpan` now the typed disjunct (moved to `Defs.lean`, no `Assumptions`). Route (c) for otelgrpc:
+`otelgrpc.NewServerHandler.implOk`'s post is `grpcStatsHandlerOkRaw` (`statsCtxOkRaw`, `grpcRunCtxRaw`,
+`trace.spanCtxOkRaw`, `trace.spanCtxOkCRaw`: the same predicates over `trace.isSpanRaw`, in
+`otelgrpc/Defs.lean` and `otel/trace/Defs.lean`), the same facts (`grpcStatsHandlerOk_of_raw`, `grpcStatsHandlerOk_raw`: neither more nor less; the first applied in
+`NewServerHandler.wp_proof`), so otelgrpc's own claim about the spans its tracer starts does not go through the
+caller-supplied disjunct. Callers that read a span's methods (the server's request paths, `watchStream.Watch`) go through
+`trace.isSpan_raw`; the no-op tracer's witness (`traceutil.Tracer.Start.implOk_witness`) through `trace.isSpan_of_raw`.
+
+Decision: approved by coordinator-E with the condition above (#94 7790513163); route (c) taken. Note:
+`notes/axiom-review/pin428-span.md`.

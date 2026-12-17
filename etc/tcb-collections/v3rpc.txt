@@ -30,12 +30,12 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 1861556079362623113
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 10827531321391723283
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 10320411245927341250
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 17129495985943158111
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1452384026123203639
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 18227959440016376410
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 11349399972019194263
 axiom lease.leasesNoExpiryUntil.wp_proof 10855640749220846119
 axiom leasehttp.RenewHTTP.wp_proof 13341296499335323408
-axiom otelgrpc.NewServerHandler.implOk 13661190884505089172
+axiom otelgrpc.NewServerHandler.implOk 9644240090054866602
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -58,7 +58,7 @@ axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom storage.NewBackendQuota.wp_proof 17643203638311633456
 axiom strings.ToLower.implOk 14179716517871294689
-axiom traceutil.Tracer.Start.implOk 17568304584847082710
+axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom txnRequestStringer.String.implOk 7726264062660816175
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209

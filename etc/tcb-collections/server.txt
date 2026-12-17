@@ -103,7 +103,7 @@ axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
 axiom storage.NewBackendQuota.wp_proof 17643203638311633456
 axiom strings.ToLower.implOk 14179716517871294689
-axiom traceutil.Tracer.Start.implOk 17568304584847082710
+axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 7248666078381397327
 axiom txn.WarnOfExpensiveRequest.implOk 7469748081618729256
 axiom txn.WarnOfFailedRequest.implOk 11344401202061330298
