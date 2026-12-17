@@ -260,26 +260,32 @@ theorem grpcMethodOkMd_mono_upd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInte
 /-- **The entry of Go's configuration for `name` at the message models `Req`, `Rep`** (heap-dependent:
 for one process, whose start sets the table): a caller's
 precondition is some spec `S` that a handler registered under `name` meets as a run
-(`grpcRunOkMd`), with `S`'s precondition. Not flagged as never refusing (`GrpcEntry.nr`). -/
+(`grpcRunOkMd`), with `S`'s precondition. Flagged as never refusing (`GrpcEntry.nr`) when `nr`
+(#92, 2026-12-17: the single-process start of a server whose flagged methods never refuse,
+`grpc.serveNR`), and then the handler's run contract is the never-refusing one (`grpcRunNRMd`). -/
 def grpcGoEntry (ics : List GoFunc) (regs : List (GoString × GoFunc × GoInterface)) (name : GoString)
-    (Req Rep : ProtoMsgT GF) : GrpcEntry GF :=
+    (Req Rep : ProtoMsgT GF) (nr : Bool := false) : GrpcEntry GF :=
   ⟨Req.toProtoMsg.wire, Rep.toProtoMsg.wire, fun md m Φ Ψe =>
     iprop(∃ (mh : GoFunc) (srv : GoInterface) (S : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg),
-      ⌜(name, mh, srv) ∈ regs⌝ ∗ □ grpcRunOkMd #mh srv ics S ∗ S md m Φ Ψe), false⟩
+      ⌜(name, mh, srv) ∈ regs⌝ ∗
+      □ (if nr then grpcRunNRMd #mh srv ics S else grpcRunOkMd #mh srv ics S) ∗ S md m Φ Ψe), nr⟩
 
 /-- **Go's configuration as a service table** (one process): an entry for each
 registered unary method `tys` gives message models for (`tys`: the program's unary methods by full
-name, with their registered models), none for a stream or an unregistered name. -/
+name, with their registered models), none for a stream or an unregistered name; the entry of a name
+`nrs` flags is flagged as never refusing (`grpcGoEntry`'s `nr`; by default none is). -/
 def grpcGoSvc (ics : List GoFunc) (regs : List (GoString × GoFunc × GoInterface))
-    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) : GrpcSvc GF := fun name =>
-  if name ∈ regs.map Prod.fst then (tys name).map (fun p => .unary (grpcGoEntry ics regs name p.1 p.2))
+    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (nrs : GoString → Bool := fun _ => false) :
+    GrpcSvc GF := fun name =>
+  if name ∈ regs.map Prod.fst then
+    (tys name).map (fun p => .unary (grpcGoEntry ics regs name p.1 p.2 (nrs name)))
   else none
 
 theorem grpcGoSvc_some (ics : List GoFunc) (regs : List (GoString × GoFunc × GoInterface))
     (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (name : GoString) (mh : GoFunc)
     (srv : GoInterface) (Req Rep : ProtoMsgT GF) (hin : (name, mh, srv) ∈ regs)
-    (hty : tys name = some (Req, Rep)) :
-    grpcGoSvc ics regs tys name = some (.unary (grpcGoEntry ics regs name Req Rep)) := by
+    (hty : tys name = some (Req, Rep)) (nrs : GoString → Bool := fun _ => false) :
+    grpcGoSvc ics regs tys nrs name = some (.unary (grpcGoEntry ics regs name Req Rep (nrs name))) := by
   have hm : name ∈ regs.map Prod.fst := List.mem_map.2 ⟨_, hin, rfl⟩
   simp [grpcGoSvc, hm, hty]
 

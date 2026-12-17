@@ -605,6 +605,19 @@ instance grpcLeaseUp_persistent (s : Loc) (A : v3rpc.KVAns GF)
     (regs : List (GoString × GoFunc × GoInterface)) : Persistent (grpcLeaseUp (GF := GF) s A regs) := by
   unfold grpcLeaseUp; infer_instance
 
+/-- **etcd's unary interceptors refuse nothing on their own** (persistent; #92, 2026-12-17): the three
+interceptors' `srvInterceptorNR`, which `v3rpc.Server.spec`'s post gives (the (ii) lead's S9, as
+`grpcUpMAt` carries them), for the never-refusing run contracts of etcd's KV methods
+(`client.etcd_kv_startedNR`). -/
+def srvUnaryNR (s : Loc) (il im iu : GoFunc) : IProp GF :=
+  iprop(srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q))
+
+instance srvUnaryNR_persistent (s : Loc) (il im iu : GoFunc) :
+    Persistent (srvUnaryNR (GF := GF) s il im iu) := by
+  unfold srvUnaryNR; infer_instance
+
 /-- **What `v3rpc.Server` and `Listen` return** (the ghost step's input): the gRPC server `gs`
 being built with etcd's interceptor chains and services (`v3rpc.Server.spec`'s postcondition, at
 the configuration `C` `grpcCfgOk_of_started` gives: the KV answers of the server's views at
@@ -613,7 +626,8 @@ watchable store any more, the watch runs borrow from the run pools), the
 server's resources back, and the listener `lis` at `addr`, or the server and the listener bound by
 the members' no-refusal certificate, with the certificate (`grpcSrvAtLis`, `noRefusalAt`:
 `etcd_noRefusal` takes the former and gives the latter, `grpcUp_noRefusal`); the unary chain etcd's
-by identity (`v3rpc.etcdUnaryIcs`, what `etcd_noRefusal` reads). -/
+by identity (`v3rpc.etcdUnaryIcs`, what `etcd_noRefusal` reads); (#92, 2026-12-17) the interceptors
+refusing nothing on their own (`srvUnaryNR`, from `v3rpc.Server.spec`'s post), for `kv_servedNR`. -/
 def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -634,7 +648,8 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-    netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗ v3rpc.etcdUnaryIcs s [il, im, iu])
+    netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗ v3rpc.etcdUnaryIcs s [il, im, iu] ∗
+    srvUnaryNR s il im iu)
 
 /-- **`grpcUp`'s server at its listener, the certificate dropped**: what the
 single-process start takes (`client.grpcStartAtLis`). -/
@@ -808,7 +823,8 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
 /-- **What `v3rpc.Server` and `Listen` return, in the auth mode `on`** (the auth component's stage 5;
 `grpcUp`'s and `grpcUpOn`'s, what `Serve.spec` gives the caller's ghost step): at the KV answers in
 the mode (`srvKVAnsM on … 0 none`), with the Auth service's registrations and the Lease service's
-(`grpcLeaseUp`). `grpcUpM_false` and `grpcUpM_true` give `grpcUp` and `grpcUpOn`. -/
+(`grpcLeaseUp`), and (#92) the interceptors refusing nothing on their own (`srvUnaryNR`). `grpcUpM_false`
+and `grpcUpM_true` give `grpcUp` and `grpcUpOn`. -/
 def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
@@ -830,7 +846,7 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗
-    v3rpc.etcdUnaryIcs s [il, im, iu])
+    v3rpc.etcdUnaryIcs s [il, im, iu] ∗ srvUnaryNR s il im iu)
 
 /-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
 step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
@@ -874,7 +890,7 @@ theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
   iintro H
   iunfold grpcUpM at H
   icases H with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hc,
-    Hn, #Hq, #Hk, -, #Hw, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbe, Hgo, Hlis, Hleft, #Hlu, #Hics⟩
+    Hn, #Hq, #Hk, -, #Hw, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbe, Hgo, Hlis, Hleft, #Hlu, #Hics, #Hnr⟩
   obtain ⟨hA, hE, hkv, -, hw, h6, h7, h8, h9⟩ := HC
   ihave Hn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
       (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
@@ -896,7 +912,7 @@ theorem grpcUpM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
   iintro H
   iunfold grpcUpM at H
   icases H with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hc,
-    Hn, #Hq, #Hk, #Has, #Hw, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbe, Hgo, Hlis, Hleft, #Hlu, -⟩
+    Hn, #Hq, #Hk, #Has, #Hw, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbe, Hgo, Hlis, Hleft, #Hlu, -, -⟩
   obtain ⟨hA, hE, hkv, hau, hw, h6, h7, h8, h9⟩ := HC
   have hk : v3rpc.raftKV s C.A ⊢
       v3rpc.raftKV s (v3rpc.srvKVAnsOn s E ρ γr (W64 0) [] .none 0 none) := by
@@ -929,11 +945,13 @@ what a member serves is given relative to its table: `tableAt c P` is the single
 table term at `c` (`grpcServerAt`) with `P` at every address serving that term, and a bridge set to
 the term (`grpcServerAt_bridge`) serves `P`. -/
 
-/-- **`P` at every address serving the table `c` serves** (persistent; see above). -/
+/-- **`P` at every address serving the table `c` serves** (persistent; see above; since #92,
+2026-12-17, the term with its never-refusing flags `nrs`). -/
 def tableAt (c : GoString) (P : GoString → IProp GF) : IProp GF :=
   iprop(∃ (ics : List GoFunc) (regs : List (GoString × GoFunc × GoInterface))
-      (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (sms : List (GrpcStreamMethod GF)),
-    grpcServerAt c ics regs tys sms ∗ □ ∀ a, grpcServerAt a ics regs tys sms ={⊤}=∗ P a)
+      (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (sms : List (GrpcStreamMethod GF))
+      (nrs : GoString → Bool),
+    grpcServerAt c ics regs tys sms nrs ∗ □ ∀ a, grpcServerAt a ics regs tys sms nrs ={⊤}=∗ P a)
 
 instance tableAt_persistent (c : GoString) (P : GoString → IProp GF) :
     Persistent (tableAt (GF := GF) c P) := by
@@ -945,7 +963,7 @@ theorem tableAt_self (c : GoString) (P : GoString → IProp GF) :
     tableAt (GF := GF) c P ⊢ |={⊤}=> P c := by
   iintro #H
   iunfold tableAt at H
-  icases H with ⟨%ics, %regs, %tys, %sms, #Hc, #Hw⟩
+  icases H with ⟨%ics, %regs, %tys, %sms, %nrs, #Hc, #Hw⟩
   iapply Hw $$ %c Hc
 
 open Iris.ProofMode in
@@ -954,9 +972,9 @@ theorem tableAt_mono (c : GoString) (P Q : GoString → IProp GF) :
     tableAt (GF := GF) c P ∗ □ (∀ a, P a ={⊤}=∗ Q a) ⊢ tableAt c Q := by
   iintro ⟨#H, #Hpq⟩
   iunfold tableAt at H
-  icases H with ⟨%ics, %regs, %tys, %sms, #Hc, #Hw⟩
+  icases H with ⟨%ics, %regs, %tys, %sms, %nrs, #Hc, #Hw⟩
   iunfold tableAt
-  iexists ics, regs, tys, sms
+  iexists ics, regs, tys, sms, nrs
   iframe Hc
   iintro !> %a #Ha
   try dsimp only
@@ -970,12 +988,13 @@ open Iris.ProofMode Net in
 (`grpcServerAt`), and both addresses serve one table, what `bridge.New` takes. -/
 theorem grpcServerAt_bridge (b c : GoString) (ics : List GoFunc)
     (regs : List (GoString × GoFunc × GoInterface))
-    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (sms : List (GrpcStreamMethod GF)) :
-    netAddrLeft b ∗ grpcServerAt (GF := GF) c ics regs tys sms ⊢
-      |={⊤}=> grpcServerAt b ics regs tys sms ∗
+    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF)) (sms : List (GrpcStreamMethod GF))
+    (nrs : GoString → Bool := fun _ => false) :
+    netAddrLeft b ∗ grpcServerAt (GF := GF) c ics regs tys sms nrs ⊢
+      |={⊤}=> grpcServerAt b ics regs tys sms nrs ∗
         ∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
-          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) b (grpcStartSvc ics regs tys sms) ∗
-          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) c (grpcStartSvc ics regs tys sms) := by
+          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) b (grpcStartSvc ics regs tys sms nrs) ∗
+          grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) c (grpcStartSvc ics regs tys sms nrs) := by
   iintro ⟨Hleft, #Hc⟩
   iunfold grpcServerAt at Hc
   icases Hc with ⟨%hX, %π, %σ, #Ha⟩
@@ -986,7 +1005,7 @@ theorem grpcServerAt_bridge (b c : GoString) (ics : List GoFunc)
   ihave #Hreg := grpcAddrAt_regCtx (Gg := hG.goose_globalGS) c _ $$ Ha
   ihave #Hsl := grpcAddrAt_slots (Gg := hG.goose_globalGS) c _ $$ Ha
   imod grpc_addr_set_tok (Gg := hG.goose_globalGS) (π := π) (σ := σ) ⊤ b
-    (grpcStartSvc ics regs tys sms) $$ Hreg Hsl Hp Hv Hti with #Hb
+    (grpcStartSvc ics regs tys sms nrs) $$ Hreg Hsl Hp Hv Hti with #Hb
   imodintro
   isplitl []
   · unfold grpcServerAt; iexists _, π, σ; iexact Hb

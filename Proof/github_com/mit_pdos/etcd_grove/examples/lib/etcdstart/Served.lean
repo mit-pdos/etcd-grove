@@ -9,7 +9,10 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
 * `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
-  `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`.
+  `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`;
+* (#92, 2026-12-17) `kv_servedNR` (`ServedLinked.lean`): `kv_served` with the member's table flagging the KV
+  methods (`client.etcd_kv_started_withNR`), so the KV calls never refuse (`etcdKVNRAt`, the flags a
+  client reads), in place of `grpcUp_noRefusal` and its axiom.
 -/
 module
 
@@ -154,7 +157,7 @@ theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbemu, Hgo,
-    Hleft, #Hlu, #Hics⟩
+    Hleft, #Hlu, #Hics, #Hunr⟩
   -- (phase 7's switch, SW1) the axiom binds the server to its listener; a bound one has its
   -- certificate already
   ihave ⟨Hgsn, %Hnr⟩ : iprop(grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗

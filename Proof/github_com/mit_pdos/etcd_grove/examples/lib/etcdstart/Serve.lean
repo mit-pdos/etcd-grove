@@ -111,6 +111,8 @@ theorem Serve.wp_proof
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
+  ihave #Hunr : srvUnaryNR s il im iu $$ []
+  · iunfold srvUnaryNR; iframe #
   ihave Hup : grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis Hleft]
   · iunfold grpcUpM
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
