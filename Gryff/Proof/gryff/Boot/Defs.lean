@@ -234,9 +234,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [net.rpc.Assumptions] [net.http.Assumptions] [π : NetProtoGS]
 
 open Perennial.gryff in
-/-- net/http's first initialization (`net.http.wp_init_first_mux`, over Net's interim axiom) in a table
+/-- net/http's first initialization (`net.http.wp_init_first_mux`) in a table
 `gEx S0 g` with `S0 = net/http :: S`, on a machine of at most `2 ^ 30` threads. -/
-theorem wp_http_own (hT : threadBound GF ≤ 2 ^ 30) (S0 S : List GoString)
+theorem wp_http_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hT : threadBound GF ≤ 2 ^ 30) (S0 S : List GoString)
     (hS : S0 = pkg_id.net.http :: S) (g : GoString → IProp GF)
     (hwf : GetIsPkgInitProp pkg_id.net.http (gEx S g)) :
     {{ ownInitializing (gEx S0 g) }} (App (Val net.http.initialize') (Val #()))

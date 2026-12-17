@@ -11,3 +11,21 @@ translate = ["!*", "CanonicalMIMEHeaderKey", "validHeaderFieldByte", "MIMEHeader
              "TrimString", "isASCIISpace", "MIMEHeader.Add"]
 imports = ["!*", "sync"]
 translate_types = true
+
+# --- skipped package variables (#61, 2026-12-16) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until then their
+# initializers were untranslated opaque constants). goose refuses a reference to one from translated
+# code, so no verified code reads them; each reason says why not running the initializer is
+# unobservable.
+[[skip]]
+names = ["crnl", "dotcrnl", "nl", "colon"]
+reason = """
+Literals: byte-slice literals and conversions of constants (writer.go:25-26, reader.go:486, :626),
+with no call. Each terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["errMessageTooLarge"]
+reason = """
+Its initializer (reader.go:22) calls `errors.New` of a constant, which allocates an `*errorString`.
+So it terminates, cannot panic and has no effect beyond its variable."""
+# --- end of skipped package variables ---

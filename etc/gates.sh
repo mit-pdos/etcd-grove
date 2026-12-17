@@ -640,6 +640,14 @@ if python3 etc/import-all-check.py --check > "$tmp/ia.log" 2>&1; then
 else
   echo "import-all: FAILED"; head -20 "$tmp/ia.log"; fail=1
 fi
+# (#61, 2026-12-16) net/http's `init.«0»` is modelled as doing nothing (Net/TrustedCode/net/http.lean):
+# sound only while nothing translated reads `net/http/internal/http2`'s variables, which it would
+# write. Net/'s net/http neither imports http2 nor names a variable of it.
+if grep -rqE 'GlobalVarAddr [^ )]*internal\.http2\.|"net/http/internal/http2"|internal\.http2\.Assumptions' Net/Code/net/http.toml Net/Code/net/http.lean Net/Code/net/http/; then
+  echo "http2-vars: FAILED (Net/'s net/http reads net/http/internal/http2: its init.«0» model must become the two writes)"; fail=1
+else
+  echo "http2-vars: ok"
+fi
 # the import tiers: no spec, definition or proof module imports a proof or linking module, but the
 # known ones of etc/tier-baseline.txt (CLAUDE.md, "Import tiers"; reads the sources only, seconds)
 if python3 etc/tier-check.py --check > "$tmp/tier.log" 2>&1; then

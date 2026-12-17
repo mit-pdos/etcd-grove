@@ -73,50 +73,11 @@ opaque maxLineLength [GooseExts] [GoGlobalContext] : val
 
 opaque SniffLen [GooseExts] [GoGlobalContext] : val
 
-noncomputable def ErrLineTooLong [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.ErrLineTooLong"
-
-opaque ErrLineTooLong.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def semi [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.semi"
-
-opaque semi.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrAbortHandler [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/http/internal.ErrAbortHandler"
 
-opaque ErrAbortHandler.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrBodyNotAllowed [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/http/internal.ErrBodyNotAllowed"
-
-opaque ErrBodyNotAllowed.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def ErrRequestCanceled [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.ErrRequestCanceled"
-
-opaque ErrRequestCanceled.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def ErrSkipAltProtocol [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.ErrSkipAltProtocol"
-
-opaque ErrSkipAltProtocol.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def sniffSignatures [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.sniffSignatures"
-
-opaque sniffSignatures.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def mp4ftype [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.mp4ftype"
-
-opaque mp4ftype.init [GooseExts] [GoGlobalContext] : val
-
-noncomputable def mp4 [GooseExts] [GoGlobalContext] : GoString :=
-  go!"net/http/internal.mp4"
-
-opaque mp4.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def NewChunkedReader [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/http/internal.NewChunkedReader"
@@ -336,6 +297,46 @@ noncomputable def chunkedWriter.Close.impl [GooseExts] [GoGlobalContext] : val :
   (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `ErrLineTooLong` (`var ErrLineTooLong = errors.New("header line too long")`): Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which
+allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its
+variable.
+- `semi` (`var semi = []byte(";")`): Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice
+literal of conversions of constants (`htmlSig("...")`) and pointers to struct literals of
+constants (sniff.go:66), with no call. Each terminates,
+cannot panic and has no effect beyond its variable.
+- `ErrRequestCanceled` (`var ErrRequestCanceled = errors.New("net/http: request canceled")`): Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which
+allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its
+variable.
+- `ErrSkipAltProtocol` (`var ErrSkipAltProtocol = errors.New("net/http: skip alternate protocol")`): Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which
+allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its
+variable.
+- `sniffSignatures` (`var sniffSignatures = []sniffSig{ htmlSig("<!DOCTYPE HTML"), htmlSig("<HTML"), htmlSig("<HEAD"), htmlSig("<SCRIPT"), htm … [sha256:0971e898974f8cc7]`): Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice
+literal of conversions of constants (`htmlSig("...")`) and pointers to struct literals of
+constants (sniff.go:66), with no call. Each terminates,
+cannot panic and has no effect beyond its variable.
+- `mp4ftype` (`var mp4ftype = []byte("ftyp")`): Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice
+literal of conversions of constants (`htmlSig("...")`) and pointers to struct literals of
+constants (sniff.go:66), with no call. Each terminates,
+cannot panic and has no effect beyond its variable.
+- `mp4` (`var mp4 = []byte("mp4")`): Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice
+literal of conversions of constants (`htmlSig("...")`) and pointers to struct literals of
+constants (sniff.go:66), with no call. Each terminates,
+cannot panic and has no effect beyond its variable.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"net/http/internal.ErrLineTooLong", "Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which\nallocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its\nvariable.", "var ErrLineTooLong = errors.New(\"header line too long\")"⟩,
+  ⟨"net/http/internal.semi", "Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice\nliteral of conversions of constants (`htmlSig(\"...\")`) and pointers to struct literals of\nconstants (sniff.go:66), with no call. Each terminates,\ncannot panic and has no effect beyond its variable.", "var semi = []byte(\";\")"⟩,
+  ⟨"net/http/internal.ErrRequestCanceled", "Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which\nallocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its\nvariable.", "var ErrRequestCanceled = errors.New(\"net/http: request canceled\")"⟩,
+  ⟨"net/http/internal.ErrSkipAltProtocol", "Their initializers (common.go:12-13, chunked.go:21) call `errors.New` of a constant, which\nallocates an `*errorString`. So each terminates, cannot panic and has no effect beyond its\nvariable.", "var ErrSkipAltProtocol = errors.New(\"net/http: skip alternate protocol\")"⟩,
+  ⟨"net/http/internal.sniffSignatures", "Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice\nliteral of conversions of constants (`htmlSig(\"...\")`) and pointers to struct literals of\nconstants (sniff.go:66), with no call. Each terminates,\ncannot panic and has no effect beyond its variable.", "var sniffSignatures = []sniffSig{ htmlSig(\"<!DOCTYPE HTML\"), htmlSig(\"<HTML\"), htmlSig(\"<HEAD\"), htmlSig(\"<SCRIPT\"), htm … [sha256:0971e898974f8cc7]"⟩,
+  ⟨"net/http/internal.mp4ftype", "Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice\nliteral of conversions of constants (`htmlSig(\"...\")`) and pointers to struct literals of\nconstants (sniff.go:66), with no call. Each terminates,\ncannot panic and has no effect beyond its variable.", "var mp4ftype = []byte(\"ftyp\")"⟩,
+  ⟨"net/http/internal.mp4", "Literals: byte-slice conversions of constants (chunked.go:197, sniff.go:260-261) and a slice\nliteral of conversions of constants (`htmlSig(\"...\")`) and pointers to struct literals of\nconstants (sniff.go:66), with no call. Each terminates,\ncannot panic and has no effect beyond its variable.", "var mp4 = []byte(\"mp4\")"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.net.http.internal where
   pkgImportedPkgs := [pkg_id.bufio, pkg_id.errors, pkg_id.fmt, pkg_id.io]
 
@@ -351,30 +352,15 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"net/http: abort Handler"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"http: request method or response status code does not allow body"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (Val doExecute)
-  (App (Val mp4.init) (Val #())))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrBodyNotAllowed))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val mp4ftype.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val sniffSignatures.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrSkipAltProtocol.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrRequestCanceled.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrBodyNotAllowed.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrAbortHandler.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val semi.init) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val ErrLineTooLong.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrAbortHandler))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.bufio.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -382,7 +368,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.io.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.io.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrAbortHandler go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrBodyNotAllowed go.error)) (Val #()))))))))
 
 structure chunkedReader [GooseExts] where
   mk ::

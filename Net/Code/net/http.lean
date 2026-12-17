@@ -168,6 +168,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   hasToken_unfold : FuncUnfold hasToken [] hasToken.impl
   isTokenBoundary_unfold : FuncUnfold isTokenBoundary [] isTokenBoundary.impl
   isToken_unfold : FuncUnfold isToken [] isToken.impl
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   parsePattern_unfold : FuncUnfold parsePattern [] parsePattern.impl
   pathUnescape_unfold : FuncUnfold pathUnescape [] pathUnescape.impl
   compareSegments_unfold : FuncUnfold compareSegments [] compareSegments.impl
@@ -252,6 +253,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_textproto_Assumption : _root_.Perennial.net.textproto.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
+  import_internal_Assumption : _root_.Perennial.net.http.internal.Assumptions
   import_path_Assumption : _root_.Perennial.path.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_bufio_Assumption : _root_.Perennial.bufio.Assumptions
@@ -403,6 +405,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.hasToken_unfold
   Assumptions.isTokenBoundary_unfold
   Assumptions.isToken_unfold
+  Assumptions.«init.0_unfold»
   Assumptions.parsePattern_unfold
   Assumptions.pathUnescape_unfold
   Assumptions.compareSegments_unfold
@@ -487,6 +490,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.import_textproto_Assumption
   Assumptions.import_strconv_Assumption
   Assumptions.import_math_Assumption
+  Assumptions.import_internal_Assumption
   Assumptions.import_path_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_bufio_Assumption

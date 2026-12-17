@@ -2,7 +2,7 @@
 Trusted code for the net/http model's `servemux121.go` (namespace of the generated package; project
 models-net of `etc/goose.py`, `Net/Code/net/http.toml`): the variable `httpmuxgo121` (a
 `*godebug.Setting`; `internal/godebug` is not translated) and the `init` function that reads it
-(`init.«1»`, gc's numbering: `http2.go`'s is `init.«0»`), and the environment premise
+(`init.«1»`, gc's numbering: `http2.go`'s is `init.«0»`, modelled below as doing nothing), and the environment premise
 `GodebugHttpmuxgo121Not1` about that setting. As Perennial's `crypto/fips140`
 (`TrustedCode/crypto/fips140.lean`, `godebugFips140`, `GodebugFips140Off`).
 
@@ -119,6 +119,32 @@ def init.«1».impl : val :=
        then GlobalVarAddr go!"net/http.use121" #() <-[go.bool] #true
        else #())
     else #()
+
+/-- **`http2.go`'s `init` (gc's `init.«0»`), modelled as doing nothing** (#61; Upamanyu's decision,
+2026-11-30). Go's body (go1.27.3 `src/net/http/http2.go:37-47`, the model's `http2.go` the same):
+
+```go
+func init() {
+	http2.LocalAddrContextKey = LocalAddrContextKey
+	http2.NoBody = NoBody
+}
+```
+
+Why doing nothing is faithful: it stores into two variables of `net/http/internal/http2`
+(`src/net/http/internal/http2/api.go:29-32`, `NoBody io.ReadCloser`, `LocalAddrContextKey any`), a
+package the part does not translate (`http2` appears in net/http's translation only in type names),
+so nothing modelled reads them. Even in Go only the bundled HTTP/2 Transport reads `http2.NoBody`
+(`internal/http2/transport.go:511,1103,1176,2332,2340`) and nothing reads `http2.LocalAddrContextKey`;
+every HTTP/2 entry point is stuck or opaque in the model (`models/net/http/server.go:1984`, `:2012`,
+`onceSetNextProtoDefaults` without its body, `:3939-3958`; `Server.setHTTP2Config.impl` opaque, with
+no spec). So those writes cannot be observed, and no execution of the modelled program is lost. It reads net/http's `LocalAddrContextKey` and `NoBody`, set before it, which cannot
+fail; it cannot panic. **The obligation it leaves**: if `net/http/internal/http2` is ever translated,
+a translated body starts reading its variables, or a spec or model is given to an HTTP/2 entry point
+(`setHTTP2Config`, `configureHTTP2`, TLS's `h2`), this model must become the two writes; on a
+toolchain bump, check that Go's body is still these two stores
+(`etc/gates.sh` checks that `Net/Code/net/http*` names no `net.http.internal.http2` variable). -/
+def init.«0».impl : val :=
+  λ: <>, #()
 
 /-- `stuck()`: see the file header. -/
 def stuck.impl : val := internal.gomodel.Stuck.impl
