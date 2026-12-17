@@ -483,6 +483,35 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-17: bbolt's writer right gains a mapping-intact flag; `Begin(true)` cannot fail on an intact mapping held whole; `Rollback` of a closed transaction (defrag-proof lead, branch `bbolt-mapflag/2026-12-17`; #92, defrag plan step 2)
+
+- **Spec.** `bbolt.DB.Begin.spec`, `bbolt.Tx.Commit.spec`, `bbolt.Open.spec`, `bbolt.Tx.Rollback.spec`
+  (`Spec/go_etcd_io/bbolt/`, all proved), the writer right `boltWr γ q s` (`Api.lean`, `boltWrDef`,
+  `Inv/Wr.lean`) and the writer slot (`Inv/WrSlot.lean`). SpecPlan: none (bbolt's specs are not planned there).
+- **Defect.** `DB.Begin.spec`'s error branch is unconditional at `w = true`: a caller cannot rule out
+  `ErrInvalidMapping` even when it holds the whole writer right and its own last `Commit` succeeded.
+  The defragmentation's copy loops (`defragdb`, `catchUpDefrag`) commit and reopen the temporary
+  database's writer and, on a reopen error, call the deferred `Rollback` on a nil `*Tx`, which panics;
+  the Go cannot reach it (`nonissues/etcd-defrag-reopen-nil-tmptx-rollback.md`: the mapping is lost
+  only by a failed remap inside a `Commit`, which then fails), but the spec cannot say so, so their
+  proofs cannot go through. And `Tx.Rollback.spec` takes a live transaction: the deferred `Rollback`
+  after a failed `Commit` (a closed transaction, `tx.db == nil`, `ErrTxClosed`) has no spec.
+- **Evidence.** bbolt v1.5.0 and the fork `upamanyus/bbolt@19e0771281fa`: `beginRWTx` (`db.go:839-870`:
+  read-only, not open, `db.data == nil`), `mmap` (`db.go:461-540`: `data` is `nil` only after an
+  unmap whose remap failed), `allocate` (`db.go:1241-1262`: `mmap`'s only caller after `Open`, inside a
+  writer's `Commit`), `Tx.Rollback` (`tx.go:302-309`). bbolt's proof tracks the mapping already: the
+  writer side's `w.ms` (`beginRWTx.lean`'s `ErrInvalidMapping` exit when `w.ms = none`).
+- **Change (before → after).** The writer right gains a flag `m`, "no remap has failed since the last
+  successful commit or `Open`", meaningful for the whole right (`q = 1`), as the sync flag `s` is: a
+  second counter beside the writer count, the failed remaps since the right was last whole and intact
+  (`boltWr γ q s` → `boltWrM γ q s m`, `boltWr γ q s := ∃ m, boltWrM γ q s m` kept for callers that do not
+  care). `Open` gives `m = true`; `Begin(true)`'s error branch requires `¬ (q = 1 ∧ m = true)`; a
+  successful `Commit` gives the share back with `m = (q = 1)`, a failed one with `m = false`;
+  `Rollback` and `DB.Sync` keep `m`. `Tx.Rollback.spec` gains a closed transaction (`txDone tx`):
+  returns `ErrTxClosed`, nothing changed. The writer slot's invariant ties the counter at `0` to an
+  intact mapping (`w.ms ≠ none`). All proved specs; no axiom, no trusted text.
+- **Decision:** approved, coordinator-E, #92 (2026-12-17).
+
 ## 2026-12-17: the backend's safe-range delete right and append premise, for a non-blocking defragmentation (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, plan step 2; refines (e) of the entry below)
 
 - **Spec.** `backend.backend.LockForSafeRangeDelete.spec`, `backend.backend.UnlockForSafeRangeDelete.spec`
