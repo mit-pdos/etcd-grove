@@ -19,6 +19,7 @@ without its leading spaces (`mhVal`) is stored under the name, absent so far (di
 module
 
 public import Net.Spec.net.http.modelReadMIMEHeader
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Net.Spec.net.http.modelReadLine
 public import Net.Spec.net.textproto.CanonicalMIMEHeaderKey
 public import Net.Spec.vendor.golang_org.x.net.http.httpguts.ValidHeaderFieldName
@@ -686,7 +687,7 @@ theorem mh_hdrOwn_snoc (mp : Loc) (l : List HdrLine) (ms : GMap GoString GoSlice
 set_option hygiene false in
 local macro "mh_skip_inv" : tactic => `(tactic| (
   iframe; iexists _; iframe; ipureintro
-  have hn : sint.nat (t + W64 1) = sint.nat t + 1 := by word
+  have hn : sint.nat (t + W64 1) = sint.nat t + 1 := by (clear_props_except [Ht, htl]; word)
   rw [hn]
   refine ⟨by word, by omega, fun j hj => ?_⟩
   rcases Nat.lt_or_ge j (sint.nat t) with h | h

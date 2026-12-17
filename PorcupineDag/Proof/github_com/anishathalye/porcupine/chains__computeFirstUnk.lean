@@ -394,7 +394,7 @@ theorem chains.computeFirstUnk.wp_proof
           generalize BitVec.sdiv (hv - lv) (W64 2) = q2 at hq2 ⊢
           have hmid : sint.Z (lv + q2) = sint.Z lv + (sint.Z hv - sint.Z lv) / 2 := by
             have : sint.Z (hv - lv) = sint.Z hv - sint.Z lv := by word
-            rw [this] at hq2; rw [← hq2]; word
+            rw [this] at hq2; rw [← hq2]; (clear_props_except [hq2, HBs, HBlh]; word)
           generalize lv + q2 = mv at hmid ⊢
           have hml : sint.Z lv ≤ sint.Z mv := by omega
           have hmh : sint.Z mv < sint.Z hv := by omega
@@ -418,7 +418,7 @@ theorem chains.computeFirstUnk.wp_proof
             iexists mv + W64 1, hv, fdkv
             iframe
             ipureintro
-            have e : sint.Z (mv + W64 1) = sint.Z mv + 1 := by word
+            have e : sint.Z (mv + W64 1) = sint.Z mv + 1 := by (clear_props_except [hbm]; word)
             refine ⟨by omega, by omega, HBh, fun j h1 h2 => pAt_down hok hmLn (by omega) hPm, HBx⟩
           · have hnP := fun hP => Hif (hPiff.mpr hP)
             wp_if_destruct
