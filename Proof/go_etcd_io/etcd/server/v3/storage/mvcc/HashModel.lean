@@ -19,8 +19,8 @@ vocabulary of that statement, pure (no Iris).
   (`MvccState.crev`, `crevOf γk A`): its keep set is `Keep(r)`, or `Keep(c)` when that is empty and `c >
   0` (`exactKeep`, etcd-io/etcd#22515, the fork's `319645612`), over the canonical, uncompacted entries
   `logEnts L 0 L.length`.
-* `compactHashOf L prev r`: the hash `scheduleCompaction(r, prev)` stores, over the bucket as its pass
-  walks it: the history's entries but those the compaction at `prev` deleted (`cutEntsAt L prev`: the
+* `compactHashOf L prev r`: the hash `scheduleCompaction(r, prev)` stores (the fork's `3677461a6`), over
+  the bucket as its pass walks it: the history's entries but those the compaction at `prev` deleted (`cutEntsAt L prev`: the
   previous compaction finished, which `compact` checks before it stores, `prevCompactionCompleted`).
 
 The laws (`abbrev … .law : Prop`, stated, not proved; each a phase-3 obligation, pure):
@@ -30,8 +30,8 @@ The laws (`abbrev … .law : Prop`, stated, not proved; each a phase-3 obligatio
 * `hashPrefix.law`: the hash at `r` depends only on the history up to `r` (a longer history, the same
   answer): two members at different applied prefixes agree at a revision both have.
 * `storedFresh.law`: a stored compaction hash equals the fresh hash at the same `(r, prev)` (a member
-  that has not applied the compaction at `r` computes `hashOfLog L prev r`). False at the pin
-  (`issues/etcd-hashkv-stored-compaction-hash-differs.md`).
+  that has not applied the compaction at `r` computes `hashOfLog L prev r`). False before the fork's
+  `3677461a6` (`issues/etcd-hashkv-stored-compaction-hash-differs.md`); now a corollary of `hashCut.law`.
 -/
 module
 
@@ -93,11 +93,13 @@ def hashOfLog (L : Log) (c r : Int) : w32 :=
 def cutEntsAt (L : Log) (c : Int) : List KvEnt :=
   (logEnts L 0 L.length).filter (fun e => decide (¬ KeyDel L c (revBytes e.rev e.tomb)))
 
-/-- **The hash `scheduleCompaction(r, prev)` stores** (`kvstore_compaction.go`): keep set
-`Compact(r)` (`keepAt`), filter on when it is not empty (`exactKeep` false), over the bucket with the
-compaction at `prev` finished. -/
+/-- **The hash `scheduleCompaction(r, prev)` stores** (`kvstore_compaction.go`, the fork's `3677461a6`):
+`hashByRev`'s keep set and filter at `(r, prev)` (`Keep(r)` taken before the index is compacted, or
+`Keep(prev)` with `exactKeep` when it is empty), over the bucket with the compaction at `prev` finished.
+(Until `3677461a6` the keep set was `Compact(r)`'s, `keepAt L r`, which made `storedFresh.law` false:
+`issues/etcd-hashkv-stored-compaction-hash-differs.md`.) -/
 def compactHashOf (L : Log) (prev r : Int) : w32 :=
-  kvHashOf prev r (keepAt L r) (decide (∃ y, keepAt L r y)) (cutEntsAt L prev)
+  kvHashOf prev r (hashKeep L prev r) (hashFilt L prev r) (cutEntsAt L prev)
 
 /-! ## The laws (phase 3; stated, not proved) -/
 
@@ -116,10 +118,9 @@ abbrev hashPrefix.law : Prop :=
 
 /-- **A stored compaction hash is the fresh one**: the hash `scheduleCompaction(r, prev)` stores equals
 the hash a member computes at revision `r` with compaction revision `prev` (`HashByRev` answers with the
-first where it has it, with the second elsewhere). **False at the fork's pin `319645612`** when no key is
-live at `r` and one was at `prev` (`compactHashOf` filters by `Compact(r)`, which holds the tombstone at
-`r`; `hashOfLog` by `Keep(prev)`): `issues/etcd-hashkv-stored-compaction-hash-differs.md`. It needs a fork
-fix before phase 3 can prove it; this is the statement the fix must make true. -/
+first where it has it, with the second elsewhere). At the fork's `3677461a6` both hash with the same keep
+set, so this is `hashCut.law` at the finished cut (`cutEntsAt L prev` is an `entsCutAt L prev` cut);
+false before it (`issues/etcd-hashkv-stored-compaction-hash-differs.md`). -/
 abbrev storedFresh.law : Prop :=
   ∀ (L : Log) (prev r : Int), LogWf L → -1 ≤ prev → prev < r → r < L.length →
     compactHashOf L prev r = hashOfLog L prev r

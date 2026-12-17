@@ -67,20 +67,34 @@ yes: the defragmentation-and-hash extension of `etcd_robust` (the maint workload
 members' `HashKV` answers at the same revision and compaction revision agree, and its no-`CORRUPT`
 check; approved by Frans, #92 7754198853) is false at the fork's pin `319645612`: a deployment with the
 kv workload (whose transactions may delete every key), maint and the compact workload or an auto-compactor
-reaches it. No fix is in the fork yet; the statement change cannot be proved until one is (or `WellFormed`
-excludes the configurations that reach it, which would shrink the theorem).
+reaches it. Fixed in the fork: the pin is `3677461a6` (`etc/goose.py`, branch
+`fix-hashkv-stored-keep/2026-12-17`), so the statement needs no exclusion; the proof's obligation is
+`storedFresh.law` (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/HashModel.lean`) against the fixed code.
 
 ## Fix
 
-**Branch**: none yet (not written; the choice below is the maintainers', and the fork's needs approval).
-**Base**: etcd-io/etcd@83327da60caa05f3cb88ee20d11f3068b8f0ad02
+**Branch**: `fix-hashkv-stored-keep/2026-12-17` in upamanyus/etcd (pushed): 1caa77dfa test (fails), 3677461a6 fix
+(on the fork's pin 319645612; fix (a) below, approved by coordinator-E on #92, 2026-12-17). With it,
+`TestStoredCompactionHashMatchesFreshHash` passes, as do `go test ./storage/mvcc/...` (the fake index's
+`TestStoreCompact` and `TestScheduleCompaction` answer the extra `Keep`) and tests/integration's
+`TestPeriodicCheck*`, `TestCompactHashCheck*` and `TestV3HashKV`; a randomized check (two stores, one
+lagging, 400 random histories of puts, deletes and compactions over three keys, every `HashByRev` pair at
+the same revision and compaction revision compared) finds the bug without the fix and nothing with it.
+**Base**: etcd-io/etcd@83327da60caa05f3cb88ee20d11f3068b8f0ad02 (the reproduction); the fork's 319645612 (the fix)
 
-Two candidates: (a) `scheduleCompaction` hashes with the keep set `store.hashByRev` would use at `(rev,
-prev)`: `kvindex.Keep(rev)` taken before `kvindex.Compact(rev)`, and `Keep(prev)` with `exactKeep` when
-it is empty (one more index walk per compaction); (b) `hashByRev`, when `Keep(rev)` is empty, filters every
-revision at or below the compaction revision (`exactKeep` with an empty keep), which also makes the hash
-independent of the compaction's progress (#22517's goal) but changes #22515's choice, made to match older
-releases' hashes after a compaction finishes.
+**PR draft**:
+
+Title: mvcc: hash a compaction with the keep set HashKV uses at the same revisions
+
+`scheduleCompaction(rev, prev)` stores a hash that filters the revisions at or below `prev` by
+`kvindex.Compact(rev)`, while `hashByRev` at the same `(rev, prev)` filters by `Keep(rev)` (or
+`Keep(prev)` when that is empty, #22515). `Compact`'s set holds the tombstone at `rev`, `Keep`'s does not,
+so with no key live at `rev` the two hashes differ and the corruption checks compare them. This PR takes
+`hashByRev`'s keep set before the index is compacted and hashes the compaction with it; the deletes still
+use `Compact`'s set.
+
+**If a reviewer asks**: (b), filtering everything at or below the compaction revision when `Keep(rev)` is
+empty, would change the hash older releases compute after a compaction finishes, which #22515 kept.
 
 ## Notes
 
