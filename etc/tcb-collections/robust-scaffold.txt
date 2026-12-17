@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.implOk 167685397474556114
-axiom EtcdServer.monitorClusterVersions.implOk 9027145598921098312
-axiom EtcdServer.monitorStorageVersion.implOk 16575692183101535906
+axiom EtcdServer.monitorClusterVersions.implOk 16753707312365420927
+axiom EtcdServer.monitorStorageVersion.implOk 13444239178356474853
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -55,13 +55,13 @@ axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 1536720983501743580
-axiom etcd_dist.Watch_dist.wp_proof 5957750887966453406
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 10897633326747522248
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 10837624227486621997
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 2770340216251698354
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 2682862124372968545
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1620471447600838144
+axiom etcd_dist.RequestProgress_dist.wp_proof 17109847535351453144
+axiom etcd_dist.Watch_dist.wp_proof 16829728737967811584
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 619240702390285962
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12976593870825284820
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 14379603096380342106
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 99339198922553444
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 5133494550882349300
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
@@ -150,7 +150,7 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 6840564592067742313
+axiom storage.NewBackendQuota.wp_proof 5806958814283318518
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom txn.WarnOfExpensiveRequest.implOk 3417815202203318097

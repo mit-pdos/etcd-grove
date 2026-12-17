@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 9027145598921098312
-axiom EtcdServer.monitorStorageVersion.implOk 16575692183101535906
+axiom EtcdServer.monitorClusterVersions.implOk 16753707312365420927
+axiom EtcdServer.monitorStorageVersion.implOk 13444239178356474853
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,9 +47,9 @@ axiom auth.redactToken.implOk 12571848640948173050
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 7098992404273465777
-axiom bootstrap.wp_proofRestart 1992237524393434479
-axiom bootstrap.wp_proofUnserved 14853497620409635289
+axiom bootstrap.wp_proofOne 6287512282317063701
+axiom bootstrap.wp_proofRestart 18319747350601034423
+axiom bootstrap.wp_proofUnserved 15670588532382908541
 axiom context.WithValue.wp_core 8582682164233571869
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
@@ -121,9 +121,9 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 6840564592067742313
+axiom storage.NewBackendQuota.wp_proof 5806958814283318518
 axiom strings.ToLower.implOk 14179716517871294689
-axiom traceutil.Tracer.Start.implOk 17568304584847082710
+axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 7248666078381397327
 axiom txn.WarnOfExpensiveRequest.implOk 3417815202203318097
 axiom txn.WarnOfFailedRequest.implOk 15747016873576749235
