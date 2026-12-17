@@ -62,9 +62,10 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.eofVar ∗
-        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
+        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ∗
+        (⌜cfg.EnableDistributedTracing' = false⌝ ∨ ∃ o, ⌜o ∈ tos⌝ ∗ otelSrvProvOpt o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
-  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
+  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo, #Hprov⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
   · iframe #

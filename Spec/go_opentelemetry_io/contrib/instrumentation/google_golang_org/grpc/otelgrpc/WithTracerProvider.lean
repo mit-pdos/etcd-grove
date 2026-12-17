@@ -25,13 +25,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `otelgrpc.WithTracerProvider(tp)`, `tp` nil or a provider `otelTracerProviderOk` (etcd's `embed`: an SDK provider, `sdktrace.NewTracerProvider(...)`), returns an option `otelSrvOptOk`: its closure sets the
-configuration's `TracerProvider` to `tp` when `tp` is not nil, and does nothing otherwise. -/
+configuration's `TracerProvider` to `tp` when `tp` is not nil, and does nothing otherwise; for a non-nil `tp` the
+option sets the provider (`otelSrvProvOpt`, #94 pin32 G2, 2026-12-17: what `NewServerHandler` asks of one of its
+options). -/
 abbrev otelgrpc.WithTracerProvider.spec : Prop :=
   ∀ (tp : GoInterface),
   {{ (⌜tp = GoInterface.nil⌝ ∨ otelTracerProviderOk tp : IProp GF) }}
     (App (Val (@! go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.WithTracerProvider))
       (Val #tp))
-  {{ (o : GoInterface), RET #o; otelSrvOptOk o }}
+  {{ (o : GoInterface), RET #o; otelSrvOptOk o ∗ (⌜tp = GoInterface.nil⌝ ∨ otelSrvProvOpt o) }}
 
 end spec
 

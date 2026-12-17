@@ -184,10 +184,12 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (v3rpc.srvKVAnsM ρ.kv.au srv E { ρ with wait := γw } ρ.rd none (W64 0) [] .none 0 none)) $$ []
     with ⟨%C, #Hgc, %HC⟩
   · iframe #
-    rw [HEtr]
+    rw [HEtr.1]
     isplitr
     · iapply ownSlice_nil
+    isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
+    · ileft; ipureintro; exact HEtr.2
   -- (2026-10-21, D28) the server option: the keepalive policy, neutral
   (try wp_auto)
   wp_apply wp_KEP as %kv #Hkv

@@ -64,10 +64,12 @@ theorem Serve.wp_proofAt
       (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
-    rw [Htos]
+    rw [Htos.1]
     isplitr
     · iapply ownSlice_nil
+    isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
+    · ileft; ipureintro; exact Htos.2
   wp_apply wp_KEP as %kv #Hkv
   wp_apply wp_slice_literal (V := GoInterface) [kv]
   try (isplitr; (ipureintro; rfl))

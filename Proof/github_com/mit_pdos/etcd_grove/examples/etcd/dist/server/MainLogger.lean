@@ -448,7 +448,7 @@ theorem MainLogger.wp_proof
         isplitl [Hkeep]
         · iexact Hkeep
         iexact Hcca0'
-        ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
+        ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
       imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
@@ -720,7 +720,7 @@ theorem MainLogger.wp_proof
       isplitr
       · iexact Hntls
       iexact Hbon
-      ipureintro; exact ⟨HEa, HEam, rfl, rfl, rfl, HEl, hrau⟩
+      ipureintro; exact ⟨HEa, HEam, rfl, ⟨rfl, rfl⟩, rfl, HEl, hrau⟩
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
     icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
       (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩

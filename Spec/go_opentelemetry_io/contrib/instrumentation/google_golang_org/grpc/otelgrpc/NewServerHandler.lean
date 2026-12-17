@@ -43,10 +43,14 @@ function itself an `opaque` body, the claim `NewServerHandler.implOk`: `notes/ax
 (#94 pinS srvctx, 2026-12-16, ledger) The contexts `TagConn` and `TagRPC` return are `*valueCtx`s,
 `*cancelCtx`s or `*timerCtx`s (`statsCtxOk`'s `grpcRunCtx`, `grpcSrvCtxTy`): `TagConn` returns its argument,
 of that type by its precondition (`stats_handler.go:95-97`), `TagRPC`'s one return is `context.WithValue(…)`
-(`:162`); its tracer's `Start` is handed `trace.ContextWithRemoteSpanContext(…)`, a `WithValue` (`:145-149`). -/
+(`:162`); its tracer's `Start` is handed `trace.ContextWithRemoteSpanContext(…)`, a `WithValue` (`:145-149`).
+(#94 pin32 G2, 2026-12-17, ledger) One of the options sets the tracer provider (`otelSrvProvOpt`: etcd builds the
+handler only with tracing on, with `TracerOptions` that include `WithTracerProvider`, etcd d3feef9bc
+`server/etcdserver/api/v3rpc/grpc.go:67-68`, `server/embed/config_tracing.go:98-107`), so the spans in the
+handler's contexts are the caller's provider's. -/
 abbrev otelgrpc.NewServerHandler.spec : Prop :=
   ∀ (sl : GoSlice) (os : List GoInterface),
-  {{ (sl ↦*□ os ∗ [∗list] o ∈ os, otelSrvOptOk o : IProp GF) }}
+  {{ (sl ↦*□ os ∗ ([∗list] o ∈ os, otelSrvOptOk o) ∗ (∃ o, ⌜o ∈ os⌝ ∗ otelSrvProvOpt o) : IProp GF) }}
     (App (Val (@! go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.NewServerHandler))
       (Val #sl))
   {{ (h : GoInterface), RET #h; ∃ l : Loc, ⌜h = interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #l⌝ ∗

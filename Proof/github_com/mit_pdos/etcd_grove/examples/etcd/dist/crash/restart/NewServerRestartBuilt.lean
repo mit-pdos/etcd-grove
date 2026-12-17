@@ -84,7 +84,7 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
 /-- **The deployment's configuration facts the start law reads** (I-CU; `memberUpLK`'s, as `memberBuiltLK` carries
 them): no tracer, no watch progress notifications, the transaction bound, client certificates off. -/
 def startCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧ cfg.MaxTxnOps' = W64 128 ∧
+  (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧ cfg.MaxTxnOps' = W64 128 ∧
     cfg.ClientCertAuthEnabled' = false
 
 end rows

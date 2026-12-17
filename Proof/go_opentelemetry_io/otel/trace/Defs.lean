@@ -69,9 +69,8 @@ stats handler's or a request's context) or a tracer's `Start` (`traceutil.Tracer
 handler only `if s.Cfg.EnableDistributedTracing` (etcd `server/etcdserver/api/v3rpc/grpc.go:67-69`, rev
 d3feef9bc) and always with `otelgrpc.WithTracerProvider(traceProvider)`, the SDK provider it builds
 (`server/embed/config_tracing.go:88-97`), whose spans (the SDK's `*recordingSpan`, `nonRecordingSpan`)
-are not translated. Caveat: with no provider option otelgrpc would start its spans with otel's global
-provider (not exercised by etcd); that is otelgrpc's own claim, which `otelgrpc.NewServerHandler.implOk`
-states over `trace.isSpanRaw` (`grpcStatsHandlerOkRaw`), not through this disjunct. -/
+are not translated. (With no provider option otelgrpc would start its spans with otel's global provider:
+`otelgrpc.NewServerHandler.implOk` requires one, `otelSrvProvOpt`, #94 pin32 G2.) -/
 def trace.isSpan (sp : GoInterface) : IProp GF :=
   iprop((∃ x : trace.noopSpan, ⌜sp = interface.mkOk trace.noopSpan.ty #x⌝) ∨
     callerSupplied (trace.isSpanRaw sp))
@@ -121,18 +120,6 @@ def trace.spanCtxOk (ctx : GoInterfaceOk) : IProp GF :=
 instance trace.spanCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (trace.spanCtxOk (GF := GF) ctx) := by
   unfold trace.spanCtxOk; infer_instance
-
-/-- `trace.spanCtxOk` over `trace.isSpanRaw` (#94 pin428 G2): the form `grpcRunCtxRaw` (otelgrpc's own
-claim about its stats handler's contexts) states. Equivalent (`trace.spanCtxOk_iff_raw`). -/
-def trace.spanCtxOkRaw (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ R : GoInterface → Prop,
-    □ (∀ v : GoInterface, ⌜R v⌝ -∗ (⌜v = GoInterface.nil⌝ ∨ trace.isSpanRaw v)) ∗
-    □ ({{ True }} (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #trace.spanKeyVal))
-      {{ (v : GoInterface), RET #v; ⌜R v⌝ }}))
-
-instance trace.spanCtxOkRaw_persistent (ctx : GoInterfaceOk) :
-    Persistent (trace.spanCtxOkRaw (GF := GF) ctx) := by
-  unfold trace.spanCtxOkRaw; infer_instance
 
 end defs
 
@@ -193,35 +180,6 @@ theorem trace.isSpan_raw (sp : GoInterface) :
     iapply trace.isSpanRaw_noopSpan
   · iapply callerSupplied_elim
     iexact H
-
-/-- `trace.spanCtxOk` and `trace.spanCtxOkRaw` are the same fact (`trace.isSpan_raw`, `trace.isSpan_of_raw`). -/
-theorem trace.spanCtxOk_raw (ctx : GoInterfaceOk) :
-    trace.spanCtxOk (GF := GF) ctx ⊢ trace.spanCtxOkRaw ctx := by
-  iintro #H
-  unfold trace.spanCtxOk trace.spanCtxOkRaw
-  icases H with ⟨%R, #HR, #HV⟩
-  iexists R
-  isplitl []
-  · imodintro
-    iintro %v %hv
-    icases HR $$ %v %hv with (%hn | #Hs)
-    · ileft; ipureintro; exact hn
-    · iright; iapply trace.isSpan_raw $$ Hs
-  · iexact HV
-
-theorem trace.spanCtxOk_of_raw (ctx : GoInterfaceOk) :
-    trace.spanCtxOkRaw (GF := GF) ctx ⊢ trace.spanCtxOk ctx := by
-  iintro #H
-  unfold trace.spanCtxOk trace.spanCtxOkRaw
-  icases H with ⟨%R, #HR, #HV⟩
-  iexists R
-  isplitl []
-  · imodintro
-    iintro %v %hv
-    icases HR $$ %v %hv with (%hn | #Hs)
-    · ileft; ipureintro; exact hn
-    · iright; iapply trace.isSpan_of_raw $$ Hs
-  · iexact HV
 
 end laws
 
