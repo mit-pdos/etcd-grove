@@ -211,8 +211,9 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       "#Hregs" ∷ ([∗list] sv ∈ svs, client.kvRegsAt sv) ∗
       "#Hws" ∷ ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
         isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ∗
+      "#Hnrs" ∷ ([∗list] sv ∈ svs, etcdKVNRAt sv.addr) ∗
       "%Hj" ∷ ⌜uint.nat j ≤ k ∧ bs.length = uint.nat j ∧ svs.map client.SrvAt.addr = bridges (uint.nat j) ∧
-        (∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr) ∧
+        (∀ sv ∈ svs, kvSame sv.γr.kv γk) ∧
         (∀ sv ∈ svs, v3rpc.memberOf g0.ρ.rd.raft g0.ρ.rd.kv sv.γr)⌝ : IProp GF)
       $$ [i Hbrsl Hbasl Hups Hcfree Hbfree]
   · iexists W64 0, [], [], []
@@ -231,6 +232,8 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iapply BigSepL.bigSepL_nil.2; itrivial
     isplitl
     · iapply BigSepL2.bigSepL2_nil.2; itrivial
+    isplitl
+    · iapply BigSepL.bigSepL_nil.2; itrivial
     ipureintro
     refine ⟨by omega, ?_⟩; simp [bridges]
   wp_for HI
@@ -262,6 +265,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     obtain ⟨⟨r, hr⟩, -, -, -, -, hstj, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
+    icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hupj with ⟨Hupj, #Hcca⟩
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
     obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
@@ -299,26 +303,21 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
         (fun cid mid R => iprop(etcdstart.tableAt xj.1.Client' (fun a =>
           iprop(etcdstart.etcdKVAt a E { xj.2.ρ with wait := γw } xj.2.ρ.rd cid mid ∗
-            etcdstart.watchRegAt a sj E xj.2.ρ.rd R)) ∗ ⌜noRefusalAt xj.1.Client'⌝)))
+            etcdstart.watchRegAt a sj E xj.2.ρ.rd R ∗ etcdKVNRAt a)))))
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
       · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-      ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd none gs'
-        lis xj.1.Client' cid mid R Hau $$ [Hg]
-      · iframe; iframe #
-      imod (etcdstart.kvWatch_served_tbl0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
+      imod (etcdstart.kvWatch_served_tblNR0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
         xj.1.Client' cid mid R Hrb48 Hrf rfl HLv Hms
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
       · iframe; iframe #
       imodintro
       iframe Htk
       iframe #
-      ipureintro
-      exact Hnr
-    icases Hsv with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Htb, %Hnr⟩)
+    icases Hsv with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Htb⟩)
     · cases serr with
       | nil => exact absurd rfl Hserr
       | ok ei => ?_
@@ -341,9 +340,9 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (try wp_auto)
     wp_apply (wp_StartBridge (bridgeAt j) xj.1.Client' (fun a =>
         iprop(etcdstart.etcdKVAt a E { xj.2.ρ with wait := γw } xj.2.ρ.rd cid mid ∗
-          etcdstart.watchRegAt a sj E xj.2.ρ.rd R))) $$ [Hbj] as %br %berr Hbr
+          etcdstart.watchRegAt a sj E xj.2.ρ.rd R ∗ etcdKVNRAt a))) $$ [Hbj] as %br %berr Hbr
     · iframe; iframe #
-    icases Hbr with (⟨%Hberr, Hob, ⟨#Hkv, #Hwr⟩, %Hfw⟩ | %Hberr)
+    icases Hbr with (⟨%Hberr, Hob, ⟨#Hkv, #Hwr, #Hnrb⟩, -⟩ | %Hberr)
     rotate_left
     · cases berr with
       | nil => exact absurd rfl Hberr
@@ -378,8 +377,11 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     ihave #Hrg : client.kvRegsAt (⟨bridgeAt j, E, xj.2.ρ.rd, cid, mid⟩ : client.SrvAt GF) $$ []
     · iapply etcdstart.etcdKVAt_regs (bridgeAt j) E { xj.2.ρ with wait := γw } xj.2.ρ.rd cid mid rfl
       iexact Hkv
-    ihave %Hnrb : ⌜noRefusalAt (bridgeAt j)⌝ $$ []
-    · ipureintro; exact Hfw Hnr
+    ihave #Hnrs' : [∗list] sv ∈ svs ++ [(⟨bridgeAt j, E, xj.2.ρ.rd, cid, mid⟩ : client.SrvAt GF)],
+        etcdKVNRAt (GF := GF) sv.addr $$ []
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe #
+    iclear Hnrs
     ihave Hobs : [∗list] br' ∈ bs ++ [br], ∃ addr : GoString, bridge.ownBridge br' addr false
       $$ [Hobs Hob]
     · iapply BigSepL.bigSepL_snoc.2
@@ -424,6 +426,8 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iexact Hregs'
     isplitr
     · iexact Hws'
+    isplitr
+    · iexact Hnrs'
     ipureintro
     have hmemj : xj.2 ∈ gs := List.mem_of_getElem? hgj
     refine ⟨by omega, by simp [Hj.2.1], ?_, ?_, ?_⟩
@@ -435,7 +439,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       · exact Hj.2.2.2.1 sv h
       · simp only [List.mem_singleton] at h
         subst h
-        exact ⟨hstj, Hnrb⟩
+        exact hstj
     · intro sv hsv
       rcases List.mem_append.1 hsv with h | h
       · exact Hj.2.2.2.2 sv h

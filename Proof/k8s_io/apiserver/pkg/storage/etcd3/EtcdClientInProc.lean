@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 
 `inProcEtcd ms V`: a client of the in-process members `ms` (`client.SrvAt`), whose handle is `New`'s
 client of them (`isNewClient`, sending a write at most once, each member's KV registered), with an
-update at every member's KV, live when no member refuses connections. `inProcEtcd_laws`: its laws,
+update at every member's KV, always live (`live := True`: no law reads it, #92). `inProcEtcd_laws`: its laws,
 from the in-process specs of the calls (hypotheses, which the linking modules pass).
 -/
 module
@@ -177,8 +177,8 @@ def inProcEtcd [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (ms : List (client.SrvAt GF)) (V : client.WEnv GF) : K8sEtcd GF where
   kvs := ms.map (fun x => x.γr.kv)
   -- read by none of the laws (#92: a range error's soundness is the handle's, `clientWriteOnce`'s
-  -- `kvWriteNR`); `True` once the `noRefusalAt` certificate is deleted
-  live := ∀ x ∈ ms, noRefusalAt x.addr
+  -- `kvWriteNR`, the members' never-refusing flags)
+  live := True
   eps := ms.map client.SrvAt.addr
   handle cl := iprop(isNewClient cl (ms.map client.SrvAt.addr) V ∗
     client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗ [∗list] x ∈ ms, client.kvRegsAt x)

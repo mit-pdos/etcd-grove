@@ -36,6 +36,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchEnvL
+public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 
 @[expose] public section
 
@@ -120,6 +121,55 @@ abbrev wpfx : GoString := go!"k"
 
 end wmems
 
+section nr
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **Each member's flags are the members'** (#92): the KV methods' never-refusing flags at each
+address of `l.map f` (`etcdKVNRAt`) are the flags of `name` at the whole list (`isGrpcRpcsNR`), for a
+name each address flags. -/
+theorem isGrpcRpcsNR_of_kvNR {α : Type _} (f : α → GoString) (name : GoString)
+    (h : ∀ a, etcdKVNRAt (GF := GF) a ⊢ isGrpcRpcNR a name) :
+    ∀ l : List α, ([∗list] x ∈ l, etcdKVNRAt (GF := GF) (f x)) ⊢ isGrpcRpcsNR (l.map f) name
+  | [] => by iintro -; rw [List.map_nil]; unfold isGrpcRpcsNR; itrivial
+  | [x] => by
+    iintro H
+    rw [List.map_cons, List.map_nil]
+    iapply (h (f x))
+    iapply (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ x => etcdKVNRAt (f x))).1 $$ H
+  | x :: y :: rest => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, Hr⟩
+    have ih := isGrpcRpcsNR_of_kvNR f name h (y :: rest)
+    rw [List.map_cons] at ih
+    rw [List.map_cons, List.map_cons]
+    unfold isGrpcRpcsNR
+    isplitl [Ha]
+    · iapply (h (f x)) $$ Ha
+    · iapply ih $$ Hr
+
+/-- **The members' flags give a client of all of them its writes sent at most once** (#92;
+`client.etcdKVNRAt_kvWriteNR` at a list of addresses). -/
+theorem kvWriteNR_of_kvNR {α : Type _} (f : α → GoString) (l : List α) :
+    ([∗list] x ∈ l, etcdKVNRAt (GF := GF) (f x)) ⊢ kvWriteNR (l.map f) := by
+  iintro #H
+  unfold kvWriteNR
+  iright
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_kvNR f _ (fun a => by
+      iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨#Hp, -⟩; iexact Hp) l) $$ H
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_kvNR f _ (fun a => by
+      iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨-, -, #Hd, -⟩; iexact Hd) l) $$ H
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_kvNR f _ (fun a => by
+      iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨-, -, -, #Ht, -⟩; iexact Ht) l) $$ H
+  iapply (isGrpcRpcsNR_of_kvNR f _ (fun a => by
+    iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨-, #Hr, -⟩; iexact Hr) l) $$ H
+
+end nr
+
 section cluster
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -142,8 +192,9 @@ def clusterUp (k : Nat) (bootLog : List EntryM) (srvs brs : GoSlice) (kc : Loc) 
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #kc)) ∗
     isNewClient cl (bridges k) V ∗
     ⌜ss.length = k ∧ svs.map EtcdGrove.client.SrvAt.addr = bridges k ∧ γk.log0 = [[], []] ∧
-      ∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr⌝ ∗
+      ∀ sv ∈ svs, kvSame sv.γr.kv γk⌝ ∗
     ([∗list] sv ∈ svs, EtcdGrove.client.kvRegsAt sv) ∗
+    ([∗list] sv ∈ svs, etcdKVNRAt sv.addr) ∗
     ([∗list] s ∈ ss, ∃ id : w64, etcdstart.srvPeerCtl γn s id) ∗
     ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
     etcdKV γk (kvModelSt γk (bootEntries bootLog)) ∗

@@ -117,17 +117,16 @@ theorem MainPartition.wp_proof
   subst Hok
   (try wp_auto)
   iunfold k8s_compactorN.clusterUp at Hup
-  icases Hup with ⟨%γk, %γn, %ss, %bs, %ms, %ws, %γrc, #Hss, Hbs, Hba, %Hal, #Hregs, Hctl, Hobs,
+  icases Hup with ⟨%γk, %γn, %ss, %bs, %ms, %ws, %γrc, #Hss, Hbs, Hba, %Hal, #Hregs, #Hnrs, Hctl, Hobs,
     Hetcd, #Hwregs, %Hwf⟩
   imod ownSlice_persist _ _ _ $$ Hbs with #Hbs
   imod ownSlice_persist _ _ _ $$ Hba with #Hba
   obtain ⟨-, Hsva, hlog₁, hkr₀, Hsv⟩ := Hal
   obtain ⟨hsrc, hlogc, hmem⟩ := Hwf
-  have hnr : ∀ a ∈ k8s_compactorN.bridges k, noRefusalAt a := by
-    intro a ha
-    rw [← Hsva] at ha
-    obtain ⟨sv, hsv, rfl⟩ := List.mem_map.1 ha
-    exact (Hsv sv hsv).2
+  -- (D29) a write sent at most once: every bridge's KV methods never refuse (#92)
+  ihave #Hnrw : kvWriteNR (GF := GF) (k8s_compactorN.bridges k) $$ []
+  · rw [← Hsva]
+    iapply (k8s_etcd3N.kvWriteNR_of_kvNR EtcdGrove.client.SrvAt.addr ms) $$ Hnrs
   have hmsne : ms ≠ [] := by
     intro h
     have := congrArg List.length Hsva
@@ -145,9 +144,9 @@ theorem MainPartition.wp_proof
       | cons _ _ => simp at Hwsl
     | cons x _ => exact ⟨x, rfl⟩
   have hsv0m : sv0 ∈ ms := List.mem_of_getElem? hsv0
-  have hs0 : kvSame sv0.γr.kv γk := (Hsv sv0 hsv0m).1
+  have hs0 : kvSame sv0.γr.kv γk := Hsv sv0 hsv0m
   have hsame : ∀ x ∈ ms, kvSame x.γr.kv sv0.γr.kv :=
-    fun x hx => kvSame_trans (Hsv x hx).1 (kvSame_symm hs0)
+    fun x hx => kvSame_trans (Hsv x hx) (kvSame_symm hs0)
   have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2]; exact hkr₀
   have hrb : receiptBound GF ≤ 2 ^ 62 := by omega
   have htb : threadBound GF ≤ 2 ^ 30 := by omega
@@ -200,7 +199,7 @@ theorem MainPartition.wp_proof
   (try wp_auto)
   -- the writer's client: refusal-free, its KV handle
   ihave #Hone1 : client.clientWriteOnce (GF := GF) wcl (k8s_compactorN.bridges k) $$ []
-  · iunfold client.clientWriteOnce; ipureintro; exact hnr
+  · iunfold client.clientWriteOnce; iexact Hnrw
   imod (client.isKv_of_newClient wcl ms (k8s_compactorN.bridges k) V sv0.γr.kv Hsva hsame hrb)
     $$ [Hwnc Hone1 Hregs] with ⟨%wapi, #Hwkvf, #Hwkv⟩
   · iframe #
@@ -258,7 +257,7 @@ theorem MainPartition.wp_proof
     subst Hcerr
     (try wp_auto)
     ihave #Hone2 : client.clientWriteOnce (GF := GF) cl (k8s_compactorN.bridges k) $$ []
-    · iunfold client.clientWriteOnce; ipureintro; exact hnr
+    · iunfold client.clientWriteOnce; iexact Hnrw
     imod (client.isKv_of_newClient cl ms (k8s_compactorN.bridges k) V sv0.γr.kv Hsva hsame hrb)
       $$ [Hnc Hone2 Hregs] with ⟨%capi, #Hckvf, #Hckv⟩
     · iframe #
