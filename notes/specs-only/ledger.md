@@ -483,6 +483,52 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-17: the backend's safe-range delete right and append premise, for a non-blocking defragmentation (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, plan step 2; refines (e) of the entry below)
+
+- **Spec.** `backend.backend.LockForSafeRangeDelete.spec`, `backend.backend.UnlockForSafeRangeDelete.spec`
+  (`safeRangeDeleteMu` read side, resource `fun _ => True`), `backend.batchTxBuffered.UnsafeDelete.spec`
+  (and `batchTx.UnsafeDelete`), `isBackend`'s `safeRangeDeleteMu` conjunct (`InvBackend.lean`);
+  `backend.batchTxBuffered.UnsafePut.spec`/`UnsafeSeqPut.spec` (the append premise, read only).
+  SpecPlan: `backend__Defrag` (its statement), `LockForSafeRangeDelete` (none).
+- **Defect.** Nothing in the backend's contract stops a safe-range delete while `defragNonBlocking`
+  (`backend.go:703-1047`) copies the database from a bbolt read transaction and then, stopped, copies only the
+  safe-range buckets' keys above the last one it copied (`catchUpDefrag`): `safeRangeDeleteMu` guards `True`, so a
+  proof of `Defrag` cannot know that the keys it copied in bulk are all still there, the condition under which
+  the catch-up's copy equals the database (a key deleted after the bulk read would survive the defragmentation).
+- **Evidence.** The Go: `Defrag` holds `safeRangeDeleteMu.Lock()` for its whole run (`backend.go:708-709`);
+  the one safe-range bucket is `key` (`schema/bucket.go:43-65`: `Key` alone has `safeRangeBucket: true`, the only
+  `RegisterSafeRangeBucket` caller); its one deleter is the compaction job's `tx.UnsafeDelete(schema.Key, …)`
+  (`kvstore_compaction.go:73`), under `s.b.LockForSafeRangeDelete()` held for the whole job
+  (`kvstore_compaction.go:31`); no `UnsafeDeleteBucket(Key)` exists. Its writers are `storeTxnWrite.put`
+  (`kvstore_txn.go:259`) and `storeTxnWrite.delete`'s tombstone (`:323`), both `UnsafeSeqPut` at
+  `(beginRev+1, len(changes))` (and `'t'`), above every key of the bucket since every key's main revision is at
+  most `currentRev = beginRev` (write transactions serialized by the batch lock; `restore` sets `currentRev` to
+  the bucket's largest); outside mvcc, only etcdutl's offline `unsafeBumpBucketsRevision`
+  (`v3_snapshot.go:406`, `latest.Main + amount`, above the latest; no server runs). Lease (`schema/lease.go`) and
+  auth (`schema/auth*.go`) write only non-safe-range buckets (`Lease`, `Meta`, `Auth`, `AuthUsers`,
+  `AuthRoles`), which the catch-up recopies whole. So every safe-range put already appends, and every
+  safe-range delete already holds the read side: no Go finding.
+- **Change (before → after).** (1) The append premise needs no change: `UnsafePut.spec` and `UnsafeSeqPut.spec`
+  already take, for a safe-range bucket (`P.SB`), that every committed key of the bucket is below the put's
+  (`(bktOf st.C bi.name).lookup kc = some vc → strLt kc kb`) and that it is not a pending delete
+  (`st.dl.lookup (bi.name, kb) = none`); the entry below's "take above every key" is already there, and mvcc
+  discharges it today. (2) The delete right: a new fractional ghost token `srdRight γ q` (a new name of
+  `BNames`), `safeRangeDeleteMu`'s resource `fun q => srdRight γ q` in place of `fun _ => True`;
+  `LockForSafeRangeDelete`'s post gains `∃ q, srdRight γ q`, `UnlockForSafeRangeDelete` takes it back;
+  `UnsafeDelete` on a safe-range bucket (`P.SB bi.name = true`) takes `srdRight γ q` and returns it (beside
+  `dlPut`, which stays: it is the compacting store's half of the deleted entries, held outside the lock, as the
+  scheduled-compaction key's put needs it). Its one caller, the compaction job, holds the read side for the
+  whole job, so its proof threads the share from the lock to its deletes. (3) The backend invariant gains a
+  defragmentation mark: `∃ m, ghostVar γ.dmark (1/2) m ∗ (m = some D0 → D0 ⊆ the committed safe-range
+  image ∧ no safe-range delete pending)`, `srdRight γ q` being `ghostVar γ.dmark (q/2) none`, so only the
+  holder of the whole right (the writer side, `Defrag`) can set a mark, and a deleter's share proves the mark
+  unset. `Defrag` sets it (`D0 = ∅`) once its `ForceCommit` (`backend.go:735`, after the `Lock`) has committed
+  the deletes compactions left pending, raises `D0` to the image its bulk-read transaction sees at `Begin`
+  (the bulk-read lemma: `bbolt.DB.Begin(false)`'s atomic update over `boltStateV`, the step `backend.Snapshot`'s proof (2026-11-21, B4) already takes with the commit invariant open to run `reg_take`, factored out with a caller-chosen ghost update at the committed data, so that `Snapshot`'s proof and `Defrag`'s share it), and clears it before `Unlock`. From the mark and (1), every key committed in a
+  safe-range bucket after the bulk read is above every key of `D0`, and `D0` is still committed at the
+  catch-up: its correctness. All untrusted (proved specs); no axiom, no trusted text, no top-level statement changed.
+- **Decision:** approved, coordinator-E, #92 (2026-12-17).
+
 ## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- unprovable over the real code: nothing says the advertised URLs are the member's entry, so `URLStringsEqual` may resolve DNS (m1-adv helper, etcd-grove-d4 M1; branch `m1-adv/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a `?` hypothesis of the
