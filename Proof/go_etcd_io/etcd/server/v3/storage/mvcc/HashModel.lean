@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactIdx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 public import Spec.hash.crc32.Model
 
 @[expose] public section
@@ -125,7 +126,7 @@ first where it has it, with the second elsewhere). At the fork's `3677461a6` bot
 set, so this is `hashCut.law` at the finished cut (`cutEntsAt L prev` is an `entsCutAt L prev` cut);
 false before it (`issues/etcd-hashkv-stored-compaction-hash-differs.md`). -/
 abbrev storedFresh.law : Prop :=
-  ∀ (L : Log) (prev r : Int), LogWf L → -1 ≤ prev → prev < r → r < L.length →
+  ∀ (L : Log) (prev r : Int), LogWf L → LogWf' L → LogB L → -1 ≤ prev → prev < r → r < L.length →
     compactHashOf L prev r = hashOfLog L prev r
 
 /-! ## `hashPrefix.law` -/
@@ -233,6 +234,108 @@ abbrev kiKeepAvail.law : Prop :=
     sint.Z x.main ≤ sint.Z c → kiKeep r (kiOfKey (evsOf L) k) = some x →
     kiAvail c (kiOfKey (evsOf L) k) = some x
 
+/-! ### `kiKeepAvail.law` -/
+
+/-- The first revision of a generation is at or below every one of its revisions, main-wise. -/
+theorem head_main_le {revs : List Rev} (hs : revs.Pairwise Rev.lt) {x : Rev} (hx : x ∈ revs) :
+    sint.Z (revs.headD Rev.zero).main ≤ sint.Z x.main := by
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hx
+  have hpos : 0 < revs.length := by omega
+  have := sorted_main_le hs (Nat.zero_le j) hj
+  rw [List.headD_eq_head?_getD, List.head?_eq_getElem?, List.getElem?_eq_getElem hpos]
+  exact this
+
+/-- **`keep` at `r` chooses, at or below `c ≤ r`, only what compaction at `c` keeps**, on a sorted key
+index (`KiS`). -/
+theorem kiKeep_avail {ki : KeyIndex} (hs : KiS ki) (r c : w64) (x : Rev)
+    (hcr : sint.Z c ≤ sint.Z r) (hxc : sint.Z x.main ≤ sint.Z c) (h : kiKeep r ki = some x) :
+    kiAvail c ki = some x := by
+  have hne := hs.wf.ne
+  rw [kiKeep_keepOf] at h
+  generalize hgi : compactGenIdx r ki.gens = gi at h
+  have hgil : gi < ki.gens.length := by rw [← hgi]; exact compactGenIdx_lt r ki.gens hne
+  generalize hg : ki.gens.getD gi Gen.empty = g at h
+  unfold keepOf at h
+  -- the walk at `r` stops at `x`, the last revision with main at or below `r`
+  obtain ⟨j, hj, hjx, hjall⟩ : ∃ (j : Nat) (hj : j < g.revs.length), g.revs[j] = x ∧
+      ∀ (k : Nat) (hk : k < g.revs.length), j < k → sint.Z r < sint.Z g.revs[k].main := by
+    rcases genWalk_pAbove_spec g.revs r with ⟨hw, -⟩ | ⟨j, hj, hw, -, hall⟩
+    · simp only [hw, ↓reduceIte] at h; cases h
+    · refine ⟨j, hj, ?_, hall⟩
+      simp only [hw] at h
+      split at h
+      · cases h
+      · split at h
+        · cases h
+        · simp only [Option.some.injEq] at h
+          rw [← h]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
+  have hxg : x ∈ g.revs := hjx ▸ List.getElem_mem hj
+  have hxgi : x ∈ (ki.gens.getD gi Gen.empty).revs := by rw [hg]; exact hxg
+  -- compaction at `c` stops at the same generation
+  have hle : compactGenIdx c ki.gens ≤ gi := by
+    rw [← hgi]; exact (compactGenIdx_compact_ge hs.wf c r hcr).1
+  have heq : compactGenIdx c ki.gens = gi := by
+    apply Nat.le_antisymm hle
+    apply Nat.le_of_not_lt
+    intro hlt
+    generalize hgc : compactGenIdx c ki.gens = gc at hlt
+    rcases compactGenIdx_stop c ki.gens hne with hs1 | hs1
+    · rw [hgc] at hs1; omega
+    · rw [hgc] at hs1
+      -- the generation `gc` ends at `t`, before `x`
+      have hgcne : (ki.gens.getD gc Gen.empty).revs ≠ [] := hs.wf.nonlast gc (by omega)
+      have ht : (ki.gens.getD gc Gen.empty).revs.getLastD Rev.zero ∈ (ki.gens.getD gc Gen.empty).revs := by
+        rw [List.getLastD_eq_getLast?, List.getLast?_eq_getLast hgcne]; exact List.getLast_mem hgcne
+      have htx := Rev.lt_main_le (hs.cross hlt hgil ht hxgi)
+      -- the next generation's first revision `f`, between `t` and `x`
+      have hnne : (ki.gens.getD (gc + 1) Gen.empty).revs ≠ [] := by
+        rcases Nat.lt_or_eq_of_le (show gc + 1 ≤ gi by omega) with h1 | h1
+        · exact hs.wf.nonlast (gc + 1) (by omega)
+        · rw [h1]; exact List.ne_nil_of_mem hxgi
+      have hf : (ki.gens.getD (gc + 1) Gen.empty).revs.headD Rev.zero ∈
+          (ki.gens.getD (gc + 1) Gen.empty).revs := by
+        rw [List.headD_eq_head?_getD, List.head?_eq_getElem?,
+          List.getElem?_eq_getElem (List.length_pos_iff.2 hnne)]
+        exact List.getElem_mem _
+      have htf := Rev.lt_main_le (hs.cross (show gc < gc + 1 by omega) (by omega) ht hf)
+      have hfx : sint.Z ((ki.gens.getD (gc + 1) Gen.empty).revs.headD Rev.zero).main ≤ sint.Z x.main := by
+        rcases Nat.lt_or_eq_of_le (show gc + 1 ≤ gi by omega) with h1 | h1
+        · exact Rev.lt_main_le (hs.cross h1 hgil hf hxgi)
+        · rw [h1]; exact head_main_le (hs.gen_sorted hgil) hxgi
+      obtain ⟨f, rest, hfr⟩ := List.exists_cons_of_ne_nil hnne
+      have hfeq : (ki.gens.getD (gc + 1) Gen.empty).revs.headD Rev.zero = f := by rw [hfr]; rfl
+      rw [hfeq] at htf hfx
+      have hadv : genAdv c (ki.gens.getD gc Gen.empty) (ki.gens.getD (gc + 1) Gen.empty) = true := by
+        unfold genAdv genRecreatedAt tombZ
+        rw [hfr]
+        simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+        omega
+      rw [hadv] at hs1; cases hs1
+  -- the walk at `c` stops at `x` too
+  unfold kiAvail
+  simp only [heq, hg]
+  rcases genWalk_pAbove_spec g.revs c with ⟨-, hall⟩ | ⟨j', hj', hw, hj'c, hall'⟩
+  · have := hall x hxg; omega
+  · have hjj : j' = j := by
+      apply Nat.le_antisymm
+      · apply Nat.le_of_not_lt
+        intro hlt
+        have := hjall j' hj' hlt
+        omega
+      · apply Nat.le_of_not_lt
+        intro hlt
+        have := hall' j hj hlt
+        rw [hjx] at this
+        omega
+    subst hjj
+    rw [hw, if_neg (by omega)]
+    simp only [Int.toNat_natCast, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj', hjx,
+      Option.getD_some]
+
+theorem kiKeepAvail_holds : kiKeepAvail.law := by
+  intro L k r c x hb hcr hxc h
+  exact kiKeep_avail (kiOfKey_KiS L hb k) r c x hcr hxc h
+
 /-- No entry of a well-formed log is at revision `0`. -/
 theorem logEnts_main_pos (L : Log) (hwf : LogWf L) (hb : LogB L) (e : KvEnt)
     (he : e ∈ logEnts L 0 L.length) : 0 < sint.Z e.rev.main := by
@@ -289,6 +392,30 @@ theorem hashCut_holds (hK : kiKeepAvail.law) : hashCut.law := by
     have h2 : decide (∃ e', e' ∈ ents ∧ e'.rev = e.rev) = true := decide_eq_true ⟨e, hin, rfl⟩
     rw [h2, Bool.and_true]
   · rw [decide_eq_false hw, Bool.false_and]
+
+/-- **`hashCut.law`, proved.** -/
+theorem hashCut_holds' : hashCut.law := hashCut_holds kiKeepAvail_holds
+
+/-- The finished compaction's bucket is a cut of the history. -/
+theorem cutEntsAt_cut [GooseExts] (L : Log) (c : Int) (hb : LogB L) (hwf : LogWf' L) :
+    entsCutAt L c (cutEntsAt L c) := by
+  refine ⟨List.filter_sublist, fun e he hne => ?_, fun e₁ h₁ e₂ h₂ hk hlt hne₂ hin₁ => ?_⟩
+  · unfold cutEntsAt at hne
+    rw [List.mem_filter] at hne
+    exact Classical.byContradiction fun hd => hne ⟨he, by simpa using hd⟩
+  · unfold cutEntsAt at hne₂ hin₁
+    rw [List.mem_filter] at hne₂ hin₁
+    have hd₂ : KeyDel L c (revBytes e₂.rev e₂.tomb) :=
+      Classical.byContradiction fun hd => hne₂ ⟨h₂, by simpa using hd⟩
+    have hd₁ := snap.KeyDel_down hb hwf h₁ h₂ hk hlt hd₂
+    have := hin₁.2
+    simp only [decide_eq_true_eq] at this
+    exact this hd₁
+
+/-- **`storedFresh.law`, proved** (over the fork's `3677461a6`): `hashCut.law` at the finished cut. -/
+theorem storedFresh_holds [GooseExts] : storedFresh.law := by
+  intro L prev r hwf hwf' hb hp hpr hr
+  exact hashCut_holds' L prev r (cutEntsAt L prev) hwf hb hp (by omega) hr (cutEntsAt_cut L prev hb hwf')
 
 end mvcc
 end EtcdGrove
