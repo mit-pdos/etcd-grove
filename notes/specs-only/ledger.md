@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-17: the no-refusal certificate's trusted text deleted: `etcd_noRefusal`, `etcd_noOtherRefusal`, `grpcSrvAtLis`, `noRefusalAt`, `noOtherRefusalAt`, `grpcInvokerOk`'s certificate clause, `grpcServeTokAt`'s bound-server disjunct, `bridge.New`'s post conjunct (zeldovich-proving-2, branch `p2-norefusal/2026-12-17`; #92 7797631237, approved in principle by coordinator-E 7797670062; `notes/grpc-nr-e.md` "Retirement plan")
+
+- **Spec.** The axioms `etcd_noRefusal`, `etcd_noOtherRefusal` (`v3rpc/NoRefusal.lean`, deleted), `grpcSrvAtLis`
+  (`InvGrpcServer.lean`); the opaques `noRefusalAt`, `noOtherRefusalAt` (`InvGrpc.lean`); `grpcInvokerOk`
+  (`ClientConn.Invoke`'s axiom, and the clientv3 handle the seven `etcd_dist` client axioms take), `grpcServeTokAt`
+  (`Server.Serve`'s axiom's precondition), `bridge.New.spec` (an axiom). SpecPlan: no counterpart.
+- **Defect.** `etcd_noRefusal` could not become a theorem with its statement: its conclusion is `⌜noRefusalAt addr⌝`, an
+  opaque pure fact about an address string that only an axiom produces. What it stood for (etcd's KV handlers and unary
+  chain never refuse at an auth-off voter) is proved (`etcd_*RunNRM`, `srvInterceptorNR`), and every in-process user now
+  reads the table flag (`isGrpcRpcsNR`, `etcdKVNRAt`) instead (this branch).
+- **Evidence.** Polarity walk of every trust-base axiom (`/shared/tmp/ps2/norefusal/C/`, the walker of
+  `etc/AxiomTokCheck.lean`): `grpcServeTok*` occur only negatively (Serve's pre): a disjunct fewer asks more.
+  `grpcInvokerOk` occurs only positively (Invoke's post-side invoker; the dist axioms' handle): a conjunct fewer gives less.
+  `noRefusalFor` (now the flag alone) occurs positively in the seven dist axioms, every occurrence under `⌜kvMethod
+  method⌝` (`modePre .write`, `ifcErrOut`); their Go (`client/v3/lease.go:222-263`, `watch.go:304,413,1069`) issues only
+  Lease unary calls and the Watch stream, never a KV method, so the narrowing claims nothing more.
+- **Change.** Deletions only (before/after verbatim in #92's review post). No axiom added.
+- **Decision:** pending coordinator-E's review, #92.
+
 ## 2026-12-17: `cluster3.StartBridge`'s post drops the bridge's `noRefusalAt` implication; the no-refusal flags come through its `P` (norefusal helper G, branch `p2-norefusal-G/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
 
 - **Spec.** `cluster3.StartBridge.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartBridge.lean`,
