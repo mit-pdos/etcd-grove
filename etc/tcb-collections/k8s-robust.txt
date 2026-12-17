@@ -13,9 +13,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
 axiom Client.Close.implOk 167685397474556114
-axiom EtcdServer.leaseTimeToLive.implOk 17402262675914085406
-axiom EtcdServer.monitorClusterVersions.implOk 16753707312365420927
-axiom EtcdServer.monitorStorageVersion.implOk 13444239178356474853
+axiom EtcdServer.leaseTimeToLive.implOk 16847926165125431697
+axiom EtcdServer.monitorClusterVersions.implOk 7340828298428449274
+axiom EtcdServer.monitorStorageVersion.implOk 10345940242693513749
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -57,7 +57,7 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Watch_dist.wp_proof 16829728737967811584
+axiom etcd_dist.Watch_dist.wp_proof 5383463958204465347
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -201,13 +201,13 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 7248666078381397327
-axiom txn.WarnOfExpensiveRequest.implOk 3417815202203318097
-axiom txn.WarnOfFailedRequest.implOk 15747016873576749235
+axiom txn.WarnOfExpensiveRequest.implOk 18410993443713992574
+axiom txn.WarnOfFailedRequest.implOk 590531531270848764
 axiom txnRequestStringer.String.implOk 7726264062660816175
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 2093797572787124105
+axiom v3rpc.logUnaryRequestStats.implOk 4536638269427812654
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom wait.Jitter.implOk 12862567208245482866
