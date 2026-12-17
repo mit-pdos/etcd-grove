@@ -126,6 +126,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txWriteBuffer__res
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txWriteBuffer__writeback
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.unsafeForEach
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.unsafeRange
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.verifyBulkCopyConsistency
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Assert
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.IsVerificationEnabled
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Verify
@@ -688,6 +689,10 @@ theorem readTx.wp_UnsafeForEach :
 theorem readTx.wp_UnsafeRange :
     EtcdGrove.backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.UnsafeRange.wp_proof baseReadTx.wp_UnsafeRange
+
+theorem wp_verifyBulkCopyConsistency :
+    EtcdGrove.backend.verifyBulkCopyConsistency.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.verifyBulkCopyConsistency.wp_proof verify.wp_Verify
 
 end links
 

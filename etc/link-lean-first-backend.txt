@@ -191,3 +191,5 @@ sync_Map__Store:
 sync_Map__Load:
 RegisterSafeRangeBucket: sync_Map__Store
 isRegisteredSafeRangeBucket: sync_Map__Load
+# (defrag plan step 2, 2026-12-17) the catch-up's consistency check: verification code, its closure not run with `ETCD_VERIFY` off
+verifyBulkCopyConsistency: verify_Verify
