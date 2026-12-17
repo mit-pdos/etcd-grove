@@ -60128,4 +60128,5 @@ Decision: applied with the proof (untrusted: a proved spec and its vocabulary; n
     generation authority.
   - Size: 4700-7300 lines touched.
 
-Decision: pending (coordinator-E).
+Decision: approved, coordinator-E, #92 (plain mode first as its own landing, then the crash-mode swap; the
+walk re-run against the final predicates before each landing).
