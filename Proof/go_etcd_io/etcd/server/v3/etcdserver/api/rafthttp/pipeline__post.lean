@@ -137,7 +137,7 @@ theorem rafthttp.pipeline.post.wp_proof
     itrivial
   -- `p.tr.pipelineRt.RoundTrip(req)`, with a fresh ticket and the message's deposit
   iunfold http.roundTripperOk at Hrt
-  icases Hrt with ⟨%ti, %Hti, #HRT⟩
+  icases Hrt with ⟨%ti, %Hti, -, #HRT⟩
   subst Hti
   simp only
   imod http.reqTicket_alloc with ⟨%γk, Htk⟩

@@ -1,0 +1,43 @@
+# Types and names only (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396): the package of the type of
+# `http.Request`'s field `MultipartForm` (`*multipart.Form`), which net/http must import for goose to translate
+# `Request`'s struct type (Code/net/http.toml). Nothing calls into it.
+translate = ["!*"]
+imports = ["!*"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a reference to
+# one from translated code, so no verified code reads them; each reason says why not running the initializer
+# is unobservable.
+[[skip]]
+names = ["emptyParams"]
+reason = """
+Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+function values (built, not called) and other package variables' values or addresses, with no call.
+Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
+has no effect beyond its variable."""
+
+[[skip]]
+names = ["ErrMessageTooLarge"]
+reason = """
+Its initializer calls, besides literals of constants and other variables' values: `errors.New` of
+a constant allocates an `*errorString`. So it terminates, cannot panic and has no effect beyond
+its variable."""
+
+[[skip]]
+names = ["multipartfiles", "multipartmaxparts", "multipartmaxheaders"]
+reason = """
+Their initializers call, besides literals of constants and other variables' values:
+`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
+is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
+its variable."""
+
+[[skip]]
+names = ["quoteEscaper"]
+reason = """
+Its initializer calls, besides literals of constants and other variables' values:
+`strings.NewReplacer` of an even number of constants allocates a replacer. So it terminates,
+cannot panic and has no effect beyond its variable."""
+# --- end of skipped package variables ---

@@ -958,6 +958,8 @@ public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.Uint64
 public import Proof.net.http.Axioms
 public import Perennial.Proof.time.Link
+public import Proof.net.http.WitTransport
+public import Proof.github_com.xiang90.probing.NewHandlerWit
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.strings.Link

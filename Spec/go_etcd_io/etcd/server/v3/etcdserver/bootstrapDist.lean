@@ -43,6 +43,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaxMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
 
 @[expose] public section
 
@@ -68,7 +69,7 @@ round-tripper contract `bootRTOk` for the other members' peer URLs, and (B4, int
 last conjunct `∃ H, bootNetOk H cfg U` included (hNS H7 (n), 2026-12-09, the ledger's entry of that date: N5 had added
 it to `bootstrap.spec` only; the dist callers derive it from `bootRTOk`, `etcd_dist.bootNetOk_of_bootRTOk`). (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
 extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
-abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
+abbrev bootstrap.specDist [π : Net.NetProtoGS] (Prt : GoInterface → IProp GF := transport.peerRtOk) : Prop :=
   -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
   -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
   bootFs.fsCtx.law (GF := GF) →
@@ -112,7 +113,17 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) }}
+
+/-- **`bootstrap.specDist` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
+2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; `bootstrap.specOneQ`'s docstring): at every `Q` with
+`bootstrap.rtQ Q` and `bootstrap.peerGetQ Q` (`isMemberBootstrapped`'s `GET /members` to the other members, through
+`getClusterFromRemotePeers`'s HTTP client calls), `bootstrap.specDist` with the round tripper's `transport.peerRtOkP Q`.
+The interim axiom `bootstrap.wp_proof_dist`'s statement; at `Q := httpPredsLit` it is `bootstrap.specDist`
+(`bootstrap.wp_proof_dist_lit`, `BootstrapLitLinked.lean`). -/
+abbrev bootstrap.specDistQ [π : Net.NetProtoGS] : Prop :=
+  ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q → bootstrap.peerGetQ (GF := GF) (hG := hG) Q →
+    bootstrap.specDist (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
 
 end spec
 

@@ -39,9 +39,12 @@ theorem rafthttp.createPostRequest.wp_proof
   wp_start as ⟨Hbody, #Hurls⟩
   obtain ⟨hs1, hs2, hs3, hs4, hs5, hs6, hs7, hs8, hs9, hhost⟩ := Hu
   wp_auto
+  ihave #Hurlp : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
+  · iPkgInit
   wp_apply (hURLString uu_ptr (DFrac.own 1) { u with Path' := path } hs1 hs2 hs3 hs4 hs5 hs6 hs7 hs8
       hs9) $$ [uu] as uu
-  · iexact uu
+  · iframe #
+    iexact uu
   (try wp_auto)
   wp_apply (hNewRequest go!"POST" _ body K u.Host' path rfl hhost Hpath (Or.inl rfl)) $$ [Hbody]
     as %req ⟨Hreq, Hstr⟩

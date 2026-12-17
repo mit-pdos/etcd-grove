@@ -38,10 +38,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerD
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 public import Proof.net.ListenProto
 public import Proof.os.GetenvLinked
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
@@ -147,9 +147,9 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
-          Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
+          Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
+          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds))
       v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)

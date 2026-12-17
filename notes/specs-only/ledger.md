@@ -59289,6 +59289,240 @@ No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (via the pinB lead).
 
+### 2026-12-16, #94 pinH H1v, zeldovich-proving-2, `http.reqURL_okP` / net/http's sealed predicates: a heap fact from a predicate that does not take the heap (false axiom)
+
+Spec: `Proof/net/http/Axioms.lean`, `http.reqURL_okP : reqURL_specP httpPredsLit` (old statement `reqURL_ok`,
+`reqURL_spec`, `Boundary.lean`); the opaque `http.reqRestRaw` (`Boundary.lean:846`), and the other 19 sealed opaques of
+`HttpPreds`.
+
+Defect: `reqRestRaw`'s type is `{GF} → Loc → GoString → GoString → GoString → List w8 → IProp GF`. Lean included none of
+the section's instance variables (`hG : HeapGS HasLC.hasLC GF`, `sem`), because the type does not use them. Its truth
+therefore cannot depend on the heap instance. `reqURL_okP` turns it into heap ownership at whatever `hG` it is
+instantiated with: `reqRestP Q r R ⊢ reqRestP Q r R ∗ ∃ up u, reqF "URL" r ↦□ up ∗ up ↦□ u`. This yields `False`:
+1. Get `reqRestRaw r …` under `hG` (`NewRequest_implOk`'s post).
+2. Allocate a fresh heap authority with the empty map, at a new ghost name `γ` (`own_alloc`; the `inG` is `hG`'s
+   `goose_na_heapGS`'s).
+3. Build `hG'`: `hG` with `goose_localGS.goose_na_heapGS` at `γ`.
+4. Instantiate `reqURL_okP` at `hG'`. It gives `reqF "URL" r ↦□ up` at `γ`, a fragment the empty authority excludes, so `False`.
+
+Without any instance games: a crash replaces `GooseLocalGS` (Perennial `GooseLang/Lifting.lean:736`, "Per-generation ghost state").
+A `reqRestRaw` fact kept in a crash-stable invariant then gives, through `reqURL_okP`, a points-to in the new
+generation's empty heap. The other 19 opaques have the same flaw (no `hG`; a check by the pin gate's `--interps`: an
+interpretation using the heap is rejected with a type mismatch). `reqURL_okP` is the only axiom of the unit that turns
+one into ownership outside a WP. The others are consumed or produced inside triples, where the instance is the
+program's.
+
+Evidence: the gate's `--interps` output on `p2-pinH` f7609f1c7cc (`reqRestRaw`'s type printed without
+`HeapGS`/`go.Semantics`); the derivation above (a formal one on request).
+
+Change (proposed):
+- (a) Declare each sealed opaque of `HttpPreds` that is an `IProp` with the heap instance (`include hG sem in`, or
+  explicit binders: `reqRestRaw [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) …`), and the
+  `HttpPreds` fields to match. The statements read the same: every use is already in a section with those instances,
+  which elaboration fills in. Their meaning becomes relative to the program's heap, which is what the docstrings say.
+  `httpCliP`/`httpSrvP` (address protocols: global, crash-stable) and `urlOf` (pure) stay as they are.
+- Alternatively, for `reqURL` alone: (b) move the URL field's `↦□` into `reqOwn` (a definition over the heap) and prove
+  `reqURL` as a theorem. That removes the axiom, but `NewRequest`/`WithContext` posts gain the fact (true:
+  go1.27.3 `request.go:925` `URL: u`; `WithContext` copies the struct, `request.go:373-381`), and the one consumer,
+  `rafthttp.checkPostResponse`, takes it from `reqOwn`.
+
+(a) is needed anyway for any reading of the unit that says something about the heap: #24 phase 7 S5's model, and
+H1v's request readings. No top-level statement changes (definitions gain instance arguments; the fingerprint will
+show the definitions' bodies change). Rebuilds the whole tree.
+
+Decision: approved coordinator-E on #94 7782237906 (heap instance on the sealed opaques) and 7782600396.
+
+### 2026-12-16, #94 pinH H1v (helper cli), zeldovich-proving-2, `http.CloseIdleConnections_implOk`: FALSE (proves `False`)
+
+Spec: `Proof/net/http/Axioms.lean`, axiom `http.CloseIdleConnections_implOk` (`CloseIdleConnections_implSpecP`); its old
+statement `CloseIdleConnections_spec` (`Boundary.lean:1917`, the axiom `CloseIdleConnections_ok` before pinH H0) has the
+same defect.
+
+Defect: the spec concludes `∃ tr : Loc, ⌜ti.v = #tr⌝` from `ti.ty = *Transport` and `roundTripperOkP Q H (ok ti)`. Neither
+fixes `ti.v`: `GoInterfaceOk` is an untyped pair (`Perennial/GooseLang/Lang.lean:438`), and `roundTripperOk H rt` holds
+vacuously for an `H` none of whose requests is sendable (its triple's precondition has `□ (H.proto R.host).req R γk`). With
+`H := ⟨fun _ => P⟩`, `P.req := fun _ _ => False`, and `ti := ⟨*Transport, PanicV #()⟩`, `roundTripperOkP httpPredsLit H (ok ti)`
+is a theorem, so the axiom gives `⊢ ⌜∃ tr, PanicV #() = #tr⌝`, and `intoVal_ne_PanicV` (Perennial `GooseLang/Lang.lean:411`)
+refutes it: `False`, in every instance (`#print axioms`: propext, Classical.choice, Quot.sound,
+CloseIdleConnections_implOk). Also false of Go without deriving `False`: at `ti := ⟨*Transport, #null⟩` (same vacuous `H`) it
+claims `(*Transport)(nil).CloseIdleConnections()` returns; Go dereferences `t` at once (go1.27.3 `net/http/transport.go:950`,
+`t.nextProtoOnce.Do(...)`): a nil-pointer panic.
+
+Evidence: `/shared/tmp/ps2/pinH/cli/ScratchCICFalse.lean` (`scratch_cic_false : False`, checked with lean-check on the VM).
+
+Change (proposed, for coordinator-E): the guarantee has to come from the transport's producer, not from `roundTripperOk`
+(vacuous in `H`). E.g. a sealed persistent `transportOk tr` (a new opaque, a field of `HttpPreds`, interpretation `True`
+under the consistency-only reading), produced by `transport.NewTimeoutTransport.implOk`'s post beside its
+`transportRtOkP` (`tr` is the `&http.Transport{...}` it returns), and the spec restated
+`∀ tr : Loc, transportOk tr -∗ {{ True }} impl #tr #() {{ RET #(); True }}`; the one caller, rafthttp's `Transport.Stop`
+(`TransportStop.lean`, `close_rt`), gets `transportOk` from `trFixed`, which keeps it for `streamRt`/`pipelineRt`
+beside their `roundTripperOk` (from `TransportStart`, which calls `NewTimeoutTransport`), and `rti.v = #tr` from it.
+A witness of the restated axiom: model `λ t _, #()` (a behaviour of go1.27.3 `transport.go:949-969` on a transport with no
+idle connection and no dial in progress), vacuous premise or not.
+
+Change (made, 2026-12-16, branch p2-pinH-cli): the restatement above, with `transportOk` carried by `roundTripperOk`
+instead of `trFixed`: a new sealed opaque `transportOkRaw [HeapGS] [go.Semantics] (tr : Loc)`, `transportOk tr :=
+□ transportOkRaw tr` (Boundary.lean), field `transportOkRaw` of `HttpPreds` (Preds.lean; `transportOkP`), interpretation
+`True` (Interp.lean). `roundTripperOk H rt` (and `roundTripperOkP`) gains the conjunct
+`□ (⌜ti.ty = *Transport⌝ -∗ ∃ tr, ⌜ti.v = #tr⌝ ∗ transportOk tr)`: a `*http.Transport` round tripper is one etcd built.
+`NewTimeoutTransport.implOk`'s post gains `transportOkP Q tr` (its `&http.Transport{...}`), which
+`roundTripperOk_of_transportRtOk` now takes. `CloseIdleConnections_spec`/`_implSpec`/`_implSpecP` restated
+`∀ tr, transportOk tr -∗ {{ True }} … #tr … {{ RET #(); True }}` (no `H`); `TransportStop`'s `close_rt` takes
+`transportOk` from `roundTripperOk`. No `trFixed` change. Witness: `CloseIdleConnections_implOk_witness`
+(`Proof/net/http/WitCli.lean`, model `λ t _, #()`).
+
+Decision: approved coordinator-E 7782600396 (#94, via the pinH lead).
+
+### 2026-12-16, #94 pinH H1v (helper err), zeldovich-proving-2, `rafthttp.netErrNotRemoved_spec`: `errMemberRemoved`'s value pinned to its initializer's `*errorString` (branch `p2-pinH-err/2026-12-16`)
+
+Spec: `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Snapshot.lean`, `netErrNotRemoved_spec`; the axiom
+`rafthttp.netErrNotRemoved_okP` over `netErrNotRemoved_specP` (`.../rafthttp/NetErr.lean`).
+
+Defect: the triple quantifies over ANY value `eR` stored at `rafthttp.errMemberRemoved`. For `eR` the error `e` itself
+(a state the precondition allows: `globalAddr errMemberRemoved ↦□ e`), go1.27.3 `errors.Is(e, e)` is `true`
+(`errors/wrap.go:45-58`, `err == target` first), so the statement holds only under a reading where no `netErr` exists
+(`RoundTrip` never fails), which contradicts the H1v reading (every dial fails, `netErrRaw.interp` inhabited). Also,
+Perennial's `errors.Is.spec` needs a comparable target (`ComparableTarget`), which an arbitrary `eR` is not (a struct
+holding a slice), so no witness can run `Is` at it. Not a false axiom: etcd calls it only with the value rafthttp's
+initializer stores (a premise etcd meets).
+
+Evidence: the witness attempt (`Proof/net/http/WitErr.lean`); the one caller `snapshotSender.send`
+(`.../rafthttp/snapshotSender__send.lean:270-296`) already destructs `rafthttpInit`'s `errorsNewVar errMemberRemoved`
+into `globalAddr errMemberRemoved ↦□ interface.mkOk (ptr errorString) #xr` before applying it.
+
+Change: `∀ (e eR : GoInterface)`, `globalAddr errMemberRemoved ↦□ eR`, target `#eR` become `∀ (e : GoInterface) (xR :
+Loc)`, `globalAddr errMemberRemoved ↦□ interface.mkOk (ptr errorString) #xR`, target that value (in both
+`netErrNotRemoved_spec` and `netErrNotRemoved_specP`). Polarity: a premise strengthened (the trust boundary assumes
+less). Callers: `snapshotSender.send` only (through its hypothesis `hNE`, passed by the etcdserver `Link.lean`
+`rafthttp.netErrNotRemoved_ok`): unchanged proof text (`wp_apply hNE (GoInterface.ok ei) _ $$ []`, `iframe #` finds
+`Hxr`); lean-checked (`snapshotSender__send.lean`, 0 errors). No top-level statement changes. Witness:
+`rafthttp.netErrNotRemoved_okP_witness` (`Proof/net/http/WitErr.lean`, Lean's three axioms only).
+
+With the heap instance on the opaques (#94 7782176499): unchanged (the model error keeps its own type,
+`deadlineExceededError`); were the model error an `*errorString`, the premise would also need its message cell
+(`errStrCell xR "the member has been permanently removed from the cluster"`, in `rafthttpInit`'s `errVarCells`) and
+`netErrRaw.interp` the model error's cell with another message.
+
+Decision: approved coordinator-E on #94 7783044983.
+
+### 2026-12-16, #94 pinH H1v (helper err), zeldovich-proving-2, `leasehttp.transportErr_notLeaseNotFound`: `ErrLeaseNotFound`'s value pinned to its initializer's `*errorString` (branch `p2-pinH-err/2026-12-16`)
+
+Spec: the axiom `leasehttp.transportErr_notLeaseNotFoundP` and its old statement, the theorem
+`leasehttp.transportErr_notLeaseNotFound` (`Proof/go_etcd_io/etcd/server/v3/lease/leasehttp/RenewErr.lean`).
+
+Defect: the conclusion `leasehttp.notLeaseNotFound err` quantifies over ANY value `e` stored at
+`lease.ErrLeaseNotFound` and asks that no error of `err`'s tree be `e`. For `e` the error `err` itself (nothing in the
+premise excludes `ErrLeaseNotFound ↦□ err`), that fails (`errors.Is(err, err)` is `true`), so the law held only under a
+reading where no `transportErr` exists. Not a false axiom: etcd's caller holds `lease`'s initializer facts.
+
+Evidence: the witness attempt (`Proof/net/http/WitErr.lean`); the one caller `TimeToLiveHTTP`
+(`.../leasehttp/TimeToLiveHTTP.lean:262-270`) holds `errVarCell ErrLeaseNotFound "lease not found"` (`leaseInit`'s, as
+`#CLNF`) where it applies the law.
+
+Change: the premise gains `EtcdGrove.errVarCell lease.ErrLeaseNotFound go!"lease not found"` (the global holds its
+initializer's `*errorString`, with its message cell), first conjunct, in the axiom and in the theorem. Polarity: a
+premise added. Callers: `TimeToLiveHTTP` (twice, `iframe #` finds `CLNF`): unchanged proof text, lean-checked (0
+errors). No top-level statement changes. Witness: `leasehttp.transportErr_notLeaseNotFoundP_witness` (`WitErr.lean`,
+Lean's three axioms only). The cell is not needed by the current witness (the model error's type differs); it is there
+so that a heap reading with an `*errorString` model error (heap instance on the opaques) needs no further change.
+
+Decision: approved coordinator-E on #94 7783044983.
+
+### 2026-12-16, #94 pinH H1v (helper url), zeldovich-proving-2, `http.URLString_specP` (`URLString_okP`): `isPkgInit pkg_id.net.url` for the witness over the translated `URL.String` (branch `p2-pinH-url/2026-12-16`)
+
+Spec: `Proof/net/http/Axioms.lean`, `http.URLString_specP` (the axiom `http.URLString_okP`, and its old statement
+`URLString_spec`, `Proof/net/http/Boundary.lean:2118`); the same holds of `URLStringAny_spec` (`Boundary.lean:2177`,
+axiom `http.URLStringAny_ok`).
+
+Defect: not false of Go (net/url is initialized before any caller runs), but unprovable over the translated body as
+stated, so it has no G-6 witness: the precondition is only `p ↦{dq} u`, and `URL.String` (go1.27.3
+`net/url/url.go:798-872`) escapes the host (`escape(h, encodeHost)`, `url.go:838`) and the path (`EscapedPath`,
+`url.go:842`), which read net/url's character table through `shouldEscape` (`url.go:80-82`, `table[c]&mode`). The
+table's points-to comes only from net/url's initialization fact (`urlInit`, `Proof/net/url/PkgInit.lean`); without
+`isPkgInit pkg_id.net.url` the load is stuck, whatever `urlOf` is read as. `URL.String` is translated with its
+body and pinned by `net.url.Assumptions`, so no model term can replace it.
+
+Evidence: `URL.String.spec` (`Spec/net/url/URL__String.lean`) proved over the translated body
+(`Proof/net/url/URL__String.lean`, linked `net.url.URL.String.wp` in `Proof/net/url/Results.lean`, `#print axioms`:
+propext, Classical.choice, Quot.sound) needs `isPkgInit pkg_id.net.url` (for `escape.spec`, `URL.EscapedPath.spec`);
+`Proof/net/http/WitURL.lean`'s `URLString_okP_witness_ofInit` proves `URLString_specP httpPredsInterp` with
+`isPkgInit pkg_id.net.url` added to the precondition, from `URL.String.spec`.
+
+Change (implemented on `p2-pinH-url/2026-12-16`, not landed): `URLString_specP` (`AxiomsCore.lean`) and
+`URLString_spec` (`Boundary.lean`) take `isPkgInit pkg_id.net.url ∗ p ↦{dq} u` (post unchanged);
+`URLString_okP_witness` (`Proof/net/http/WitURL.lean`, re-exported by `Axioms.lean`) proves `URLString_specP
+httpPredsInterp` from `URL.String.spec` (an `F.spec` hypothesis pinned by `net.url.Assumptions`). The two callers that
+use it, rafthttp `createPostRequest` and `streamReader.dial`, get the premise by `iPkgInit`. Polarity: a premise added. The `URLStringAny_spec` users (`setPeerURLsHeader`, `checkPostResponse`,
+`config.CheckDuplicateURL`, `types.URLs.StringSlice`, ...) are unchanged; the same change for `URLStringAny_spec` if it is to be witnessed (its general form also needs `URL.String` with user info and
+fragments, not specified yet: `URL.String.spec` covers a non-empty scheme, no opaque part, nil `User`, `OmitHost` false,
+empty `Fragment`). No top-level statement changes.
+
+Decision: approved coordinator-E on #94 7783332049.
+
+### 2026-12-16, #94 pinH interp-reach, zeldovich-proving-2, the interim bootstrap axioms over `Q` (`bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`) (branch `p2-pinH-ireach/2026-12-16`)
+
+Spec: `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Restart,Unserved,Dist}.lean` (`bootstrap.specOne`,
+`specRestart`, `specUnserved`, `specDist`), the axioms in `Proof/.../etcdserver/bootstrap{One,Restart,Unserved,Dist}.lean`.
+
+Defect: not false; the pin gate's G-6 `interp-reach` (36 baseline lines, 28 of them these four axioms': `etc/pin-baseline.txt`,
+`notes/axiom-review/pinH-h1v.md`). Each post's `bootOk`/`bootOkR` holds `"#Hprt" ∷ transport.peerRtOk bs.prt'`, which
+reaches net/http's seven sealed opaques (`netErrRaw`, `reqCtxRaw`, `reqRestRaw`, `reqStreamRaw`, `respCloserRaw`,
+`respReaderOpq`, `transportOkRaw`) through `http.roundTripperOk`, without naming them: the statements constrain the
+opaques under the one reading, and have no witness (one would be a proof of `bootstrap`).
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/pinH/ireach/reach.out`): the only edge from these statements into
+net/http is `transport.peerRtOk → http.roundTripperOk`. It is load-bearing (`NewServer` keeps `prt` as `peerRt`,
+`srvPeerRt`, through which `LeaseRenew` and `leaseTimeToLive` forward), so no equivalent restatement drops it.
+
+Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): each axiom is stated for every reading
+`Q : http.HttpPreds GF` at which the net/http axioms `bootstrap` reaches hold at `Q`, as net/http states them at
+`httpPredsLit` (`Proof/.../etcdserver/BootHttpQ.lean`): `bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s
+statement at `Q`; `implSpec`/`implSpecP` moved unchanged to the defs module `Proof/.../transport/DefsP.lean`) for all
+four, and `bootstrap.peerGetQ Q` (`http.ClientGet_implOk`'s at an `*http.Transport` round tripper, `bootstrap.clientGetQ`, implied by it, `bootstrap.clientGetQ_of`; `http.ReadAll_resp_okP`'s and `http.RespClose_implOk`'s
+statements at `Q`, at every network: `getClusterFromRemotePeers`'s HTTP calls) for the two whose clusters have other
+members (`wp_proofUnserved`, `wp_proof_dist`); the post's `#Hprt` at `transport.peerRtOkP Q` (`bootOkK`/`bootOkRK`/
+`bootOk`/`bootOkR`/`bootstrapRestartContract` and the four `spec*` take the round tripper's predicate `Prt`, default
+`transport.peerRtOk`, so every other use is unchanged). New statements `bootstrap.spec{One,Restart,Unserved,Dist}Q`; the axioms take net/http's and
+transport's `Assumptions` too (which pin `rtQ`'s bodies to the table; the package's `Assumptions` imply them). The old
+statements are theorems, `bootstrap.wp_proof{One,Restart,Unserved}_lit`/`wp_proof_dist_lit`
+(`BootstrapLitLinked.lean`), the axioms at `Q := httpPredsLit` with those net/http axioms (`peerRtOkP httpPredsLit =
+peerRtOk`, `rfl`); the callers (`etcdstart/BootOneLinked.lean`, `etcd/all/Adequacy.lean`,
+`etcd/dist/server/AdequacyMember.lean`) use them. Polarity: the axioms claim more (every `Q` meeting the premises, not
+only the real opaques); true of Go because `bootstrap`'s HTTP behaviour comes only through those net/http calls, whose
+specs at `Q` are the premises: at one member and on a restart it sends nothing on `prt` (`getRemotePeerURLs` returns no
+URL; `bootstrapClusterWithWAL` uses no round tripper); with other members its `GET /members` goes through the client
+calls `peerGetQ` states. (As before, the unserved GETs' failure has no spec yet: the proof retiring `wp_proofUnserved`
+adds it, at `Q`, to its premises.) No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (pinH lead).
+
+### 2026-12-16, #94 pinH interp-reach, zeldovich-proving-2, `Serve_dist`: the process fact for the peer control (`etcd_dist.Serve_dist.wp_proof`) (branch `p2-pinH-ireach/2026-12-16`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`, `Serve_dist.spec` (the axiom in
+`Proof/.../etcd/dist/ServeDist.lean`).
+
+Defect: not false; pin gate G-6 `interp-reach`. The precondition's `memberUpL`/`memberUpOnL` hold the peer control
+`etcdstart.srvPeerCtl γn s mid` (`srvNetMember`: the transport's state `trState`, and a reader token), and `trState`
+reaches net/http's `respWriterOpq` (the peers' stream writers, `outConnOk`/`connBack`) and the seven round-tripper
+opaques (`trFixed`, the pipeline and snapshot senders, `srLockInv`) through definitions. The seven are also reached
+through the lease server's `srvPeerRt` (`srvLeaseRd` → `lease.srvInvAt`), which the lease handlers' forwarding needs; the
+transport's state is not needed by `Serve`.
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/pinH/ireach/reach.out`): `respWriterOpq`'s only route is
+`srvPeerCtl → srvNetMember → trState`. The one use of the peer control in a proof of `Serve` on a member machine is
+the member id (`ServeOffLinked.lean`, `servesOff_law_holds`: `srvNetMember`'s `srvProcOk`, `srvMemberIDAddr s ↦□ mid`).
+
+Change (implemented on `p2-pinH-ireach/2026-12-16`, not landed): `memberUpL`/`memberUpOnL` take the peer-control slot
+`PC` (default `srvPeerCtl γn s id`; every other use unchanged), `Serve_dist.spec` a function `PC` (default the same);
+the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` (written out, not through the abbreviation `Serve_dist.specN`, which adds one level to the axiom-tok walk and shifts its depth cuts). The old statement is the
+theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvPeerCtl_procOk`, `memberUpL_PC_mono`,
+`memberUpOnL_PC_mono`), used by `etcd/dist/{server,putget,putgetk}/AdequacyMember.lean`. Polarity: a weaker
+precondition (the axiom claims more): true of Go since `Serve` builds the client gRPC server, whose handlers never call
+the raft transport (the peer routes are `PeerServe_dist`'s). Clears `interp-reach Serve_dist.wp_proof http.respWriterOpq`
+only; the other seven stay (through `srvPeerRt`): their fix is the statement over `Q` (the lease server's invariant
+and the transport's over `Q`), not done. No top-level statement changes.
+
+Decision: pending: coordinator-E on #94 (pinH lead).
 ## 2026-12-16: `withVersion`/`WithRequireLeader` trust-boundary specs not provable over their bodies (pinE)
 
 Spec: `Proof/go_etcd_io/etcd/client/v3/ImplOk.lean`, `withVersion.implSpec` (axiom `withVersion.implOk`) and

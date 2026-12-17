@@ -45,7 +45,6 @@ entry Perennial.EtcdGrove.grpc.Server.Serve.wp_proof 2:LS:0:threadBoundGF-1:hand
 # whose pre the walk counts as produced), an observation callback with a pure conclusion, or an
 # abstract family bound together with the one handle that uses it (rule 7's neutral case, not
 # recognized through a defined, non-opaque handle).
-entry Perennial.EtcdGrove.http.CloseIdleConnections_implOk 3:H.proto.req:produced1/consumed0,3:H.proto.sreq:produced1/consumed0  H.proto's fields occur only in the pre of the `RoundTrip` method of the consumed `roundTripperOk`; `CloseIdleConnections` never calls `RoundTrip`, and the axiom produces only `True` and a pointer equality
 entry Perennial.EtcdGrove.EtcdServer.monitorStorageVersion.implOk 3:Ψ:produced1/consumed0,7:Φ:Unit-n>IPropGF  the `∃ Φ : Unit -n> IProp` is an atomic update's greatest fixpoint (`atomic_update` = `bi_greatest_fixpoint`), bound with its own coinduction hypothesis, inside the consumed server handle; the post is `True`
 entry Perennial.EtcdGrove.etcd_noRefusal 3:Ψ:produced1/consumed0,7:Φ:Unit-n>IPropGF  as monitorStorageVersion (an atomic update's fixpoint witness inside the consumed server handle)
 entry Perennial.EtcdGrove.io.MultiReader.wp_proof 7:Src:Listw8→IPropGF  `∃ Src` is `streamHas`'s representation predicate, bound with the one reader contract (`streamReaderOk`) that uses it and its start `Src []`
@@ -185,9 +184,8 @@ entry Perennial.EtcdGrove.http.ReadAll_ok 3:Fail:produced1/consumed0,3:Src:produ
 # in-process analogue is `etcdstart.Serve.wp_proof`, over `memberUp` (auth off) and over `memberUpOn` through
 # `memberUpOn_served` (auth on). It is not literally the same predicates: the `L` variants add the lessor
 # name, and `Serve.spec` takes `netAddrFree` and a view-shift that `Serve_dist` replaces. The walk hits the
-# scenario cap, so its rule-3 counts are merged ones. `7:P:IPropGF` is not among `leaseTimeToLive`'s keys;
-# most likely it is the per-request context the gRPC server picks for the handlers (harmless: those contracts
-# are generic in it); not traced.
+# scenario cap, so its rule-3 counts are merged ones. `7:P:IPropGF` (not among `leaseTimeToLive`'s keys) was the peer
+# control's transport contexts (traced 2026-12-16, #94 pinH; gone with the narrowed precondition, see the entry14 note below).
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:A:produced3/consumed2,3:Pre:produced2/consumed1,3:Pre:produced3/consumed2,3:Y:produced1/consumed0,3:Ψ:produced1/consumed0,7:A:IPropGF,7:C:IPropGF,7:Dep:IPropGF,7:GA:w64→IPropGF,7:Locked:mvcc.Puts→IPropGF,7:Pw:IPropGF,7:R:IPropGF,7:sDoneAny:context.ContextDesc(IPropGF),7:Φ:Unit-n>IPropGF  see the section header: `memberUpL`/`memberUpOnL`'s server handles, as leaseTimeToLive's and rangeStream's keys (re-keyed 2026-11-26 for F7's reviewed text, eb138f6f8c: the auth-on handles add `A`/`Pre`/`Y`/`C`/`R`/`Lk`/`Sw`, every one of them a key of leaseTimeToLive's entry; the walk hits the scenario cap, so its rule-3 counts are leaseTimeToLive's merged ones); the handles' contracts are discharged by the proved in-process `etcdstart.Serve.wp_proof` over the corresponding in-process handles (`memberUp`; `memberUpOn` via `memberUpOn_served`), and the post is `True`; `Lk`/`Sw` dropped 2026-12-14 (robust-int r37, `453943717eb`, ledger "correction to D67 lead 26's admin gate", notes/specs-only/ledger.md:55891, E 7689429938): `adminW`, the resource `srvUberOn`'s `isAuthStepsX` threads, no longer holds the write contract `authWBackendOk` whose `authBatchTxOk` binds them
 # `bootstrap.wp_proofOne` (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean; interim, retired
 # when #34 proves `bootstrap`): `bootstrap.spec` at one member of one URL; until 2026-11-24 the same
@@ -449,6 +447,27 @@ entry Perennial.EtcdGrove.bootstrap.wp_proofOne 3:R:produced2/consumed1,7:Last:b
 entry Perennial.EtcdGrove.bootstrap.wp_proofRestart 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (`bootOkR` holds `bootOk`'s backend rows)
 entry Perennial.EtcdGrove.bootstrap.wp_proofUnserved 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (the same post `bootOk`)
 entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (the same post `bootOk`)
+# (#94 pinH interp-reach, 2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; pending coordinator-E) The two
+# bootstrap axioms whose clusters have other members are stated for every reading `Q : http.HttpPreds GF` of net/http's
+# sealed predicates (until then at the literal record `httpPredsLit`, whose `http.respReaderOpq` is an opaque constant:
+# neutral, no finding). `Q` is user-chosen, so its field `Q.respReaderOpq` (the response reader, `http.respReaderP Q`) is
+# now a rule-3 atom. Every occurrence is inside a callee triple the axiom takes as a premise or inside a persistent round
+# tripper triple: `bootstrap.peerGetQ Q` (`Client.Get` at an `*http.Transport`, `bootstrap.clientGetQ`: its post gives the
+# reader, its pre's `roundTripperOkP Q`'s `RoundTrip` post gives one; `io.ReadAll`'s triple, `http.ReadAll_resp_specP`:
+# takes and gives back the reader; `RespClose_implSpecP`: five triples, one per dynamic body type `noBody`/`*body`/
+# `*bodyEOFSignal`/`*gzipReader`/`*cancelTimerBody`, exclusive by their premise `ri.ty = t`, each taking the reader and
+# returning `True`), `bootstrap.rtQ Q` (`NewTimeoutTransport`'s post's `transportRtOkP Q`) and the post's `#Hprt`
+# (`transport.peerRtOkP Q`, a persistent `RoundTrip` triple). The walk counts the ReadAll pre and the five Close pres as
+# produced (the axiom hands them the reader) without pairing each with the one `Client.Get` post that gave it, and the
+# five exclusive Close cases add up (`produced 5`/`6` by the scenario's choice of `∧` conjuncts). Go, per peer URL
+# (`getClusterFromRemotePeers`, cluster_util.go:80-90 at the etcd pin `319645612`): one `cc.Get(addr)` (:82), then one
+# `io.ReadAll(resp.Body)` (:89) and one `resp.Body.Close()` (:90) of that response's body, of one dynamic type: the
+# reader `Client.Get` returned is handed to ReadAll and back, then to one Close, and is never duplicated. A reader the user
+# receives comes only from a triple the user proves (their `Client.Get`'s and `RoundTrip`'s posts), so no `Q.respReaderOpq`
+# is minted; at `Q := httpPredsLit` these are the statements the old axiom took through the net/http axioms
+# (`BootstrapLitLinked.lean`).
+entry Perennial.EtcdGrove.bootstrap.wp_proofUnserved 3:Q.respReaderOpq:produced5/consumed4,3:Q.respReaderOpq:produced6/consumed4  `Q.respReaderOpq` (user-chosen `Q`) only inside the callee triples of `bootstrap.peerGetQ`/`bootstrap.rtQ` and the post's persistent `transport.peerRtOkP Q`: the walk counts the reader handed to `io.ReadAll` and to the five exclusive `Close` cases (one per dynamic body type) without pairing them with the one `Client.Get` post; Go does one Get, one ReadAll, one Close per peer URL (cluster_util.go:82,89,90); see the header above
+entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:Q.respReaderOpq:produced5/consumed4,3:Q.respReaderOpq:produced6/consumed4  `Q.respReaderOpq` (user-chosen `Q`) only inside the callee triples of `bootstrap.peerGetQ`/`bootstrap.rtQ` and the post's persistent `transport.peerRtOkP Q`: the walk counts the reader handed to `io.ReadAll` and to the five exclusive `Close` cases (one per dynamic body type) without pairing them with the one `Client.Get` post; Go does one Get, one ReadAll, one Close per peer URL (cluster_util.go:82,89,90); see the header above
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame), inside `memberUpL`/`memberUpOnL`'s server handles
 
 # --- (robust-int r16-r40 landing, 2026-12-14; approved by coordinator-E, #91 7708177814) the four server-view rows whose
@@ -503,12 +522,16 @@ entry Perennial.EtcdGrove.EtcdServer.rangeStream.implOk 7:W:IPropGF,7:X:IPropGF 
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:W:IPropGF,7:X:IPropGF,7:Φ:GoString×GoString→IPropGF  W under grantBackend, X under revokeUpdate, as above, and Φ under dlIs inside memberUpL and memberUpOnL
 
 # Three remaining depth-15 walks (coordinator-E, #84 7732930567, results 7732883309).
-# Keep the original depth-14 checks, including Serve_dist's P at isCancelCtxOf. Depth 15
+# Keep the original depth-14 checks (Serve_dist's P at isCancelCtxOf until 2026-12-16, below). Depth 15
 # recovers the r40 counts and transfers unchanged. The r40 explanations above still apply.
 # In the readers, Q is mvcc.compactQueue's saved postcondition of the preceding compaction job.
 # schedule.savedProp p Q fixes its identity. Q is consumed once with R to obtain compactTok.
 # Nothing is minted or duplicated.
-entry14 Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:P:IPropGF  isCancelCtxOf, as in the original Serve_dist entry above
+# (#94 pinH interp-reach, 2026-12-16; pending coordinator-E) Serve_dist's depth-14 `7:P:IPropGF` entry14 retired: the
+# `∃ P` of `isCancelCtxOf` came from the peer control `srvPeerCtl` (its transport state `trState`: `peersOk`/`peerOk`/
+# `pipeHandleOk`/`swFixed`/`snapSenderOk`/`remoteOk`'s `*cancelCtx` contexts, `rafthttp/Reader.lean:58`), which the
+# axiom's precondition no longer holds (`memberUpL`/`memberUpOnL` at `PC := ∃ γd, srvProcOk γn s mid γd`); `srvProcOk`'s
+# own context (`rnStepIfc`'s `nodeCtx`) gives no finding. Every other Serve_dist key, at both depths, is unchanged.
 entry15 Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk 3:Locked:produced7/consumed6,3:Rd:produced1/consumed0,3:Rd:produced4/consumedlen(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi))+len(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi)),3:U:produced2/consumed1,7:Q:IPropGF  r40 Locked/Rd/U counts and compactQueue Q as above
 entry15 Perennial.EtcdGrove.EtcdServer.rangeStream.implOk 3:Locked:produced7/consumed6,3:Rd:produced1/consumed0,3:Rd:produced4/consumedlen(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi))+len(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi)),3:U:produced2/consumed1,7:Q:IPropGF  r40 Locked/Rd/U counts and compactQueue Q as above
 entry15 Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:Dep:produced1/consumed0,7:Rd:GoSlice→GoString→IPropGF,7:T:IPropGF,7:U:IPropGF,7:U:Nat→IPropGF  r40 Dep count and Rd/T/U transfers as above
