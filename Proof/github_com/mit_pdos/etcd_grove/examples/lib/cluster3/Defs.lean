@@ -187,7 +187,8 @@ def servedRegs (m : lease.Mode) (c : GoString) (s : Loc) (E : apply.AEnv GF) (ρ
     (cid mid : w64) : IProp GF :=
   match m with
   | .none => etcdstart.etcdKVAt c E ρ ρ.rd cid mid
-  | m => iprop(EtcdGrove.client.etcdLeaseReadAt c ∗ etcdstart.etcdLeaseServedAt m c s E ρ ρ.rd cid mid)
+  | .mono => iprop(EtcdGrove.client.etcdLeaseReadAt c ∗ etcdstart.etcdLeaseServedAt .mono c s E ρ ρ.rd cid mid)
+  | .revocable => iprop(EtcdGrove.client.etcdLeaseReadAt c ∗ etcdstart.etcdLeaseGrantPastAt c s E ρ.rd)
 
 instance servedRegs_persistent (m : lease.Mode) (c : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) : Persistent (servedRegs m c s E ρ cid mid) := by

@@ -1,10 +1,10 @@
 /-
-`grantPut(cli, k)` (`examples/etcd/dist/client/authlease.go`; authlease's, copied): a lease of TTL `maxLeaseTTL`
+`grantPut(cli, k)` (`examples/etcd/dist/client/authlease.go`; authlease's, copied): a lease of TTL 60 seconds
 granted through `cli`, then `k` put with it, each in a context with the request timeout. Auth on, revocable mode,
 at the cluster view: the grant over `etcd_dist.authd.Lease_GrantOn_dist` at the member `mid` the client's one
 endpoint serves, the put over `KV_PutOn_dist`. As the single-process `etcd_authlease.grantPut.spec`, the caller's
 updates are persistent offers (`writeAuD`): the grant's at every id, and the put's handed over by the caller's
-step at the granted id (from its `R`). On success: the lease (non-zero) is live at `Γ.ls mid`, the put's result
+step at the granted id (from its `R`). Success gives the nonzero lease live at the put, its result
 and its check (`writeCheckedD`: granted to the client's principal at the history after a requested prefix
 extending `L₀`). Lean-first (no Rocq counterpart); F7 stage S4.
 -/
@@ -40,7 +40,7 @@ abbrev grantPutOp (k : GoString) (id : w64) : OpFull :=
 
 /-- `grantPut(cli, k)`, auth on, revocable mode, `cli` a user client (`userCli`) of the endpoint `addr` serving
 member `mid`: `(id, true)`, the lease `id` non-zero, the caller's `R' id` (its step at the grant), the put's result
-`Qp id σ` and its check; or `false`. (Until #84 7728922654, 2026-12-15, also `leaseLiveFrom` at member `mid`'s lessor
+`Qp id σ` with `id ∈ σ.leases.ids` and its check; or `false`. (Until #84 7728922654, 2026-12-15, also `leaseLiveFrom` at member `mid`'s lessor
 `Γ.ls mid`: no auth-on table fact at the view's lessor since.) -/
 abbrev grantPut.spec : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (addr k : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
@@ -53,12 +53,12 @@ abbrev grantPut.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 946080000)) L₀ (Qg id)) ∗ R ∗
+      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 60)) L₀ (Qg id)) ∗ R ∗
       (∀ id : w64, ⌜id ≠ W64 0⌝ -∗ (∃ σ, Qg id σ) -∗ R ={⊤}=∗ R' id ∗
         writeAuD Γ.kv (principalOf cfg) (.put (grantPutOp k id)) L₀ (Qp id)) }}
     (App (App (Val (@! client.grantPut)) (Val #cl)) (Val #k))
   {{ (id : w64) (ok : Bool), RET (PairV #id #ok); levelTok 0 ∗ (⌜ok = false⌝ ∨
-      (⌜ok = true ∧ id ≠ W64 0⌝ ∗ R' id ∗ (∃ σ, Qp id σ) ∗
+      (⌜ok = true ∧ id ≠ W64 0⌝ ∗ R' id ∗ (∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Qp id σ) ∗
         writeCheckedD [addr] Γ γR (principalOf cfg) (irrPut (grantPutOp k id)) L₀)) }}
 
 end spec

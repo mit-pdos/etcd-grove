@@ -306,7 +306,7 @@ theorem NewServer.wp_proofFreshCore
     (h51 : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (h52 : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (h53 : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (h54 : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (h54 : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (h55 : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (h56 : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (h57 : lease.lessor.Promote.spec (GF := GF) (hG := hG))
@@ -361,7 +361,7 @@ theorem NewServer.wp_proofFreshCore
     -- (leases T3, 2026-10-25) the backend's delete, for the lessor's in the store's contract
     (h94 : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
     -- (the lease-revoke plan, 2026-10-31) the lessor's `Revoke`, for `isApplyLessor`'s clause
-    (h95 : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (h95 : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
@@ -2998,7 +2998,10 @@ theorem NewServer.wp_proofFreshCore
       isplitr
       · iexact HwTie
       iexact Hlrdinv
-    · iapply srvUberOn_of_kit hKit
+    · isplit; rotate_left
+      · iunfold srvJournal; iintro !> %hm
+        simp [KVNames.lg_eq, hm] at Hlg
+      iapply srvUberOn_of_kit hKit
       iPkgInit
   isplitr
   · ipureintro
@@ -3163,7 +3166,7 @@ theorem NewServer.wp_proofFreshCore
         isplitr [HclA Hck HokO Hleh Hspw]
         rotate_left
         · isplitr []; rotate_left
-          · iapply srvTag_none; rfl
+          · iapply srvTag_none _ _ _ ?_ ?_ <;> rfl
           iapply (apply.claimHalf_split _ _).2
           -- (claim tie step 4) and the backend's claim-key ghost's half, at no claim (`bootOk`'s `Hck`)
           isplitl [HclA]
@@ -3232,8 +3235,7 @@ theorem NewServer.wp_proofFreshCore
             iintro !>
             iunfold srvGrantGuard
             ipureintro
-            refine ⟨rfl, fun hon => lease.bootCfg_noExpiry Hlbc hon ?_⟩
-            intro h; simp [KVNames.lg_eq, h] at hlg
+            rfl
           rw [show (decide (ρ.rd.kv.lm = .mono)) = decide (m = .mono) by
             rw [lease.bootCfg_lm Hlbc]]
           iexact Hlmode
@@ -3541,7 +3543,7 @@ theorem NewServer.wp_proofFreshCore
   · iexact HWt
   iunfold apply.liveHalf
   isplitr [Hdom]; rotate_left
-  · iunfold apply.domainGate; iintro -; iExactEq Hdom; simp [Hγl]
+  · simp only [apply.domainGateAt, apply.domainGate]; iintro -; iExactEq Hdom; simp [Hγl]
   iunfold apply.ltHalf
   simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
   cases ρ.rd.kv.lg

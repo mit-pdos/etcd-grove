@@ -44,7 +44,7 @@ const (
 	pollEvery = 250 * time.Millisecond
 )
 
-// holdToken is the run's thread token's goroutine (as in examples/etcd/leasegrant).
+// holdToken keeps the run's thread token alive.
 func holdToken() {
 	for {
 		time.Sleep(time.Hour)

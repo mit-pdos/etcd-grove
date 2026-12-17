@@ -301,7 +301,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
-    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onP
+    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onH
     srv_uber_kit_on
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law
@@ -316,7 +316,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach
-    lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant
+    lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_GrantDomain
     lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote
     lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx
     backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size
@@ -332,7 +332,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries
     srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process
     EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot
-    backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
+    backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_RevokeDomain v3alarm.AlarmStore.wp_Get
     bootstrappedServer.wp_Close
     backend.backend.wp_LockForSafeRangeDelete
     backend.backend.wp_UnlockForSafeRangeDelete
@@ -452,7 +452,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, Hkeep⟩)
+    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -493,7 +493,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
-  iframe Hil Hauth HtokReg Hoff
+  iframe Hil Hauth HtokReg Hroot Hoff
   iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
@@ -506,7 +506,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     iframe Hmc Hmd Hmf Hlgm Hmw
   iExactEq Hkeep; rfl
 
-/-- `newServerFresh_law_guarded_lx` at the deployment's own lease mode, with the workload assumption `hexp`. -/
+/-- `newServerFresh_law_guarded_lx` at the deployment's own lease mode. -/
 theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
@@ -517,11 +517,10 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlm : lmOf d = lm)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
-  newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr ⟨hlm, hexp⟩) hprefix hSO Hfips
+  newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips
 
 end X04
 
@@ -544,18 +543,15 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  have hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
-    obtain ⟨_, _, _, h, _⟩ := Hp
-    exact h
   refine etcdBootCMode_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ ?_
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
-    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hexp hprefix hs
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hexp hprefix hs Hfips)
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips)
   · intro π L
     rw [Hcls.1]
     exact hServe L

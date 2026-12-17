@@ -327,7 +327,8 @@ theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.put o) L₀ Q ⊢
       etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
-        (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)) Ψe := by
+        (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+          ¬ σ.leaseMissing o.leaseID)) Ψe := by
   unfold etcdPutSpecVOn writeAuD
   iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
   isplitr
@@ -351,7 +352,7 @@ theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
   iexists σ
   iframe HQ
   isplitr
-  · ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2.1⟩
+  · ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.2⟩
   iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
   iframe Hs Hg
 

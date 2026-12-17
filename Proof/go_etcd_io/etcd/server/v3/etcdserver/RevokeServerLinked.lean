@@ -75,7 +75,7 @@ theorem apply.uberKVL_revoke [HasExt reflectExt] (E : apply.AEnv GF) (ua au : Go
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberBaseAuth ua E Ch au (.ok li) ∗ apply.isAuthStoreL au E.RD E.authMode L ∗
       (⌜E.PrB = fun _ _ => iprop(True)⌝ ∨
-        □ ∀ D, ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ -∗
+        □ ∀ D,
         apply.revokeClause li E.γ E.Pk E.f E.BkTie E.RO (apply.revokeClose E) D) ⊢
     apply.uberKVL ua E Ch (.quota .backend) L true := by
   iintro ⟨#Hpkg, #Hbase, #Hst, #Hclose⟩

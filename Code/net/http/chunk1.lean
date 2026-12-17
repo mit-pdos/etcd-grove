@@ -1051,6 +1051,7 @@ class MaxBytesError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_Limit : ∀ (x : MaxBytesError) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet MaxBytesError.underlying go!"Limit") (PairV #x #y) (Val #(({ x with Limit' := y } : MaxBytesError)))
   method_set : go.MethodSetIs MaxBytesError.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MaxBytesError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType MaxBytesError.ty) go!"Error" MaxBytesError.Error.impl
 
 attribute [instance] MaxBytesError.TypeAssumptions.type_repr
   MaxBytesError.TypeAssumptions.underlying
@@ -1058,6 +1059,7 @@ attribute [instance] MaxBytesError.TypeAssumptions.type_repr
   MaxBytesError.TypeAssumptions.set_Limit
   MaxBytesError.TypeAssumptions.method_set
   MaxBytesError.TypeAssumptions.ptr_method_set
+  MaxBytesError.TypeAssumptions.ptr_Error_unfold
 
 class ResponseWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq ResponseWriter.ty ResponseWriter.underlying
@@ -1083,6 +1085,7 @@ class maxBytesReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_err : ∀ (x : maxBytesReader) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet maxBytesReader.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : maxBytesReader)))
   method_set : go.MethodSetIs maxBytesReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maxBytesReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType maxBytesReader.ty) go!"Close" maxBytesReader.Close.impl
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType maxBytesReader.ty) go!"Read" maxBytesReader.Read.impl
 
 attribute [instance] maxBytesReader.TypeAssumptions.type_repr
@@ -1099,7 +1102,17 @@ attribute [instance] maxBytesReader.TypeAssumptions.type_repr
   maxBytesReader.TypeAssumptions.set_err
   maxBytesReader.TypeAssumptions.method_set
   maxBytesReader.TypeAssumptions.ptr_method_set
+  maxBytesReader.TypeAssumptions.ptr_Close_unfold
   maxBytesReader.TypeAssumptions.ptr_Read_unfold
+
+class requestTooLarger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq requestTooLarger.ty requestTooLarger.underlying
+  method_set : go.MethodSetIs requestTooLarger.ty [(go!"net/http.requestTooLarge", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType requestTooLarger.ty) []
+
+attribute [instance] requestTooLarger.TypeAssumptions.underlying
+  requestTooLarger.TypeAssumptions.method_set
+  requestTooLarger.TypeAssumptions.ptr_method_set
 
 class Response.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Response.underlying Response

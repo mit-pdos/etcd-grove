@@ -120,7 +120,7 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) [mvccSem : go_e
     rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID
     membership.RaftCluster.wp_MembersMem EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease
     lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup
-    lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke
+    lease.lessor.wp_GrantDomain lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_RevokeDomain
     EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get
     auth.authStore.wp_Recover traceutil.wp_TODO EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend
     backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm

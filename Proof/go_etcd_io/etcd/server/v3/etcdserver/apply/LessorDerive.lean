@@ -17,7 +17,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorContract
-public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Grant
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomain
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Checkpoint
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__TTL
 public import Proof.go_etcd_io.etcd.server.v3.lease.RevokeAt
@@ -278,10 +278,10 @@ theorem isApplyLessor_of_lessorInvP
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (lp : Loc) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF)
     (RbP : mvcc.KBReal → GMap GoString backend.BktData → GoString → GoString → IProp GF) :
@@ -311,7 +311,7 @@ theorem isApplyLessor_of_lessorInvP
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨#Hgb, Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %D %Φ !> ⟨#Hgb, Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
       HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA⟩ HΦ
     -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
     ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
@@ -324,7 +324,7 @@ theorem isApplyLessor_of_lessorInvP
     iunfold revokeLens at Hlens
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT Hgb with ⟨HBT, #Hbd⟩
-    iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
+    iapply (hGrant D lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) rs.bk
       Pre Q Post U w ε τ0 (backend.rtHeldBL B.γB B.P B.be)) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
@@ -389,7 +389,10 @@ theorem isApplyLessor_of_lessorInvP
         %(fun _ => by simp [mvcc.rbSet]) [$Hrb $Hbe]
   isplitr
   · -- `Revoke` (the lease-revoke plan)
-    iapply revokeClause_of_lessorInv hRv lp γ Pk f BT RO
+    iintro !> %D
+    iapply revokeClause_of_lessorInvAt
+      (fun _ B _ => backend.rbPart B.γB (· = mvcc.leaseName))
+      (fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) D (fun _ => hRv D) lp γ Pk f BT RO
     iframe Hpkg Hmpkg Hinv Hlens
   · iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hrw, %Hrem0⟩ HΦ
     icases HRW $$ %B HBT Hrw with ⟨HBT, #Hbd, Hbe, HRbP, %r, HRb, Hcl⟩
@@ -422,10 +425,10 @@ theorem isApplyLessor_of_lessorInv
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (lp : Loc) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗

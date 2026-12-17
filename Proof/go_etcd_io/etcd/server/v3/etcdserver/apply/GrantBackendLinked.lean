@@ -160,7 +160,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   isimp only [apply.cPreC, ↓reduceIte] at Hcs
   icases Hcs with ⟨Hpr, Hrun, Hplan⟩
   iunfold apply.domainPlan at Hplan
-  icases Hplan $$ Hgate with ⟨%D,%X,-,Hd,Hclose,Hjoin⟩
+  icases Hplan $$ Hgate with ⟨%D,%X,Hd,Hclose,Hjoin⟩
   ihave Hrvk : lease.domainIn D (mvcc.api.mvccLeases E.γ) L (L ++ [g.id]) (grantIdsOk L g.id g.ttl) $$ [Hrvk Hd]
   · iunfold lease.domainIn; iframe Hrvk Hd
   ihave Hcs : apply.cPreC true (E.Pk B) E.f Pre Q X (backend.rtHeldBL B.γB B.P B.be)
@@ -226,6 +226,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   · iunfold lease.domainOut at Hrvk
     icases Hrvk with ⟨Hrvk,Hd⟩
     icases Hjoin $$ Hd with ⟨Hgate,-⟩
+    isimp only [ite_eq_right Hne.2] at Hgate
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]
     · iright; iframe HPre; ipureintro; exact ⟨_, rfl⟩
     ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL Hgate HWt]
@@ -309,6 +310,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
     iunfold lease.domainOut at Hrvk
     icases Hrvk with ⟨Hrvk,Hd⟩
     icases Hjoin $$ Hd with ⟨Hgate,Hpost⟩
+    isimp only [ite_eq_left Hgi] at Hgate
     ihave HPost := Hpost $$ HPost
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.applied log false = .rejected e⌝)) $$ [HPost]
     · ileft; iexact HPost

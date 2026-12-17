@@ -181,6 +181,7 @@ lease_greaterOrEqual: version_LessThan
 lease_lessor__shouldPersistCheckpoints: lease_greaterOrEqual
 lease_lessor__scheduleCheckpointIfNeeded: lease_Lease__getRemainingTTL time_Duration__Seconds lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Push zap_Logger__Debug zap_Int64 zap_Duration =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add
 lease_lessor__Grant: lease_NewLease lease_lessor__isPrimary lease_Lease__refresh lease_Lease__forever lease_Lease__persistTo lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
+lease_lessor__Grant+Domain: lease_NewLease lease_lessor__isPrimary lease_Lease__refresh lease_Lease__forever lease_Lease__persistTo lease_LeaseExpiredNotifier__RegisterOrUpdate lease_lessor__scheduleCheckpointIfNeeded
 lease_lessor__Checkpoint: lease_lessor__shouldPersistCheckpoints lease_Lease__persistTo lease_lessor__isPrimary lease_lessor__scheduleCheckpointIfNeeded
 lease_lessor__ExpiredLeasesC:
 lease_newLeaseExpiredNotifier:
@@ -199,10 +200,11 @@ schema_UnsafeDeleteLease: schema_leaseIDToBytes
 mvcc_metricsTxnWrite__DeleteRange: @
 mvcc_watchableStoreTxnWrite__End: @
 lease_lessor__Revoke: lease_Lease__Keys sort_StringSlice__Sort schema_UnsafeDeleteLease backend__BatchTx =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccBackend_isBackend_law_holds =mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
+lease_lessor__Revoke+Domain: lease_Lease__Keys sort_StringSlice__Sort schema_UnsafeDeleteLease backend__BatchTx =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccBackend_isBackend_law_holds =mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 # The lessor's listing for the lease read entry points (the lease-read plan, 2026-10-31):
 # `Leases` (read-locked `unsafeLeases`, then sorted by `Remaining()`) and its sorter, with `sort.Sort`
 # for a `Less` that answers anything (`Proof/sort/SortAnyLessLinked.lean`; an axiom until 2026-11-21).
-lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic =_root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
+lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic
 lease_lessor__unsafeLeases:
 lease_leasesByExpiry__Len:
 lease_leasesByExpiry__Less: lease_Lease__Remaining
@@ -682,7 +684,7 @@ MemoryStorage__Compact: @
 EtcdServer__compactRaftLog: EtcdServer__Logger MemoryStorage__Compact errors_Is zap_Logger__Info zap_Uint64 zap_Logger__Debug
 # (J8b, 2026-11-01) `applySnapshot`'s spec is both cases (`specEmpty ∧ specSnapM`, since 2026-11-03), proved from
 # `wp_proof_snapM`'s callees (the snapshot walk's and the auth store's `Recover`), which the empty case's `IsEmptySnap` leads
-EtcdServer__applySnapshot: IsEmptySnap EtcdServer__Logger zap_Logger__Info EtcdServer__loadLeaseClaim EtcdServer__leaseDemote backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange zap_Uint64 SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm storage_OpenSnapshotBackend storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket consistentIndex__SetBackend lease_lessor__Recover EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook consistentIndex__ConsistentIndex schema_NewAlarmBackend AlarmStore__Recover schema_NewAuthBackend schema_NewMembershipBackend membership_RaftCluster__SetBackend backend__Close membership_RaftCluster__Recover rafthttp_Transport__RemoveAllPeers rafthttp_Transport__AddPeer EtcdServer__MemberID membership_RaftCluster__Members+Mem EtcdServer__NewUberApplier lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Revoke EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot AlarmStore__Get auth_authStore__Recover traceutil_TODO =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccW_alloc_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
+EtcdServer__applySnapshot: IsEmptySnap EtcdServer__Logger zap_Logger__Info EtcdServer__loadLeaseClaim EtcdServer__leaseDemote backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange zap_Uint64 SnapshotMetadata__GetIndex SnapshotMetadata__GetTerm storage_OpenSnapshotBackend storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket consistentIndex__SetBackend =(fun D => lease.lessor.Recover.wp_proofDomain D lease.lessor.wp_initAndRecover) EtcdServer__getTxPostLockInsideApplyHook backend__SetTxPostLockInsideApplyHook consistentIndex__ConsistentIndex schema_NewAlarmBackend AlarmStore__Recover schema_NewAuthBackend schema_NewMembershipBackend membership_RaftCluster__SetBackend backend__Close membership_RaftCluster__Recover rafthttp_Transport__RemoveAllPeers rafthttp_Transport__AddPeer EtcdServer__MemberID membership_RaftCluster__Members+Mem EtcdServer__NewUberApplier lease_lessor__GetLease lease_lessor__Attach lease_lessor__Detach lease_lessor__SetRangeDeleter lease_lessor__Lookup lease_lessor__Grant+Domain lease_lessor__Checkpoint lease_Lease__TTL lease_lessor__Revoke+Domain EtcdServer__Leader EtcdServer__Term EtcdServer__ForceSnapshot AlarmStore__Get auth_authStore__Recover traceutil_TODO =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_mvccW_alloc_law_holds =mvcc.api.mvccApi_etcdStorage_open_law_holds =mvcc.api.mvccApi_backendRest_open_law_holds =mvcc.api.mvccApi_mvccBackend_join_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 EtcdServer__Backend:
 EtcdServer__shouldSnapshotToDisk:
 EtcdServer__shouldSnapshotToMemory:
@@ -880,11 +882,9 @@ auth_authStore__AuthInfoFromCtx: metadata_FromIncomingContext auth_authStore__au
 # `CheckedEntry.Write` (logging; since 2026-11-20 `Check` is proved over the unexported `check`).
 zap_Logger__Check: zap_Logger__check
 auth_authStore__Authenticate: auth_authStore__IsAuthEnabled auth_authStore__Revision auth_redactToken zap_String zap_Logger__Check zapcore_CheckedEntry__Write
-# The token prefix (C1's A4, 2026-10-29): the store's, over the provider's contract
-# (`tokenProviderOk`'s `genTokenPrefix` clause); the simple provider's with its body since
-# prove-authcrypto (2026-11-21), over Perennial's `crypto/rand.Int` (its trusted model) and
-# `math/big` (`=` terms); until then the trust boundary (names only).
-auth_tokenSimple__genTokenPrefix: =_root_.Perennial.math.big.wp_NewInt =_root_.Perennial.crypto.rand.wp_Int =_root_.Perennial.math.big.Int.wp_Int64
+# The store projects the provider contract. The simple provider's prefix
+# now uses the #89 trusted body pinned by MethodUnfold.
+auth_tokenSimple__genTokenPrefix:
 auth_authStore__GenTokenPrefix:
 # The raft wrapper's construction (raft.go, bootstrap.go; stage R8b-C of the raft v3.7 retarget,
 # 2026-10-16): `newRaftNode` (its callees are contracts in its spec, Perennial's `time.Now`, and since
@@ -934,8 +934,7 @@ mvcc_store__HashStorage:
 math_Ceil:
 # (prove-ps2-newlessor5, 2026-11-21) `NewLessor` proved over the real code: `newLessor` (the lessor's
 # ghost state, `le.mu`, the backend's contract `lessorApplyOk_real`) and its expiry loop; the loop's
-# expiry payload is `Lease.expired`'s (S5 stage A, 2026-12-06: proved over `Remaining`, whose trust
-# boundaries are the interim drift law and `leasesNoExpiryUntil`, `notes/lease-timing-s5.md` §11-§12).
+# expiry payload is `Lease.expired`'s (S5 stage A, 2026-12-06: proved over `Remaining`, which uses the linked clock primitives).
 lease_NewLessor: lease_newLessor
 lease_NewLessor+At: lease_newLessor+At
 lease_newLessor: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket

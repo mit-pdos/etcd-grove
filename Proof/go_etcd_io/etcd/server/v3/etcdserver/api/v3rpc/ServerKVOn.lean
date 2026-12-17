@@ -3263,9 +3263,10 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
   · obtain ⟨Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
     subst Herr
-    -- (auth-lease S3b D3) the success's lease liveness: the handler's answer does not carry it
-    ihave HQv : iprop(∃ lt, ⌜ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
-    · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
+    -- Pass the lease check through to the successful reply.
+    ihave HQv : iprop(∃ lt, ⌜(ρ.kv.lm = .none → lt = []) ∧
+        ¬ (kvStateOf x.log lt).leaseMissing o.leaseID⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · iexists ltq; iframe HQv; ipureintro; exact Hltq
     simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     icases Hpo with ⟨#Hresp, -⟩
     ihave #Hresp' := Hresp

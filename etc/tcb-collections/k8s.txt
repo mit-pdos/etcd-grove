@@ -9,12 +9,12 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 167685397474556114
+axiom Client.Close.implOk 10853233041461387869
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
-axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
+axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
 axiom klog.Verbose.Infof.implOk 11012820727328690850
@@ -36,8 +36,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 4645170713643982401
-axiom pbTxnResponseT_reg 5824771122596119078
+axiom pbTxnRequestT_reg 3842283346121893238
+axiom pbTxnResponseT_reg 1878831828882872173
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 16798034495821441373
@@ -91,6 +91,7 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
@@ -168,7 +169,6 @@ opaque Perennial.k8s_io.utils.trace.Trace.LogIfLong.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
-opaque Perennial.net.http.MaxBytesReader.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
@@ -191,12 +191,12 @@ opaque Perennial.net.http.gzipReader.Close.impl
 opaque Perennial.net.http.gzipReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
-opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.net.http.noBody.Read.impl
 opaque Perennial.net.http.response.Flush.impl
 opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
+opaque Perennial.net.http.response.requestTooLarge.impl
 opaque Perennial.net.netip.Addr.Is4.impl
 opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
@@ -216,10 +216,10 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
-opaque lease.leasesNoExpiry
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque noRefusalAt
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf

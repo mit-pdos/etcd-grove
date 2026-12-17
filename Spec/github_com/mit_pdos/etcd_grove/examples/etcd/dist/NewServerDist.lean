@@ -33,6 +33,7 @@ premise `∀ a b, Γ.ls a = Γ.ls b → a = b`. (Until 2026-11-26 `γa` was the 
 own, and the `etcdURLsFit` premises were dropped: `notes/axiom-review/f7-diff-vs-inprocess.md`.)
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
@@ -327,7 +328,7 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ srvRootAuthAt srv E.authMode ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction

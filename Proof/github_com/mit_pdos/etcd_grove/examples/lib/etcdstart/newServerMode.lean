@@ -103,7 +103,7 @@ theorem newServerMode.wp_proof
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
+      (lease.bootCfg_of_run hslg)
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
@@ -133,7 +133,7 @@ theorem newServerMode.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -239,7 +239,7 @@ theorem newServerMode.wp_proofAt
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
+      (lease.bootCfg_of_run hslg)
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
@@ -270,7 +270,7 @@ theorem newServerMode.wp_proofAt
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -387,7 +387,7 @@ theorem newServerMode.wp_proofF
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot, at the mode of `memberBoot`'s
       -- running-server premise (`lease.runCfg`), auth off
-      (lease.bootCfg_of_run hslg (fun h => absurd (hau.symm.trans h) (by decide)))
+      (lease.bootCfg_of_run hslg)
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩ HwbN)
@@ -423,7 +423,7 @@ theorem newServerMode.wp_proofF
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; isplitl [HR]; · iexact HR
     ileft; iframe Htok; ipureintro; exact Herr
@@ -523,7 +523,7 @@ theorem newServerMode.wp_proofRestart
   have hAa : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
   imod hAa with ⟨%γa, Ha⟩
   have hlmr : ρ'.rd.kv.lm ≠ .revocable := by
-    have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+    have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg)
     rw [h]; decide
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr γa hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
@@ -535,7 +535,7 @@ theorem newServerMode.wp_proofRestart
       (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
       ⟨rfl, by word, by word⟩
-      (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
+      (lease.bootCfg_of_run hslg)
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl (srvWalDirOf_lit _) HwbN)
     $$ [Ha Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk Hlw] as %srv %err Hres
   · isplitl [Ha]
@@ -559,7 +559,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, #Hcca, -, Hkeep⟩)
+    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr

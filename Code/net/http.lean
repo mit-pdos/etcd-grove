@@ -77,6 +77,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   requestBodyReadError_instance : requestBodyReadError.TypeAssumptions
   MaxBytesError_instance : MaxBytesError.TypeAssumptions
   maxBytesReader_instance : maxBytesReader.TypeAssumptions
+  requestTooLarger_instance : requestTooLarger.TypeAssumptions
   Response_instance : Response.TypeAssumptions
   ResponseController_instance : ResponseController.TypeAssumptions
   rwUnwrapper_instance : rwUnwrapper.TypeAssumptions
@@ -233,6 +234,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.requestBodyReadError_instance
   Assumptions.MaxBytesError_instance
   Assumptions.maxBytesReader_instance
+  Assumptions.requestTooLarger_instance
   Assumptions.Response_instance
   Assumptions.ResponseController_instance
   Assumptions.rwUnwrapper_instance

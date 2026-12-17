@@ -107,7 +107,8 @@ theorem RunAuthLease.wp_proof
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
   ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
-  imod (cell_alloc Γ.kv σ0 hx) $$ HkV with ⟨%γc, -, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
+  iunfold cellStart at HkV
+  icases HkV with ⟨%γc, -, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
   -- `a0, au, av := eps[0], eps[1%k], eps[2%k]`
   have hkl : uint.nat eps.len = addrs.length := by word
   have hk63 : addrs.length < 2 ^ 63 := by word
@@ -301,16 +302,16 @@ theorem RunAuthLease.wp_proof
   · iunfold authFloorD at Hfdu; icases Hfdu with ⟨#H, -⟩; iexact H
   ihave #Hpubv : auth.authPubLbM (.on (Γ.au midv)) mv $$ []
   · iunfold authFloorD at Hfdv; icases Hfdv with ⟨#H, -⟩; iexact H
-  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 60) Lset (by decide) hlm $$ Hinv
   ihave HFz := fixZD Γ.kv γc (principalOf rcfg) Lset $$ [Hinv Hp0]
   · iframe #
-  wp_apply (wp_grantPut rcl a0 zK V Γ mid0 rcfg γR Lset m0 (gsHas γc) (fun _ => psAtLeast γc 1)
+  wp_apply (wp_grantPut rcl a0 zK V Γ mid0 rcfg γR Lset m0 (gsHas γc) (fun id => orMissing id (psAtLeast γc 1))
       (monoListAuthOwn γc.ids (1 : Qp).half ([] : List w64))
       (fun id => iprop(monoListAuthOwn γc.ids (1 : Qp).half [id] ∗ monoListLbOwn γc.ids [id] ∗
         ⌜id ≠ W64 0⌝))
       hau hls hauth hlm hγR (fun id => hszL zK id (by decide)) hAs) $$ [$Hlt Hids HFz] as %lz %okz ⟨Hlt, Hz⟩
   · iframe Hids HFz; iframe #
-  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, ⟨%σz, #HpsZ⟩, #Hckz⟩)
+  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, ⟨%σz, %HliveZ, #HpsZ⟩, #Hckz⟩)
   · subst Hz
     (try wp_auto)
     wp_apply wp_ended as %r -
@@ -320,12 +321,14 @@ theorem RunAuthLease.wp_proof
   subst Hz
   (try wp_auto)
   -- `lu, ok := grantPut(ucli, aKey)`: u's lease `Lu` on `a/lease` at `au` (`fixAD`)
+  icases HpsZ with (%Hmissing | #HpsZ)
+  · exact absurd HliveZ Hmissing
   iunfold psAtLeast at HpsZ
   icases HpsZ with ⟨%ps1, #Hps1, %hps1⟩
-  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 60) Lset (by decide) hlm $$ Hinv
   ihave HFa := fixAD Γ.kv γc γz hs Lset rr hadm hst lz hlz0 ps1 hps1 $$ [Hinv Hps1 Hfz]
   · iframe #
-  wp_apply (wp_grantPut ucl au aK V Γ midu ucfg γR Lset mu (gsHas γc) (fun _ => psAtLeast γc 2)
+  wp_apply (wp_grantPut ucl au aK V Γ midu ucfg γR Lset mu (gsHas γc) (fun id => orMissing id (psAtLeast γc 2))
       (monoListAuthOwn γc.ids (1 : Qp).half [lz])
       (fun id => iprop(monoListAuthOwn γc.ids (1 : Qp).half [lz, id] ∗ monoListLbOwn γc.ids [lz, id] ∗
         ⌜id ≠ W64 0⌝))
@@ -333,7 +336,7 @@ theorem RunAuthLease.wp_proof
   · iframe HidsZ; iframe #
     rw [hPu]
     iexact HFa
-  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, ⟨%σu, #HpsU⟩, #Hcku⟩)
+  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, ⟨%σu, %HliveU, #HpsU⟩, #Hcku⟩)
   · subst Hu
     (try wp_auto)
     wp_apply wp_ended as %r -
@@ -355,6 +358,8 @@ theorem RunAuthLease.wp_proof
   ihave #Hukc' := Hukc
   iunfold kvClientAt at Hukc'
   icases Hukc' with ⟨-, -, #Hukvf, -⟩
+  icases HpsU with (%Hmissing | #HpsU)
+  · exact absurd HliveU Hmissing
   iunfold psAtLeast at HpsU
   icases HpsU with ⟨%ps2, #Hps2, %hps2⟩
   obtain ⟨hro, htsz, htpl, htnz⟩ := leaseTxnD_ok tK lu (by decide)
@@ -401,7 +406,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp [au] V Γ ucfg γR Lset tctx tcd none ⟨leaseTxn tK lu, false, true, false⟩
-      (psAtLeast γc 3) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      (orMissing lu (psAtLeast γc 3)) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     isplitl []
     · ipureintro; exact htin
@@ -419,7 +424,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Htcancel
   (try wp_auto)
-  icases Ht with (⟨%Hterr, %mt, %σt, -, HQt, -⟩ | %Hterr)
+  icases Ht with (⟨%Hterr, %mt, %σt, -, HQt, %HtOk, -⟩ | %Hterr)
   rotate_left
   · cases terr with
     | nil => exact absurd rfl Hterr.1
@@ -430,11 +435,13 @@ theorem RunAuthLease.wp_proof
       iapply HΦ; iframe Hlt
   subst Hterr
   isimp only [hro, Bool.false_eq_true, ↓reduceIte] at HQt
+  icases HQt with (%Hmissing | HQt)
+  · exact absurd (leaseTxnD_present tK lu σt hlu0 (HtOk.2.2.2.2.2 hro).2) Hmissing
   iunfold psAtLeast at HQt
   icases HQt with ⟨%ps3, #Hps3, %hps3⟩
   (try wp_auto)
   -- `ownLease(vcli)`: v's own lease at `av`, holding no key (its grant recorded in the cell's `gs` only)
-  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 1) Lset (by decide) hlm $$ Hinv
   wp_apply (wp_ownLease vcl av V Γ midv vcfg γR Lset mv (gsHas γc) hau hls hauth hlm hγR hAs) $$ [$Hlt]
     as %okv Hlt
   · iframe #
@@ -469,29 +476,29 @@ theorem RunAuthLease.wp_proof
   ihave #HrvB := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr none go!"bad" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_none_akUser _) (Or.inr (Or.inl rfl)) $$ [Hinv HlbU Hps3 Hfz]
   · iframe #
-  wp_apply (wp_noAuth cl go!"anon" a0 lu V Γ mid0 cfg0 γR Lset m0 (gsHas γc) (revoked γc)
+  wp_apply (wp_noAuth cl go!"anon" a0 lu V Γ mid0 cfg0 γR Lset m0 (gsHas γc) (orMissing lu (revoked γc))
       hau hls hauth hlm hγR hP0 hAs) $$ [$Hlt] as Hlt
   · rw [hP0]; iframe #
   (try wp_auto)
-  wp_apply (wp_noAuth bcl go!"bad" au lu V Γ midu bcfg γR Lset mu (gsHas γc) (revoked γc)
+  wp_apply (wp_noAuth bcl go!"bad" au lu V Γ midu bcfg γR Lset mu (gsHas γc) (orMissing lu (revoked γc))
       hau hls hauth hlm hγR hPb hAs) $$ [$Hlt] as Hlt
   · rw [hPb]; iframe #
   (try wp_auto)
   -- u's put of `a/x` with root's lease `Lz`, refused (`refused_updateD`: `Lz` holds `z/lease`)
-  have hcellZ : ∀ σ ids ps gs d, CellOk σ ids ps gs d → [lz] <+: ids → ps1.length ≤ ps.length →
+  have hcellZ : ∀ σ ids ps gs d, CellOk σ ids ps gs d → [lz] <+: ids → ps1.length ≤ ps.length → lz ∈ σ.leases.ids →
       leaseOf zK σ.kvs = some lz ∧ lz ≠ W64 0 := by
-    intro σ ids ps gs d h hpre hps
+    intro σ ids ps gs d h hpre hps hlive
     obtain ⟨t, rfl⟩ := hpre
     have hz := h.1.z_at (by omega)
     simp [lzOf] at hz
-    exact ⟨hz, hlz0⟩
+    exact ⟨hz hlive, hlz0⟩
   have hwu : (go!"u" : GoString) = go!"anon" ∨ (go!"u" : GoString) = go!"bad" ∨ (go!"u" : GoString) = go!"v" ∨
       ((go!"u" : GoString) = go!"u" ∧ ¬ etcd_auth.inRangeK zK) :=
     Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))
   ihave #Hrfp := refused_updateD Γ.kv γc γz hs Lset Lset rr (some go!"u") go!"u" (.put (leasePutOp xK lz)) zK lz
     [lz] ps1 (fun _ => iprop(False)) (List.prefix_refl _) hadm hst
     (opChecksLeaseD_put Γ.kv _ (leasePutOp xK lz)) (userOk_some_akUser _ (Or.inl rfl)) hcellZ hwu
-    $$ [Hinv HlbZ Hps1 Hfz]
+    (fun σ hn => step_leasePut_missing xK lz σ ⟨hlz0, hn⟩) $$ [Hinv HlbZ Hps1 Hfz]
   · iframe #
   wp_apply context.wp_Background
   (try wp_auto)
@@ -516,7 +523,7 @@ theorem RunAuthLease.wp_proof
     ⟨by simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero],
       rfl⟩
   wp_apply (wp_Put ucl uapi [au] V Γ ucfg γR Lset pctx pcd none xK go!"v" _ [withLeaseM lz]
-      (fun _ => iprop(False)) hauth hγR (outTokOk_none _)) $$ [$Hlt] as %presp %perr ⟨Hlt, Hp⟩
+      (orMissing lz (fun _ => iprop(False))) hauth hγR (outTokOk_none _)) $$ [$Hlt] as %presp %perr ⟨Hlt, Hp⟩
   · rw [leasePut_wire, hPu]
     iframe #
     ipureintro
@@ -524,16 +531,17 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, -⟩ | %Hperr)
-  · iexfalso
-    iexact Hf
+  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | %Hperr)
+  · icases Hf with (%Hmissing | Hf)
+    · exact absurd ⟨hlz0, Hmissing⟩ HpOk.2.2.2
+    iexfalso; iexact Hf
   wp_apply (wp_refused go!"u" _ perr Hperr.1)
   (try wp_auto)
   -- u's transaction putting `a/x` with `Lz`, refused (`refused_updateD`, `opChecksLeaseD_txn`)
   ihave #Hrft := refused_updateD Γ.kv γc γz hs Lset Lset rr (some go!"u") go!"u"
     (.txn (txnWireOf (leaseTxn xK lz))) zK lz [lz] ps1 (fun _ => iprop(False)) (List.prefix_refl _) hadm hst
     (opChecksLeaseD_txn Γ.kv _ xK lz) (userOk_some_akUser _ (Or.inl rfl)) hcellZ hwu
-    $$ [Hinv HlbZ Hps1 Hfz]
+    (step_leaseTxn_missing xK lz · hlz0) $$ [Hinv HlbZ Hps1 Hfz]
   · iframe #
   obtain ⟨hro', htsz', htpl', htnz'⟩ := leaseTxnD_ok xK lz (by decide)
   obtain ⟨htpm', htin'⟩ := leaseTxnD_model xK lz
@@ -579,7 +587,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp3 [au] V Γ ucfg γR Lset xctx xcd none ⟨leaseTxn xK lz, false, true, false⟩
-      (fun _ => iprop(False)) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      (orMissing lz (fun _ => iprop(False))) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     isplitl []
     · ipureintro; exact htin'
@@ -594,10 +602,11 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hxcancel
   (try wp_auto)
-  icases Hx with (⟨%Hxerr, %mx, %σx, -, Hf, -⟩ | %Hxerr)
+  icases Hx with (⟨%Hxerr, %mx, %σx, -, Hf, %HxOk, -⟩ | %Hxerr)
   · isimp only [hro', Bool.false_eq_true, ↓reduceIte] at Hf
-    iexfalso
-    iexact Hf
+    icases Hf with (%Hmissing | Hf)
+    · exact absurd (leaseTxnD_present xK lz σx hlz0 (HxOk.2.2.2.2.2 hro').2) Hmissing
+    iexfalso; iexact Hf
   wp_apply (wp_refused go!"u" _ xerr Hxerr.1)
   (try wp_auto)
   -- `absent(root, xKey, ...)` at `a0` (the read update `cellSeen`: `a/x` is never written)
@@ -635,45 +644,49 @@ theorem RunAuthLease.wp_proof
   ihave #Hrfr := refused_updateD Γ.kv γc γz hs Lset Lset rr (some go!"u") go!"u" (.leaseRevoke lz) zK lz
     [lz] ps1 (fun _ => iprop(False)) (List.prefix_refl _) hadm hst
     (opChecksLeaseD_revoke Γ.kv _ lz) (userOk_some_akUser _ (Or.inl rfl)) hcellZ hwu
-    $$ [Hinv HlbZ Hps1 Hfz]
+    (step_revoke_missing lz) $$ [Hinv HlbZ Hps1 Hfz]
   · iframe #
-  ihave #Hru := foreign_refutesD Γ γR midu Lset mu γz hs rr hadm hst (some go!"u") zK (Or.inl ⟨rfl, rfl⟩)
+  ihave #Hru := foreign_refutesD Γ γR midu Lset mu γz hs rr hadm hst go!"u" zK (Or.inl ⟨rfl, rfl⟩)
     $$ HkvI Hfz Hfdu
-  ihave #HnoTu : □ (∀ n : Nat, ⌜mu ≤ n⌝ -∗
+  ihave #HnoTu : □ (∀ k : GoString, ⌜go!"u" = go!"v" ∨ k = zK⌝ -∗ ∀ n : Nat, ⌜mu ≤ n⌝ -∗
       leaseCheckD (Γ.au midu) (some go!"u") n
-        (fun info => auth.permVerdictFrom (.on (Γ.au midu)) n info zK [] .read GoInterface.nil) -∗
+        (fun info => auth.permVerdictFrom (.on (Γ.au midu)) n info k [] .read GoInterface.nil) -∗
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
-  · iintro !> %n %hn Hc _
-    iapply Hru $$ %n %hn Hc
-  wp_apply (wp_foreign ucl go!"u" au lz zK V Γ midu ucfg γR Lset mu (fun _ => iprop(False))
+  · iintro !> %k %hbad %n %hn Hc _
+    iapply Hru $$ %k %hbad %n %hn Hc
+  wp_apply (wp_foreign ucl go!"u" au lz zK V Γ midu ucfg γR Lset mu (orMissing lz (fun _ => iprop(False)))
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · rw [hPu]
     iframe Ha; iframe #
-    iintro !> %σ Hf _
+    iintro !> %σ %Hlive Hf _
+    icases Hf with (%Hmissing | Hf)
+    · exact absurd Hlive Hmissing
     iexfalso; iexact Hf
   (try wp_auto)
   -- `foreign(vcli, "v", lu, aKey)` at `av`: a revocation of `Lu` tells `revoked`, refuted while the main
-  -- thread holds u's revocation unpermitted (`cell_not_revoked`); its TimeToLive check at `a/lease` refuted from
+  -- thread holds u's revocation unpermitted (`cell_not_revoked`); its TimeToLive check at any key refuted from
   -- the frozen floor
   ihave #Hrvv := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr (some go!"v") go!"v" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_some_akUser _ (Or.inr rfl)) (Or.inr (Or.inr rfl))
     $$ [Hinv HlbU Hps3 Hfz]
   · iframe #
-  ihave #Hrv := foreign_refutesD Γ γR midv Lset mv γz hs rr hadm hst (some go!"v") aK (Or.inr ⟨rfl, rfl⟩)
+  ihave #Hrv := foreign_refutesD Γ γR midv Lset mv γz hs rr hadm hst go!"v" aK (Or.inr rfl)
     $$ HkvI Hfz Hfdv
-  ihave #HnoTv : □ (∀ n : Nat, ⌜mv ≤ n⌝ -∗
+  ihave #HnoTv : □ (∀ k : GoString, ⌜go!"v" = go!"v" ∨ k = aK⌝ -∗ ∀ n : Nat, ⌜mv ≤ n⌝ -∗
       leaseCheckD (Γ.au midv) (some go!"v") n
-        (fun info => auth.permVerdictFrom (.on (Γ.au midv)) n info aK [] .read GoInterface.nil) -∗
+        (fun info => auth.permVerdictFrom (.on (Γ.au midv)) n info k [] .read GoInterface.nil) -∗
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
-  · iintro !> %n %hn Hc _
-    iapply Hrv $$ %n %hn Hc
-  wp_apply (wp_foreign vcl go!"v" av lu aK V Γ midv vcfg γR Lset mv (revoked γc)
+  · iintro !> %k %hbad %n %hn Hc _
+    iapply Hrv $$ %k %hbad %n %hn Hc
+  wp_apply (wp_foreign vcl go!"v" av lu aK V Γ midv vcfg γR Lset mv (orMissing lu (revoked γc))
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · rw [hPv]
     iframe Ha; iframe #
-    iintro !> %σ #Hr _ Ha
+    iintro !> %σ %Hlive #Hr _ Ha
+    icases Hr with (%Hmissing | #Hr)
+    · exact absurd Hlive Hmissing
     iapply (cell_not_revoked Γ.kv γc σ ⊤ (by simp))
     iframe Ha; iframe #
   (try wp_auto)
@@ -732,8 +745,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   ihave %Hzg := seenD_z γc ps1 0 σg lz hps1 $$ [HQg HlbZ]
   · iframe #
-  obtain ⟨kvz, hfz, hlz⟩ := leaseOf_some_findKey Hzg
-  have hkvs : mg.kvs = [kvz] := by
+  have hanswer : mg.kvs = σg.kvs.filter (fun v => decide (v.key = zK)) := by
     obtain ⟨-, hsel, -, -, hlog⟩ := Hs
     have hrr : σg.readRev (W64 0) = σg.rev := by simp [KVState.readRev]
     have hkv : (σg.at (σg.readRev (W64 0))).kvs = σg.kvs := by
@@ -741,122 +753,134 @@ theorem RunAuthLease.wp_proof
       rfl
     try rw [show (rangeWireOf (opGetModel zK [])).base.rev = W64 0 from rfl] at hsel
     rw [hkv] at hsel
-    rw [(srvRangeOk_getKey zK σg.kvs mg.kvs mg.more hsel).1]
-    have hsort : σg.kvs.Pairwise etcdKvLess := by
-      rw [kvLogOk_kvs σg hlog]; exact mvcc.stateAfter_sorted _
-    exact client.filter_key_of_findKey zK _ hsort kvz hfz
+    exact (srvRangeOk_getKey zK σg.kvs mg.kvs mg.more hsel).1
   iunfold rangeRespMsg at Hmg
   icases Hmg with ⟨%Hnn, %h, %sl, %kvps, #Hh, #Hhf, #Hkvf', #Hsl, #Hkvs, #Hmore, #Hcount⟩
   iunfold txn.kvsIs at Hkvs
   icases Hkvs with ⟨%Hlen', #Hall⟩
-  obtain ⟨p0, Hp0⟩ : ∃ p0, kvps[0]? = some p0 := by
-    have : 0 < kvps.length := by rw [Hlen', hkvs]; simp
-    exact ⟨kvps[0], List.getElem?_eq_getElem this⟩
-  ihave #Hkv := Hall $$ %0 %p0 %kvz %Hp0 %(by rw [hkvs]; rfl)
-  iunfold txn.kvIs at Hkv
-  icases Hkv with ⟨%kSl, %vSl, -, -, -, -, -, -, -, #HlF, -⟩
   ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
-  have H1 : sl.len = W64 1 := by
-    have hl := Hsll.1
-    rw [Hlen', hkvs] at hl
-    simp at hl
-    word
-  (try wp_auto)
-  simp only [H1]
-  (try wp_auto)
-  have Hbnd : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by rw [H1]; constructor <;> word
-  simp only [Hbnd, _root_.and_self, ↓reduceIte]
-  wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ DFrac.discard p0 Hbnd.1 $$ [Hsl] as -
-  · iframe Hsl; ipureintro; exact Hp0
-  (try wp_auto)
-  simp only [hlz]
-  (try wp_auto)
-  -- u revokes its own lease `Lu` (`cell_permit`, then `cell_revokeUAu`): the update tells `revoked`
-  imod (cell_permit Γ.kv γc ⊤ (by simp)) $$ [Ha] with ⟨Ha1, #Hal1⟩
-  · iframe Ha; iframe #
-  ihave ⟨%ulp, #Hulu⟩ := leaseUserAt_of_userCli ucl au V ucfg Γ midu $$ [Huu Hatu]
-  · iframe #
-  ihave #Hulu' := Hulu
-  iunfold leaseUserAt at Hulu'
-  icases Hulu' with ⟨#Hulc, -, -⟩
-  iunfold view.leaseClientAt at Hulc
-  icases Hulc with ⟨-, -, #Hulf, -⟩
-  wp_apply context.wp_Background
-  (try wp_auto)
-  wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
-    as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
-  (try wp_auto)
-  wp_apply (wp_Revoke ucl ulp au V Γ midu ucfg γR Lset mu rctx rcd none lu (revoked γc) hau hauth hlm hγR
-      (outTokOk_none _)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
-  · unfold callerSupplied; iframe #
-    iunfold writeAuD
-    ihave #Hrvk := cell_revokeUAu Γ.kv γc lz lu ps3 hps3
-      (opGrantD Γ.kv (principalOf ucfg) (.leaseRevoke lu) Lset) $$ [Hinv HlbU Hps3 Hal1]
-    · iframe #
-    iexact Hrvk
-  (try wp_auto)
-  wp_apply Hrcancel
-  (try wp_auto)
-  icases Hrv with (⟨%Hrerr, %mr, -, ⟨%σr, #Hrvd⟩, -⟩ | %Hrerr)
+  rcases attached_get zK lz σg mg.kvs Hzg hanswer with ⟨hgone, hkvs⟩ | ⟨hlive, kvz, hkvs, hlz⟩
+  focus
+    have H0 : sl.len = W64 0 := by
+      have hl := Hsll.1
+      rw [Hlen', hkvs] at hl
+      simp at hl
+      word
+    (try wp_auto)
+    simp only [H0]
+    (try wp_auto)
   rotate_left
-  · cases rerr with
-    | nil => exact absurd rfl Hrerr.1
-    | ok e =>
-      (try wp_auto)
+  focus
+    obtain ⟨p0, Hp0⟩ : ∃ p0, kvps[0]? = some p0 := by
+      have : 0 < kvps.length := by rw [Hlen', hkvs]; simp
+      exact ⟨kvps[0], List.getElem?_eq_getElem this⟩
+    ihave #Hkv := Hall $$ %0 %p0 %kvz %Hp0 %(by rw [hkvs]; rfl)
+    iunfold txn.kvIs at Hkv
+    icases Hkv with ⟨%kSl, %vSl, -, -, -, -, -, -, -, #HlF, -⟩
+    have H1 : sl.len = W64 1 := by
+      have hl := Hsll.1
+      rw [Hlen', hkvs] at hl
+      simp at hl
+      word
+    (try wp_auto)
+    simp only [H1]
+    (try wp_auto)
+    try simp only [H1]
+    (try wp_auto)
+    have Hbnd : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z sl.len := by rw [H1]; constructor <;> word
+    simp only [Hbnd, _root_.and_self, ↓reduceIte]
+    wp_apply wp_load_slice_index _ (sint.Z (W64 0)) _ DFrac.discard p0 Hbnd.1 $$ [Hsl] as -
+    · iframe Hsl; ipureintro; exact Hp0
+    (try wp_auto)
+    simp only [hlz]
+    (try wp_auto)
+  all_goals
+    -- u revokes its own lease `Lu` (`cell_permit`, then `cell_revokeUAu`): the update tells `revoked`
+    imod (cell_permit Γ.kv γc ⊤ (by simp)) $$ [Ha] with ⟨Ha1, #Hal1⟩
+    · iframe Ha; iframe #
+    ihave ⟨%ulp, #Hulu⟩ := leaseUserAt_of_userCli ucl au V ucfg Γ midu $$ [Huu Hatu]
+    · iframe #
+    ihave #Hulu' := Hulu
+    iunfold leaseUserAt at Hulu'
+    icases Hulu' with ⟨#Hulc, -, -⟩
+    iunfold view.leaseClientAt at Hulc
+    icases Hulc with ⟨-, -, #Hulf, -⟩
+    wp_apply context.wp_Background
+    (try wp_auto)
+    wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
+      as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
+    (try wp_auto)
+    wp_apply (wp_Revoke ucl ulp au V Γ midu ucfg γR Lset mu rctx rcd none lu (revoked γc) hau hauth hlm hγR
+        (outTokOk_none _)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
+    · unfold callerSupplied; iframe #
+      iunfold writeAuD
+      ihave #Hrvk := cell_revokeUAu Γ.kv γc lz lu ps3 hps3
+        (opGrantD Γ.kv (principalOf ucfg) (.leaseRevoke lu) Lset) $$ [Hinv HlbU Hps3 Hal1]
+      · iframe #
+      iexact Hrvk
+    (try wp_auto)
+    wp_apply Hrcancel
+    (try wp_auto)
+    icases Hrv with (⟨%Hrerr, %mr, -, ⟨%σr, -, #Hrvd⟩, -⟩ | %Hrerr)
+    rotate_left
+    · cases rerr with
+      | nil => exact absurd rfl Hrerr.1
+      | ok e =>
+        (try wp_auto)
+        wp_apply wp_ended as %r -
+        (try wp_auto)
+        iapply HΦ; iframe Hlt
+    subst Hrerr
+    iunfold revoked at Hrvd
+    (try wp_auto)
+    -- `absent(root, aKey, ...)`, `absent(root, txnKey, ...)` (the read update `cellSeen … 1`: `seenD_gone`)
+    wp_apply (wp_absent rcl a0 aK _ V Γ rcfg γR Lset (cellSeen γc ps3 1) hau hauth hγR (hszG aK (by decide)) hAs)
+      $$ [$Hlt] as %oka ⟨Hlt, -⟩
+    · iframe #
+      isplitl []
+      · iintro !>
+        iright
+        ihave H := cell_readAu Γ.kv γc ps3 1 $$ [Hinv Hps3 Hrvd]
+        · iframe #
+        iunfold kvReadAu at H
+        iunfold kvAu at H
+        icases H with #H
+        iexact H
+      iintro !> %σ #HQ
+      ihave %Hg := seenD_gone γc ps3 σ $$ HQ
+      ipureintro
+      exact hnone aK σ Hg.1
+    cases oka
+    · (try wp_auto)
       wp_apply wp_ended as %r -
       (try wp_auto)
       iapply HΦ; iframe Hlt
-  subst Hrerr
-  iunfold revoked at Hrvd
-  (try wp_auto)
-  -- `absent(root, aKey, ...)`, `absent(root, txnKey, ...)` (the read update `cellSeen … 1`: `seenD_gone`)
-  wp_apply (wp_absent rcl a0 aK _ V Γ rcfg γR Lset (cellSeen γc ps3 1) hau hauth hγR (hszG aK (by decide)) hAs)
-    $$ [$Hlt] as %oka ⟨Hlt, -⟩
-  · iframe #
-    isplitl []
-    · iintro !>
-      iright
-      ihave H := cell_readAu Γ.kv γc ps3 1 $$ [Hinv Hps3 Hrvd]
-      · iframe #
-      iunfold kvReadAu at H
-      iunfold kvAu at H
-      icases H with #H
-      iexact H
-    iintro !> %σ #HQ
-    ihave %Hg := seenD_gone γc ps3 σ $$ HQ
-    ipureintro
-    exact hnone aK σ Hg.1
-  cases oka
-  · (try wp_auto)
-    wp_apply wp_ended as %r -
+    (try wp_auto)
+    wp_apply (wp_absent rcl a0 tK _ V Γ rcfg γR Lset (cellSeen γc ps3 1) hau hauth hγR (hszG tK (by decide)) hAs)
+      $$ [$Hlt] as %okt ⟨Hlt, -⟩
+    · iframe #
+      isplitl []
+      · iintro !>
+        iright
+        ihave H := cell_readAu Γ.kv γc ps3 1 $$ [Hinv Hps3 Hrvd]
+        · iframe #
+        iunfold kvReadAu at H
+        iunfold kvAu at H
+        icases H with #H
+        iexact H
+      iintro !> %σ #HQ
+      ihave %Hg := seenD_gone γc ps3 σ $$ HQ
+      ipureintro
+      exact hnone tK σ Hg.2
+    cases okt
+    · (try wp_auto)
+      wp_apply wp_ended as %r -
+      (try wp_auto)
+      iapply HΦ; iframe Hlt
+    (try wp_auto)
+    wp_apply wp_checked as %r -
     (try wp_auto)
     iapply HΦ; iframe Hlt
-  (try wp_auto)
-  wp_apply (wp_absent rcl a0 tK _ V Γ rcfg γR Lset (cellSeen γc ps3 1) hau hauth hγR (hszG tK (by decide)) hAs)
-    $$ [$Hlt] as %okt ⟨Hlt, -⟩
-  · iframe #
-    isplitl []
-    · iintro !>
-      iright
-      ihave H := cell_readAu Γ.kv γc ps3 1 $$ [Hinv Hps3 Hrvd]
-      · iframe #
-      iunfold kvReadAu at H
-      iunfold kvAu at H
-      icases H with #H
-      iexact H
-    iintro !> %σ #HQ
-    ihave %Hg := seenD_gone γc ps3 σ $$ HQ
-    ipureintro
-    exact hnone tK σ Hg.2
-  cases okt
-  · (try wp_auto)
-    wp_apply wp_ended as %r -
-    (try wp_auto)
-    iapply HΦ; iframe Hlt
-  (try wp_auto)
-  wp_apply wp_checked as %r -
-  (try wp_auto)
-  iapply HΦ; iframe Hlt
 
 end proof
 

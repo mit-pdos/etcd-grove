@@ -31,18 +31,27 @@ def bkToksRev (E : AEnv GF) (Ch : KChan GF) (rq : IRRModel) (log : mvcc.Log)
     (∀ id : w64, ⌜rq.leaseRevoke = some id⌝ -∗ ⌜¬ claimSkips cl rq true⌝ -∗
       ⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ revokeUpdate E Ch B id log T Q Post))
 
+/-- Only a live, authorized, unmasked revoke can use the journal writer. -/
+def revokeTransfer (v3 : Bool) (E : AEnv GF) (rq : IRRModel)
+    (T : List w64) (X : Outcome → Prop) (cl : w64) : IProp GF :=
+  iprop(⌜v3 = true ∧ dispatchKind rq = .leaseRevoke ∧ ¬ claimSkips cl rq v3⌝ -∗
+    ∀ id : w64, ⌜rq.leaseRevoke = some id⌝ -∗ ⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗
+      domainTransfer E T (T.filter (· != id)) (id ∈ T))
+
 def kvOwnPreRev (tracked v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain)
     (rq : IRRModel) (log : mvcc.Log) (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF)
     (cl : w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := bkRd) : IProp GF :=
   if tracked then iprop(kvOwn E log ∗ bkToksRev E Ch rq log T X Pre Q Post cl BLf ∗ Pre)
-  else kvOwnPre v3 E Ch c rq log T X Pre Q Post cl BLf
+  else iprop(kvOwnPre v3 E Ch c rq log T X Pre Q Post cl BLf ∗ revokeTransfer v3 E rq T X cl)
 
 theorem kvOwnPreRev_kvOwn {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF}
     (tracked v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
     (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) :
     kvOwnPreRev tracked v3 E Ch c rq log T X Pre Q Post cl BLf ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre := by
   cases tracked
-  · exact kvOwnPre_kvOwn v3 E Ch c rq log T Pre Q Post
+  · simp only [kvOwnPreRev,Bool.false_eq_true,↓reduceIte]
+    iintro ⟨H,-⟩
+    iapply kvOwnPre_kvOwn v3 E Ch c rq log T Pre Q Post $$ H
   simp only [kvOwnPreRev, ↓reduceIte]
   iintro ⟨Hk, Ht, HPre⟩
   iunfold kvOwn at Hk
@@ -64,7 +73,15 @@ theorem rdLend_kvOwnPreRev {BLf : mvcc.KBReal → Loc → backend.RView → IPro
     (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post Y : IProp GF) :
     ⊢ rdLend E iprop(W ∗ kvOwnPreRev tracked v3 E Ch c rq log T X Pre Q Post cl BLf ∗ Y) := by
   cases tracked
-  · exact rdLend_kvOwnPre v3 E Ch c rq W log T Pre Q Post Y
+  · simp only [kvOwnPreRev,Bool.false_eq_true,↓reduceIte]
+    unfold rdLend
+    iintro !> ⟨HX,⟨Hkv,Ht⟩,HY⟩
+    iunfold kvOwnPre at Hkv
+    icases Hkv with ⟨Hw,Hll,Hrd,Hb⟩
+    iframe Hrd
+    iintro Hrd
+    iframe HX HY Ht
+    iunfold kvOwnPre; iframe
   simp only [kvOwnPreRev, ↓reduceIte]
   unfold rdLend
   iintro !> ⟨HX, ⟨Hk, Ht⟩, HY⟩
@@ -83,7 +100,8 @@ theorem kvOwnPreRev_other (tracked : Bool) (E : AEnv GF) (Ch : KChan GF)
     kvOwnPreRev tracked true E Ch c rq log T X Pre Q Post cl bkRd ⊢
       kvOwnPre true E Ch c rq log T X Pre Q Post cl bkRd := by
   cases tracked
-  · exact .rfl
+  · simp only [kvOwnPreRev,Bool.false_eq_true,↓reduceIte]
+    iintro ⟨H,-⟩; iexact H
   · simp only [revokeGate, ↓reduceIte] at gate
     exact absurd gate.2 other
 
@@ -105,20 +123,25 @@ theorem kvOwnPreRev_revokePreWAt (tracked : Bool) (E : AEnv GF) (Ch : KChan GF)
   cases tracked
   · simp only [revokeGate, Bool.false_eq_true, ↓reduceIte] at gate
     isimp only [kvOwnPreRev, Bool.false_eq_true, ↓reduceIte] at Hkv
+    icases Hkv with ⟨Hkv,Htransfer⟩
     ihave ⟨Hmp, Hrt⟩ := kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post
       (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     ihave Hmp := mPreK_monoX _ _ _ _ _ _ _ (X' := X') Pre Q Post (fun oc _ => hm oc) $$ Hmp
     iframe Hrt
-    have h : revokePreWAt false E Ch c a info r rq id log T rs Pre Q Post X' =
-        revokePreW E Ch c a info r rq id log T rs Pre Q Post X' := rfl
-    rw [h]
-    iunfold revokePreW
-    iframe HR HcpK Hmp
+    simp only [revokePreWAt,Bool.false_eq_true,↓reduceIte]
+    iunfold mPreK at Hmp
+    icases Hmp with ⟨Hw,Hll,Hrd,Hres,%B,Hbk,Htk,#Hhk,Htie,Hcs⟩
+    iframe HR HcpK Hw Hll Hrd Hres Hrdat Hrev HLt HRO
     isplitr
-    · ipureintro; exact ⟨hs, hk, hok.2⟩
-    iunfold revokeRes
-    iframe Hrdat Hrev HLt HRO
+    · ipureintro; exact ⟨hs,hk,hok.2⟩
+    isplitl
+    · iexists B
+      iframe Hbk Htk Hhk Htie Hcs
+      iintro %hp
+      obtain ⟨oc,hX,hne⟩ := hp
+      iunfold revokeTransfer at Htransfer
+      iapply Htransfer $$ %(⟨rfl,hk,hns⟩) %id %hs %(⟨oc,hm oc hX,hne⟩)
     ipureintro; exact ⟨⟨hok.1, gate trivial hk hns⟩, hwin⟩
   · isimp only [kvOwnPreRev, ↓reduceIte] at Hkv
     icases Hkv with ⟨Hk, Ht, HPre⟩

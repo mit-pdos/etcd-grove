@@ -5,6 +5,8 @@ moved out of `ServedLease.lean` (2026-11-18) so that its definitions (`etcdLease
 tiers"). See `ServedLease.lean`'s header.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.GrantObserve
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.GrantReceiptLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLease
 public import Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed
@@ -23,7 +25,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcdstart
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Iris.ProofMode Net etcd_dist go_etcd_io.etcd.api.v3 go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section served
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
@@ -32,6 +34,74 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+local instance grantPast_persistent (γ : GName) (k : KVNames) (P : List EntryModel) (id : w64) :
+    Persistent (grantPast (GF := GF) γ k P id) := by
+  unfold grantPast grantListingFloor
+  infer_instance
+
+private abbrev grantRun (ql : Loc) (ics : List GoFunc)
+    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse) : IProp GF :=
+  grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+    (@! go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler)
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S
+
+private def grantMethods (q s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    List (GrpcMethod GF) :=
+  [⟨go!"/etcdserverpb.Lease/LeaseTimeToLive", pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT,
+     GrpcSpec.md (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))),
+     (functions etcdserverpb._Lease_LeaseTimeToLive_Handler []),
+     interface.mkOk (go.GoType.PointerType
+       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseTimeToLiveRequestT_reg, pbLeaseTimeToLiveResponseT_reg⟩,
+   ⟨go!"/etcdserverpb.Lease/LeaseLeases", pbLeaseLeasesRequestT, pbLeaseLeasesResponseT,
+     GrpcSpec.md (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)),
+     (functions etcdserverpb._Lease_LeaseLeases_Handler []),
+     interface.mkOk (go.GoType.PointerType
+       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseLeasesRequestT_reg, pbLeaseLeasesResponseT_reg⟩,
+   ⟨go!"/etcdserverpb.Lease/LeaseGrant", pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+     GrpcSpec.md (grantPastSpec E γr),
+     (functions etcdserverpb._Lease_LeaseGrant_Handler []),
+     interface.mkOk (go.GoType.PointerType
+       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseGrantRequestT_reg, pbLeaseGrantResponseT_reg⟩]
+
+private theorem grantRun_both_local (E : apply.AEnv GF) (γr : ReadNames) (ql : Loc) (ics : List GoFunc) :
+    grantRun ql ics (GrpcSpec.md (leaseRightPre γr.kv
+        (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)))) ∗
+    (□ ∀ P : List EntryModel, (⌜P = []⌝ ∨ monoListLbOwn γr.kv.rlog P) -∗
+      grantRun ql ics (GrpcSpec.md (leaseRightPre γr.kv
+        (etcdLeaseGrantSpecGR (EM := v3rpc.etcdModelOfServer E γr false)
+          (fun _ id => grantPast (mvcc.api.mvccLeases E.γ) γr.kv P id) (fun m => m.2 = W64 0))))) ⊢
+    grantRun ql ics (GrpcSpec.md (grantPastSpec E γr)) := by
+  unfold grantRun grpcRunOkMd
+  iintro ⟨#Hplain, #Hpast⟩
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  iunfold grpcSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, Hspec, Herr⟩
+  iunfold grantPastSpec at Hspec
+  icases Hspec with (Hspec | Hspec)
+  · iapply Hplain $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch Hspec Herr] HΨ
+    iframe HT Hlc Hctx Hrc Hd Hch
+    iunfold grpcSpecAt
+    iexists md; iframe Hmd
+    isplitr [Herr]
+    · iExactEq Hspec; rfl
+    · iexact Herr
+  · iunfold leaseGrantBarrierV at Hspec
+    icases Hspec with ⟨#HKR, %hr, %P, #HP, H⟩
+    ihave #Hrun := Hpast $$ %P HP
+    iapply Hrun $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch H Herr] HΨ
+    iframe HT Hlc Hctx Hrc Hd Hch
+    iunfold grpcSpecAt
+    iexists md; iframe Hmd
+    isplitr [Herr]
+    · unfold leaseRightPre etcdLeaseGrantSpecGR etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
+      iframe HKR
+      isplitr
+      · ipureintro; exact hr
+      iintro %r - - HG
+      iapply H $$ %r HG
+    · iexact Herr
 
 /-- **The member's table started, its KV methods flagged never refusing when `nr`** (#92, 2026-12-17):
 `client.etcd_kv_started_withNR` at `nr = true` (the member's TLS fallback off given), else
@@ -416,24 +486,84 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
         (client.etcdLeaseGrantLiveMethods ql s E γr) $$ []
     · iframe #
+    -- Each grant caller can supply its own log bound. All resources shared
+    -- across invocations are persistent, including the bound itself.
+    ihave #Hpast : iprop(□ ∀ P : List EntryModel, (⌜P = []⌝ ∨ monoListLbOwn γr.kv.rlog P) -∗
+        grantRun ql [il, im, iu] (GrpcSpec.md (leaseRightPre γr.kv
+          (etcdLeaseGrantSpecGR (EM := v3rpc.etcdModelOfServer E γr false)
+            (fun _ id => grantPast (mvcc.api.mvccLeases E.γ) γr.kv P id) (fun m => m.2 = W64 0))))) $$ []
+    · iintro !> %P #HP
+      let G : w64 × w64 → w64 → IProp GF := fun _ id => grantPast (mvcc.api.mvccLeases E.γ) γr.kv P id
+      ihave #HGL := v3rpc.lessorGrantOkReceipt_server G s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
+          hlg (fun m => m.2 = W64 0) (fun _ h _ => h) $$ []
+      · iframe #
+        isplitr
+        · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
+        isplitr
+        · iintro !> %m -
+          unfold G
+          rw [← hρ]
+          iapply grantObserve_past s E ρ hm P m $$ []
+          rw [hρ]
+          iframe Hrd
+          iExactEq HP; rw [ReqNames.kv, hρ]
+        iintro !> ⟨HR, Ht⟩
+        unfold client.etcdRunSlot
+        icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
+        iframe Hlt Hrd
+        iintro ⟨Hlt, Hrd⟩
+        iframe
+      ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s C.A lcid lmid E ρ γr il im iu
+          (by rw [HCA]; rfl) hau hNx (congrArg ReadNames.kv hρ) $$ []
+      · iframe #
+      ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
+          (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+          (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+      · iframe #
+      simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+        pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
+        pbLeaseTimeToLiveResponseT]
+      ihave ⟨-, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨-, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      iExactEq HG1; rfl
+    ihave #Hboth : iprop(□ [∗list] m ∈ grantMethods ql s E γr,
+        grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) $$ []
+    · iintro !>
+      simp only [grantMethods, client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+        pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
+      ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave ⟨#HG1, #Hnil⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+      ihave #HG2 := grantRun_both_local E γr ql [il, im, iu] $$ [$HG1 $Hpast]
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iexact HT1
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iexact HL1
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iExactEq HG2; rfl
+      iexact Hnil
     rw [HCA]
     imod (kv_started_nrIf nr addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
-        sregs (client.etcdLeaseGrantLiveMethods ql s E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
+        sregs (grantMethods ql s E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
         Hregs
         (by
           intro m hm
           apply HLr
-          simp only [client.etcdLeaseGrantLiveMethods, List.mem_cons, List.mem_nil_iff,
+          simp only [grantMethods, List.mem_cons, List.mem_nil_iff,
             _root_.or_false] at hm
           rcases hm with rfl | rfl | rfl <;> simp [v3rpc.leaseRegs])
         (by
           intro m hm
-          simp only [client.etcdLeaseGrantLiveMethods, List.mem_cons, List.mem_nil_iff,
+          simp only [grantMethods, List.mem_cons, List.mem_nil_iff,
             _root_.or_false] at hm
           rcases hm with rfl | rfl | rfl <;> simp)
         (by
           intro m hm
-          simp only [client.etcdLeaseGrantLiveMethods, List.mem_cons, List.mem_nil_iff,
+          simp only [grantMethods, List.mem_cons, List.mem_nil_iff,
             _root_.or_false] at hm
           rcases hm with rfl | rfl | rfl <;> rfl)
         (by intro x hx; simp only [List.mem_map] at hx; obtain ⟨W, -, rfl⟩ := hx; exact Hwreg)
@@ -453,7 +583,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
         (bif nr then etcdKVNRAt a else iprop(True))) $$ []
     · iintro !> %a #Ha
       imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, HNa⟩
-      simp only [client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
+      simp only [grantMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
       icases Hle with ⟨#H1, #H2, #H3, -⟩
       ihave #H1' := (isGrpcRpc_md _ _ _).2 $$ H1
       ihave #H2' := (isGrpcRpc_md _ _ _).2 $$ H2
@@ -464,7 +594,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       imodintro
       iframe Hss HNa
       simp only [etcdLeaseServedAtW]
-      iunfold etcdLeaseGrantLiveAt
+      iunfold etcdLeaseGrantPastAt
       iunfold client.etcdLeaseReadAt
       iframe #
     imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -, -⟩

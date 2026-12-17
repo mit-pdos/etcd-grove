@@ -20,7 +20,7 @@ names).
 | `raft/kvfile` | `durablekv` | `kv` made durable in one file per replica (translated, not yet proved) | – |
 | `raft/kvwitness` | `kvwitness` | `kv` with a witness replica (raft with witness support; the part `RaftWitness/`) | `raft_kvwitness_porcupine_safe` |
 
-## `etcd/`: etcd's server and client, members started in-process
+## `etcd/`: etcd's server and client
 
 | dir | was | what it is | headline result |
 |---|---|---|---|
@@ -32,14 +32,24 @@ names).
 | `etcd/watch` | `watchkv` | a prefix watch against concurrent writers: every Put is seen, in order | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
 | `etcd/cache` | `cachekv` | `watch` read through etcd's cache, its `Get` and progress notifications checked | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
 | `etcd/lease` | `leasekv` | the client's lease reads (`Leases`, `TimeToLive`) | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
-| `etcd/leasegrant` | `leasegrant` | a lease granted, then listed: the listing has it (three-member cluster test of amendment (E)'s failure answers) | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
+| `etcd/leasegrant` | `leasegrant` | Go tests grant long-lived leases and check the listing at one and three members. The cluster test also checks failed grants. | Go tests only. Expiry between Grant and Leases makes an unconditional listing guarantee invalid. |
 | `etcd/leaseexpiry` | -- | a lease of the minimum TTL granted, polled until not found, then listed: the listing does not have it | – (retired 2026-11-21: `etcd_leaseexpiryN_safe`) |
 | `etcd/auth` | `authkv` | authentication: users, roles, permissions, tokens | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
 | `etcd/txnlin` | `linkvtxn` | porcupine over the KV API with transactions, as etcd's robustness tester drives it | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
 | `etcd/partition` | `linkv3p` | `txnlin` on three members under network partitions, and a watch | – (retired 2026-11-21: the single-process `etcd_safe`, itself retired 2026-11-22, tag `single-process-final`) |
-| `etcd/all` | – | the twelve drivers at once in one process (txnlinfaultsN, partition's `MainWatch`, compactwatch, compacted, cache, authN, authlease, leaseN, leasecatchup, restartN, restart1; `notes/etcd-unified-scope.md`); the other `etcd/` drivers' closed theorems retired into it | – (retired 2026-11-22 at the net swap, tag `single-process-final`; the distributed `etcd_safe`, `etcd/dist`, is to replace it) |
-| `etcd/leaseexpiryN` | – | `leaseexpiry` on `k` members (not in `etcd/all`: its expiry contradicts the lease premise of authlease and leasecatchup) | `etcd_leaseexpiryN_safe_single_process` (`etcd_leaseexpiryN_robust_single_process`; retired 2026-11-22 at the net swap, tag `single-process-final`, restored 2026-11-23 over the net extension, `notes/single-process-restore.md`) |
+| `etcd/authlease` | – | checks permissions on leased keys, including when leases expire | `authlease_Main` (function proof) |
+| `etcd/leasecatchup` | – | a member catches up by snapshot. If it omits its original lease, a fresh grant orders a second check at another member | `leasecatchup_Main` (function proof) |
+| `etcd/all` | – | the in-process restart drivers `restartN` and `restart1` on separate clusters | `etcd_restart_safe_single_process` |
+| `etcd/dist` | – | distributed workloads with member crashes and restarts | `etcd_safe` (`etcd_robust.spec`) |
 | `etcd/bugs` | `etcdbugs` | reproductions of bugs found (`issues/`); not translated | – |
+
+In `etcd/dist`, the `leaseExpiry` workload polls each member for a lease it granted.
+After a listing omits the lease, a subsequent successful listing must also omit it.
+`leaseExpiry` and `leaseCatchup` can run together, optionally with `leaseRead`.
+Both exclude workloads that write keys. The token provider requires a single workload,
+either `auth` or `authLease`. In the standalone `authlease`
+test, `TestMainRun/expiry` checks that expiry removes a leased key and that the next
+listing omits its lease.
 
 ## `k8s/`: Kubernetes over etcd
 

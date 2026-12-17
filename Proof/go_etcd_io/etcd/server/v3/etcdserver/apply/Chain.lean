@@ -50,7 +50,7 @@ the lessor's by their contracts), from which `outcomeErrIs` (`UberLemmas.lean`) 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
-public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.TagGate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
@@ -953,6 +953,9 @@ structure AEnv (GF : BundledGFunctors) where
   member's `minLeaseTTL`, `lease.minTTLCfg`), at which an applied grant's record TTL is `lease.grantTTL mt` of its
   request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
   mt : w64 := W64 2
+  /-- The ordinary writer's transfer slot for lease-map transitions.
+  Guarded writers pass the journal through the commit callback directly. -/
+  rawTag : Option (GName × (List EntryModel → IProp GF)) := none
 
 open Classical in
 /-- The ordinary lease calls operate directly on the lease bucket.
@@ -1401,22 +1404,27 @@ def winTgt (w : Option lease.LWin) (rq : IRRModel) (log : mvcc.Log) (L : List w6
 theorem winTgt_none (rq : IRRModel) (log : mvcc.Log) (L : List w64) : winTgt none rq log L := by
   intro s T h; cases h
 
-/-- A non-journaled server owns the raw update right. The ordinary
-applier also requires it whenever the batch predicate is trivial. -/
+/-- Condition for the untagged gate to supply the raw update right.
+Tagged ordinary servers instead use the writer gate in `domainGateAt`. -/
 def rawDomain (E : AEnv GF) : Prop :=
   E.lpRow = none ∨ E.PrB = fun _ _ => iprop(True)
 
 def domainGate (E : AEnv GF) : IProp GF :=
   iprop(⌜rawDomain E⌝ -∗ lease.domainOwn (mvccLeases E.γ))
 
+def domainGateAt (E : AEnv GF) (L : List w64) : IProp GF :=
+  match E.rawTag with
+  | none => domainGate E
+  | some (δ,W) => leaseTags.gate δ W L
+
 def liveHalf (E : AEnv GF) (L : List w64) : IProp GF :=
-  iprop(ltHalf E L ∗ domainGate E)
+  iprop(ltHalf E L ∗ domainGateAt E L)
 
 open Iris.ProofMode in
-theorem liveHalf_raw (E : AEnv GF) (L : List w64) :
+theorem liveHalf_raw (E : AEnv GF) (L : List w64) (h : E.rawTag = none) :
     ltHalf E L ∗ lease.leaseRevokers (mvccLeases E.γ) L ⊢
       liveHalf E L ∗ lease.leaseHandles (mvccLeases E.γ) L := by
-  unfold liveHalf lease.leaseRevokers domainGate
+  simp only [liveHalf, lease.leaseRevokers, domainGateAt, h, domainGate]
   iintro ⟨Hl,Hh,Hd⟩; iframe Hl Hh; iintro -; iexact Hd
 
 open Iris.ProofMode in
@@ -1426,25 +1434,23 @@ theorem domainGate_empty (E : AEnv GF) (h : ¬ rawDomain E) :
 
 /-- The backend chooses the result of the physical write and joins
 it with the result of the atomic domain change on success. -/
-def domainPlan (E : AEnv GF) (ok : Prop) (L : List w64)
-    (Close : IProp GF → IProp GF) (Post : IProp GF) : IProp GF :=
-  iprop(domainGate E -∗ ∃ (D : Option (IProp GF)) (X : IProp GF),
-    ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ ∗
+def domainPlan (E : AEnv GF) (T : List w64) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) : IProp GF := by
+  classical
+  exact iprop(domainGateAt E T -∗ ∃ (D : Option (IProp GF)) (X : IProp GF),
     lease.domainPre D (mvccLeases E.γ) L ok ∗ (⌜ok⌝ -∗ Close X) ∗
-    (lease.domainPost D (mvccLeases E.γ) -∗ domainGate E ∗ (X -∗ Post)))
+    (lease.domainPost D (mvccLeases E.γ) -∗ domainGateAt E (if ok then L else T) ∗ (X -∗ Post)))
 
 open Iris.ProofMode in
-theorem domainPlan_raw (E : AEnv GF) (ok : Prop) (L : List w64)
-    (Close : IProp GF → IProp GF) (Post : IProp GF) (h : rawDomain E) :
-    (⌜ok⌝ -∗ Close Post) ⊢ domainPlan E ok L Close Post := by
-  unfold domainPlan domainGate
+theorem domainPlan_raw (E : AEnv GF) (T : List w64) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) (h : rawDomain E) (ht : E.rawTag = none) :
+    (⌜ok⌝ -∗ Close Post) ⊢ domainPlan E T ok L Close Post := by
+  simp only [domainPlan, domainGateAt, ht, domainGate]
   iintro H Hg
   ihave Hd := Hg $$ %h
   iexists none,Post
   simp only [lease.domainPost,Option.getD_none,lease.domainPre]
   iframe Hd H
-  isplitr
-  · ipureintro; exact .inl trivial
   iintro Hd; isplitl [Hd]
   · iintro -; iexact Hd
   iintro H; iexact H
@@ -2187,22 +2193,22 @@ def revokeRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
     pbMsg etcdserverpb.LeaseRevokeResponse r [])
 
 /-- **A revocation's answer** (X6, the user's (a): the lease-grant plan's 2.6 mirrored): for a
-revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`);
+revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`) and membership in the pre-apply table `T`;
 (#81 R-W D7 extended, 2026-12-05, ledger of that date; F1) with an error, `nil` (a layer's rejection) or
 the same (the backend's reply on `ErrLeaseNotFound`, `backend.go`: `newHeader()` in both arms);
 `True` for a request with no revocation. -/
-def revokeAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
+def revokeAnswer (E : AEnv GF) (rq : IRRModel) (T : List w64) (resp err : GoInterface) : IProp GF :=
   match rq.leaseRevoke with
-  | some _ => iprop(∃ r : Loc,
+  | some id => iprop(∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
-      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨
+      ((⌜err = GoInterface.nil ∧ id ∈ T⌝ ∗ revokeRespIs E r) ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r))))
   | none => iprop(True)
 
 /-- A revocation's answer with an error and no response (a layer's rejection). -/
-theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (resp : Loc) (err : GoInterface)
+theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (T : List w64) (resp : Loc) (err : GoInterface)
     (h : err ≠ GoInterface.nil) (hr : resp = null := by rfl) :
-    ⊢ revokeAnswer (GF := GF) E rq
+    ⊢ revokeAnswer (GF := GF) E rq T
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err := by
   unfold revokeAnswer
   split
@@ -2661,7 +2667,8 @@ def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRR
 /-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
 save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
 def ccOk (cc v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Prop :=
-  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → (clusterRq rq ∨ dispatchKind rq = .leaseRevoke) → E.PrB = fun _ _ => iprop(True))
+  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → (clusterRq rq ∨ dispatchKind rq = .leaseRevoke) →
+    E.PrB = (fun _ _ => iprop(True)) ∧ (dispatchKind rq = .leaseRevoke → E.rawTag = none))
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
 it commits, and the request's class for the principal `info` (A3, `chainClass`) and its lease class
@@ -2730,13 +2737,51 @@ def txnPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : g
     txn.txnRequestIs r t ∗ ∃ T : List w64, ⌜winTgt E.win rq log T ∧ txn.txnKeysNodup t⌝ ∗ certPreT E c rq log T ∗
       mPreAt E Ch c a info rq log T (fun _ => True) Pre Q Post)
 
+/-- On an ordinary journaled server each successful table change
+executes the writer callback under the lessor lock. -/
+def domainTransfer (E : AEnv GF) (T L : List w64) (ok : Prop) : IProp GF :=
+  match E.rawTag with
+  | none => iprop(True)
+  | some (δ,W) => iprop(⌜ok⌝ -∗ leaseTags.step δ (mvccLeases E.γ) W T L)
+
+open Classical in
+open Iris.ProofMode in
+theorem domainTransfer_open (E : AEnv GF) (T L : List w64) (ok : Prop) (hp : rawDomain E) :
+    domainTransfer E T L ok ∗ domainGateAt E T ⊢
+      ∃ D, lease.domainPre D (mvccLeases E.γ) L ok ∗
+        (lease.domainPost D (mvccLeases E.γ) -∗ domainGateAt E (if ok then L else T)) := by
+  unfold domainTransfer domainGateAt
+  cases E.rawTag with
+  | none =>
+    simp only [domainGate]
+    iintro ⟨-,H⟩
+    iexists none
+    simp only [lease.domainPre,lease.domainPost,Option.getD_none]
+    isplitl
+    · iapply H; ipureintro; exact hp
+    iintro H -; iexact H
+  | some p =>
+    obtain ⟨δ,W⟩ := p
+    simp only [leaseTags.step]
+    iintro ⟨H,Hg⟩
+    iexists some (leaseTags.gate δ W (if ok then L else T))
+    simp only [lease.domainPre,lease.domainPost,Option.getD_some]
+    isplitl
+    · by_cases h : ok
+      · simp only [ite_eq_left h]
+        iapply H $$ %h Hg
+      simp only [ite_eq_right h]
+      iexact Hg
+    iintro H; iexact H
+
 /-- **What a revocation takes beside the method's resources** (the lease-revoke plan, D4): the
 range deleter held (`rdHeld`), the revocable lessor, the rest at `rs`; (the lease-expiry plan's X7,
 "the revoke post names the outcome", 2026-11-04) the apply thread's half of the live set at `T`
 (`ltHalf`, the other half is `kvOwn`'s `leasesLive`) and the revocable mode. (Until then a cluster
 that granted none, `E.lg = false`.) -/
-def revokeRes (E : AEnv GF) (T : List w64) (rs : RestM) : IProp GF :=
+def revokeRes (E : AEnv GF) (T : List w64) (rs : RestM) (id : w64) : IProp GF :=
   iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗ ltHalf E T ∗ E.RO rs ∗
+    domainTransfer E T (T.filter (· != id)) (id ∈ T) ∗
     ⌜E.lm = .revocable ∧ E.PrB = (fun _ _ => iprop(True))⌝)
 
 /-- **What `dispatch` holds for a revocation** (the lease-expiry plan's X7, 2026-11-04): the
@@ -2803,9 +2848,13 @@ def grantBackendAt (E : AEnv GF) : IProp GF :=
 instance grantBackendAt_persistent (E : AEnv GF) : Persistent (grantBackendAt E) := by
   unfold grantBackendAt; infer_instance
 
+def grantTransfer (E : AEnv GF) (T : List w64) (g : LeaseGrantModel) : IProp GF :=
+  domainTransfer E T (T ++ [g.id]) (grantIdsOk T g.id g.ttl)
+
 def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ v3 = true then
-    iprop(grantBackendAt E ∗ grantPayload E rq cl T)
+    iprop(grantBackendAt E ∗ grantPayload E rq cl T ∗
+      ∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ grantTransfer E T g)
   else iprop(True)
 
 theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
@@ -2838,7 +2887,7 @@ def revokeResAfter (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (re
     (err : GoInterface) (o : Outcome) : IProp GF :=
   iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗
     ltHalf E (revokeIds rq true o T) ∗ E.RO (revokeRest T rq true o rs) ∗
-    revokeAnswer E rq
+    revokeAnswer E rq T
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err)
 
 /-- `LeaseRevoke(r)`'s precondition (the lease-revoke plan, R3, 2026-10-31): the request's, room
@@ -2853,7 +2902,7 @@ def revokePre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info 
   iprop(⌜rq.leaseRevoke = some id ∧ dispatchKind rq = .leaseRevoke ∧ putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
     certPre E c rq log ∗
-    leaseRevokeIs r id ∗ mPreK E Ch c a info rq log (fun _ => True) Pre Q Post ∗ revokeRes E T rs ∗ ⌜winTgt E.win rq log T⌝)
+    leaseRevokeIs r id ∗ mPreK E Ch c a info rq log (fun _ => True) Pre Q Post ∗ revokeRes E T rs id ∗ ⌜winTgt E.win rq log T⌝)
 
 /-! ### The backend's posts: no chain resources, the trivial class -/
 
@@ -3165,7 +3214,7 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post bkRd ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
-    grantBackendAt E ∗
+    grantBackendAt E ∗ grantTransfer E T g ∗
     (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step

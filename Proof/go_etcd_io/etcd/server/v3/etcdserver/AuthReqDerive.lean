@@ -420,8 +420,8 @@ theorem authnStoreOk_of_authInv
   · iintro !> %Φ !> - HΦ
     iapply (hGT st R M) $$ []
     · iframe #; try (ipureintro; exact hM)
-    iintro !> %s %err %H
-    iapply HΦ; ipureintro; exact H
+    iintro !> %s %err H
+    iapply HΦ; iexact H
   · iintro !> %Φ !> - HΦ
     iapply (hRev st R M none) $$ []
     · iframe #; simp only [auth.authOwnOpt_none]; itrivial

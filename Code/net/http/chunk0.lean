@@ -313,6 +313,11 @@ noncomputable def maxBytesReader.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] maxBytesReader.ty
 
+noncomputable def requestTooLarger.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"net/http.requestTooLarger" [])
+
+attribute [irreducible] requestTooLarger.ty
+
 noncomputable def Response.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"net/http.Response" [])
 
@@ -1924,6 +1929,202 @@ noncomputable def noBody.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- MaxBytesReader is similar to [io.LimitReader] but is intended for
+    limiting the size of incoming request bodies. In contrast to
+    io.LimitReader, MaxBytesReader's result is a ReadCloser, returns a
+    non-nil error of type [*MaxBytesError] for a Read beyond the limit,
+    and closes the underlying reader when its Close method is called.
+
+    MaxBytesReader prevents clients from accidentally or maliciously
+    sending a large request and wasting server resources. If possible,
+    it tells the [ResponseWriter] to close the connection after the limit
+    has been reached.
+
+    go: request.go:1209:6 -/
+noncomputable def MaxBytesReader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Lam "r"
+  (Lam "n"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.ReadCloser.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "n"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (Var "r"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc ResponseWriter.ty))) (Var "w"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType maxBytesReader.ty) _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoAlloc maxBytesReader.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad ResponseWriter.ty))) (Var "w"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "r"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))
+  (App (Val (GoInstruction (CompositeLiteral maxBytesReader.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"w")) (ElementExpression ResponseWriter.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"r")) (ElementExpression _root_.Perennial.io.ReadCloser.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"i")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"n")) (ElementExpression go.int64 (Var "$v3")))]))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.ReadCloser.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "n")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 0))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0")))))))
+
+/-- go: request.go:1221:25 -/
+noncomputable def MaxBytesError.Error.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MaxBytesError.ty)))) (Var "e"))
+  (Let "$r0" (Val #(go!"http: request body too large"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- go: request.go:1234:26 -/
+noncomputable def maxBytesReader.Read.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "p"
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res0" (Var "n")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType MaxBytesError.ty) go.error))) (App (Val (GoInstruction (GoAlloc MaxBytesError.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"i"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))))
+  (App (Val (GoInstruction (CompositeLiteral MaxBytesError.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int64 (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 requestTooLarger.ty))) (App (Val (GoInstruction (GoLoad ResponseWriter.ty))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"w"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "res" (App (Val (GoInstruction (GoAlloc requestTooLarger.ty))) (App (Val (GoInstruction (GoZeroVal requestTooLarger.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve requestTooLarger.ty go!"requestTooLarge"))) (App (Val (GoInstruction (GoLoad requestTooLarger.ty))) (Var "res"))) (Val #())))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore requestTooLarger.ty))) (Pair (Var "res") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int64))) (Pair (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (Convert go.int go.int64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))) (Val #(W64 1))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "p") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
+/-- go: request.go:1276:26 -/
+noncomputable def maxBytesReader.Close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- ServeHTTP calls f(w, r).
@@ -3869,6 +4070,11 @@ noncomputable instance equals_unfold_maxBytesReader [GooseExts] [GoGlobalContext
 
 @[reducible] noncomputable def maxBytesReader.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType maxBytesReader.fields)
+
+abbrev requestTooLarger [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def requestTooLarger.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"net/http.requestTooLarge" (go.signature.Signature [] false []))])
 
 structure Response [GooseExts] where
   mk ::

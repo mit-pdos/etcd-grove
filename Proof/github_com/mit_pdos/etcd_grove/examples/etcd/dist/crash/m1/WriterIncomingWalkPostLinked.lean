@@ -82,7 +82,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗
     lease.lessorBeOn lp d'.be ∗ lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
     lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) Lr ∗
-    apply.domainGate E ∗ srvTag E γr A' ∗
+    apply.domainGateAt E Lr ∗ srvTag E γr A' ∗
     apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
     □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗

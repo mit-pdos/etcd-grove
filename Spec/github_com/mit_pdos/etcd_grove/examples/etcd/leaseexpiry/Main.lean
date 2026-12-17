@@ -7,15 +7,13 @@ then `Leases()`, and a panic if the listing has the lease. Lean-first (no Rocq c
 **The triple:** from the package's `isPkgInit`, the right to listen on the client address
 `127.0.0.1:23976` (`netAddrFree`), the main thread's token and `Main`'s named premises
 (`etcd_leaseexpiry.premises`, `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/leaseexpiry/Defs.lean`),
-`Main()` returns: it does not panic. **No premise about time**: unlike `leasegrant`'s, there is no
-`lease.leasesNoExpiry`; the member's lessor is revocable (the lease mode `.revocable`) and its
+`Main()` returns without panic. The member runs in revocable mode and its
 expiry loop revokes the lease. Why the listing cannot have it: `TimeToLive`'s not-found answer says
 the lease was absent from the lessor's history at an index after its grant (the single-member,
 first-incarnation row of the trusted `leaseTimeToLive`), and a lease id is granted once (generated
 ids only, the plan's E3), so it stays absent at every later index, among them the listing's.
 
-**The pure premises:** as `leasegrant`'s (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasegrant/Main.lean`)
-but `lease.leasesNoExpiry`: the member id and bootstrap log Go computes (`BootFacts`); the thread and
+The premises include the member id and bootstrap log Go computes (`BootFacts`); the thread and
 time-receipt bounds; the write budget; the named workload and effect premises of the server's
 construction (`apply.backendUnderQuota`, `grpcRepliesFit`,
 `storage.diskOk`); the deployment's peers answering the lease handler's path (`leasePeersOk`); Go's

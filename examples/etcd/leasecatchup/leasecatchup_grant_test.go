@@ -89,7 +89,7 @@ func TestGrantEveryMember(t *testing.T) {
 	var first [3]clientv3.LeaseID
 	for r := 0; r < grantRounds; r++ {
 		for i, c := range clis {
-			g, err := grant(c)
+			g, err := grant(c, grantTTL)
 			if err != nil {
 				t.Fatalf("round %d: grant through member %d: %v", r, i+1, err)
 			}

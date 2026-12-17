@@ -16,6 +16,7 @@ The shares the auth class's start hands its machines, at the global ghost state 
   `principalOp` unrotated, where `NodeMain.spec` gives the share at `rotateL eps c`: W-6's rotation item).
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseCellBoot
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.PrincipalWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -52,13 +53,13 @@ def authShare (eps ns : List GoString) : IProp GF :=
 `etcd_startAuthLease`): `RunAuthLease.spec`'s precondition but its machine-local parts (an auth-on view `Γ` at the
 revocable lease mode with distinct auth and lessor names, the raft names `γR` tied to `Γ`'s requested log, a start
 state `σ₀` without `a/x`; every member's `leaseMember`, the KV invariant `kvInv`, the empty log's lower bound and
-the client halves `etcdKV` and `authHistView`). No principal machines: authLease has none. -/
+the initial cell resources and `authHistView`). No principal machines: authLease has none. -/
 def authLeaseShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (γR : ServerRaftNames) (σ₀ : KVState),
     ⌜Γ.auth = true ∧ Γ.kv.lm = .revocable ∧ γR.raft.log = Γ.kv.rlog ∧ (∀ a b : w64, Γ.au a = Γ.au b → a = b) ∧
       (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧ mvcc.findKey go!"a/x" σ₀.kvs = none⌝ ∗
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗
-    etcdKV Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0])
+    etcd_authlease.cellStart Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0])
 
 /-- **A principal machine's share** (see the file header). -/
 def authNodePre (addr : GoString) (eps : List GoString) : IProp GF :=

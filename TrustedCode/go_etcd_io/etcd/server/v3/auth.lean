@@ -60,6 +60,11 @@ chains are axiomatized types). **An `opaque` body, not a model**: the claim made
 trust-boundary axiom `authStore.AuthInfoFromTLS.implOk`. -/
 opaque authStore.AuthInfoFromTLS.impl [GooseExts] [GoGlobalContext] : val
 
+/-- Pinned by `tokenSimple.TypeAssumptions.ptr_genTokenPrefix_unfold`.
+The model for the single assumption about this body is
+`Perennial.EtcdGrove.auth.prefix.implOk_witness`. -/
+opaque tokenSimple.genTokenPrefix.impl : val
+
 end code
 end
 

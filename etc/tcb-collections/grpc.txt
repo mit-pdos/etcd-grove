@@ -31,7 +31,7 @@ axioms ^Proof/github_com/mit_pdos/etcd_grove/third_party/bridge/
 axioms ^addrUnclaimed$
 axioms (^|\.)pb\w+T_reg$
 axioms (^|\.)(toGRPCErrorMap_init|client\.v3\.(initFuncsOk|init_0_implOk))$
-axioms ^(etcdStreamInterceptor|etcdResolver_grpc|v3rpc\.codec_proto)$
+axioms ^(etcdStreamInterceptor|etcdResolver_grpc|etcd_noRefusal|etcd_noOtherRefusal|v3rpc\.codec_proto)$
 axioms ^(Client\.(Close|Endpoints|streamClientInterceptor)|WithRequireLeader|withVersion|streamKeyFromCtx)\.wp_proof$
 axioms ^(credentials\.perRPCCredential\.GetRequestMetadata|endpoint\.RequiresCredentials|errors\.IsStatusErr|v3rpc\.logUnaryRequestStats)\.wp_proof$
 axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|leasehttp\.RenewHTTP|rafthttp\.addPeerToProber)\.wp_proof$
@@ -49,51 +49,53 @@ axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom bridge.New.wp_proof 7018222190713342746
+axiom bridge.New.wp_proof 2604329735083648600
 axiom bridge.bridge.Blackhole.wp_proof 1077275235007949049
 axiom bridge.bridge.DropConnections.wp_proof 11117821802328659167
 axiom bridge.bridge.Unblackhole.wp_proof 18215317000046671037
 axiom bridge.bridgeAt 15049005131196096463
-axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
-axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
-axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
-axiom grpc.Server.Serve.wp_proof 6288535540802838552
-axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
+axiom etcd_noRefusal 17800315000387929232
+axiom grpc.ClientConn.Close.wp_proof 9245531938057304268
+axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
+axiom grpc.ClientConn.NewStream.wp_proof 4624470817134468245
+axiom grpc.Server.Serve.wp_proof 11219291455086114731
+axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
 axiom grpcCliPI_preface 8398850085999165189
-axiom grpc_prometheus.NewServerMetrics.implOk 1861556079362623113
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1452384026123203639
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 18227959440016376410
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 11349399972019194263
-axiom http.ClientGet_implOk 12791938952126223533
-axiom http.CloseIdleConnections_implOk 14788596064185691349
-axiom http.Error_implOk 6801931176729114027
-axiom http.Flush_implOk 3650842054777160745
-axiom http.HandleFunc_implOk 17831215688031096680
-axiom http.Handle_implOk 14933031551215098572
-axiom http.MaxBytesReader_implOk 7999433754300110136
-axiom http.NewRequest_implOk 4895328893406367438
-axiom http.NewServeMux_implOk 17687375281811711516
+axiom grpcSrvAtLis 3754164526864640788
+axiom grpc_prometheus.NewServerMetrics.implOk 6065667000278412362
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 12357906213370812124
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11143097727757885121
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 5959529598976892184
+axiom http.ClientGet_implOk 8008846862335650905
+axiom http.CloseIdleConnections_implOk 7869855061088363133
+axiom http.Error_implOk 13462489825807547659
+axiom http.Flush_implOk 5363406697988220245
+axiom http.HandleFunc_implOk 10927397964375402772
+axiom http.Handle_implOk 14445142078248502564
+axiom http.NewRequest_implOk 17023138822045602526
+axiom http.NewServeMux_implOk 10966893429773981480
 axiom http.ReadAll_any_okP 13313351805316638762
 axiom http.ReadAll_ok 18092042108982818835
 axiom http.ReadAll_resp_okP 12215938217055051830
-axiom http.ReqBodyClose_implOk 258210806572548147
-axiom http.ReqContext_implOk 16239875269332747259
-axiom http.RespCloseAny_implOk 16652408301792190080
-axiom http.RespClose_implOk 969035756247185472
-axiom http.RespHeader_implOk 17622277419640637569
-axiom http.Serve_implOk 805167065622047786
+axiom http.ReqBodyClose_implOk 830474086863115855
+axiom http.ReqContext_implOk 10571510296729406763
+axiom http.RespCloseAny_implOk 2188694465513204264
+axiom http.RespClose_implOk 1889265963463574256
+axiom http.RespHeader_implOk 14289704866760033129
+axiom http.Serve_implOk 12218358905944115526
 axiom http.URLStringAny_ok 12078489732977416786
 axiom http.URLString_okP 7909298067809791117
-axiom http.WithContext_implOk 16779214580839001919
-axiom http.bodyRead_implOk 6703241267930800313
-axiom http.bodyStreamRead_implOk 10555035612486162743
-axiom http.mux_handlerOk_okP 14912323037630671197
+axiom http.WithContext_implOk 2198757436242925147
+axiom http.bodyRead_implOk 1344586469890663749
+axiom http.bodyStreamRead_implOk 8477904250594132287
+axiom http.mux_handlerOk_okP 5060134855397344217
 axiom http.reqURL_okP 14892548831999000795
+axiom http.requestTooLarge_implOk 9516278327789313218
 axiom http.respReadAny_of_okP 17133405051846598776
-axiom http.respRead_implOk 10260894587074779064
-axiom http.respWriteHeader_implOk 453855002662329620
-axiom http.respWrite_implOk 6432337382464470128
-axiom otelgrpc.NewServerHandler.implOk 12686889818837810879
+axiom http.respRead_implOk 17977152249752211128
+axiom http.respWriteHeader_implOk 17465595756560088008
+axiom http.respWrite_implOk 8664846269671995952
+axiom otelgrpc.NewServerHandler.implOk 1891423761250123944
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
@@ -122,8 +124,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 4645170713643982401
-axiom pbTxnResponseT_reg 5824771122596119078
+axiom pbTxnRequestT_reg 3842283346121893238
+axiom pbTxnResponseT_reg 1878831828882872173
 axiom probing.NewHandler.implOk 5769298873039023772
 axiom probing.NewProber.implOk 11785064470289415449
 axiom v3rpc.codec_proto 131079199783827209
@@ -157,6 +159,7 @@ opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
 opaque http.urlOf
+opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque promUnaryIc
 opaque streamRepModelOf

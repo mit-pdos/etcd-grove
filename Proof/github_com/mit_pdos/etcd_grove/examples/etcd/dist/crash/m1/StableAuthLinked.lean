@@ -37,13 +37,22 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
       clientSvcFacts (cmsD d) (c.view d.cfg.auth) -∗
       ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ ρ : RemoteGS,
+      ∃ ρ : RemoteGS, authExpiryCap d.cfg.auth c.γk ∗
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
         [∗list] n ↦ _x ∈ d.nodeList,
           startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
   cases ha : d.cfg.auth with
   | false =>
-    exact etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Hreg Hcf Hkv Hcs Hsl Hn
+    imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, H⟩
+    imodintro
+    iexists ρ
+    isplitr
+    · iunfold authExpiryCap
+      iintro !> %hf
+      contradiction
+    iexact H
   | true =>
     rcases auth_class Hd ha with h5 | h6
     case inr =>
@@ -68,8 +77,11 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
       icases Hcf with ⟨-, -, -, -, -, #Hkvi, -⟩
       imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
       have hax := bootStOn_absent c.γk hlog (distPs d) _ hbl go!"a/x"
+      imod etcd_authlease.cell_boot c.γk _ hax $$ Hetcd with ⟨Hetcd, #Hex⟩
       imodintro
       iexists ρ0
+      isplitr
+      · iexact Hex
       rw [hnl]
       isplitl [Hetcd Hview]
       · obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hj
@@ -111,7 +123,7 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
     rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
     simp only [↓reduceIte]
     iintro #Hreg #Hcf ⟨%hrl, Hetcd, Hview⟩ #Hcs #Hsl Hn
-    obtain ⟨hlog, -, -, hinj⟩ := Hc
+    obtain ⟨hlog, hlm, -, hinj⟩ := Hc
     let Γ : DistView := c.view true
     let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
     ihave #Hmem : membersAt (Gg := Gg) eps Γ $$ []
@@ -134,6 +146,19 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
         (fun _ => repP (Gg := Gg) (ρ := ρ) (principalSvcG (Gg := Gg) Γ γR eps)) ns $$ Hreg Hn with #Ha
     imodintro
     iexists ρ
+    isplitr
+    · iunfold authExpiryCap
+      iintro !> - %hr
+      have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
+        intro k hk
+        apply d.hasKind_false
+        intro w hw e
+        have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
+        rw [h5] at hm
+        simp at hm
+        exact hk hm
+      rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+      contradiction
     isplitl [Hetcd Hview Hu]
     · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj
       rw [hns0] at hns'
@@ -203,8 +228,12 @@ theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (_hn
       ∃ ρ : RemoteGS,
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
         [∗list] n ↦ _x ∈ d.nodeList,
-          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) :=
-  etcd_start_stable_modes d Hd boot Hbf Hrb hV hAs c Hc
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  iintro Hreg Hcf Hkv Hcs Hsl Hn
+  imod (etcd_start_stable_modes d Hd boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, -, H⟩
+  imodintro
+  iexists ρ
+  iexact H
 
 end Perennial.EtcdGrove.etcd_dist
 

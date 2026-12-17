@@ -37,6 +37,10 @@ success the result `Q σ` and the grant of `irrLeaseRevoke id` at the history (`
 apply-time `checkLeasePuts`, write permission on every attached key, or an admin), and member `mid`'s
 `requireAuthInfo` (`leaseCheckD … True`) at its published index at least `n₀`).
 
+On success, `σ` is the state at this Revoke's own linearization point, immediately
+before it applies. The lease belongs to that same state's table and `Q` refers
+to that state. A missing lease produces ErrLeaseNotFound (#89, 7736452605).
+
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review): `leaseCheckD`'s binding is `P = some info.Username'` (`requireAuthInfo`'s condition: a nil `AuthInfo` is refused with auth on), no longer `userOk P`, which admitted the empty user and so made the check vacuous for an anonymous principal (`f7-c.md`).
 
 An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
@@ -58,7 +62,7 @@ abbrev Lease_RevokeOn_dist.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseRevokeRespM, leaseRevokeRespMsg resp m ∗
-        (∃ σ : KVState, Q σ) ∗
+        (∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Q σ) ∗
         writeCheckedD [ep] Γ γR (principalOf cfg) (irrLeaseRevoke id) L₀ ∗
         ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
           leaseCheckD (Γ.au mid) (principalOf cfg) n (fun _ => iprop(True))) ∨

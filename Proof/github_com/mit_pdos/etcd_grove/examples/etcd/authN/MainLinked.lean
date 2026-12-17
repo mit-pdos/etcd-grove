@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.barrier
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.newUserClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMemberAuth
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMembersAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
@@ -52,7 +53,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authN.Assum
 `Start.spec`. -/
 theorem etcd_authN.wp_StartMemberAuth [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcdstart.StartMemberAuth.spec (GF := GF) (hG := hG) :=
-  etcdstart.StartMemberAuth.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate
+  etcdstart.StartMemberAuth.wp_proof srvWithRoot_linked etcdstart.features.wp_NewDefaultServerFeatureGate
     server_new_auth_on etcdstart.net.wp_ListenHttp EtcdServer.wp_RaftHandler server_Start
 
 /-- **The `k` members started with auth on** (`StartMembersAuth.lean`). -/

@@ -253,7 +253,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
         (memberCfg_tokenOk _ _ _ _ _ _)
-        (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
+        (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
@@ -586,7 +586,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
         (memberCfg_tokenOk _ _ _ _ _ _)
-        (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
+        (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)

@@ -206,14 +206,14 @@ theorem auth.NewTokenProvider.wp_proofAt
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (⟨%Hneg, Hk⟩ | ⟨#Hok, Had⟩)
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨%Hpnn, #Hok, Had⟩)
         · ileft; isplitl []
           · ipureintro; right; exact Hneg
           iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p
           iframe Hw Hok Had
-          ipureintro; exact ⟨rfl, rfl⟩
+          ipureintro; exact ⟨Hpnn, rfl, rfl⟩
       · ihave #Hlgok := zapLoggerOrNil_ok lg Hif $$ Hzl
         wp_apply h_Warn $$ []
         · iframe #
@@ -224,14 +224,14 @@ theorem auth.NewTokenProvider.wp_proofAt
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (⟨%Hneg, Hk⟩ | ⟨#Hok, Had⟩)
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨%Hpnn, #Hok, Had⟩)
         · ileft; isplitl []
           · ipureintro; right; exact Hneg
           iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p
           iframe Hw Hok Had
-          ipureintro; exact ⟨rfl, rfl⟩
+          ipureintro; exact ⟨Hpnn, rfl, rfl⟩
     · have Hno := Hns Htt Hif
       wp_if_destruct
       · -- the JWT provider

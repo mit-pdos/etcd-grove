@@ -19,7 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantReceipt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantPrefixFresh
 
 @[expose] public section
 
@@ -268,6 +268,15 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         · exact h hm
       iexact Hu
     · iapply grantIdOwn_nonRev ρ.kv rq hm
+  iunfold grantObserve at Hobserve
+  icases Hobserve with ⟨%P, #Hprior, #Hobserve⟩
+  ihave Hfresh : iprop(|={⊤}=> grantIdOwn ρ.kv rq ∗ ⌜i ∉ srvGrantLog P⌝) $$ [Hgo]
+  · icases Hprior with (%hp | ⟨%hm, #HP⟩)
+    · subst P; imodintro; iframe Hgo; ipureintro; exact List.not_mem_nil
+    · have hr : rqRevGrantId ρ.kv.lm rq = some i := by
+        unfold rqRevGrantId; rw [ite_eq_left ⟨hm, Hk⟩]; rfl
+      iapply grantIdOwn_fresh ρ.raft ρ.kv rq P i hm hr $$ [$HkvI $HP $Hgo]
+  imod Hfresh with ⟨Hgo, %hfresh⟩
   ipersist unknownFields
   ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
@@ -380,8 +389,7 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [$Hsrv $HpAf] with #Hreceipt
       iapply wp_notCrashed_acc _ _ rfl
       iintro Hnc
-      iunfold grantObserve at Hobserve
-      imod Hobserve $$ %i [] Hnc with ⟨Hnc, HG⟩
+      imod Hobserve $$ %i %hfresh [] Hnc with ⟨Hnc, HG⟩
       · iexact Hreceipt
       imodintro
       isplitl [Hnc]
@@ -500,8 +508,7 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [$Hsrv $HpAf] with #Hreceipt
       iapply wp_notCrashed_acc _ _ rfl
       iintro Hnc
-      iunfold grantObserve at Hobserve
-      imod Hobserve $$ %i [] Hnc with ⟨Hnc, HG⟩
+      imod Hobserve $$ %i %hfresh [] Hnc with ⟨Hnc, HG⟩
       · iexact Hreceipt
       imodintro
       isplitl [Hnc]
@@ -574,7 +581,10 @@ theorem EtcdServer.LeaseGrant.wp_proof
   · icases H with ⟨Ha, Hb, Hc, Hd, He, Hf, Hg, Hh, Hi, Hj, Hk, Hl, Hm, Hn, Ho, Hp⟩
     iframe # Ha Hb Hc Hd He Hf Hg Hh Hi Hj Hk Hl Hm Hn Ho Hp
     iunfold grantObserve
-    iintro !> %id - Hnc
+    iexists []
+    isplitr
+    · ileft; ipureintro; rfl
+    iintro !> %id - - Hnc
     imodintro; iframe Hnc
   iapply HΦ
   iframe Hlt Hrd

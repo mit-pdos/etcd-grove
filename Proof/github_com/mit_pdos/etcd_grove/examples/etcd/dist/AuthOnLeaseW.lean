@@ -125,12 +125,13 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
     iapply (kvAu1G_grant_M ρ Γ hk hh _ _ _ L₀ Q)
     iexact Hau
   iintro %m - Hres Hc
-  ihave HQ : iprop(∃ σ : KVState, Q σ) $$ [Hres]
+  ihave HQ : iprop(∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Q σ) $$ [Hres]
   · unfold v3rpc.leaseRevokeResT
     ihave Hr := Hres $$ %hon
-    icases Hr with ⟨%hm, %L, -, -, -, HQ⟩
-    iexists _
-    iexact HQ
+    icases Hr with ⟨%hm, %L, -, %Hg, -, HQ⟩
+    iexists (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L))
+    iframe HQ
+    ipureintro; exact Hg.2
   iapply hΦ
   imod leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [$HM $Hc] with Hc'
   imodintro
@@ -193,7 +194,7 @@ at the member the client's endpoints `eps` reach). -/
 def revokePostD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames) (mid : w64)
     (P : Option GoString) (n₀ : Nat) (id : w64) (L₀ : List EntryModel) (Q : KVState → IProp GF)
     (_m : LeaseRevokeRespM) : IProp GF :=
-  iprop(servedBy eps Γ mid -∗ (∃ σ : KVState, Q σ) ∗ writeCheckedD eps Γ γR P (irrLeaseRevoke id) L₀ ∗
+  iprop(servedBy eps Γ mid -∗ (∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Q σ) ∗ writeCheckedD eps Γ γR P (irrLeaseRevoke id) L₀ ∗
     ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
       leaseCheckD (Γ.au mid) P n (fun _ => iprop(True)))
 
@@ -221,11 +222,11 @@ theorem etcdLeaseRevokeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistVi
     iframe Ha
     simp only [opGrantD]
     iexact Hau
-  iintro %m ⟨%σ, HQ, #Hg⟩ Hc
+  iintro %m ⟨%σ, %Hlive, HQ, #Hg⟩ Hc
   unfold revokePostD
   iintro Hs
   isplitl [HQ]
-  · iexists σ; iexact HQ
+  · iexists σ; iframe HQ; ipureintro; exact Hlive
   isplitl [Hs]
   · iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
     iframe Hs Hg

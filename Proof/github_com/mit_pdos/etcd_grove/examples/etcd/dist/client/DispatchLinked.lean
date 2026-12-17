@@ -51,7 +51,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_dist
 
-open Iris Iris.BI Net client etcd_dist_client
+open Iris Iris.BI Iris.ProofMode Net client etcd_dist_client
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 
@@ -83,7 +83,12 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
             (RunKV.wp_proof _ (fun nodes ns ops =>
               EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0))))
         wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunPutGet wp_RunDurable
-        wp_RunLeaseRead wp_RunLeaseCatchup wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
+        wp_RunLeaseRead (wp_RunLeaseCatchup (by
+          intro γl γk req Φ
+          unfold etcdLeaseGrantSpecLiveV
+          iintro H
+          iright
+          iexact H)) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

@@ -156,6 +156,7 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
     (try wp_auto)
     irename «$r0» => Hp
     generalize «$r0_ptr» = p at *
+    icases typedPointsto_not_null_dup _ _ _ $$ Hp with ⟨Hp, %Hpnn⟩
     iStructNamed Hp
     ipersist lg
     ipersist indexWaiter
@@ -182,6 +183,8 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
       iframe #
       iright
       isplitr
+      · ipureintro; exact Hpnn
+      isplitr
       · iunfold simpleOk
         iexists lg', γk
         iframe #
@@ -199,6 +202,7 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
     (try wp_auto)
     irename «$r0» => Hp
     generalize «$r0_ptr» = p at *
+    icases typedPointsto_not_null_dup _ _ _ $$ Hp with ⟨Hp, %Hpnn⟩
     iStructNamed Hp
     ipersist lg
     ipersist indexWaiter
@@ -224,6 +228,8 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
       iapply HΦ
       iframe #
       iright
+      isplitr
+      · ipureintro; exact Hpnn
       isplitr
       · iunfold simpleOk
         iexists lg, γk

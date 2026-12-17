@@ -170,12 +170,16 @@ request the server hands it (none in this reading, `srvHandedRaw.interp`); it pa
 axioms' premises exclude. -/
 def muxHandleModel : val := LamV "mux" (Lam "pattern" (Lam "handler" (Val #())))
 
-/-- **`MaxBytesReader`**, for its vacuous witness only. Go (go1.27.3 `net/http/request.go:1209-1214`) clamps `n` at 0
-and returns `&maxBytesReader{w: w, r: r, i: n, n: n}`; the model returns nil. Its axiom's precondition holds the writer's
-response header (`respHdrsP`), which reads `False` (`respHdrsOpq.interp`: no server accepts, so no handler runs), so
-no model is ever called and this one is never compared with Go's. (#94 R4, `p2-pinB4`, proves `MaxBytesReader_implOk`
-over the translated body; when it lands, this model and its witness go.) -/
-def maxBytesReaderModel : val := LamV "w" (Lam "r" (Lam "n" (Val #GoInterface.nil)))
+/-- **`(*response).requestTooLarge`'s model**: `w.closeAfterReply = true; w.requestBodyLimitHit = true`, its body when
+the header has been written (go1.27.3 `server.go:566-572`: the `Connection: close` branch needs `!w.wroteHeader`). -/
+def requestTooLargeModel : val :=
+  LamV "w" (Lam BAnon
+    (Seq (App (Val (GoInstruction (GoStore go.bool)))
+        (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.response.ty go!"closeAfterReply")))
+          (Var "w")) (Val #true)))
+      (App (Val (GoInstruction (GoStore go.bool)))
+        (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.response.ty go!"requestBodyLimitHit")))
+          (Var "w")) (Val #true)))))
 
 end models
 
@@ -247,6 +251,14 @@ theorem respWriteHeader_implOk_witness (H : HttpNet GF) :
 /-- `RespHeader_implOk`'s witness (model `respHeaderModel`): vacuous, no writer's header exists. -/
 theorem RespHeader_implOk_witness :
     RespHeader_implSpecP respHeaderModel (httpPredsInterp : HttpPreds GF) := by
+  intro wr wi hs _ _
+  wp_start as Hh
+  iexfalso
+  iapply respHdrsP_interp_false $$ Hh
+
+/-- `requestTooLarge_implOk`'s witness (model `requestTooLargeModel`): vacuous, no writer's header exists. -/
+theorem requestTooLarge_implOk_witness :
+    requestTooLarge_implSpecP requestTooLargeModel (httpPredsInterp : HttpPreds GF) := by
   intro wr wi hs _ _
   wp_start as Hh
   iexfalso
@@ -366,14 +378,6 @@ theorem Serve_implOk_witness [_root_.Perennial.net.Assumptions] [_root_.Perennia
   wp_auto
   iapply HΦ
   itrivial
-
-/-- `MaxBytesReader_implOk`'s witness (model `maxBytesReaderModel`): vacuous, no response header exists. -/
-theorem MaxBytesReader_implOk_witness :
-    MaxBytesReader_implSpecP maxBytesReaderModel (httpPredsInterp : HttpPreds GF) := by
-  intro wr ri S F E n hs
-  wp_start as ⟨-, -, -, Hh⟩
-  iexfalso
-  iapply respHdrsP_interp_false $$ Hh
 
 end witnesses
 

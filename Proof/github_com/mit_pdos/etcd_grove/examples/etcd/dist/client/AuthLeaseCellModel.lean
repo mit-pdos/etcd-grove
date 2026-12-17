@@ -245,7 +245,34 @@ def lzOf (ids : List w64) : w64 := ids.getD 0 (W64 0)
 /-- u's lease `Lu` (`ids[1]`). -/
 def luOf (ids : List w64) : w64 := ids.getD 1 (W64 0)
 
-/-- **The cell's invariant, purely.** -/
+/-- Once a key has been attached, expiry removes the key along with its lease. -/
+def Attached (σ : KVState) (k : GoString) (L : w64) : Prop :=
+  (L ∈ σ.leases.ids → leaseOf k σ.kvs = some L) ∧
+  (L ∉ σ.leases.ids → mvcc.findKey k σ.kvs = none)
+
+theorem Attached.keep {σ σ' : KVState} {k : GoString} {L : w64} (h : Attached σ k L)
+    (hk : mvcc.findKey k σ'.kvs = mvcc.findKey k σ.kvs)
+    (hi : L ∈ σ'.leases.ids ↔ L ∈ σ.leases.ids) : Attached σ' k L := by
+  unfold Attached leaseOf at *
+  rw [hk, hi]
+  exact h
+
+theorem attached_live {σ : KVState} {k : GoString} {L : w64}
+    (h : L ∈ σ.leases.ids) (hk : leaseOf k σ.kvs = some L) :
+    Attached σ k L :=
+  ⟨fun _ => hk, fun hn => absurd h hn⟩
+
+/-- A successful first attachment is recorded even if the lease expires later. -/
+def FirstAt (σ : KVState) (k : GoString) (L : w64) (r : Nat) : Prop :=
+  r ≤ σ.rev ∧ leaseOf k (σ.at r).kvs = some L
+
+theorem FirstAt.step {σ σ' : KVState} {k : GoString} {L : w64} {r : Nat}
+    (h : FirstAt σ k L r) (hle : σ.rev ≤ σ'.rev) (hat : ∀ j ≤ σ.rev, σ'.at j = σ.at j) :
+    FirstAt σ' k L r :=
+  ⟨Nat.le_trans h.1 hle, by rw [hat r h.1]; exact h.2⟩
+
+/-- The grant log `gs` records requests. Only the current lease table identifies live leases.
+The counter `d` records the driver's explicit revoke. Expiry can occur at any stage. -/
 structure CellOk0 (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w64) (d : Nat) : Prop where
   x_none : mvcc.findKey xK σ.kvs = none
   ids_len : ids.length ≤ 2
@@ -256,14 +283,46 @@ structure CellOk0 (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w64
   lu_lz : 2 ≤ ps.length → luOf ids ≠ lzOf ids
   d_le : d ≤ 1
   d_len : d = 1 → ps.length = 3
-  z_at : 1 ≤ ps.length → leaseOf zK σ.kvs = some (lzOf ids)
-  a_at : 2 ≤ ps.length → d = 0 → leaseOf aK σ.kvs = some (luOf ids)
-  t_at : 3 ≤ ps.length → d = 0 → leaseOf tK σ.kvs = some (luOf ids)
-  hist : ∀ ru, ps[1]? = some ru → ru ≤ σ.rev ∧ leaseOf aK (σ.at ru).kvs = some (luOf ids)
-  lu_live : 2 ≤ ps.length → d = 0 → luOf ids ∈ σ.leases.ids
-  gone : d = 1 → mvcc.findKey aK σ.kvs = none ∧ mvcc.findKey tK σ.kvs = none
+  z_key : 1 ≤ ps.length → Attached σ zK (lzOf ids)
+  a_key : 2 ≤ ps.length → Attached σ aK (luOf ids)
+  t_key : 3 ≤ ps.length → Attached σ tK (luOf ids)
+  hist : ∀ ru, ps[1]? = some ru → FirstAt σ aK (luOf ids) ru
+  histZ : ∀ rz, ps[0]? = some rz → FirstAt σ zK (lzOf ids) rz
   lu_dead : d = 1 → luOf ids ∉ σ.leases.ids
-  live : ∀ g ∈ gs, g ≠ W64 0 → g ∈ σ.leases.ids ∨ (d = 1 ∧ g = luOf ids)
+
+namespace CellOk0
+variable {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
+
+theorem z_at (h : CellOk0 σ ids ps gs d) (hl : 1 ≤ ps.length) :
+    lzOf ids ∈ σ.leases.ids → leaseOf zK σ.kvs = some (lzOf ids) :=
+  (h.z_key hl).1
+
+theorem a_at (h : CellOk0 σ ids ps gs d) (hl : 2 ≤ ps.length) (_hd : d = 0) :
+    luOf ids ∈ σ.leases.ids → leaseOf aK σ.kvs = some (luOf ids) :=
+  (h.a_key hl).1
+
+theorem t_at (h : CellOk0 σ ids ps gs d) (hl : 3 ≤ ps.length) (_hd : d = 0) :
+    luOf ids ∈ σ.leases.ids → leaseOf tK σ.kvs = some (luOf ids) :=
+  (h.t_key hl).1
+
+theorem z_missing (h : CellOk0 σ ids ps gs d) (hl : 1 ≤ ps.length) :
+    lzOf ids ∉ σ.leases.ids → mvcc.findKey zK σ.kvs = none :=
+  (h.z_key hl).2
+
+theorem a_missing (h : CellOk0 σ ids ps gs d) (hl : 2 ≤ ps.length) :
+    luOf ids ∉ σ.leases.ids → mvcc.findKey aK σ.kvs = none :=
+  (h.a_key hl).2
+
+theorem t_missing (h : CellOk0 σ ids ps gs d) (hl : 3 ≤ ps.length) :
+    luOf ids ∉ σ.leases.ids → mvcc.findKey tK σ.kvs = none :=
+  (h.t_key hl).2
+
+theorem gone (h : CellOk0 σ ids ps gs d) (hd : d = 1) :
+    mvcc.findKey aK σ.kvs = none ∧ mvcc.findKey tK σ.kvs = none :=
+  ⟨h.a_missing (by have := h.d_len hd; omega) (h.lu_dead hd),
+   h.t_missing (by have := h.d_len hd; omega) (h.lu_dead hd)⟩
+
+end CellOk0
 
 theorem leaseOf_some_findKey {k : GoString} {s : List EtcdKv} {l : w64} (h : leaseOf k s = some l) :
     ∃ kv, mvcc.findKey k s = some kv ∧ kv.lease = l := by
@@ -278,8 +337,7 @@ theorem leaseOf_eq_of_findKey {k : GoString} {s s' : List EtcdKv}
 
 /-- The start: nothing fixed, nothing attached, no key `a/x`. -/
 theorem cellOk0_start (σ : KVState) (hx : mvcc.findKey xK σ.kvs = none) : CellOk0 σ [] [] [] 0 := by
-  refine ⟨hx, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp,
-    by simp, by simp, by simp, by simp, by simp, by simp⟩
+  constructor <;> first | exact hx | simp
 
 /-- **The main thread fixes the next lease** (`Lz` at no lease fixed, `Lu` at one), an id of `gs`. -/
 theorem cellOk0_fix (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w64) (d : Nat) (L : w64)
@@ -294,228 +352,208 @@ theorem cellOk0_fix (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w
     intro h1; rw [g0]; simp only [show ids.length ≠ 0 by omega, ↓reduceIte]
   refine ⟨h.x_none, by simp; omega, h.ps_len, ⟨by simp; omega, fun _ => by simp, fun h2 => by omega⟩,
     fun _ => ?_, fun h2 => ?_, fun h2 => by omega, h.d_le, fun hd => by have := h.d_len hd; omega,
-    fun h1 => ?_, fun h2 => by omega, fun h3 => by omega, fun ru hru => ?_, fun h2 => by omega,
-    h.gone, fun hd => by have := h.d_len hd; omega, fun g hg hg0 => ?_⟩
+    fun h1 => ?_, fun h2 => by omega, fun h3 => by omega, fun ru hru => ?_,
+    fun rz hrz => ?_, fun hd => by have := h.d_len hd; omega⟩
   · by_cases h0 : ids.length = 0
     · rw [g0]; simp only [h0, ↓reduceIte]; exact hL
     · rw [l0 (by omega)]; exact h.lz_ne (by omega)
   · simp at h2; rw [g1 (by omega)]; exact hL
-  · rw [l0 (h.ps_ids.2.1 h1)]; exact h.z_at h1
+  · rw [l0 (h.ps_ids.2.1 h1)]; exact h.z_key h1
   · obtain ⟨hl, -⟩ := List.getElem?_eq_some_iff.1 hru; omega
-  · rcases h.live g hg hg0 with h1 | ⟨hd, -⟩
-    · exact Or.inl h1
-    · have := h.d_len hd; omega
+  · have := (List.getElem?_eq_some_iff.1 hrz).1
+    rw [l0 (by omega)]
+    exact h.histZ rz hrz
 
-/-- **What a grant's freshness gives the cell**: after the revocation, a grant's id is not `Lu`
-(`Lu` was attached to `a/lease` at a revision of the state). -/
+/-- Grant freshness rules out reusing an id that has already appeared on a cell key. -/
+def CellFresh (ids : List w64) (ps : List Nat) (id : w64) : Prop :=
+  (1 ≤ ps.length → id ≠ lzOf ids) ∧ (2 ≤ ps.length → id ≠ luOf ids)
+
 theorem cellOk0_fresh {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk0 σ ids ps gs d) (id : w64)
     (hf : ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ id) :
-    d = 1 → id ≠ luOf ids := by
-  intro hd he
-  have h3 := h.d_len hd
-  obtain ⟨ru, hru⟩ : ∃ ru, ps[1]? = some ru := ⟨ps[1], List.getElem?_eq_getElem (by omega)⟩
-  obtain ⟨hr, hl⟩ := h.hist ru hru
-  obtain ⟨kv, hkv, hkl⟩ := leaseOf_some_findKey hl
-  exact hf ru hr kv (List.mem_of_find?_eq_some hkv) (by rw [hkl]; exact h.lu_ne (by have := h.ps_ids.2.2; omega))
-    (by rw [hkl, he])
+    CellFresh ids ps id := by
+  have fresh : ∀ k L r, FirstAt σ k L r → L ≠ W64 0 → id ≠ L := by
+    intro k L r hr hn he
+    obtain ⟨kv, hkv, hkl⟩ := leaseOf_some_findKey hr.2
+    exact hf r hr.1 kv (List.mem_of_find?_eq_some hkv) (by rw [hkl]; exact hn) (by rw [hkl, he])
+  constructor
+  · intro h1
+    exact fresh zK _ ps[0] (h.histZ _ (List.getElem?_eq_getElem (by omega))) (h.lz_ne (h.ps_ids.2.1 h1))
+  · intro h2
+    exact fresh aK _ ps[1] (h.hist _ (List.getElem?_eq_getElem (by omega))) (h.lu_ne (h.ps_ids.2.2 h2))
 
-/-- **A grant keeps the cell**, its id added to `gs` (its TTL at most the maximum; after the
-revocation, its id not `Lu`). -/
+theorem grant_no_reuse {σ : KVState} {id ttl L : w64} (hne : id ≠ L) :
+    L ∈ (kvOpStep (.leaseGrant id ttl) σ).leases.ids ↔ L ∈ σ.leases.ids := by
+  rw [(step_grant id ttl σ).2]
+  exact ⟨fun h => h.elim _root_.id (fun h' => absurd h'.2.symm hne), Or.inl⟩
+
+/-- A grant cannot bring any previously attached lease back to life. -/
 theorem cellOk0_grant {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk0 σ ids ps gs d) (id ttl : w64) (httl : sint.Z ttl ≤ maxLeaseTTL)
-    (hf : d = 1 → id ≠ luOf ids) :
+    (h : CellOk0 σ ids ps gs d) (id ttl : w64) (_httl : sint.Z ttl ≤ maxLeaseTTL)
+    (hf : CellFresh ids ps id) :
     CellOk0 (kvOpStep (.leaseGrant id ttl) σ) ids ps (gs ++ [id]) d := by
-  obtain ⟨hkv, hids⟩ := step_grant id ttl σ
-  have hrev : (kvOpStep (.leaseGrant id ttl) σ).rev = σ.rev := by
-    simp only [kvOpStep]; split <;> rfl
-  have hat : ∀ r, (kvOpStep (.leaseGrant id ttl) σ).at r = σ.at r := by
-    intro r; simp only [kvOpStep]; split <;> rfl
-  refine ⟨hkv ▸ h.x_none, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
-    hkv ▸ h.z_at, hkv ▸ h.a_at, hkv ▸ h.t_at, fun ru hru => by rw [hrev, hat]; exact h.hist ru hru,
-    fun h2 hd => (hids _).2 (Or.inl (h.lu_live h2 hd)), hkv ▸ h.gone, fun hd hin => ?_,
-    fun g hg hg0 => ?_⟩
-  · rcases (hids _).1 hin with h1 | ⟨-, h2⟩
-    · exact h.lu_dead hd h1
-    · exact hf hd h2.symm
-  · rcases List.mem_append.1 hg with hg | hg
-    · rcases h.live g hg hg0 with h1 | h1
-      · exact Or.inl ((hids _).2 (Or.inl h1))
-      · exact Or.inr h1
-    · rw [List.mem_singleton] at hg; subst hg
-      by_cases hok : leaseGrantOk σ.leases g ttl
-      · exact Or.inl ((hids _).2 (Or.inr ⟨hok, rfl⟩))
-      · have : g ∈ σ.leases.ids := by
-          unfold leaseGrantOk at hok
-          exact Classical.byContradiction fun hn => hok ⟨hg0, httl, hn⟩
-        exact Or.inl ((hids _).2 (Or.inl this))
-
-/-- `Lz` is live whenever it is a grant id (no update removes it). -/
-theorem cellOk0_lz_live {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk0 σ ids ps gs d) (h1 : 1 ≤ ids.length) (hg : lzOf ids ∈ gs) : lzOf ids ∈ σ.leases.ids := by
-  rcases h.live _ hg (h.lz_ne h1) with h' | ⟨hd, he⟩
-  · exact h'
-  · exact absurd he.symm (h.lu_lz (by have := h.d_len hd; omega))
+  have hkv := (step_grant id ttl σ).1
+  have hle := kvOpStep_rev_le (.leaseGrant id ttl) σ
+  have hat := kvOpStep_at (.leaseGrant id ttl) σ
+  exact ⟨by rw [hkv]; exact h.x_none, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne,
+    h.lu_lz, h.d_le, h.d_len,
+    fun h1 => (h.z_key h1).keep (by rw [hkv]) (grant_no_reuse (hf.1 h1)),
+    fun h2 => (h.a_key h2).keep (by rw [hkv]) (grant_no_reuse (hf.2 h2)),
+    fun h3 => (h.t_key h3).keep (by rw [hkv]) (grant_no_reuse (hf.2 (by omega))),
+    fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+    fun hd hin => h.lu_dead hd ((grant_no_reuse (hf.2 (by have := h.d_len hd; omega))).1 hin)⟩
 
 theorem leaseMissing_of_mem {σ : KVState} {L : w64} (h : L ∈ σ.leases.ids) : ¬ σ.leaseMissing L :=
   fun hm => hm.2 h
 
 /-- **Root's put of `z/lease` with `Lz` keeps the cell**, recording `z/lease`'s first attachment. -/
 theorem cellOk0_putZ {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk0 σ ids ps gs d) (h1 : 1 ≤ ids.length) (hg : lzOf ids ∈ gs) :
+    (h : CellOk0 σ ids ps gs d) (h1 : 1 ≤ ids.length) (_hg : lzOf ids ∈ gs) (hlive : lzOf ids ∈ σ.leases.ids) :
     CellOk0 (kvOpStep (.put (leasePutOp zK (lzOf ids))) σ) ids
       (if ps = [] then [(kvOpStep (.put (leasePutOp zK (lzOf ids))) σ).rev] else ps) gs d := by
-  have hlive := cellOk0_lz_live h h1 hg
   obtain ⟨hz, hoth, hls⟩ := step_leasePut_live zK (lzOf ids) σ (leaseMissing_of_mem hlive)
   have hle := kvOpStep_rev_le (.put (leasePutOp zK (lzOf ids))) σ
   have hat : ∀ r ≤ σ.rev, (kvOpStep (.put (leasePutOp zK (lzOf ids))) σ).at r = σ.at r :=
     fun r hr => kvOpStep_at _ σ r hr
   generalize kvOpStep (.put (leasePutOp zK (lzOf ids))) σ = σ' at hz hoth hls hle hat ⊢
   have hx : mvcc.findKey xK σ'.kvs = none := by rw [hoth xK (by decide)]; exact h.x_none
-  have ha : leaseOf aK σ'.kvs = leaseOf aK σ.kvs := leaseOf_eq_of_findKey (hoth aK (by decide))
-  have ht : leaseOf tK σ'.kvs = leaseOf tK σ.kvs := leaseOf_eq_of_findKey (hoth tK (by decide))
+  have hza := attached_live (σ := σ') (hls ▸ hlive) hz
   by_cases hp : ps = []
   · subst hp
-    have hd : d = 0 := by
-      have := h.d_le
-      exact Classical.byContradiction fun hd => by have := h.d_len (by omega); simp at this
     simp only [↓reduceIte]
-    refine ⟨hx, h.ids_len, by simp, ⟨by simp, fun _ => h1, fun h2 => by simp at h2⟩, h.lz_ne,
-      h.lu_ne, fun h2 => by simp at h2, h.d_le, fun hd' => by omega, fun _ => hz,
-      fun h2 => by simp at h2, fun h2 => by simp at h2, fun ru hru => by simp at hru,
-      fun h2 => by simp at h2, fun hd' => by omega, fun hd' => by omega, fun g hg' hg0 => ?_⟩
-    rcases h.live g hg' hg0 with h' | h'
-    · exact Or.inl (hls ▸ h')
-    · omega
+    refine ⟨hx, h.ids_len, by simp, ⟨by simp, fun _ => h1, by simp⟩, h.lz_ne, h.lu_ne,
+      by simp, h.d_le, fun hd => by have := h.d_len hd; simp at this, fun _ => hza,
+      by simp, by simp, by simp, fun r hr => ?_, fun hd hin => h.lu_dead hd (hls ▸ hin)⟩
+    simp at hr
+    subst r
+    exact ⟨Nat.le_refl _, by rw [KVState.at_rev]; exact hz⟩
   · simp only [hp, ↓reduceIte]
-    refine ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
-      fun _ => hz, fun h2 hd => ha ▸ h.a_at h2 hd, fun h3 hd => ht ▸ h.t_at h3 hd, fun ru hru => ?_,
-      fun h2 hd => hls ▸ h.lu_live h2 hd, fun hd => ?_, fun hd => hls ▸ h.lu_dead hd,
-      fun g hg' hg0 => hls ▸ h.live g hg' hg0⟩
-    · obtain ⟨hr, hl⟩ := h.hist ru hru
-      exact ⟨by omega, by rw [hat ru hr]; exact hl⟩
-    · obtain ⟨g1, g2⟩ := h.gone hd
-      exact ⟨by rw [hoth aK (by decide)]; exact g1, by rw [hoth tK (by decide)]; exact g2⟩
+    exact ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
+      fun _ => hza, fun h2 => (h.a_key h2).keep (hoth _ (by decide)) (by rw [hls]),
+      fun h3 => (h.t_key h3).keep (hoth _ (by decide)) (by rw [hls]),
+      fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+      fun hd hin => h.lu_dead hd (hls ▸ hin)⟩
 
-/-- **u's put of `a/lease` with `Lu` keeps the cell** (fired after root's put; granted, so `Lu ≠ Lz`:
-`z/lease` holds `Lz`, which u may not write), recording `a/lease`'s first attachment; after the
-revocation it changes nothing (`Lu` is gone). -/
+/-- A put on the distinct live lease `Lu` records the first attachment of `a/lease`.
+When `Lu` has expired, `step_leasePut_missing` leaves the state and progress unchanged. -/
 theorem cellOk0_putA {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk0 σ ids ps gs d) (h1 : 1 ≤ ps.length) (h2 : 2 ≤ ids.length) (hg : luOf ids ∈ gs)
-    (hne : luOf ids ≠ lzOf ids) :
+    (h : CellOk0 σ ids ps gs d) (h1 : 1 ≤ ps.length) (h2 : 2 ≤ ids.length) (_hg : luOf ids ∈ gs)
+    (hne : luOf ids ≠ lzOf ids) (hlive : luOf ids ∈ σ.leases.ids) :
     CellOk0 (kvOpStep (.put (leasePutOp aK (luOf ids))) σ) ids
       (if ps.length = 1 then ps ++ [(kvOpStep (.put (leasePutOp aK (luOf ids))) σ).rev] else ps) gs d := by
-  by_cases hd : d = 1
-  · have h3 := h.d_len hd
-    have hm : σ.leaseMissing (luOf ids) := ⟨h.lu_ne h2, h.lu_dead hd⟩
-    rw [step_leasePut_missing _ _ σ hm]
-    simp only [show ps.length ≠ 1 by omega, ↓reduceIte]
-    exact h
-  have hd0 : d = 0 := by have := h.d_le; omega
-  have hlive : luOf ids ∈ σ.leases.ids := by
-    rcases h.live _ hg (h.lu_ne h2) with h' | ⟨hd', -⟩
-    · exact h'
-    · omega
+  have hd : d ≠ 1 := fun h1 => h.lu_dead h1 hlive
   obtain ⟨ha, hoth, hls⟩ := step_leasePut_live aK (luOf ids) σ (leaseMissing_of_mem hlive)
   have hle := kvOpStep_rev_le (.put (leasePutOp aK (luOf ids))) σ
   have hat : ∀ r ≤ σ.rev, (kvOpStep (.put (leasePutOp aK (luOf ids))) σ).at r = σ.at r :=
     fun r hr => kvOpStep_at _ σ r hr
   generalize kvOpStep (.put (leasePutOp aK (luOf ids))) σ = σ' at ha hoth hls hle hat ⊢
   have hx : mvcc.findKey xK σ'.kvs = none := by rw [hoth xK (by decide)]; exact h.x_none
-  have hz : leaseOf zK σ'.kvs = leaseOf zK σ.kvs := leaseOf_eq_of_findKey (hoth zK (by decide))
-  have ht : leaseOf tK σ'.kvs = leaseOf tK σ.kvs := leaseOf_eq_of_findKey (hoth tK (by decide))
+  have haa := attached_live (σ := σ') (hls ▸ hlive) ha
+  have hza : Attached σ' zK (lzOf ids) :=
+    (h.z_key h1).keep (hoth _ (by decide)) (by rw [hls])
   by_cases hp : ps.length = 1
   · simp only [hp, ↓reduceIte]
     have hlen : (ps ++ [σ'.rev]).length = 2 := by simp [hp]
     refine ⟨hx, h.ids_len, by omega, ⟨by omega, fun _ => by omega, fun _ => h2⟩, h.lz_ne, h.lu_ne,
-      fun _ => hne, h.d_le, fun hd' => by omega, fun _ => hz ▸ h.z_at (by omega), fun _ _ => ha,
-      fun h3 => by omega, fun ru hru => ?_, fun _ _ => hls ▸ hlive, fun hd' => by omega,
-      fun hd' => by omega, fun g hg' hg0 => hls ▸ h.live g hg' hg0⟩
-    have : ru = σ'.rev := by
-      rw [List.getElem?_append_right (by omega), hp] at hru; simpa using hru.symm
-    subst this
-    exact ⟨Nat.le_refl _, by rw [KVState.at_rev]; exact ha⟩
+      fun _ => hne, h.d_le, fun hd' => absurd hd' hd, fun _ => hza, fun _ => haa,
+      fun h3 => by omega, fun ru hru => ?_, fun r hr => ?_, fun hd' => absurd hd' hd⟩
+    · have : ru = σ'.rev := by
+        rw [List.getElem?_append_right (by omega), hp] at hru; simpa using hru.symm
+      subst this
+      exact ⟨Nat.le_refl _, by rw [KVState.at_rev]; exact ha⟩
+    · rw [List.getElem?_append_left (by omega)] at hr
+      exact (h.histZ r hr).step hle hat
   · simp only [hp, ↓reduceIte]
-    refine ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
-      fun h1' => hz ▸ h.z_at h1', fun _ _ => ha, fun h3 hd' => ht ▸ h.t_at h3 hd', fun ru hru => ?_,
-      fun h2' hd' => hls ▸ h.lu_live h2' hd', fun hd' => by omega, fun hd' => by omega,
-      fun g hg' hg0 => hls ▸ h.live g hg' hg0⟩
-    obtain ⟨hr, hl⟩ := h.hist ru hru
-    exact ⟨by omega, by rw [hat ru hr]; exact hl⟩
+    exact ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
+      fun _ => hza, fun _ => haa, fun h3 => (h.t_key h3).keep (hoth _ (by decide)) (by rw [hls]),
+      fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+      fun hd' => absurd hd' hd⟩
 
-/-- **u's transaction putting `a/txn` with `Lu` keeps the cell** (fired after u's put), recording
-`a/txn`'s first attachment; after the revocation it changes nothing. -/
+/-- A successful transaction records the first attachment of `a/txn`.
+The missing-lease case is `step_leaseTxn_missing`. -/
 theorem cellOk0_txnT {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk0 σ ids ps gs d) (h2 : 2 ≤ ps.length) :
+    (h : CellOk0 σ ids ps gs d) (h2 : 2 ≤ ps.length) (hlive : luOf ids ∈ σ.leases.ids) :
     CellOk0 (kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ) ids
       (if ps.length = 2 then ps ++ [(kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ).rev] else ps)
       gs d := by
   have hi2 : 2 ≤ ids.length := h.ps_ids.2.2 h2
-  by_cases hd : d = 1
-  · have h3 := h.d_len hd
-    rw [step_leaseTxn_missing _ _ σ (h.lu_ne hi2) (h.lu_dead hd)]
-    simp only [show ps.length ≠ 2 by omega, ↓reduceIte]
-    exact h
-  have hd0 : d = 0 := by have := h.d_le; omega
-  have hlive := h.lu_live h2 hd0
+  have hd : d ≠ 1 := fun h1 => h.lu_dead h1 hlive
   obtain ⟨ht, hoth, hls⟩ := step_leaseTxn_live tK (luOf ids) σ hlive
   have hle := kvOpStep_rev_le (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ
   have hat : ∀ r ≤ σ.rev, (kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ).at r = σ.at r :=
     fun r hr => kvOpStep_at _ σ r hr
   generalize kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ = σ' at ht hoth hls hle hat ⊢
   have hx : mvcc.findKey xK σ'.kvs = none := by rw [hoth xK (by decide)]; exact h.x_none
-  have hz : leaseOf zK σ'.kvs = leaseOf zK σ.kvs := leaseOf_eq_of_findKey (hoth zK (by decide))
-  have ha : leaseOf aK σ'.kvs = leaseOf aK σ.kvs := leaseOf_eq_of_findKey (hoth aK (by decide))
-  have hhist : ∀ ru, ps[1]? = some ru → ru ≤ σ'.rev ∧ leaseOf aK (σ'.at ru).kvs = some (luOf ids) := by
-    intro ru hru
-    obtain ⟨hr, hl⟩ := h.hist ru hru
-    exact ⟨by omega, by rw [hat ru hr]; exact hl⟩
+  have hta := attached_live (σ := σ') (hls ▸ hlive) ht
+  have hza : Attached σ' zK (lzOf ids) :=
+    (h.z_key (by omega)).keep (hoth _ (by decide)) (by rw [hls])
+  have haa : Attached σ' aK (luOf ids) :=
+    (h.a_key h2).keep (hoth _ (by decide)) (by rw [hls])
   by_cases hp : ps.length = 2
   · simp only [hp, ↓reduceIte]
     refine ⟨hx, h.ids_len, by simp [hp], ⟨by simp; omega, fun _ => by omega, fun _ => hi2⟩, h.lz_ne,
-      h.lu_ne, fun _ => h.lu_lz h2, h.d_le, fun hd' => by omega,
-      fun _ => hz ▸ h.z_at (by omega), fun _ hd' => ha ▸ h.a_at h2 hd', fun _ _ => ht,
-      fun ru hru => ?_, fun _ _ => hls ▸ hlive, fun hd' => by omega, fun hd' => by omega,
-      fun g hg' hg0 => hls ▸ h.live g hg' hg0⟩
-    rw [List.getElem?_append_left (by omega)] at hru
-    exact hhist ru hru
+      h.lu_ne, fun _ => h.lu_lz h2, h.d_le, fun hd' => absurd hd' hd,
+      fun _ => hza, fun _ => haa, fun _ => hta, fun r hr => ?_, fun r hr => ?_,
+      fun hd' => absurd hd' hd⟩
+    · rw [List.getElem?_append_left (by omega)] at hr
+      exact (h.hist r hr).step hle hat
+    · rw [List.getElem?_append_left (by omega)] at hr
+      exact (h.histZ r hr).step hle hat
   · simp only [hp, ↓reduceIte]
-    refine ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
-      fun h1' => hz ▸ h.z_at h1', fun h2' hd' => ha ▸ h.a_at h2' hd', fun _ _ => ht, hhist,
-      fun h2' hd' => hls ▸ h.lu_live h2' hd', fun hd' => by omega, fun hd' => by omega,
-      fun g hg' hg0 => hls ▸ h.live g hg' hg0⟩
+    exact ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len,
+      fun _ => hza, fun _ => haa, fun _ => hta,
+      fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+      fun hd' => absurd hd' hd⟩
 
-/-- **u's revocation of `Lu` keeps the cell** (fired after u's transaction): it deletes `a/lease` and
-`a/txn` and removes `Lu`; the cell is then revoked (`d = 1`). -/
+theorem revoke_subset {σ : KVState} {id L : w64}
+    (h : L ∈ (kvOpStep (.leaseRevoke id) σ).leases.ids) : L ∈ σ.leases.ids := by
+  by_cases hin : id ∈ σ.leases.ids
+  · exact (((step_revoke_live id σ hin).2.2.2 _).1 h).1
+  rw [step_revoke_missing _ _ hin] at h
+  exact h
+
+theorem Attached.expire {σ : KVState} {k : GoString} {L : w64} (h : Attached σ k L)
+    (id : w64) : Attached (kvOpStep (.leaseRevoke id) σ) k L := by
+  by_cases hin : id ∈ σ.leases.ids
+  · obtain ⟨hdel, hkeep, hnone, hids⟩ := step_revoke_live id σ hin
+    constructor
+    · intro hl
+      obtain ⟨hm, hn⟩ := (hids L).1 hl
+      rw [leaseOf_eq_of_findKey (hkeep k L (h.1 hm) hn)]
+      exact h.1 hm
+    · intro hl
+      by_cases hm : L ∈ σ.leases.ids
+      · have he : L = id := by
+          apply Classical.byContradiction; intro hne
+          exact hl ((hids L).2 ⟨hm, hne⟩)
+        exact hdel k (he ▸ h.1 hm)
+      exact hnone k (h.2 hm)
+  rw [step_revoke_missing _ _ hin]
+  exact h
+
+/-- Expiry at any point leaves the driver's progress counters unchanged. -/
+theorem cellOk0_expire {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
+    (h : CellOk0 σ ids ps gs d) (id : w64) :
+    CellOk0 (kvOpStep (.leaseRevoke id) σ) ids ps gs d := by
+  by_cases hin : id ∈ σ.leases.ids
+  · have hle := kvOpStep_rev_le (.leaseRevoke id) σ
+    have hat := kvOpStep_at (.leaseRevoke id) σ
+    exact ⟨(step_revoke_live id σ hin).2.2.1 xK h.x_none, h.ids_len, h.ps_len, h.ps_ids,
+      h.lz_ne, h.lu_ne, h.lu_lz, h.d_le, h.d_len, fun h1 => (h.z_key h1).expire id,
+      fun h2 => (h.a_key h2).expire id, fun h3 => (h.t_key h3).expire id,
+      fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+      fun hd hin' => h.lu_dead hd (revoke_subset hin')⟩
+  rw [step_revoke_missing _ _ hin]
+  exact h
+
+/-- An explicit revoke records completion, including after an earlier expiry. -/
 theorem cellOk0_revokeU {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk0 σ ids ps gs d) (h3 : ps.length = 3) :
     CellOk0 (kvOpStep (.leaseRevoke (luOf ids)) σ) ids ps gs 1 := by
-  have hi2 : 2 ≤ ids.length := h.ps_ids.2.2 (by omega)
-  by_cases hd : d = 1
-  · subst hd; rw [step_revoke_missing _ σ (h.lu_dead rfl)]; exact h
-  have hd0 : d = 0 := by have := h.d_le; omega
-  have hlive := h.lu_live (by omega) hd0
-  obtain ⟨hdel, hkeep, hnone, hids⟩ := step_revoke_live (luOf ids) σ hlive
-  have hle := kvOpStep_rev_le (.leaseRevoke (luOf ids)) σ
-  have hat : ∀ r ≤ σ.rev, (kvOpStep (.leaseRevoke (luOf ids)) σ).at r = σ.at r :=
-    fun r hr => kvOpStep_at _ σ r hr
-  have hz := h.z_at (by omega)
-  have hzk := hkeep zK (lzOf ids) hz (Ne.symm (h.lu_lz (by omega)))
-  have ha := hdel aK (h.a_at (by omega) hd0)
-  have ht := hdel tK (h.t_at (by omega) hd0)
-  have hx := hnone xK h.x_none
-  generalize kvOpStep (.leaseRevoke (luOf ids)) σ = σ' at hdel hkeep hnone hids hle hat hzk ha ht hx ⊢
-  refine ⟨hx, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne, h.lu_lz, by omega, fun _ => h3,
-    fun _ => by rw [leaseOf_eq_of_findKey hzk]; exact hz, fun _ h0 => by omega, fun _ h0 => by omega,
-    fun ru hru => ?_, fun _ h0 => by omega, fun _ => ⟨ha, ht⟩, fun _ hin => ((hids _).1 hin).2 rfl,
-    fun g hg hg0 => ?_⟩
-  · obtain ⟨hr, hl⟩ := h.hist ru hru
-    exact ⟨by omega, by rw [hat ru hr]; exact hl⟩
-  · by_cases he : g = luOf ids
-    · exact Or.inr ⟨rfl, he⟩
-    · rcases h.live g hg hg0 with h' | ⟨hd', -⟩
-      · exact Or.inl ((hids _).2 ⟨h', he⟩)
-      · omega
+  have h' := cellOk0_expire h (luOf ids)
+  refine ⟨h'.x_none, h'.ids_len, h'.ps_len, h'.ps_ids, h'.lz_ne, h'.lu_ne, h'.lu_lz, by omega,
+    fun _ => h3, h'.z_key, h'.a_key, h'.t_key, h'.hist, h'.histZ, fun _ hin => ?_⟩
+  exact (((step_revoke_live _ σ (revoke_subset hin)).2.2.2 _).1 hin).2 rfl
 
 /-- **After the revocation, any revocation of `Lu` changes nothing.** -/
 theorem cellOk0_revokeLu_done {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64}
@@ -525,13 +563,13 @@ theorem cellOk0_revokeLu_done {σ : KVState} {ids : List w64} {ps : List Nat} {g
 /-! ### The attachments' history -/
 
 /-- **The attachments' history**: `z/lease` holds `Lz` at every revision from its first attachment on,
-and `a/lease` holds `Lu` at every revision from its first attachment on until the revocation (what the
+and likewise for `a/lease` on `Lu`, whenever the respective lease remains live (what the
 lessor law's `leaseKeptIn` asks). -/
 structure CellHist (σ : KVState) (ids : List w64) (ps : List Nat) (d : Nat) : Prop where
   z_hist : ∀ r0, ps[0]? = some r0 → r0 ≤ σ.rev ∧
-    ∀ r, r0 ≤ r → r ≤ σ.rev → leaseOf zK (σ.at r).kvs = some (lzOf ids)
+    (lzOf ids ∈ σ.leases.ids → ∀ r, r0 ≤ r → r ≤ σ.rev → leaseOf zK (σ.at r).kvs = some (lzOf ids))
   a_hist : ∀ r1, ps[1]? = some r1 → d = 0 → r1 ≤ σ.rev ∧
-    ∀ r, r1 ≤ r → r ≤ σ.rev → leaseOf aK (σ.at r).kvs = some (luOf ids)
+    (luOf ids ∈ σ.leases.ids → ∀ r, r1 ≤ r → r ≤ σ.rev → leaseOf aK (σ.at r).kvs = some (luOf ids))
 
 /-- **The cell's invariant, purely**: `CellOk0` and the attachments' history. -/
 def CellOk (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w64) (d : Nat) : Prop :=
@@ -574,27 +612,33 @@ new ones at the new revision. -/
 theorem cellHist_step (op : KVOp) {σ : KVState} {ids : List w64} {ps ps' : List Nat} {gs' : List w64}
     {d d' : Nat} (h0' : CellOk0 (kvOpStep op σ) ids ps' gs' d') (hh : CellHist σ ids ps d)
     (hps : ps <+: ps') (hnew : ∀ (i r : Nat), ps'[i]? = some r → ps[i]? = none → r = (kvOpStep op σ).rev)
-    (hd : d' = 0 → d = 0) :
+    (hd : d' = 0 → d = 0)
+    (hz : 1 ≤ ps.length → lzOf ids ∈ (kvOpStep op σ).leases.ids → lzOf ids ∈ σ.leases.ids)
+    (ha : 2 ≤ ps.length → luOf ids ∈ (kvOpStep op σ).leases.ids → luOf ids ∈ σ.leases.ids) :
     CellHist (kvOpStep op σ) ids ps' d' := by
   constructor
   · intro r0 h0
     have hl : 1 ≤ ps'.length := by have := (List.getElem?_eq_some_iff.1 h0).1; omega
-    refine kept_step op σ zK _ r0 ?_ (h0'.z_at hl)
+    refine ⟨(h0'.histZ r0 h0).1, fun hL => (kept_step op σ zK _ r0 ?_ (h0'.z_at hl hL)).2⟩
     cases hp : ps[0]? with
     | none => exact Or.inr (hnew 0 r0 h0 hp)
     | some r0' =>
       have e : r0 = r0' := Option.some.inj (h0.symm.trans (getElem?_prefix hps hp))
       subst e
-      exact Or.inl (hh.z_hist r0 hp)
+      have h := hh.z_hist r0 hp
+      have hpos := (List.getElem?_eq_some_iff.1 hp).1
+      exact Or.inl ⟨h.1, h.2 (hz (by omega) hL)⟩
   · intro r1 h1 hd0
     have hl : 2 ≤ ps'.length := by have := (List.getElem?_eq_some_iff.1 h1).1; omega
-    refine kept_step op σ aK _ r1 ?_ (h0'.a_at hl hd0)
+    refine ⟨(h0'.hist r1 h1).1, fun hL => (kept_step op σ aK _ r1 ?_ (h0'.a_at hl hd0 hL)).2⟩
     cases hp : ps[1]? with
     | none => exact Or.inr (hnew 1 r1 h1 hp)
     | some r1' =>
       have e : r1 = r1' := Option.some.inj (h1.symm.trans (getElem?_prefix hps hp))
       subst e
-      exact Or.inl (hh.a_hist r1 hp (hd hd0))
+      have h := hh.a_hist r1 hp (hd hd0)
+      have hpos := (List.getElem?_eq_some_iff.1 hp).1
+      exact Or.inl ⟨h.1, h.2 (ha (by omega) hL)⟩
 
 theorem hnew_same {ps : List Nat} {x : Nat} : ∀ (i r : Nat), ps[i]? = some r → ps[i]? = none → r = x :=
   fun _ _ h1 h2 => by rw [h1] at h2; cases h2
@@ -617,21 +661,25 @@ theorem cellOk_fix (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w6
 theorem cellOk_fresh {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk σ ids ps gs d) (id : w64)
     (hf : ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ id) :
-    d = 1 → id ≠ luOf ids :=
+    CellFresh ids ps id :=
   cellOk0_fresh h.1 id hf
 
 theorem cellOk_grant {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk σ ids ps gs d) (id ttl : w64) (httl : sint.Z ttl ≤ maxLeaseTTL)
-    (hf : d = 1 → id ≠ luOf ids) :
+    (hf : CellFresh ids ps id) :
     CellOk (kvOpStep (.leaseGrant id ttl) σ) ids ps (gs ++ [id]) d :=
   ⟨cellOk0_grant h.1 id ttl httl hf,
-    cellHist_step _ (cellOk0_grant h.1 id ttl httl hf) h.2 (List.prefix_refl _) hnew_same _root_.id⟩
+    cellHist_step _ (cellOk0_grant h.1 id ttl httl hf) h.2 (List.prefix_refl _) hnew_same _root_.id
+      (fun h1 => (grant_no_reuse (hf.1 h1)).1) (fun h2 => (grant_no_reuse (hf.2 h2)).1)⟩
 
 theorem cellOk_putZ {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk σ ids ps gs d) (h1 : 1 ≤ ids.length) (hg : lzOf ids ∈ gs) :
+    (h : CellOk σ ids ps gs d) (h1 : 1 ≤ ids.length) (hg : lzOf ids ∈ gs) (hlive : lzOf ids ∈ σ.leases.ids) :
     CellOk (kvOpStep (.put (leasePutOp zK (lzOf ids))) σ) ids
       (if ps = [] then [(kvOpStep (.put (leasePutOp zK (lzOf ids))) σ).rev] else ps) gs d := by
-  refine ⟨cellOk0_putZ h.1 h1 hg, cellHist_step _ (cellOk0_putZ h.1 h1 hg) h.2 ?_ ?_ _root_.id⟩
+  have hls := (step_leasePut_live zK (lzOf ids) σ (leaseMissing_of_mem hlive)).2.2
+  have h' := cellOk0_putZ h.1 h1 hg hlive
+  refine ⟨h', cellHist_step _ h' h.2 ?_ ?_ _root_.id
+    (fun _ hin => hls ▸ hin) (fun _ hin => hls ▸ hin)⟩
   · split
     · rename_i hp; subst hp; exact List.nil_prefix
     · exact List.prefix_refl _
@@ -642,10 +690,13 @@ theorem cellOk_putZ {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w
 
 theorem cellOk_putA {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk σ ids ps gs d) (h1 : 1 ≤ ps.length) (h2 : 2 ≤ ids.length) (hg : luOf ids ∈ gs)
-    (hne : luOf ids ≠ lzOf ids) :
+    (hne : luOf ids ≠ lzOf ids) (hlive : luOf ids ∈ σ.leases.ids) :
     CellOk (kvOpStep (.put (leasePutOp aK (luOf ids))) σ) ids
       (if ps.length = 1 then ps ++ [(kvOpStep (.put (leasePutOp aK (luOf ids))) σ).rev] else ps) gs d := by
-  refine ⟨cellOk0_putA h.1 h1 h2 hg hne, cellHist_step _ (cellOk0_putA h.1 h1 h2 hg hne) h.2 ?_ ?_ _root_.id⟩
+  have hls := (step_leasePut_live aK (luOf ids) σ (leaseMissing_of_mem hlive)).2.2
+  have h' := cellOk0_putA h.1 h1 h2 hg hne hlive
+  refine ⟨h', cellHist_step _ h' h.2 ?_ ?_ _root_.id
+    (fun _ hin => hls ▸ hin) (fun _ hin => hls ▸ hin)⟩
   · split
     · exact List.prefix_append _ _
     · exact List.prefix_refl _
@@ -655,11 +706,14 @@ theorem cellOk_putA {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w
     · exact hnew_same i r hi hn
 
 theorem cellOk_txnT {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
-    (h : CellOk σ ids ps gs d) (h2 : 2 ≤ ps.length) :
+    (h : CellOk σ ids ps gs d) (h2 : 2 ≤ ps.length) (hlive : luOf ids ∈ σ.leases.ids) :
     CellOk (kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ) ids
       (if ps.length = 2 then ps ++ [(kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ).rev] else ps)
       gs d := by
-  refine ⟨cellOk0_txnT h.1 h2, cellHist_step _ (cellOk0_txnT h.1 h2) h.2 ?_ ?_ _root_.id⟩
+  have hls := (step_leaseTxn_live tK (luOf ids) σ hlive).2.2
+  have h' := cellOk0_txnT h.1 h2 hlive
+  refine ⟨h', cellHist_step _ h' h.2 ?_ ?_ _root_.id
+    (fun _ hin => hls ▸ hin) (fun _ hin => hls ▸ hin)⟩
   · split
     · exact List.prefix_append _ _
     · exact List.prefix_refl _
@@ -668,11 +722,18 @@ theorem cellOk_txnT {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w
     · exact getElem?_append_new hi hn
     · exact hnew_same i r hi hn
 
+/-- An arbitrary lease can expire between any two successful operations. -/
+theorem cellOk_expire {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
+    (h : CellOk σ ids ps gs d) (id : w64) :
+    CellOk (kvOpStep (.leaseRevoke id) σ) ids ps gs d :=
+  ⟨cellOk0_expire h.1 id, cellHist_step _ (cellOk0_expire h.1 id) h.2 (List.prefix_refl _) hnew_same
+    _root_.id (fun _ => revoke_subset) (fun _ => revoke_subset)⟩
+
 theorem cellOk_revokeU {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk σ ids ps gs d) (h3 : ps.length = 3) :
     CellOk (kvOpStep (.leaseRevoke (luOf ids)) σ) ids ps gs 1 :=
   ⟨cellOk0_revokeU h.1 h3, cellHist_step _ (cellOk0_revokeU h.1 h3) h.2 (List.prefix_refl _) hnew_same
-    (fun h => absurd h (by decide))⟩
+    (fun h => absurd h (by decide)) (fun _ => revoke_subset) (fun _ => revoke_subset)⟩
 
 theorem cellOk_revokeLu_done {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64}
     (h : CellOk σ ids ps gs 1) : kvOpStep (.leaseRevoke (luOf ids)) σ = σ :=
@@ -703,23 +764,20 @@ theorem cellOk0_put0 {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List 
   have hat : ∀ r ≤ σ.rev, (kvOpStep (.put (txn.putOpOf k v (W64 0) false false false)) σ).at r = σ.at r :=
     fun r hr => kvOpStep_at _ σ r hr
   generalize kvOpStep (.put (txn.putOpOf k v (W64 0) false false false)) σ = σ' at hoth hls hle hat ⊢
-  have lz : leaseOf zK σ'.kvs = leaseOf zK σ.kvs := leaseOf_eq_of_findKey (hoth zK (Ne.symm hz))
-  have la : leaseOf aK σ'.kvs = leaseOf aK σ.kvs := leaseOf_eq_of_findKey (hoth aK (Ne.symm ha))
-  have lt : leaseOf tK σ'.kvs = leaseOf tK σ.kvs := leaseOf_eq_of_findKey (hoth tK (Ne.symm ht))
-  refine ⟨by rw [hoth xK (Ne.symm hx)]; exact h.x_none, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne,
-    h.lu_lz, h.d_le, h.d_len, fun h1 => lz ▸ h.z_at h1, fun h2 hd => la ▸ h.a_at h2 hd,
-    fun h3 hd => lt ▸ h.t_at h3 hd, fun ru hru => ?_, fun h2 hd => hls ▸ h.lu_live h2 hd, fun hd => ?_,
-    fun hd => hls ▸ h.lu_dead hd, fun g hg hg0 => hls ▸ h.live g hg hg0⟩
-  · obtain ⟨hr, hl⟩ := h.hist ru hru
-    exact ⟨by omega, by rw [hat ru hr]; exact hl⟩
-  · obtain ⟨g1, g2⟩ := h.gone hd
-    exact ⟨by rw [hoth aK (Ne.symm ha)]; exact g1, by rw [hoth tK (Ne.symm ht)]; exact g2⟩
+  exact ⟨by rw [hoth xK (Ne.symm hx)]; exact h.x_none, h.ids_len, h.ps_len, h.ps_ids, h.lz_ne, h.lu_ne,
+    h.lu_lz, h.d_le, h.d_len,
+    fun h1 => (h.z_key h1).keep (hoth _ (Ne.symm hz)) (by rw [hls]),
+    fun h2 => (h.a_key h2).keep (hoth _ (Ne.symm ha)) (by rw [hls]),
+    fun h3 => (h.t_key h3).keep (hoth _ (Ne.symm ht)) (by rw [hls]),
+    fun r hr => (h.hist r hr).step hle hat, fun r hr => (h.histZ r hr).step hle hat,
+    fun hd hin => h.lu_dead hd (hls ▸ hin)⟩
 
 theorem cellOk_put0 {σ : KVState} {ids : List w64} {ps : List Nat} {gs : List w64} {d : Nat}
     (h : CellOk σ ids ps gs d) (k v : GoString) (hx : k ≠ xK) (hz : k ≠ zK) (ha : k ≠ aK) (ht : k ≠ tK) :
     CellOk (kvOpStep (.put (txn.putOpOf k v (W64 0) false false false)) σ) ids ps gs d :=
   ⟨cellOk0_put0 h.1 k v hx hz ha ht,
-    cellHist_step _ (cellOk0_put0 h.1 k v hx hz ha ht) h.2 (List.prefix_refl _) hnew_same _root_.id⟩
+    cellHist_step _ (cellOk0_put0 h.1 k v hx hz ha ht) h.2 (List.prefix_refl _) hnew_same _root_.id
+      (fun _ hin => (step_put0 k v σ).2 ▸ hin) (fun _ hin => (step_put0 k v σ).2 ▸ hin)⟩
 
 /-! ### The lease checks at the set-up's auth state -/
 

@@ -69,7 +69,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
     icases Hrr with ⟨Hrdat, Hrev, HltT, HRO, -⟩
     iunfold apply.revokeResAfter
     rw [apply.revokeIds_rejected, apply.revokeRest_rejected]
-    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq null (GoInterface.ok e')
+    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq T null (GoInterface.ok e')
       (by intro h; cases h)
     iframe Hrdat Hrev HltT HRO Hra
     isplitr

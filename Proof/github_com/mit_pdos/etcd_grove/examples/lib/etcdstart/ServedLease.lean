@@ -31,6 +31,7 @@ the cluster granted, and a cluster-level contract would be false. With several e
 would need the contracts at every member, which no granting cluster gives.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseSrc
@@ -109,6 +110,24 @@ instance etcdLeaseGrantLiveAt_persistent (addr : GoString) (s : Loc) (E : apply.
     (γr : ReadNames) : Persistent (etcdLeaseGrantLiveAt addr s E γr) := by
   unfold etcdLeaseGrantLiveAt; infer_instance
 
+/-- Revocable grants support the ordinary lower bound and a log prefix
+that orders later observations at a second member. -/
+def grantPastSpec (E : apply.AEnv GF) (γr : ReadNames) :
+    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+  fun req Φ => iprop(leaseRightPre γr.kv
+    (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))
+    req Φ ∨ etcd_dist.leaseGrantBarrierV (mvcc.api.mvccLeases E.γ) γr.kv req Φ)
+
+def etcdLeaseGrantPastAt (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
+      (grantPastSpec E γr) ∗
+    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))) ∗
+    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)))
+
+instance etcdLeaseGrantPastAt_persistent (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) : Persistent (etcdLeaseGrantPastAt addr s E γr) := by
+  unfold etcdLeaseGrantPastAt; infer_instance
+
 /-- **What a served member registers besides the lease reads, by its lease mode `m`** (the
 lease-expiry plan's X2, 2026-11-04): the KV calls in the mode `none` (a cluster that grants no
 lease); the grant and the listing at the lessor's history in the monotone mode (`etcdLeaseGrantAt`);
@@ -140,16 +159,15 @@ theorem etcdLeaseServedAt_mono (addr : GoString) (s : Loc) (E : apply.AEnv GF) (
     (γr : ReadNames) (cid mid : w64) :
     etcdLeaseServedAt .mono addr s E ρ γr cid mid = etcdLeaseGrantAt addr E γr := rfl
 
-/-- **`etcdLeaseServedAt` within the cluster's workload `wl`** (FIT (A) step 2, #81): the KV calls at their
-specs within `wl` (`etcdKVAtW`) in the mode `none`, the other modes' registrations as `etcdLeaseServedAt`'s
-(they register no KV write). What a server whose handlers run at `wl` registers. At `none`,
-`etcdLeaseServedAt` (`etcdLeaseServedAtW_none`). -/
+/-- Registration in the cluster workload. In revocable mode each grant caller
+may also ask for a history bound. At the unrestricted workload these
+registrations imply `etcdLeaseServedAt` via `etcdLeaseServedAtW_none`. -/
 def etcdLeaseServedAtW (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) : IProp GF :=
   match m with
   | .none => etcdKVAtW wl addr E ρ γr cid mid
   | .mono => etcdLeaseGrantAt addr E γr
-  | .revocable => etcdLeaseGrantLiveAt addr s E γr
+  | .revocable => etcdLeaseGrantPastAt addr s E γr
 
 instance etcdLeaseServedAtW_persistent (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -163,7 +181,13 @@ theorem etcdLeaseServedAtW_none (m : lease.Mode) (addr : GoString) (s : Loc) (E 
   cases m
   · exact etcdKVAtW_none addr E ρ γr cid mid
   · exact .rfl
-  · exact .rfl
+  · simp only [etcdLeaseServedAtW, etcdLeaseServedAt, etcdLeaseGrantPastAt, etcdLeaseGrantLiveAt]
+    iintro ⟨#Hg,#Ht,#Hl⟩
+    iframe Ht Hl
+    iapply isGrpcRpc_mono addr go!"/etcdserverpb.Lease/LeaseGrant" (grantPastSpec E γr)
+      (leaseRightPre γr.kv
+        (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)))
+      (by intro req Φ; iintro H; iunfold grantPastSpec; ileft; iexact H) $$ Hg
 
 end served
 

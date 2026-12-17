@@ -87,7 +87,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
   intro ES FS RS k N ids ps ctxs boot hk1 hk Hlen Hbf Hap Htb HLv Hrb48 HrbN HwbN Hbuq
-    Hrf Hdbo Hmux Hlp Hlne Hms hAs
+    Hrf Hdbo Hmux Hlp Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
   icases Hprem with #Hbps
@@ -128,7 +128,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       (etcd_putgetN.dirN (members k) ids) (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .revocable
-      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hlne) (fun _ => Hap) true clk)
+      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hap) true clk)
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, %Hns, #Hnet, Hbs, Hfrs, Hetcd, Hview⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hlog⟩ := Hal
@@ -151,6 +151,18 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       kvStateOf_kvs]
     rfl
   ihave Hetcd := etcdKV_member γ γk x0.2 hg0 _ $$ Hetcd
+  -- Allocate the cell before the first server starts. Every member gets the same
+  -- persistent expiry update at its own KV names. The driver keeps the linear resources.
+  have hcell (γk : KVNames) (σ : KVState) (hx : mvcc.findKey xK σ.kvs = none) :
+      etcdKV (GF := GF) γk σ ⊢ |={⊤}=> cellStart γk σ ∗ authExpiryCap true γk :=
+    cell_boot γk σ hx
+  imod (hcell x0.2.ρ.rd.kv _ hσx) $$ Hetcd with ⟨Hinit, #Hex0⟩
+  ihave #Hex : □ ∀ g : MemberG GF, ⌜g ∈ gs⌝ -∗ authExpiryCap true g.ρ.kv $$ []
+  · iintro !> %g %hg
+    obtain ⟨-, -, -, -, -, -, -, -, hcg⟩ := hgok g hg
+    obtain ⟨-, -, -, -, -, -, -, -, hcg0⟩ := hg0
+    rw [authExpiryCap_congr true hcg, ← authExpiryCap_congr true hcg0]
+    iexact Hex0
   ihave Hview := authHistView_member γ γk x0.2 hg0 _ $$ Hview
   have hc0₀ : x0.2.ρ.rd.kv.c0 = W64 0 := by
     obtain ⟨-, -, -, -, h, -⟩ := hg0; rw [h, hc0]
@@ -168,7 +180,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iexact Hbps
   ihave Hpres := memberPresOn_of N token (members k) ps (LogEntry.toEntries boot 0) ctxs
     (etcd_putgetN.dirN (members k) ids) Φs γn (members k) gs ids hgids hglen .revocable
-    $$ Hbps' Hnet Hbs Hfrs
+    $$ Hbps' Hnet Hbs Hex Hfrs
   have hxs1 : ((members k).zip gs).map (·.1) = members k := List.map_fst_zip (by omega)
   have hutf : ∀ x ∈ (members k).zip gs, utf8Valid x.1.Name' :=
     fun x hx => members_names_utf8 k _ (List.of_mem_zip hx).1
@@ -243,8 +255,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Hmsl : msl ↦*□ ((members k).zip gs).map (·.1) $$ []
   · rw [hxs1]; iexact Hmsl'
   wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs
-      hc0₀ hlog₀ hlm Hlp hns₀ hsc hσx
-      (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ [Hss Htok Hcfree Hups Hview Hetcd] as %r %Hr
+      hc0₀ hlog₀ hlm Hlp hns₀ hsc
+      (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ [Hss Htok Hcfree Hups Hview Hinit] as %r %Hr
   · iframe; iframe #
   iapply HΦ; ipureintro; exact Hr
 

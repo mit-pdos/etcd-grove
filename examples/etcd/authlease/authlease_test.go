@@ -142,10 +142,9 @@ func contains(s, sub string) bool {
 }
 
 // TestMainRun runs Main(k) for real, k from membersK, in a fresh directory; the checks must pass.
-// Then, at every member: the refusals are the auth checks' (not timeouts), also for
-// KeepAliveOnce (which Main does not call); a lease granted through each member has an id whose
-// bits 48-62 are the member id's 15 low bits; root's lease Lz still holds z/lease, and u's keys
-// are gone.
+// The extra permission checks below exercise the case where Lz is still live and
+// holds z/lease. Main itself also allows expiry. At every member the test checks
+// permission errors, including for KeepAliveOnce, and the member prefix of lease IDs.
 func TestMainRun(t *testing.T) {
 	k := membersK(t)
 	t.Logf("authlease: k=%d (rerun with AUTHLEASE_MEMBERS=%d)", k, k)
@@ -230,4 +229,44 @@ func TestMainRun(t *testing.T) {
 		}
 	}
 	t.Logf("authlease: k=%d checked at every member", k)
+
+	// With auth enabled, expiry must be able to revoke a lease even when
+	// an ordinary user cannot. Observe the key before and after expiry
+	// through linearizable reads. No client revokes the probe.
+	t.Run("expiry", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		const key = "z/expiry"
+		probe, err := root0.Grant(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := root0.Put(ctx, key, "probe", clientv3.WithLease(probe.ID)); err != nil {
+			t.Fatal(err)
+		}
+		live, err := root0.Get(ctx, key)
+		if err != nil || len(live.Kvs) != 1 || live.Kvs[0].Lease != int64(probe.ID) {
+			t.Fatalf("expected %s attached to %x before expiry: %v %v", key, probe.ID, live, err)
+		}
+		for {
+			time.Sleep(100 * time.Millisecond)
+			got, err := root0.Get(ctx, key)
+			if err != nil {
+				t.Fatalf("waiting for %s to expire: %v", key, err)
+			}
+			if len(got.Kvs) == 0 {
+				break
+			}
+		}
+		leases, err := root0.Leases(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range leases.Leases {
+			if l.ID == probe.ID {
+				t.Fatalf("expired lease %x still listed after %s disappeared", probe.ID, key)
+			}
+		}
+		t.Logf("authenticated expiry removed lease %x and %s", probe.ID, key)
+	})
 }

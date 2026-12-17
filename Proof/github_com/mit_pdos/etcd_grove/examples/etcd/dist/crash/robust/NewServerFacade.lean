@@ -230,7 +230,7 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     ∀ high : List EntryModel,
     server.MainLogger.startBAt au
       (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl ∗
-        monoListLbOwn ρ.kv.rlog high))
+        monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap au ρ.kv))
       true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm high
 
 /-- **(6) at the default row** (every realization with `builtO = none`): `MainLogger.startB_builtLK`. -/

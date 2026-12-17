@@ -161,7 +161,7 @@ theorem putReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
   unfold putStOkVOn
   iintro H
   iunfold putReplied at H
-  icases H with ⟨%hm, %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, -, HQ⟩⟩
+  icases H with ⟨%hm, %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, %Hlease, HQ⟩⟩
   ihave %Hl0 := srvLogCert_logOk _ _ hrb $$ Hc
   have Hl := And.intro Hl0.1 (And.intro Hl0.2.1 (And.intro Hl0.2.2 Hk))
   obtain ⟨hst, hrev, -, -, hprev, -, hlen, hb⟩ := Hp
@@ -169,7 +169,7 @@ theorem putReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
   iexists kvStateOf y.log lt
   iframe HQ
   ipureintro
-  refine ⟨?_, ?_, ?_, kvLogOk_of_step hst hlen Hl, ?_⟩
+  refine ⟨?_, ?_, ?_, kvLogOk_of_step hst hlen Hl, ?_, Hlease.2⟩
   · rw [hrev, kvStateOf_rev_succ _ hlen]
   · rw [hprev, ← findKey_kvs, ← kvStateOf_kvs]; rfl
   · unfold kvRevFits; rw [kvStateOf_rev]; omega
@@ -319,7 +319,8 @@ theorem etcdPutSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.put o) L₀ Q ⊢
       etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
-        (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)) Ψe := by
+        (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+          ¬ σ.leaseMissing o.leaseID)) Ψe := by
   unfold etcdPutSpecVOn writeAuD
   iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
   isplitr
@@ -343,7 +344,7 @@ theorem etcdPutSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
   iexists σ
   iframe HQ
   isplitr
-  · ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2.1⟩
+  · ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.2⟩
   iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
   iframe Hs Hg
 
