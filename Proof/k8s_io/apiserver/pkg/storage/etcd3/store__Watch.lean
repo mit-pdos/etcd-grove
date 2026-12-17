@@ -3,9 +3,9 @@ Proof of `Spec/k8s_io/apiserver/pkg/storage/etcd3/store__Watch.lean` (k8s 7f-5b)
 (`prepareKey`: under the store's prefix, not empty, ending in `/` when recursive), the parsed
 resource version (the versioner's `ParseResourceVersion`, `versionerOk`), and the watcher's `Watch`
 over `watchContext(ctx)`, which is `WithRequireLeader(ctx)`: its result is a model context at the
-caller's descriptor (`WithRequireLeader.isContext_of_post`) with grpc's outgoing metadata, its
-`Err()` the caller's (`ctxErrClient`) and its APF initialization signal the caller's (the `Value`
-transfer, at a key whose type is not grpc's `mdOutgoingKey`). Lean-first (no Rocq counterpart).
+caller's descriptor (`WithRequireLeader.spec`'s `isContext` transfer) with grpc's outgoing metadata, its
+`Err()` the caller's (`ctxErrClient`) and its APF initialization signal the caller's (the chain transfer, at
+a key whose type is not grpc's `mdOutgoingKey`; pinEr, 2026-12-16: until then the WP-form `Value` transfer). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -13,7 +13,7 @@ public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__Watch
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__prepareKey
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__watchContext
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.watcher__Watch
-public import Proof.go_etcd_io.etcd.client.v3.WithRequireLeaderLaws
+public import Spec.go_etcd_io.etcd.client.v3.WithRequireLeader
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
 @[expose] public section
@@ -44,8 +44,8 @@ theorem store.Watch.wp_proof
     (wp_wWatch : watcher.Watch.spec (GF := GF) (hG := hG)) :
     store.Watch.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ _ sp c W γk ci cd key opts k n sie sel emp Q HQok Hhist Hnr
-  wp_start as ⟨Hlt, #Hst, #Hsw, %Hpre, #Hsie, #Hsel, #Hwl, #Hrs, #Hctx, #Hmd, #Hce, #Hk8, %Htb, Hra,
-    #Hre⟩
+  wp_start as ⟨Hlt, #Hst, #Hsw, %Hpre, #Hsie, #Hsel, #Hwl, #Hrs, #Hctx, #Hmd, #Hce, #Hk8, #Hsigc, %Htb,
+    Hra, #Hre⟩
   obtain ⟨hk, hkl, hrv, hn, hpn, hrt⟩ := Hpre
   ihave #Hst' := Hst
   iunfold isStore at Hst'
@@ -61,6 +61,8 @@ theorem store.Watch.wp_proof
   iunfold k8sctx.k8sCtxOk at Hk8a
   icases Hk8a with ⟨-, -, -, #Hsig, -⟩
   ihave #Pcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
+  · iPkgInit
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   imod Hra with #Hra
   wp_auto
@@ -81,15 +83,18 @@ theorem store.Watch.wp_proof
   wp_apply (wp_watchContext sp (GoInterface.ok ci)
     iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       context.isContext ci cd ∗ metadata.outgoingCtxOkC ci ∗ ctxErrClient ci cd ∗
-      context.valueAt ci flowcontrol.initSignalKeyAny (flowcontrol.initSignalRes (hG := hG)))
+      _root_.Perennial.context.ctxValue ci flowcontrol.initSignalKeyAny
+        (flowcontrol.initSignalRes (hG := hG)))
     (fun cv => iprop(∃ ci' : GoInterfaceOk, ⌜cv = GoInterface.ok ci'⌝ ∗
       context.isContext ci' cd ∗ metadata.outgoingCtxOkC ci' ∗ ctxErrClient ci' cd ∗
       context.valueAt ci' flowcontrol.initSignalKeyAny (flowcontrol.initSignalRes (hG := hG)))))
     $$ [] as %cv ⟨%ci', %Hcv, #Hctx', #Hmd', #Hce', #Hsig'⟩
   · intro Φ'
     iintro ⟨#Pcl', #Hc, #Hm, #He, #Hs⟩ HΦ'
+    ihave #Pctx' : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
     wp_apply (wp_WithRequireLeader ci cd) $$ []
-      as %c' ⟨#HD, #HE, #HV, #HO, #HVal, #HCh, #HDl, #HP, -, %Hty, -⟩
+      as %c' ⟨-, #HE, #HO, #HCh, #HIc, -, -, -, -⟩
     · iframe #
       ileft
       iapply context.watchCtx_of_isContext $$ [$Hc $Hm]
@@ -98,9 +103,7 @@ theorem store.Watch.wp_proof
     isplitr
     · ipureintro; rfl
     isplitr
-    · iapply WithRequireLeader.isContext_of_post ci c' cd $$ [] Hc
-      iframe #
-      ipureintro; exact Hty
+    · iapply HIc $$ Hc
     isplitr
     · iexact HO
     isplitr
@@ -109,23 +112,16 @@ theorem store.Watch.wp_proof
       iintro %cl %Φ2 Hpre HΦ2
       iapply HE
       iapply He $$ Hpre HΦ2
-    · unfold context.valueAt
-      imodintro
-      iintro %Φ2 HΦ2
-      iapply HVal $$ %flowcontrol.initSignalKeyAny %(flowcontrol.initSignalRes (hG := hG))
-        [] [] [] [HΦ2]
-      · ipureintro
-        intro k' hk'
-        simp only [GoInterface.ok.injEq] at hk'
-        subst hk'
-        unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty
-          k8s_io.apiserver.pkg.util.flowcontrol.priorityAndFairnessKeyType.ty
-        simp
-      · iintro !> %Ψ - HΨ
-        iapply Hs
-        iexact HΨ
-      · itrivial
-      · inext; iexact HΦ2
+    · iapply context.valueAt_of_ctxValue
+      iframe Pctx'
+      iapply HCh $$ %flowcontrol.initSignalKeyAny %(flowcontrol.initSignalRes (hG := hG)) [] Hs
+      ipureintro
+      intro k' hk'
+      simp only [GoInterface.ok.injEq] at hk'
+      subst hk'
+      unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty
+        k8s_io.apiserver.pkg.util.flowcontrol.priorityAndFairnessKeyType.ty
+      simp
   · iframe #
   subst Hcv
   have hpfx : c.pfx <+: c.pathPrefix ++ k := prepareKeyM_prefix _ _ _ _ _ hk
@@ -165,7 +161,7 @@ theorem store.Watch.wp_proof
     · rw [ite_eq_right hc] at hk
       split at hk
       · obtain rfl := Option.some.inj hk
-        simp only [hr, true_and] at hc
+        simp only [hr, _root_.true_and] at hc
         exact Classical.not_not.1 hc
       · cases hk
   wp_apply (wp_wWatch Obj wp sp c W γk ci' cd (c.pathPrefix ++ k) _ opts sie sel emp Q HQok Hhist

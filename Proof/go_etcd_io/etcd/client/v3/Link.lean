@@ -140,6 +140,10 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseLeases
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseRevoke
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseTimeToLive
 public import Proof.google_golang_org.grpc.metadata.FromOutgoingContext
+public import Proof.google_golang_org.grpc.metadata.MD__Copy
+public import Proof.google_golang_org.grpc.metadata.MD__Set
+public import Proof.google_golang_org.grpc.metadata.NewOutgoingContext
+public import Proof.google_golang_org.grpc.metadata.Pairs
 public import Proof.go_etcd_io.etcd.client.v3.newBlockLogger
 public import Proof.go_etcd_io.etcd.client.v3.newClient
 public import Proof.google_golang_org.grpc.peer.Peer__String
@@ -314,6 +318,14 @@ theorem zap.Logger.wp_Debug :
     EtcdGrove.zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
+theorem strings.wp_ToLower :
+    EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.strings.ToLower.wp_proof
+
+theorem metadata.MD.wp_Copy :
+    EtcdGrove.metadata.MD.Copy.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.metadata.MD.Copy.wp_proof
+
 theorem rpctypes.EtcdError.wp_Error :
     EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Error.wp_proof
@@ -446,10 +458,6 @@ theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
 
-theorem strings.wp_ToLower :
-    EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.strings.ToLower.wp_proof
-
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
   EtcdGrove.time.Time.IsZero.wp_proof
@@ -529,9 +537,25 @@ theorem v3.wp_reuseOrNewWithCallOptions :
     EtcdGrove.reuseOrNewWithCallOptions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reuseOrNewWithCallOptions.wp_proof
 
-theorem v3.wp_withVersion :
+theorem metadata.wp_FromOutgoingContext :
+    EtcdGrove.metadata.FromOutgoingContext.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.metadata.FromOutgoingContext.wp_proof strings.wp_ToLower
+
+theorem metadata.MD.wp_Set :
+    EtcdGrove.metadata.MD.Set.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.metadata.MD.Set.wp_proof strings.wp_ToLower
+
+theorem metadata.wp_Pairs :
+    EtcdGrove.metadata.Pairs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.metadata.Pairs.wp_proof strings.wp_ToLower
+
+theorem metadata.wp_NewOutgoingContext [HasExt reflectExt] :
+    EtcdGrove.metadata.NewOutgoingContext.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.metadata.NewOutgoingContext.wp_proof _root_.Perennial.context.wp_WithValue
+
+theorem v3.wp_withVersion [HasExt reflectExt] :
     EtcdGrove.withVersion.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.withVersion.wp_proof
+  EtcdGrove.withVersion.wp_proof metadata.wp_FromOutgoingContext metadata.MD.wp_Copy metadata.MD.wp_Set metadata.wp_Pairs metadata.wp_NewOutgoingContext
 
 theorem grpc.wp_StaticMethod :
     EtcdGrove.grpc.StaticMethod.spec (GF := GF) (hG := hG) :=
@@ -753,11 +777,11 @@ theorem wp_NewLeaseClient :
     EtcdGrove.NewLeaseClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewLeaseClient.wp_proof
 
-theorem v3.wp_WithRequireLeader :
+theorem v3.wp_WithRequireLeader [HasExt reflectExt] :
     EtcdGrove.WithRequireLeader.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.WithRequireLeader.wp_proof
+  EtcdGrove.WithRequireLeader.wp_proof metadata.wp_FromOutgoingContext metadata.MD.wp_Copy metadata.MD.wp_Set metadata.wp_Pairs metadata.wp_NewOutgoingContext
 
-theorem v3.wp_NewLeaseFromLeaseClient :
+theorem v3.wp_NewLeaseFromLeaseClient [HasExt reflectExt] :
     EtcdGrove.NewLeaseFromLeaseClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewLeaseFromLeaseClient.wp_proof v3.wp_WithRequireLeader v3.Client.wp_GetLogger
 
@@ -853,7 +877,7 @@ theorem v3.wp_NewKV :
     EtcdGrove.NewKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewKV.wp_proof v3.wp_RetryKVClient
 
-theorem v3.wp_NewLease :
+theorem v3.wp_NewLease [HasExt reflectExt] :
     EtcdGrove.NewLease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewLease.wp_proof v3.wp_RetryLeaseClient v3.wp_NewLeaseFromLeaseClient
 
@@ -1028,10 +1052,6 @@ theorem leaseClient.wp_LeaseRevoke :
 theorem leaseClient.wp_LeaseTimeToLive :
     EtcdGrove.leaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leaseClient.LeaseTimeToLive.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
-
-theorem metadata.wp_FromOutgoingContext :
-    EtcdGrove.metadata.FromOutgoingContext.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.metadata.FromOutgoingContext.wp_proof strings.wp_ToLower
 
 theorem v3.wp_newBlockLogger [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newBlockLogger.spec (GF := GF) (hG := hG) :=

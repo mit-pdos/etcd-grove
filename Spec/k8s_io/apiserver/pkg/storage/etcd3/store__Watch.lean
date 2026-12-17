@@ -42,7 +42,12 @@ the caller's read updates `Q lb` (`Q lb σ`: a state of one history at revision 
 the store's prefix, `kvWritesDec`, and its revision fits an `int64`, `kvRevFits`: ledger, "store.Watch without `concurrentDecodeOff`"), returns an error (only `getCurrentStorageRV`'s, for RV 0 with `SendInitialEvents = false`), or `nil`
 and the consumer's view
 (`k8sWatch`, live while the caller has not stopped it and its context `cd` is not done). No thread
-token: the watch's three goroutines get theirs at their `go` statements. -/
+token: the watch's three goroutines get theirs at their `go` statements. (pinEr, 2026-12-16, coordinator-E
+#94 7785211878; ledger, "withVersion/WithRequireLeader trust-boundary specs not provable over their bodies
+(pinE)") The context's APF initialization signal also in Perennial's chain form
+(`context.ctxValue ci flowcontrol.initSignalKeyAny …`): `WithRequireLeader(ctx)` (`watchContext`) carries a
+key of the caller's to the `*valueCtx` it returns in that form, `valueCtx.Value` walking to `ctx` through
+`context.value`, which the WP form `k8sCtxOk ci` states nothing of. -/
 abbrev store.Watch.spec : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (Obj : Type) [DecidableEq Obj] [Pos.Countable Obj] (sp : Loc) (c : StoreCfg GF Obj)
@@ -62,6 +67,8 @@ abbrev store.Watch.spec : Prop :=
       watchListOn ∗ rangeStreamOff ∗
       context.isContext ci cd ∗ metadata.outgoingCtxOkC ci ∗ ctxErrClient ci cd ∗
       k8sctx.k8sCtxOk ci ∗
+      _root_.Perennial.context.ctxValue ci flowcontrol.initSignalKeyAny
+        (flowcontrol.initSignalRes (hG := hG)) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       (|==> readAus c γk (Q 0)) ∗
       (□ ∀ lb σ, □ Q lb σ -∗ |==> readAus c γk (Q σ.rev))) }}
