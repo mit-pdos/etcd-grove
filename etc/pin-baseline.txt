@@ -4,10 +4,6 @@
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
 dyn bootstrap.wp_proofOne .?
-dyn bootstrap.wp_proofOne .Error
-dyn bootstrap.wp_proofOne .Is
-dyn bootstrap.wp_proofOne .Unwrap
-dyn-cb bootstrap.wp_proofOne .Error
 cs bootstrap.wp_proofOne .Error via bbolt.logArgOk
 cs bootstrap.wp_proofOne .Error via bootOkK
 cs bootstrap.wp_proofOne .Is via bootOkK
@@ -17,10 +13,6 @@ closure bootstrap.wp_proofOne *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofOne go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
-dyn bootstrap.wp_proofRestart .Error
-dyn bootstrap.wp_proofRestart .Is
-dyn bootstrap.wp_proofRestart .Unwrap
-dyn-cb bootstrap.wp_proofRestart .Error
 cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
 cs bootstrap.wp_proofRestart .Error via bootOkRK
 cs bootstrap.wp_proofRestart .Is via bootOkRK
@@ -30,10 +22,6 @@ closure bootstrap.wp_proofRestart *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofRestart go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
-dyn bootstrap.wp_proofUnserved .Error
-dyn bootstrap.wp_proofUnserved .Is
-dyn bootstrap.wp_proofUnserved .Unwrap
-dyn-cb bootstrap.wp_proofUnserved .Error
 cs bootstrap.wp_proofUnserved .Error via bbolt.logArgOk
 cs bootstrap.wp_proofUnserved .Error via bootOkK
 cs bootstrap.wp_proofUnserved .Error via bootstrap.clientGetQ
@@ -46,10 +34,6 @@ closure bootstrap.wp_proofUnserved *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofUnserved go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
-dyn bootstrap.wp_proof_dist .Error
-dyn bootstrap.wp_proof_dist .Is
-dyn bootstrap.wp_proof_dist .Unwrap
-dyn-cb bootstrap.wp_proof_dist .Error
 cs bootstrap.wp_proof_dist .Error via bbolt.logArgOk
 cs bootstrap.wp_proof_dist .Error via bootOkK
 cs bootstrap.wp_proof_dist .Error via bootstrap.clientGetQ
@@ -477,12 +461,6 @@ dyn leasehttp.RenewHTTP.wp_proof .Error
 dyn leasehttp.RenewHTTP.wp_proof .Is
 dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 interp-reach leasehttp.RenewHTTP.wp_proof prometheus.vecLabels
-dyn otelgrpc.NewServerHandler.implOk .AddEvent
-dyn otelgrpc.NewServerHandler.implOk .End
-dyn otelgrpc.NewServerHandler.implOk .IsRecording
-dyn otelgrpc.NewServerHandler.implOk .RecordError
-dyn otelgrpc.NewServerHandler.implOk .SetAttributes
-dyn otelgrpc.NewServerHandler.implOk .SetStatus
 cs otelgrpc.NewServerHandler.implOk .AddEvent via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .End via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .IsRecording via trace.isSpan

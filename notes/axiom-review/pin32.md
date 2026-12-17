@@ -61,3 +61,12 @@ proved from the examples' literals. coordinator-E's check: no axiom's post produ
 the theorem `client.grpcCfgOk_of_startedM` (`ServeFromStart.lean`), and no axiom statement names a definition reaching it
 (`etcdstart.grpcUp{,M,MAt,On}`, `Serve.specAt`). The one axiom the cascade touches, `etcd_dist.Serve_dist.wp_proof`, takes
 the new fact in its precondition (`memberUpL`/`memberUpOnL`): it asks more of its caller, claims less.
+
+## Measured (final run over lean `cf041595018`, with p2-logarg)
+
+Build, `etc/gates.sh`, `tcb-report --check`, 91 collections and `pin-check --check` green. `dyn`/`dyn-cb` 32 -> 14: left
+`dyn bootstrap.* .?` x4, now only through `bbolt.boltLogger` (its `∀ m, ⌜m ∈ boltLogMethods⌝`: bbolt's logger contract,
+not restated by this branch), `etcd_noRefusal` 7, `leasehttp.RenewHTTP` 3. Trust base: no axiom or `sorry` added or
+removed; 7 fingerprints CHANGED (`bootstrap.wp_proof{One,Restart,Unserved,_dist}`, `etcd_dist.Serve_dist.wp_proof`,
+`otelgrpc.NewServerHandler.implOk`, and `EtcdServer.leaseTimeToLive.implOk`, which reaches `isLogger` through the server's
+raft node: the restatement, same meaning).

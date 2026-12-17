@@ -50,11 +50,11 @@ axiom auth.redactToken.implOk 12571848640948173050
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proof_dist 18309256360034988037
+axiom bootstrap.wp_proof_dist 3413342060464018928
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.RequestProgress_dist.wp_proof 248994236300236668
-axiom etcd_dist.Serve_dist.wp_proof 6952248706284127669
+axiom etcd_dist.Serve_dist.wp_proof 5848107218554426754
 axiom etcd_dist.Watch_dist.wp_proof 15864438741062077848
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17047598277794318466
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12638476103621043016
