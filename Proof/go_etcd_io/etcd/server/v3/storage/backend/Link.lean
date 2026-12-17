@@ -74,6 +74,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.bucketBuffer__Swap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.bucketBuffer__add
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.bucketBuffer__dedupe
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.bucketBuffer__merge
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.catchUpDefrag
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__Lock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__RLock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__RUnlock
@@ -646,6 +647,10 @@ theorem batchTxBuffered.wp_UnsafeSeqPut [ExtSemantics clockExt] [ClockSemOk] [Ha
     EtcdGrove.backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeSeqPut.wp_proof batchTx.wp_UnsafeSeqPut txWriteBuffer.wp_putSeq
 
+theorem wp_verifyBulkCopyConsistency :
+    EtcdGrove.backend.verifyBulkCopyConsistency.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.verifyBulkCopyConsistency.wp_proof verify.wp_Verify
+
 theorem concurrentReadTx.wp_Lock :
     EtcdGrove.backend.concurrentReadTx.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.concurrentReadTx.Lock.wp_proof
@@ -689,10 +694,6 @@ theorem readTx.wp_UnsafeForEach :
 theorem readTx.wp_UnsafeRange :
     EtcdGrove.backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.UnsafeRange.wp_proof baseReadTx.wp_UnsafeRange
-
-theorem wp_verifyBulkCopyConsistency :
-    EtcdGrove.backend.verifyBulkCopyConsistency.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.verifyBulkCopyConsistency.wp_proof verify.wp_Verify
 
 end links
 
@@ -744,6 +745,10 @@ theorem sync.Map.wp_Load :
 theorem wp_isRegisteredSafeRangeBucket :
     EtcdGrove.backend.isRegisteredSafeRangeBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.isRegisteredSafeRangeBucket.wp_proof sync.Map.wp_Load
+
+theorem wp_catchUpDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.catchUpDefrag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal bbolt.Tx.wp_Commit bbolt.Bucket.wp_Put bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
 
 theorem snapshot.wp_Close [HasExt reflectExt] :
     EtcdGrove.backend.snapshot.Close.spec (GF := GF) (hG := hG) :=

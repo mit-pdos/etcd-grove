@@ -280,7 +280,7 @@ No axiom produces `physOk` or `compactTok` in a post. The only producers are `mv
 `Api/NewStoreTimer`) and `store.Restore` (both branches), which are proved and allocate `jslot` and the slot from
 a real spare reader slot of the new index (`rep_nReaders_job`).
 
-## The catch-up's proof (step 2, in progress 2026-12-17)
+## The catch-up's proof (step 2, proved 2026-12-17: `backend/catchUpDefrag.lean`, linked)
 
 Spec: `Spec/go_etcd_io/etcd/server/v3/storage/backend/catchUpDefrag.lean` (landed with `defrag-catchup-proof`);
 vocabulary `backend/DefragDefs.lean` (`catchUpOk`, `bktUpTo`). The proof follows the etcdapi example's proved
