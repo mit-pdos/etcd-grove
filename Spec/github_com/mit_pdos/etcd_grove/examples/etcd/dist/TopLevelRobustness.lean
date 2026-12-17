@@ -12,9 +12,11 @@ Not proved yet.
 **For every deployment** of one etcd cluster and its clients -- `k ≥ 1` members, each running
 `examples/etcd/dist/server` on a machine of its own **that may crash at any step and restart** (with the
 same program, from the files the Linux file extension's crash relation keeps: a power loss, or a kill
-followed by a sync), and, per workload, an orchestrator machine and its client machines **that never
+followed by a sync), with etcd's corruption checks configured per deployment (periodic, compaction-hash,
+initial) and each member defragmenting by either path, and, per workload, an orchestrator machine and its client machines **that never
 crash** (`examples/etcd/dist/client`: KV with porcupine, watch, watch cache, compaction, auth, auth's
-lease rows, lease reads, lease catch-up, lease expiry, durability) against the members' client
+lease rows, lease reads, lease catch-up, lease expiry, durability, maintenance (defragmentation, `HashKV`
+agreement across members, no `CORRUPT` alarm)) against the members' client
 addresses -- **in every execution** of Perennial's distributed semantics (any interleaving, any crash of
 any member, every fault the net extension allows: bytes delayed, a direction cut at any read or write, a
 dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 48`) steps along which

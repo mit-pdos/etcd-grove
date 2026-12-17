@@ -45,7 +45,8 @@ One entry per defect, newest first, in this format:
   `isBackendS`/`bOpen`/`wbTok`, plus a persistent `defragOk γ b`); `safeRangeDeleteMu`'s resource a read-side
   delete token; `UnsafePut`/`UnsafeSeqPut` on a safe-range bucket take "above every key". All untrusted
   (proved specs or new ones); no axiom.
-- **Decision:** pending (coordinator-E); (b)'s fork fix needs Frans's or Upamanyu's approval.
+- **Decision:** approved, coordinator-E, #92 (2026-12-17). (b): fix (a) approved (`scheduleCompaction` hashes with
+  `hashByRev`'s keep set at `(rev, prev)`); `storedFresh.law` stays a law until plan step 1 proves it against the fixed code.
 
 ## 2026-12-12 (copied from d4-hSC's ledger, 2026-12-11; ported to `lean` by member-start lead 5): d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
 
