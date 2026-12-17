@@ -24,10 +24,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 17835711024990044525
-axiom EtcdServer.monitorClusterVersions.implOk 2411618537685771051
-axiom EtcdServer.monitorStorageVersion.implOk 12104349182883938563
-axiom EtcdServer.rangeStream.implOk 14731063101452369499
+axiom EtcdServer.leaseTimeToLive.implOk 4404204420069936134
+axiom EtcdServer.monitorClusterVersions.implOk 14611856343129142344
+axiom EtcdServer.monitorStorageVersion.implOk 4588203279548577380
+axiom EtcdServer.rangeStream.implOk 1053168729228720252
 axiom RangeRequest.String.implOk 6785211814919376463
 axiom auth.authStore.AuthInfoFromTLS.implOk 2621303944128607860
 axiom auth.newTokenProviderJWT.implOk 5352209619072746051
@@ -73,7 +73,7 @@ axiom io.MultiReader.wp_proof 2059285610789810168
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom leasehttp.ClientDo.implOk 8805839845626081997
-axiom leasehttp.RenewHTTP.wp_proof 10897555148292819314
+axiom leasehttp.RenewHTTP.wp_proof 4006491785391866808
 axiom leasehttp.transportErr_notLeaseNotFoundP 12140076986151825823
 axiom membership.RaftCluster.String.implOk 5988718191538342731
 axiom netutil.normalizeHost.implOk 10942773460739503696
@@ -101,12 +101,12 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 12681476413107741037
+axiom storage.NewBackendQuota.wp_proof 1166412619020296433
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 12845634431082257971
-axiom txn.WarnOfExpensiveRequest.implOk 15707029103806902813
-axiom txn.WarnOfFailedRequest.implOk 14297881944083090723
+axiom txn.WarnOfExpensiveRequest.implOk 15987512247926815120
+axiom txn.WarnOfFailedRequest.implOk 4196158027576531858
 axiom txnRequestStringer.String.implOk 10704976405887205912
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
