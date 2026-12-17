@@ -236,3 +236,25 @@ axiom hash.crc32.digest.Write.wp_proof :
   {{ RET (PairV #s.len #GoInterface.nil);
       d ↦ _root_.Perennial.hash.crc32.digest.mk (hash.crc32.crc32c c bs) tab ∗ s ↦*{dq} bs }}
 ```
+
+## Step 0's Lean follow-up (2026-12-17, after the pin bump to `3677461a6`)
+
+The fix adds two `s.kvindex.Keep` calls to `scheduleCompaction` before `Compact`. Its proof
+(`Proof/.../mvcc/store__scheduleCompaction.lean`) cannot make them today: `treeIndex.Keep.spec` takes an index
+reader slot (`idxReader ti γ`, a slot of the index's `RWMutex`), the reader's knowledge (`idxKnows`) and a part
+of the compaction revision's authority (`crevUB γ q c`), and the job (`compactJobPre`, `compactTok`) holds the
+knowledge (`idxCert`, `idxNevLb`) but neither of the other two. Design (untrusted; ledger entry before the edit):
+
+1. **`treeIndex.Keep.spec`'s level premise**: `crevUB γ q c` becomes `idxLevelUB γ q c := crevUB γ q c ∨
+   idxCompactor γ c`, given back. The proof uses it only for `cmax ≤ c` (`crevUB_lb` against the lock's
+   `crevLb γ cmax`); with the compactor's half of `γ.cmp`, the lock's `idxCmpOwn` part agrees on `cc = c` and
+   gives `cmax ≤ cc`. `store.hashByRev`'s two calls take the left disjunct.
+2. **An index reader slot for the job**: `compactTok γ c` gains `∃ ti, phys-ti agreement ∗ idxReader ti γ.idx`.
+   `NewStore` issues it from the new index's slots; `Restore` (which replaces `s.kvindex`) issues a new one for
+   the new index and drops the old with the old index; `Close` gives it back with the job's budget. Files:
+   `InvStore` (`compactTok`, ~60 importers: `etc/importers.py --count` first), `NewStoreR`, `Api/NewStoreTimer`,
+   `store__Restore`, `RestoreHandoff`, `Api/RestoreApi`, `store__Close`, `Api/CloseApi`, `store__compact`,
+   `store__scheduleCompaction`. About 300-600 lines.
+
+Until this lands, `mvcc.store.scheduleCompaction.wp_proof` does not build on this branch (a known break,
+untrusted; no `sorry` was added).
