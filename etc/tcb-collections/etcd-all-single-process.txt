@@ -13,7 +13,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
 axiom EtcdServer.monitorClusterVersions.implOk 7340828298428449274
-axiom EtcdServer.monitorStorageVersion.implOk 10345940242693513749
+axiom EtcdServer.monitorStorageVersion.implOk 13530639024929832086
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,9 +47,9 @@ axiom auth.redactToken.implOk 12571848640948173050
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 17790073458375467907
-axiom bootstrap.wp_proofRestart 1280907267190118178
-axiom bootstrap.wp_proofUnserved 14157763056211235525
+axiom bootstrap.wp_proofOne 6279874066882631034
+axiom bootstrap.wp_proofRestart 2400544174765084656
+axiom bootstrap.wp_proofUnserved 11942553955254212954
 axiom context.WithValue.wp_core 8582682164233571869
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580

@@ -45,7 +45,13 @@ Paths: `bootOkK > backend.newPostK(M) > backend.isBackendS > backend.hooksSpecH`
   they reach `backend.New` only through `newBackend`'s `bcfg.Hooks = hooks` (`server/storage/backend.go:61-62`, its only
   callers `:78`, `:87`). `NewHooks` returns `hooks{...}` (`server/storage/backend/hooks.go:34-36`).
 
-## `.String` (dyn-cb): bbolt's log arguments (done)
+## `.String` (dyn-cb): bbolt's log arguments (done; superseded 2026-12-17)
+
+**Superseded** (branch `p2-logarg/2026-12-17`, the user: a type list in a precondition over unverified code is
+fragile; ledger "#94 pin428 G3 follow-up"): `logArgOk`'s Stringer alternative no longer lists types; it carries
+`callerSupplied (stringMethodWith R ii "String")`, so the rows are `cs ... .String via bbolt.logArgOk`. The
+whole-package list of call sites below stays as the record of what bbolt logs. The text below is the G3 state.
+
 
 Path: `... > bbolt.dbLogger > bbolt.boltLogger > bbolt.logArgOk > bbolt.stringMethodWith` (the logger contract's
 precondition). `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options ∨ ii.ty = *bbolt.Bucket` (the third after E's whole-package check, below)

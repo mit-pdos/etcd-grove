@@ -230,6 +230,18 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   methods and making clients unwrap fields (dispatch laws) costs glue in every client. One way to
   keep the text single: write each interface method's contract once at a receiver `(ty, v)` and make
   each concrete spec its instance. (The mvcc API, round 11, the user, 2026-11-03.)
+- **Type pins belong in postconditions; a precondition requires behavior, carried with the value.**
+  Where a function produces an interface value, its post may fix the dynamic type (`⌜∃ l, h =
+  ⟨ptr histogram, #l⟩⌝`): the producer's proof establishes it on each return path, so a later change
+  to the producer breaks the proof instead of the statement going false. In a precondition, never
+  enumerate the types an argument may have, least of all over code we do not verify: the list is a
+  claim about every call site, checked by hand once, and a future call with a new type silently
+  falsifies every axiom that assumes the contract. Require only what the contract uses of the value,
+  as a method spec the caller supplies with it (`callerSupplied (stringMethodWith R ii "String")`),
+  and let each call site prove it for its type. (bbolt's logger contract `logArgOk`, the user,
+  2026-12-17: #94 pin428 G3 had pinned a Stringer argument to `fs.FileMode ∨ *Options`, which missed
+  `*Bucket` in untranslated `MoveBucket` until a whole-package grep; `notes/specs-only/ledger.md`
+  "#94 pin428 G3 follow-up".)
 - **A client does not unfold the spec's definitions, or any other module's**: each unfold is a
   missing law of the owning module, even when both modules are in one package (a module of the
   cache unfolding another's predicate, `InvCache` unfolding `InvEtcd`'s `etcdQuiet` or `InvDemux`'s
