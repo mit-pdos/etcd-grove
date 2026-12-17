@@ -60,7 +60,7 @@ a fact `errors.TreeTypes S Ts` in force on the path (as a type fact must be: not
 another, nor from a sibling wand's left side), `Ts` a list literal, is walked once per `T ∈ Ts` with the
 type fact `ii.ty = T`, so G-2/G-3 decide `Is`/`Unwrap` per type. **G-8** (same comment, families 3 and
 4b): an interface method inside `Perennial.callerSupplied P` (a value or fact the caller supplies, including
-one an axiom's own hypothesis gives and the axiom passes through unchanged, #94 7793765791) is
+one an axiom's own hypothesis gives and the axiom passes through or uses, #94 7793765791, 7795475032) is
 a `cs` finding instead of `dyn`/`dyn-cb`, its baseline line `cs AXIOM .M via PREDICATE` naming the
 innermost definition enclosing the marker (`-`: the statement itself), so the tag cannot hide a
 producer-side claim; `cs` lines are judged as `dyn` lines (the baseline only shrinks) and listed apart

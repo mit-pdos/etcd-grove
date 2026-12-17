@@ -8,7 +8,7 @@ have a second cause in bbolt's logger (`bbolt.boltLogger`, `logArgOk > fmtErrorO
 ## The `cs` class, widened (G3; coordinator-E 7793765791)
 
 `Perennial.callerSupplied P` marks **a value or fact the caller supplies, including one an axiom's own hypothesis gives
-and the axiom passes through unchanged**. A claim under it is not the axiom's own: falsifying it falsifies the
+and the axiom passes through or uses** (widened to "or uses" for the `clientGetQ` error, coordinator-E 7795475032). A claim under it is not the axiom's own: falsifying it falsifies the
 hypothesis it came from, which is reviewed (and, here, witnessed) as its own axiom. Perennial's `callerSupplied` is
 unchanged; the reading is recorded here and in `etc/pin-check.py`'s description of G-8.
 
