@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (121)
+## Not reported (122)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -17,6 +17,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: a member with auth enabled panics on a permission check while it restores a snapshot from the leader](etcd-auth-snapshot-closed-backend-panic.md) | yes | etcd-io/etcd#17223 issue closed; etcd-io/etcd#21873 pr closed; etcd-io/etcd#13883 issue closed; etcd-io/etcd#22189 issue open; etcd-io/etcd#22190 pr open; etcd-io/etcd#14256 issue closed; etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
 | [auth: adding a user or role with a name longer than 32768 bytes makes every member exit](etcd-auth-useradd-long-name-fatal.md) | yes | etcd-io/etcd#10907 pr merged |
 | [etcdserver: a restarted member panics on a leader transfer to it while it applies the entries replayed from its WAL](etcd-compact-past-raft-applied.md) | yes | etcd-io/etcd#9079 issue closed; etcd-io/etcd#12134 pr merged; etcd-io/etcd#7470 issue closed; etcd-io/etcd#18825 pr merged; etcd-io/etcd#17098 issue closed |
+| [mvcc: the hash a compaction stores differs from HashKV of a member that has not applied the compaction yet, when no key is live at the compaction revision, and the corruption checks raise a false CORRUPT alarm](etcd-hashkv-stored-compaction-hash-differs.md) | yes | etcd-io/etcd#22515 pr open; etcd-io/etcd#22517 issue open; etcd-io/etcd#15919 issue closed |
 | [etcdserver: two membership changes while the leader's apply loop lags can lose an acknowledged write](etcd-leader-advance-before-applyconfchange.md) | yes | etcd-io/raft#80 issue open; etcd-io/raft#354 issue open |
 | [etcdserver: while a member restores a snapshot, `LeaseLeases` and `LeaseTimeToLive` with keys skip the lease-key permission check](etcd-lease-auth-snapshot-restore-keyless.md) | yes | etcd-io/etcd#15656 pr merged |
 | [etcdserver: a keep-alive acknowledged by a deposed leader is lost, and the lease expires before its TTL](etcd-lease-renew-stale-leader.md) | yes | etcd-io/etcd#15247 issue closed; etcd-io/etcd#16822 pr merged; etcd-io/etcd#18428 pr merged; etcd-io/etcd#14094 issue closed |

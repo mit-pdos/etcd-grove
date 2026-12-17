@@ -11,8 +11,8 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
 axiom Client.Close.implOk 167685397474556114
-axiom EtcdServer.monitorClusterVersions.implOk 16753707312365420927
-axiom EtcdServer.monitorStorageVersion.implOk 13444239178356474853
+axiom EtcdServer.monitorClusterVersions.implOk 7340828298428449274
+axiom EtcdServer.monitorStorageVersion.implOk 10345940242693513749
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -49,13 +49,13 @@ axiom auth.redactToken.implOk 12571848640948173050
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proof_dist 17128497358341712638
+axiom bootstrap.wp_proof_dist 9537635505992099934
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 824573595332794605
-axiom etcd_dist.Watch_dist.wp_proof 16829728737967811584
+axiom etcd_dist.Serve_dist.wp_proof 1162583202746886454
+axiom etcd_dist.Watch_dist.wp_proof 5383463958204465347
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -171,8 +171,8 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 7248666078381397327
-axiom txn.WarnOfExpensiveRequest.implOk 3417815202203318097
-axiom txn.WarnOfFailedRequest.implOk 15747016873576749235
+axiom txn.WarnOfExpensiveRequest.implOk 18410993443713992574
+axiom txn.WarnOfFailedRequest.implOk 590531531270848764
 axiom types.NewURLs.implOk 1051303207176556324
 axiom wait.Jitter.implOk 12862567208245482866
 axiom zap.Stack.implOk 9221018875979401598

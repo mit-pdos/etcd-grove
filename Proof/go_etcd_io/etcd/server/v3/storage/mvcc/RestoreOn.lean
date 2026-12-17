@@ -67,7 +67,9 @@ def mvcc.restoreOnQ (s : Loc) (γ : mvcc.StoreNames) (p' : mvcc.PhysNames) (o' :
     (if r.finRev = r.crev then ghostVar γ.wsd (1 : Qp).half.half () else iprop(True)) ∗
     (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (r.fin.getD (W64 (-1))) :
       IProp GF) ∗
-    mvcc.isTreeIndex ti (γ.withPhys p').idx ∗ mvcc.idxCert γ.idx ([[], []] ++ R))
+    mvcc.isTreeIndex ti (γ.withPhys p').idx ∗ mvcc.idxCert γ.idx ([[], []] ++ R) ∗
+    -- (defrag-proof, 2026-12-17) the new index's slot for the compaction job's (`idxJobSlot`)
+    mvcc.idxReader ti (γ.withPhys p').idx)
 
 /-- The store at the new names once `restore()` is done, before its resumed compaction: `s.mu`'s
 resource with the lag, the new compaction right, and what the switch left. -/

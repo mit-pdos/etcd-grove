@@ -5,6 +5,7 @@ The hypotheses are the callees' specs, in the order of `etc/link-lean-first-mvcc
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__scheduleCompaction
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Keep
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Compact
 public import Perennial.Proof.time
 public import Spec.encoding.binary.bigEndian__PutUint64
@@ -213,7 +214,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     (h13 : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (h14 : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (h15 : mvcc.RevToBytes.spec (GF := GF) (hG := hG))
-    (h16 : time.Time.Unix.spec (GF := GF) (hG := hG)) :
+    (h16 : time.Time.Unix.spec (GF := GF) (hG := hG))
+    (h17 : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG)) :
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) := by
   intro s γ rev prev q o
   wp_start as ⟨#Hjob, Hfs, #Hstopch, Htok⟩
@@ -258,13 +260,58 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iunfold mvcc.compactTok at Htok
-  icases Htok with ⟨⟨%c', %hc', Htok⟩, Hjr, %jcv0, Hjc0, %Hjc0⟩
+  icases Htok with ⟨⟨%c', %hc', Htok⟩, Hjr, ⟨%jcv0, Hjc0, %Hjc0⟩, Hkey⟩
   -- the job's budgets (question 5's core stage): its reader's token, the safe-range slot
   icases (mvcc.compactJobResM_on γ.kb hcmpM).1 $$ Hjr with ⟨HRT, HSR⟩
-  wp_auto
+  wp_auto_lc 2
+  -- (defrag-proof, 2026-12-17) the job's slot of the index's lock, for the `Keep` calls below
+  imod mvcc.idxJobSlot_take γ _ $$ Hjslot Hkey Hlc1 with ⟨HslotR, Hgv⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply HLSR $$ [$HSR] as HSRh
+  (try wp_auto)
+  -- (defrag-proof, 2026-12-17; the fork's `3677461a6`) the hash's keep set, `hashByRev`'s at `(rev, prev)`,
+  -- before the index is compacted: `Keep(rev)`, or `Keep(prev)` with `exactKeep` when it is empty, under
+  -- the job's slot of the index's lock (`idxJobSlot`, its key in the token) and the compactor's token as
+  -- the bound of the index's levels
+  ihave Htok : mvcc.idxLevelUB false γ.idx 1 c' $$ [Htok]
+  · iExactEq Htok; rfl
+  ihave Hkn : mvcc.idxKnows γ.idx (.cert log) $$ []
+  · rw [mvcc.idxKnows_cert]; iframe #
+  wp_apply (h17 ti γ.idx (.cert log) rev false _ c') $$ [$HslotR $Htok $Hkn]
+    as %hk0 ⟨HslotR, Hkn, Htok, %K0, Hhk, -⟩
+  · iframe #; ipureintro; intro h; cases h
+  (try wp_auto)
+  wp_apply (wp_map_len hk0 K0 (DFrac.own 1)) $$ [$Hhk] as Hhk
+  wp_join iprop(∃ (hk : GoMap) (Kh : GMap Revision Unit) (eb : Bool), hashKeep_ptr ↦ hk ∗
+      ownMap hk (DFrac.own 1) Kh ∗ exactKeep_ptr ↦ eb ∗ mvcc.idxReader ti γ.idx ∗
+      mvcc.idxKnows γ.idx (.cert log) ∗ mvcc.idxLevelUB false γ.idx 1 c' ∗
+      prevCompactRev_ptr ↦ prev ∗ s_ptr ↦ s ∗
+      (s.[store, go!"kvindex"] ↦{DFrac.own q}
+        (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) : IProp GF)) at next
+    with [hashKeep exactKeep Hhk HslotR Hkn Htok prevCompactRev s Hfidx]
+    as ⟨%hk, %Kh, %eb, hashKeep, Hhk, exactKeep, HslotR, Hkn, Htok, prevCompactRev, s, Hfidx⟩
+  · wp_if_destruct
+    all_goals (try wp_auto)
+    all_goals (try wp_if_destruct)
+    all_goals (try wp_auto)
+    all_goals (try wp_if_destruct)
+    all_goals (try wp_auto)
+    all_goals (try wp_join_done)
+    all_goals (try (iexists hk0, K0, false; iframe; done))
+    all_goals
+      iclear Hhk
+      wp_apply (h17 ti γ.idx (.cert log) prev false _ c') $$ [$HslotR $Htok $Hkn]
+        as %hk2 ⟨HslotR, Hkn, Htok, %K2, Hhk, -⟩
+      all_goals (try (iframe #; ipureintro; intro h; cases h))
+      (try wp_auto)
+      (try wp_join_done)
+      (try (iexists hk2, K2, true; iframe))
+  -- the slot back, the compactor's token as such
+  imod mvcc.idxJobSlot_give γ _ $$ Hjslot HslotR Hgv Hlc2 with Hkey
+  iclear Hkn
+  ihave Htok : mvcc.idxCompactor γ.idx c' $$ [Htok]
+  · iExactEq Htok; rfl
   (try wp_auto)
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
@@ -291,6 +338,11 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   (try wp_auto)
   wp_apply h3 as %hv ⟨Hok, %Hhv⟩
   (try wp_auto)
+  -- `h.exactKeep = exactKeep`: the hasher with the flag set (`kvHasherOk` reads only its `hash`)
+  ihave Hok : mvcc.kvHasherOk ({ hv with exactKeep' := eb } : kvHasher) $$ [Hok]
+  · iExactEq Hok; rfl
+  have Hhv : ({ hv with exactKeep' := eb } : kvHasher).keep' = hk := Hhv.2.2
+  generalize ({ hv with exactKeep' := eb } : kvHasher) = hv at Hhv ⊢
   wp_apply wp_slice_make2 (V := w8) (W64 17) as %lastS ⟨HlastS, HlastC⟩
   · ipureintro; decide
   (try wp_auto)
@@ -310,7 +362,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave HI : iprop(∃ (lst : GoSlice) (bs : List w8) (kc : w64) (hv' : kvHasher) (D : List GoString),
       "last" ∷ last_ptr ↦ lst ∗ "HlastS" ∷ lst ↦* bs ∗ "HlastC" ∷ ownSliceCap w8 lst (DFrac.own 1) ∗
       "%Hbs" ∷ ⌜bs.length = 17⌝ ∗ "keyCompactions" ∷ keyCompactions_ptr ↦ kc ∗
-      "h" ∷ (h_ptr ↦ hv' ∗ mvcc.kvHasherOk hv' ∗ ⌜hv'.keep' = keep⌝) ∗
+      "h" ∷ (h_ptr ↦ hv' ∗ mvcc.kvHasherOk hv' ∗ ⌜hv'.keep' = hk⌝) ∗
       "%HD" ∷ ⌜sint.Z kc = D.length ∧ D.Nodup ∧
         ∀ k ∈ D, mvcc.sc_space log (sint.Z rev) k ∧ go.GoStringLt k bs⌝ ∗
       -- (the snapshot image's tracking) the job's half of the cursor: the last job's before the
@@ -323,8 +375,9 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     simp only [named]
     iframe
     ipureintro
-    refine ⟨by simp, Hhv.2.2, by simp, Hjc0, Or.inl rfl⟩
+    refine ⟨by simp, Hhv, by simp, Hjc0, Or.inl rfl⟩
   wp_for HI
+  (try simp only [decide_true, ↓reduceIte])
   wp_apply +noauto (time.wp_Now _) $$ [$Hmclk] as %tst -
   -- (question 5's core stage) a receipt for the session's write-back token
   wp_take_receipt as Hr1
@@ -448,7 +501,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks
   ihave IH : iprop(∃ (n k kc : w64) (hv : kvHasher) (rv : Revision) (D : List GoString),
       "i" ∷ i_ptr ↦ n ∗ "Higo" ∷ igo ↦ k ∗ "keyCompactions" ∷ keyCompactions_ptr ↦ kc ∗
-      "h" ∷ (h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ⌜hv.keep' = keep⌝) ∗ "rev" ∷ rev_ptr ↦ rv ∗
+      "h" ∷ (h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ⌜hv.keep' = hk⌝) ∗ "rev" ∷ rev_ptr ↦ rv ∗
       "Hlocked" ∷ (∃ c : Nat, U c ∗ ⌜L.length + 1 ≤ c + sint.nat n⌝) ∗
       "HMW" ∷ (∃ (X : backend.VData) (pc' : mvcc.Rev),
         mvcc.kbMWv γ.kb γ.bucket (mvcc.recBytes fin, mvcc.recBytes sched) X ∗
@@ -628,8 +681,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     ihave #Hcap2' := Hcap2 $$ %c'
     iunfold mvcc.rdCap2 at Hcap2'
     icases Hcap2' $$ %ksl %vsl %e.1 %e.2 Hksl Hvsl Hlocked with ⟨%dqk, %dqv, Hkp, Hvp, Hkvback⟩
-    wp_apply (h5 h_ptr hv keep (DFrac.own 1) A ksl vsl e.1 e.2 dqk dqv)
-      $$ [$h $Hok $Hkeep $Hkp $Hvp] as ⟨h, Hok, Hkeep, Hkp, Hvp⟩
+    wp_apply (h5 h_ptr hv hk (DFrac.own 1) Kh ksl vsl e.1 e.2 dqk dqv)
+      $$ [$h $Hok $Hhk $Hkp $Hvp] as ⟨h, Hok, Hhk, Hkp, Hvp⟩
     · iframe #
       ipureintro
       exact ⟨⟨r, _, Hkb, by cases t <;> simp, Hr0, Hs0⟩, Hhv⟩
@@ -809,7 +862,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     wp_apply HUSR $$ [$HSRh] as HSR
     (try wp_auto)
     iapply HΦ
-    iframe Htok
+    iframe Htok Hkey
     isplitl [Hfclose Hfb Hfidx Hfsch Hfstop]
     · iapply Hfclose; iunfold mvcc.storeFields; simp only [named]; iframe
     isplitl [HRT HSR]
@@ -940,7 +993,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     wp_apply HUSR $$ [$HSRh] as HSR
     (try wp_auto)
     iapply HΦ
-    iframe Htok
+    iframe Htok Hkey
     isplitl [Hfclose Hfb Hfidx Hfsch Hfstop]
     · iapply Hfclose; iunfold mvcc.storeFields; simp only [named]; iframe
     isplitl [HRT HSR]
