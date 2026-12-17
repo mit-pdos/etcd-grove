@@ -125,3 +125,26 @@ them, interceptors included, with a member being a voter. Then:
   (`v3rpc/interceptor.go:54`) is not excluded by the model. The fact to add: the local member's
   membership record has `IsLearner = false` for the whole run (initial members are voters, conf-change
   validation never demotes, `MemberUpdate` keeps it false).
+
+## Done (2026-12-17, branch `p2-norefusal/2026-12-17`; #92 7797631237, approved 7797670062, 7800302317)
+
+The in-process half of the plan is done: every in-process member serves etcd's five KV entries flagged
+(`grpcGoEntry`'s `nr`, `grpc.serveNR`, `client.etcd_kv_startedNR` over the proved `etcd_*RunNRM` and
+`srvInterceptorNR`), and every client reads the flag (`EtcdGrove.etcdKVNRAt`, `kvWriteNR`/`noRefusalFor` the flag
+alone). Deleted: `etcd_noRefusal`, `etcd_noOtherRefusal`, `grpcSrvAtLis`, `noRefusalAt`, `noOtherRefusalAt`,
+`grpcInvokerOk`'s `noRefusalAt` clause, `grpcServeTokAt`'s bound disjunct (`grpc.startBound`), `bridge.New`'s post conjunct.
+S3.2 (the flag over the wire, clause (2) a theorem) is still open.
+
+**The closure check** (coordinator-E's condition, #92 7797670062): a polarity walk (the walker of
+`etc/AxiomTokCheck.lean`) of every trust-base axiom, before and after; no unknowns, no depth cuts. `grpcServeTok*`
+occur only negatively (`Server.Serve`'s precondition): a disjunct fewer asks more. `grpcInvokerOk` occurs only
+positively (`ClientConn.Invoke`'s invoker handed to the interceptor chain; the clientv3 handle `isEtcdConn` the seven
+`etcd_dist` client axioms take: `Watch_dist`, `RequestProgress_dist`, `authd.WatchOn_dist`,
+`authd.Lease_{GrantOn,LeasesOn,RevokeOn,TimeToLiveOn}_dist`): a conjunct fewer gives less. `noRefusalFor`, now the
+flag alone, occurs positively in those seven, always under `⌜kvMethod method⌝` in the same position (`modePre .write
+= ▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor …`; `ifcErrOut = ∃ d, descIs err d ∗ (⌜kvMethod method⌝ -∗
+noRefusalFor … -∗ …)`), so the narrower fact is usable only on one of the five `/etcdserverpb.KV/*` calls, which
+their Go never makes: `lessor.Grant`/`Revoke`/`TimeToLive`/`Leases` call only `LeaseGrant`/`LeaseRevoke`/
+`LeaseTimeToLive`/`LeaseLeases` (`client/v3/lease.go:222-263`; keep-alive is a stream, `:424`, `:506`), and
+`watcher.Watch`/`RequestProgress` use the Watch stream (`watch.go:304`, `:413`, `:1069`), never the unary interceptor.
+Scripts and output: `/shared/tmp/ps2/norefusal/C/`.

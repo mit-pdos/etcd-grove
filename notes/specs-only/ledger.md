@@ -25,7 +25,7 @@ One entry per defect, newest first, in this format:
   method⌝` (`modePre .write`, `ifcErrOut`); their Go (`client/v3/lease.go:222-263`, `watch.go:304,413,1069`) issues only
   Lease unary calls and the Watch stream, never a KV method, so the narrowing claims nothing more.
 - **Change.** Deletions only (before/after verbatim in #92's review post). No axiom added.
-- **Decision:** pending coordinator-E's review, #92.
+- **Decision:** approved by coordinator-E, #92 7800302317 (route 7797670062).
 
 ## 2026-12-17: `cluster3.StartBridge`'s post drops the bridge's `noRefusalAt` implication; the no-refusal flags come through its `P` (norefusal helper G, branch `p2-norefusal-G/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
 
@@ -52,7 +52,7 @@ One entry per defect, newest first, in this format:
   `⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) → d ∉ refusalDescs⌝` (its flag clause `isGrpcRpcsNR addrs method -∗ …`
   stays). Each a certificate replaced by the flags it stood for, or a clause on the certificate dropped; no top-level
   statement changes (`clientWriteOnce` comes from the flags, `cluster3.kvWriteNR_of_etcdKVNRAt`).
-- **Decision:** pending coordinator-E, #92.
+- **Decision:** approved by coordinator-E, #92 7800302317.
 
 ## 2026-12-17: the k8s client's range-error soundness reads the no-refusal flag, not the `noRefusalAt` certificate (norefusal helper B, branch `p2-norefusal-B/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
 
@@ -74,7 +74,7 @@ One entry per defect, newest first, in this format:
   certificate's deletion the disjunct goes. `ClientView.live` becomes an `IProp` (in-process `noRefusalFor Range addrs`,
   the dist view `⌜K.live⌝`) and the `specV`s' clause `(⌜key ≠ [] ∧ W.live⌝ → …)` → `(⌜key ≠ []⌝ → W.live -∗ …)`. The
   clause stops being persistent (it is a wand); no caller duplicated it. No axiom, no trusted code.
-- **Decision:** pending coordinator-E, #92.
+- **Decision:** approved by coordinator-E, #92 7800302317.
 
 ## 2026-12-17: the defragmentation and hash-check target's specs (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, Frans; drafts, `notes/defrag-proof/plan.md` §2): (a) the hash chain states the hash; (b) the stored compaction hash and the computed one disagree at the pin; (c) the corruption checker's specs; (d) the feature gate's persistent facts; (e) the backend's defragmentation
 
