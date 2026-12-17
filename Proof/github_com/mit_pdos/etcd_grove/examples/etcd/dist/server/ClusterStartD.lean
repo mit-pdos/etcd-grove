@@ -65,7 +65,7 @@ theorem cmsD_ids (d : Deployment) : (cmsD d).map (·.id) = d.ids := by
 /-- Member `k`'s id and client address, as `memberShareD` reads them. -/
 theorem members_getD_ids (d : Deployment) (k : Nat) (m : Member) (hk : d.members[k]? = some m) :
     d.ids.getD k (W64 0) = memberId (go!"http://" ++ m.peer) d.token ∧
-      (d.members.getD k ⟨go!"", go!"", go!""⟩).client = m.client := by
+      (d.members.getD k ⟨go!"", go!"", go!"", false⟩).client = m.client := by
   constructor
   · simp [Deployment.ids, List.getD_eq_getElem?_getD, hk]
   · simp [List.getD_eq_getElem?_getD, hk]

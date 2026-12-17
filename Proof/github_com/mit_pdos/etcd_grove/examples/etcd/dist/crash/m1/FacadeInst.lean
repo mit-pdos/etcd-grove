@@ -42,7 +42,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 /-- Member `i`'s name (`d.members[i].name`; the empty member past the end, never used: `FreshSpecs`' laws take
 `d.members[i]? = some m`). -/
-def memberNameD (d : Deployment) (i : Nat) : GoString := (d.members.getD i ⟨go!"", go!"", go!""⟩).name
+def memberNameD (d : Deployment) (i : Nat) : GoString := (d.members.getD i ⟨go!"", go!"", go!"", false⟩).name
 
 /-- **Member `i`'s data names** (I-B, I-S, I-N; `config.go:300-352`, `server.go:328`, `bootstrap.go:252`): its data
 directory `memberDataDir n`, its WAL area's root `walAreaOf dd` (outside the data directory), its snapshot location in

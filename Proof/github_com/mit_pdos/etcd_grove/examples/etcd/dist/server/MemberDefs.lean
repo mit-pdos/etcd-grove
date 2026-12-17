@@ -192,7 +192,7 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
     clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
-    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
+    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))) ∗
     ghostMapAuth (c.fr (d.ids.getD i (W64 0))) 1 (∅ : GMap GName Unit) ∗
     monoNatAuthOwn (c.tornF (d.ids.getD i (W64 0))) 1 0)

@@ -91,7 +91,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 at `none` at the member's WAL directory, and the empty data directory's part `RD0U` at the member's data directory. -/
 theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (c : DataNU)
-    (hcdd : c.dd = memberDataDir (d.members.getD i ⟨go!"", go!"", go!""⟩).name) (ℓ : WalU.WalLoc)
+    (hcdd : c.dd = memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false⟩).name) (ℓ : WalU.WalLoc)
     (hℓ : ℓ.dir = srvWalDirOf c.dd ∧ ℓ.dd = c.dd) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
@@ -107,7 +107,7 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
-  have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
+  have hgetD : d.members.getD i ⟨go!"", go!"", go!"", false⟩ = m := by
     rw [List.getD_eq_getElem?_getD, hm]; rfl
   have hdd : c.dd = memberDataDir m.name := by rw [hcdd, hgetD]
   obtain ⟨hℓd, hℓdd⟩ := hℓ

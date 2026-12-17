@@ -36,9 +36,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 /-- **The deployment**: `putget_safe`'s member, its token its name, the compactor off, snapshots every entry, no
 token provider, no workload. -/
 def satD : Deployment where
-  members := [⟨etcd_putget_dist.name, peerA, clientA⟩]
+  members := [⟨etcd_putget_dist.name, peerA, clientA, false⟩]
   token := etcd_putget_dist.name
-  cfg := ⟨go!"", W64 0, W64 1, W64 1, false⟩
+  cfg := ⟨go!"", W64 0, W64 1, W64 1, false, W64 0, W64 0, false⟩
   workloads := []
   nodes := []
 

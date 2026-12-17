@@ -42,7 +42,7 @@ one operation) with one client machine. -/
 def kvDeployment : Deployment :=
   { members := [witnessMember]
     token := witnessToken
-    cfg := ⟨go!"", W64 0, W64 10000, W64 5000, false⟩
+    cfg := ⟨go!"", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
     workloads := [⟨W64 0, W64 1, W64 1⟩]
     nodes := [[kvNodeA]] }
 

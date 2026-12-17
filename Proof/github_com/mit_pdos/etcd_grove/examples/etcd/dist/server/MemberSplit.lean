@@ -70,7 +70,7 @@ theorem ids_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = so
   simp [List.getD_eq_getElem?_getD, ids_getElem? d i m h]
 
 theorem members_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = some m) :
-    d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
+    d.members.getD i ⟨go!"", go!"", go!"", false⟩ = m := by
   simp [List.getD_eq_getElem?_getD, h]
 
 theorem ids_length (d : Deployment) : d.ids.length = d.members.length := by

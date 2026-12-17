@@ -94,11 +94,14 @@ const (
 	MaxNameLen = 200
 )
 
-// Member is a member of a deployment (Lean: Member).
+// Member is a member of a deployment (Lean: Member). BlockingDefrag turns etcd's NonBlockingDefrag
+// feature gate off at this member (false, etcd's default: on), so that a cluster may mix the two
+// defragmentation paths.
 type Member struct {
-	Name   string
-	Peer   string
-	Client string
+	Name           string
+	Peer           string
+	Client         string
+	BlockingDefrag bool
 }
 
 // ServerCfg is the server configuration, the same at every member (Lean: ServerCfg; its compactor
@@ -109,6 +112,15 @@ type ServerCfg struct {
 	SnapCount     uint64
 	CatchUp       uint64
 	Auth          bool
+	// etcd's corruption checks: CorruptCheckTime is the period of the leader's KV hash check against
+	// its followers (etcd's --corrupt-check-time; 0: off), CompactHashCheckTime the period of the
+	// leader's check of the compaction hashes (etcd's --compact-hash-check-time, with the
+	// CompactHashCheck feature gate on; 0: the gate off), both in nanoseconds; InitialCorruptCheck is
+	// the InitialCorruptCheck feature gate (a restarting member compares its hash with its peers'
+	// before it starts).
+	CorruptCheckTime     int64
+	CompactHashCheckTime int64
+	InitialCorruptCheck  bool
 }
 
 // Deployment is a cluster and its workloads (Lean: Deployment): the members, in the initial

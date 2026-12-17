@@ -53,7 +53,7 @@ token at the bootstrap log `boot` (`nodeBootG`, from the start's slice): a first
 need it again (`memberCrash.memberSlotIds`). -/
 def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
   iprop(peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
-    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
+    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
     nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d) (d.ids.getD i (W64 0)) (LogEntry.toEntries boot 0))
 
 instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) :
@@ -78,7 +78,7 @@ abbrev memberClD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Me
 
 /-- Member `i`'s directories' configuration (`memberDirCfg` at its data directory). -/
 abbrev memberCfgD (d : Deployment) (i : Nat) : go_etcd_io.etcd.server.v3.config.ServerConfig :=
-  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!""⟩).name)
+  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false⟩).name)
 
 /-- Member `i`'s id. -/
 abbrev memberIdD (d : Deployment) (i : Nat) : w64 := d.ids.getD i (W64 0)

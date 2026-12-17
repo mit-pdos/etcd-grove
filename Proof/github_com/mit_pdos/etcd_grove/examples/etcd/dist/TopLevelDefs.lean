@@ -56,21 +56,31 @@ statement's. -/
 
 /-- Go's `deployment.Member`: a member's name (its data directory `/tmp/etcd-grove-data/<name>.etcd`,
 its WAL area `/tmp/etcd-grove-wal/<name>.etcd`), its peer address (its one peer URL `http://peer`, served
-by its peer handler) and its client address (served by etcd's gRPC API). -/
+by its peer handler), its client address (served by etcd's gRPC API) and its defragmentation path
+(`blockingDefrag`: etcd's `NonBlockingDefrag` feature gate off at this member; `false`, etcd's default,
+the non-blocking path). -/
 structure Member where
   name : GoString
   peer : GoString
   client : GoString
+  blockingDefrag : Bool
 
 /-- Go's `deployment.ServerCfg`: the auto-compactor's mode and retention (off when the retention is 0),
 the snapshot count, the catch-up entries, the simple token provider (in a well-formed deployment, on exactly when
-an auth workload, `auth` or `authLease`, runs: `typed.Deployment.WellFormed`, §27.7 Q1). -/
+an auth workload, `auth` or `authLease`, runs: `typed.Deployment.WellFormed`, §27.7 Q1), and etcd's
+corruption checks: the period of the leader's periodic KV hash check (`--corrupt-check-time`, in
+nanoseconds; `0`: off), the period of its compaction hash check (`--compact-hash-check-time`, with the
+`CompactHashCheck` feature gate on exactly when it is positive; `0`: off), and the `InitialCorruptCheck`
+feature gate (a restarting member compares its hash with its peers' before it serves). -/
 structure ServerCfg where
   compactorMode : GoString
   retention : w64
   snapCount : w64
   catchUp : w64
   auth : Bool
+  corruptCheckTime : w64
+  compactHashCheckTime : w64
+  initialCorruptCheck : Bool
 
 /-- Go's `deployment.Workload`: its kind (`deployment.Kind`, an `int`: `KV` 0, `Watch` 1, `Cache` 2,
 `Compact` 3, `PutGet` 4, `Auth` 5, `AuthLease` 6, `LeaseRead` 7, `LeaseCatchup` 8, `LeaseExpiry` 9,
@@ -163,7 +173,7 @@ variable [GooseExts] [GoGlobalContext]
 
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
 /-- **The deployment as a Go value**: the composite literal
-`deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …}, …}, Token: …,
+`deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …, BlockingDefrag: …}, …}, Token: …,
 Cfg: deployment.ServerCfg{…}, Workloads: []deployment.Workload{{Kind: …, Clients: …, Ops: …}, …},
 Nodes: [][]string{{…}, …}}`, field for field `d`. -/
 def deploymentLit (d : Deployment) : Expr :=
@@ -172,7 +182,7 @@ def deploymentLit (d : Deployment) : Expr :=
   let fld (n : GoString) (t : go.GoType) (e : Expr) := KeyedElement (some (KeyField n)) (ElementExpression t e)
   let memberE (m : Member) := KeyedElement none (ElementExpression deployment.Member.ty
     (lit deployment.Member.ty [fld go!"Name" go.string (Val #m.name), fld go!"Peer" go.string (Val #m.peer),
-      fld go!"Client" go.string (Val #m.client)]))
+      fld go!"Client" go.string (Val #m.client), fld go!"BlockingDefrag" go.bool (Val #m.blockingDefrag)]))
   let workloadE (w : Workload) := KeyedElement none (ElementExpression deployment.Workload.ty
     (lit deployment.Workload.ty [fld go!"Kind" deployment.Kind.ty (Val #w.kind),
       fld go!"Clients" go.int (Val #w.clients), fld go!"Ops" go.int (Val #w.ops)]))
@@ -185,7 +195,10 @@ def deploymentLit (d : Deployment) : Expr :=
      fld go!"Cfg" deployment.ServerCfg.ty
        (lit deployment.ServerCfg.ty [fld go!"CompactorMode" go.string (Val #d.cfg.compactorMode),
          fld go!"Retention" go.int64 (Val #d.cfg.retention), fld go!"SnapCount" go.uint64 (Val #d.cfg.snapCount),
-         fld go!"CatchUp" go.uint64 (Val #d.cfg.catchUp), fld go!"Auth" go.bool (Val #d.cfg.auth)]),
+         fld go!"CatchUp" go.uint64 (Val #d.cfg.catchUp), fld go!"Auth" go.bool (Val #d.cfg.auth),
+         fld go!"CorruptCheckTime" go.int64 (Val #d.cfg.corruptCheckTime),
+         fld go!"CompactHashCheckTime" go.int64 (Val #d.cfg.compactHashCheckTime),
+         fld go!"InitialCorruptCheck" go.bool (Val #d.cfg.initialCorruptCheck)]),
      fld go!"Workloads" (go.GoType.SliceType deployment.Workload.ty)
        (lit (go.GoType.SliceType deployment.Workload.ty) (d.workloads.map workloadE)),
      fld go!"Nodes" (go.GoType.SliceType (go.GoType.SliceType go.string))

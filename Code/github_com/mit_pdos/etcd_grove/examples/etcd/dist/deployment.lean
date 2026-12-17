@@ -258,7 +258,7 @@ noncomputable def NodeCount.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String describes d for the logs.
 
-    go: deployment.go:127:21 -/
+    go: deployment.go:139:21 -/
 noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -334,7 +334,7 @@ noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Endpoints are the members' client addresses, in the members' order (the clients' eps).
 
-    go: deployment.go:145:21 -/
+    go: deployment.go:157:21 -/
 noncomputable def Deployment.Endpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -373,7 +373,7 @@ noncomputable def Deployment.Endpoints.impl [GooseExts] [GoGlobalContext] : val 
     workload's client machines, and its address d.Nodes[j][c]; ok is false if d has no n-th client
     machine.
 
-    go: deployment.go:157:21 -/
+    go: deployment.go:169:21 -/
 noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"
@@ -458,7 +458,7 @@ noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
     grantsLeases, needsNoExpiry).
 
-    go: deployment.go:172:6 -/
+    go: deployment.go:184:6 -/
 noncomputable def writesKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -472,7 +472,7 @@ noncomputable def writesKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:175:6 -/
+/-- go: deployment.go:187:6 -/
 noncomputable def needsSoleWriter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -486,7 +486,7 @@ noncomputable def needsSoleWriter.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:178:6 -/
+/-- go: deployment.go:190:6 -/
 noncomputable def alone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -503,7 +503,7 @@ noncomputable def alone.impl [GooseExts] [GoGlobalContext] : val :=
 /-- NeedsAuth says whether a workload of kind k needs the simple token provider (Lean:
     Workload.needsAuth).
 
-    go: deployment.go:182:6 -/
+    go: deployment.go:194:6 -/
 noncomputable def NeedsAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -518,7 +518,7 @@ noncomputable def NeedsAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:183:6 -/
+/-- go: deployment.go:195:6 -/
 noncomputable def grantsLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -532,7 +532,7 @@ noncomputable def grantsLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: deployment.go:186:6 -/
+/-- go: deployment.go:198:6 -/
 noncomputable def needsNoExpiry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -552,7 +552,7 @@ noncomputable def needsNoExpiry.impl [GooseExts] [GoGlobalContext] : val :=
     store's ghost state whole, so no client holds a share of it to write with; the single-process
     etcd_safe ran every driver on a cluster of its own, so no lease grant met another's key writes).
 
-    go: deployment.go:193:6 -/
+    go: deployment.go:205:6 -/
 noncomputable def compatible.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ws"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -677,7 +677,7 @@ noncomputable def compatible.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- boundsOk is Lean's Workload.BoundsOk (Lean's parameters are naturals: none negative here).
 
-    go: deployment.go:225:6 -/
+    go: deployment.go:237:6 -/
 noncomputable def boundsOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -728,7 +728,7 @@ noncomputable def boundsOk.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- nameOk is Lean's nameOk: nonempty, ASCII letters, digits and '-'.
 
-    go: deployment.go:239:6 -/
+    go: deployment.go:251:6 -/
 noncomputable def nameOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -777,7 +777,7 @@ noncomputable def nameOk.impl [GooseExts] [GoGlobalContext] : val :=
     1-223, the port 1-65535 outside Linux's ephemeral range. kvnet.AddrOk's code, copied (kvnet is a
     module of its own), with its decimal helper, so that its proof is reused.
 
-    go: deployment.go:254:6 -/
+    go: deployment.go:266:6 -/
 noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -887,7 +887,7 @@ noncomputable def AddrOk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decimal is the value of s as a canonical decimal numeral (digits, at least one, no leading
     zero), at most max; false otherwise.
 
-    go: deployment.go:284:6 -/
+    go: deployment.go:296:6 -/
 noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -963,7 +963,7 @@ noncomputable def decimal.impl [GooseExts] [GoGlobalContext] : val :=
     membership.NewMember's, from the member's one peer URL as server.Config builds it (http://Peer)
     and the token, as bootstrap does; in the members' order.
 
-    go: deployment.go:301:6 -/
+    go: deployment.go:313:6 -/
 noncomputable def memberIDs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.uint64)))) (Val #())))
@@ -1012,7 +1012,7 @@ noncomputable def memberIDs.impl [GooseExts] [GoGlobalContext] : val :=
     (math.MaxUint64-1), and StartNode panics on its error. (Exported for TestWellFormed: a deployment
     with such a member id would need a SHA-1 preimage.)
 
-    go: deployment.go:314:6 -/
+    go: deployment.go:326:6 -/
 noncomputable def RaftIdOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1030,7 +1030,7 @@ noncomputable def RaftIdOk.impl [GooseExts] [GoGlobalContext] : val :=
     workload grants leases, their 15 low bits distinct (Lean: leaseIdsApart); every id one raft
     accepts (RaftIdOk).
 
-    go: deployment.go:321:6 -/
+    go: deployment.go:333:6 -/
 noncomputable def IdsOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1131,7 +1131,7 @@ noncomputable def IdsOk.impl [GooseExts] [GoGlobalContext] : val :=
     int(w.Kind) under %d: fmt calls no method of a basic-typed argument, which the proof's model of fmt
     needs.)
 
-    go: deployment.go:343:6 -/
+    go: deployment.go:355:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -1627,14 +1627,16 @@ structure Member [GooseExts] where
   Name' : GoString
   Peer' : GoString
   Client' : GoString
+  BlockingDefrag' : Bool
 
 noncomputable instance Member.zero_val [GooseExts] : ZeroVal Member :=
-  ⟨Member.mk zeroValDef zeroValDef zeroValDef⟩
+  ⟨Member.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Member.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
 (go.field_decl.FieldDecl go!"Peer" go.string),
-(go.field_decl.FieldDecl go!"Client" go.string)]
+(go.field_decl.FieldDecl go!"Client" go.string),
+(go.field_decl.FieldDecl go!"BlockingDefrag" go.bool)]
 
 @[irreducible] noncomputable def Member.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Member.fieldsUnsealed
@@ -1655,6 +1657,8 @@ class Member.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Peer : ∀ (x : Member) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Member.underlying go!"Peer") (PairV #x #y) (Val #(({ x with Peer' := y } : Member)))
   get_Client : ∀ (x : Member), go.IsGoStepPureDetTagged under (StructFieldGet Member.underlying go!"Client") #x (Val #(x.Client'))
   set_Client : ∀ (x : Member) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Member.underlying go!"Client") (PairV #x #y) (Val #(({ x with Client' := y } : Member)))
+  get_BlockingDefrag : ∀ (x : Member), go.IsGoStepPureDetTagged under (StructFieldGet Member.underlying go!"BlockingDefrag") #x (Val #(x.BlockingDefrag'))
+  set_BlockingDefrag : ∀ (x : Member) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Member.underlying go!"BlockingDefrag") (PairV #x #y) (Val #(({ x with BlockingDefrag' := y } : Member)))
   method_set : go.MethodSetIs Member.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Member.ty) []
 
@@ -1666,6 +1670,8 @@ attribute [instance] Member.TypeAssumptions.type_repr
   Member.TypeAssumptions.set_Peer
   Member.TypeAssumptions.get_Client
   Member.TypeAssumptions.set_Client
+  Member.TypeAssumptions.get_BlockingDefrag
+  Member.TypeAssumptions.set_BlockingDefrag
   Member.TypeAssumptions.method_set
   Member.TypeAssumptions.ptr_method_set
 
@@ -1676,16 +1682,22 @@ structure ServerCfg [GooseExts] where
   SnapCount' : w64
   CatchUp' : w64
   Auth' : Bool
+  CorruptCheckTime' : w64
+  CompactHashCheckTime' : w64
+  InitialCorruptCheck' : Bool
 
 noncomputable instance ServerCfg.zero_val [GooseExts] : ZeroVal ServerCfg :=
-  ⟨ServerCfg.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨ServerCfg.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def ServerCfg.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"CompactorMode" go.string),
 (go.field_decl.FieldDecl go!"Retention" go.int64),
 (go.field_decl.FieldDecl go!"SnapCount" go.uint64),
 (go.field_decl.FieldDecl go!"CatchUp" go.uint64),
-(go.field_decl.FieldDecl go!"Auth" go.bool)]
+(go.field_decl.FieldDecl go!"Auth" go.bool),
+(go.field_decl.FieldDecl go!"CorruptCheckTime" go.int64),
+(go.field_decl.FieldDecl go!"CompactHashCheckTime" go.int64),
+(go.field_decl.FieldDecl go!"InitialCorruptCheck" go.bool)]
 
 @[irreducible] noncomputable def ServerCfg.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   ServerCfg.fieldsUnsealed
@@ -1710,6 +1722,12 @@ class ServerCfg.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_CatchUp : ∀ (x : ServerCfg) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet ServerCfg.underlying go!"CatchUp") (PairV #x #y) (Val #(({ x with CatchUp' := y } : ServerCfg)))
   get_Auth : ∀ (x : ServerCfg), go.IsGoStepPureDetTagged under (StructFieldGet ServerCfg.underlying go!"Auth") #x (Val #(x.Auth'))
   set_Auth : ∀ (x : ServerCfg) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ServerCfg.underlying go!"Auth") (PairV #x #y) (Val #(({ x with Auth' := y } : ServerCfg)))
+  get_CorruptCheckTime : ∀ (x : ServerCfg), go.IsGoStepPureDetTagged under (StructFieldGet ServerCfg.underlying go!"CorruptCheckTime") #x (Val #(x.CorruptCheckTime'))
+  set_CorruptCheckTime : ∀ (x : ServerCfg) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet ServerCfg.underlying go!"CorruptCheckTime") (PairV #x #y) (Val #(({ x with CorruptCheckTime' := y } : ServerCfg)))
+  get_CompactHashCheckTime : ∀ (x : ServerCfg), go.IsGoStepPureDetTagged under (StructFieldGet ServerCfg.underlying go!"CompactHashCheckTime") #x (Val #(x.CompactHashCheckTime'))
+  set_CompactHashCheckTime : ∀ (x : ServerCfg) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet ServerCfg.underlying go!"CompactHashCheckTime") (PairV #x #y) (Val #(({ x with CompactHashCheckTime' := y } : ServerCfg)))
+  get_InitialCorruptCheck : ∀ (x : ServerCfg), go.IsGoStepPureDetTagged under (StructFieldGet ServerCfg.underlying go!"InitialCorruptCheck") #x (Val #(x.InitialCorruptCheck'))
+  set_InitialCorruptCheck : ∀ (x : ServerCfg) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ServerCfg.underlying go!"InitialCorruptCheck") (PairV #x #y) (Val #(({ x with InitialCorruptCheck' := y } : ServerCfg)))
   method_set : go.MethodSetIs ServerCfg.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerCfg.ty) []
 
@@ -1725,6 +1743,12 @@ attribute [instance] ServerCfg.TypeAssumptions.type_repr
   ServerCfg.TypeAssumptions.set_CatchUp
   ServerCfg.TypeAssumptions.get_Auth
   ServerCfg.TypeAssumptions.set_Auth
+  ServerCfg.TypeAssumptions.get_CorruptCheckTime
+  ServerCfg.TypeAssumptions.set_CorruptCheckTime
+  ServerCfg.TypeAssumptions.get_CompactHashCheckTime
+  ServerCfg.TypeAssumptions.set_CompactHashCheckTime
+  ServerCfg.TypeAssumptions.get_InitialCorruptCheck
+  ServerCfg.TypeAssumptions.set_InitialCorruptCheck
   ServerCfg.TypeAssumptions.method_set
   ServerCfg.TypeAssumptions.ptr_method_set
 
