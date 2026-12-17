@@ -109,7 +109,7 @@ set_option maxHeartbeats 6400000 in
 /-- **P4 over the interface**: member `i`'s boot program is safe in every generation from `memberPcRD`, over the
 interface `I`'s laws for the member (`hLaws`) and the canonical dist `Serve` (`hServe`). As `member_crash_boot`, with
 the keep slot, the custody and `hNSF`/`hNSC`/`hBK`/`hCrashC`/`wp_MarshalBoot` replaced by the laws. -/
-theorem member_crash_boot_R_any [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -466,7 +466,7 @@ theorem member_crash_boot_R_any [GoGlobalContext] [lctx : GoLocalContext] [sem :
 
 set_option maxHeartbeats 6400000 in
 /-- `member_crash_boot_R_any`, with the deployment's lease mode (`hlm`, unused). -/
-theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem member_crash_boot_R [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -492,7 +492,7 @@ set_option maxHeartbeats 1600000 in
 /-- **The cluster's start with crashing members, over the interface** (`clusterStartDCC` with `hboot`, `hcrash`,
 `hNSF`, `hNSC`, `wp_MarshalBoot`, `hBK`, `hCrashC`, `hFirst` and the backend keeps replaced by each member's interface
 laws `hLaws`): the same start, each member's generations from `memberPcRD (I c i)`. -/
-theorem clusterStartDCC_R_lx [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -617,7 +617,7 @@ theorem clusterStartDCC_R_lx [GoGlobalContext] [lctx : GoLocalContext] [sem : go
 
 set_option maxHeartbeats 1600000 in
 /-- `clusterStartDCC_R_lx` at the deployment's own lease mode. -/
-theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem clusterStartDCC_R [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -660,7 +660,7 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
 set_option maxHeartbeats 1600000 in
 /-- The cluster allocates the retention used by the deployment. Both the initial
 generation and every restart pass this equality to the member's laws. -/
-theorem etcdBootCMode_R_retention [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdBootCMode_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
@@ -793,7 +793,7 @@ theorem etcdBootCMode_R_retention [GoGlobalContext] [lctx : GoLocalContext] [sem
         (fun {n x} _ => by rw [Nat.add_assoc, Nat.add_comm d.workloads.length n])) $$ HN
 
 /-- The auth-off specialization uses the original canonical server proof. -/
-theorem etcdBootCOff_R_retention [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdBootCOff_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
@@ -832,7 +832,7 @@ for every family `I` of member-disk interfaces (per protocol registry, bootstrap
 hold (`hLaws`), and the canonical dist `Serve` (`hServe`, as A's). In place of A's `hF0e`, `hR`, `hNSF`, `hNSC`,
 `hCrashC`, `hBK` (and the backend keeps `bkImage.KeepB`/`KeepBc`): the interface's laws (1)-(5); each member's `Pc`
 is `memberPcRD`. -/
-theorem etcdBootCOff_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdBootCOff_R [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]

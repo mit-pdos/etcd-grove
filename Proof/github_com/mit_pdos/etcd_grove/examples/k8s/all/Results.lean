@@ -83,7 +83,7 @@ partitions on `k₂` more members, at once in one process, for all member counts
 lengths (`MainChecked` runs them when `1 ≤ k₁ ≤ 1000`, `1 ≤ k₂ ≤ 600` and the workload is within its
 bounds, with schedules it draws, and otherwise returns): in every real execution of `n` steps from a fresh state with one thread, no thread is
 stuck, none has ended in a panic, and the main thread's result, if any, is `#()`. -/
-theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
+theorem k8s_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.all.Assumptions]
     -- the store's cluster: `k₁` members
     (k₁ : w64) (ids : List w64) (ps : List w64)

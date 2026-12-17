@@ -69,7 +69,7 @@ process, for every member count (`MainChecked` runs it when `3 ≤ k₅ ≤ 300`
 every real execution of `n` steps (`n + 1 ≤ 2 ^ 48`) from a fresh state with one thread and a network
 with no connection, along which fewer than `2 ^ 28` threads are live, no thread is stuck, none has ended
 in a panic, and the main thread's result, if any, is `#()`. -/
-theorem etcd_restart_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcd_restart_safe_single_process [HasExt reflectExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
     -- restartN's cluster, `k₅` members, and restart1's one member
     (k₅ : w64) (ids₅ ps₅ : List w64) (ctxs₅ : List (List w8))

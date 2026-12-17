@@ -18,7 +18,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
     [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-private theorem roleAddBackend
+private theorem roleAddBackend [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -123,7 +123,7 @@ private theorem roleAddBackend
 
 /-- One selected RoleAdd consumes one session and the hook for this entry.
 The caller supplies the store's backend half, its read contract and its token. -/
-theorem writerRoleAdd_adminCall
+theorem writerRoleAdd_adminCall [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)

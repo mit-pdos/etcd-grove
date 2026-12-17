@@ -5,6 +5,7 @@ public import Code.github_com.prometheus.client_golang.prometheus
 public import Code.google_golang_org.grpc
 public import Code.google_golang_org.grpc.reflection
 public import Perennial.Golang.Defn
+public import TrustedCode.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus
 
 @[expose] public section
 
@@ -193,6 +194,41 @@ noncomputable def WithServerHandlingTimeHistogram [GooseExts] [GoGlobalContext] 
 
 noncomputable def WithContextLabels [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus.WithContextLabels"
+
+/-- Describe sends the super-set of all possible descriptors of metrics
+    collected by this Collector to the provided channel and returns once
+    the last descriptor has been sent.
+
+    go: server_metrics.go:84:25 -/
+noncomputable def ServerMetrics.Describe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "ch"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverHandledHistogram"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.ty)))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverHandledHistogram"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverStreamMsgSent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverStreamMsgReceived"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverHandledCounter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (StructFieldRef ServerMetrics.ty go!"serverStartedCounter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerMetrics.ty)))) (Var "m"))))) (Var "$a0"))))))))
+  (Val #()))))
 
 /-- WithServerHandlingTimeHistogram turns on recording of handling time of RPCs.
     Histogram metrics can be very expensive for Prometheus to retain and query.
@@ -667,6 +703,10 @@ class ServerMetrics.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_contextLabelNames : ∀ (x : ServerMetrics) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet ServerMetrics.underlying go!"contextLabelNames") (PairV #x #y) (Val #(({ x with contextLabelNames' := y } : ServerMetrics)))
   method_set : go.MethodSetIs ServerMetrics.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerMetrics.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly _root_.Perennial.github_com.prometheus.client_golang.prometheus.Metric.ty)] false []))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Desc.ty))] false []))), (go!"InitializeMetrics", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.reflection.ServiceInfoProvider.ty] false []))), (go!"StreamServerInterceptor", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [_root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty]))), (go!"UnaryServerInterceptor", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [_root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty]))), (go!"github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus.preRegisterMethod", (some (go.signature.Signature [go.string, (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.MethodInfo.ty)] false [])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"Describe" ServerMetrics.Describe.impl
+  ptr_InitializeMetrics_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"InitializeMetrics" ServerMetrics.InitializeMetrics.impl
+  ptr_StreamServerInterceptor_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"StreamServerInterceptor" ServerMetrics.StreamServerInterceptor.impl
+  ptr_UnaryServerInterceptor_unfold : MethodUnfold (go.GoType.PointerType ServerMetrics.ty) go!"UnaryServerInterceptor" ServerMetrics.UnaryServerInterceptor.impl
 
 attribute [instance] ServerMetrics.TypeAssumptions.type_repr
   ServerMetrics.TypeAssumptions.underlying
@@ -684,6 +724,10 @@ attribute [instance] ServerMetrics.TypeAssumptions.type_repr
   ServerMetrics.TypeAssumptions.set_contextLabelNames
   ServerMetrics.TypeAssumptions.method_set
   ServerMetrics.TypeAssumptions.ptr_method_set
+  ServerMetrics.TypeAssumptions.ptr_Describe_unfold
+  ServerMetrics.TypeAssumptions.ptr_InitializeMetrics_unfold
+  ServerMetrics.TypeAssumptions.ptr_StreamServerInterceptor_unfold
+  ServerMetrics.TypeAssumptions.ptr_UnaryServerInterceptor_unfold
 
 structure serverMetricsConfig [GooseExts] where
   mk ::
@@ -771,6 +815,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   labelsFromCtxFn_instance : labelsFromCtxFn.TypeAssumptions
   serverMetricsConfig_instance : serverMetricsConfig.TypeAssumptions
   ServerMetricsOption_instance : ServerMetricsOption.TypeAssumptions
+  NewServerMetrics_unfold : FuncUnfold NewServerMetrics [] NewServerMetrics.impl
   WithServerHandlingTimeHistogram_unfold : FuncUnfold WithServerHandlingTimeHistogram [] WithServerHandlingTimeHistogram.impl
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
@@ -794,6 +839,7 @@ attribute [instance] Assumptions.ClientMetrics_instance
   Assumptions.labelsFromCtxFn_instance
   Assumptions.serverMetricsConfig_instance
   Assumptions.ServerMetricsOption_instance
+  Assumptions.NewServerMetrics_unfold
   Assumptions.WithServerHandlingTimeHistogram_unfold
   Assumptions.import_prometheus_Assumption
   Assumptions.import_grpc_Assumption

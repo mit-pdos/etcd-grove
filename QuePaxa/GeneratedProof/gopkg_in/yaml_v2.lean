@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import QuePaxa.ManualProof.gopkg_in.yaml_v2
 public import Perennial.Golang.Theory
 public import QuePaxa.Code.gopkg_in.yaml_v2
 

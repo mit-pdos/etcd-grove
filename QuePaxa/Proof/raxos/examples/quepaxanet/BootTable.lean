@@ -142,6 +142,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_genproto_googleapis_rpc_status : G pkg_id.google_golang_org.genproto.googleapis.rpc.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.genproto.googleapis.rpc.status
   e_google_golang_org_grpc_internal_status : G pkg_id.google_golang_org.grpc.internal.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.status
   e_google_golang_org_grpc_status : G pkg_id.google_golang_org.grpc.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status
+  e_internal_godebug : G pkg_id.internal.godebug = isPkgInit (PROP := IProp GF) pkg_id.internal.godebug
+  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_google_golang_org_grpc_keepalive : G pkg_id.google_golang_org.grpc.keepalive = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.keepalive
   e_maps : G pkg_id.maps = isPkgInit (PROP := IProp GF) pkg_id.maps
@@ -231,7 +233,7 @@ theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race True.intro
+  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.sync G :=
@@ -243,7 +245,7 @@ theorem wf_internal_synctest {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sync G :=
-  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_sync h, wf_internal_gomodel h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
+  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_gomodel h, wf_internal_sync h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
 
 theorem wf_io {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.io G :=
@@ -283,7 +285,7 @@ theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sort G :=
-  And.intro h.e_sort ⟨wf_math_bits h, wf_slices h, True.intro⟩
+  And.intro h.e_sort ⟨wf_internal_reflectlite h, wf_math_bits h, wf_slices h, True.intro⟩
 
 theorem wf_internal_strconv {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.strconv G :=
@@ -295,7 +297,7 @@ theorem wf_strconv {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_reflect {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.reflect G :=
-  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_iter h, wf_strconv h, wf_unsafe h, True.intro⟩
+  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_unsafe h, wf_iter h, wf_strconv h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -469,9 +471,17 @@ theorem wf_google_golang_org_grpc_status {G : GoString → IProp GF} (h : BootG 
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.status G :=
   And.intro h.e_google_golang_org_grpc_status ⟨wf_context h, wf_errors h, wf_fmt h, wf_google_golang_org_grpc_codes h, wf_google_golang_org_grpc_internal_status h, True.intro⟩
 
+theorem wf_internal_godebug {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.godebug G :=
+  And.intro h.e_internal_godebug True.intro
+
+theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.net.netip G :=
+  And.intro h.e_net_netip True.intro
+
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
-  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_strings h, True.intro⟩
+  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_internal_godebug h, wf_net_netip h, wf_strings h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.keepalive G :=
@@ -695,7 +705,7 @@ theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoSt
 theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) True.intro
+    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=
@@ -710,7 +720,7 @@ theorem wfO_internal_synctest {G : GoString → IProp GF} (h : BootG G) (S : Lis
 theorem wfO_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_sync h S hS, wfO_internal_gomodel h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
+    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_gomodel h S hS, wfO_internal_sync h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
 
 theorem wfO_io {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.io (gOff S G) :=
@@ -760,7 +770,7 @@ theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_sort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sort) ⟨wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
+    h.e_sort) ⟨wfO_internal_reflectlite h S hS, wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
 
 theorem wfO_internal_strconv {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.strconv (gOff S G) :=
@@ -775,7 +785,7 @@ theorem wfO_strconv {G : GoString → IProp GF} (h : BootG G) (S : List GoString
 theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.reflect (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.reflect ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_iter h S hS, wfO_strconv h S hS, wfO_unsafe h S hS, True.intro⟩
+    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_unsafe h S hS, wfO_iter h S hS, wfO_strconv h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=
@@ -992,10 +1002,20 @@ theorem wfO_google_golang_org_grpc_status {G : GoString → IProp GF} (h : BootG
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.status ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_status) ⟨wfO_context h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_google_golang_org_grpc_codes h S hS, wfO_google_golang_org_grpc_internal_status h S hS, True.intro⟩
 
+theorem wfO_internal_godebug {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.godebug (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.godebug ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_godebug) True.intro
+
+theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_net_netip) True.intro
+
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_strings h S hS, True.intro⟩
+    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_internal_godebug h S hS, wfO_net_netip h S hS, wfO_strings h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_keepalive {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.keepalive (gOff S G) :=

@@ -92,6 +92,10 @@ imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "s
 # fsExt each (models/os/stubs.go; GooseLang/Ext/Fs/Impl.lean), with their GooseLang models in
 # TrustedCode/os.lean. Until then `file`, `fileStat` and the functions were hand-written GooseLang
 # (TrustedCode/os.lean), the layouts with hand-stated field facts (`os.file.FieldAssumptions`).
+# (etcd-grove#94 N8, 2026-12-15) `Getpagesize` trusted: an `opaque` body (TrustedCode/os.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
 trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose", "fsDirClose", "fsOutClose",
   "fsFstat", "fsFtruncate", "fsFsync", "fsDirSync", "fsOutSync", "fsLstatDir", "fsRename",
   "fsUnlink", "fsRmdir", "fsDirReadNext", "fsPathKind", "fsWithCall",
@@ -102,6 +106,10 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need
   # the real arguments.
   "runtime_args",
+  # (etcd-grove#94 pinP, 2026-12-16) `checkPidfd`: an `opaque` body (TrustedCode/os.lean); nothing is
+  # claimed about it. The initializer only passes it to `sync.OnceValue` (`checkPidfdOnce`), which
+  # does not call it; its body probes `pidfd_open`/`waitid`/`pidfd_send_signal` (raw system calls).
+  "checkPidfd",
   # (2026-11-07) the initializer's standard streams, the user's decisions (Perennial fix-semantics
   # Case 33; TrustedCode/os.lean): `Stdin`/`Stdout` do nothing (variables not allocated); `Stderr`
   # allocates its variable and stores an arbitrary in-range address with no cell, not reserved
@@ -110,7 +118,15 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   "Stdin", "Stdout", "Stderr",
   # (zap-z2, 2026-11-23, as Perennial's os.toml) `runtime_beforeExit` (a `go:linkname` into the
   # runtime's `os_beforeExit`, which `Exit` calls): nothing (TrustedCode/os.lean)
-  "runtime_beforeExit"]
+  "runtime_beforeExit",
+  # (etcd-grove#94 N8) `Getpagesize`: see the comment above `trusted`
+  "Getpagesize",
+  # (etcd-grove#94 pinC boot, 2026-12-16) `setStickyBit` (file.go:351: `Stat`, then `Chmod`, names only), which the
+  # translated `Mkdir` calls only when `!supportsCreateWithStickyBit` (file.go:338; false on Linux,
+  # sticky_notbsd.go:9), and `Getwd` (getwd.go:26: `$PWD` checked against `.` by `stat`, else `syscall.Getwd`), which
+  # `path/filepath`'s translated `unixAbs` calls: `opaque` bodies (TrustedCode/os.lean); nothing is claimed about
+  # them. Until then names-only, translate-closure rows.
+  "setStickyBit", "Getwd"]
 
 # (2026-11-07) every type declaration goose supports, as Perennial's: the `var _ I = ...`
 # assertions convert to interface types

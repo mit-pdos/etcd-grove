@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
 public import Spec.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Perennial.Proof.time
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
 @[expose] public section
 
@@ -183,44 +184,35 @@ theorem mvcc.store.hashByRev.wp_proof
        ihave HcrevM : mvcc.crevUB (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
        · rw [mvcc.crevUB_withPhys]; iexact HcrevM
        wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM]
-         as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+         as %keep ⟨HtiR, Hkn, HcrevM, %K, Hkeep, -⟩
        · iframe #
          rw [mvcc.idxKnows_cert]
          iframe #
          isplitl []
          · rw [mvcc.idxCert_withPhys]; iexact Hcert
          ipureintro; exact HcM
-       ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
-       · iExactEq HcrevM; rfl
        (try wp_auto)
-       -- `exactKeep := false; if len(keep) == 0 && compactRev > 0 { keep, exactKeep =
-       -- s.kvindex.Keep(compactRev), true }` (the fork's 319645612, etcd-io/etcd PR #22515): the
-       -- hashed map is either `Keep`'s (the map's contents are not stated)
+       -- `exactKeep := false`; if `len(keep) == 0 && compactRev > 0`, `keep, exactKeep =
+       -- s.kvindex.Keep(compactRev), true` (etcd-io/etcd#22515), under the same index slot
        wp_apply (wp_map_len keep K (DFrac.own 1)) $$ [$Hkeep] as Hkeep
-       (try wp_auto)
-       all_goals (try wp_if_destruct)
+       wp_if_destruct
        all_goals (try wp_auto)
        all_goals (try wp_if_destruct)
        all_goals (try wp_auto)
-       -- (only the branch taken has the call)
-       all_goals (try
-         (iclear Hkeep
-          ihave HcrevM : mvcc.crevUB (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
-          · rw [mvcc.crevUB_withPhys]; iexact HcrevM
-          ihave HtiR : mvcc.idxReader o.ti (γ.withPhys p).idx $$ [HtiR]
-          · iExactEq HtiR; rfl
-          wp_apply (hKeep o.ti (γ.withPhys p).idx (.cert log) _ _ cm) $$ [$HtiR $HcrevM]
-            as %keep2 ⟨HtiR, -, HcrevM, %K2, Hkeep, -⟩
-          · iframe #
-            rw [mvcc.idxKnows_cert]
-            iframe #
-            isplitl []
-            · rw [mvcc.idxCert_withPhys]; iexact Hcert
-            ipureintro; exact HcM
-          ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
-          · iExactEq HcrevM; rfl
-          (try wp_auto)))
-       all_goals (-- `s.b.ReadTx()`, the walking read transaction
+       all_goals first
+         | (iclear Hkeep
+            wp_apply (hKeep o.ti _ (.cert log) _ _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+            · iframe #
+              isplitl []
+              · iExactEq Hti; rfl
+              ipureintro; exact HcM
+            (try wp_auto))
+         | skip
+       all_goals
+        (ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
+         · iExactEq HcrevM; rfl
+         (try wp_auto)
+         -- `s.b.ReadTx()`, the walking read transaction
          rw [Hbi]
          wp_apply HW as %rt #Hwalk
          (try wp_auto)
@@ -263,7 +255,7 @@ theorem mvcc.store.hashByRev.wp_proof
            iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
          (try wp_auto)
          -- `unsafeHashByRev(tx, compactRev, rev, keep, exactKeep)`: no error
-         wp_apply (hUH (GoInterface.ok rt) Tok es _ _ _ _ (DFrac.own 1) _) $$ [$Hfe $Htok $Hkeep]
+         wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep _ (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
            as %h %err ⟨%Herr, Htok, -⟩
          · ipureintro; exact Hes
          (try wp_auto)

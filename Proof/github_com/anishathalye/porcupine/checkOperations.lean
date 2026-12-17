@@ -91,15 +91,13 @@ theorem checkOperations.wp_proof
       wp_apply wp_checkParallel σ S m' lsl [esl] [histOf ops] verbose dur rfl (by simp)
         $$ [] as %r %info ⟨%Hr, #Hli⟩
       · iframe #
-        isplitr
-        · iexists histOf ops
-          rw [Hhio]
-          iframe #
-          ipureintro
-          refine ⟨rfl, Hes, ?_⟩
-          have := Hops.1
-          simp only [histOf, List.length_map]; omega
-        · iapply BigSepL.bigSepL_nil.2; iempintro
+        iexists histOf ops
+        rw [Hhio]
+        iframe #
+        ipureintro
+        refine ⟨rfl, Hes, ?_⟩
+        have := Hops.1
+        simp only [histOf, List.length_map]; omega
       iapply HΦ
       isplitr
       · ipureintro

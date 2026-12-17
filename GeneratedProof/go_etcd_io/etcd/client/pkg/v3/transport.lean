@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.go_uber_org.zap

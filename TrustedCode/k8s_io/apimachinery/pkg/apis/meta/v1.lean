@@ -45,6 +45,15 @@ entry of whatever instance, which an instance binding it to a non-returning body
 (etcd-grove#94). -/
 opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
+/-! ### The names-only functions and methods the proofs' axioms speak of (etcd-grove#94 N9b, 2026-12-15)
+
+Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
+`Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). **Not models**: the claim made about
+each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apimachinery/pkg/apis/meta/v1/ImplOk.lean`). -/
+
+/-- `helpers.go:36` (apimachinery `0b7d352f711c`) `func LabelSelectorAsSelector(ps *LabelSelector) (labels.Selector, error)`: `Nothing()` for `nil`, `Everything()` for an empty selector, else the requirements of `MatchLabels` and `MatchExpressions` (`labels.NewRequirement`), an error on an invalid one. Claim: `LabelSelectorAsSelector.implOk`. -/
+opaque LabelSelectorAsSelector.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

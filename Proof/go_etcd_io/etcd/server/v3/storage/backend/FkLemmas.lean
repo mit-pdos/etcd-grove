@@ -6,6 +6,7 @@ The compaction keys' tracked absence (`fkKey`, `Model2.lean`; the backend-compac
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.WritebackLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchLemmas
 
 @[expose] public section
 

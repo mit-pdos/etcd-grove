@@ -8,6 +8,7 @@ public import Perennial.Code.sort
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.pkg.v3.netutil
 
 @[expose] public section
 
@@ -101,6 +102,157 @@ noncomputable def urlsHostNormalizedEqual.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- resolveTCPAddrs is a convenience wrapper for net.ResolveTCPAddr.
+    resolveTCPAddrs return a new set of url.URLs, in which all DNS hostnames
+    are resolved.
+
+    go: netutil.go:66:6 -/
+noncomputable def resolveTCPAddrs.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Lam "lg"
+  (Lam "urls"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "urls" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Var "urls"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))]))) (Val #())) (Val #(W64 0)))
+  (Let "newurls" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Var "newurls"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Var "urls"))
+  (Let "us" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.net.url.URL.ty)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "us"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.net.url.URL.ty)]))) (Val #())) (Var "$a0"))))
+  (Let "nus" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Var "newurls"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "nus"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType _root_.Perennial.net.url.URL.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Pair (Var "newurls") (Var "$r0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "nus"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.net.url.URL.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (Let "u" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.url.URL.ty))) (Var "$value"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.url.URL.ty))) (Var "u"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve resolveURL []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "h" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "h")) (Val #(go!""))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "h"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Host"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "nus")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"failed to resolve %q (%w)"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"String"))) (Var "u")) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "h") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key"))))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "us"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.net.url.URL.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (Let "u" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.url.URL.ty))) (Var "$value"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"String"))) (Var "u")) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.url.Parse []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "nu" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.url.URL.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "nu")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.url.URL.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Var "nus")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"failed to parse %q (%w)"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"String"))) (Var "u")) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Pair (Var "nu") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Pair (Var "nus") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Pair (Var "us") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Pair (Var "newurls") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.net.url.URL.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- urlsEqual checks equality of url.URLS between two arrays.
     This check pass even if an URL is in hostname and opposite is in IP address.
@@ -492,24 +644,24 @@ goose config): no Lean name, allocation or initialization step, so no translated
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
 panic, and has no effect beyond the variable), for the reason given.
 
-- `resolveTCPAddr` (`var resolveTCPAddr = resolveTCPAddrDefault`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+- `resolveTCPAddr` (`var resolveTCPAddr = resolveTCPAddrDefault`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
 `errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
 only, never called by the translated functions.
-- `errNoDefaultRoute` (`var errNoDefaultRoute = fmt.Errorf("could not find default route")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+- `errNoDefaultRoute` (`var errNoDefaultRoute = fmt.Errorf("could not find default route")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
 `errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
 only, never called by the translated functions.
-- `errNoDefaultHost` (`var errNoDefaultHost = fmt.Errorf("could not find default host")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+- `errNoDefaultHost` (`var errNoDefaultHost = fmt.Errorf("could not find default host")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
 `errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
 only, never called by the translated functions.
-- `errNoDefaultInterface` (`var errNoDefaultInterface = fmt.Errorf("could not find default interface")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+- `errNoDefaultInterface` (`var errNoDefaultInterface = fmt.Errorf("could not find default interface")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
 `errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
 only, never called by the translated functions.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.resolveTCPAddr", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var resolveTCPAddr = resolveTCPAddrDefault"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultRoute", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultRoute = fmt.Errorf(\"could not find default route\")"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultHost", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultHost = fmt.Errorf(\"could not find default host\")"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultInterface", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultInterface = fmt.Errorf(\"could not find default interface\")"⟩]
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.resolveTCPAddr", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var resolveTCPAddr = resolveTCPAddrDefault"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultRoute", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultRoute = fmt.Errorf(\"could not find default route\")"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultHost", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultHost = fmt.Errorf(\"could not find default host\")"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultInterface", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultInterface = fmt.Errorf(\"could not find default interface\")"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.netutil where
   pkgImportedPkgs := [pkg_id.net.url, pkg_id.context, pkg_id.fmt, pkg_id.sort, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.types]
@@ -540,6 +692,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   urlsHostNormalizedEqual_unfold : FuncUnfold urlsHostNormalizedEqual [] urlsHostNormalizedEqual.impl
+  normalizeHost_unfold : FuncUnfold normalizeHost [] normalizeHost.impl
+  resolveTCPAddrs_unfold : FuncUnfold resolveTCPAddrs [] resolveTCPAddrs.impl
+  resolveURL_unfold : FuncUnfold resolveURL [] resolveURL.impl
   urlsEqual_unfold : FuncUnfold urlsEqual [] urlsEqual.impl
   URLStringsEqual_unfold : FuncUnfold URLStringsEqual [] URLStringsEqual.impl
   urlsToStrings_unfold : FuncUnfold urlsToStrings [] urlsToStrings.impl
@@ -552,6 +707,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
 
 attribute [instance] Assumptions.urlsHostNormalizedEqual_unfold
+  Assumptions.normalizeHost_unfold
+  Assumptions.resolveTCPAddrs_unfold
+  Assumptions.resolveURL_unfold
   Assumptions.urlsEqual_unfold
   Assumptions.URLStringsEqual_unfold
   Assumptions.urlsToStrings_unfold

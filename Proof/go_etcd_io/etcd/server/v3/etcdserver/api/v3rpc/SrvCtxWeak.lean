@@ -259,7 +259,7 @@ theorem srvCtxWeak_of_isContext (c : GoInterfaceOk) (s : context.ContextDesc (IP
     context.isContext c s ⊢ srvCtxWeak c s := by
   iintro #H
   unfold context.isContext context.isContextDef
-  icases H with ⟨#HDeadline, #HDone, #HErr, #HValue, #HErrDone, #HDoneFresh, #HParentCC, #Hcci⟩
+  icases H with ⟨#HDeadline, #HDone, #HErr, #HValue, #HErrDone, #HDoneFresh, #HParentCC, #Hcci, -⟩
   ihave #HErrU := HErr $$ %Broadcast.Unknown
   unfold srvCtxWeak
   iframe #

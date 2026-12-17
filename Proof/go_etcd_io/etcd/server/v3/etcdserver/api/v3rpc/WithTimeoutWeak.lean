@@ -38,7 +38,8 @@ a new context `ctx'` with a cancel function that may be called any number of tim
 `v3rpc.ctxChildErr` (Perennial's `isContext` clauses of the `*timerCtx` it is, with its `Err()`
 returning `nil`, a context error or etcd's no-leader error, and the `*cancelCtx` it embeds stated as
 `context.madeCancelCtx`) under the descriptor `wp_WithTimeout` gives (deadline `d`, Done proposition
-`True`, fresh names `γ'`), and `ctxValueFrom parent ctx'` (its `Context` field is `parent`).
+`True`, fresh names `γ'`), and its `Context` field (`parent`: `ctxField` of the `*timerCtx`'s embedded `*cancelCtx`, or of the `*cancelCtx`;
+`ctxValueFrom parent ctx'` follows, `v3rpc.withTimeoutWeak_valueFrom`).
 
 Its post is Perennial's `context.WithTimeout.spec`'s (`Perennial/Spec/context/WithTimeout.lean`),
 with `isContext ctx'` replaced by `ctxChildErr ctx'`, which differs from `isContext` only in its `Err`
@@ -96,6 +97,19 @@ cause error by `ctxCauseOk parent`. `c.Value(&cancelCtxKey)` returns its embedde
 (`:446-457, 550-575`), and `Cause` reads `cause` under `c.mu` after that `Err()` returned (ii). Go evidence: `TestCauseCancellable` (a `WithTimeout` child of the
 wrapper and of a `WithValue` of it: `Cause` is `ErrGRPCNoLeader`, `Canceled` or `DeadlineExceeded`).
 
+(#94 `dyn`, 2026-12-15) `ctx'`'s type: a `*timerCtx` or a `*cancelCtx` (`ctx'.ty`, a disjunction):
+`WithDeadlineCause` returns `WithCancel(parent)` when the parent's deadline is earlier
+(`:637-640`), a `*cancelCtx` (`:241-243`, `withCancel` `:274-281`), else `c := &timerCtx{...}`
+(`:641-643`), returned at `:648` and `:657`; so the methods `ctxChildErr ctx'` claims (`Deadline`,
+`Done`, `Err`, `Value`) are those of one of the two types, which `context.Assumptions` pins to their
+translated bodies.
+
+(#94 `dyn`, pinS ctx, 2026-12-16) The post states `ctx'`'s `Context` field instead of `ctxValueFrom parent
+ctx'` (which claimed the `Value` of the root of `parent`'s chain, a type nothing fixes, though it only
+passes on `parent`'s): `propagateCancel` writes `c.Context = parent` first (`:477`), for the `*timerCtx`
+(`WithDeadlineCause` `:644`, on its embedded `cancelCtx`) and for `withCancel`'s `*cancelCtx` (`:279`), and
+nothing writes it again. `ctxValueFrom` is the theorem `v3rpc.withTimeoutWeak_valueFrom`.
+
 Not claimed: anything of `parent` beyond `srvCtxWeak`; the child's `Err` before `Done` is not
 claimed nil (its timer or a cancel may have stored the error first). -/
 axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
@@ -106,12 +120,37 @@ axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent :
         (Val #(timeout)))
     {{ (ctx' : GoInterfaceOk) (γ' : context.ContextNames) (cancel : GoFunc) (d : time.Time),
         RET (PairV #(interface.ok ctx') #cancel);
+        ⌜ctx'.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty ∨
+          ctx'.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
         levelTok v3rpc.ctxErrLvl ∗
         □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗
           WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
         v3rpc.ctxChildErr ctx'
           { pd with Deadline := some d, PDone := iprop(True), Done_gn := γ' } ∗
-        context.ctxValueFrom parent ctx' ∗ v3rpc.ctxCauseOk ctx' }}
+        ((∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.timerCtx.ty) #c⌝ ∗
+            _root_.Perennial.context.ctxField (_root_.Perennial.context.tcc c) ↦□
+              (interface.ok parent : GoInterface)) ∨
+          (∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c⌝ ∗
+            _root_.Perennial.context.ctxField c ↦□ (interface.ok parent : GoInterface))) ∗
+        v3rpc.ctxCauseOk ctx' }}
+
+/-- **`ctxValueFrom parent ctx'` of `v3rpc.wp_WithTimeout_weak`'s child** (#94 `dyn`, pinS ctx): from
+its `Context` field (Perennial's `ctxValueFrom_timer`/`ctxValueFrom_cancel`). -/
+theorem v3rpc.withTimeoutWeak_valueFrom (parent ctx' : GoInterfaceOk) :
+    ((∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.timerCtx.ty) #c⌝ ∗
+        _root_.Perennial.context.ctxField (_root_.Perennial.context.tcc c) ↦□
+          (interface.ok parent : GoInterface)) ∨
+      (∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c⌝ ∗
+        _root_.Perennial.context.ctxField c ↦□ (interface.ok parent : GoInterface))) ⊢
+      context.ctxValueFrom (GF := GF) parent ctx' := by
+  iintro H
+  icases H with (⟨%c, %hc, #Hf⟩ | ⟨%c, %hc, #Hf⟩)
+  · subst hc
+    iapply _root_.Perennial.context.ctxValueFrom_timer
+    iexact Hf
+  · subst hc
+    iapply _root_.Perennial.context.ctxValueFrom_cancel
+    iexact Hf
 
 end axiom_
 

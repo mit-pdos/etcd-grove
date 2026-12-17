@@ -1,5 +1,25 @@
 # Names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): what `net/url.parseHost`'s body names, on the
-# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`). No package
-# translated here imports this one, so its initializer never runs.
+# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`).
+# (etcd-grove#94 pinC boot, 2026-12-16) `net/url` imports it (`Code/net/url.toml`), so that its
+# `Assumptions` pin the two functions `parseHost` calls, `ParseAddr` (netip.go:114) and `Addr.Is4`
+# (netip.go:460): `opaque` bodies (TrustedCode/net/netip.lean), the same in every semantics instance;
+# nothing is claimed about them. Until then names-only, translate-closure rows of every axiom whose classes
+# pin `parseHost`. Importing it now runs its initializer: the two sentinels below are `[[skip]]`ped.
 translate = ["!*"]
 imports = ["!*"]
+trusted = ["ParseAddr", "Addr.Is4"]
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a reference to
+# one from translated code, so no verified code reads them; the reason says why not running the initializer is
+# unobservable.
+[[skip]]
+names = ["z4", "z6noz"]
+reason = """
+`z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the
+sentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its
+handle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later
+`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make
+`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads
+either variable."""
+# --- end of skipped package variables ---

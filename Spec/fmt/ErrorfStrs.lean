@@ -14,7 +14,8 @@ that could panic or have an effect: a `[]string` under `%q`/`%v` is printed elem
 caller holds a fraction of (given back); a `FileMode` has a `String()` method (`io/fs/fs.go`), which
 `fmt` calls under `%q`/`%v`: it writes at most 13 + 1 + 9 = 23 bytes into its own `[32]byte` and returns
 `string(buf[:w])`, never panicking and touching nothing else. Go then returns an `*errors.errorString`
-(no `%w`), non-nil, whose `Error()` returns a string (`errOk`): all the post says. (`wal-leaf5`.)
+(no `%w`), a `*fmt.wrapError` or a `*fmt.wrapErrors` (a `%w` directive, of any argument: the spec), non-nil,
+whose `Error()` returns a string (`errOk`), and which of the three it is: all the post says. (`wal-leaf5`.)
 Lean-first.
 -/
 module
@@ -46,14 +47,25 @@ def fmt.strArgOk : GoInterface → IProp GF
       ∃ (sl : GoSlice) (q : DFrac) (vs : List GoString),
         ⌜ii.ty = go.GoType.SliceType go.string ∧ ii.v = #sl⌝ ∗ sl ↦*{q} vs)
 
-/-- See the file header. -/
+/-- See the file header. (#94 `dyn`, 2026-12-15) The post also pins the error's dynamic type to the
+three Go's `Errorf` returns (go1.27.3 `src/fmt/errors.go`): `errors.New(format)` when there is nothing
+to format (`:31`, `errors.go:64-65` of `src/errors`: `&errorString{text}`), else `errors.New(s)` with no
+`%w` directive (`:46`), a `*wrapError` with one (`:48-50`) and a `*wrapErrors` with several (`:64`).
+`doPrintf` records every `%w` directive's argument in `wrappedErrs` whatever the argument
+(`src/fmt/print.go:1052`, `:1147`), so a `%w` of one of this spec's non-error arguments still gives a
+`*wrapError` (holding a nil `err`): all three are reachable. Each type's `Error` is translated
+(`errors.errorString.Error`, `fmt.wrapError.Error`, `fmt.wrapErrors.Error`, pinned by `fmt.Assumptions`
+and its `errors` import), so `errOk err`'s `Error()` is a claim about those bodies. -/
 abbrev fmt.ErrorfStrs.spec : Prop :=
   ∀ (format : GoString) (args_sl : GoSlice) (args : List GoInterface) (dq : DFrac),
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} args ∗
         [∗list] a ∈ args, fmt.strArgOk a }}
       (App (App (Val (@! _root_.Perennial.fmt.Errorf)) (Val #format)) (Val #args_sl))
     {{ (err : GoInterfaceOk), RET #(interface.ok err); args_sl ↦*{dq} args ∗
-        ([∗list] a ∈ args, fmt.strArgOk a) ∗ errOk err }}
+        ([∗list] a ∈ args, fmt.strArgOk a) ∗ errOk err ∗
+        ⌜err.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+          err.ty = go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty ∨
+          err.ty = go.GoType.PointerType _root_.Perennial.fmt.wrapErrors.ty⌝ }}
 
 end spec
 

@@ -132,7 +132,7 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
 open Iris.Std Fs backend storage
 
-theorem memberRestart_spender_at (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberRestart_spender_at [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (γ : ServerRaftNames) (k : KVNames) (id : w64)
     (γA : ApplyNames) (ρw : GName) (s : Loc) (c0 : Nat)
     (γB : BNames) (I J : Ino) (idx : w64) (A : List EntryModel) (hA : uint.nat idx = A.length) :

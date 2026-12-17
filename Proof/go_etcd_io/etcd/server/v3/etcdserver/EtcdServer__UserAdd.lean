@@ -59,7 +59,7 @@ theorem EtcdServer.UserAdd.wp_proof
         iapply HΦ; ileft; iframe HP
         isplitr
         · ipureintro; exact ⟨rfl, by simp⟩
-        rcases hk with hp | ⟨hic, hc⟩
+        rcases hk with ⟨hp, -⟩ | ⟨hic, hc⟩
         · iapply applyErrIs_leaf _ ⟨hp, hl, hIs, hG, hF⟩
           iunfold errMsgOk; iexact Hm
         · iapply applyErrIs_valLeaf _ hl hIs (errKeyOk_invalidCost _ hic hc).1
@@ -181,7 +181,7 @@ theorem EtcdServer.UserAdd.wp_proof
           iapply HΦ; ileft; iframe HP
           isplitr
           · ipureintro; exact ⟨rfl, by simp⟩
-          rcases hk with hp | ⟨hic, hc⟩
+          rcases hk with ⟨hp, -⟩ | ⟨hic, hc⟩
           · iapply applyErrIs_leaf _ ⟨hp, hl, hIs, hG, hF⟩
             iunfold errMsgOk; iexact Hm
           · iapply applyErrIs_valLeaf _ hl hIs (errKeyOk_invalidCost _ hic hc).1

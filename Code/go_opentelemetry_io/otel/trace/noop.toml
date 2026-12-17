@@ -2,9 +2,16 @@
 # (`noop.NewTracerProvider().Tracer(instrumentationScope)`, its package variable's initializer):
 # the provider and its `Tracer` with their bodies; the span type and its instance (`noopSpanInstance`,
 # `Span{}` as a `trace.Span`), and the package's interface assertions (`var _ I = T{}`). `Tracer.Start`
-# is names-only (its call goes through `traceutil.Tracer.Start`'s trust-boundary spec).
+# was names-only (its call goes through `traceutil.Tracer.Start`'s trust-boundary spec) until #94 pinS (below).
+# (#94 pinS ctx, 2026-12-16) the six methods of the no-op `Span` that `trace.isSpan` names (`End`, `AddEvent`,
+# `RecordError`, `IsRecording`, `SetAttributes`, `SetStatus`: empty bodies, `IsRecording` returns false,
+# `noop.go:87-103`), with their bodies; and `Tracer.Start`, trusted: an `opaque` body
+# (`TrustedCode/go_opentelemetry_io/otel/trace/noop.lean`), the claim made about it the trust-boundary axiom
+# `traceutil.Tracer.Start.implOk` (`Proof/go_etcd_io/etcd/pkg/v3/traceutil/Tracer__Start.lean`), with a witness.
 translate = ["!*", "_", "TracerProvider", "NewTracerProvider", "TracerProvider.Tracer", "Tracer",
-  "Span", "noopSpanInstance"]
+  "Span", "noopSpanInstance", "Span.End", "Span.AddEvent", "Span.RecordError", "Span.IsRecording",
+  "Span.SetAttributes", "Span.SetStatus"]
+trusted = ["Tracer.Start"]
 imports = ["!*", "go.opentelemetry.io/otel/trace", "go.opentelemetry.io/otel/trace/embedded",
   "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/codes", "context"]
 

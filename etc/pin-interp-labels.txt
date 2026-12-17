@@ -1,0 +1,19 @@
+# G-6 labels of interpretations (etc/pin-check.py, INTERP_LABELS): OPAQUE LABEL: REASON.
+Perennial.EtcdGrove.http.respWriterOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.respHdrsOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.bodyReaderOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.bodyFailedOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.bodyStreamOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.respReaderOpq consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.respCloserRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.netErrRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.readErrOfRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.respReadAnyRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.reqRestRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.reqCtxRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.reqStreamRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.srvHandedRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.srvReqCtxRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.muxOwn consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.transportErrRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it
+Perennial.EtcdGrove.http.transportOkRaw consistency-only: net/http unit, pinH H1v (Proof/net/http/Interp.lean): no server accepts, no dial succeeds; #24 phase 7 S5 replaces it

@@ -1,11 +1,13 @@
 # (project etcd's part `LinuxFs/`, WAL leaf specs, 2026-11-13; Perennial does not translate it)
 # `path/filepath`'s lexical core on Unix, with bodies: `Clean` over `lazybuf`, `Base`, `Dir`, `Ext`,
-# `IsAbs`, `VolumeName` (empty on Unix), `FromSlash` (the identity on Unix: `replaceStringByte`,
-# which it never reaches there, stays names-only), and `errInvalidPath` (what importing it runs).
+# `IsAbs`, `VolumeName` (empty on Unix), `FromSlash` (the identity on Unix), and `errInvalidPath` (what
+# importing it runs). (etcd-grove#94 pinC boot, 2026-12-16) `replaceStringByte` (path.go:191, over
+# `stringslite.IndexByte`), which `FromSlash` never reaches on Unix (path.go:185): with its body, so that
+# `FromSlash`'s callee is pinned; until then names-only, a translate-closure row.
 # Proved in `Proof/internal/filepathlite/`.
 translate = ["!*", "lazybuf", "lazybuf.index", "lazybuf.append", "lazybuf.string", "Clean",
   "IsPathSeparator", "volumeNameLen", "VolumeName", "FromSlash", "postClean", "Base", "Dir", "Ext",
-  "IsAbs", "errInvalidPath", "Separator"]
+  "IsAbs", "errInvalidPath", "Separator", "replaceStringByte"]
 imports = ["!*", "errors", "internal/stringslite"]
 
 # translate the definitions of all type declarations goose supports

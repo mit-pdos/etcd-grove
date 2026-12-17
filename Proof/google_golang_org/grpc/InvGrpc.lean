@@ -357,9 +357,14 @@ none), and the dynamic type is not in `afterFuncer`'s type set (the assertion fa
 `type_assert2_interface_step` decides it by `typeSetContains`, which `go_type_set` evaluates from the
 type's method set; Go's own rule, an `AfterFunc` of another signature does not satisfy it). Then
 `propagateCancel` starts its goroutine, which only calls `Done()`, `Err()` and `Cause` (`ctxDone`,
-`ctxErrsErr`, this). -/
+`ctxErrsErr`, this). (pinE fix (b), 2026-12-16, approved by coordinator-E, #91 7783639975) The `Value`
+fact in Perennial's chain form (`context.ctxValue`: both `ci.Value(k)` and `context.value(ci, k)`), not
+the WP form of `ci.Value` alone: a `*valueCtx` over `ci` (`withVersion`, `WithRequireLeader`) answers
+through `context.value(ci, k)`, which the WP form does not describe (`ctxValue_valueCtx` carries the
+chain form across it). A producer of a type `value()` does not special-case gets it from its own
+`Value` spec (`ctxWithCancelOk_raw`). -/
 def ctxWithCancelOk (ci : GoInterfaceOk) : IProp GF :=
-  iprop(EtcdGrove.context.valueAt ci _root_.Perennial.context.cancelCtxKeyAny
+  iprop(_root_.Perennial.context.ctxValue ci _root_.Perennial.context.cancelCtxKeyAny
       (fun v => ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
         vi.ty ≠ go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) ∗
     ⌜go.typeSetContains ci.ty _root_.Perennial.context.afterFuncer.ty = false⌝)
@@ -367,6 +372,25 @@ def ctxWithCancelOk (ci : GoInterfaceOk) : IProp GF :=
 instance ctxWithCancelOk_persistent (ci : GoInterfaceOk) :
     Persistent (ctxWithCancelOk (GF := GF) ci) := by
   unfold ctxWithCancelOk; infer_instance
+
+/-- **`ctxWithCancelOk` of a context of a type `context.value()` does not special-case** (k8s's
+`channelContext`), from the WP form of its own `Value` (through Perennial's `foreignCtxValue` root). -/
+theorem ctxWithCancelOk_raw (ci : GoInterfaceOk)
+    (hty : ci.ty ∉ _root_.Perennial.context.valueSpecialTypes)
+    (haf : go.typeSetContains ci.ty _root_.Perennial.context.afterFuncer.ty = false) :
+    EtcdGrove.context.valueAt (GF := GF) ci _root_.Perennial.context.cancelCtxKeyAny
+      (fun v => ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
+        vi.ty ≠ go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) ⊢
+      ctxWithCancelOk ci := by
+  iintro #Hv
+  unfold ctxWithCancelOk
+  isplitl
+  · iapply _root_.Perennial.context.ctxValue_foreign
+    iapply _root_.Perennial.context.foreignCtxValue_intro
+    isplitl []
+    · ipureintro; exact hty
+    · iunfold EtcdGrove.context.valueAt at Hv; iexact Hv
+  · ipureintro; exact haf
 
 /-- **A context that is never done: its `Done()` returns the nil channel and its `Err()` returns
 `nil`** (persistent; the vertical slice's unit V2): `context.TODO()` and `context.Background()` (an
@@ -414,7 +438,14 @@ whose `parentCancelCtx` finds a `*cancelCtx`). (errors-is-deadline, 2026-11-23, 
 An error of dynamic type `deadlineExceededError` holds `deadlineExceededError{}`. Go guarantees this
 by typing (the type's only value), but the model has no typing of interface values. It is what
 `errors.Is(err, context.DeadlineExceeded)` needs to compare the error with its target
-(`errors.IsDeadlineExceeded`, the client's `contextErrToGRPCErr`). -/
+(`errors.IsDeadlineExceeded`, the client's `contextErrToGRPCErr`). (pinE ctxerr, 2026-12-16; etcd-grove#94 `dyn`)
+A non-nil error is of one of the two dynamic types Go's two context errors have: `*errors.errorString`
+(`context.Canceled`, `errors.New("context canceled")`, go1.27.3 `context/context.go:168`) or
+`deadlineExceededError` holding `{}` (`context.DeadlineExceeded`, `context.go:172`); and `statusErrOk err` is
+stated beside that fact (inside the non-nil case; `statusErrOk nil` holds, `ctxErrRet_split` gives the
+former shape), so that the methods it claims (`Error`, `Is`) are those types'. Every producer returns
+`Canceled` or `DeadlineExceeded`: Perennial's context model (`context.ErrAny`, `ctxErrClientAllW_of`),
+k8s's `channelContext.Err` (`Canceled`, `chanCtx_ok`), quiet contexts and `TODO`/`Background` (`nil`). -/
 def ctxErrsErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IProp GF :=
   iprop(□ ∀ (cl : Broadcast) (Φ : val → IProp GF),
     (match cl with
@@ -425,19 +456,52 @@ def ctxErrsErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) : IPro
          | .Done => iprop(⌜err ≠ interface.nil⌝)
          | _ => if err = interface.nil then iprop(True)
                 else context.ContextClosed cd.Done_gn) -∗
-        ⌜clientErr err⌝ -∗ go_etcd_io.etcd.cache.v3.statusErrOk err -∗
-        go_etcd_io.etcd.cache.v3.errCellOk err -∗
+        ⌜clientErr err⌝ -∗ go_etcd_io.etcd.cache.v3.errCellOk err -∗
         (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
           ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
             go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
-            (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
-              e.v = #(zero_val _root_.Perennial.context.deadlineExceededError))⌝ ∗
-          go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
+            (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+              (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+                e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+          go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) -∗ Φ #err) -∗
     WP (App (Val #(methods ci.ty go!"Err" ci.v)) (Val #())) {{ Φ }})
 
 instance ctxErrsErr_persistent (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     Persistent (ctxErrsErr (GF := GF) ci cd) := by
   unfold ctxErrsErr; infer_instance
+
+/-- **`ctxErrsErr`'s error, in the form it had until 2026-12-16** (pinE ctxerr): `statusErrOk err`, and a
+non-nil error is a context error whose `deadlineExceededError`-typed value is `{}`. For the consumers
+of `ctxErrsErr`/`ctxErrClient`, which until then took `statusErrOk err` as a premise of its own. -/
+theorem ctxErrRet_split (err : GoInterface) :
+    (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
+      ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
+        go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
+        (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+          (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+            e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) ⊢
+    go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+    (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
+      ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
+        go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
+        (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
+          e.v = #(zero_val _root_.Perennial.context.deadlineExceededError))⌝ ∗
+      go_etcd_io.etcd.cache.v3.errorMsgIs e m) := by
+  iintro (%Hn | ⟨%e, %m, %H, Hs, Hm⟩)
+  · subst Hn
+    isplitl []
+    · iapply go_etcd_io.etcd.cache.v3.statusErrOk_nil
+    · ileft; ipureintro; rfl
+  · iframe Hs
+    iright; iexists e, m
+    iframe Hm
+    ipureintro
+    obtain ⟨h1, h2, h3, h4⟩ := H
+    refine ⟨h1, h2, h3, fun hd => ?_⟩
+    rcases h4 with h4 | h4
+    · exact absurd (hd.symm.trans h4) (_root_.Perennial.context.deadlineExceededError_ne_ptr _)
+    · exact h4.2
 
 /-- **`ch` is a Done channel of a context described by `cd`** (persistent; premise fixes 5,
 2026-11-10, approved by etcd-grove-81): the nil channel (a receive from it never proceeds), or a
@@ -704,6 +768,26 @@ instance ctxCanceledIs_persistent (ctx : GoInterfaceOk) :
     Persistent (ctxCanceledIs (GF := GF) ctx) := by
   unfold ctxCanceledIs; infer_instance
 
+/-- **The error of a call that fails at once** (persistent; #94 dyn, 2026-12-15: `grpcInvokerDone`'s
+error, out of its post so that the post can state it at its dynamic type): a non-nil status error
+(`hasGRPCStatus`) grpc's `status` accepts (`statusErrOk`), of code `Canceled`. -/
+def grpcCanceledErr (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∗
+    go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err (W32 1))
+
+instance grpcCanceledErr_persistent (err : GoInterface) : Persistent (grpcCanceledErr (GF := GF) err) := by
+  unfold grpcCanceledErr; infer_instance
+
+omit peer_sem in
+/-- `grpcInvokerDone`'s error, at its dynamic type, is a `grpcCanceledErr`. -/
+theorem grpcCanceledErr_of_typed (err : GoInterface) :
+    (∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+      grpcCanceledErr (GF := GF) (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)) ⊢
+    grpcCanceledErr err := by
+  iintro ⟨%l, %He, H⟩
+  subst He
+  iexact H
+
 /-- **A call grpc's `invoke` fails at once, with `codes.Canceled`** (persistent; grpc-trusted-T, T4,
 2026-11-24; interim, retired with `grpcInvokerOk` by S3's proof of `invoke` over the model; what
 `ClientConn.Invoke`'s axiom promises of its final invoker beside `grpcInvokerOk`): a call of `inv` on
@@ -731,7 +815,12 @@ a `WithTimeout`, which may give `DeadlineExceeded` first; `grpcResolverAt`'s con
 `notes/axiom-review/grpc-driver-interim.md`. As the attempt contract (`grpcInvokerOk`), the call is
 lent a resource `R` of the connection's family `Ok` and gives it back untouched (merge of decision 1b's
 `clientRes`, 2026-11-25: an invoker reached through a chain at the connection's resource, e.g. etcd's
-`levelTok 0`, meets it only so; at grpc's own `invoke` the frame rule gives it). -/
+`levelTok 0`, meets it only so; at grpc's own `invoke` the frame rule gives it). (#94 dyn, 2026-12-15)
+The error is a `*status.Error` (stated at that dynamic type, so that its `Error`/`Is` are the translated
+methods of `internal/status`, not an instance's choice): each source above is `status.Error` or
+`status.FromContextError(...).Err()` (`(*Status).Err` returns `&Error{s: s}`, grpc-go v1.84.0
+`internal/status/status.go:125-130`), `ErrClientConnClosing` (`clientconn.go:70`) or
+`errContextCanceled` (`rpc_util.go:1129`), both `status.Error`. -/
 def grpcInvokerDone (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (method : GoString)
       (req reply : GoInterface) (opts : GoSlice) (vs : List GoInterface) (ps : List Loc) (R : IProp GF),
@@ -739,12 +828,57 @@ def grpcInvokerDone (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) : IProp
         ctxOk ctx cd ∗ opts ↦*□ vs ∗ ⌜∀ v ∈ vs, grpcOptOk ps v⌝ ∗ ([∗list] p ∈ ps, grpcPeerBuf p) }}
       (invokerCall inv #(GoInterface.ok ctx) #method #req #reply #conn #opts)
     {{ (err : GoInterface), RET #err; R ∗ ([∗list] p ∈ ps, grpcPeerBuf p) ∗
-        ⌜err ≠ GoInterface.nil ∧ go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∗
-        go_etcd_io.etcd.cache.v3.statusErrOk err ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err (W32 1) }})
+        ∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+          grpcCanceledErr (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l) }})
 
 instance grpcInvokerDone_persistent (conn : Loc) (Ok : IProp GF → Prop) (inv : GoFunc) :
     Persistent (grpcInvokerDone (GF := GF) conn Ok inv) := by
   unfold grpcInvokerDone; infer_instance
+
+/-- **An attempt's error outcome** (#94 dyn, 2026-12-15: `grpcInvokerOk`'s error arm, out of its post,
+its text unchanged, so that the post can state it at the error's dynamic type, `grpcAttemptErr`): a
+non-nil client error grpc's `status` accepts, no caller's `errors.New` value, `out` back, not etcd's
+learner error, a status error or `io.EOF`, whose description `d` is no refusal when the connection's
+addresses or the method's entries say so, and the caller's `Ψe d` for a handler's description. -/
+def grpcAttemptErrArm (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+    go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
+    (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
+    ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+    ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
+      d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
+    (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
+    (⌜d ∈ handlerDescs⌝ -∗ Ψe d))
+
+/-- **An attempt's error outcome at its dynamic type** (#94 dyn, 2026-12-15; `grpcInvokerOk`'s error
+arm): `grpcAttemptErrArm` of a `*status.Error` or of a `*errors.errorString` (`io.EOF`'s value), the
+error stated as that value so that the methods its facts call (`Error`, `Is`, `GRPCStatus`) are the
+translated ones of `internal/status` and `errors`, not whatever an instance's method table holds.
+True of grpc-go v1.84.0 under the bounds `grpcInvokerOk` names: `invoke` (`call.go:69-97`) returns
+`newClientStream`'s, `SendMsg`'s, `CloseSend`'s and `RecvMsg`'s errors, or `status.Error(codes.Internal,
+...)` (`:94`); each is a status error grpc makes (`status.Error`/`Errorf`/`FromContextError(...).Err()`,
+all `&Error{s: s}`, `internal/status/status.go:125-130`) or `toRPCErr`'s (`rpc_util.go:1133-1157`), which
+passes only `nil` and `io.EOF` (`io.go:44`, `errors.New("EOF")`, an `*errorString`, `errors.go:64-66`)
+through, turns the rest into `status.Error`s, and returns unchanged an error `status.FromError` accepts,
+which under those bounds (no per-RPC credentials error, no retry policy) is grpc's own `*status.Error`;
+the model (`models/grpc/call.go:69-97`, `rpc_util.go:1132-1156`) likewise. -/
+def grpcAttemptErr (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop((∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l⌝ ∗
+      grpcAttemptErrArm method addrs Rep out Ψe (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l)) ∨
+    (∃ l : Loc, ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l⌝ ∗
+      grpcAttemptErrArm method addrs Rep out Ψe (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l)))
+
+omit peer_sem in
+/-- An attempt's error at its dynamic type is its error outcome (`grpcInvokerOk`'s error arm as it
+was stated until #94 dyn). -/
+theorem grpcAttemptErr_arm (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
+    (Ψe : GoString → IProp GF) (err : GoInterface) :
+    grpcAttemptErr method addrs Rep out Ψe err ⊢ grpcAttemptErrArm method addrs Rep out Ψe err := by
+  iintro H
+  iunfold grpcAttemptErr at H
+  icases H with (⟨%l, %He, H⟩ | ⟨%l, %He, H⟩) <;> (subst He; iexact H)
 
 /-- **One attempt** (persistent; the contract of grpc's `invoke`, the final invoker of a
 connection's interceptor chain; unit P3a): a call of a method registered at every address `addrs`
@@ -869,14 +1003,7 @@ def grpcInvokerOk (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop) 
         #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface) #conn #opts)
     {{ (err : GoInterface), RET #err; R ∗ Req.send inp m ∗ ([∗list] p ∈ ps, grpcPeerBuf p) ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
-          (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
-            (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
-            ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-            ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
-              d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
-            (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
-            (⌜d ∈ handlerDescs⌝ -∗ Ψe d))) }}) ∗
+          grpcAttemptErr method addrs Rep out Ψe err) }}) ∗
     grpcInvokerDone conn Ok inv)
 
 instance grpcInvokerOk_persistent (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop)

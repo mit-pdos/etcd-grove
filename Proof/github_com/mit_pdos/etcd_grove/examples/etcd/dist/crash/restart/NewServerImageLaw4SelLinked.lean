@@ -37,7 +37,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 /-- **`Start` at the selected link, its raw-map predicate and a quarter of `cur`**: `run`'s jobs are `selectedBatchWQ`
 and `selectedSnapWQ`; the only assumption is the crash arm of `applySnapshot` at that instance (`hSnap`). -/
-theorem EtcdServer.wp_StartSelWQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
+theorem EtcdServer.wp_StartSelWQ [HasExt reflectExt] (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
     (hok : L.startOkI Inst)
     (hSnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
       (some (1 : Qp).half.half) stagePr Inst) :
@@ -86,7 +86,7 @@ abbrev snapSel.law (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → Rest
         (Inst γA L γw γd γf)
 
 /-- **`Start` at `(stageLink γil, stagePr, some (1/4))` at every ticket mode**, from `snapSel.law`. -/
-theorem startSel_of_snapSel (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+theorem startSel_of_snapSel [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
     {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst) :
     ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -127,7 +127,7 @@ theorem builtR_selLawT_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
 /-- **Law (4) at an image at the selected instance and its ticket seam, linked**: `newServer_law_imageSel` at
 `tickets`, its built-row law `builtR_selLawT_of_E` with `Start` from `startSel_of_snapSel`; the one assumed input is
 `snapSel.law KS tickets`. -/
-theorem newServer_law_imageSel_linked (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+theorem newServer_law_imageSel_linked [HasExt reflectExt] (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)

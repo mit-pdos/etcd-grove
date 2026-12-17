@@ -1,6 +1,6 @@
 /-
-`etcdserverpb.NewLoggableTxnRequest`: the trust boundary (`api/etcdserverpb/raft_internal_stringer.go`,
-names-only). Lean-first (no Rocq counterpart); unit P4 (2026-10-14), for the server's read-only
+`etcdserverpb.NewLoggableTxnRequest` (`api/etcdserverpb/raft_internal_stringer.go`; with its body since #94
+batch S, 2026-12-16, its stringer's `String` the trust boundary: `txnRequestStringer.String.implOk`). Lean-first (no Rocq counterpart); unit P4 (2026-10-14), for the server's read-only
 `Txn` (`txn.WarnOfExpensiveReadOnlyTxnRequest` logs the request through it).
 
 `NewLoggableTxnRequest(r)` returns `&txnRequestStringer{r}` as a `fmt.Stringer`, whose `String()`
@@ -31,13 +31,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `NewLoggableTxnRequest(r)` of the transaction request `r` (`txnRequestIs`): a stringer whose
-`String()` returns (`stringerOk`). -/
+`String()` returns (`stringerOk`), a `*txnRequestStringer` (`return &txnRequestStringer{request}`,
+`api/etcdserverpb/raft_internal_stringer.go:81-83` at etcd `8b012706e`; the dynamic type pinned since
+etcd-grove#94 dyn, 2026-12-15, so that `stringerOk`'s `String` is that type's method). -/
 abbrev NewLoggableTxnRequest.spec : Prop :=
   ∀ (r : Loc) (t : TxnModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       txn.txnRequestIs r t }}
     (App (Val (@! etcdserverpb.NewLoggableTxnRequest)) (Val #r))
-  {{ (s : GoInterface), RET #s; txn.stringerOk s }}
+  {{ (p : Loc), RET #(interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p);
+      txn.stringerOk (interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p) }}
 
 end spec
 

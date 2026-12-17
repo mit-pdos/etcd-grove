@@ -23,6 +23,7 @@ public import Code.google_golang_org.grpc.metadata
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.auth
 
 @[expose] public section
 
@@ -5853,6 +5854,7 @@ class authStore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthDisable" authStore.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthEnable" authStore.AuthEnable.impl
   ptr_AuthInfoFromCtx_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthInfoFromCtx" authStore.AuthInfoFromCtx.impl
+  ptr_AuthInfoFromTLS_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"AuthInfoFromTLS" authStore.AuthInfoFromTLS.impl
   ptr_Authenticate_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"Authenticate" authStore.Authenticate.impl
   ptr_BcryptCost_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"BcryptCost" authStore.BcryptCost.impl
   ptr_CheckPassword_unfold : MethodUnfold (go.GoType.PointerType authStore.ty) go!"CheckPassword" authStore.CheckPassword.impl
@@ -5917,6 +5919,7 @@ attribute [instance] authStore.TypeAssumptions.type_repr
   authStore.TypeAssumptions.ptr_AuthDisable_unfold
   authStore.TypeAssumptions.ptr_AuthEnable_unfold
   authStore.TypeAssumptions.ptr_AuthInfoFromCtx_unfold
+  authStore.TypeAssumptions.ptr_AuthInfoFromTLS_unfold
   authStore.TypeAssumptions.ptr_Authenticate_unfold
   authStore.TypeAssumptions.ptr_BcryptCost_unfold
   authStore.TypeAssumptions.ptr_CheckPassword_unfold
@@ -6003,6 +6006,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   UnsafeAuthWriter_instance : UnsafeAuthWriter.TypeAssumptions
   authStore_instance : authStore.TypeAssumptions
   permSlice_instance : permSlice.TypeAssumptions
+  newTokenProviderJWT_unfold : FuncUnfold newTokenProviderJWT [] newTokenProviderJWT.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   newTokenProviderNop_unfold : FuncUnfold newTokenProviderNop [] newTokenProviderNop.impl
   getMergedPerms_unfold : FuncUnfold getMergedPerms [] getMergedPerms.impl
@@ -6015,6 +6019,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   hasRootRole_unfold : FuncUnfold hasRootRole [] hasRootRole.impl
   decomposeOpts_unfold : FuncUnfold decomposeOpts [] decomposeOpts.impl
   NewTokenProvider_unfold : FuncUnfold NewTokenProvider [] NewTokenProvider.impl
+  redactToken_unfold : FuncUnfold redactToken [] redactToken.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -6056,6 +6061,7 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.UnsafeAuthWriter_instance
   Assumptions.authStore_instance
   Assumptions.permSlice_instance
+  Assumptions.newTokenProviderJWT_unfold
   Assumptions.«init.0_unfold»
   Assumptions.newTokenProviderNop_unfold
   Assumptions.getMergedPerms_unfold
@@ -6068,6 +6074,7 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.hasRootRole_unfold
   Assumptions.decomposeOpts_unfold
   Assumptions.NewTokenProvider_unfold
+  Assumptions.redactToken_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_time_Assumption

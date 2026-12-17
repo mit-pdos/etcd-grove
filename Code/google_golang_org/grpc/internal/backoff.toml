@@ -4,3 +4,11 @@ translate = ["!*", "DefaultExponential", "ErrResetBackoff"]
 imports = ["!*", "errors", "google.golang.org/grpc/backoff"]
 
 translate_types = true
+
+# (etcd-grove#94 pinC, 2026-12-16: the translate-closure rule) `Exponential.Backoff` trusted
+# (TrustedCode/google_golang_org/grpc/internal/backoff.lean): an `opaque` body, the same in every
+# semantics instance, to which the `Assumptions` pin the table entry, so that the grpc model's
+# translated `getTransportConn` (model_clientconn.go:399) calls a fixed body. Not translated: its jitter
+# is `rand.Float64()` of `math/rand/v2` (backoff.go:70), which neither Perennial nor this repository
+# translates. Nothing is claimed about it (no axiom). Until then names only.
+trusted = ["Exponential.Backoff"]

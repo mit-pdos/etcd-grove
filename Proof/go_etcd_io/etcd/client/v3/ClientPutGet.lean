@@ -516,7 +516,7 @@ theorem client_Delete_st_law_holds [HasExt reflectExt] : client_Delete_st.law (G
 
 /-- `cli.Txn(ctx)` by `New`'s client of the members `ms`: the builder, empty, made from the
 client's `*kv` (which sends a write at most once: `txnWriteOnce`). -/
-theorem client_Txn_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Txn_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
@@ -547,7 +547,7 @@ theorem client_Txn_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoIn
   iunfold writeOnce at Hwo
   iexact Hwo
 
-theorem client_Txn_st_law_holds : client_Txn_st.law (GF := GF) (hG := hG) :=
+theorem client_Txn_st_law_holds [HasExt reflectExt] : client_Txn_st.law (GF := GF) (hG := hG) :=
   client_Txn_st
 
 end family

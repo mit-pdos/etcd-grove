@@ -16,7 +16,8 @@ of the post is about the real method bodies ("the pattern for the produced side 
 **witness**, `X.implOk_witness` (`ImplOkWitness.lean`): `X.implSpec` of a concrete model body,
 proved in every instance (from the specs of the translated methods), so that interpreting the opaque
 `X.impl` as the model turns the axiom into a theorem. The opaque `Prop`s the statements share
-(`vecLabels`, `histogramOk`) are parameters of `X.implSpec`, which the witnesses interpret as `True`.
+(`vecLabels`, `histogramOk`) are parameters of `X.implSpec`, which the witnesses read by their shared
+interpretations `vecLabels.interp`, `histogramOk.interp` (`ImplOkWitness.lean`, #94 rule G-6).
 
 The functions' proofs (`X.wp_proof : X.spec`, the files `<X>.lean`) unfold the table entry and
 apply the axiom.
@@ -231,28 +232,28 @@ variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptio
 
 /-- **Trust boundary: `NewCounter`** (`prometheus.NewCounter.implSpec`, witness
 `prometheus.NewCounter.implOk_witness`). -/
-axiom prometheus.NewCounter.implOk :
+axiom prometheus.NewCounter.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewCounter.implSpec (GF := GF) (hG := hG) NewCounter.impl
 /-- **Trust boundary: `NewCounterVec`** (witness `prometheus.NewCounterVec.implOk_witness`). -/
-axiom prometheus.NewCounterVec.implOk :
+axiom prometheus.NewCounterVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewCounterVec.implSpec (GF := GF) (hG := hG) NewCounterVec.impl prometheus.vecLabels
 /-- **Trust boundary: `NewGauge`** (witness `prometheus.NewGauge.implOk_witness`). -/
-axiom prometheus.NewGauge.implOk :
+axiom prometheus.NewGauge.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGauge.implSpec (GF := GF) (hG := hG) NewGauge.impl
 /-- **Trust boundary: `NewGaugeVec`** (witness `prometheus.NewGaugeVec.implOk_witness`). -/
-axiom prometheus.NewGaugeVec.implOk :
+axiom prometheus.NewGaugeVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGaugeVec.implSpec (GF := GF) (hG := hG) NewGaugeVec.impl prometheus.vecLabels
 /-- **Trust boundary: `GaugeVec.With`** (witness `prometheus.GaugeVec.With.implOk_witness`). -/
-axiom prometheus.GaugeVec.With.implOk :
+axiom prometheus.GaugeVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.With.implSpec (GF := GF) (hG := hG) GaugeVec.With.impl prometheus.vecLabels
 /-- **Trust boundary: `NewGaugeFunc`** (witness `prometheus.NewGaugeFunc.implOk_witness`). -/
-axiom prometheus.NewGaugeFunc.implOk :
+axiom prometheus.NewGaugeFunc.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGaugeFunc.implSpec (GF := GF) (hG := hG) NewGaugeFunc.impl
 /-- **Trust boundary: `NewHistogram`** (witness `prometheus.NewHistogram.implOk_witness`). -/
-axiom prometheus.NewHistogram.implOk :
+axiom prometheus.NewHistogram.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) NewHistogram.impl prometheus.metric.histogramOk
 /-- **Trust boundary: `NewHistogramVec`** (witness `prometheus.NewHistogramVec.implOk_witness`). -/
-axiom prometheus.NewHistogramVec.implOk :
+axiom prometheus.NewHistogramVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) NewHistogramVec.impl prometheus.vecLabels
 end axioms
 
@@ -265,27 +266,28 @@ variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptio
 
 /-- **Trust boundary: `CounterVec.WithLabelValues`** (witness
 `prometheus.CounterVec.WithLabelValues.implOk_witness`). -/
-axiom prometheus.CounterVec.WithLabelValues.implOk :
+axiom prometheus.CounterVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.CounterVec.WithLabelValues.implSpec (GF := GF) (hG := hG) CounterVec.WithLabelValues.impl
     prometheus.vecLabels
 /-- **Trust boundary: `GaugeVec.WithLabelValues`** (witness
 `prometheus.GaugeVec.WithLabelValues.implOk_witness`). -/
-axiom prometheus.GaugeVec.WithLabelValues.implOk :
+axiom prometheus.GaugeVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.WithLabelValues.implSpec (GF := GF) (hG := hG) GaugeVec.WithLabelValues.impl
     prometheus.vecLabels
 /-- **Trust boundary: `HistogramVec.WithLabelValues`** (witness
 `prometheus.HistogramVec.WithLabelValues.implOk_witness`). -/
-axiom prometheus.HistogramVec.WithLabelValues.implOk :
+axiom prometheus.HistogramVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.HistogramVec.WithLabelValues.implSpec (GF := GF) (hG := hG)
     HistogramVec.WithLabelValues.impl prometheus.vecLabels prometheus.metric.histogramOk
-include sem package_sem in
 /-- **Trust boundary: `histogram.Observe`** (`histogram.go:770-916`; witness
 `prometheus.histogram.Observe.implOk_witness`): untranslated (native histograms, exemplars, a
 `sync.Mutex` and atomics over a hot/cold counts pair), its premise `histogramOk l` the receiver's
 invariants (sorted bounds, one more count than bounds), which only the package's constructors
 establish (coordinator-E 7742767198). It takes `go.Semantics` and the package's `Assumptions`, as its
-witness does (Lean drops an axiom's unused section instances; #94, coordinator-E 7752184518). -/
-axiom prometheus.histogram.Observe.implOk :
+witness does (Lean drops an axiom's unused section instances, and `include` adds no binder to an
+`axiom`: both are explicit binders; #94, coordinator-E 7752184518). -/
+axiom prometheus.histogram.Observe.implOk [sem : go.Semantics]
+    [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.histogram.Observe.implSpec (GF := GF) (hG := hG) histogram.Observe.impl
     prometheus.metric.histogramOk
 

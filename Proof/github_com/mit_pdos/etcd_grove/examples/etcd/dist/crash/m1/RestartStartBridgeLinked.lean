@@ -46,12 +46,13 @@ Contents:
 Linking tier (`*Linked`). -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCallerLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCommitWireLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.NewServerRestartCoreSelRtSpec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RunCrRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterTimerReturnLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingHooks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SavedHookRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISavedGH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results
@@ -115,7 +116,7 @@ instance restartBootSeed_persistent (gBoot : GName) (γ : ApplyNames) (γn : RNN
 
 /-- I-L, I-B. `restartBootSeed gBoot` discharges `runSeedLaw (savedMirK gBoot)` for every prefix
 `A <+: γn.a0` of the backend's ghost log. -/
-theorem restartBootSeed_runSeedLaw (gBoot : GName) :
+theorem restartBootSeed_runSeedLaw [HasExt reflectExt] (gBoot : GName) :
     runSeedLaw (GF := GF) (savedMirK gBoot) (restartBootSeed gBoot) := by
   intro γ γn A hpre
   iintro ⟨Hloop, #Hseed⟩

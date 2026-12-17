@@ -5,6 +5,10 @@ public import Code.google_golang_org.grpc.chunk0
 public import Code.google_golang_org.grpc.chunk1
 public import Code.google_golang_org.grpc.chunk2
 public import Code.google_golang_org.grpc.chunk3
+public import Code.google_golang_org.grpc.chunk4
+public import Code.google_golang_org.grpc.chunk5
+public import Code.google_golang_org.grpc.chunk6
+public import Code.google_golang_org.grpc.chunk7
 
 @[expose] public section
 

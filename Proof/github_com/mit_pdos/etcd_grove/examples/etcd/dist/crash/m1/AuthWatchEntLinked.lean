@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem watchEnt_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (pw : Loc)
+theorem watchEnt_live [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (pw : Loc)
     (R : v3rpc.WSrv GF) (r : ReadNames) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hM : R.E.authMode = .on γa) (hmid : R.mid = mid) (hau : r.kv.au = true)

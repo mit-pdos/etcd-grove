@@ -1,9 +1,9 @@
 ---
 upstream: known
-checked: 2026-12-15
+checked: 2026-12-16
 links:
   - etcd-io/etcd#22517 issue open: this bug (HashKV changes while a compaction deletes every key); its reporter did not reproduce the false alarm end to end
-  - etcd-io/etcd#22515 pr open: the fix (filter by Keep(compactRev) when Keep(rev) is empty), not approved yet
+  - etcd-io/etcd#22515 pr open: the fix (filter by Keep(compactRev) when Keep(rev) is empty), not approved yet; cherry-picked into the fork (319645612)
   - etcd-io/etcd#23017 issue open: a different false CORRUPT path (Compact(0) caches a revision-0 hash)
   - etcd-io/etcd#15919 issue closed: an earlier hash mismatch on resuming a scheduled compaction after a restart
 blocks-proof: yes
@@ -63,16 +63,20 @@ difference.
 
 ## Proof
 
-yes: the defragmentation-and-hash extension of `etcd_robust` (the defrag-hash plan's phase 0: the maint
-workload's HashKV agreement check and its no-`CORRUPT` check) asserts exactly this agreement, and a
+yes, fixed in the fork: the defragmentation-and-hash extension of `etcd_robust` (the defrag-hash plan:
+the maint workload's HashKV agreement check and its no-`CORRUPT` check) asserts exactly this agreement, and a
 deployment with the kv workload (whose transactions may delete every key) beside maint and an
-auto-compactor reaches the window. Before phase 1 states it, the fork needs the fix (PR #22515's, test
-first) or the statement must exclude such deployments.
+auto-compactor reaches the window. The fork carries PR #22515's fix (`etc/goose.py`'s etcd pin
+`319645612`, branch `fix-hashkv-empty-keep/2026-12-16`; approved by Frans, #92 7754198853), so the
+statement needs no exclusion.
 
 ## Fix
 
-**Branch**: none yet (upstream PR #22515 is the candidate; not cherry-picked into the fork).
-**Base**: etcd-io/etcd@14eeb37c0bb9
+**Branch**: `fix-hashkv-empty-keep/2026-12-16` in upamanyus/etcd (pushed): 72474c37a test (fails),
+319645612 fix (etcd-io/etcd PR #22515's de2627f9f cherry-picked unchanged; the test passes, as do
+`server/storage/mvcc`, `server/etcdserver` and `tests/integration`'s `TestPeriodicCheck*`,
+`TestCompactHashCheck*`, `TestV3HashKV`)
+**Base**: the fork's pin 8b012706e (upstream etcd-io/etcd@14eeb37c0bb9 for the reproduction)
 
 **PR draft**: upstream's #22515 covers it; our test adds the end-to-end false alarm its issue lacks.
 

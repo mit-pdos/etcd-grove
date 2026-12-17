@@ -19,6 +19,9 @@ public import GooseLang.Ext.Fs.TreeShared
 public import Proof.os.CrashFile
 public import Iris.BI.Lib.Atomic
 public import Perennial.GooseLang.NotCrashed
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

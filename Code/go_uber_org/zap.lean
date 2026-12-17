@@ -17,6 +17,7 @@ public import Perennial.Code.strings
 public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.net.url
 public import Perennial.Golang.Defn
+public import TrustedCode.go_uber_org.zap
 
 @[expose] public section
 
@@ -271,7 +272,8 @@ opaque _programmerErrorTemplate [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def ErrorLevel [GooseExts] [GoGlobalContext] : val :=
   #(W8 2)
 
-opaque DPanicLevel [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DPanicLevel [GooseExts] [GoGlobalContext] : val :=
+  #(W8 3)
 
 @[reducible] noncomputable def PanicLevel [GooseExts] [GoGlobalContext] : val :=
   #(W8 4)
@@ -1297,6 +1299,45 @@ noncomputable def Logger.Named.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "$res0"))))))
 
+/-- WithOptions clones the current Logger, applies the supplied Options, and
+    returns the resulting Logger. It's safe to use concurrently.
+
+    go: logger.go:169:20 -/
+noncomputable def Logger.WithOptions.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "log"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"clone"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Val #()))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "opt" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (App (App (Val (slice.forRange Option.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "c"))
+  (App (App (Val (GoInstruction (MethodResolve Option.ty go!"apply"))) (App (Val (GoInstruction (GoLoad Option.ty))) (Var "opt"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "opt") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "c") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "$res0"))))))
+
 /-- Check returns a CheckedEntry if logging a message at the specified level
     is enabled. It's a completely optional optimization; in high-performance
     applications, Check can help avoid allocating a slice to hold fields.
@@ -1487,6 +1528,23 @@ noncomputable def Logger.Fatal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Pair (Var "ce") (Var "$r0")))))))))))
   (Val #())))))
+
+/-- Core returns the Logger's underlying zapcore.Core.
+
+    go: logger.go:307:20 -/
+noncomputable def Logger.Core.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "log"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "$res0"))))))
 
 /-- go: logger.go:317:20 -/
 noncomputable def Logger.clone.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1766,6 +1824,42 @@ noncomputable def terminalHookOverride.impl [GooseExts] [GoGlobalContext] : val 
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.CheckWriteHook.ty))) (Var "$res0"))))))
 
+/-- go: options.go:37:21 -/
+noncomputable def optionFunc.apply.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc optionFunc.ty))) (Var "f"))
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (App (App (Val (GoInstruction (GoLoad optionFunc.ty))) (Var "f")) (Var "$a0")))))))
+  (Val #()))))
+
+/-- AddCallerSkip increases the number of callers skipped by caller annotation
+    (as enabled by the AddCaller option). When building wrappers around the
+    Logger and SugaredLogger, supplying this Option prevents zap from always
+    reporting the wrapper code as the caller.
+
+    go: options.go:108:6 -/
+noncomputable def AddCallerSkip.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "skip"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "skip" (App (Val (GoInstruction (GoAlloc go.int))) (Var "skip"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"callerSkip"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"callerSkip"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")))))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
 /-- go: sink.go:64:6 -/
 noncomputable def newSinkRegistry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -1974,6 +2068,131 @@ noncomputable def normalizeScheme.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- Debugf formats the message according to the format specifier
+    and logs it at [DebugLevel].
+
+    go: sugar.go:197:25 -/
+noncomputable def SugaredLogger.Debugf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "template"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (App (Val doExecute)
+  (Let "$a0" (Val DebugLevel)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val UntypedNil))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SugaredLogger.ty) go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))))
+  (Val #())))))
+
+/-- Infof formats the message according to the format specifier
+    and logs it at [InfoLevel].
+
+    go: sugar.go:203:25 -/
+noncomputable def SugaredLogger.Infof.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "template"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (App (Val doExecute)
+  (Let "$a0" (Val InfoLevel)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val UntypedNil))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SugaredLogger.ty) go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))))
+  (Val #())))))
+
+/-- Warnf formats the message according to the format specifier
+    and logs it at [WarnLevel].
+
+    go: sugar.go:209:25 -/
+noncomputable def SugaredLogger.Warnf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "template"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (App (Val doExecute)
+  (Let "$a0" (Val WarnLevel)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val UntypedNil))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SugaredLogger.ty) go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))))
+  (Val #())))))
+
+/-- Errorf formats the message according to the format specifier
+    and logs it at [ErrorLevel].
+
+    go: sugar.go:215:25 -/
+noncomputable def SugaredLogger.Errorf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "template"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (App (Val doExecute)
+  (Let "$a0" (Val ErrorLevel)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val UntypedNil))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SugaredLogger.ty) go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))))
+  (Val #())))))
+
+/-- log message with Sprint, Sprintf, or neither.
+
+    go: sugar.go:346:25 -/
+noncomputable def SugaredLogger.log.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "lvl"
+  (Lam "template"
+  (Lam "fmtArgs"
+  (Lam "context"
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "context" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "context"))
+  (Let "fmtArgs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "lvl"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (App (App (App (Val (GoInstruction (FuncResolve getMessage []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "msg" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "lvl"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "msg"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Check"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (StructFieldRef SugaredLogger.ty go!"base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))
+  (Let "ce" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Var "ce")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "context"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SugaredLogger.ty) go!"sweetenFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty) go!"Write"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Var "ce"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Pair (Var "ce") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "msg") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoLt _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "lvl")) (Val DPanicLevel))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "lvl"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Core.ty go!"Enabled"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (StructFieldRef SugaredLogger.ty go!"base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))))) (Val #()))) (Var "$a0")))) (Val #false))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (Val #())))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap where
   pkgImportedPkgs := [pkg_id.fmt, pkg_id.time, pkg_id.go_uber_org.zap.zapcore, pkg_id.errors, pkg_id.sync, pkg_id.go_uber_org.zap.internal.pool, pkg_id.math, pkg_id.go_uber_org.zap.internal.stacktrace, pkg_id.os, pkg_id.io, pkg_id.sync.atomic, pkg_id.go_uber_org.zap.internal, pkg_id.strings, pkg_id.go_uber_org.zap.internal.bufferpool, pkg_id.net.url]
@@ -2837,6 +3056,7 @@ class Logger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   method_set : go.MethodSetIs Logger.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Logger.ty) [(go!"Check", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)]))), (go!"Core", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Core.ty]))), (go!"DPanic", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Debug", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Error", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Fatal", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Info", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"Log", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Name", (some (go.signature.Signature [] false [go.string]))), (go!"Named", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Logger.ty)]))), (go!"Panic", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"Sugar", (some (go.signature.Signature [] false [(go.GoType.PointerType SugaredLogger.ty)]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Warn", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"With", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true [(go.GoType.PointerType Logger.ty)]))), (go!"WithLazy", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true [(go.GoType.PointerType Logger.ty)]))), (go!"WithOptions", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType Logger.ty)]))), (go!"go.uber.org/zap.check", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)]))), (go!"go.uber.org/zap.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType Logger.ty)])))]
   ptr_Check_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Check" Logger.Check.impl
+  ptr_Core_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Core" Logger.Core.impl
   ptr_Debug_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Debug" Logger.Debug.impl
   ptr_Error_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Error" Logger.Error.impl
   ptr_Fatal_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Fatal" Logger.Fatal.impl
@@ -2845,6 +3065,7 @@ class Logger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Panic_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Panic" Logger.Panic.impl
   ptr_Sugar_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Sugar" Logger.Sugar.impl
   ptr_Warn_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Warn" Logger.Warn.impl
+  ptr_WithOptions_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"WithOptions" Logger.WithOptions.impl
   ptr_check_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"check" Logger.check.impl
   ptr_clone_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"clone" Logger.clone.impl
 
@@ -2873,6 +3094,7 @@ attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.method_set
   Logger.TypeAssumptions.ptr_method_set
   Logger.TypeAssumptions.ptr_Check_unfold
+  Logger.TypeAssumptions.ptr_Core_unfold
   Logger.TypeAssumptions.ptr_Debug_unfold
   Logger.TypeAssumptions.ptr_Error_unfold
   Logger.TypeAssumptions.ptr_Fatal_unfold
@@ -2881,6 +3103,7 @@ attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.ptr_Panic_unfold
   Logger.TypeAssumptions.ptr_Sugar_unfold
   Logger.TypeAssumptions.ptr_Warn_unfold
+  Logger.TypeAssumptions.ptr_WithOptions_unfold
   Logger.TypeAssumptions.ptr_check_unfold
   Logger.TypeAssumptions.ptr_clone_unfold
 
@@ -2907,10 +3130,15 @@ class optionFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   underlying : go.UnderlyingDirectedEq optionFunc.ty optionFunc.underlying
   method_set : go.MethodSetIs optionFunc.ty [(go!"go.uber.org/zap.apply", (some (go.signature.Signature [(go.GoType.PointerType Logger.ty)] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType optionFunc.ty) [(go!"go.uber.org/zap.apply", (some (go.signature.Signature [(go.GoType.PointerType Logger.ty)] false [])))]
+  apply_unfold : MethodUnfold optionFunc.ty go!"apply" optionFunc.apply.impl
+  ptr_apply_unfold : MethodUnfold (go.GoType.PointerType optionFunc.ty) go!"apply" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve optionFunc.ty go!"apply"))) (App (Val (GoInstruction (GoLoad optionFunc.ty))) (Var "$r"))))
 
 attribute [instance] optionFunc.TypeAssumptions.underlying
   optionFunc.TypeAssumptions.method_set
   optionFunc.TypeAssumptions.ptr_method_set
+  optionFunc.TypeAssumptions.apply_unfold
+  optionFunc.TypeAssumptions.ptr_apply_unfold
 
 abbrev Sink [GooseExts] : Type := GoInterface
 
@@ -3072,6 +3300,11 @@ class SugaredLogger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_base : ∀ (x : SugaredLogger) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet SugaredLogger.underlying go!"base") (PairV #x #y) (Val #(({ x with base' := y } : SugaredLogger)))
   method_set : go.MethodSetIs SugaredLogger.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SugaredLogger.ty) [(go!"DPanic", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"DPanicf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"DPanicln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"DPanicw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Debug", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Debugf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Debugln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Debugw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Desugar", (some (go.signature.Signature [] false [(go.GoType.PointerType Logger.ty)]))), (go!"Error", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Errorf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Errorln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Errorw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Fatal", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Fatalf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Fatalln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Fatalw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infoln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Infow", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"Log", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Logf", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Logln", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Logw", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Named", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType SugaredLogger.ty)]))), (go!"Panic", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Panicf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Panicln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Panicw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Warn", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Warnf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Warnln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Warnw", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"With", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true [(go.GoType.PointerType SugaredLogger.ty)]))), (go!"WithLazy", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true [(go.GoType.PointerType SugaredLogger.ty)]))), (go!"WithOptions", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType SugaredLogger.ty)]))), (go!"go.uber.org/zap.log", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, go.string, (go.GoType.SliceType (go.GoType.InterfaceType [])), (go.GoType.SliceType (go.GoType.InterfaceType []))] false []))), (go!"go.uber.org/zap.logln", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty, (go.GoType.SliceType (go.GoType.InterfaceType [])), (go.GoType.SliceType (go.GoType.InterfaceType []))] false []))), (go!"go.uber.org/zap.sweetenFields", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] false [(go.GoType.SliceType Field.ty)])))]
+  ptr_Debugf_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Debugf" SugaredLogger.Debugf.impl
+  ptr_Errorf_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Errorf" SugaredLogger.Errorf.impl
+  ptr_Infof_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Infof" SugaredLogger.Infof.impl
+  ptr_Warnf_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Warnf" SugaredLogger.Warnf.impl
+  ptr_log_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"log" SugaredLogger.log.impl
 
 attribute [instance] SugaredLogger.TypeAssumptions.type_repr
   SugaredLogger.TypeAssumptions.underlying
@@ -3079,6 +3312,11 @@ attribute [instance] SugaredLogger.TypeAssumptions.type_repr
   SugaredLogger.TypeAssumptions.set_base
   SugaredLogger.TypeAssumptions.method_set
   SugaredLogger.TypeAssumptions.ptr_method_set
+  SugaredLogger.TypeAssumptions.ptr_Debugf_unfold
+  SugaredLogger.TypeAssumptions.ptr_Errorf_unfold
+  SugaredLogger.TypeAssumptions.ptr_Infof_unfold
+  SugaredLogger.TypeAssumptions.ptr_Warnf_unfold
+  SugaredLogger.TypeAssumptions.ptr_log_unfold
 
 structure invalidPair [GooseExts] where
   mk ::
@@ -3202,11 +3440,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Uint32_unfold : FuncUnfold Uint32 [] Uint32.impl
   Stringer_unfold : FuncUnfold Stringer [] Stringer.impl
   Time_unfold : FuncUnfold Time [] Time.impl
+  Stack_unfold : FuncUnfold Stack [] Stack.impl
   Duration_unfold : FuncUnfold Duration [] Duration.impl
   NewAtomicLevel_unfold : FuncUnfold NewAtomicLevel [] NewAtomicLevel.impl
   NewAtomicLevelAt_unfold : FuncUnfold NewAtomicLevelAt [] NewAtomicLevelAt.impl
   NewNop_unfold : FuncUnfold NewNop [] NewNop.impl
   terminalHookOverride_unfold : FuncUnfold terminalHookOverride [] terminalHookOverride.impl
+  AddCallerSkip_unfold : FuncUnfold AddCallerSkip [] AddCallerSkip.impl
   newSinkRegistry_unfold : FuncUnfold newSinkRegistry [] newSinkRegistry.impl
   normalizeScheme_unfold : FuncUnfold normalizeScheme [] normalizeScheme.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -3285,11 +3525,13 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.Uint32_unfold
   Assumptions.Stringer_unfold
   Assumptions.Time_unfold
+  Assumptions.Stack_unfold
   Assumptions.Duration_unfold
   Assumptions.NewAtomicLevel_unfold
   Assumptions.NewAtomicLevelAt_unfold
   Assumptions.NewNop_unfold
   Assumptions.terminalHookOverride_unfold
+  Assumptions.AddCallerSkip_unfold
   Assumptions.newSinkRegistry_unfold
   Assumptions.normalizeScheme_unfold
   Assumptions.import_fmt_Assumption

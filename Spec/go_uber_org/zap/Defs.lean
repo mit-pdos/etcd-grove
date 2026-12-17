@@ -162,6 +162,32 @@ def zapcore.pooledEntry (ce : Loc) : IProp GF :=
   iprop(∃ v : go_uber_org.zap.zapcore.CheckedEntry, ce ↦ v ∗
     (∃ bs : List GoFunc, v.before' ↦* bs) ∗ (∃ cs : List GoInterface, v.cores' ↦* cs))
 
+/-- **An `Option` whose `apply` only moves a logger's `callerSkip`** (persistent; pinS boot, 2026-12-16,
+etcd-grove#94): given the field, `apply` returns it with some value and touches nothing else. What
+`AddCallerSkip(k)` returns (`optionFunc(func(log *Logger) { log.callerSkip += skip })`, zap v1.28.0
+`options.go:108-112`), and all that `WithOptions` needs of an option for its clone to stay a
+`nopLoggerB` logger. -/
+def zap.callerSkipOpt (o : GoInterface) : IProp GF :=
+  iprop(∃ oi : GoInterfaceOk, ⌜o = GoInterface.ok oi⌝ ∗
+    ∀ (l : Loc) (k : w64),
+      {{ l.[go_uber_org.zap.Logger, go!"callerSkip"] ↦ k }}
+        (App (Val #(methods oi.ty go!"apply" oi.v)) (Val #l))
+      {{ RET #(); ∃ k' : w64, l.[go_uber_org.zap.Logger, go!"callerSkip"] ↦ k' }})
+
+instance zap.callerSkipOpt_persistent (o : GoInterface) : Persistent (zap.callerSkipOpt (GF := GF) o) := by
+  unfold zap.callerSkipOpt; infer_instance
+
+/-- **`s` is a `*zap.SugaredLogger` over a `zapLoggerN` logger** (persistent; pinS boot, 2026-12-16): its
+`base` field, read-only, a non-nil logger as `zap.NewNop()` builds it (`zap.nopLoggerB (2 ^ 41)`, a name
+shorter than `2^41`). What `Logger.Sugar()` returns of such a logger (`sugar.go`: `&SugaredLogger{core}`,
+`core` a clone), and what the sugared formatting methods need: each returns at once, the core (a
+`nopCore`) not being enabled at levels below `DPanicLevel` (`sugar.go:346-351`). -/
+def zap.sugarOk (s : Loc) : IProp GF :=
+  iprop(∃ b : Loc, s.[go_uber_org.zap.SugaredLogger, go!"base"] ↦□ b ∗ ⌜b ≠ null⌝ ∗ zap.nopLoggerB (2 ^ 41) b)
+
+instance zap.sugarOk_persistent (s : Loc) : Persistent (zap.sugarOk (GF := GF) s) := by
+  unfold zap.sugarOk; infer_instance
+
 end defs
 
 end EtcdGrove

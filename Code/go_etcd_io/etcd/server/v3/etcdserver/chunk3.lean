@@ -2,6 +2,7 @@
 module
 
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
 
 @[expose] public section
 
@@ -75,6 +76,10 @@ class zapRaftLogger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_sugar : ∀ (x : zapRaftLogger) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet zapRaftLogger.underlying go!"sugar") (PairV #x #y) (Val #(({ x with sugar' := y } : zapRaftLogger)))
   method_set : go.MethodSetIs zapRaftLogger.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType zapRaftLogger.ty) [(go!"Debug", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Debugf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Error", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Errorf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Fatal", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Fatalf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Panic", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Panicf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Warning", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Warningf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true [])))]
+  ptr_Debugf_unfold : MethodUnfold (go.GoType.PointerType zapRaftLogger.ty) go!"Debugf" zapRaftLogger.Debugf.impl
+  ptr_Errorf_unfold : MethodUnfold (go.GoType.PointerType zapRaftLogger.ty) go!"Errorf" zapRaftLogger.Errorf.impl
+  ptr_Infof_unfold : MethodUnfold (go.GoType.PointerType zapRaftLogger.ty) go!"Infof" zapRaftLogger.Infof.impl
+  ptr_Warningf_unfold : MethodUnfold (go.GoType.PointerType zapRaftLogger.ty) go!"Warningf" zapRaftLogger.Warningf.impl
 
 attribute [instance] zapRaftLogger.TypeAssumptions.type_repr
   zapRaftLogger.TypeAssumptions.underlying
@@ -84,6 +89,10 @@ attribute [instance] zapRaftLogger.TypeAssumptions.type_repr
   zapRaftLogger.TypeAssumptions.set_sugar
   zapRaftLogger.TypeAssumptions.method_set
   zapRaftLogger.TypeAssumptions.ptr_method_set
+  zapRaftLogger.TypeAssumptions.ptr_Debugf_unfold
+  zapRaftLogger.TypeAssumptions.ptr_Errorf_unfold
+  zapRaftLogger.TypeAssumptions.ptr_Infof_unfold
+  zapRaftLogger.TypeAssumptions.ptr_Warningf_unfold
 
 end go_etcd_io.etcd.server.v3.etcdserver
 

@@ -7851,6 +7851,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   genericReadFrom_unfold : FuncUnfold genericReadFrom [] genericReadFrom.impl
   genericWriteTo_unfold : FuncUnfold genericWriteTo [] genericWriteTo.impl
   Mkdir_unfold : FuncUnfold Mkdir [] Mkdir.impl
+  setStickyBit_unfold : FuncUnfold setStickyBit [] setStickyBit.impl
   Open_unfold : FuncUnfold Open [] Open.impl
   OpenFile_unfold : FuncUnfold OpenFile [] OpenFile.impl
   Rename_unfold : FuncUnfold Rename [] Rename.impl
@@ -7859,11 +7860,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ignoringEINTR_unfold : FuncUnfold ignoringEINTR [] ignoringEINTR.impl
   fixLongPath_unfold : FuncUnfold fixLongPath [] fixLongPath.impl
   Remove_unfold : FuncUnfold Remove [] Remove.impl
+  Getwd_unfold : FuncUnfold Getwd [] Getwd.impl
   MkdirAll_unfold : FuncUnfold MkdirAll [] MkdirAll.impl
   RemoveAll_unfold : FuncUnfold RemoveAll [] RemoveAll.impl
   endsWithDot_unfold : FuncUnfold endsWithDot [] endsWithDot.impl
   IsPathSeparator_unfold : FuncUnfold IsPathSeparator [] IsPathSeparator.impl
   splitPath_unfold : FuncUnfold splitPath [] splitPath.impl
+  checkPidfd_unfold : FuncUnfold checkPidfd [] checkPidfd.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   runtime_args_unfold : FuncUnfold runtime_args [] runtime_args.impl
   Exit_unfold : FuncUnfold Exit [] Exit.impl
@@ -7871,6 +7874,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newRawConn_unfold : FuncUnfold newRawConn [] newRawConn.impl
   Stat_unfold : FuncUnfold Stat [] Stat.impl
   Lstat_unfold : FuncUnfold Lstat [] Lstat.impl
+  Getpagesize_unfold : FuncUnfold Getpagesize [] Getpagesize.impl
   getPollFDAndNetwork_unfold : FuncUnfold getPollFDAndNetwork [] getPollFDAndNetwork.impl
   isUnixOrTCP_unfold : FuncUnfold isUnixOrTCP [] isUnixOrTCP.impl
   wrapSyscallError_unfold : FuncUnfold wrapSyscallError [] wrapSyscallError.impl
@@ -7964,6 +7968,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.genericReadFrom_unfold
   Assumptions.genericWriteTo_unfold
   Assumptions.Mkdir_unfold
+  Assumptions.setStickyBit_unfold
   Assumptions.Open_unfold
   Assumptions.OpenFile_unfold
   Assumptions.Rename_unfold
@@ -7972,11 +7977,13 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.ignoringEINTR_unfold
   Assumptions.fixLongPath_unfold
   Assumptions.Remove_unfold
+  Assumptions.Getwd_unfold
   Assumptions.MkdirAll_unfold
   Assumptions.RemoveAll_unfold
   Assumptions.endsWithDot_unfold
   Assumptions.IsPathSeparator_unfold
   Assumptions.splitPath_unfold
+  Assumptions.checkPidfd_unfold
   Assumptions.«init.0_unfold»
   Assumptions.runtime_args_unfold
   Assumptions.Exit_unfold
@@ -7984,6 +7991,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.newRawConn_unfold
   Assumptions.Stat_unfold
   Assumptions.Lstat_unfold
+  Assumptions.Getpagesize_unfold
   Assumptions.getPollFDAndNetwork_unfold
   Assumptions.isUnixOrTCP_unfold
   Assumptions.wrapSyscallError_unfold

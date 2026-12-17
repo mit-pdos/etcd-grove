@@ -54,6 +54,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchKVL
 public import Proof.go_etcd_io.etcd.server.v3.auth.Steps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
 
 @[expose] public section
 

@@ -9,6 +9,7 @@ response (its header, ID, keys and unknown fields, owned; the lease-TTL facts; R
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseTimeToLive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImplOkWitness
 
 @[expose] public section
 
@@ -19,7 +20,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -28,7 +29,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-axiom EtcdServer.leaseTimeToLive.wp_proof : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG)
+/-- `EtcdServer.leaseTimeToLive.spec` from its trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk` (`ImplOk.lean`) on the body the
+`Assumptions` pin the entry to (etcd-grove#94 N3, 2026-12-15; until then this was the axiom). -/
+theorem EtcdServer.leaseTimeToLive.wp_proof : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG) := by
+  intro hp s E ρ γr γl ctx cd r dq v m
+  wp_start as Hpre
+  wp_apply (EtcdServer.leaseTimeToLive.implOk hp s E ρ γr γl ctx cd r dq v m) $$ [$Hpre]
+  iexact HΦ
 
 end proof
 

@@ -12,8 +12,20 @@ translate = ["!*", "Set.Get", "Set.Has", "unaryOperators", "binaryOperators", "v
   "OpenParToken",
   # (#25, 2026-11-21) `Everything` (it returns `sharedEverythingSelector`), and what its spec says of
   # the result: `MatchesNothing` (an interface comparison) and `internalSelector.Empty`
-  "Everything", "MatchesNothing", "internalSelector.Empty"]
+  "Everything", "MatchesNothing", "internalSelector.Empty",
+  # (etcd-grove#94 dyn, 2026-12-15) the methods `metav1.LabelSelectorAsSelector`'s spec claims of the
+  # selector it returns (`selOk`: `Empty`, `Matches`) of its other dynamic type, `nothingSelector`
+  # (`return false`); `internalSelector.Matches` is trusted (below)
+  "nothingSelector.Empty", "nothingSelector.Matches"]
 imports = ["!*", "k8s.io/apimachinery/pkg/selection"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94 dyn, 2026-12-15) `internalSelector.Matches`, which `selOk` claims of the selector
+# `LabelSelectorAsSelector` builds, trusted: its model an `opaque` body independent of the semantics
+# instance (TrustedCode/k8s_io/apimachinery/pkg/labels.lean), so that goose's `Assumptions` pin the method
+# table to it. Not translated: its closure (`Requirement.Matches`) calls strconv and klog, whose imports
+# would reorder the package's initialization for every importer, and the claim would then be a proof
+# obligation over that closure (`selMatch`).
+trusted = ["internalSelector.Matches"]

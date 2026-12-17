@@ -316,7 +316,6 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   · rw [show (storeCfgD kc cl [x] V mt lt γh).K.kvs = [x.γr.kv] from rfl]
     iframe #
     iframe Hks Hst0 Hhs
-    iapply BigSepL.bigSepL_nil.2; itrivial
   have hok : r = go!"Ok" := hr.2 (by decide)
   subst hok
   wp_auto

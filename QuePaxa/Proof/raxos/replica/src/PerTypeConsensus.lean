@@ -222,4 +222,106 @@ axiom pbEmptyT_repReg [_root_.Perennial.encoding.base64.Assumptions] [_root_.Per
 
 end regs
 
+/-! ## Witnesses of the registrations (etcd-grove#94 batch S, 2026-12-16; batch A, convention G-6)
+
+Each registration axiom is an equation over the `opaque` registry (`grpcReqModelOf`/`grpcRepModelOf`), whose
+record's fields name package facts (`isPkgInit` of the `src` package and what it imports) that the pin gate reads as
+claims both ways (`dyn-cb`). The witnesses show the equations hold whatever those facts say, with each registry read
+as its shared interpretation `grpcReqModelOf.interp`/`grpcRepModelOf.interp` (below): the one table, in this tree,
+of every registration naming the registry, so the three registrations of a role hold together and the gate accepts
+the witnesses as a unit (`notes/axiom-review/pinA-reg.md`). The main tree has its own tables of the same names
+(`Proof/google_golang_org/grpc/RegistryInterp.lean`), which this tree never imports. -/
+
+section witness
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
+
+private theorem ty_ne_PM_DReq : ProposerMessage.ty ≠ DecideRequest.ty := by
+  intro h; rw [ProposerMessage.ty.eq_1, DecideRequest.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_PM_Decs : ProposerMessage.ty ≠ Decisions.ty := by
+  intro h; rw [ProposerMessage.ty.eq_1, Decisions.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_DReq_Decs : DecideRequest.ty ≠ Decisions.ty := by
+  intro h; rw [DecideRequest.ty.eq_1, Decisions.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_RR_DResp : RecorderResponse.ty ≠ DecideResponse.ty := by
+  intro h; rw [RecorderResponse.ty.eq_1, DecideResponse.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_RR_Empty : RecorderResponse.ty ≠ Empty.ty := by
+  intro h; rw [RecorderResponse.ty.eq_1, Empty.ty.eq_1] at h; injection h with h; revert h; decide
+
+private theorem ty_ne_DResp_Empty : DecideResponse.ty ≠ Empty.ty := by
+  intro h; rw [DecideResponse.ty.eq_1, Empty.ty.eq_1] at h; injection h with h; revert h; decide
+
+/-- **QuePaxa's `grpcReqModelOf`**: the one model of each Go type registered as a unary method's request in this
+tree (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3), `none` for every other type:
+- `src.ProposerMessage` (`examples/dsverify/quepaxa/replica/src/consensus.pb.go:23`) to `pbProposerMessageT`
+  (`pbProposerMessageT_reqReg`, `Consensus.ESP`'s request);
+- `src.DecideRequest` (`consensus.pb.go:173`) to `pbDecideRequestT` (`pbDecideRequestT_reqReg`, `FetchBatches`'s);
+- `src.Decisions` (`consensus.pb.go:267`) to `pbDecisionsT` (`pbDecisionsT_reqReg`, `InformDecision`'s).
+The records exist at `HasLC.hasLC` (every registration's instance); at any other `hlc` the table is empty. Same
+binders as `grpcReqModelOf`. -/
+def _root_.Perennial.EtcdGrove.grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
+  match hlc, hG, sem with
+  | .hasLC, h, s => fun T =>
+    if T = ProposerMessage.ty then some (pbProposerMessageT (GF := GF) (hG := h) (sem := s))
+    else if T = DecideRequest.ty then some (pbDecideRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = Decisions.ty then some (pbDecisionsT (GF := GF) (hG := h) (sem := s))
+    else none
+  | _, _, _ => fun _ => none
+
+/-- **QuePaxa's `grpcRepModelOf`**: the one model of each Go type registered as a unary method's reply in this tree
+(convention G-6), `none` for every other type:
+- `src.RecorderResponse` (`examples/dsverify/quepaxa/replica/src/consensus.pb.go:102`) to `pbRecorderResponseT`
+  (`pbRecorderResponseT_repReg`, `Consensus.ESP`'s reply);
+- `src.DecideResponse` (`consensus.pb.go:220`) to `pbDecideResponseT` (`pbDecideResponseT_repReg`, `FetchBatches`'s);
+- `src.Empty` (`consensus.pb.go:314`) to `pbEmptyT` (`pbEmptyT_repReg`, `InformDecision`'s).
+At `HasLC.hasLC` only, as the request table. Same binders as `grpcRepModelOf`. -/
+def _root_.Perennial.EtcdGrove.grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
+  match hlc, hG, sem with
+  | .hasLC, h, s => fun T =>
+    if T = RecorderResponse.ty then some (pbRecorderResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = DecideResponse.ty then some (pbDecideResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = Empty.ty then some (pbEmptyT (GF := GF) (hG := h) (sem := s))
+    else none
+  | _, _, _ => fun _ => none
+
+variable [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- `pbProposerMessageT_reqReg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbProposerMessageT_reqReg_witness :
+    grpcReqModelOf.interp GF ProposerMessage.ty = some (pbProposerMessageT (GF := GF)) := by
+  simp only [grpcReqModelOf.interp, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecideRequestT_reqReg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbDecideRequestT_reqReg_witness :
+    grpcReqModelOf.interp GF DecideRequest.ty = some (pbDecideRequestT (GF := GF)) := by
+  simp only [grpcReqModelOf.interp, ty_ne_PM_DReq.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecisionsT_reqReg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbDecisionsT_reqReg_witness :
+    grpcReqModelOf.interp GF Decisions.ty = some (pbDecisionsT (GF := GF)) := by
+  simp only [grpcReqModelOf.interp, ty_ne_PM_Decs.symm, ty_ne_DReq_Decs.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbRecorderResponseT_repReg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbRecorderResponseT_repReg_witness :
+    grpcRepModelOf.interp GF RecorderResponse.ty = some (pbRecorderResponseT (GF := GF)) := by
+  simp only [grpcRepModelOf.interp, if_true, if_false, eq_self_iff_true]
+
+/-- `pbDecideResponseT_repReg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbDecideResponseT_repReg_witness :
+    grpcRepModelOf.interp GF DecideResponse.ty = some (pbDecideResponseT (GF := GF)) := by
+  simp only [grpcRepModelOf.interp, ty_ne_RR_DResp.symm, if_true, if_false, eq_self_iff_true]
+
+/-- `pbEmptyT_repReg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbEmptyT_repReg_witness :
+    grpcRepModelOf.interp GF Empty.ty = some (pbEmptyT (GF := GF)) := by
+  simp only [grpcRepModelOf.interp, ty_ne_RR_Empty.symm, ty_ne_DResp_Empty.symm, if_true, if_false, eq_self_iff_true]
+
+end witness
+
 end Perennial.raxos.msg

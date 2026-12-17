@@ -36,8 +36,6 @@ public import QuePaxa.Proof.raxos.proto.Init
 public import QuePaxa.Proof.raxos.proto.client.Init
 public import Proof.runtime.PkgInitExt
 public import QuePaxa.Proof.runtime.PkgInitDsv
-public import QuePaxa.Proof.gopkg_in.yaml_v2.Init
-public import Proof.encoding.gob.Init
 
 @[expose] public section
 

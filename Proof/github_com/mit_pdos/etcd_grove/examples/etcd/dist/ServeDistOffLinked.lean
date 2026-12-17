@@ -39,7 +39,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **`Serve_dist.specOff`, given the KV entries' no-refusal interface** (see the file header; etcd's unary
 interceptor's, the (ii) lead's S9, comes with `grpcUpMAt`). -/
-theorem Serve_dist.specOff_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Serve_dist.specOff_of_kvNR [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :
@@ -53,7 +53,7 @@ theorem Serve_dist.specOff_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt 
 /-- **Theorem A's `Serve` (`Serve_dist.specCanonOffNone`), given the KV entries' no-refusal interface** (hServe H3,
 2026-12-10): `Serve_dist.wp_proofOffNone` with the same callees as `specOff_of_kvNR`. Once `kvNR.law` is proved
 (H4), this discharges theorem A's `hServe` (H5). -/
-theorem Serve_dist.specCanonOffNone_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Serve_dist.specCanonOffNone_of_kvNR [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :
@@ -67,7 +67,7 @@ theorem Serve_dist.specCanonOffNone_of_kvNR [ExtSemantics clockExt] [ClockSemOk]
 /-- **Theorem A's `Serve` (`Serve_dist.specCanonOffNone`), proved** (G1d): `specCanonOffNone_of_kvNR`
 over `kvNRim_law_of` (`kvNR.law` = `kvNRim.law` now that grpc-prometheus's unary interceptor carries
 `srvInterceptorNR`). -/
-theorem Serve_dist.specCanonOffNone_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Serve_dist.specCanonOffNone_holds [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions] :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) :=

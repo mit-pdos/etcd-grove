@@ -2,7 +2,8 @@
 Proof of `Spec/google_golang_org/grpc/serverTransportStream__Write.lean` over the model's body (#81 stage
 A13): `headerSent` read under `hdrMu` (`srvHdrLk`); not sent, `SendHeader(nil)`; sent, `getState` and
 `streamContextErr`; then `getState`, `streamContextErr`, or the data frame (`Materialize`, `appendData` onto
-`nil`: `dataFrame bs`) written with `write`, a write error ending the stream (`closeStream`).
+`nil`: `dataFrame bs`) written with `write`, a write error ending the stream (`closeStream`, canceled:
+`contextErr(context.Canceled)`, as grpc-go's `Close` after its writer fails).
 -/
 module
 
@@ -11,6 +12,7 @@ public import Spec.google_golang_org.grpc.serverTransportStream__SendHeader
 public import Spec.google_golang_org.grpc.serverTransportStream__getState
 public import Spec.google_golang_org.grpc.serverTransportStream__streamContextErr
 public import Spec.google_golang_org.grpc.serverTransportStream__closeStream
+public import Spec.google_golang_org.grpc.contextErr
 public import Spec.google_golang_org.grpc.serverTransport__write
 public import Spec.google_golang_org.grpc.appendData
 public import Spec.google_golang_org.grpc.mem.BufferSlice__Materialize
@@ -90,10 +92,18 @@ local macro "write_tail" : tactic => `(tactic| (
       iapply HΦ
       iframe
       ipureintro; left; rfl
-    · (try wp_auto)
+    · ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+      · iPkgInit
+      ihave #Hci0 := _root_.Perennial.context.isInit_access $$ Hctxp
+      icases Hci0 with ⟨-, -, ⟨%ec, #Hec, -⟩, -⟩
+      ihave #Hce := _root_.Perennial.context.isCtxErr_of_Canceled ec $$ Hctxp Hec
+      (try wp_auto)
+      wp_apply (wp_contextErr ec) $$ [] as %ce ⟨%hce, -, -⟩
+      · iframe #
+      (try wp_auto)
       wp_apply (wp_closeStream s _) $$ []
       · iframe #
-        ipureintro; left; exact ⟨d, rfl⟩
+        ipureintro; exact hce.1
       (try wp_auto)
       iapply HΦ
       iframe
@@ -106,6 +116,7 @@ theorem grpc.serverTransportStream.Write.wp_proof
     (wp_getState : grpc.serverTransportStream.getState.spec (GF := GF) (hG := hG))
     (wp_streamContextErr : grpc.serverTransportStream.streamContextErr.spec (GF := GF) (hG := hG))
     (wp_closeStream : grpc.serverTransportStream.closeStream.spec (GF := GF) (hG := hG))
+    (wp_contextErr : grpc.contextErr.spec (GF := GF) (hG := hG))
     (wp_write : grpc.serverTransport.write.spec (GF := GF) (hG := hG))
     (wp_appendData : grpc.appendData.spec (GF := GF) (hG := hG))
     (wp_Materialize : grpc.mem.BufferSlice__Materialize.spec (GF := GF) (hG := hG)) :

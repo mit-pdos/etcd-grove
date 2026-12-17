@@ -12,7 +12,11 @@ then names-only, the trust-boundary axiom `initFuncsOk`).
 module
 
 public import Proof.net.http.Base
+public import Perennial.Proof.context.Link
+public import Perennial.Proof.io.Link
 public import Perennial.Proof.time.Link
+public import Proof.crypto.tls.Init
+public import Proof.mime.multipart.Init
 public import Proof.net.textproto.Init
 public import Proof.net.url.Init
 public import Perennial.Proof.errors.NewVar
@@ -42,7 +46,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/net/http.lean`: `http2.go`: `http2.LocalAddrContextKey = LocalAddrContextKey; http2.NoBody = NoBody`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -50,7 +53,7 @@ Go runs it at program start, and etcd starts, so it returns without panicking: i
 values in `net/http/internal/http2`'s variables (untranslated). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
-axiom init_0_implOk :
+axiom init_0_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -62,7 +65,6 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
-include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`TrustedCode/net/http.lean`: `servemux121.go`: `if httpmuxgo121.Value() == "1" { use121 = true; httpmuxgo121.IncNonDefault() }`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -71,7 +73,7 @@ Go runs it at program start, and etcd starts, so it returns without panicking: i
 names-only `use121` and count a non-default use. The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
 body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
 2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
-axiom init_1_implOk :
+axiom init_1_implOk [sem : go.Semantics] :
     {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
 
 /-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
@@ -108,10 +110,16 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrUseLastResponse _ as HErrUseLastResponse
-  wp_apply (_root_.Perennial.net.textproto.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.net.textproto.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+  wp_apply (_root_.Perennial.mime.multipart.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
-      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
-  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
+      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.crypto.tls.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
+      EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrUseLastResponse))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrUseLastResponse ⟨#_, #MErrUseLastResponse⟩

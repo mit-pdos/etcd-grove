@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.golang_org.x.crypto.bcrypt
 public import GeneratedProof.encoding.base64
 public import Perennial.GeneratedProof.errors
 public import Perennial.Golang.Theory

@@ -6,6 +6,23 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/bbolt/(Link|Results)\.lean$
-axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
-axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom strings.ToLower.wp_proof 16457426576493060671
+axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
+axiom strings.ToLower.implOk 14179716517871294689
+opaque Perennial.golang_org.x.sys.unix.Mlock.impl
+opaque Perennial.golang_org.x.sys.unix.Munlock.impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

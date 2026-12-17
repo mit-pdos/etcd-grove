@@ -5,6 +5,7 @@ public import Perennial.Code.context
 public import Net.Code.net
 public import Code.google_golang_org.grpc.grpclog
 public import Perennial.Golang.Defn
+public import TrustedCode.google_golang_org.grpc.credentials
 
 @[expose] public section
 
@@ -654,6 +655,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   tlsCreds_instance : tlsCreds.TypeAssumptions
   TLSChannelzSecurityValue_instance : TLSChannelzSecurityValue.TypeAssumptions
   NewContextWithRequestInfo_unfold : FuncUnfold NewContextWithRequestInfo [] NewContextWithRequestInfo.impl
+  NewTLS_unfold : FuncUnfold NewTLS [] NewTLS.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
@@ -676,6 +678,7 @@ attribute [instance] Assumptions.PerRPCCredentials_instance
   Assumptions.tlsCreds_instance
   Assumptions.TLSChannelzSecurityValue_instance
   Assumptions.NewContextWithRequestInfo_unfold
+  Assumptions.NewTLS_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_grpclog_Assumption

@@ -3,11 +3,15 @@
    receives the same writer in both the ticket and the live gate. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalPreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootWiredDefsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCallerLinked
 @[expose] public section
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 100000
 set_option synthInstance.maxHeartbeats 400000
 set_option linter.unusedSectionVars false
+-- (perf, 2026-12-16) the unused-variables linter walked this file's long proofs for seconds on the build's critical path
+set_option linter.unusedVariables false
 noncomputable section
 namespace Perennial.EtcdGrove.etcd_dist.Skel
 section walkPreH
@@ -46,7 +50,7 @@ structure RestartHypsPreH
         snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 set_option maxHeartbeats 6000000 in
-theorem bootstrap.wp_restartWalkPreH
+theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)

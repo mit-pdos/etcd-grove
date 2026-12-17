@@ -13,3 +13,19 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline: this repository's axioms and `sorry`s the roots rest on, none.
 roots ^Paxos/Proof/github_com/xiang90/paxos/
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

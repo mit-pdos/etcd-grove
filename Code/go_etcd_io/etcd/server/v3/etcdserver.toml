@@ -135,6 +135,10 @@ translate = ["!*",
   "bootstrapWALFromSnapshot", "openWALFromSnapshot", "bootstrappedWAL.catchUpWithBackend", "bootstrapClusterWithWAL",
   "bootstrapRaftFromWAL", "recoverSnapshot", "newestSnapshotEntry", "buildConfStateFromV3store",
   "bootstrappedCluster.databaseFileMissing", "removeBackendDurably", "maybeDefragBackend",
+  # (etcd-grove#94 pinC boot, 2026-12-16) what `bootstrapWALFromSnapshot` calls under `--force-new-cluster`
+  # (bootstrap.go:755, :780): the committed prefix of the WAL's entries and their append with a `WAL.Save`; until
+  # then names-only, translate-closure rows (`NewConfigChangeEntries`, the third, is trusted below)
+  "bootstrappedWAL.CommitedEntries", "bootstrappedWAL.AppendAndCommitEntries",
   # (fsdir, 2026-12-09, the fork's ffcd2bf) the backend directory's fsync on a first boot, which makes the
   # name `db` durable (a file's fsync commits no directory entry, fsync(2))
   "syncBackendDir",
@@ -265,7 +269,12 @@ translate = ["!*",
   # the version handler's `StorageVersion` (`bemu`'s read lock around `schema.DetectSchemaVersion`)
   "EtcdServer.DowngradeInfo", "EtcdServer.StorageVersion", "DowngradeEnabledPath",
   # (#85 hashkv3, 2026-12-05) the hashKV handler's path constant (its `r.URL.Path` check)
-  "PeerHashKVPath"]
+  "PeerHashKVPath",
+  # (pinS boot, 2026-12-16, etcd-grove#94) `NewRaftLoggerZap` (until then trusted, the axiom
+  # `NewRaftLoggerZap.implOk` over an opaque body) and the four formatting methods of its
+  # `*zapRaftLogger` that raft calls (`isLogger`'s `logMethods`)
+  "NewRaftLoggerZap", "zapRaftLogger.Debugf", "zapRaftLogger.Infof", "zapRaftLogger.Warningf",
+  "zapRaftLogger.Errorf"]
 imports = ["!*", "context", "io", "errors", "encoding/json", "fmt", "strings", "net/http", "sync", "sync/atomic", "time", "go.uber.org/zap", "github.com/dustin/go-humanize", "google.golang.org/protobuf/proto", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/pkg/v3/contention", "go.etcd.io/etcd/pkg/v3/idutil", "go.etcd.io/etcd/pkg/v3/runtime", "go.etcd.io/etcd/pkg/v3/notify", "go.etcd.io/etcd/pkg/v3/pbutil", "go.etcd.io/etcd/pkg/v3/wait", "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/etcdserver/api/membership", "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/etcdserver/api/snap", "go.etcd.io/etcd/server/v3/etcdserver/api/v2stats", "go.etcd.io/etcd/server/v3/etcdserver/api/v3alarm", "go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor", "go.etcd.io/etcd/server/v3/etcdserver/apply", "go.etcd.io/etcd/server/v3/etcdserver/cindex", "go.etcd.io/etcd/server/v3/etcdserver/errors", "go.etcd.io/etcd/server/v3/etcdserver/read", "go.etcd.io/etcd/server/v3/lease", "go.etcd.io/etcd/server/v3/storage", "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/server/v3/storage/mvcc", "go.etcd.io/raft/v3", "go.etcd.io/raft/v3/raftpb", "strconv", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/trace", "go.etcd.io/etcd/pkg/v3/traceutil", "go.etcd.io/etcd/pkg/v3/featuregate", "go.etcd.io/etcd/server/v3/features", "go.etcd.io/etcd/server/v3/etcdserver/txn", "go.etcd.io/etcd/server/v3/etcdserver/api", "github.com/prometheus/client_golang/prometheus", "go.etcd.io/etcd/pkg/v3/schedule", "go.etcd.io/etcd/api/v3/version", "github.com/Masterminds/semver/v3", "log", "go.etcd.io/etcd/client/pkg/v3/logutil", "go.etcd.io/etcd/server/v3/storage/wal", "math", "go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp/types", "golang.org/x/crypto/bcrypt", "encoding/base64", "go.etcd.io/etcd/server/v3/lease/leasehttp", "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/server/v3/storage/schema", "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta", "go.etcd.io/etcd/server/v3/etcdserver/version", "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery", "os",
   # (#85 imb leg) `getRemotePeerURLs`'s `sort.Strings`
   "sort"]
@@ -282,4 +291,18 @@ translate_types = true
 # (`init.«0»_unfold`) and the trust-boundary axiom is about that body (`init_0_implOk`, which consumes
 # the 19 metrics' registration rights; Proof/go_etcd_io/etcd/server/v3/etcdserver/Init.lean), not about
 # the table entry (until then names-only, `initFuncsOk`, whose `{True}` pre consumed no right)
-trusted = ["init.0", "init.1", "init.2"]
+# (etcd-grove#94 N3, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted the same way: each an `opaque X.impl`
+# (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver.lean) to which the `Assumptions` pin the entry, the
+# axioms restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean)
+# (etcd-grove#94 pinC boot, 2026-12-16) `bootstrapExistingClusterNoWAL` (bootstrap.go:343, `bootstrapCluster`'s
+# branch for a member joining an existing cluster) and `bootstrappedWAL.NewConfigChangeEntries` (bootstrap.go:770,
+# `bootstrapWALFromSnapshot`'s under `--force-new-cluster`) trusted the same way, with no axiom of their own:
+# nothing is claimed about them. Not translated: the first fetches the cluster from its peers over HTTP and checks
+# version compatibility (`GetClusterFromRemotePeers`, `isCompatibleWithCluster`) over `config`'s and
+# `membership`'s names-only checks (`VerifyJoinExisting`, `ValidateClusterAndAssignIDs`); the second is
+# `serverstorage.CreateConfigChangeEnts`/`GetEffectiveNodeIDsFromWALEntries` (server/storage/util.go), names only.
+# Until then names-only, translate-closure rows.
+trusted = ["init.0", "init.1", "init.2", "EtcdServer.monitorClusterVersions",
+  "EtcdServer.monitorStorageVersion", "EtcdServer.rangeStream", "EtcdServer.leaseTimeToLive",
+  "bootstrapExistingClusterNoWAL", "bootstrappedWAL.NewConfigChangeEntries"]

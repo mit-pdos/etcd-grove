@@ -10,9 +10,7 @@ translated by this repository (the part's own translations, or `Net/`'s). Genera
 module
 
 public import Proof.runtime.PkgInitExt
-public import Code.github_com.go_redis.redis.v8.chunk0
-public import Rabia.Code.github_com.gogo.protobuf.gogoproto
-public import Rabia.Code.github_com.gogo.protobuf.proto
+public import Code.github_com.go_redis.redis.v8
 
 @[expose] public section
 
@@ -27,10 +25,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std
 
 theorem ExternalInit.github_com_go_redis_redis_v8 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.github_com.go_redis.redis.v8 _root_.Perennial.github_com.go_redis.redis.v8.initialize' := ⟨⟩
-theorem ExternalInit.github_com_gogo_protobuf_gogoproto [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.github_com.gogo.protobuf.gogoproto _root_.Perennial.github_com.gogo.protobuf.gogoproto.initialize' := ⟨⟩
-theorem ExternalInit.github_com_gogo_protobuf_proto [GooseExts] [GoGlobalContext] :
-    ExternalInit pkg_id.github_com.gogo.protobuf.proto _root_.Perennial.github_com.gogo.protobuf.proto.initialize' := ⟨⟩
 
 end EtcdGrove
 end Perennial

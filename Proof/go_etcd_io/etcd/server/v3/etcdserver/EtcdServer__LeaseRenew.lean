@@ -177,8 +177,9 @@ local macro "renew_forward" : tactic => `(tactic| (
   · iframe #
   (try wp_auto)
   wp_apply v3rpc.wp_WithTimeout_weak ctx1 cd tmo $$ [Hetok]
-    as %cctx %γc %cancel %dl ⟨Hetok, #Hcancel, #Hcctx, #Hcvf, #Hccause⟩
+    as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
   · iframe #; iframe Hetok; try iPkgInit
+  ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom ctx1 cctx $$ Hcfld
   (try wp_auto)
   ihave #Hnetw' : http.netCtxOk cctx $$ []
   · iapply http.netCtxOk_of_netCtxOkC
@@ -516,7 +517,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
   iunfold transport.peerRtOk at Hrt
-  icases Hrt with ⟨%Hrt, -⟩
+  icases Hrt with ⟨%t0, %Hrt0, -⟩
+  have Hrt : ∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ :=
+    ⟨t0, Hrt0⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []

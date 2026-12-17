@@ -22,7 +22,7 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-W. Appending saves which wrote nothing does not change the drop test. -/
-private theorem clean_extension {B H : WalHist} (hp : B <+: H)
+private theorem clean_extension [HasExt reflectExt] {B H : WalHist} (hp : B <+: H)
     (hlen : (walNz B).length = (walNz H).length) : walNeedsDrop H = walNeedsDrop B := by
   obtain ⟨A, rfl⟩ := hp
   rw [Robust.walNz_append, List.length_append] at hlen
@@ -73,7 +73,7 @@ private instance reopenAcc_persistent (a : WalA GF) (iw : Nat) (P : WalDur → P
 /-- I-W. The pending store supplies the other history half, excluding a taken
 owner. Agreement on the abstract reads determines the length of the normalized
 history. A suffix of non-writing saves can change neither the read nor the drop. -/
-private theorem reopen_owner (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64)
+private theorem reopen_owner [HasExt reflectExt] (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (B : WalHist) (id cid : w64) (σ : StorContents)
     (hmd : h.md = walMetaEnc id cid) (hr : walRead B = some σ) (hc : walNeedsDrop B = false) :
     letI := h.ext; letI := h.semOk; letI := h.has;
@@ -268,7 +268,7 @@ include walpb_sem raftpb_sem
 
 /-- I-W, I-CU. The Go loop of openWALFromSnapshot at the installed owner.
 Every retry returns the same code halves. Only the shared handle is new. -/
-private theorem reopen_body
+private theorem reopen_body [HasExt reflectExt]
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -650,7 +650,7 @@ variable (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.S
 
 /-- I-W, I-CU. Reopen the same owner at a new file handle. The read,
 incarnation, metadata, history name, synced mark and code halves agree. -/
-theorem restart_reopen :
+theorem restart_reopen [HasExt reflectExt] :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     cu.reopen.law (hG := ⟨G, atCtx L⟩)
       (catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)) cfg := by

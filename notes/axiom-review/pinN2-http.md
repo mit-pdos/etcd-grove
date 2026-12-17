@@ -43,3 +43,39 @@ value), or a typing law of `roundTripperOk`. Both are beyond N2, so it is left f
 body `serve`, and `Serve_implSpec impl H := Serve_specOf impl H`. This keeps one copy of the `httpProcSlots`
 stock (bounds gate). The meaning is unchanged. After lean's T batches, `ReqContext_implOk` takes
 `context.Assumptions`, as `ReqContext_isContext_interim` did.
+
+## N2b: the returned types pinned (2026-12-15, E #94 7747019455)
+
+Class G1 of the `dyn` design (#94 7746664961): a post that claims the methods of a value the axiom returns
+must say what type the value has, or the claim is about whatever table an instance picks for it.
+- **`MaxBytesReader_implOk`**: the post gains `⌜lr.ty = ptr maxBytesReader.ty⌝` (go1.27.3 `request.go:1213`
+  returns `&maxBytesReader{...}`). `maxBytesReader.Read` is goose `trusted` (`opaque maxBytesReader.Read.impl`),
+  and the axiom takes `net.http.Assumptions`, which pin `methods (ptr maxBytesReader) "Read"` to it. So the post's
+  `io.readerOkOut` is a claim about that one body. The `.As`/`.Unwrap` rows are about the returned errors
+  (`mbErrTree`, class G2: the wrapped reader's errors, a disjunction), so they stay.
+- **`ReqContext_implOk`**: `srvReqCtxOk ctx` gains `⌜ctx.ty = ptr context.cancelCtx.ty⌝`. A server-handed
+  request's `r.ctx` is `context.WithCancel(...)`'s result over HTTP/1 (`server.go:1089`) and HTTP/2
+  (`internal/http2/server.go:2087`, `http2.go:138`), a `*cancelCtx` (`context/context.go:274-281`). The axiom
+  already takes `context.Assumptions`, which pin `*cancelCtx`'s methods to their translated bodies.
+- Ledger: `notes/specs-only/ledger.md`, "N2b". No witness yet, as for N2 (option (a)).
+- Follow-up, not done: `maxBytesReader.Read` could be translated with its body and proved over `readerOkUntil`
+  of the wrapped reader, which would turn most of `MaxBytesReader_implOk` into a theorem. What blocks it is
+  `l.w.(requestTooLarger)`: that needs a model of `respWriter`/`respHdrs` (the same #24 phase-7 model).
+
+## `CloseIdleConnections`: the Perennial lemma does not follow (E #94 7747019455, option 1; reply 7747062789)
+
+E asked for option 1 as a Perennial lemma: a `GoInterfaceOk` whose `ty` is a pointer type holds `#l`, or at
+least is not a panic value. It does not follow from Perennial's typing:
+- `GoInterfaceOk` is `structure GoInterfaceOk where ty : go.GoType; v : val` (`Perennial/GooseLang/Lang.lean:438`),
+  with no invariant. `⟨ptr Transport, PanicV p⟩` is a `GoInterfaceOk`, so the statement is false for an arbitrary
+  one.
+- `IntoValTyped` is about `#x` of a typed Lean `x`. `intoVal_not_panic` covers only values of that form, and
+  `ti.v` is not one.
+- `roundTripperOk` only states the triple of `methods ti.ty "RoundTrip" ti.v`. `(*Transport).RoundTrip` is
+  names-only (no `RoundTrip_unfold` in `net.http.Assumptions`), so that entry is arbitrary and constrains `ti.v`
+  in no way.
+
+A true version needs either an invariant on `GoInterfaceOk` (every interface value Go makes has a well-typed,
+non-panic `v`) or a typing judgment on the values interfaces carry: a design change to Perennial's interface
+representation, not a lemma (`notes/perennial-changes.md`, "Interface values carry no typing"). So the axiom
+keeps its statement (`∃ tr, ⌜ti.v = #tr⌝ ∗ …`), with no witness and no new assumption.

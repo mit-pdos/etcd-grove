@@ -349,7 +349,18 @@ IsEmptySnap: @
 SetLogger: @
 # (premises to axioms, 2026-11-24) `newRaftNode`'s names-only callees, trust-boundary axioms (until then
 # the contracts `rnLoggerZapOk`, `rnTimeoutDetectorOk`, premises of every closed theorem)
-NewRaftLoggerZap:
+# (pinS boot, 2026-12-16, etcd-grove#94) `NewRaftLoggerZap` proved over its body (until then the axiom
+# `NewRaftLoggerZap.implOk`), over zap's `AddCallerSkip`, `WithOptions`, `Sugar` and the sugared formatting
+# methods, proved over zap's code
+zap_AddCallerSkip:
+zap_Logger__WithOptions:
+zap_Logger__Sugar:
+zap_SugaredLogger__log:
+zap_SugaredLogger__Debugf: zap_SugaredLogger__log
+zap_SugaredLogger__Infof: zap_SugaredLogger__log
+zap_SugaredLogger__Warnf: zap_SugaredLogger__log
+zap_SugaredLogger__Errorf: zap_SugaredLogger__log
+NewRaftLoggerZap: zap_AddCallerSkip zap_Logger__WithOptions zap_Logger__Sugar zap_SugaredLogger__Debugf zap_SugaredLogger__Infof zap_SugaredLogger__Warnf zap_SugaredLogger__Errorf
 contention_NewTimeoutDetector:
 zap_Duration:
 zap_Time:
@@ -427,7 +438,9 @@ schema_UnsafeUpdateLeasePrimaryClaim: binary_bigEndian__PutUint64
 EtcdServer__ApplyLeasePrimary: EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID EtcdServer__leasePromote EtcdServer__leaseDemote binary_bigEndian__Uint64 backend__ForceCommit
 EtcdServer__ApplyLeasePrimary+At: =recorded =row =hr EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID =EtcdServer.leasePromote.wp_proofAt~recorded~config.ServerConfig.wp_LeasePromoteExtensionOrDefault~EtcdServer.wp_kickLeasePrimary EtcdServer__leaseDemote binary_bigEndian__Uint64 backend__ForceCommit
 membership_RaftCluster__ID:
-proto_MarshalIRR:
+# (#94 pinE, 2026-12-16) proto.MarshalIRR proved from its narrowed boundary (coreOk) and pbcodec's Error
+pbcodec_Error__Error:
+proto_MarshalIRR: pbcodec_Error__Error
 # A trust-boundary axiom of the request path (unit 2, 2026-10-12): a context's `Value` at
 # `traceutil.StartTimeKey` (Perennial's `isContext` specifies `Value` only at `&cancelCtxKey`).
 # `errors.Is` of a context's error against `context.Canceled` / `DeadlineExceeded` was another until

@@ -2,6 +2,7 @@
 module
 
 public import Code.go_etcd_io.etcd.client.v3.chunk0
+public import Code.go_etcd_io.etcd.client.v3.chunk5
 
 @[expose] public section
 
@@ -23,9 +24,13 @@ class valCtx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Context : ∀ (x : valCtx) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet valCtx.underlying go!"Context") (PairV #x #y) (Val #(({ x with Context' := y } : valCtx)))
   method_set : go.MethodSetIs valCtx.ty [(go!"Value", (some (go.signature.Signature [go.any] false [go.any])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType valCtx.ty) [(go!"Deadline", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty, go.bool]))), (go!"Done", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"Err", (some (go.signature.Signature [] false [go.error]))), (go!"Value", (some (go.signature.Signature [go.any] false [go.any])))]
+  Value_unfold : MethodUnfold valCtx.ty go!"Value" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Value"))) (App (Val (GoInstruction (StructFieldGet valCtx.ty go!"Context"))) (Var "$r"))))
   ptr_Deadline_unfold : MethodUnfold (go.GoType.PointerType valCtx.ty) go!"Deadline" valCtx.Deadline.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType valCtx.ty) go!"Done" valCtx.Done.impl
   ptr_Err_unfold : MethodUnfold (go.GoType.PointerType valCtx.ty) go!"Err" valCtx.Err.impl
+  ptr_Value_unfold : MethodUnfold (go.GoType.PointerType valCtx.ty) go!"Value" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Value"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef valCtx.ty go!"Context"))) (Var "$r")))))
 
 attribute [instance] valCtx.TypeAssumptions.type_repr
   valCtx.TypeAssumptions.underlying
@@ -33,9 +38,11 @@ attribute [instance] valCtx.TypeAssumptions.type_repr
   valCtx.TypeAssumptions.set_Context
   valCtx.TypeAssumptions.method_set
   valCtx.TypeAssumptions.ptr_method_set
+  valCtx.TypeAssumptions.Value_unfold
   valCtx.TypeAssumptions.ptr_Deadline_unfold
   valCtx.TypeAssumptions.ptr_Done_unfold
   valCtx.TypeAssumptions.ptr_Err_unfold
+  valCtx.TypeAssumptions.ptr_Value_unfold
 
 end go_etcd_io.etcd.client.v3
 

@@ -77,7 +77,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 completely discharging `hRec` (`bornRestartRec_bundle` with `wal-floor`'s `floorNz γf`), at real
 `Pr := srvPr (readNamesAt γ ρo) k0 γA.ph.ls`, `LkP := bootLinkCert`, existential `Hk`, and general
 `W*` provenance (`hWLb : WLb ⊢ R.WLb ∨ ImgR.NRB R`). -/
-theorem dataR.bootstrapBackend_holdsB_Pr
+theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -583,7 +583,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 existential `Hk`, `wal-floor` `floorNz`, `W*` provenance)**:
 discharges `hRec` completely, `hFloorNz` by `codeW_floorNz`, the clean arm by `codeW_newest_walLbF` and the torn
 arm by `codeW_tornNR` (all from the member's `codeW`), and leaves only `hso` and `hOpenCert : ⊢ openCertBR`. -/
-theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_backend_Pr [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)

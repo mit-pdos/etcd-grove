@@ -104,7 +104,7 @@ theorem ContextError.wp_proof
       · wp_auto
         wp_apply HCode
         wp_if_destruct
-        · wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - - -
+        · wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - -
           cases e2 with
           | nil =>
             wp_auto
@@ -112,9 +112,9 @@ theorem ContextError.wp_proof
           | ok e2 =>
             simp only [reduceCtorEq, ↓reduceIte]
             wp_auto
-            wp_apply Hce $$ %Broadcast.Done [He2] as %e3 %Hne3 %Hc3 #Hs3 #Hcl3 Hd3
+            wp_apply Hce $$ %Broadcast.Done [He2] as %e3 %Hne3 %Hc3 #Hcl3 Hd3
             · iexact He2
-            icases Hd3 with (%Hn3 | ⟨%e3', %m3, %Hm3, #Hmsg3⟩)
+            icases Hd3 with (%Hn3 | ⟨%e3', %m3, %Hm3, #Hs3, #Hmsg3⟩)
             · exact absurd Hn3 Hne3
             ihave #Hci3 : go_etcd_io.etcd.cache.v3.ctxErrIs (GF := GF) e3 $$ []
             · unfold go_etcd_io.etcd.cache.v3.ctxErrIs
@@ -133,7 +133,7 @@ theorem ContextError.wp_proof
             · iright; iexact Hci3
             · iright; ileft; iexact Hci3
         · wp_if_destruct
-          · wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - - -
+          · wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - -
             cases e2 with
             | nil =>
               wp_auto
@@ -141,9 +141,9 @@ theorem ContextError.wp_proof
             | ok e2 =>
               simp only [reduceCtorEq, ↓reduceIte]
               wp_auto
-              wp_apply Hce $$ %Broadcast.Done [He2] as %e3 %Hne3 %Hc3 #Hs3 #Hcl3 Hd3
+              wp_apply Hce $$ %Broadcast.Done [He2] as %e3 %Hne3 %Hc3 #Hcl3 Hd3
               · iexact He2
-              icases Hd3 with (%Hn3 | ⟨%e3', %m3, %Hm3, #Hmsg3⟩)
+              icases Hd3 with (%Hn3 | ⟨%e3', %m3, %Hm3, #Hs3, #Hmsg3⟩)
               · exact absurd Hn3 Hne3
               ihave #Hci3 : go_etcd_io.etcd.cache.v3.ctxErrIs (GF := GF) e3 $$ []
               · unfold go_etcd_io.etcd.cache.v3.ctxErrIs

@@ -137,7 +137,19 @@ local macro "status_switch" : tactic => `(tactic| (
     iexists _, γk, γw
     iframe
     iframe #
-    ipureintro; exact ⟨⟨howner, rfl, streamPfx_streamPath _ _⟩, Hrdnn⟩
+    isplitr
+    · ipureintro; exact ⟨howner, rfl, streamPfx_streamPath _ _⟩
+    isplitr
+    · imodintro
+      simp only [raftHttpNet, raftProto]
+      icases Hrw with ⟨%w, %Hok, Hs⟩
+      iexists w
+      isplitr
+      · ipureintro; exact Hok
+      iintro %h
+      iapply Hs
+      ipureintro; exact h.2
+    ipureintro; exact Hrdnn
   rw [_root_.decide_eq_false (show ¬ rst = W64 200 from h200)]
   (try wp_auto)
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
@@ -361,6 +373,8 @@ theorem rafthttp.streamReader.dial.wp_proof
   wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %_ -
   · iframe #
   wp_apply hZString as %_ -
+  ihave #Hurlp : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
+  · iPkgInit
   wp_apply hURLString uu_ptr _ { u with Path' := streamPath ty lid } hu1 hu2 hu3 hu4 hu5 hu6 hu7 hu8 hu9 $$ [$uu] as uu
   zap_log
   -- `http.NewRequest("GET", uu.String(), nil)`: no error
@@ -420,7 +434,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     (try wp_auto)
     -- `cr.tr.streamRt.RoundTrip(req)`, with a fresh ticket registered as the stream's
     iunfold http.roundTripperOk at Hrt
-    icases Hrt with ⟨%ti, %Hti, #HRT⟩
+    icases Hrt with ⟨%ti, %Hti, -, #HRT⟩
     subst Hti
     simp only
     imod stream_ticket_alloc Rh ty lid ⊤ CoPset.subseteq_top $$ Hreg with ⟨%γk, %γw, Htk, #Hsreg, Hrd⟩

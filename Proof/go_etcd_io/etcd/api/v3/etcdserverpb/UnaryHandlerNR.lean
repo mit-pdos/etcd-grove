@@ -342,6 +342,7 @@ theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   · iframe; iframe #
   imodintro
   iapply HΨ
+  unfold callerSupplied
   iframe
   iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
   iframe
@@ -393,7 +394,7 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
   iapply Hd2 $$ Hb
   inext
   iintro %err Herr
-  icases Herr with (⟨%Herr, #Hr, Ho⟩ | ⟨#Hnh, #Hse0, #Hnr0⟩)
+  icases Herr with (⟨%Herr, #Hr, Ho⟩ | ⟨-, #Hnh, #Hse0, #Hnr0⟩)
   all_goals try ihave #Hse := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hse0
   · subst Herr
     wp_auto
@@ -445,7 +446,7 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
         iapply Hchain $$ [-] []
         rotate_left
         · itrivial
-        iapply srvChainWP_of_nr
+        iapply srvChainWP_of_nr (Rs := Rs)
         iframe #
         iframe
         isplit

@@ -111,3 +111,10 @@ imports = ["!*", "bytes", "context", "crypto/rand", "math/big", "encoding/base64
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94 N7, 2026-12-15) the names-only functions and methods whose axioms named the table
+# entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/go_etcd_io/etcd/server/v3/auth.lean)
+# to which the `Assumptions` pin the entry, the axioms restated over the bodies (`X.implOk`,
+# Proof/go_etcd_io/etcd/server/v3/auth/ImplOk.lean): `redactToken` (`crypto/sha256`, `encoding/hex`),
+# `newTokenProviderJWT` (`crypto`, `golang-jwt`), `authStore.AuthInfoFromTLS` (`credentials.TLSInfo`, x509)
+trusted = ["redactToken", "newTokenProviderJWT", "authStore.AuthInfoFromTLS"]

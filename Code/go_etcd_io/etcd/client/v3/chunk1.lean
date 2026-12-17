@@ -2,6 +2,8 @@
 module
 
 public import Code.go_etcd_io.etcd.client.v3.chunk0
+public import Code.go_etcd_io.etcd.client.v3.chunk4
+public import Code.go_etcd_io.etcd.client.v3.chunk5
 
 @[expose] public section
 
@@ -480,6 +482,7 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Watch_unfold : MethodUnfold Client.ty go!"Watch" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Watcher.ty go!"Watch"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Watcher"))) (Var "$r"))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Close" Client.Close.impl
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Compact"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Ctx_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Ctx" Client.Ctx.impl
@@ -567,6 +570,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Revoke_unfold
   Client.TypeAssumptions.Txn_unfold
   Client.TypeAssumptions.Watch_unfold
+  Client.TypeAssumptions.ptr_Close_unfold
   Client.TypeAssumptions.ptr_Compact_unfold
   Client.TypeAssumptions.ptr_Ctx_unfold
   Client.TypeAssumptions.ptr_Delete_unfold

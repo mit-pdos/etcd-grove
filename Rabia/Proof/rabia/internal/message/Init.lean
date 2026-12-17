@@ -11,8 +11,6 @@ public import Rabia.Proof.rabia.internal.message.Base
 public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
-public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
-public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.math.bits.Link
@@ -20,11 +18,12 @@ public import Perennial.Proof.reflect.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.strings.Link
 public import Proof.bufio.Init
+public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
+public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
 public import Rabia.Proof.github_com.gogo.protobuf.proto.Spec
 public import Perennial.Proof.errors.NewVar
 public import Proof.fmt.OutLemmas
 public import Proof.runtime.PkgInitExt
-public import Rabia.Proof.runtime.PkgInitDsv
 
 @[expose] public section
 
@@ -111,10 +110,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.math_bits _root_.Perennial.math.bits.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.math _root_.Perennial.math.initialize'
       EtcdGrove.ExternalInit.math _root_.Perennial.math.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
-  wp_apply (EtcdGrove.initLb_of_spec pkg_id.github_com.gogo.protobuf.proto _root_.Perennial.github_com.gogo.protobuf.proto.initialize'
-      EtcdGrove.ExternalInit.github_com_gogo_protobuf_proto _root_.Perennial.github_com.gogo.protobuf.proto.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
-  wp_apply (EtcdGrove.initLb_of_spec pkg_id.github_com.gogo.protobuf.gogoproto _root_.Perennial.github_com.gogo.protobuf.gogoproto.initialize'
-      EtcdGrove.ExternalInit.github_com_gogo_protobuf_gogoproto _root_.Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+  wp_apply (_root_.Perennial.github_com.gogo.protobuf.proto.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
+  wp_apply (_root_.Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
       EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'

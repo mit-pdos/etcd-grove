@@ -5,6 +5,10 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk1
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk2
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk3
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk4
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk5
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk6
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
 
 @[expose] public section
 
@@ -69,6 +73,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   bootstrapBackend_unfold : FuncUnfold bootstrapBackend [] bootstrapBackend.impl
   maybeDefragBackend_unfold : FuncUnfold maybeDefragBackend [] maybeDefragBackend.impl
   bootstrapCluster_unfold : FuncUnfold bootstrapCluster [] bootstrapCluster.impl
+  bootstrapExistingClusterNoWAL_unfold : FuncUnfold bootstrapExistingClusterNoWAL [] bootstrapExistingClusterNoWAL.impl
   bootstrapNewClusterNoWAL_unfold : FuncUnfold bootstrapNewClusterNoWAL [] bootstrapNewClusterNoWAL.impl
   bootstrapClusterWithWAL_unfold : FuncUnfold bootstrapClusterWithWAL [] bootstrapClusterWithWAL.impl
   newestSnapshotEntry_unfold : FuncUnfold newestSnapshotEntry [] newestSnapshotEntry.impl
@@ -113,6 +118,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   walMetaReadVarint_unfold : FuncUnfold walMetaReadVarint [] walMetaReadVarint.impl
   walMetaSkipFixed_unfold : FuncUnfold walMetaSkipFixed [] walMetaSkipFixed.impl
   unmarshalWALMetadata_unfold : FuncUnfold unmarshalWALMetadata [] unmarshalWALMetadata.impl
+  NewRaftLoggerZap_unfold : FuncUnfold NewRaftLoggerZap [] NewRaftLoggerZap.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
@@ -229,6 +235,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.bootstrapBackend_unfold
   Assumptions.maybeDefragBackend_unfold
   Assumptions.bootstrapCluster_unfold
+  Assumptions.bootstrapExistingClusterNoWAL_unfold
   Assumptions.bootstrapNewClusterNoWAL_unfold
   Assumptions.bootstrapClusterWithWAL_unfold
   Assumptions.newestSnapshotEntry_unfold
@@ -273,6 +280,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.walMetaReadVarint_unfold
   Assumptions.walMetaSkipFixed_unfold
   Assumptions.unmarshalWALMetadata_unfold
+  Assumptions.NewRaftLoggerZap_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_semver_Assumption
   Assumptions.import_etcdserverpb_Assumption

@@ -142,7 +142,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshHandoverLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshRestBridgeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshPublicationLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshStartBuiltLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshRunRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshStorageBridgeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterNormalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvPrI
@@ -233,7 +233,7 @@ set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 set_option maxHeartbeats 0
 
-theorem NewServer.wp_proofFreshGuarded
+theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (a : X04.Inputs)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD dep i)) (memberDataNU cn dep bl i).γsd L γw γf h)
@@ -873,6 +873,12 @@ theorem NewServer.wp_proofFreshGuarded
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
+    -- (perf, 2026-12-16) `Hmlock` restated here before it is framed: `iframe #` framing it directly
+    -- against the spec's `memStorLock` cost the kernel 40s (the two sides' `HeapGS` instances are built
+    -- differently); restated, the frame is checked in 2s
+    ihave #Hmlk : memStorLock bv.storage' γs $$ [Hmlock]
+    · iexact Hmlock
+    iframe Hmlk
     iframe #
     -- the pure premises: `bootOk`'s `Hraft` (`rnStartCfg`, its peers' facts), the heartbeat
     -- (`raftNode.bootCfg`), the directory's bound, the WAL read and the receipt bound

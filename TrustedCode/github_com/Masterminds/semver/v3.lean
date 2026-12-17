@@ -42,6 +42,18 @@ are untranslated, specified by their trust-boundary specs). Until 2026-11-22 the
 def init.«1».impl : val :=
   λ: <>, #()
 
+/-- semver v3.5.0 `version.go:176` `func NewVersion(v string) (*Version, error)`: `ErrVersionTooLong` past
+`MaxVersionLen`; else, at `CoerceNewVersion`'s default (true), `coerceNewVersion(v)` (`version.go:249`):
+`looseVersionRegex.FindStringSubmatch(v)`, `strconv.ParseUint` of the numbers, `validatePrerelease` and
+`validateMetadata`, and a fresh `&Version{...}` or an error. (etcd-grove#94 batch S, 2026-12-16: goose `trusted`;
+until then names-only.)
+
+**An `opaque` body, not a model.** Nothing here says what it does: it is an uninterpreted constant of the
+language, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`); the package's `Assumptions` pin the table entry to it, and the claim made about it is
+the trust-boundary axiom `semver.NewVersion.implOk` (`Proof/github_com/Masterminds/semver/v3/NewVersion.lean`). -/
+opaque NewVersion.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

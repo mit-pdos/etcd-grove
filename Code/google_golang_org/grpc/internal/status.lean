@@ -58,6 +58,85 @@ noncomputable def IsRestrictedControlPlaneCode [GooseExts] [GoGlobalContext] : G
 noncomputable def RawStatusProto [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/internal/status.RawStatusProto"
 
+/-- NewWithProto returns a new status including details from statusProto.  This
+    is meant to be used by the gRPC library only.
+
+    go: status.go:49:6 -/
+noncomputable def NewWithProto.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "code"
+  (Lam "message"
+  (Lam "statusProto"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Status.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "statusProto" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "statusProto"))
+  (Let "message" (App (Val (GoInstruction (GoAlloc go.string))) (Var "message"))
+  (Let "code" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "code"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (LiteralValue [])))
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Status.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (Let "$v0" (App (Val (GoInstruction (Convert _root_.Perennial.google_golang_org.grpc.codes.Code.ty go.int32))) (Val #(W32 13)))
+  (Let "$v1" (Let "$a0" (Val #(go!"grpc-status-details-bin mismatch: grpc-status=%v, grpc-message=%q, grpc-status-details-bin=%+v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.google_golang_org.grpc.codes.Code.ty go.any))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "code")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "message")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "st")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Code")) (ElementExpression go.int32 (Var "$v0"))), (KeyedElement (some (KeyField go!"Message")) (ElementExpression go.string (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty go!"Code"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "st")))) (App (Val (GoInstruction (Convert _root_.Perennial.google_golang_org.grpc.codes.Code.ty go.int32))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "code"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Status.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "st"))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "statusProto")) (Val #(W64 0))))))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "st")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Unmarshal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Status.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (Let "$v0" (App (Val (GoInstruction (Convert _root_.Perennial.google_golang_org.grpc.codes.Code.ty go.int32))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "code")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "message"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Code")) (ElementExpression go.int32 (Var "$v0"))), (KeyedElement (some (KeyField go!"Message")) (ElementExpression go.string (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Pair (Var "st") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "statusProto"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Status.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (Let "$v0" (App (Val (GoInstruction (Convert _root_.Perennial.google_golang_org.grpc.codes.Code.ty go.int32))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "code")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "message"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Code")) (ElementExpression go.int32 (Var "$v0"))), (KeyedElement (some (KeyField go!"Message")) (ElementExpression go.string (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "$res0")))))))
+
 /-- New returns a Status representing c and msg.
 
     go: status.go:76:6 -/
@@ -78,6 +157,24 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "$res0"))))))
+
+/-- FromProto returns a Status representing s.
+
+    go: status.go:86:6 -/
+noncomputable def FromProto.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Status.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Status.ty))) (Let "$v0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "s")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Clone []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"s")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "$res0")))))
 
 /-- Code returns the status code contained in s.
 
@@ -132,6 +229,34 @@ noncomputable def Status.Message.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- Proto returns s's status as an spb.Status proto message.
+
+    go: status.go:117:18 -/
+noncomputable def Status.Proto.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Status.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "s")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Clone []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Status.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Status.ty)))) (Var "s")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Status.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.genproto.googleapis.rpc.status.Status.ty)))) (Var "$res0"))))))
 
 /-- Err returns an immutable error representing s; returns nil if s.Code() is OK.
 
@@ -361,6 +486,7 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Code_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"Code" Status.Code.impl
   ptr_Err_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"Err" Status.Err.impl
   ptr_Message_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"Message" Status.Message.impl
+  ptr_Proto_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"Proto" Status.Proto.impl
   ptr_String_unfold : MethodUnfold (go.GoType.PointerType Status.ty) go!"String" Status.String.impl
 
 attribute [instance] Status.TypeAssumptions.type_repr
@@ -372,6 +498,7 @@ attribute [instance] Status.TypeAssumptions.type_repr
   Status.TypeAssumptions.ptr_Code_unfold
   Status.TypeAssumptions.ptr_Err_unfold
   Status.TypeAssumptions.ptr_Message_unfold
+  Status.TypeAssumptions.ptr_Proto_unfold
   Status.TypeAssumptions.ptr_String_unfold
 
 structure Error [GooseExts] where
@@ -418,7 +545,9 @@ attribute [instance] Error.TypeAssumptions.type_repr
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Status_instance : Status.TypeAssumptions
   Error_instance : Error.TypeAssumptions
+  NewWithProto_unfold : FuncUnfold NewWithProto [] NewWithProto.impl
   New_unfold : FuncUnfold New [] New.impl
+  FromProto_unfold : FuncUnfold FromProto [] FromProto.impl
   IsRestrictedControlPlaneCode_unfold : FuncUnfold IsRestrictedControlPlaneCode [] IsRestrictedControlPlaneCode.impl
   RawStatusProto_unfold : FuncUnfold RawStatusProto [] RawStatusProto.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -428,7 +557,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 
 attribute [instance] Assumptions.Status_instance
   Assumptions.Error_instance
+  Assumptions.NewWithProto_unfold
   Assumptions.New_unfold
+  Assumptions.FromProto_unfold
   Assumptions.IsRestrictedControlPlaneCode_unfold
   Assumptions.RawStatusProto_unfold
   Assumptions.import_fmt_Assumption

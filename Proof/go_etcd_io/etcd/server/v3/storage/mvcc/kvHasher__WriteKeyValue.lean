@@ -103,7 +103,59 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
       iframe Hd Ht
       ipureintro; exact Hhash
   · wp_auto
+    -- `h.exactKeep || len(h.keep) > 0` (etcd-io/etcd#22515): with the flag, the keep filter whatever
+    -- `keep`'s size
     cases hek : h.exactKeep'
+    rotate_left
+    · (try wp_auto)
+      rw [hkeep]
+      wp_apply (wp_map_lookup2 Revision.ty (go.GoType.StructType []) keep K (mvcc.revVal r) dq)
+        $$ [$Hkeep] as Hkeep
+      wp_if_destruct
+      · wp_if_destruct
+        · wp_if_destruct
+          · iapply HΦ
+            iframe Hh Hkeep Hkey Hval
+            iunfold mvcc.kvHasherOk
+            iexists d, tab, _
+            iframe Hd Ht
+            ipureintro; exact Hhash
+          · rw [Hhash]
+            wp_auto
+            wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
+            · iframe Ht; iframe
+            wp_auto
+            rw [Hhash]
+            wp_auto
+            wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
+            · iframe Ht; iframe
+            iapply HΦ
+            iframe Hh Hkeep Hkey Hval
+            iunfold mvcc.kvHasherOk
+            iexists d, tab, _
+            iframe Hd Ht
+            ipureintro; exact Hhash
+        · rw [Hhash]
+          wp_auto
+          wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
+          · iframe Ht; iframe
+          wp_auto
+          rw [Hhash]
+          wp_auto
+          wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
+          · iframe Ht; iframe
+          iapply HΦ
+          iframe Hh Hkeep Hkey Hval
+          iunfold mvcc.kvHasherOk
+          iexists d, tab, _
+          iframe Hd Ht
+          ipureintro; exact Hhash
+      · iapply HΦ
+        iframe Hh Hkeep Hkey Hval
+        iunfold mvcc.kvHasherOk
+        iexists d, tab, _
+        iframe Hd Ht
+        ipureintro; exact Hhash
     · (try wp_auto)
       rw [hkeep]
       wp_apply (wp_map_len keep K dq) $$ [$Hkeep] as Hkeep
@@ -194,56 +246,6 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
           iexists d, tab, _
           iframe Hd Ht
           ipureintro; exact Hhash
-    · -- `h.exactKeep`: the kept revisions filter even when `keep` is empty (the fork's 319645612)
-      (try wp_auto)
-      rw [hkeep]
-      wp_apply (wp_map_lookup2 Revision.ty (go.GoType.StructType []) keep K (mvcc.revVal r) dq)
-        $$ [$Hkeep] as Hkeep
-      wp_if_destruct
-      · wp_if_destruct
-        · wp_if_destruct
-          · iapply HΦ
-            iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
-          · rw [Hhash]
-            wp_auto
-            wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
-            · iframe Ht; iframe
-            wp_auto
-            rw [Hhash]
-            wp_auto
-            wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
-            · iframe Ht; iframe
-            iapply HΦ
-            iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
-        · rw [Hhash]
-          wp_auto
-          wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
-          · iframe Ht; iframe
-          wp_auto
-          rw [Hhash]
-          wp_auto
-          wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
-          · iframe Ht; iframe
-          iapply HΦ
-          iframe Hh Hkeep Hkey Hval
-          iunfold mvcc.kvHasherOk
-          iexists d, tab, _
-          iframe Hd Ht
-          ipureintro; exact Hhash
-      · iapply HΦ
-        iframe Hh Hkeep Hkey Hval
-        iunfold mvcc.kvHasherOk
-        iexists d, tab, _
-        iframe Hd Ht
-        ipureintro; exact Hhash
 
 end proof
 

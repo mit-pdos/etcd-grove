@@ -250,6 +250,7 @@ theorem esp_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 
@@ -295,6 +296,7 @@ theorem fetch_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 
@@ -340,6 +342,7 @@ theorem inform_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
   inext
   iintro %resp %err ⟨-, -, Hres, Herr, #Hse⟩
   iapply HΨ
+  unfold callerSupplied
   iframe Hse
   iframe
 

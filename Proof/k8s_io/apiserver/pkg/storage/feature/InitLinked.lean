@@ -57,7 +57,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.v3.wp_initialize'_lb hbinlog _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
-  wp_apply DefaultFeatureSupportChecker_init as #HDefaultFeatureSupportChecker
+  wp_apply DefaultFeatureSupportChecker_init as ⟨%pDefaultFeatureSupportChecker, HDefaultFeatureSupportChecker⟩
+  ipersist HDefaultFeatureSupportChecker
+  ihave #HChk := EtcdGrove.storagefeature.checkerInit_of_pin pDefaultFeatureSupportChecker $$ HDefaultFeatureSupportChecker
   iframe Hown
   imodintro
   isplitr

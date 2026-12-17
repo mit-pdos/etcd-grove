@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import TrustedCode.encoding.gob
 
 @[expose] public section
 
@@ -1270,12 +1271,14 @@ class Decoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   isUnderlying : go.IsUnderlying Decoder.underlying Decoder.underlying
   method_set : go.MethodSetIs Decoder.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Decoder.ty) [(go!"Decode", (some (go.signature.Signature [go.any] false [go.error]))), (go!"DecodeValue", (some (go.signature.Signature [(go.GoType.Named go!"reflect.Value" [])] false [go.error]))), (go!"encoding/gob.compatibleType", (some (go.signature.Signature [(go.GoType.Named go!"reflect.Type" []), typeId.ty, (go.GoType.MapType (go.GoType.Named go!"reflect.Type" []) typeId.ty)] false [go.bool]))), (go!"encoding/gob.compileDec", (some (go.signature.Signature [typeId.ty, (go.GoType.PointerType userTypeInfo.ty)] false [(go.GoType.PointerType decEngine.ty), go.error]))), (go!"encoding/gob.compileIgnoreSingle", (some (go.signature.Signature [typeId.ty] false [(go.GoType.PointerType decEngine.ty)]))), (go!"encoding/gob.compileSingle", (some (go.signature.Signature [typeId.ty, (go.GoType.PointerType userTypeInfo.ty)] false [(go.GoType.PointerType decEngine.ty), go.error]))), (go!"encoding/gob.decIgnoreOpFor", (some (go.signature.Signature [typeId.ty, (go.GoType.MapType typeId.ty (go.GoType.PointerType decOp.ty))] false [(go.GoType.PointerType decOp.ty)]))), (go!"encoding/gob.decOpFor", (some (go.signature.Signature [typeId.ty, (go.GoType.Named go!"reflect.Type" []), go.string, (go.GoType.MapType (go.GoType.Named go!"reflect.Type" []) (go.GoType.PointerType decOp.ty))] false [(go.GoType.PointerType decOp.ty)]))), (go!"encoding/gob.decodeArray", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" []), decOp.ty, go.int, go.error, decHelper.ty] false []))), (go!"encoding/gob.decodeArrayHelper", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" []), decOp.ty, go.int, go.error, decHelper.ty] false []))), (go!"encoding/gob.decodeGobDecoder", (some (go.signature.Signature [(go.GoType.PointerType userTypeInfo.ty), (go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.decodeIgnoredValue", (some (go.signature.Signature [typeId.ty] false []))), (go!"encoding/gob.decodeInterface", (some (go.signature.Signature [(go.GoType.Named go!"reflect.Type" []), (go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.decodeMap", (some (go.signature.Signature [(go.GoType.Named go!"reflect.Type" []), (go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" []), decOp.ty, decOp.ty, go.error] false []))), (go!"encoding/gob.decodeSingle", (some (go.signature.Signature [(go.GoType.PointerType decEngine.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.decodeSlice", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), (go.GoType.Named go!"reflect.Value" []), decOp.ty, go.error, decHelper.ty] false []))), (go!"encoding/gob.decodeStruct", (some (go.signature.Signature [(go.GoType.PointerType decEngine.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.decodeTypeSequence", (some (go.signature.Signature [go.bool] false [typeId.ty]))), (go!"encoding/gob.decodeValue", (some (go.signature.Signature [typeId.ty, (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.freeDecoderState", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty)] false []))), (go!"encoding/gob.getDecEnginePtr", (some (go.signature.Signature [typeId.ty, (go.GoType.PointerType userTypeInfo.ty)] false [(go.GoType.PointerType (go.GoType.PointerType decEngine.ty)), go.error]))), (go!"encoding/gob.getIgnoreEnginePtr", (some (go.signature.Signature [typeId.ty] false [(go.GoType.PointerType (go.GoType.PointerType decEngine.ty)), go.error]))), (go!"encoding/gob.gobDecodeOpFor", (some (go.signature.Signature [(go.GoType.PointerType userTypeInfo.ty)] false [(go.GoType.PointerType decOp.ty)]))), (go!"encoding/gob.ignoreArray", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), decOp.ty, go.int] false []))), (go!"encoding/gob.ignoreArrayHelper", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), decOp.ty, go.int] false []))), (go!"encoding/gob.ignoreGobDecoder", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty)] false []))), (go!"encoding/gob.ignoreInterface", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty)] false []))), (go!"encoding/gob.ignoreMap", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), decOp.ty, decOp.ty] false []))), (go!"encoding/gob.ignoreSingle", (some (go.signature.Signature [(go.GoType.PointerType decEngine.ty)] false []))), (go!"encoding/gob.ignoreSlice", (some (go.signature.Signature [(go.GoType.PointerType decoderState.ty), decOp.ty] false []))), (go!"encoding/gob.ignoreStruct", (some (go.signature.Signature [(go.GoType.PointerType decEngine.ty)] false []))), (go!"encoding/gob.newDecoderState", (some (go.signature.Signature [(go.GoType.PointerType decBuffer.ty)] false [(go.GoType.PointerType decoderState.ty)]))), (go!"encoding/gob.nextInt", (some (go.signature.Signature [] false [go.int64]))), (go!"encoding/gob.nextUint", (some (go.signature.Signature [] false [go.uint64]))), (go!"encoding/gob.readMessage", (some (go.signature.Signature [go.int] false []))), (go!"encoding/gob.recvMessage", (some (go.signature.Signature [] false [go.bool]))), (go!"encoding/gob.recvType", (some (go.signature.Signature [typeId.ty] false []))), (go!"encoding/gob.typeString", (some (go.signature.Signature [typeId.ty] false [go.string])))]
+  ptr_Decode_unfold : MethodUnfold (go.GoType.PointerType Decoder.ty) go!"Decode" Decoder.Decode.impl
 
 attribute [instance] Decoder.TypeAssumptions.type_repr
   Decoder.TypeAssumptions.underlying
   Decoder.TypeAssumptions.isUnderlying
   Decoder.TypeAssumptions.method_set
   Decoder.TypeAssumptions.ptr_method_set
+  Decoder.TypeAssumptions.ptr_Decode_unfold
 
 opaque encHelper.nonempty_type : NonemptyType.{0}
 def encHelper : Type := encHelper.nonempty_type.type
@@ -1521,12 +1524,14 @@ class Encoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   isUnderlying : go.IsUnderlying Encoder.underlying Encoder.underlying
   method_set : go.MethodSetIs Encoder.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Encoder.ty) [(go!"Encode", (some (go.signature.Signature [go.any] false [go.error]))), (go!"EncodeValue", (some (go.signature.Signature [(go.GoType.Named go!"reflect.Value" [])] false [go.error]))), (go!"encoding/gob.encode", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.Named go!"reflect.Value" []), (go.GoType.PointerType userTypeInfo.ty)] false []))), (go!"encoding/gob.encodeArray", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.Named go!"reflect.Value" []), encOp.ty, go.int, go.int, encHelper.ty] false []))), (go!"encoding/gob.encodeGobEncoder", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.PointerType userTypeInfo.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.encodeInterface", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.encodeMap", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.Named go!"reflect.Value" []), encOp.ty, encOp.ty, go.int, go.int] false []))), (go!"encoding/gob.encodeSingle", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.PointerType encEngine.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.encodeStruct", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty), (go.GoType.PointerType encEngine.ty), (go.GoType.Named go!"reflect.Value" [])] false []))), (go!"encoding/gob.freeEncoderState", (some (go.signature.Signature [(go.GoType.PointerType encoderState.ty)] false []))), (go!"encoding/gob.newEncoderState", (some (go.signature.Signature [(go.GoType.PointerType encBuffer.ty)] false [(go.GoType.PointerType encoderState.ty)]))), (go!"encoding/gob.popWriter", (some (go.signature.Signature [] false []))), (go!"encoding/gob.pushWriter", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false []))), (go!"encoding/gob.sendActualType", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.PointerType encoderState.ty), (go.GoType.PointerType userTypeInfo.ty), (go.GoType.Named go!"reflect.Type" [])] false [go.bool]))), (go!"encoding/gob.sendType", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.PointerType encoderState.ty), (go.GoType.Named go!"reflect.Type" [])] false [go.bool]))), (go!"encoding/gob.sendTypeDescriptor", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.PointerType encoderState.ty), (go.GoType.PointerType userTypeInfo.ty)] false []))), (go!"encoding/gob.sendTypeId", (some (go.signature.Signature [(go.GoType.PointerType encoderState.ty), (go.GoType.PointerType userTypeInfo.ty)] false []))), (go!"encoding/gob.setError", (some (go.signature.Signature [go.error] false []))), (go!"encoding/gob.writeMessage", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.PointerType encBuffer.ty)] false []))), (go!"encoding/gob.writer", (some (go.signature.Signature [] false [(go.GoType.Named go!"io.Writer" [])])))]
+  ptr_Encode_unfold : MethodUnfold (go.GoType.PointerType Encoder.ty) go!"Encode" Encoder.Encode.impl
 
 attribute [instance] Encoder.TypeAssumptions.type_repr
   Encoder.TypeAssumptions.underlying
   Encoder.TypeAssumptions.isUnderlying
   Encoder.TypeAssumptions.method_set
   Encoder.TypeAssumptions.ptr_method_set
+  Encoder.TypeAssumptions.ptr_Encode_unfold
 
 structure gobError [GooseExts] where
   mk ::
@@ -2052,6 +2057,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   typeInfo_instance : typeInfo.TypeAssumptions
   GobEncoder_instance : GobEncoder.TypeAssumptions
   GobDecoder_instance : GobDecoder.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  NewDecoder_unfold : FuncUnfold NewDecoder [] NewDecoder.impl
+  NewEncoder_unfold : FuncUnfold NewEncoder [] NewEncoder.impl
+  «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
+  «init.2_unfold» : FuncUnfold init.«2» [] init.«2».impl
 
 attribute [instance] Assumptions.decHelper_instance
   Assumptions.decoderState_instance
@@ -2083,6 +2093,11 @@ attribute [instance] Assumptions.decHelper_instance
   Assumptions.typeInfo_instance
   Assumptions.GobEncoder_instance
   Assumptions.GobDecoder_instance
+  Assumptions.«init.0_unfold»
+  Assumptions.NewDecoder_unfold
+  Assumptions.NewEncoder_unfold
+  Assumptions.«init.1_unfold»
+  Assumptions.«init.2_unfold»
 
 end encoding.gob
 

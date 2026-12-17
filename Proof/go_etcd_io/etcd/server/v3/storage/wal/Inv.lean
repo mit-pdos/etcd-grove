@@ -48,6 +48,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TmpClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HistFo
 public import GooseLang.Ext.Fs.TreeShared
 public import Proof.os.CrashFile
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 
@@ -3223,12 +3226,10 @@ theorem walTmpsHalf_acc (j : Ino) (b : GoString) (hb : b ∈ walTmps) :
     iframe H0
     iintro H0
     iframe H0 H1
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   · iintro ⟨H0, H1, -⟩
     iframe H1
     iintro H1
     iframe H0 H1
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
 
 /-- **A WAL's pipeline name's invariant half, out and back** (`walTmp_osAUnc`, the cut's rename). -/
 theorem walTmpParked_acc (Ls : GMap GoString WalLay) (T : List GoString) (dir : GoString)

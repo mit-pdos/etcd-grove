@@ -21,6 +21,17 @@ translate = ["!*",
   "DeadlineExceededError.Error", "DeadlineExceededError.Timeout", "DeadlineExceededError.Temporary",
 ]
 
+# (etcd-grove#94 pinP, 2026-12-16) `CopyFileRange`, `Splice`, `newPoolPipe`: `opaque` bodies
+# (TrustedCode/internal/poll.lean), to which the `Assumptions` pin the table entries; nothing is claimed
+# about them. `os`'s initializer only stores `CopyFileRange` and `Splice` as function values
+# (`pollCopyFileRange`, `pollSplice`) and `splicePipePool`'s literal only stores `newPoolPipe` as its
+# `New`; no initializer runs them. Their bodies are `copy_file_range`/`splice`/`pipe2` system calls.
+# (etcd-grove#94 pinC boot, 2026-12-16) `FD.SetBlocking` (fd_unix.go:121: `incref`, the `isBlocking` store,
+# `syscall.SetNonblock(fd.Sysfd, false)`, i.e. `fcntl`), which `os`'s translated `File.fd` calls on a non-blocking file
+# (os/file_unix.go:81): an `opaque` body, the same way; nothing is claimed about it. Until then names-only, a
+# translate-closure row.
+trusted = ["CopyFileRange", "Splice", "newPoolPipe", "FD.SetBlocking"]
+
 imports = ["!*", "errors", "sync", "syscall", "internal/syscall/unix"]
 
 # translate the definitions of all type declarations goose supports

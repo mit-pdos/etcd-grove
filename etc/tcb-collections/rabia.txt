@@ -16,24 +16,54 @@
 # notes/rabia-plain-plan.md §7 Q1) go-redis's initializer under the fips140 GODEBUG condition
 # (`github_com.go_redis.redis.v8.wp_initialize'`, notes/axiom-review/go-redis-init-fips.md).
 roots ^Rabia/Proof/rabia/
-axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 11423282763602389516
-axiom Perennial.github_com.gogo.protobuf.gogoproto.wp_initialize' 6337927497118010132
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType 5891351218657216483
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof 13289445413486992562
-axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof 1134900655066746315
-axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize' 8975049222629774233
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 10957279409460905828
-axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 7451110078380097640
-axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 15564688218872963605
-axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 15768440413656773096
-axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 5546251973064343821
-axiom Perennial.os.signal.Notify.wp_proofQuietSigs 7636812126118280910
-axiom Perennial.runtime.init_0_implOk 12988533992991919253
-axiom Perennial.runtime.init_1_implOk 2199744767097696870
-axiom Perennial.runtime.init_2_implOk 11007551638308378591
-axiom Perennial.runtime.init_3_implOk 2572242091369612865
-axiom Perennial.runtime.init_4_implOk 5499501069409963400
-axiom Perennial.runtime.init_5_implOk 5373674988745054825
-axiom Perennial.runtime.init_6_implOk 706120392563945126
-axiom Perennial.runtime.init_7_implOk 16742976902888979974
-axiom Perennial.runtime.init_8_implOk 6263247269750456361
+axiom Perennial.github_com.go_redis.redis.v8.wp_initialize' 455625620797478846
+axiom Perennial.github_com.gogo.protobuf.gogoproto.init_0_implOk 13208116740600426781
+axiom Perennial.github_com.gogo.protobuf.gogoproto.init_1_implOk 13027314538895875452
+axiom Perennial.github_com.gogo.protobuf.gogoproto.opaqueInitsOk 1973039230564221822
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType 9486905364945371657
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.implOk 18359451749991959985
+axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.implOk 16723044083150533500
+axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 16365488032024194305
+axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 9177885442547303200
+axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 672776906832058990
+axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4580581003674777832
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 16334901964018446173
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 7810625061070060079
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 16174343258915789521
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 4494530872634722022
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 13287756015497927598
+axiom Perennial.os.signal.Notify.implOkQuietSigs 8239736075569885648
+axiom Perennial.runtime.init_0_implOk 3768994200788232767
+axiom Perennial.runtime.init_1_implOk 7949368903754388329
+axiom Perennial.runtime.init_2_implOk 136607678837827177
+axiom Perennial.runtime.init_3_implOk 5022992550949383974
+axiom Perennial.runtime.init_4_implOk 7731971217495514088
+axiom Perennial.runtime.init_5_implOk 11435477804841140132
+axiom Perennial.runtime.init_6_implOk 7419784596393097265
+axiom Perennial.runtime.init_7_implOk 14927420686281418481
+axiom Perennial.runtime.init_8_implOk 11835041363635384168
+opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«0».impl
+opaque Perennial.github_com.gogo.protobuf.gogoproto.init.«1».impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterEnum.impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterFile.impl
+opaque Perennial.github_com.gogo.protobuf.proto.RegisterType.impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«0».impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«1».impl
+opaque Perennial.github_com.gogo.protobuf.proto.init.«2».impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
+opaque Perennial.os.signal.Notify.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl

@@ -6,6 +6,8 @@ public import Net.Code.net.http.chunk1
 public import Net.Code.net.http.chunk2
 public import Net.Code.net.http.chunk3
 public import Net.Code.net.http.chunk4
+public import Net.Code.net.http.chunk5
+public import Net.Code.net.http.chunk6
 
 @[expose] public section
 
@@ -162,7 +164,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   tlsHandshakeTimeoutError_instance : tlsHandshakeTimeoutError.TypeAssumptions
   fakeLocker_instance : fakeLocker.TypeAssumptions
   connLRU_instance : connLRU.TypeAssumptions
+  CanonicalHeaderKey_unfold : FuncUnfold CanonicalHeaderKey [] CanonicalHeaderKey.impl
   hasToken_unfold : FuncUnfold hasToken [] hasToken.impl
+  isTokenBoundary_unfold : FuncUnfold isTokenBoundary [] isTokenBoundary.impl
   isToken_unfold : FuncUnfold isToken [] isToken.impl
   parsePattern_unfold : FuncUnfold parsePattern [] parsePattern.impl
   pathUnescape_unfold : FuncUnfold pathUnescape [] pathUnescape.impl
@@ -186,14 +190,27 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newBufioWriterSize_unfold : FuncUnfold newBufioWriterSize [] newBufioWriterSize.impl
   putBufioWriter_unfold : FuncUnfold putBufioWriter [] putBufioWriter.impl
   http1ServerSupportsRequest_unfold : FuncUnfold http1ServerSupportsRequest [] http1ServerSupportsRequest.impl
+  checkWriteHeaderCode_unfold : FuncUnfold checkWriteHeaderCode [] checkWriteHeaderCode.impl
+  relevantCaller_unfold : FuncUnfold relevantCaller [] relevantCaller.impl
+  foreachHeaderElement_unfold : FuncUnfold foreachHeaderElement [] foreachHeaderElement.impl
+  writeStatusLine_unfold : FuncUnfold writeStatusLine [] writeStatusLine.impl
   badRequestError_unfold : FuncUnfold badRequestError [] badRequestError.impl
   isCommonNetReadError_unfold : FuncUnfold isCommonNetReadError [] isCommonNetReadError.impl
+  Error_unfold : FuncUnfold Error [] Error.impl
+  NotFound_unfold : FuncUnfold NotFound [] NotFound.impl
+  NotFoundHandler_unfold : FuncUnfold NotFoundHandler [] NotFoundHandler.impl
+  RedirectHandler_unfold : FuncUnfold RedirectHandler [] RedirectHandler.impl
   NewServeMux_unfold : FuncUnfold NewServeMux [] NewServeMux.impl
+  cleanPath_unfold : FuncUnfold cleanPath [] cleanPath.impl
+  stripHostPort_unfold : FuncUnfold stripHostPort [] stripHostPort.impl
   urlFromEscaped_unfold : FuncUnfold urlFromEscaped [] urlFromEscaped.impl
   exactMatch_unfold : FuncUnfold exactMatch [] exactMatch.impl
   Handle_unfold : FuncUnfold Handle [] Handle.impl
   Serve_unfold : FuncUnfold Serve [] Serve.impl
   ListenAndServe_unfold : FuncUnfold ListenAndServe [] ListenAndServe.impl
+  newLoggingConn_unfold : FuncUnfold newLoggingConn [] newLoggingConn.impl
+  numLeadingCRorLF_unfold : FuncUnfold numLeadingCRorLF [] numLeadingCRorLF.impl
+  StatusText_unfold : FuncUnfold StatusText [] StatusText.impl
   stuck_unfold : FuncUnfold stuck [] stuck.impl
   modelReadLine_unfold : FuncUnfold modelReadLine [] modelReadLine.impl
   trimLine_unfold : FuncUnfold trimLine [] trimLine.impl
@@ -215,6 +232,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   fixLength_unfold : FuncUnfold fixLength [] fixLength.impl
   shouldClose_unfold : FuncUnfold shouldClose [] shouldClose.impl
   fixTrailer_unfold : FuncUnfold fixTrailer [] fixTrailer.impl
+  parseContentLength_unfold : FuncUnfold parseContentLength [] parseContentLength.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
@@ -237,6 +255,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_path_Assumption : _root_.Perennial.path.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_bufio_Assumption : _root_.Perennial.bufio.Assumptions
+  import_maps_Assumption : _root_.Perennial.maps.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
 
 attribute [instance] Assumptions.Client_instance
@@ -380,7 +399,9 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.tlsHandshakeTimeoutError_instance
   Assumptions.fakeLocker_instance
   Assumptions.connLRU_instance
+  Assumptions.CanonicalHeaderKey_unfold
   Assumptions.hasToken_unfold
+  Assumptions.isTokenBoundary_unfold
   Assumptions.isToken_unfold
   Assumptions.parsePattern_unfold
   Assumptions.pathUnescape_unfold
@@ -404,14 +425,27 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.newBufioWriterSize_unfold
   Assumptions.putBufioWriter_unfold
   Assumptions.http1ServerSupportsRequest_unfold
+  Assumptions.checkWriteHeaderCode_unfold
+  Assumptions.relevantCaller_unfold
+  Assumptions.foreachHeaderElement_unfold
+  Assumptions.writeStatusLine_unfold
   Assumptions.badRequestError_unfold
   Assumptions.isCommonNetReadError_unfold
+  Assumptions.Error_unfold
+  Assumptions.NotFound_unfold
+  Assumptions.NotFoundHandler_unfold
+  Assumptions.RedirectHandler_unfold
   Assumptions.NewServeMux_unfold
+  Assumptions.cleanPath_unfold
+  Assumptions.stripHostPort_unfold
   Assumptions.urlFromEscaped_unfold
   Assumptions.exactMatch_unfold
   Assumptions.Handle_unfold
   Assumptions.Serve_unfold
   Assumptions.ListenAndServe_unfold
+  Assumptions.newLoggingConn_unfold
+  Assumptions.numLeadingCRorLF_unfold
+  Assumptions.StatusText_unfold
   Assumptions.stuck_unfold
   Assumptions.modelReadLine_unfold
   Assumptions.trimLine_unfold
@@ -433,6 +467,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.fixLength_unfold
   Assumptions.shouldClose_unfold
   Assumptions.fixTrailer_unfold
+  Assumptions.parseContentLength_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_tls_Assumption
   Assumptions.import_errors_Assumption
@@ -455,6 +490,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.import_path_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_bufio_Assumption
+  Assumptions.import_maps_Assumption
   Assumptions.import_runtime_Assumption
 
 end net.http

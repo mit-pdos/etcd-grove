@@ -2,6 +2,15 @@
 module
 
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk0
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk8
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk13
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk14
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk15
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk16
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk18
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk19
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk20
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 
 @[expose] public section
 
@@ -486,6 +495,7 @@ class txnRequestStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_Request : ∀ (x : txnRequestStringer) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet txnRequestStringer.underlying go!"Request") (PairV #x #y) (Val #(({ x with Request' := y } : txnRequestStringer)))
   method_set : go.MethodSetIs txnRequestStringer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType txnRequestStringer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType txnRequestStringer.ty) go!"String" txnRequestStringer.String.impl
 
 attribute [instance] txnRequestStringer.TypeAssumptions.type_repr
   txnRequestStringer.TypeAssumptions.underlying
@@ -493,6 +503,7 @@ attribute [instance] txnRequestStringer.TypeAssumptions.type_repr
   txnRequestStringer.TypeAssumptions.set_Request
   txnRequestStringer.TypeAssumptions.method_set
   txnRequestStringer.TypeAssumptions.ptr_method_set
+  txnRequestStringer.TypeAssumptions.ptr_String_unfold
 
 class requestOpStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying requestOpStringer.underlying requestOpStringer
@@ -784,6 +795,7 @@ class RangeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelSelf" RangeRequest.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelSize" RangeRequest.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelUnmarshal" RangeRequest.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"String" RangeRequest.String.impl
 
 attribute [instance] RangeRequest.TypeAssumptions.type_repr
   RangeRequest.TypeAssumptions.underlying
@@ -839,6 +851,7 @@ attribute [instance] RangeRequest.TypeAssumptions.type_repr
   RangeRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   RangeRequest.TypeAssumptions.ptr_PbModelSize_unfold
   RangeRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  RangeRequest.TypeAssumptions.ptr_String_unfold
 
 class RangeResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying RangeResponse.underlying RangeResponse

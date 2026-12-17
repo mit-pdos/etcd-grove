@@ -79,6 +79,10 @@ per-variable axioms with witnesses), which changes axiom rows: a separate, revie
 | `gopkg_in.yaml_v2.wp_initialize'` | `init.0` (names-only), besides 15 `X.init` | no |
 | `net.http.wp_init_first`, `net.http.wp_initialize'` (Net part) | `net/http.init.0` (names-only), `net/http.init.1` (trusted), `context.init.0`, `errors.New`, ... (unpinned: the axioms take no `Assumptions` of those packages), besides 107 `X.init` | no |
 
+The four names-only packages (gob, gogoproto, gogo proto, yaml.v2) are converted by the init-pin batch
+(`notes/axiom-review/pinInit-names-only-inits.md`, 2026-12-15): their `wp_initialize'` proved over
+`opaqueInitsOk` and `init_k_implOk`, with witnesses. net/http is left for its initializer's proof (same note).
+
 ## etcdserver's `init.0`, converted (branch `p2-pin-etcdsrv/2026-12-15`; E's ruling (a), #94 7740193200)
 
 The row above, fixed as ruled: `init_0_implOk` is stated over the opaque `init.«0».impl` and **consumes

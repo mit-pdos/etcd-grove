@@ -75,7 +75,7 @@ theorem seams_withTickets_sel (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γ
 
 set_option maxHeartbeats 3200000 in
 /-- I-W, I-F, I-B, I-S, I-R. **The selected restart walk at the member's tickets**: see the file header. -/
-theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+theorem restart_linkedSel [HasExt reflectExt] (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hOpenCertSel : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ⊢ openCertBRSel (memberDataNU c d bl i) L) :
@@ -203,7 +203,7 @@ theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDi
 /-- I-M. **`hypsSel` with its walk input discharged** (`himg := restart_linkedSel`, W06's `hso := he.disk.2`), at the
 member's pinned inputs: the selected instance's `ImgR.Hyps` over `hOpenCertSel` (the first unproved producer) and
 `hSnapSel` (codex-1's snapshot input); the selected modes' member guarantee is `memberSelected_memOkSI`. -/
-theorem hypsSelW (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.WellFormed)
+theorem hypsSelW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hs : Robust.MemberDiskI.StartOk c d bl)

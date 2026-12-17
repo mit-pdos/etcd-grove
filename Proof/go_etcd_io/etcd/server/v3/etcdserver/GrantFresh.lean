@@ -14,6 +14,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 
 @[expose] public section
 

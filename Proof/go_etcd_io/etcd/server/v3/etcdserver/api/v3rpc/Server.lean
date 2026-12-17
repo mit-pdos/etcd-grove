@@ -230,10 +230,11 @@ theorem v3rpc.Server.wp_proof
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho1
     · ipureintro; exact ⟨rfl, rfl⟩
   · (try wp_auto)
-    wp_apply (hOtel C.tsl C.tos) as %h #Hh
+    wp_apply (hOtel C.tsl C.tos) as %h ⟨%hl, %Hhl, #Hh⟩
     · iframe #
+    subst Hhl
     (try wp_auto)
-    wp_apply (hStats h) as %o3 #Ho3
+    wp_apply (hStats _) as %o3 #Ho3
     · iexact Hh
     (try wp_auto)
     wp_apply wp_slice_literal (V := GoInterface) (l := [o3])
@@ -248,7 +249,7 @@ theorem v3rpc.Server.wp_proof
     isplitl []
     · ipureintro; rfl
     iframe s
-    iexists o_3, (([] ++ [o1]) ++ [o3]), [SrvOptKind.neutral, SrvOptKind.stats h]
+    iexists o_3, (([] ++ [o1]) ++ [o3]), [SrvOptKind.neutral, SrvOptKind.stats (interface.mkOk (go.GoType.PointerType go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.ty) #hl)]
     iframe; iframe #
     isplitl []
     · simp only [List.nil_append, List.singleton_append]

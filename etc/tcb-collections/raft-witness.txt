@@ -16,14 +16,31 @@
 # axiom; no `sorry`.
 roots ^RaftWitness/Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 roots ^RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/(Link|Results)\.lean$
-axiom DescribeConfChange.wp_proof 16116971110493574196
-axiom proto.CloneConfState.wp_proof 14753020030362695327
-axiom proto.CloneEntry.wp_proof 8723330976710885838
-axiom proto.CloneSnapshot.wp_proof 13620089425972206788
-axiom proto.MarshalConfChange.wp_proof 10515069328260256369
-axiom proto.SizeEntry.wp_proof 240416500820915641
-axiom proto.UnmarshalConfChange.wp_proof 15085249672659666451
-axiom proto.UnmarshalConfChangeV2.wp_proof 3262762592791499554
+axiom DescribeConfChange.wp_proof 17844206710644389061
+axiom proto.CloneConfState.wp_proof 659222277196526889
+axiom proto.CloneEntry.wp_proof 9211360544533571676
+axiom proto.CloneSnapshot.wp_proof 4451645838663793704
+axiom proto.MarshalConfChange.wp_proof 17462487074853087330
+axiom proto.SizeEntry.wp_proof 1330783073259916057
+axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
+axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.internal.poll.CopyFileRange.impl
+opaque Perennial.internal.poll.FD.SetBlocking.impl
+opaque Perennial.internal.poll.Splice.impl
+opaque Perennial.internal.poll.newPoolPipe.impl
+opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+opaque Perennial.os.Getpagesize.impl
+opaque Perennial.os.Getwd.impl
+opaque Perennial.os.checkPidfd.impl
+opaque Perennial.os.setStickyBit.impl
+opaque Perennial.syscall.Accept.impl
+opaque Perennial.syscall.Accept4.impl
+opaque Perennial.syscall.Close.impl
+opaque Perennial.syscall.Faccessat.impl
+opaque Perennial.syscall.Getpagesize.impl
+opaque Perennial.syscall.mmap.impl
+opaque Perennial.syscall.munmap.impl
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque pbUnmarshalLeft

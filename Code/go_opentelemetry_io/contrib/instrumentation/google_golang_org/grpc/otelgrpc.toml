@@ -11,10 +11,21 @@
 # the struct translates (otel's `metric`, `trace`, `attribute`; `context`). `newConfig` stays names
 # only: it reads otel's global providers (`otel.GetTracerProvider`, ...: otel's `internal/global`,
 # not translated) and `os.Getenv`, and only `NewServerHandler` (an axiom) calls it.
-translate = ["!*", "_", "optionFunc.apply", "WithPropagators", "WithTracerProvider"]
+# (etcd-grove#94 pinS mw, 2026-12-16) `*serverHandler`'s two trivial methods with their bodies
+# (`TagConn` returns its context, `HandleConn` does nothing: v0.71.0 `stats_handler.go:95-101`), so that
+# `NewServerHandler`'s post, which states the handler at `*serverHandler`, claims them of the real code.
+translate = ["!*", "_", "optionFunc.apply", "WithPropagators", "WithTracerProvider",
+  "serverHandler.TagConn", "serverHandler.HandleConn"]
 imports = ["!*", "google.golang.org/grpc/stats", "go.opentelemetry.io/otel/propagation",
   "google.golang.org/grpc/metadata", "go.opentelemetry.io/otel/metric",
   "go.opentelemetry.io/otel/trace", "go.opentelemetry.io/otel/attribute", "context"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+# (etcd-grove#94 pinS mw, 2026-12-16) the names-only function whose trust-boundary axiom named its table
+# entry (`otelgrpc.NewServerHandler.wp_proof`), and the two methods of the `*serverHandler` it returns that
+# its post claims (`grpcStatsHandlerOk`'s `TagRPC`/`HandleRPC` triples), trusted: each an `opaque X.impl`
+# (TrustedCode/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc.lean) to which the
+# `Assumptions` pin the entry; the axiom restated over the body (`NewServerHandler.implOk`,
+# Proof/go_opentelemetry_io/contrib/instrumentation/google_golang_org/grpc/otelgrpc/ImplOk.lean)
+trusted = ["NewServerHandler", "serverHandler.TagRPC", "serverHandler.HandleRPC"]

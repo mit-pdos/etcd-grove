@@ -26,7 +26,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartPrePubCert
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartRtLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 
 @[expose] public section
@@ -133,7 +132,7 @@ theorem obsInX_pendingWriter_hkSavedRows
     · iright; iexact HpS
 
 /-- Mask-generalized `restartStore_holds` at any mask `E` (`inv_alloc` works at any `E`). -/
-theorem restartStore_holds_at (Hp : mvcc.api.persistent.law (GF := GF)) (E : CoPset)
+theorem restartStore_holds_at [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (E : CoPset)
     (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (γs : KVSNames)
     (A : List EntryModel) (c : Int)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A)
@@ -176,7 +175,7 @@ theorem restartStore_holds_at (Hp : mvcc.api.persistent.law (GF := GF)) (E : CoP
 `TimerSlot` `(r_t, g_t)` and `mvccState` created inside `NewStore`, allocates `kvStoreInv` and
 `□ SnapshotRow.timer γm bk ρ`, and returns `wSt`, `crOwn`, and the exact `SnapshotRow.timer`
 retirement wand (recovering `mvccBackend γm quarter` upon `srvRetired ρ`). -/
-theorem restartPending_to_snapshotRow (Hp : mvcc.api.persistent.law (GF := GF)) (E : CoPset)
+theorem restartPending_to_snapshotRow [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (E : CoPset)
     (kv : GoInterface) (γm : MvccName) (γr : ReadNames) (γs : KVSNames)
     (bk : mvcc.KBReal) (Pk : IProp GF) (ρ r_t g_t : GName)
     (A : List EntryModel) (c : Int)
@@ -399,7 +398,7 @@ theorem restartPrePubInv_retire_preNew (γr : ReadNames) (π : ApplyPhys) (bk : 
 Uses `£ 1` to strip `▷` from Stage 1's `□ TimerSlot.readRule` (`inv` is not timeless), returning
 `kvStoreInv`, `□ SnapshotRow.timer`, the caller's remaining halves of `wSt`/`crOwn`, and the
 `SnapshotRow.timer` retirement wand. -/
-theorem restartPrePubInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartPrePubInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (Pk : IProp GF)
     (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel)
     (kv : GoInterface) (γm : MvccName) (r_t g_t : GName)
@@ -513,7 +512,7 @@ theorem restartPrePubInv_publish (Hp : mvcc.api.persistent.law (GF := GF))
 The caller supplies its quarter of `lw = none` (recombined with `restartPrePubInv`'s quarter
 inside `restartPrePubInv_publish`). The two remaining eighths and the state revision return
 to the caller. The separate compaction right splits between the caller and the link. -/
-theorem restartPrePubInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
+theorem restartPrePubInv_crPublish [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A : List EntryModel) (lw : GName)
     (q : Qp) (Rw : TRow GF) (k0 : Nat) (γi : GName) (s : ApplyState)
@@ -791,7 +790,7 @@ theorem restartPrePubInv_obsInX_hkSavedRows
    (`kvStoreInv` + `□ SnapshotRow.timer γm bk ρ`), returning `mvccBackend γm callerShare`,
    `TimerSlot.observing γm bk g_t`, `storageHook` back at `nil`, and the `SnapshotRow.timer`
    retirement wand. -/
-theorem restart_interval2_uTrue_test
+theorem restart_interval2_uTrue_test [HasExt reflectExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ReceiptBoundLe GF (2 ^ 48)]
     (lg : Loc) (le : GoInterface) (cfg : StoreConfig) (bk : mvcc.KBReal)

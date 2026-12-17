@@ -19,6 +19,9 @@ public import GooseLang.Ext.Fs.TreeSharedCreateN
 public import Proof.os.UnlinkN
 public import Proof.os.CrashFile
 public import Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DSClaims
+public import Proof.os.Base
+public import GooseLang.Ext.Fs.CrashTok
+public import GooseLang.Ext.Fs.Specs
 
 @[expose] public section
 

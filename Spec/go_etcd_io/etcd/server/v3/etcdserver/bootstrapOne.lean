@@ -30,6 +30,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootHttpQ
 
 @[expose] public section
 
@@ -52,7 +53,7 @@ variable [MemStorReg GF]
 initial cluster's map is the one entry `cfg.Name` (some slice), whose URLs are one URL; otherwise
 `bootstrap.spec`'s premises, precondition and post, unchanged. (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
 extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
-abbrev bootstrap.specOne : Prop :=
+abbrev bootstrap.specOne (Prt : GoInterface → IProp GF := transport.peerRtOk) : Prop :=
   -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
   -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
   bootFs.fsCtx.law (GF := GF) →
@@ -85,7 +86,20 @@ abbrev bootstrap.specOne : Prop :=
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) (Prt := Prt) }}
+
+/-- **`bootstrap.specOne` for every reading of the HTTP boundary's predicates** (etcd-grove#94 pinH, interp-reach,
+2026-12-16; ledger of that date, "bootstrap axioms over `Q`"): for every `Q : http.HttpPreds GF` at which
+`transport.NewTimeoutTransport`'s body meets its spec (`transport.NewTimeoutTransport.implSpecP`, the net/http axiom
+`transport.NewTimeoutTransport.implOk`'s statement at `Q`), `bootstrap.specOne` with the bootstrapped round tripper's
+`transport.peerRtOkP Q` in place of `transport.peerRtOk`. The interim axiom `bootstrap.wp_proofOne`'s statement: it names
+none of the sealed opaques and reaches none through its definitions (pin gate G-6), and at `Q := httpPredsLit` with
+`implOk` it is `bootstrap.specOne` (`bootstrap.wp_proofOne_lit`, `BootstrapLitLinked.lean`). True of Go for every such
+`Q`: at one member `bootstrap` sends nothing on its round tripper (`getRemotePeerURLs` returns no URL), so all it knows
+of `prt` is what `NewTimeoutTransport` returned, and it only stores it (`bootstrappedServer.prt`). -/
+abbrev bootstrap.specOneQ : Prop :=
+  ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q →
+    bootstrap.specOne (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
 
 end spec
 

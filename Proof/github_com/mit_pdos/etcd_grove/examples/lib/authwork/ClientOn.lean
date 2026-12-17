@@ -209,7 +209,7 @@ theorem client_Delete_on [HasExt reflectExt] (cl api conn : Loc) (addr : GoStrin
 
 /-- **`cli.Txn(ctx)` through a client whose `KV` is a `*kv` over `conn`**: the empty builder over
 that `*kv` (`txnKvIs`), what `client_txn_on` takes. -/
-theorem client_Txn_on (cl api conn : Loc) (addr : GoString) (ci : GoInterfaceOk)
+theorem client_Txn_on [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
@@ -236,7 +236,7 @@ theorem client_Txn_on (cl api conn : Loc) (addr : GoString) (ci : GoInterfaceOk)
   iframe Hobj Hkt
   ipureintro; exact Ht
 
-theorem client_Txn_on_law_holds : client_Txn_on.law (GF := GF) (hG := hG) :=
+theorem client_Txn_on_law_holds [HasExt reflectExt] : client_Txn_on.law (GF := GF) (hG := hG) :=
   client_Txn_on
 
 end proof

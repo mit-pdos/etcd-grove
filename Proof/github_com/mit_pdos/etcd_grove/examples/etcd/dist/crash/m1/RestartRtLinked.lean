@@ -63,7 +63,7 @@ variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
 /-- Linked `bootstrapBackend.specVseSelTM` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`,
 using `metaSnap_rdTrue_TM`, `SetBackend.wp_proofNC`, and `bootstrapBackend.metaRT0Q_real`. -/
-theorem wp_bootstrapBackendVseSelTM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem wp_bootstrapBackendVseSelTM [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
     (XE : Bool → IProp GF)
     (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b))
@@ -404,7 +404,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- I-B, I-L, I-S, I-W, I-F. **Saved-CI + `rtMeta` + `srvPrI` restart opener on `restartDMBSel`**:
 no `openCertBRSel`, no changes to `writerLink`, `Q := fun _ _ => True` (monotone). -/
-theorem dataR.bootstrapBackend_holdsB_Rt
+theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
@@ -1144,7 +1144,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 /-- I-B, I-L, I-S, I-W, I-F. **Member-level saved-CI + `rtMeta` + `srvPrI` restart backend opener**:
 drops `openCertBRSel`, uses `wp_bootstrapBackendVseSelTM`, `openSeed_hooksWriter_rtI`, `srvPrI_recv`,
 and returns `bootBackendRowsRXQS` (carrying `gBoot` and `bootSeal gBoot (metaIdx Dn)`) + `bootBackendNewInQTM`. -/
-theorem restart_backend_Rt (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_backend_Rt [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -1252,7 +1252,7 @@ theorem restart_backend_Rt (a : Inputs) (L : GooseLocalGS etcdDistGF)
 consuming `walR.rows.law`'s `srvRtCert γ.cl (metaIdx Dn) σ.hs.Term'` and `bootSeal gBoot (metaIdx Dn)` at the real
 `be.ci.SetRaftTerm(bwal.st.GetTerm())` via `wp_boot_setRaftTerm`, returning `bootBackendRowsRAtXQS` (preserving
 the same `gBoot`, `bootSeal gBoot (metaIdx Dn)`, `ciSaved gBoot γ.cl γA`, and `rtMeta γ.cl tag`). -/
-theorem restart_walFromSnap_Rt (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem restart_walFromSnap_Rt [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
@@ -1381,7 +1381,7 @@ namespace X04
 `wp_ci_get_unloaded_savedOpt`) AND first unchanged-index `UnsafeSave` (`ci_hook_runRt`)**:
 consumes the exact `bootBackendRowsRAtXQS` (`gBoot`, `bootSeal gBoot (metaIdx Dn)`, `isCI cil γA.ci (ciSaved gBoot γ.cl γA)`,
 `ciRaftTerm γA.ci γn.t0`, `rtMeta γ.cl tag`, `srvPrI`, untouched `ciLoadSup`) produced by `restart_walFromSnap_Rt`. -/
-theorem restart_replay_and_first_save_Rt
+theorem restart_replay_and_first_save_Rt [HasExt reflectExt]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γ : SrvRaft) (γr : ReadNames) (k0 : Nat) (lw γl : GName)
     (gBoot : GName) (tag : Option Nat) (bk : bootstrappedBackend) (γA : ApplyNames)
@@ -1492,7 +1492,7 @@ theorem restart_replay_and_first_save_Rt
 
 /-- I-B, I-L, I-S, I-W. Lift `dataR.bootstrapBackend.specRtQ` into `dataR.bootstrapBackend.specPrQTM`
 (for `RestartHypsPrQTM` / `bootstrap.wp_restartWalkQS`) by unpacking `LkP : ∃ lw γl, Lk = writerLink (srvLink γ lw) ...`. -/
-theorem dataR.bootstrapBackend.specRtQ_to_specPrQTM
+theorem dataR.bootstrapBackend.specRtQ_to_specPrQTM [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (k0 : Nat)
     (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)

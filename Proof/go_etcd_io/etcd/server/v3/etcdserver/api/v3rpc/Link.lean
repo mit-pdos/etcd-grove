@@ -1007,7 +1007,7 @@ theorem quotaLeaseServer.wp_LeaseGrant :
     EtcdGrove.v3rpc.quotaLeaseServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.quotaLeaseServer.LeaseGrant.wp_proof quotaAlarmer.wp_check
 
-theorem serverWatchStream.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem serverWatchStream.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.serverWatchStream.close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.serverWatchStream.close.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds
 
@@ -1023,7 +1023,7 @@ theorem traceutil.Tracer.wp_Start :
     EtcdGrove.traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Tracer.Start.wp_proof
 
-theorem serverWatchStream.wp_recvLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem serverWatchStream.wp_recvLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.serverWatchStream.recvLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.serverWatchStream.recvLoop.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds serverWatchStream.wp_isWatchPermitted serverWatchStream.wp_newResponseHeader wp_FiltersFromRequest errors.wp_Is traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool zap.Logger.wp_Error zap.wp_Error rpctypes.EtcdError.wp_Error _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String
 

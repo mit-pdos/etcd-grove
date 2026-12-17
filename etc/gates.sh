@@ -140,6 +140,9 @@ fi
 python3 etc/tcb-report.py --selftest > "$tmp/tcbs.log" 2>&1 || { echo "tcb selftest: FAILED"; tail -10 "$tmp/tcbs.log"; fail=1; }
 # and its cache's key: the import closure off the .ileans, on a synthetic build (under a second)
 python3 etc/lean-cache-test.py > "$tmp/lct.log" 2>&1 || { echo "lean-cache-test: FAILED"; grep FAIL "$tmp/lct.log"; fail=1; }
+# the refusal gate of the baseline writers (`--check --update` of tcb-report and pin-check write
+# nothing after a failed or partial build, #91), on a synthetic build (under a second)
+python3 etc/update-guard-test.py > "$tmp/ugt.log" 2>&1 || { echo "update-guard-test: FAILED"; grep "FAIL\|Error" "$tmp/ugt.log"; fail=1; }
 # the collections, in one run (the JSON loaded once; each collection checked as on its own: 68
 # runs of 5.6s each, nearly all of it parsing the JSON, took six minutes), beside the axiom-tok gate
 # below: both only read the .lake/tcb.json the check above wrote
@@ -185,6 +188,8 @@ if "${pcap[@]}" python3 etc/pin-check.py --check > "$tmp/pin.log" 2>&1; then
 else
   echo "pin: FAILED"; grep "NEW \|STALE \|FAILED\|Error\|error\|exited" "$tmp/pin.log" | head -40; fail=1
 fi
+# its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
+"${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 wait "$coll_pid"

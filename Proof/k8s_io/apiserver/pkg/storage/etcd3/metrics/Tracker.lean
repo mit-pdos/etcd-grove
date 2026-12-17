@@ -10,7 +10,8 @@ labels: its `latency` and `requests` are the metrics `WithLabelValues` returned 
 nothing writes its (unexported) fields afterwards. Until then `Record`'s spec took any non-nil
 `t`, and a zero `OperationLatencyTracker` panics in `Record` (`t.latency` is a nil interface):
 `examples/premisefix/latencytracker`. Only the two specs state it, as `prometheus.vecLabels` for
-the metric vectors.
+the metric vectors. The witnesses of the two axioms read it by its shared interpretation
+`latencyTrackerOk.interp` (`ImplOkWitness.lean`: not nil; #94 rule G-6).
 -/
 module
 

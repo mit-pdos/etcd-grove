@@ -486,6 +486,117 @@ noncomputable def Reader.Peek.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
+/-- Discard skips the next n bytes, returning the number of bytes discarded.
+
+    If Discard skips fewer than n bytes, it also returns an error.
+    If 0 <= n <= b.Buffered(), Discard is guaranteed to succeed without
+    reading from the underlying io.Reader.
+
+    go: bufio.go:177:18 -/
+noncomputable def Reader.Discard.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "n"
+  (Let "discarded" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res0" (Var "discarded")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Reader.ty)))) (Var "b"))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "remain" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"Buffered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Val #()))
+  (Let "skip" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef Reader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b")))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (App (Val (GoInstruction (GoLoad go.int))) (Var "remain"))))
+  (Let "$r1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "remain")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "remain") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "remain")) (App (Val (GoInstruction (GoLoad go.int))) (Var "skip"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Reader.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Reader.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "skip"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")) (App (Val (GoInstruction (GoLoad go.int))) (Var "remain")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "remain"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "skip") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"Buffered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "skip") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"fill"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "skip") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "remain") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Reader.ty go!"lastRuneSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Reader.ty go!"lastByte"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "b"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNegativeCount))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
 /-- Read reads data into p.
     It returns the number of bytes read into p.
     The bytes are taken from at most one Read on the underlying [Reader],
@@ -1757,6 +1868,7 @@ class Reader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   method_set : go.MethodSetIs Reader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Reader.ty) [(go!"Buffered", (some (go.signature.Signature [] false [go.int]))), (go!"Discard", (some (go.signature.Signature [go.int] false [go.int, go.error]))), (go!"Peek", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadByte", (some (go.signature.Signature [] false [go.byte, go.error]))), (go!"ReadBytes", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ReadLine", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.bool, go.error]))), (go!"ReadRune", (some (go.signature.Signature [] false [go.rune, go.int, go.error]))), (go!"ReadSlice", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ReadString", (some (go.signature.Signature [go.byte] false [go.string, go.error]))), (go!"Reset", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int]))), (go!"UnreadByte", (some (go.signature.Signature [] false [go.error]))), (go!"UnreadRune", (some (go.signature.Signature [] false [go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error]))), (go!"bufio.collectFragments", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType go.byte), go.int, go.error]))), (go!"bufio.fill", (some (go.signature.Signature [] false []))), (go!"bufio.readErr", (some (go.signature.Signature [] false [go.error]))), (go!"bufio.reset", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.io.Reader.ty] false []))), (go!"bufio.writeBuf", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
   ptr_Buffered_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Buffered" Reader.Buffered.impl
+  ptr_Discard_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Discard" Reader.Discard.impl
   ptr_Peek_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Peek" Reader.Peek.impl
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"Read" Reader.Read.impl
   ptr_ReadByte_unfold : MethodUnfold (go.GoType.PointerType Reader.ty) go!"ReadByte" Reader.ReadByte.impl
@@ -1788,6 +1900,7 @@ attribute [instance] Reader.TypeAssumptions.type_repr
   Reader.TypeAssumptions.method_set
   Reader.TypeAssumptions.ptr_method_set
   Reader.TypeAssumptions.ptr_Buffered_unfold
+  Reader.TypeAssumptions.ptr_Discard_unfold
   Reader.TypeAssumptions.ptr_Peek_unfold
   Reader.TypeAssumptions.ptr_Read_unfold
   Reader.TypeAssumptions.ptr_ReadByte_unfold
@@ -1902,6 +2015,8 @@ class ReadWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ReadWriter.ty) [(go!"Available", (some (go.signature.Signature [] false [go.int]))), (go!"AvailableBuffer", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Discard", (some (go.signature.Signature [go.int] false [go.int, go.error]))), (go!"Flush", (some (go.signature.Signature [] false [go.error]))), (go!"Peek", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadByte", (some (go.signature.Signature [] false [go.byte, go.error]))), (go!"ReadBytes", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ReadFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.int64, go.error]))), (go!"ReadLine", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.bool, go.error]))), (go!"ReadRune", (some (go.signature.Signature [] false [go.rune, go.int, go.error]))), (go!"ReadSlice", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ReadString", (some (go.signature.Signature [go.byte] false [go.string, go.error]))), (go!"UnreadByte", (some (go.signature.Signature [] false [go.error]))), (go!"UnreadRune", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteByte", (some (go.signature.Signature [go.byte] false [go.error]))), (go!"WriteRune", (some (go.signature.Signature [go.rune] false [go.int, go.error]))), (go!"WriteString", (some (go.signature.Signature [go.string] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error]))), (go!"bufio.collectFragments", (some (go.signature.Signature [go.byte] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType go.byte), go.int, go.error]))), (go!"bufio.fill", (some (go.signature.Signature [] false []))), (go!"bufio.readErr", (some (go.signature.Signature [] false [go.error]))), (go!"bufio.reset", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.io.Reader.ty] false []))), (go!"bufio.writeBuf", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
   Available_unfold : MethodUnfold ReadWriter.ty go!"Available" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Writer.ty) go!"Available"))) (App (Val (GoInstruction (StructFieldGet ReadWriter.ty go!"Writer"))) (Var "$r"))))
+  Discard_unfold : MethodUnfold ReadWriter.ty go!"Discard" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"Discard"))) (App (Val (GoInstruction (StructFieldGet ReadWriter.ty go!"Reader"))) (Var "$r"))))
   Flush_unfold : MethodUnfold ReadWriter.ty go!"Flush" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Writer.ty) go!"Flush"))) (App (Val (GoInstruction (StructFieldGet ReadWriter.ty go!"Writer"))) (Var "$r"))))
   Peek_unfold : MethodUnfold ReadWriter.ty go!"Peek" (LamV "$r"
@@ -1930,6 +2045,8 @@ class ReadWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"reset"))) (App (Val (GoInstruction (StructFieldGet ReadWriter.ty go!"Reader"))) (Var "$r"))))
   ptr_Available_unfold : MethodUnfold (go.GoType.PointerType ReadWriter.ty) go!"Available" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Writer.ty) go!"Available"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Writer.ty)))) (App (Val (GoInstruction (StructFieldRef ReadWriter.ty go!"Writer"))) (Var "$r")))))
+  ptr_Discard_unfold : MethodUnfold (go.GoType.PointerType ReadWriter.ty) go!"Discard" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Reader.ty) go!"Discard"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (App (Val (GoInstruction (StructFieldRef ReadWriter.ty go!"Reader"))) (Var "$r")))))
   ptr_Flush_unfold : MethodUnfold (go.GoType.PointerType ReadWriter.ty) go!"Flush" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Writer.ty) go!"Flush"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Writer.ty)))) (App (Val (GoInstruction (StructFieldRef ReadWriter.ty go!"Writer"))) (Var "$r")))))
   ptr_Peek_unfold : MethodUnfold (go.GoType.PointerType ReadWriter.ty) go!"Peek" (LamV "$r"
@@ -1966,6 +2083,7 @@ attribute [instance] ReadWriter.TypeAssumptions.type_repr
   ReadWriter.TypeAssumptions.method_set
   ReadWriter.TypeAssumptions.ptr_method_set
   ReadWriter.TypeAssumptions.Available_unfold
+  ReadWriter.TypeAssumptions.Discard_unfold
   ReadWriter.TypeAssumptions.Flush_unfold
   ReadWriter.TypeAssumptions.Peek_unfold
   ReadWriter.TypeAssumptions.Read_unfold
@@ -1980,6 +2098,7 @@ attribute [instance] ReadWriter.TypeAssumptions.type_repr
   ReadWriter.TypeAssumptions.readErr_unfold
   ReadWriter.TypeAssumptions.reset_unfold
   ReadWriter.TypeAssumptions.ptr_Available_unfold
+  ReadWriter.TypeAssumptions.ptr_Discard_unfold
   ReadWriter.TypeAssumptions.ptr_Flush_unfold
   ReadWriter.TypeAssumptions.ptr_Peek_unfold
   ReadWriter.TypeAssumptions.ptr_Read_unfold

@@ -683,6 +683,7 @@ theorem grpcRunOkMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   · iframe; iframe #
   imodintro
   iapply HΨ
+  unfold callerSupplied
   iframe
   iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
   iframe
@@ -753,7 +754,7 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   iunfold grpcStreamMethodOk at Hm
   icases Hm with ⟨-, #Hr⟩
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc - Hraw HR HT' Ha Hi
   iapply srvStreamChainWP_fupd
   icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
@@ -782,6 +783,7 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   iexists err
   isplitr
   · ipureintro; exact Hv
+  unfold callerSupplied
   iframe Hse
   iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
   iframe
@@ -805,7 +807,7 @@ def grpcRunOkMdWhole {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) }})
 
 /-- **The run contract implies its text before F4** (`grpcRunOkMdWhole`): a run given a whole token
 frames its top level. -/
@@ -837,7 +839,7 @@ def grpcRunNRMdWhole {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTok ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
         (⌜err = GoInterface.nil⌝ ∨
           go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
 
@@ -866,11 +868,13 @@ def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
       grpcStreamSpecAt Spec ci γ Dn -∗ threadTok -∗ £ 1 -∗
+      ⌜∃ ls : Loc, st = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗
       srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
       srvStreamChainWP iprop(True) #info sics mh #srv #st
-        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
           threadTok)))
 
 /-- **The stream run contract implies its text before F4** (`grpcStreamRunOkWhole`), as
@@ -881,11 +885,11 @@ theorem grpcStreamRunOkC_old {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterf
   iintro #Hm
   iunfold grpcStreamRunOk at Hm
   unfold grpcStreamRunOkWhole
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hst Hraw HR HT' Ha Hi
   icases (threadTok_top (GF := GF)).1 $$ Htok with ⟨HB, Htop⟩
   iapply srvStreamChainWP_wand
-  isplitl [HSp HB Hlc Hraw HR HT' Ha Hi]
-  · iapply Hm $$ HSp HB Hlc Hraw HR HT' Ha Hi
+  isplitl [HSp HB Hlc Hst Hraw HR HT' Ha Hi]
+  · iapply Hm $$ HSp HB Hlc Hst Hraw HR HT' Ha Hi
   iintro %v ⟨%err, %Hv, #Hse, HB⟩
   imodintro
   iexists err

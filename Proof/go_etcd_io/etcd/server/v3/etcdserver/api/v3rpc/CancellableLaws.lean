@@ -50,7 +50,7 @@ theorem v3rpc.srvCtxWeak_cc
   ihave #Hctx' := Hctx
   iunfold context.isContext at Hctx'
   iunfold context.isContextDef at Hctx'
-  icases Hctx' with ⟨#HDeadline, #HDone, -, #HValue, -, #HDoneFresh, -, #Hcci⟩
+  icases Hctx' with ⟨#HDeadline, #HDone, -, #HValue, -, #HDoneFresh, -, #Hcci, -⟩
   unfold srvCtxWeak
   isplitl []
   · imodintro

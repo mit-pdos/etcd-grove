@@ -20,6 +20,7 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.credentials.insecure
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.keepalive
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.status
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.version
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.logutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.credentials
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.internal.endpoint

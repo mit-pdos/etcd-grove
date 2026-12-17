@@ -275,6 +275,30 @@ def grpcSpecAt {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (ci : GoInter
 /-- **The prefix of etcd's Go package paths** (`go.etcd.io/etcd/`). -/
 def etcdPkgPrefix : GoString := go!"go.etcd.io/etcd/"
 
+/-- **A context grpc's server makes is a `*valueCtx`, `*cancelCtx` or `*timerCtx`** (pure; #94 batch S,
+2026-12-16, ledger): the dynamic type of every context the server hands a run or a stats handler
+(`grpcRunCtx`'s last part), so that its `Deadline`, `Done`, `Err` and `Value` are `context`'s translated
+methods (`context.Assumptions`). Every path (grpc-go v1.84.0 and its model `models/grpc`; go1.27.3
+`context/context.go`: `WithValue` returns `&valueCtx{…}`, `:738`; `WithCancel` a `*cancelCtx`, `:241-243,
+274-281`; `WithTimeout`'s `WithDeadlineCause` `WithCancel(parent)`, `:639`, or a `*timerCtx`, `:641-657`):
+`TagConn`'s context is `peer.NewContext(SetConnection(…))`, `WithValue` (`server.go:1072-1073`, model
+`server.go:991`); `TagRPC`'s `contextWithServer(…)`, `WithValue` (`server.go:1538-1539,1786-1788`, model
+`:1297-1298,1502-1504`; the real code's optional `pprof.WithLabels`/`newTraceContext` are `WithValue` too);
+`HandleConn`'s and `HandleRPC`'s what `TagConn`/`TagRPC` returned (a stats handler's post claims this type:
+`statsCtxOk`), or `NewContextWithServerTransportStream(…)`, `WithValue` (`server.go:1306`, model `:1187`),
+or the transport stream's own context before `handleStream`'s `SetContext`, `WithTimeout`/`WithCancel` then
+maybe `metadata.NewIncomingContext`, `WithValue` (`internal/transport/http2_server.go:536-545`, model
+`model_transport.go:1096-1102`; the `InTapHandle` option, which could replace it, etcd never passes and the
+model lacks); a unary or stream run's is the `*serverStream`'s `ss.ctx`, `newContextWithRPCInfo(…)`,
+`WithValue` (`server.go:1429`, `rpc_util.go:1089`; model `server.go:1248`, `stream.go:1044-1046`).
+otelgrpc v0.71.0's handler: `TagConn` returns its argument (`stats_handler.go:95-97`), `TagRPC`
+`context.WithValue(…)` (`:162`), and its tracer gets `trace.ContextWithRemoteSpanContext(…)`, a `WithValue`
+(`:145-149`; otel trace v1.47.0 `context.go:13-14,21-22,29-30`). -/
+def grpcSrvCtxTy (ci : GoInterfaceOk) : Prop :=
+  ci.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty ∨
+    ci.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty ∨
+    ci.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty
+
 /-- **The context a server's runtime makes for a run** (persistent; part of the trusted server
 runtime, unit P3a with unit P1b's traces): its `Value(k)` of a key whose type is a named type of
 etcd's own packages (`go.etcd.io/etcd/...`, e.g. `traceutil.TraceKey`) returns `nil`: grpc's
@@ -315,13 +339,15 @@ the client transport's own child, `transport.go:675`, `clientconn.go:403`); otel
 etcd's unary interceptors add `WithValue` links only. Each such context's `cause` is its `err`
 (`cancel` stores `err` when the cause is nil), `Canceled` or `DeadlineExceeded`, and every `Err()` is
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
-the call ends is `context.Canceled`). -/
+the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
+`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence). -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
   iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
     ▷ Φ #GoInterface.nil -∗
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
-    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci)
+    trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
+    ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
   unfold grpcRunCtx; infer_instance
@@ -413,8 +439,17 @@ theorem ctxCauseOk_of_runCtx (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ v3rpc.ctxCauseOk ci := by
   iintro #H
   iunfold grpcRunCtx at H
-  icases H with ⟨-, -, -, -, #H⟩
+  icases H with ⟨-, -, -, -, #H, -⟩
   iexact H
+
+/-- **A run's context is a `*valueCtx`, `*cancelCtx` or `*timerCtx`** (`grpcRunCtx`'s last part). -/
+theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ ⌜grpcSrvCtxTy ci⌝ := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, -, %h⟩
+  ipureintro
+  exact h
 
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the
@@ -730,6 +765,42 @@ instance grpcSrvChainAll_persistent (ics : List GoFunc) (ui : GoFunc) :
     Persistent (grpcSrvChainAll (GF := GF) ics ui) := by
   unfold grpcSrvChainAll; infer_instance
 
+/-- **The dynamic type of an error grpc's server stream returns** (pinE grpcerr, 2026-12-16, #94):
+a `*status.Error`, an `*errors.errorString` (`io.EOF`'s or `io.ErrUnexpectedEOF`'s value) or the
+model's `connectionError` (grpc-go's `transport.ConnectionError`). A literal disjunction of typed
+values, so that the methods a statement claims of the error (`statusErrOk`'s `Error`, `Is`, the
+error tree's walk) are those types' (the pin gate's type facts, `etc/PinCheck.lean`). Of the model
+`models/grpc` (grpc-go v1.84.0 with its transport replaced), what `serverStream.RecvMsg` and
+`SendMsg` return (`stream.go:1088-1189`):
+* `RecvMsg`: `status.Error` (`:1162`, `:1193`, cardinality violations); `io.EOF` itself (`:1164`,
+  the client's end of a client-streaming call); `status.Error` of `io.ErrUnexpectedEOF` (`:1167`);
+  `toRPCErr(err)` (`:1169`) of `recv`'s error; the second `recv`'s error unconverted (`:1191`,
+  non-client-streaming calls). `recv`'s errors (`rpc_util.go:1052-1067`, `recvAndDecompress`
+  `:943-968`, `parser.recvMsg` `:784-811`, `decompress` `:984-1043`) are `status.Errorf`'s,
+  `checkRecvPayload`'s `st.Err()`, and the stream reader's: `io.ErrUnexpectedEOF` (`:806-808`;
+  `serverTransportStream.Read`, `model_transport.go:1487-1490`) and `ReadMessageHeader`'s
+  (`model_transport.go:1466-1484`): `contextErr` (a `status.Error`, `model_transport.go:139-147`)
+  or a queued `recvMsg.err` (`closeStream`, `:1218-1228`), which the transport sets only to `io.EOF`
+  (`:972`), a `connectionError` (`:890`, `:945`, `:952`, `:979`) or a `contextErr` (`:959`, `:977`,
+  `:1144`, `:1429`).
+  `toRPCErr` (`rpc_util.go:1132-1156`) returns `nil`/`io.EOF` as they are, `errContextDeadline`/
+  `errContextCanceled` (`status.Error`s, `:1128-1129`), `status.Error` of a `connectionError` and of
+  any error `status.FromError` refuses, and an error `FromError` accepts as it is: here only a
+  `*status.Error` (none of the stream's other errors has a `GRPCStatus` method or wraps one).
+* `SendMsg`: `prepareMsg`'s (`encode`'s and `compress`'s `status.Errorf`, `rpc_util.go:813-870`),
+  `status.Errorf(ResourceExhausted, …)` (`stream.go:1129`), `toRPCErr` of `Write`'s
+  (`model_transport.go:1441-1462`: `SendHeader`'s `status.Error`s and `streamContextErr`'s
+  `connectionError`/`contextErr`, the connection's `connectionError`, `:906`), all `*status.Error`.
+`status.Error`/`Errorf` with a non-`OK` code return `&Error{…}` (`internal/status/status.go`,
+`(*Status).Err`). -/
+def srvStreamErrTy (err : GoInterface) : Prop :=
+  (∃ l : Loc, err = interface.mkOk
+      (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l) ∨
+  (∃ l : Loc, err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #l) ∨
+  (∃ v : google_golang_org.grpc.connectionError,
+      err = interface.mkOk google_golang_org.grpc.connectionError.ty #v)
+
 /-- **grpc's `dec` for a call whose request is at `m`** (persistent; part of the trusted
 runtime: the codec's unmarshaling of the request's bytes): called on a zero `*T` the caller owns
 (`Req.blank`) of the method's request type, it decodes the request into it (`Req.recv l m`: the
@@ -745,13 +816,17 @@ own (`stream.go:1921-1969`: the cardinality violations, `io.ErrUnexpectedEOF`'s 
 a program-registered codec's or decompressor's error is wrapped under that `"grpc: …"` prefix),
 none of etcd's four refusal strings or the old balancer's two. The Go model's `dec`
 (`models/grpc/model_transport.go:921,928`) also returns `Unavailable` with the raw net read error's
-text (`"EOF"`, a `net.OpError`'s `"read tcp …"`), likewise none of them. -/
+text (`"EOF"`, a `net.OpError`'s `"read tcp …"`), likewise none of them. (pinE grpcerr,
+2026-12-16, #94) The error's dynamic type is one of `srvStreamErrTy`'s, stated first: `dec` is
+`wrapUnaryHandler`'s `stream.RecvMsg` (`models/grpc/server.go:1165-1168`) on grpc's own `*serverStream`
+(`processRPC`, `server.go:1188`; `streamWrapper` is the xDS-only hook, never set by etcd), whose
+errors `srvStreamErrTy` lists with the model's file:line. -/
 def grpcDecOk (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) : IProp GF :=
   iprop(∀ l : Loc, {{ Req.blank l }}
       (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #l : GoInterface)))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
-          (notHandlerErr err ∗
+          (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
 
@@ -766,7 +841,7 @@ theorem grpcDecOk_ty (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) (T : go.GoTy
       (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType T) #l : GoInterface)))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
-          (notHandlerErr err ∗
+          (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }}) := by
   subst hT; unfold grpcDecOk; exact .rfl
@@ -1198,7 +1273,12 @@ token in the post. A run, given the token and the credit, the run's context (`is
 interceptor is given at every resource (`grpcSrvChainAll`): the run holds its `threadTokBelowTop`
 throughout, from its fork to its return (grpc-go v1.84 runs each call's handler and its whole
 interceptor chain on the goroutine `Server.handleStream` started for it, synchronously), and passes
-what it holds, the token or the loans it borrows with it, along the chain. -/
+what it holds, the token or the loans it borrows with it, along the chain. (#94 pinE, 2026-12-16)
+The returned error's `srvErrOk` is marked `callerSupplied` (perennial#753): the handler, the caller's
+code registered with `RegisterService` (etcd's `_KV_Range_Handler`, `api/etcdserverpb/rpc_grpc.pb.go:217`),
+produces it, and `Server.Serve`'s axiom only relays what the caller says of it (grpc-go v1.84.0
+`server.go:1284`, `:1461`); the pin gate reports its methods as `cs`. Same in `grpcRunNRMd` and
+`grpcStreamRunOk`. -/
 def grpcRunOkMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc)
     (Spec : GrpcSpecMd Req Rep) : IProp GF :=
   iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
@@ -1209,7 +1289,7 @@ def grpcRunOkMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) }})
 
 instance grpcRunOkMd_persistent {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) :
@@ -1231,7 +1311,7 @@ def grpcRunNRMd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : Li
     {{ (resp err : GoInterface), RET (PairV #resp #err); threadTokBelowTop ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
           ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+        handlerErrOut Ψe err ∗ callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗
         (⌜err = GoInterface.nil⌝ ∨
           go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
 

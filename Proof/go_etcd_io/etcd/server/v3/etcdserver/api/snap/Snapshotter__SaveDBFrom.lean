@@ -4,6 +4,7 @@ Trust boundary: `snap.Snapshotter.SaveDBFrom` (an axiom; see `Spec/go_etcd_io/et
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.ImplOkWitness
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -20,7 +21,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **Trust boundary**: `(*Snapshotter).SaveDBFrom(r, id)` (`snap/db.go:39-98`) copies `r` to its end into a temporary file, fsyncs it and links it to the index's path (`os.Link`) (or keeps a file already there), the directory's ghost steps as the spec's header says. What would discharge it: `snap/db.go` translated with the file system's model (D22). (S5, 2026-11-18) The invariant's files are concrete file-extension state (`backend.fileAt`): at the link of an index the directory has never saved (`E` has it not), the ghost step takes the index's free name from the invariant (`snapFree`: the claim on it, naming no file) and puts back the file holding the image of `D` (`fileAt`, the claim with the file: what a model body does under that claim, creating the file, writing the stream's bytes, syncing; the temporary file is the body's scratch, under a `tmp*` name whose claim is the invariant's alone (`snap.snapDirOwn`, the claim on the directory's names but `db` and the canonical ones, which `snapDirInvH` holds; claim #34, 2026-11-23: until then no one's), the body's create and remove of it steps on that claim, so a body realizing the spec writes under the index's name); at a kept file nothing. So the axiom consumes the exclusive claim it fills and makes none: it cannot give a second file at a name. (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) The body's steps on the `tmp*` name, the invariant's claim (`snap.snapDirOwn`), are a regular file's create (`os.CreateTemp(s.dir, "tmp")`, `db.go:42`, `O_EXCL`) and its `remove` (`db.go:55,63`); its `os.Link` to the index's name (`db.go:62`) only reads it and writes the canonical name, which is not the claim's. None makes a directory, so the claim's no-directory fact (every crash keeping its committed entries leaves no name of it but `.touch` a directory) holds after the call as before (`notes/axiom-review/snapdirown-nodir.md`). (F1 option 2, 2026-12-04, coordinator-E's OK on #50 7426054433) The claim's name-length fact (every name of it holding something, in any crash keeping its committed entries, is at most 255 bytes) holds after the call as before: the one claimed name the body creates is `os.CreateTemp`'s `tmp` and at most 10 decimal digits (`os/tempfile.go:22-24`), at most 13 bytes. The handle carries the prefix's end (`snapDirOpen`), so the body never meets the invariant pinned, and it closes the invariant at its step's history with the open arm (`notes/axiom-review/snapdir-pin.md`).
+/- **Trust boundary**: `(*Snapshotter).SaveDBFrom(r, id)` (`snap/db.go:39-98`) copies `r` to its end into a temporary file, fsyncs it and links it to the index's path (`os.Link`) (or keeps a file already there), the directory's ghost steps as the spec's header says. What would discharge it: `snap/db.go` translated with the file system's model (D22). (S5, 2026-11-18) The invariant's files are concrete file-extension state (`backend.fileAt`): at the link of an index the directory has never saved (`E` has it not), the ghost step takes the index's free name from the invariant (`snapFree`: the claim on it, naming no file) and puts back the file holding the image of `D` (`fileAt`, the claim with the file: what a model body does under that claim, creating the file, writing the stream's bytes, syncing; the temporary file is the body's scratch, under a `tmp*` name whose claim is the invariant's alone (`snap.snapDirOwn`, the claim on the directory's names but `db` and the canonical ones, which `snapDirInvH` holds; claim #34, 2026-11-23: until then no one's), the body's create and remove of it steps on that claim, so a body realizing the spec writes under the index's name); at a kept file nothing. So the axiom consumes the exclusive claim it fills and makes none: it cannot give a second file at a name. (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) The body's steps on the `tmp*` name, the invariant's claim (`snap.snapDirOwn`), are a regular file's create (`os.CreateTemp(s.dir, "tmp")`, `db.go:42`, `O_EXCL`) and its `remove` (`db.go:55,63`); its `os.Link` to the index's name (`db.go:62`) only reads it and writes the canonical name, which is not the claim's. None makes a directory, so the claim's no-directory fact (every crash keeping its committed entries leaves no name of it but `.touch` a directory) holds after the call as before (`notes/axiom-review/snapdirown-nodir.md`). (F1 option 2, 2026-12-04, coordinator-E's OK on #50 7426054433) The claim's name-length fact (every name of it holding something, in any crash keeping its committed entries, is at most 255 bytes) holds after the call as before: the one claimed name the body creates is `os.CreateTemp`'s `tmp` and at most 10 decimal digits (`os/tempfile.go:22-24`), at most 13 bytes. The handle carries the prefix's end (`snapDirOpen`), so the body never meets the invariant pinned, and it closes the invariant at its step's history with the open arm (`notes/axiom-review/snapdir-pin.md`).
 
 ((iii′), B4-R R4, 2026-12-05; Frans's approval via etcd-grove-03 #50 7439081520, coordinator-E 7439045295; **interim**,
 until this axiom is proved from `snap/db.go`'s body over the file extension: the follow-up is recorded in
@@ -56,7 +57,15 @@ negative count, or bytes other than the stream's saved, which brought back the m
 `notes/axiom-review/savedbfrom-tform.md`, `savedbfrom-copyreads.md`, `examples/axiomcx/savedbwriteto`,
 `examples/axiomcx/savedbcopyreads`. etcd's caller meets it: the server's request body, once it has yielded
 a byte, is `copyReadsOnly` (`http.bodyStream`; `examples/axiomcx/srvbodytypes`). -/
-axiom snap.Snapshotter.SaveDBFrom.wp_proof : snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG)
+/-- `snap.Snapshotter.SaveDBFrom.spec` from its trust-boundary axiom `snap.Snapshotter.SaveDBFrom.implOk` (`ImplOk.lean`) on the body the
+`Assumptions` pin the entry to (etcd-grove#94 N4, 2026-12-15; until then this was the axiom, documented
+above). -/
+theorem snap.Snapshotter.SaveDBFrom.wp_proof [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
+    snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) := by
+  intro ss sd rd Src Pre Φp e r0 id D γd img Rm T Himg
+  wp_start as Hpre
+  wp_apply (snap.Snapshotter.SaveDBFrom.implOk ss sd rd Src Pre Φp e r0 id D γd img Rm T Himg) $$ [$Hpre]
+  iexact HΦ
 
 end proof
 

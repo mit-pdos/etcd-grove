@@ -4,10 +4,22 @@
 # rest names only: `normalizeHost` (over `net.SplitHostPort`, `net.ParseIP`, `IP.String`, which no project
 # translates with bodies: a trust-boundary axiom, `Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`)
 # and the resolution path `urlsEqual` takes only on unequal URLs (`resolveTCPAddrs`, `resolveURL`, DNS).
+# (etcd-grove#94 pinC boot, 2026-12-16) `resolveTCPAddrs` (netutil.go:66, what `urlsEqual` calls on unequal
+# URLs: each URL re-parsed with `url.Parse`, its host replaced by `resolveURL`'s answer), with its body; until
+# then names-only, a translate-closure row. `resolveURL` (netutil.go:91: `net.SplitHostPort`, then the package
+# variable `resolveTCPAddr`, `[[skip]]`ped below, i.e. `net.Resolver.LookupIPAddr`, DNS) is trusted below.
 translate = ["!*", "URLStringsEqual", "stringsToURLs", "urlsEqual", "urlsHostNormalizedEqual",
-  "urlsToStrings"]
+  "urlsToStrings", "resolveTCPAddrs"]
 imports = ["!*", "context", "fmt", "net/url", "sort", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/types"]
 
+# (etcd-grove#94 N8, 2026-12-15) `normalizeHost` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+# (etcd-grove#94 pinC boot, 2026-12-16) `resolveURL` trusted the same way, with no axiom of its own: nothing is
+# claimed about it (no proof passes `urlsEqual`'s unequal-URL branch); its body reads the `[[skip]]`ped
+# `resolveTCPAddr` (a DNS lookup), so it cannot be translated.
+trusted = ["normalizeHost", "resolveURL"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
@@ -17,6 +29,6 @@ translate_types = true
 [[skip]]
 names = ["resolveTCPAddr", "errNoDefaultRoute", "errNoDefaultHost", "errNoDefaultInterface"]
 reason = """
-`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
 `errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
 only, never called by the translated functions."""

@@ -60,7 +60,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 /-- **`etcdhttp.NewPeerHandler(lg, s)` on a started member** (proved; retires the interim axiom):
 instantiates `NewPeerHandler_dist.wp_proofG` with all proved peer-route handlers and `raftNoPromote`
 peer-address exclusion for `/members/promote/`. -/
-theorem NewPeerHandler_dist.wp_proof : NewPeerHandler_dist.spec (GF := GF) (hG := hG) := by
+theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.spec (GF := GF) (hG := hG) := by
   letI : _root_.Perennial.encoding.json.EncoderRep GF :=
     _root_.Perennial.encoding.json.encRepModel (hG := hG)
   have hAllow : etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=

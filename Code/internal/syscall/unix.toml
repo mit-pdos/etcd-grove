@@ -3,6 +3,12 @@
 # `faccessat = syscall.Faccessat`, a function value. As Perennial's internal/syscall/unix.toml.
 translate = ["!*", "faccessat", "_"]
 
+# (etcd-grove#94 pinP, 2026-12-16) `KernelVersionGE`: an `opaque` body
+# (TrustedCode/internal/syscall/unix.lean), to which the `Assumptions` pin the table entry; nothing is
+# claimed about it. Called only inside the closure internal/poll's `supportCopyFileRange =
+# sync.OnceValue(...)` stores, never at init; its body reads `uname`.
+trusted = ["KernelVersionGE"]
+
 imports = ["!*", "syscall"]
 
 # translate the definitions of all type declarations goose supports

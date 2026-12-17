@@ -5,6 +5,8 @@ public import Code.go_etcd_io.etcd.client.v3.chunk0
 public import Code.go_etcd_io.etcd.client.v3.chunk1
 public import Code.go_etcd_io.etcd.client.v3.chunk2
 public import Code.go_etcd_io.etcd.client.v3.chunk3
+public import Code.go_etcd_io.etcd.client.v3.chunk4
+public import Code.go_etcd_io.etcd.client.v3.chunk5
 
 @[expose] public section
 
@@ -146,6 +148,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mustInt64_unfold : FuncUnfold mustInt64 [] mustInt64.impl
   mustInt64orLeaseID_unfold : FuncUnfold mustInt64orLeaseID [] mustInt64orLeaseID.impl
   cloneCompare_unfold : FuncUnfold cloneCompare [] cloneCompare.impl
+  WithRequireLeader_unfold : FuncUnfold WithRequireLeader [] WithRequireLeader.impl
+  withVersion_unfold : FuncUnfold withVersion [] withVersion.impl
   NewKV_unfold : FuncUnfold NewKV [] NewKV.impl
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
@@ -209,6 +213,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ensureWatchHeader_unfold : FuncUnfold ensureWatchHeader [] ensureWatchHeader.impl
   NewWatcher_unfold : FuncUnfold NewWatcher [] NewWatcher.impl
   NewWatchFromWatchClient_unfold : FuncUnfold NewWatchFromWatchClient [] NewWatchFromWatchClient.impl
+  streamKeyFromCtx_unfold : FuncUnfold streamKeyFromCtx [] streamKeyFromCtx.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -226,6 +231,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_keepalive_Assumption : _root_.Perennial.google_golang_org.grpc.keepalive.Assumptions
   import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
+  import_version_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.version.Assumptions
   import_logutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
   import_v3_credentials_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.credentials.Assumptions
   import_endpoint_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Assumptions
@@ -364,6 +370,8 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.mustInt64_unfold
   Assumptions.mustInt64orLeaseID_unfold
   Assumptions.cloneCompare_unfold
+  Assumptions.WithRequireLeader_unfold
+  Assumptions.withVersion_unfold
   Assumptions.NewKV_unfold
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
@@ -427,6 +435,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.ensureWatchHeader_unfold
   Assumptions.NewWatcher_unfold
   Assumptions.NewWatchFromWatchClient_unfold
+  Assumptions.streamKeyFromCtx_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
@@ -444,6 +453,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_keepalive_Assumption
   Assumptions.import_status_Assumption
   Assumptions.import_rpctypes_Assumption
+  Assumptions.import_version_Assumption
   Assumptions.import_logutil_Assumption
   Assumptions.import_v3_credentials_Assumption
   Assumptions.import_endpoint_Assumption

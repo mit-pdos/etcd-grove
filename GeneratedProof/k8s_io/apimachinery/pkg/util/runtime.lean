@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.apimachinery.pkg.util.runtime
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.time

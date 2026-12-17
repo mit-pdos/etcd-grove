@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 public import Proof.go_etcd_io.raft.v3.FrameH
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
 @[expose] public section
 

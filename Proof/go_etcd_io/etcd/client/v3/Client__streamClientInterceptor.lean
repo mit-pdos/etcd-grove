@@ -92,7 +92,7 @@ theorem Client.streamClientInterceptor.wp_proof
   iunfold retryClientOk at Hc'
   icases Hc' with ⟨%Hcn, #Hlg, -⟩
   (try wp_auto)
-  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc'', #Hctx', %vver, #Hver⟩
+  wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc'', -, #Hctx', %vver, #Hver⟩
   subst Hc''
   (try wp_auto)
   ihave #Hec : iprop(▷ isEtcdConn cconn ceps) $$ []
@@ -159,14 +159,16 @@ theorem Client.streamClientInterceptor.wp_proof
       (try wp_auto)
       iapply HΨ
       iframe HRr
-      icases Hres with (⟨%Herr', %γ, %Dn, %cd', #Hcs, Hst', Hrt, #Hsp⟩ | ⟨%Hcs, #Herr'⟩)
-      · ileft
+      icases Hres with (⟨%Herr', %l, %γ, %Dn, %cd', %Hcsl, #Hcs, Hst', Hrt, #Hsp⟩ | ⟨%Hcs, #Herr'⟩)
+      · subst Hcsl
+        ihave #HcsF := cliStreamIs_forgetCx _ _ _ _ _ _ _ _ _ _ _ $$ Hcs
+        ileft
         isplitr
         · ipureintro; exact Herr'
         iexists γ, Dn, cd'
         iframe Hst' Hrt Hsp
-        iapply (cliStreamIs_mono cs γ Req.toStreamMsg Rep.toStreamMsg Up _ _ Dn cd' clientRes
-          grpcErrShape (fun _ => iprop(True))) $$ [] [] Hcs
+        iapply (cliStreamIs_mono _ γ Req.toStreamMsg Rep.toStreamMsg Up _ _ Dn cd' clientRes
+          grpcErrShape (fun _ => iprop(True))) $$ [] [] HcsF
         · iintro !> %a %md ⟨%Ha, #Hmd⟩
           isplitr
           · ipureintro; exact Ha

@@ -241,7 +241,7 @@ theorem Apply_revokeSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG) tru
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
   fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot F rs ci L hs T cl
 
-theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
     (TMsc : Cluster → TMFam GF)

@@ -2999,6 +2999,69 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### Standard-library pins for the translate-closure rows (2026-12-16, #94 batch C; landed `9e6ea567a`, perennial#754)
+
+Names-only std-lib entries that a pinned translated body calls (the pin gate's `closure` rows), pinned: translated
+`strings.CutPrefix`/`trimLeftUnicode` (+ `internal/stringslite.CutPrefix`, `ContainsRune`), `slices.Contains`/`Index`,
+`math.Float32bits`, `sync.poolCleanup` (+ `allPools`/`oldPools`), `strconv.AppendInt`/`AppendUint`; opaque bodies that
+claim nothing for `sync/atomic.OrUint64` (assembly), `runtime.Stack`, `encoding/binary.dataSize`/`(*encoder).value`.
+Approved by coordinator-E for Upamanyu; review-trusted OK (3 NOTEs). Pin moved to it on `p2-pinC/2026-12-16`.
+
+### Goose puts a large package's function bodies in chunks of their own (2026-12-16, #91 chunksplit; landed `8b95b37c5`, perennial#750)
+
+- **Change.** Goose's `leanChunks` split only the `TypeAssumptions` classes out of a large package; every `.impl`
+  body stayed in `chunk0`, checked one declaration after another (etcdserverpb's: 8.2 MB, 45s idle, 93s on the cold
+  build's critical path). Now a package whose bodies take more than 512 KiB of Lean puts them in chunks of about that
+  size (at most 16), each importing `chunk0`; class chunks import the body chunks they name. Layout only: every
+  declaration's name and text unchanged (56 packages re-split here; the proof fingerprint identical).
+- **Here.** `etc/gen-init.py` reads a package's chunks and imports a package's module (not the chunk with `info'`);
+  `etc/cachedsize-check.py` keys code by package module; `etc/verified-code.py` reads the chunks (it missed the bodies
+  of every split package). Measured: etcdserverpb done 4.3 min instead of 7.7 into a cold build, client/v3 6.2 instead
+  of 9.5; the wall waits on the Fs -> os Crash -> bbolt -> backend -> mvcc chain, of the same length.
+- Status: landed (`ac0e089f9` merged with lean `a17c65a4e` as `8b95b37c5`; approved by coordinator-E for Upamanyu).
+### `wp_load`/`wp_store` ran one `Access` search per hypothesis: ~0.5s per `wp_apply` in large contexts (2026-12-16, #91 wpapply)
+
+- **Gap.** `wp_auto` (and so every `wp_apply`'s continuation) takes a load or store by trying
+  `Access (l ↦ ?v) _ P ?P'` on each hypothesis `P` in turn (`Mem.lean` `iWpLoadStepV`/`iWpStoreStep`;
+  `hypsListFor` promotes only a points-to at syntactically the same address). Each failing search costs ~6ms,
+  because it redoes the `AccessStrict` subgoal (searched from the address, independent of `P`, over the thousands
+  of generated struct field instances). With 100-240 hypotheses and the points-to near the end (an address such as
+  `epAppliedIAddr ep`, not syntactically `StructFieldRef … ep`) that was ~0.5s per step: 7520 searches, 27.1s of
+  `WriterIncomingWalkLinked`'s 74s; 15383 searches, 98.6s of `NewServerFreshGuardedLinked`'s 376s (profiled,
+  `/shared/tmp/ps2/wpapply/prof-whole.out`).
+- **Needed by.** The critical-path linking proofs (`examples/etcd/dist/crash/m1`, the `NewServer*` family,
+  `EtcdServer__applyEntryNormal`); every proof with loads in a large context.
+- **Workaround here.** None (proof-side, a hypothesis could be moved to the end of the context).
+- **Change.** Perennial branch `wpapply-perf`: `accessFilter` computes once per load/store the chain
+  `A = Y₀, Y₁, …` (`Yₖ₊₁` the solution of `AccessStrict Yₖ Yₖ' ?Y ?Y'`, by the same IPM search) and skips the
+  hypotheses that unify (in the search's configuration) with none of them. Exact when `Access` has only its two
+  instances (checked; otherwise no filtering), since iris-lean's IPM search never backtracks into a solved
+  subgoal. Options `goose.wp.accessFilter` (on) and `goose.wp.accessFilterCheck` (off: runs the skipped searches
+  and fails if one succeeds). A full etcd-grove and Perennial build with the check on found no mismatch.
+  Measured (per-module CPU, paired cold builds on the VM): `WriterIncomingWalkLinked` 69->42s,
+  `NewServerFreshGuardedLinked` 194->140s, `EtcdServer__applyEntryNormal` 404->252s, `NewServerR` 289->191s,
+  the `NewServer*`/`NewServerRestartCore*` family about -33%, `SnapApplyWalk` 122->63s; etcd-grove's total CPU -4%.
+  Paired `lake env lean` (same VM, same time; wall s, before -> after): `WriterIncomingWalkLinked` 141->63,
+  `NewServerFreshGuardedLinked` 358->243, `WriterIncomingApplyAllLinked` 50->21, `RestartBootstrapPreLinked` 35->18,
+  `NewServerRestartGuardedLinked` 303->235, `EtcdServer__applyEntryNormal` 251->208, `NewServerR` 269->226.
+  Status: landed. perennial#751 (branch `wpapply-perf`, `cb64d1b70`, reviewer upamanyus) is Perennial `a17c65a4e`; the pin reached it 2026-12-16 (branch `z4-pinacc/2026-12-16`, #91 7775061003).
+- **Left.** After the fix, the next costs in these proofs are iris-lean's `iframe` (one `Frame` search per
+  hypothesis, 5-7s per module) and `wp_auto`'s whole-expression `simp` that changes nothing (`iWpExprSimp`:
+  `needsGooseSimp` answers yes, 25-48ms per `wp_apply`).
+
+### Lean v4.37.0 (2026-12-15, zeldovich's request, #95; landed `4ff4a82b6`, perennial#744)
+
+- **Change.** Perennial `baf78d48b` + `4ff4a82b6`: toolchain `leanprover/lean4:v4.36.0` -> `v4.37.0`; iris-lean
+  `40e64184` -> **`086bb5c0`**, the head of iris-lean's branch `v4.37.0-rc1` (our previous pin + #749 "Missing
+  instances" + a one-line `OFE.lean` proof fix): iris-lean has no `v4.37.0` release (its master is still on v4.36.0).
+  Move the pin to the release once it is tagged. batteries (`18769424`) and Qq (`18f91fdf`) at `v4.37.0`, required
+  directly in Perennial's `lakefile.toml` so that the root's version wins over iris's `v4.37.0-rc1`. In Perennial:
+  the names v4.37.0 deprecates renamed (same statements), `GoStringOrderTest`'s axiom list gains
+  `Classical.choice` (v4.37.0's `omega` proofs use it).
+- **Here.** iris #749's frame instances (`frame_bigSepL_singleton`, `intoAnd_bigSepL_cons`) change what `iframe`
+  does to a singleton or empty `[∗list]`; the proof scripts that relied on the old behaviour are fixed (STATUS,
+  2026-12-15). The deprecated names are not yet renamed here (warnings; a mechanical pass, #95).
+
 ### `time`: `Duration.Seconds` is strictly above `sec` off whole seconds; `int64(math.Ceil(d.Seconds()))` exact (2026-12-10, #90 ruling (b); landed `4905c17aa`)
 
 - **Limitation.** `time.Duration.Seconds.spec` gave `d.Seconds()` within a second of `sec = d / Second`, exact at whole
@@ -6166,3 +6229,22 @@ chord's `RingOrder.lean` proves `goStringLt_irrefl`, `goStringLt_trans` and `goS
 in Perennial (with `GoStringLe`'s reflexivity and totality), and `compareResult`'s readings as `GoStringLt`
 (chord's `RingOrderB.lean`: `cmp_eq_one`, `cmp_eq_neg`, `cmp_ge`) next to `bytes.Compare`'s spec. Status:
 recorded, to propose on a Perennial branch.
+
+## Interface values carry no typing (2026-12-15, #94 N2, `CloseIdleConnections`)
+
+`GoInterfaceOk` (`Perennial/GooseLang/Lang.lean:438`) is a pair `(ty, v)` with no invariant, so nothing says that the
+`v` of an interface whose `ty` is `ptr T` is a location `#l`, or even not a panic value; `intoVal_not_panic` covers
+only `#x`. `http.CloseIdleConnections_implOk` therefore keeps the typing claim `∃ tr, ⌜ti.v = #tr⌝` in its post (Go's
+typing, not the body's), and has no witness: a model body cannot apply a raw `val` that might be `PanicV` (`AppLCtx`
+needs `v.isPanic = false`). **A design item, not a request**: an invariant on `GoInterfaceOk` (every interface value Go
+makes has a well-typed `v`), or a typing judgment on values interfaces carry, would make such facts lemmas. Analysis:
+`notes/axiom-review/pinN2-http.md`, "`CloseIdleConnections`". Status: recorded; no Perennial change proposed.
+
+## `strings.Fields`'s axiom was false on non-ASCII input (2026-12-16, #94 pinP) -- DONE (Perennial `02603731b`, perennial#748; pin bump `p2-pinP-fields/2026-12-16`)
+
+Perennial's `strings.Fields.wp_proof` axiom was false: its `splitFields` split only at ASCII white-space bytes,
+while Go's `Fields` also splits at U+0085, U+00A0 and the White_Space code points (`strings.Fields("a b")`
+is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode.IsSpace` translated with bodies;
+`splitFields s := fieldsFunc unicode.isSpace s`; Perennial `notes/false-axioms.md`). Our one caller,
+`grpc.parseServiceConfig`, only compacts fixed ASCII strings and was unaffected (ledger,
+`notes/specs-only/ledger.md`, 2026-12-16).

@@ -10,9 +10,19 @@
 # (m1-adv, 2026-12-11) `URLs.Sort` (`advertiseMatchesCluster`'s `urls.Sort()`) and the `sort.Interface` methods
 # `sort.Sort` calls on a `URLs` (there and in `netutil.urlsEqual`)
 translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.String", "IDSlice.Len",
-  "IDSlice.Less", "IDSlice.Swap", "IDFromString", "URLs.Less", "URLs.Swap", "URLs.Sort"]
+  "IDSlice.Less", "IDSlice.Swap", "IDFromString", "URLs.Less", "URLs.Swap", "URLs.Sort",
+  # (etcd-grove#94 pinC boot, 2026-12-16) `NewURLsMap` (`bootstrapNewClusterNoWAL`'s, on the discovery
+  # branch) and the parser it calls, `parse` (urlsmap.go:29, :88), over `strings.IndexAny`/`Index`
+  # (Perennial's, translated) and the trusted `NewURLs`: until then names-only, a translate-closure row
+  "NewURLsMap", "parse"]
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings"]
 
+# (etcd-grove#94 batch S, 2026-12-16) `NewURLs` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/client/pkg/v3/types.lean),
+# the same in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about it is
+# its trust-boundary axiom `types.NewURLs.implOk`, with a witness `types.NewURLs.implOk_witness`
+# (notes/axiom-review/pinS-misc.md). Until then names-only, the axiom over the table entry. Not translated with its
+# body: it calls `strings.TrimSpace` (names only in Perennial) and `net.SplitHostPort` (names only).
+trusted = ["NewURLs"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

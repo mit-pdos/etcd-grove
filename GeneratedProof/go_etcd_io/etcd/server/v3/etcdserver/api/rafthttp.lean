@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.encoding.binary

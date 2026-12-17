@@ -110,11 +110,14 @@ instance labelsInit_persistent : Persistent (labelsInit (GF := GF)) := by
   unfold labelsInit; infer_instance
 
 /-- `util/feature`'s fact: `DefaultMutableFeatureGate` and `DefaultFeatureGate` hold the same
-feature gate, for good (Go never writes the variables after). (Sweep repairs 1, B5: until then
+feature gate, a `*featureGate` (`featuregate.NewFeatureGate()`'s, `feature_gate.go:352-355`; the dynamic
+type since etcd-grove#94 dyn, 2026-12-15, so that `features`' registration axiom is about that type's
+pinned methods), for good (Go never writes the variables after). (Sweep repairs 1, B5: until then
 `DefaultFeatureGate`'s `Enabled` answered any `bool` for any feature, false of an unregistered one;
 the gate's specs are now `features`' fact, `featuresInit`.) -/
 abbrev featureInit : IProp GF :=
   iprop(∃ g : GoInterfaceOk,
+    ⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗
     globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g ∗
     globalAddr k8s_io.apiserver.pkg.util.feature.DefaultFeatureGate ↦□ GoInterface.ok g)
 
@@ -146,15 +149,19 @@ def checkClientOk (ctx cl : val) : IProp GF :=
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c' ↦□ mu)
 
 /-- `storage/feature`'s fact: `CheckClient` on `DefaultFeatureSupportChecker`'s checker returns,
-for a constructed client and its context (`checkClientOk`; see the file header). (Sweep repairs 1,
-B5: until then for any arguments, false of a nil client.) -/
+for a constructed client and its context (`checkClientOk`; see the file header) and any feature (a
+`storage.Feature`, a string). (Sweep repairs 1, B5: until then for any arguments, false of a nil
+client. etcd-grove#94 N9b, 2026-12-15: until then the feature was any `val`, a panic value `PanicV p`
+included, whose call panics (`wp_unwind`): the fact claimed `▷ Φ #()` of a call that returns
+`PanicV p`, false in every instance; `notes/axiom-review/pinN9b-k8s.md`.) Since N9b a theorem
+(`storagefeature.checkerInit_of_pin`), no longer the init axiom's post. -/
 abbrev checkerInit : IProp GF :=
-  iprop(□ ∀ (ctx cl f : val) (Φ : val → IProp GF), checkClientOk ctx cl -∗ ▷ Φ #() -∗
+  iprop(□ ∀ (ctx cl : val) (f : GoString) (Φ : val → IProp GF), checkClientOk ctx cl -∗ ▷ Φ #() -∗
     WP (App (App (App (App (Val (GoInstruction (MethodResolve
         k8s_io.apiserver.pkg.storage.feature.FeatureSupportChecker.ty go!"CheckClient")))
         (App (Val (GoInstruction (GoLoad k8s_io.apiserver.pkg.storage.feature.FeatureSupportChecker.ty)))
           (Val #(globalAddr k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker))))
-        (Val ctx)) (Val cl)) (Val f)) {{ Φ }})
+        (Val ctx)) (Val cl)) (Val #f)) {{ Φ }})
 
 /-- **`storage.Everything`'s value** (persistent): no shard selector, and a label and a field selector
 whose `Empty()` is `true` (`labels.Everything()`, `fields.Everything()`; k8s 7f-5b H2). -/

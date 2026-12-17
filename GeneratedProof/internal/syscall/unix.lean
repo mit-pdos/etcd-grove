@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.internal.syscall.unix
 public import GeneratedProof.syscall
 public import Perennial.Golang.Theory
 public import Code.internal.syscall.unix

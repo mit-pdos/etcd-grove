@@ -22,7 +22,12 @@ imports = ["!*", "strings", "strconv", "bytes", "fmt"]
 # translate the definitions of all type declarations goose supports
 # (etcd-grove#32, 2026-11-22) the `init` functions trusted: a model that does nothing
 # (TrustedCode/github_com/Masterminds/semver/v3.lean; until then names-only, the axiom `initFuncsOk`)
-trusted = ["init.0", "init.1"]
+trusted = ["init.0", "init.1",
+  # (etcd-grove#94 batch S, 2026-12-16) `NewVersion`: an `opaque` body (TrustedCode/github_com/Masterminds/semver/v3.lean),
+  # the same in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about it
+  # is its trust-boundary axiom `semver.NewVersion.implOk` (notes/axiom-review/pinS-misc.md). Until then names-only,
+  # the axiom `semver.NewVersion.wp_proof` over the table entry. Not translated with its body: it matches a `regexp`.
+  "NewVersion"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

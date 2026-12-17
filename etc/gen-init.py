@@ -287,6 +287,16 @@ PERENNIAL_INST = {'runtime': 'Perennial.Proof.runtime.Base',
                   'internal.runtime.sys': 'Perennial.Proof.internal.runtime.sys.Base'}
 
 
+def read_translation(path):
+    """The text of a package's translation `<pkg>.lean`, with its chunks (`<pkg>/chunk<k>.lean`, in
+    order) when goose split it: a declaration may be in any of them."""
+    t = open(path).read()
+    d = path[:-len('.lean')]
+    ks = sorted(int(m.group(1)) for n in (os.listdir(d) if os.path.isdir(d) else [])
+                for m in [re.fullmatch(r'chunk(\d+)\.lean', n)] if m)
+    return t + ''.join(open(f'{d}/chunk{k}.lean').read() for k in ks)
+
+
 def inventory(code='Code'):
     """Every translated package: its file, imports, untranslated initializers, translated vars
     (of the translation under `code`: `Code`, or a part's `<root>/Code`)."""
@@ -410,15 +420,15 @@ def newvars_cfg(cfg, names, cell=False, errorf={}):
     return cfg
 
 
-def opaque_initfn_cfg(cfg, p, what, why, x='init.«0»'):
+def opaque_initfn_cfg(cfg, p, what, why, x='init.«0»', tc=None):
     """(#94, 2026-12-15) The package config `cfg` of package `p` gets its trusted `init` function `x`
     (goose `trusted`) whose `TrustedCode` model is the `opaque` body `x.impl`, instance-independent,
     to which goose's `Assumptions` pin the function table (`FuncUnfold`): the trust-boundary axiom
     `init_<k>_implOk` about that body (it returns) and its witness theorem. `what` is the Go code
-    (for the doc), `why` why it returns."""
+    (for the doc), `why` why it returns; `tc` the `TrustedCode` file (default the main tree's)."""
     k = x[len('init.«'):-1]
     name = f'init_{k}_implOk'
-    tc = 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
+    tc = tc or 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
     cfg.setdefault('opaque_initfn', {})[x] = dict(
         name=name,
         doc=f'''/-- **The trust boundary: `{p}`'s `init` (`{x}`) returns.** Its body is the
@@ -1060,8 +1070,11 @@ _lfs_fs_ne_ptr = ('(∃ x : Loc, typedPointsto (globalAddr _root_.Perennial.io.f
                   'typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrNotExist) (interface.mkOk '
                   '(go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard)')
 _lfs_fs_cl = '(∃ e : GoInterface, typedPointsto (globalAddr _root_.Perennial.io.fs.ErrClosed) e DFrac.discard)'
-_lfs_fs_cl_ok = ('(∃ e : GoInterface, EtcdGrove.fmtErrorOk e ∗ typedPointsto (globalAddr '
-                 '_root_.Perennial.io.fs.ErrClosed) e DFrac.discard)')
+# (pinE walerr, 2026-12-16) `ErrClosed`'s error pinned an `*errorString` (internal/oserror's `errors.New`,
+# go1.27.3 `io/fs/fs.go:162,168`, `internal/oserror/errors.go:17`), its `fmtErrorOk` of that type
+_ES = '(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)'
+_lfs_fs_cl_ok = (f'(∃ x : Loc, EtcdGrove.fmtErrorOk {_ES} ∗ typedPointsto (globalAddr '
+                 f'_root_.Perennial.io.fs.ErrClosed) {_ES} DFrac.discard)')
 LFS_IOFS = dict(SPECIAL['io.fs'])
 LFS_IOFS['doc'] = SPECIAL['io.fs']['doc'].replace('hold some error for good.',
     'hold some error for good, `ErrExist` a non-nil one, `ErrNotExist` an `*errorString`, `ErrClosed` one `fmt`\nformats.')
@@ -1240,11 +1253,13 @@ outcome.''',
     after={'init.«0»': [
         "wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_getlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩",
         'try wp_auto', 'ipersist Hwrlck', 'ipersist HErrLocked',
-        'ihave #Hrest : (∃ e : GoInterfaceOk, globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗',
+        # (pinE walerr, 2026-12-16) `ErrLocked`'s error pinned an `*errorString` (lock.go:22, `errors.New`)
+        'ihave #Hrest : (∃ e : GoInterfaceOk, ∃ x : Loc, ⌜e = ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩⌝ ∗',
+        '      globalAddr ErrLocked ↦□ GoInterface.ok e ∗ EtcdGrove.errOk e) ∗',
         '    (∃ w : syscall.Flock_t, globalAddr wrlck ↦□ w ∗',
         "      ⌜w.Type' = W16 1 ∧ w.Whence' = W16 0 ∧ w.Start' = W64 0 ∧ w.Len' = W64 0 ∧",
         "        w.Pid' = W32 0⌝) $$ []",
-        '· isplitl []', '  · iexists _', '    iframe HErrLocked',
+        '· isplitl []', '  · iexists _, xL', '    isplitr', '    · ipureintro; rfl', '    iframe HErrLocked',
         '    iapply EtcdGrove.errorString_errOk', '    iexact EL',
         '  · iexists _', '    iframe Hwrlck', '    ipureintro', '    exact ⟨rfl, rfl, rfl, rfl, rfl⟩',
         'by_cases he : e = 0'] +
@@ -1275,13 +1290,11 @@ _WAL_ERRS = ['errBadWALName', 'ErrMetadataConflict', 'ErrFileNotFound', 'ErrCRCM
 
 
 def _walErrVar(x, tag):
-    """The fact's clause of the error variable `x`, from `errors.New`'s `E<tag>`."""
+    """The fact's clause of the error variable `x`, from `errors.New`'s `x<tag>` and its cell `C<tag>`
+    (pinE walerr, 2026-12-16: `wal.errVar` is the typed `errVarCell`)."""
     return [f'ihave #V{x} : (EtcdGrove.wal.errVar {x} : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', f'  iframe H{x}', '  isplitl []',
-            '  · iapply EtcdGrove.errorString_errOk', f'    iexact E{tag}',
-            '  isplitl []',
-            f'  · iapply EtcdGrove.errIsTerm_errorString x{tag}; iexact {{Hd:errors}}',
-            f'  · iapply EtcdGrove.errTreeTerm_errorString x{tag}']
+            '· unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell',
+            f'  iexists _, x{tag}', f'  iframe H{x} C{tag}']
 
 
 # (metric-inits, 2026-11-19) a metric whose initializer is translated: `prometheus.New<Kind>` of an
@@ -1360,7 +1373,7 @@ LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'] = dict(
 metrics `walFsyncSec`, `walWriteSec` (histograms) and `walWriteBytes` (a gauge) hold metrics whose
 `Observe`/`Add` return (`wal.metricsInit`), `SegmentSizeBytes` holds `64000000`, `MaxSaveBatchBytes`
 `2^42` (fix 0009), every error
-variable an error whose `Error()` returns and on which `errors.Is` returns, with its tree (`wal.errVar`), and `openWALFilesFn` the function
+variable an `*errors.errorString` with its message cell (`wal.errVar`), and `openWALFilesFn` the function
 `openWALFiles`, read-only for good. Its initializer
 allocates its variables, initializes its imports and runs their initializers: the metrics'
 translated `prometheus` constructors (metrics.go, over prometheus's `NewHistogram`, `ExponentialBuckets`
@@ -1369,18 +1382,18 @@ translated `errors.New` calls, `ErrCRCMismatch = walpb.ErrCRCMismatch` (`walpbIn
 crc32.MakeTable(crc32.Castagnoli)` (`hash.crc32.MakeTable.wp_proof`), and its untranslated `init`
 function (`prometheus.MustRegister` of the metrics), which the trust-boundary axiom `initFuncsOk`
 says returns.''',
-    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.ErrIsTerm', 'Proof.errors.ErrTree', 'Proof.errors.ErrorStringOk'] + PROM_CTORS,
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.hash.crc32.MakeTable', 'Proof.errors.NewVarCell'] + PROM_CTORS,
     alloc_types=dict({x: 'GoInterface' for x in _WAL_ERRS + _WAL_METRICS}, crcTable='Loc', openWALFilesFn='GoFunc',
                      SegmentSizeBytes='w64', MaxSaveBatchBytes='w64'),
     before=dict({x: metric_steps_to(x, k, f'EtcdGrove.wal.{t}') for x, k, t in
                  [('walFsyncSec', 'hist', 'histSpec'), ('walWriteSec', 'hist', 'histSpec'),
                   ('walWriteBytes', 'gauge', 'gaugeAddSpec')]},
-                **{x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{t} ⟨#_, #E{t}⟩',
+                **{x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{t} ⟨#C{t}, #E{t}⟩',
                      'try wp_auto'] for x, t in _WAL_NEW_ERRS},
                 ErrCRCMismatch=['try wp_auto',
                     'ihave #Hpb : (EtcdGrove.walpb.walpbInit : IProp GF) $$ []',
                     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.wal.walpb}',
-                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, -⟩', 'try wp_auto'],
+                    'icases Hpb with ⟨%eC, #HpbC, #HpbOk, #HpbT, %xC, %heC, #HpbS⟩', 'try wp_auto'],
                 crcTable=['try wp_auto',
                           'rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]',
                           'wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab',
@@ -1389,8 +1402,8 @@ says returns.''',
                                                     'walWriteSec', 'walWriteBytes', 'openWALFilesFn']] +
            [l for x, t in _WAL_NEW_ERRS for l in _walErrVar(x, t)] +
            ['ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []',
-            '· unfold EtcdGrove.wal.errVar', '  iexists _', '  iframe HErrCRCMismatch HpbOk HpbT',
-            '  rw [heC]', '  iapply EtcdGrove.errTreeTerm_errorString xC'] +
+            '· unfold EtcdGrove.wal.errVar EtcdGrove.errVarCell EtcdGrove.errStrCell',
+            '  subst heC', '  iexists _, xC', '  iframe HErrCRCMismatch HpbS'] +
            FIN_PRE[:6] +
            ['imodintro', 'unfold EtcdGrove.wal.walInit EtcdGrove.WalFs.walCrcTable EtcdGrove.wal.metricsInit',
             'iframe #'],
@@ -1905,29 +1918,34 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
     alloc_types={'DefaultFeatureGate': 'GoInterface'},
     custom={
         'DefaultMutableFeatureGate': dict(
-            doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_ok`). -/',
-            post='∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
-            pat='⟨%g@, H@⟩',
+            doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, a `*featureGate` (`NewFeatureGate` returns one, `feature_gate.go:352-355`; the dynamic type pinned since etcd-grove#94 dyn, 2026-12-15), no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_implOk`). -/',
+            post='∃ g : GoInterfaceOk, ⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗ globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
+            # (etcd-grove#94, E 7752184518) the witness uses `go.Semantics` (`wp_GlobalAlloc`): the axiom
+            # takes it explicitly (premise only), so the witness takes no class the axiom lacks
+            classes='[go.Semantics]',
+            pat='⟨%g@, %hg@, H@⟩',
             # (etcd-grove#94, 2026-12-15) its model: allocate the variable (goose emits no allocation
             # for an untranslated variable: its `init` is its whole initialization) and store a non-nil
             # interface value, a `*featureGate` (`NewFeatureGate`'s result type), here nil
             witness_doc='The witness allocates the variable and stores a non-nil interface value, a '
                         '`*featureGate` as `featuregate.NewFeatureGate()` returns (here a nil one: the post '
-                        'says only that the interface is not nil). It allocates the cell at the interface type `error`: the '
+                        'says only that the interface is not nil and its dynamic type). It allocates the cell at the interface type `error`: the '
                         'variable\'s own type `featuregate.MutableVersionedFeatureGate` is axiomatized (goose\'s gap G1), '
                         'with no typed-value instance, and an interface cell is the same whatever its method set.',
             witness='''λ: <>,
       go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;;
       GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
-          (go.GoType.Named go!"k8s.io/component-base/featuregate.featureGate" [])) #(null : Loc))''',
+          k8s_io.component_base.featuregate.featureGate.ty) #(null : Loc))''',
             witness_proof=['wp_start',
                            'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultMutableFeatureGate go.error as HG',
                            'iapply HΦ',
                            'iexists _',
-                           'iexact HG'])},
+                           'iframe HG',
+                           'ipureintro; rfl'])},
     before={'DefaultFeatureGate': ['try wp_auto']},
     finish=['ipersist HDefaultMutableFeatureGate', 'ipersist HDefaultFeatureGate'] + FIN_PRE[:6] + [
-            'imodintro', 'iexists _', 'iframe #'],
+            'imodintro', 'iexists gDefaultMutableFeatureGate', 'iframe #',
+            'try (ipureintro; exact hgDefaultMutableFeatureGate)'],
 )
 
 # (k8s 7e Freeze review, etcd-grove-81, 2026-11-10) pflag's opaque initializers: what they assumed
@@ -2054,37 +2072,84 @@ SPECIAL['k8s_io.apiserver.pkg.features'] = dict(
     doc='''Its fact (`featuresInit`, `storage/etcd3/Base.lean`): `DefaultFeatureGate` holds a gate with
 the specs of `k8sfeature.featureGateOk` (`util/feature/Gate.lean`: `Enabled` of the queried
 features, `Set` of one to its `k8sSetValue`). Its initializer initializes its import (`util/feature`, whose
-fact gives the gate) and runs its variable's untranslated initializer (`opaqueInitsOk`) and its
-untranslated `init` (`kube_features.go:347-350`, `DefaultMutableFeatureGate.AddVersioned(...)` and
-`zpagesfeatures.AddFeatureGates(...)` under `runtime.Must`), whose trust-boundary axiom
-`init_0_ok` says it registers the package's features with that gate.''',
-    custom_initfn={'init.«0»': dict(
-        name='init_0_ok',
-        doc='/-- `init.«0»` (`kube_features.go:347-350`): registers the package\'s features (and component-base\'s zpages features) with the default gate `DefaultMutableFeatureGate` holds, under `runtime.Must`; after it the gate has the specs of `featureGateOk` (`util/feature/Gate.lean`). -/',
-        binder='∀ g : GoInterfaceOk,',
-        pre='globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g',
-        post='EtcdGrove.k8sfeature.featureGateOk g',
-        apply=['ihave #Hfi : (_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.featureInit : IProp GF) $$ []',
-               '· iapply isPkgInit_access $$ {Hd:k8s_io.apiserver.pkg.util.feature}',
-               'icases Hfi with ⟨%g0, #Hmg, #Hdg⟩',
-               'wp_apply (init_0_ok g0) $$ [] as #Hgate',
-               '· iframe #'])},
+fact gives the gate, a `*featureGate`) and runs its trusted `init` (`kube_features.go:347-350`,
+`DefaultMutableFeatureGate.AddVersioned(...)` and `zpagesfeatures.AddFeatureGates(...)` under
+`runtime.Must`), whose model is the `opaque` body `init.«0».impl` (`TrustedCode/k8s_io/apiserver/pkg/features.lean`)
+and whose trust-boundary axiom `init_0_implOk` says it registers the package's features with that gate
+(etcd-grove#94 dyn, 2026-12-15; until then the axiom `init_0_ok`, about the table entry `@! init.«0»` and
+a gate of any dynamic type).''',
     finish=FIN_PRE[:6] + ['imodintro', 'iexists _', 'iframe #'],
 )
+
+# (etcd-grove#94 dyn, 2026-12-15) `features`' `init`, trusted (an `opaque` body): its axiom is about that
+# body and the `*featureGate` `DefaultMutableFeatureGate` holds (`util/feature`'s fact pins the dynamic
+# type), and it takes the package's `Assumptions`, which pin `(*featureGate).Enabled`/`Set` (trusted,
+# `opaque`) that `featureGateOk` claims; no witness (`featureGateOk` is over the opaque `featureOffRaw`/
+# `featureOnRaw` and the opaque methods: notes/axiom-review/pindyn-prod.md)
+opaque_initfn_cfg(SPECIAL['k8s_io.apiserver.pkg.features'], 'k8s_io.apiserver.pkg.features',
+    "`runtime.Must(utilfeature.DefaultMutableFeatureGate.AddVersioned(defaultVersionedKubernetesFeatureGates))`; "
+    "`runtime.Must(zpagesfeatures.AddFeatureGates(utilfeature.DefaultMutableFeatureGate))`",
+    "Go runs it at program start, and the k8s programs start.")
+SPECIAL['k8s_io.apiserver.pkg.features']['opaque_initfn']['init.«0»'].update(
+    doc='''/-- **The trust boundary: `k8s_io.apiserver.pkg.features`' `init` (`init.«0»`, `kube_features.go:347-350`)
+registers the package's features (and component-base's zpages features) with the default gate.** Its body
+is the `opaque` `init.«0».impl` (`TrustedCode/k8s_io/apiserver/pkg/features.lean`), to which the package's
+`Assumptions` pin the function table (`init.«0»_unfold`). Given the `*featureGate` `g`
+`DefaultMutableFeatureGate` holds (`featuregate.NewFeatureGate()` returns a `*featureGate`,
+`feature_gate.go:352-355`; `util/feature`'s fact), it returns (`AddVersioned` of the registered table
+succeeds: Go runs it at every start, under `runtime.Must`), and the gate then has the specs of
+`featureGateOk` (`util/feature/Gate.lean`). It takes the package's `Assumptions`, whose
+`featureGate.TypeAssumptions` pin `(*featureGate).Enabled` and `Set` to their `opaque` bodies
+(`TrustedCode/k8s_io/component_base/featuregate.lean`), the methods `featureGateOk` names. (Until
+etcd-grove#94 dyn, 2026-12-15, `init_0_ok`: about the table entry `@! init.«0»` and a gate `g` of any
+dynamic type, whose `Enabled`/`Set` no class constrained.) No model: `featureGateOk`'s answers are over the
+opaque `featureOffRaw`/`featureOnRaw`. -/''',
+    custom=['axiom init_0_implOk [_root_.Perennial.k8s_io.apiserver.pkg.features.Assumptions] : ∀ g : GoInterfaceOk,',
+            '    {{ (⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗',
+            '        globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g : IProp GF) }}',
+            '      (App (Val init.«0».impl) (Val #()))',
+            '    {{ RET #(); EtcdGrove.k8sfeature.featureGateOk g }}',
+            ''],
+    apply=['ihave #Hfi : (_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.featureInit : IProp GF) $$ []',
+           '· iapply isPkgInit_access $$ {Hd:k8s_io.apiserver.pkg.util.feature}',
+           'icases Hfi with ⟨%g0, %hg0, #Hmg, #Hdg⟩',
+           'wp_func_call',
+           'wp_apply (init_0_implOk g0) $$ [] as #Hgate',
+           '· iframe #; ipureintro; exact hg0'])
 
 SPECIAL['k8s_io.apiserver.pkg.storage.feature'] = dict(
     doc='''Its fact (`checkerInit`, `storage/etcd3/Base.lean`): `CheckClient` on
 `DefaultFeatureSupportChecker`'s checker returns, stated as the call's own WP, the variable's load
-included (the interface type is axiomatized, Goose's gap G1). Its initializer initializes its
-imports and runs its variables' untranslated initializers (`feature_support_checker.go`); the
-trust-boundary axiom `DefaultFeatureSupportChecker_init` states the one the fact reads
-(`newDefaultFeatureSupportChecker()`, whose `CheckClient` starts, once per endpoint, a goroutine
-polling the endpoint's `Status`, and returns), `opaqueInitsOk` the others.''',
+included. Its initializer initializes its imports and runs its variables' untranslated initializers
+(`feature_support_checker.go`); the trust-boundary axiom `DefaultFeatureSupportChecker_init` states the
+one the fact reads (`newDefaultFeatureSupportChecker()`: a `*defaultFeatureSupportChecker`), and the
+fact is `storagefeature.checkerInit_of_pin` of it, over the axiom on the method's opaque body
+(`storagefeature.defaultFeatureSupportChecker.CheckClient.implOk`, `ImplOk.lean`; etcd-grove#94 N9b,
+2026-12-15: until then the init axiom's post was the fact itself, a WP of the interface's table entry);
+`opaqueInitsOk` the others.''',
+    imports=['Proof.k8s_io.apiserver.pkg.storage.feature.ImplOkWitness'],
     custom={'DefaultFeatureSupportChecker': dict(
-        doc='/-- `DefaultFeatureSupportChecker = newDefaultFeatureSupportChecker()` (`feature_support_checker.go`): a checker whose `CheckClient` returns for a constructed client and its context (`checkClientOk`; sweep repairs 1, B5: until then for any arguments) (the variable never changes after). -/',
-        post=f'_root_.Perennial.{_K3}.checkerInit (GF := GF)',
-        pat='#H@')},
-    finish=FIN_PRE[:6],
+        doc='/-- `DefaultFeatureSupportChecker = newDefaultFeatureSupportChecker()` (`feature_support_checker.go:42`, `:77`): a `*defaultFeatureSupportChecker` (etcd-grove#94 N9b: the dynamic type pinned, so that the fact `checkerInit` is about the method\'s opaque body, `checkerInit_of_pin`; until then the post was `checkerInit` itself) (the variable never changes after). -/',
+        post='∃ p : Loc, globalAddr DefaultFeatureSupportChecker ↦ (interface.mkOk (go.GoType.PointerType defaultFeatureSupportChecker.ty) #p : GoInterface)',
+        pat='⟨%p@, H@⟩',
+        # (etcd-grove#94 N9b) its model, as `DefaultMutableFeatureGate`'s: allocate the variable and
+        # store a `*defaultFeatureSupportChecker`, here nil
+        witness_doc='The witness allocates the variable and stores a `*defaultFeatureSupportChecker`, as '
+                    '`newDefaultFeatureSupportChecker()` returns (here a nil one: the post says only the dynamic type). '
+                    'It allocates the cell at the interface type `error`, as `DefaultMutableFeatureGate_init_witness` '
+                    'does: an interface cell is the same whatever its method set.',
+        witness='''λ: <>,
+      go.GlobalAlloc DefaultFeatureSupportChecker go.error #() ;;
+      GlobalVarAddr DefaultFeatureSupportChecker #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
+          defaultFeatureSupportChecker.ty) #(null : Loc))''',
+        witness_proof=['wp_start',
+                       'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultFeatureSupportChecker go.error as HG',
+                       'iapply HΦ',
+                       'iexists _',
+                       'iexact HG'])},
+    finish=['ipersist HDefaultFeatureSupportChecker',
+            'ihave #HChk := EtcdGrove.storagefeature.checkerInit_of_pin pDefaultFeatureSupportChecker $$ HDefaultFeatureSupportChecker']
+           + FIN_PRE[:6],
 )
 
 # (prove-b64clock, 2026-11-20) clockwork's `keyClock = contextKey("clock")`, translated (a string
@@ -2446,7 +2511,8 @@ for _x, _l in [('receivedBytes', 'From'), ('recvFailures', 'From'), ('sentBytes'
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'activePeers', 'Gauge', ['Local', 'Remote'])
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'disconnectedPeers', 'Counter', ['Local', 'Remote'])
 # (2026-10-23, rafthttp stage 6c) the probers' round-trip histogram, which `AddPeer` hands to
-# `addPeerToProber` (untranslated, the prober's axiom): the fact only says it is some pointer
+# `addPeerToProber` (untranslated, the prober's axiom): (#94 N batch, 2026-12-15) the fact gives its
+# label names (`vecLabels v ["To"]`), which `addPeerToProber`'s spec takes
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'rttSec', 'Histogram', ['To'])
 # (prove-errinits, 2026-11-19) its errors' initializers translated, with their message cells:
 # `errors.New`, and (`errMemberRemoved`, `errUnsupportedStreamType`) `fmt.Errorf` without verbs
@@ -3263,7 +3329,7 @@ _R['imports'].append('Proof.google_golang_org.grpc.status.ErrorLinked')
 # the literal's insertions) or, for `ErrGRPCTimeoutWaitAppliedIndex` (no key of the map),
 # `Error.wp_initAny`.
 def _rpc_code():
-    return open('Code/go_etcd_io/etcd/api/v3/v3rpc/rpctypes.lean').read()
+    return read_translation('Code/go_etcd_io/etcd/api/v3/v3rpc/rpctypes.lean')
 _RPC_CODE = _rpc_code()
 # the variables' stores, in execution order (the translation nests them in reverse)
 _RPC_STORES = list(reversed(re.findall(r'\(GoStore go\.error\)\)\) \(Pair \(App \(Val \(GoInstruction \(GlobalVarAddr (\w+)\)',
@@ -4293,7 +4359,7 @@ def _key_steps(i, g):
     return [f'ihave #KV{i} : (EtcdGrove.v3rpc.errMapKeyVar {g} go!"{m}" : IProp GF) $$ []',
             '· ' + st[0][2:]] + st[1:], m
 def _v3rpc_code():
-    return open('Code/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc.lean').read()
+    return read_translation('Code/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc.lean')
 _V3C = _v3rpc_code()
 _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoInstruction \(GlobalVarAddr _root_\.Perennial\.([\w.]+)\)\)\) \(Val #\(\)\)\)\)'
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
@@ -5228,6 +5294,18 @@ translated initializers (zap-z1, 2026-11-23: zap's `Logger.check` reads `Get`): 
                       'try wp_auto']},
     imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
 )
+# (pinC zap, 2026-12-16, etcd-grove#94) zap's stack traces: `_stackPool` translated (until then skipped), since
+# `Capture` and `Stack.Free`, translated so that `zap.Logger.check`'s closure is pinned, read it
+SPECIAL['go_uber_org.zap.internal.stacktrace'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
+translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
+pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).''',
+    alloc_types={'_stackPool': 'Loc'},
+    before={'_stackPool': ['try wp_auto', 'rw [recv_eq_func_mk BAnon BAnon]',
+                           'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst -',
+                           'try wp_auto']},
+    imports=['Proof.go_uber_org.zap.internal.pool.New'],
+)
 # (zap-z2, 2026-11-23) zap's `internal/exit`: `_exit = os.Exit`, held by its fact (`zapcore.WriteThenFatal`'s
 # hook calls `With`, which calls it)
 SPECIAL['go_uber_org.zap.internal.exit'] = dict(
@@ -5241,8 +5319,8 @@ calls it; only the test helpers `Stub`/`WithStub`/`Unstub`, not translated, writ
 # (zap-z2, 2026-11-23) `multierr` (zapcore's `CheckedEntry.Write` names its `Append`): its variables
 _ME_BYTES = ['try wp_auto', 'wp_apply wp_string_to_bytes _ as %_ ⟨_, -⟩', 'try wp_auto']
 SPECIAL['go_uber_org.multierr'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes` and `sync` and runs their
-translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
+    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `bytes`, `sync` and `sync/atomic` (pinC zap, 2026-12-16:
+`Append` translated) and runs their translated initializers (zap-z2, 2026-11-23: zapcore imports it): the separators (`[]byte` of string
 constants) and `_bufferPool` (a `sync.Pool` literal whose `New` is a function literal, not called).''',
     alloc_types={'_singlelineSeparator': 'GoSlice', '_multilinePrefix': 'GoSlice',
                  '_multilineSeparator': 'GoSlice', '_multilineIndent': 'GoSlice',
@@ -6880,6 +6958,20 @@ def _gen(p, cfg=None):
             A('    ∀ v ∈ ([' + ',\n        '.join(f'{x}.init' for x in opq) + '] : List val),')
             A('    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}')
             A('')
+            if cfg.get('opaque_witness'):
+                # (etcd-grove#94, init-pin batch, 2026-12-15) the model the pin gate asks of an axiom
+                # over `opaque`s: each names-only `X.init` read as `λ: <>, #()`
+                A('/-- **`opaqueInitsOk` has a model.** The same statement, with each `opaque` `X.init` read as the')
+                A('body `λ: <>, #()`, holds in every instance (etcd-grove#94). -/')
+                A('theorem opaqueInitsOk_witness :')
+                A(f'    ∀ v ∈ (List.replicate {len(opq)} (λ: <>, #()) : List val),')
+                A('    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }} := by')
+                A('  intro v hv')
+                A('  rw [List.eq_of_mem_replicate hv]')
+                A('  wp_start')
+                A('  iapply HΦ')
+                A('  itrivial')
+                A('')
         if opqf:
             A(f'/-- **The trust boundary: `{p}`\'s untranslated `init` functions return.** Goose')
             A('names a package\'s `func init()`s `init.<k>`, as gc does, and translates them names-only')
@@ -6909,7 +7001,10 @@ def _gen(p, cfg=None):
             # initializer that reads another variable's value (`DefaultFeatureGate =
             # DefaultMutableFeatureGate`)
             A(c['doc'])
-            A(f'axiom {x}_init :' + (f' {c["binder"]}' if 'binder' in c else ''))
+            # (etcd-grove#94, E 7752184518, 2026-12-15) optional `classes`: instance binders written on
+            # the axiom (and its witness) explicitly, so the witness takes no class its axiom lacks
+            cls = f' {c["classes"]}' if 'classes' in c else ''
+            A(f'axiom {x}_init{cls} :' + (f' {c["binder"]}' if 'binder' in c else ''))
             A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val {x}.init) (Val #()))')
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
             A('')
@@ -6920,7 +7015,7 @@ def _gen(p, cfg=None):
                 A(f'/-- **`{x}_init` has a model.** The same triple, of a witness body in place of the `opaque`')
                 A(f'`{x}.init`, holds in every instance: interpreting the opaque as the witness turns the axiom')
                 A('into this theorem (etcd-grove#94). ' + c.get('witness_doc', '') + ' -/')
-                A(f'theorem {x}_init_witness :')
+                A(f'theorem {x}_init_witness{cls} :')
                 A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #()))')
                 A(f'    {{{{ RET #(); {c["post"]} }}}} := by')
                 for l in c['witness_proof']:
@@ -6938,10 +7033,10 @@ def _gen(p, cfg=None):
             if 'custom' in c:
                 continue
             # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
-            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
-            A('include sem in')
+            # (Lean drops an axiom's unused section instance, and `include sem in` adds no binder to an
+            # `axiom`): written as an explicit binder, so the witness proves it at exactly its binders
             A(c['doc'])
-            A(f'axiom {c["name"]} :')
+            A(f'axiom {c["name"]} [sem : go.Semantics] :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.impl) (Val #())) {{{{ RET #(); True }}}}')
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
@@ -6954,10 +7049,10 @@ def _gen(p, cfg=None):
             A('')
         for x, c in opaque_varinit.items():
             # (#94, coordinator-E 7752184518) the axiom takes `go.Semantics`, which its witness takes
-            # (Lean drops an axiom's unused section instance): the witness proves it at exactly its binders
-            A('include sem in')
+            # (Lean drops an axiom's unused section instance, and `include sem in` adds no binder to an
+            # `axiom`): written as an explicit binder, so the witness proves it at exactly its binders
             A(c['doc'])
-            A(f'axiom {c["name"]} :')
+            A(f'axiom {c["name"]} [sem : go.Semantics] :')
             A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.init) (Val #())) {{{{ RET #(); True }}}}')
             A('')
             A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
@@ -7282,6 +7377,10 @@ def code_module(q):
     root = os.path.dirname(os.path.dirname(PERENNIAL_CODE)) + '/'
     if f.startswith(root):
         f = f[len(root):]
+    # the package's module, not the chunk holding `info'` when goose split the translation (a part's
+    # copy of the translation, `<part>.<module>`, may be split differently or not at all: RaftNoAx's
+    # raftpb, 2026-12-16)
+    f = re.sub(r'/chunk\d+\.lean$', '.lean', f)
     # (a Lean keyword as a component is escaped: `Perennial.Code.«unsafe»`)
     return '.'.join(f'«{c}»' if c == 'unsafe' else c for c in f[:-len('.lean')].split('/'))
 
@@ -7722,7 +7821,7 @@ def gen_closures(root, pkg, closures, fact, cfg_name):
     part `root`, or of the main tree when `root` is empty)."""
     pre = root + '/' if root else ''
     mpre = root + '.' if root else ''
-    t = open(f'{pre}Code/{dirof(pkg)}.lean').read()
+    t = read_translation(f'{pre}Code/{dirof(pkg)}.lean')
     i = t.find("noncomputable def initialize'")
     body = t[i:t.find("\n\n", i)]
     L = ['/-',
@@ -8433,6 +8532,15 @@ calls).''',
 RABIA_PKG = 'rabia'
 
 
+GG_WHY = """Go runs them at program start (gogo/protobuf v1.3.2), and rabia's program starts (the variables'
+initializers are the package's maps, errors, extension descriptors and descriptor bytes, the same at every
+start; `RegisterType` logs a duplicate, `RegisterFile` is a map store, and the only panic,
+`RegisterExtension`'s on a field number already registered for the same type, is unreachable: gogoproto's
+numbers are its own, each registered once), so each returns without panicking; they write only `proto`'s
+registries and the packages' own variables, names-only and not allocated in the model (rabia's registration
+specs, the hypotheses `proto.Hyps`, frame nothing of them)."""
+
+
 def rabia_special(g):
     """Configurations of rabia's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE = {}, g.newvars_cfg, g.FIN_PRE
@@ -8452,7 +8560,7 @@ allocates `Conf` and initializes its imports.''',
     _DSV_IMI = '_root_.Perennial.github_com.gogo.protobuf.proto.InternalMessageInfo'
     _DSV_PH = '_root_.Perennial.github_com.gogo.protobuf.proto.Hyps'
     # the file descriptor literal's length (its elements in the translated initializer)
-    _dsv_mc = open('Rabia/Code/rabia/internal/message.lean').read()
+    _dsv_mc = read_translation('Rabia/Code/rabia/internal/message.lean')
     _dsv_i = _dsv_mc.index('(App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val '
                            '(GoInstruction (GlobalVarAddr fileDescriptor_33c57e4bae7b9afd')
     _dsv_j = _dsv_mc.rindex('CompositeLiteral (go.GoType.SliceType go.byte)', 0, _dsv_i)
@@ -8633,6 +8741,19 @@ then names only, its `wp_initialize'` a trust-boundary axiom.)''',
             'try wp_auto']},
         finish=g.FIN_PRE[:6] + ZL_FIN,
     )
+    # (etcd-grove#94, the init-pin batch, 2026-12-15) gogo's `proto` and `gogoproto` (names only): their
+    # `Init.lean` generated (until then hand-written, `wp_initialize'` a trust-boundary axiom, `hyp_inits`)
+    SPECIAL['github_com.gogo.protobuf.proto'] = g.initpin_cfg(
+        'github_com.gogo.protobuf.proto', 'Rabia/TrustedCode/github_com/gogo/protobuf/proto.lean', [
+            ('0', '`duration_gogo.go:47`\'s, `RegisterType` of `duration`'),
+            ('1', '`timestamp_gogo.go:47`\'s, `RegisterType` of `timestamp`'),
+            ('2', '`wrappers_gogo.go:103`\'s, `RegisterType` of the nine wrapper types')], GG_WHY)
+    SPECIAL['github_com.gogo.protobuf.gogoproto'] = g.initpin_cfg(
+        'github_com.gogo.protobuf.gogoproto', 'Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean', [
+            ('0', '`gogo.pb.go:708`\'s, `proto.RegisterExtension` of the package\'s 76 extensions'),
+            ('1', '`gogo.pb.go:787`\'s, `proto.RegisterFile("gogo.proto", ...)`')], GG_WHY,
+        extra=''' (Go initializes `proto`, which `gogoproto` imports, before them; the translation, which
+translates no import, does not.)''')
     return SPECIAL
 
 
@@ -8884,8 +9005,6 @@ def hraft_raft_cfg(FIN_PRE):
         'ihave %Hnd := exclS_nodup g RaftErr.all $$ [' + ' '.join(f'X{x}' for _, x in codes) + ']',
         '· simp only [RaftErr.all, g]',
         '  iframe',
-        '  iapply BigSepL.bigSepL_nil.2',
-        '  iempintro',
         'have Hinj : Function.Injective',
         '    (fun c => interface.mkOk (go.GoType.PointerType errors.errorString.ty) #(g c)) := by',
         '  intro a b h',
@@ -8991,6 +9110,16 @@ in `TrustedCode/` that do nothing).''',
                 'iframe HConsensus_ServiceDesc', 'isplitr', '· ipureintro; exact ⟨rfl, rfl, rfl⟩',
                 'isplitr', '· iexact Hml', 'iexact Hsl'],
     )
+    # (etcd-grove#94, the init-pin batch, 2026-12-15) yaml.v2 (names only): its `Init.lean` generated
+    # (until then hand-written, `wp_initialize'` a trust-boundary axiom, `hyp_inits`)
+    SPECIAL['gopkg_in.yaml_v2'] = g.initpin_cfg(
+        'gopkg_in.yaml_v2', 'QuePaxa/TrustedCode/gopkg_in/yaml_v2.lean', [
+            ('0', '`resolve.go:20`\'s, `resolveTable` and `resolveMap` filled from constants')],
+        """Go runs them at program start (yaml.v2 v2.4.0), and quepaxa's program starts (the variables'
+initializers are the package's tables, maps, regular expressions and errors, the same at every start; the
+`init` stores at constant indices below 128 into a 256-byte slice and into a fresh map), so each returns
+without panicking; they write only the package's own variables, names-only and not allocated in the model
+(no proof owns them).""")
     return SPECIAL
 
 
@@ -9020,8 +9149,9 @@ PLAIN_PARTS = [
     # `client`'s node ghost: `swift.mutGlobalsInit`, `client.freshAt`), which Perennial's
     # `wp_initialize'` cannot return: their initializations are hand-written first-run proofs
     # (`BootLinked.lean`, over the main tree's `Proof/runtime/PkgInitFirst.lean`). gods, os/signal
-    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is the main
-    # tree's trust-boundary axiom (`Proof/encoding/gob/Init.lean`: `hyp_inits`). (Until 2026-12-01
+    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is proved over its
+    # init axioms (#94, the init-pin batch, 2026-12-15; until then a hand-written trust-boundary axiom,
+    # `hyp_inits`). (Until 2026-12-01
     # the kit `etc/dsv/swiftpaxos.py`, into `Dsverify/`.)
     Part(
         name='swiftpaxos', root='SwiftPaxos',
@@ -9034,17 +9164,17 @@ PLAIN_PARTS = [
         # net/http's; gods, os/signal, encoding/gob's names)
         main=['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url',
               'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
-        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
-        hyp_inits=['encoding.gob'],
+        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal', 'encoding.gob'] + GODS,
         special=swift_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # rabia (notes/rabia-plain-plan.md): its own part `Rabia/` (etc/goose.py's project rabia): Rabia's
     # packages, zerolog (with its bodies, its `Init.lean` generated with a proved `wp_initialize'`) and
     # the driver `rabianet` (every machine's program: `rabianet`'s initialization, then its entry
-    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are
-    # hypotheses (their `wp_initialize'` trust-boundary axioms, `Rabia/Proof/<pkg>/Init.lean`), and so
-    # are go-redis's two packages (the main tree's, project goredis; its `wp_initialize'` still the
+    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are the
+    # part's packages, their `wp_initialize'` proved over their init axioms (#94, the init-pin batch,
+    # 2026-12-15; until then hand-written trust-boundary axioms, `hyp_inits`); go-redis's two packages are
+    # hypotheses (the main tree's, project goredis; its `wp_initialize'` still the
     # class `InitHyp`, `DSV_PREMISE_INITS`: notes/rabia-plain-plan.md §7 Q1). os/signal and io/ioutil
     # (project dist-std) are the main tree's, their `Init.lean` generated with the part's and shared.
     # Not math/rand: Perennial proves its `wp_initialize'`. (Until 2026-12-01 the kit
@@ -9056,23 +9186,23 @@ PLAIN_PARTS = [
                                            'internal.system', 'roles.server.layers.network',
                                            'roles.server.layers.consensus', 'roles.server.layers.proxy',
                                            'roles.server', 'examples.rabianet']]
-        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'],
+        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog',
+           'github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto'],
         programs={f'{RABIA_PKG}.examples.rabianet': 'Proof/rabia/examples/rabianet/PkgTable.lean'},
         main=['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite',
               'encoding.json', 'os.signal', 'io.ioutil', 'github_com.go_redis.redis.v8',
               'github_com.go_redis.redis.v8.internal.proto'],
-        hyp_inits=['github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto',
-                   'github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
+        hyp_inits=['github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
         special=rabia_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # quepaxa (notes/quepaxa-plain-plan.md): its own part `QuePaxa/` (etc/goose.py's project quepaxa):
-    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` the part's trust-boundary axiom,
-    # `QuePaxa/Proof/gopkg_in/yaml_v2/Init.lean`) and the driver `quepaxanet` (every machine's program:
+    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` proved over its init axioms, #94,
+    # 2026-12-15; until then a hand-written trust-boundary axiom) and the driver `quepaxanet` (every machine's program:
     # `quepaxanet`'s initialization, then its entry point; its package table, `PkgTable.lean`). grpc (the
     # model with its bodies, its initializer proved), protobuf's runtime, bufio, io/ioutil, go-redis
     # (its `wp_initialize'` the main tree's axiom under the `fips140` condition, `FIPS_INITS`) and
-    # encoding/gob (its `wp_initialize'` the main tree's axiom) are the main tree's. Not protobuf's
+    # encoding/gob (its `wp_initialize'` the main tree's, proved over its init axioms) are the main tree's. Not protobuf's
     # `proto`: its `wp_initialize'` is the main tree's, in raft's `Init`, which grpc's initializer reaches.
     # (Until 2026-12-02 the kit `etc/dsv/quepaxa.py`, into `Dsverify/`, with the driver's twelve `cmd`
     # packages.)
@@ -9088,7 +9218,7 @@ PLAIN_PARTS = [
               'google_golang_org.protobuf.internal.pragma',
               'encoding.gob', 'github_com.go_redis.redis.v8', 'io.ioutil',
               'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status'],
-        hyp_inits=['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob'],
+        hyp_inits=['github_com.go_redis.redis.v8'],
         special=quepaxa_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
@@ -9218,9 +9348,9 @@ PLAIN_PARTS = [
 # (2026-12-01, mit-pdos/etcd-grove#76) gods (project gods: the model with its bodies) and os/signal
 # (project dist-std), the main tree's, for swiftpaxos's part and the kits epaxos (gods) and rabia
 # (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` and the
-# parts' `main_gen` share them). (encoding/gob, names only, is no root: its `wp_initialize'` is the
-# trust-boundary axiom `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS` and the
-# parts' `hyp_inits`.) `GODS` is defined above, before `PLAIN_PARTS`.
+# parts' `main_gen` share them). (encoding/gob is a root too since 2026-12-15, below; until then its
+# `wp_initialize'` was a hand-written trust-boundary axiom, the parts' `hyp_inits`.) `GODS` is defined
+# above, before `PLAIN_PARTS`.
 ROOTS += GODS + ['os.signal']
 # os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
 # `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)
@@ -9231,6 +9361,41 @@ stores the function value `loop` (not called) in `watchSignalLoop`.''',
     alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
                  'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
                  'watchSignalLoop': 'GoFunc'})
+
+
+def initpin_cfg(p, tc, inits, why_all, extra=''):
+    """(etcd-grove#94, the init-pin batch, 2026-12-15) A names-only package (no import translated, so its
+    `initialize'` initializes none) whose `wp_initialize'` was a hand-written trust-boundary axiom over
+    its whole initializer, whose conclusion named its `init` functions' table entries (`@! init.«k»`), unpinned:
+    now proved, over `opaqueInitsOk` (its names-only `X.init`s, goose's `opaque`s; with a witness) and,
+    for each `init` (goose-`trusted`, its model the `opaque` body `init.«k».impl` in `tc`, pinned by its
+    `Assumptions`), `init_k_implOk` with its witness. `inits`: `(k, what)`, the Go of each."""
+    cfg = dict(opaque_witness=True, doc=f'''Its fact is `True`. It is translated names (and types) only, no import
+translated, so its initializer initializes none of its imports; it runs the untranslated initializers of
+its variables (`X.init`, `opaque`s of the translation), which the trust-boundary axiom `opaqueInitsOk` says
+run without panicking, and its trusted `init` functions, whose models are `opaque` bodies
+(`init.«k».impl`, `{tc}`), which the trust-boundary axioms `init_k_implOk` say return.
+{why_all}{extra} Until 2026-12-15 the whole initializer was the hand-written trust-boundary axiom
+`wp_initialize\'`, whose conclusion named the `init` functions\' table entries, which no class it took
+pinned (pin gate, etcd-grove#94).''')
+    for k, what in inits:
+        opaque_initfn_cfg(cfg, p, what, why_all, x=f'init.«{k}»', tc=tc)
+    return cfg
+
+
+# (etcd-grove#94, the init-pin batch, 2026-12-15) encoding/gob (project dist-std, names and types
+# only), the main tree's, for swiftpaxos's and quepaxa's parts: a root, its `Init.lean` generated
+# (until then hand-written, its `wp_initialize'` a trust-boundary axiom, the parts' `hyp_inits`)
+ROOTS.append('encoding.gob')
+SPECIAL['encoding.gob'] = initpin_cfg('encoding.gob', 'TrustedCode/encoding/gob.lean', [
+    ('0', '`decode.go:1285`\'s, `decOpTable`\'s `Int`, `Uint`, `Uintptr` entries by the word size'),
+    ('1', '`type.go:280`\'s, the predefined wire types\' ids checked and the basic types registered'),
+    ('2', '`type.go:940`\'s, `typeInfoMap.Store(typeInfoMapInit)`')],
+    '''Go runs them at program start (go1.27.3\'s `encoding/gob`), and every program importing the package
+starts (the variables\' initializers build the package\'s predefined wire types and operation tables, the
+same at every start, whatever the environment; the `init`s\' checks hold for the same reason, its
+`panic`s are unreachable on a 64-bit target), so each returns without panicking; they write only the
+package\'s own variables, names-only and not allocated in the model (no proof owns them).''')
 
 
 # (rabia-plain, 2026-12-01) io/ioutil (project dist-std: names only but `Discard`), the main tree's, for

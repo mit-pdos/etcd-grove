@@ -61,7 +61,7 @@ open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_et
 set_option maxHeartbeats 12000000 in
 /-- The selected snapshot job. Only the incoming generation has trivial
 additional predicates. The previous generation retains its idle and held rows. -/
-theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -158,7 +158,7 @@ theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v
 
 /-- The member's restart seam gives the pinned store, the floor, and the
 raft names up to the registry allocated during startup. -/
-theorem applyAll_snapRestartPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapRestartPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -183,7 +183,7 @@ theorem applyAll_snapRestartPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.
 
 /-- The member's fresh seam gives the pinned store, the floor, and the
 raft names up to the registry allocated during startup. -/
-theorem applyAll_snapFreshPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapFreshPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

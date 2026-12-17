@@ -1,9 +1,10 @@
 /-
-`sort.SliceIsSorted(x, less)` (names-only in Perennial: it reads its slice through reflection,
-`reflectlite.ValueOf(x).Len()`), on a slice `s` (element type `t`) and a `less(i, j)` that, on
-indices of `s`, returns `lt i j` and keeps a resource `P`: it returns whether no element is `less`
-than the one before it. The trust boundary: an axiom, `Proof/sort/SliceIsSorted.lean`. True of Go
-(`sort/slice.go`):
+`sort.SliceIsSorted(x, less)` (translated in Perennial over the model of `internal/reflectlite`:
+it reads its slice through reflection, `reflectlite.ValueOf(x).Len()`), on a slice `s` (element
+type `t`, length `0 ≤ len(s)`, as every Go slice's) and a `less(i, j)` that, on indices of `s`,
+returns `lt i j` and keeps a resource `P`: it returns whether no element is `less` than the one
+before it. Proved over the translated body, `Proof/sort/SliceIsSorted.lean` (etcd-grove#94 pinP2,
+2026-12-16; until then a trust-boundary axiom). Go (`sort/slice.go`):
 
     func SliceIsSorted(x any, less func(i, j int) bool) bool {
         rv := reflectlite.ValueOf(x)
@@ -45,7 +46,8 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev sort.SliceIsSorted.spec : Prop :=
   ∀ (t : go.GoType) (s : GoSlice) (less : GoFunc) (P : IProp GF) (lt : Nat → Nat → Bool),
-  {{ P ∗ □ (∀ (i j : w64) (Φ : val → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ ⌜0 ≤ sint.Z s.len⌝ ∗
+      P ∗ □ (∀ (i j : w64) (Φ : val → IProp GF),
         ⌜0 ≤ sint.Z i ∧ sint.Z i < sint.Z s.len ∧ 0 ≤ sint.Z j ∧ sint.Z j < sint.Z s.len⌝ -∗
         P -∗ (P -∗ Φ #(lt (sint.nat i) (sint.nat j))) -∗
         WP (App (App (Val #less) (Val #i)) (Val #j)) {{ Φ }}) }}

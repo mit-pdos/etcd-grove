@@ -120,6 +120,54 @@ said it returns). -/
 def init.«2».impl : val :=
   λ: <>, #()
 
+/-! ### The names-only functions and methods etcd's axioms speak of (etcd-grove#94 N3, 2026-12-15)
+
+Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
+`Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold (ptr EtcdServer)`). **Not models**: the
+claim made about each is its trust-boundary axiom `X.implOk`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). -/
+
+/-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
+first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
+NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/
+opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `server.go:2296-2309` `func (s *EtcdServer) monitorStorageVersion()`: until `s.stopping`, on each
+`monitorVersionInterval` or cluster version change, `monitor.UpdateStorageVersionIfNeeded()`. Claim:
+`EtcdServer.monitorStorageVersion.implOk`. -/
+opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `v3_server.go:198-274` `func (s *EtcdServer) rangeStream(ctx context.Context, r *pb.RangeRequest, rs
+pb.KV_RangeStreamServer) error`: the range in pages (`adjustChunkLimit`), each sent by `rs.Send`. Claim:
+`EtcdServer.rangeStream.implOk`. -/
+opaque EtcdServer.rangeStream.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
+*pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
+forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claim: `EtcdServer.leaseTimeToLive.implOk`. -/
+opaque EtcdServer.leaseTimeToLive.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `bootstrap.go:343` (the fork's pin) `func bootstrapExistingClusterNoWAL(cfg config.ServerConfig, prt
+http.RoundTripper) (*bootstrappedCluster, error)`: `bootstrapCluster`'s branch for a member joining an existing
+cluster without a WAL (`bwal == nil && !cfg.NewCluster`, `bootstrap.go:328`): `cfg.VerifyJoinExisting()`, the local cluster from the
+initial map, the existing cluster fetched from the other members' peer URLs (`GetClusterFromRemotePeers`, HTTP), its
+validation against the local one (`membership.ValidateClusterAndAssignIDs`), the version check against the running
+members (`isCompatibleWithCluster`, HTTP), the learner bound, and the record. Not translated: `VerifyJoinExisting`,
+`ValidateClusterAndAssignIDs`, `GetClusterFromRemotePeers` and `isCompatibleWithCluster` are names only.
+**An `opaque` body, not a model**: nothing here says what it does, and nothing is claimed about it (no axiom names
+it; a proof of the joining branch would state what it relies on). The `Assumptions` pin the table entry to it
+(etcd-grove#94 pinC boot, 2026-12-16; until then names-only, a translate-closure row of `bootstrapCluster`). -/
+opaque bootstrapExistingClusterNoWAL.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `bootstrap.go:770` (the fork's pin) `func (wal *bootstrappedWAL) NewConfigChangeEntries() []*raftpb.Entry`:
+`serverstorage.CreateConfigChangeEnts` of the node ids `serverstorage.GetEffectiveNodeIDsFromWALEntries` finds in the
+snapshot and the WAL's entries, this member's id, and the hard state's term and commit (`server/storage/util.go`);
+`bootstrapWALFromSnapshot` calls it only under `cfg.ForceNewCluster`. Not translated: both callees are names only
+(JSON-encoded `ConfChange` entries). **An `opaque` body, not a model**: nothing here says what it does, and nothing
+is claimed about it. The `Assumptions` pin the table entry to it (etcd-grove#94 pinC boot, 2026-12-16; until then
+names-only, a translate-closure row of `bootstrapWALFromSnapshot`). -/
+opaque bootstrappedWAL.NewConfigChangeEntries.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

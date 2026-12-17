@@ -102,6 +102,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_net_http_internal_ascii : G pkg_id.net.http.internal.ascii = isPkgInit (PROP := IProp GF) pkg_id.net.http.internal.ascii
+  e_internal_godebug : G pkg_id.internal.godebug = isPkgInit (PROP := IProp GF) pkg_id.internal.godebug
+  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
   e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
@@ -111,6 +113,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_math : G pkg_id.math = isPkgInit (PROP := IProp GF) pkg_id.math
   e_path : G pkg_id.path = isPkgInit (PROP := IProp GF) pkg_id.path
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
+  e_maps : G pkg_id.maps = isPkgInit (PROP := IProp GF) pkg_id.maps
   e_internal_runtime_sys : G pkg_id.internal.runtime.sys = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.sys
   e_internal_runtime_atomic : G pkg_id.internal.runtime.atomic = isPkgInit (PROP := IProp GF) pkg_id.internal.runtime.atomic
   e_runtime : G pkg_id.runtime = isPkgInit (PROP := IProp GF) pkg_id.runtime
@@ -150,7 +153,7 @@ theorem wf_sync_atomic {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_race {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.race G :=
-  And.intro h.e_internal_race True.intro
+  And.intro h.e_internal_race ⟨wf_unsafe h, True.intro⟩
 
 theorem wf_internal_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.sync G :=
@@ -162,7 +165,7 @@ theorem wf_internal_synctest {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sync G :=
-  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_sync h, wf_internal_gomodel h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
+  And.intro h.e_sync ⟨wf_sync_atomic h, wf_internal_gomodel h, wf_internal_sync h, wf_internal_race h, wf_internal_synctest h, True.intro⟩
 
 theorem wf_github_com_mit_pdos_etcd_grove_examples_net_rpcdriver_service {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.service G :=
@@ -270,7 +273,7 @@ theorem wf_iter {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_reflect {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.reflect G :=
-  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_iter h, wf_strconv h, wf_unsafe h, True.intro⟩
+  And.intro h.e_reflect ⟨wf_internal_gomodel h, wf_internal_reflectcore h, wf_unsafe h, wf_iter h, wf_strconv h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -280,9 +283,17 @@ theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.http.internal.ascii G :=
   And.intro h.e_net_http_internal_ascii True.intro
 
+theorem wf_internal_godebug {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.godebug G :=
+  And.intro h.e_internal_godebug True.intro
+
+theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.net.netip G :=
+  And.intro h.e_net_netip True.intro
+
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
-  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_strings h, True.intro⟩
+  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_internal_godebug h, wf_net_netip h, wf_strings h, True.intro⟩
 
 theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.cmp G :=
@@ -298,7 +309,7 @@ theorem wf_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h 
 
 theorem wf_net_textproto {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.textproto G :=
-  And.intro h.e_net_textproto True.intro
+  And.intro h.e_net_textproto ⟨wf_sync h, True.intro⟩
 
 theorem wf_mime_multipart {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.mime.multipart G :=
@@ -314,7 +325,11 @@ theorem wf_path {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_sort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sort G :=
-  And.intro h.e_sort ⟨wf_math_bits h, wf_slices h, True.intro⟩
+  And.intro h.e_sort ⟨wf_internal_reflectlite h, wf_math_bits h, wf_slices h, True.intro⟩
+
+theorem wf_maps {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.maps G :=
+  And.intro h.e_maps ⟨wf_iter h, True.intro⟩
 
 theorem wf_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.runtime.sys G :=
@@ -330,7 +345,7 @@ theorem wf_runtime {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net_http {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.http G :=
-  And.intro h.e_net_http ⟨wf_context h, wf_crypto_tls h, wf_errors h, wf_fmt h, wf_io h, wf_log h, wf_net_http_internal_ascii h, wf_net_url h, wf_slices h, wf_strings h, wf_sync h, wf_sync_atomic h, wf_time h, wf_vendor_golang_org_x_net_http_httpguts h, wf_net h, wf_mime_multipart h, wf_net_textproto h, wf_strconv h, wf_math h, wf_path h, wf_sort h, wf_bufio h, wf_runtime h, True.intro⟩
+  And.intro h.e_net_http ⟨wf_context h, wf_crypto_tls h, wf_errors h, wf_fmt h, wf_io h, wf_log h, wf_net_http_internal_ascii h, wf_net_url h, wf_slices h, wf_strings h, wf_sync h, wf_sync_atomic h, wf_time h, wf_vendor_golang_org_x_net_http_httpguts h, wf_net h, wf_mime_multipart h, wf_net_textproto h, wf_strconv h, wf_math h, wf_path h, wf_sort h, wf_bufio h, wf_maps h, wf_runtime h, True.intro⟩
 
 theorem wf_go_token {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.go.token G :=
@@ -386,7 +401,7 @@ theorem wfO_sync_atomic {G : GoString → IProp GF} (h : BootG G) (S : List GoSt
 theorem wfO_internal_race {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.race (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.race ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_race) True.intro
+    h.e_internal_race) ⟨wfO_unsafe h S hS, True.intro⟩
 
 theorem wfO_internal_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.sync (gOff S G) :=
@@ -401,7 +416,7 @@ theorem wfO_internal_synctest {G : GoString → IProp GF} (h : BootG G) (S : Lis
 theorem wfO_sync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sync (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_sync h S hS, wfO_internal_gomodel h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
+    h.e_sync) ⟨wfO_sync_atomic h S hS, wfO_internal_gomodel h S hS, wfO_internal_sync h S hS, wfO_internal_race h S hS, wfO_internal_synctest h S hS, True.intro⟩
 
 theorem wfO_github_com_mit_pdos_etcd_grove_examples_net_rpcdriver_service {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.service (gOff S G) :=
@@ -536,7 +551,7 @@ theorem wfO_iter {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.reflect (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.reflect ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_iter h S hS, wfO_strconv h S hS, wfO_unsafe h S hS, True.intro⟩
+    h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_unsafe h S hS, wfO_iter h S hS, wfO_strconv h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=
@@ -548,10 +563,20 @@ theorem wfO_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) (S
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.http.internal.ascii ∉ ownedPkgs) (hS _ hm))).trans
     h.e_net_http_internal_ascii) True.intro
 
+theorem wfO_internal_godebug {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.godebug (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.godebug ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_godebug) True.intro
+
+theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_net_netip) True.intro
+
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_strings h S hS, True.intro⟩
+    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_internal_godebug h S hS, wfO_net_netip h S hS, wfO_strings h S hS, True.intro⟩
 
 theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
@@ -571,7 +596,7 @@ theorem wfO_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h
 theorem wfO_net_textproto {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.textproto (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.textproto ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_textproto) True.intro
+    h.e_net_textproto) ⟨wfO_sync h S hS, True.intro⟩
 
 theorem wfO_mime_multipart {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.mime.multipart (gOff S G) :=
@@ -591,7 +616,12 @@ theorem wfO_path {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_sort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_sort) ⟨wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
+    h.e_sort) ⟨wfO_internal_reflectlite h S hS, wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
+
+theorem wfO_maps {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.maps (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.maps ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_maps) ⟨wfO_iter h S hS, True.intro⟩
 
 theorem wfO_internal_runtime_sys {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.runtime.sys (gOff S G) :=
@@ -621,7 +651,7 @@ theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : Boo
 /-- net/http's facts at a table in which it is initialized (its imports avoid the owned packages). -/
 theorem wfX_net_http {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) (hn : pkg_id.net.http ∉ S) : GetIsPkgInitProp pkg_id.net.http (gOff S G) :=
-  And.intro ((gOff_ne S G _ hn).trans h.e_net_http) ⟨wfO_context h S hS, wfO_crypto_tls h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_io h S hS, wfO_log h S hS, wfO_net_http_internal_ascii h S hS, wfO_net_url h S hS, wfO_slices h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_vendor_golang_org_x_net_http_httpguts h S hS, wfO_net h S hS, wfO_mime_multipart h S hS, wfO_net_textproto h S hS, wfO_strconv h S hS, wfO_math h S hS, wfO_path h S hS, wfO_sort h S hS, wfO_bufio h S hS, wfO_runtime h S hS, True.intro⟩
+  And.intro ((gOff_ne S G _ hn).trans h.e_net_http) ⟨wfO_context h S hS, wfO_crypto_tls h S hS, wfO_errors h S hS, wfO_fmt h S hS, wfO_io h S hS, wfO_log h S hS, wfO_net_http_internal_ascii h S hS, wfO_net_url h S hS, wfO_slices h S hS, wfO_strings h S hS, wfO_sync h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_vendor_golang_org_x_net_http_httpguts h S hS, wfO_net h S hS, wfO_mime_multipart h S hS, wfO_net_textproto h S hS, wfO_strconv h S hS, wfO_math h S hS, wfO_path h S hS, wfO_sort h S hS, wfO_bufio h S hS, wfO_maps h S hS, wfO_runtime h S hS, True.intro⟩
 
 end table
 

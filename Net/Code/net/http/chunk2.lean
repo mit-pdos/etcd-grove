@@ -2,6 +2,8 @@
 module
 
 public import Net.Code.net.http.chunk0
+public import Net.Code.net.http.chunk5
+public import Net.Code.net.http.chunk6
 
 @[expose] public section
 
@@ -334,8 +336,13 @@ class response.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_Hijack_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Hijack" response.Hijack.impl
   ptr_Write_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"Write" response.Write.impl
   ptr_WriteHeader_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"WriteHeader" response.WriteHeader.impl
+  ptr_bodyAllowed_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"bodyAllowed" response.bodyAllowed.impl
   ptr_closeNotify_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"closeNotify" response.closeNotify.impl
+  ptr_closedRequestBodyEarly_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"closedRequestBodyEarly" response.closedRequestBodyEarly.impl
   ptr_disableWriteContinue_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"disableWriteContinue" response.disableWriteContinue.impl
+  ptr_finishRequest_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"finishRequest" response.finishRequest.impl
+  ptr_sendExpectationFailed_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"sendExpectationFailed" response.sendExpectationFailed.impl
+  ptr_shouldReuseConnection_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"shouldReuseConnection" response.shouldReuseConnection.impl
   ptr_write_unfold : MethodUnfold (go.GoType.PointerType response.ty) go!"write" response.write.impl
 
 attribute [instance] response.TypeAssumptions.type_repr
@@ -402,8 +409,13 @@ attribute [instance] response.TypeAssumptions.type_repr
   response.TypeAssumptions.ptr_Hijack_unfold
   response.TypeAssumptions.ptr_Write_unfold
   response.TypeAssumptions.ptr_WriteHeader_unfold
+  response.TypeAssumptions.ptr_bodyAllowed_unfold
   response.TypeAssumptions.ptr_closeNotify_unfold
+  response.TypeAssumptions.ptr_closedRequestBodyEarly_unfold
   response.TypeAssumptions.ptr_disableWriteContinue_unfold
+  response.TypeAssumptions.ptr_finishRequest_unfold
+  response.TypeAssumptions.ptr_sendExpectationFailed_unfold
+  response.TypeAssumptions.ptr_shouldReuseConnection_unfold
   response.TypeAssumptions.ptr_write_unfold
 
 class conn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -611,6 +623,7 @@ class expectContinueReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   set_closed : ∀ (x : expectContinueReader) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet expectContinueReader.underlying go!"closed") (PairV #x #y) (Val #(({ x with closed' := y } : expectContinueReader)))
   method_set : go.MethodSetIs expectContinueReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType expectContinueReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType expectContinueReader.ty) go!"Read" expectContinueReader.Read.impl
 
 attribute [instance] expectContinueReader.TypeAssumptions.type_repr
   expectContinueReader.TypeAssumptions.underlying
@@ -622,6 +635,7 @@ attribute [instance] expectContinueReader.TypeAssumptions.type_repr
   expectContinueReader.TypeAssumptions.set_closed
   expectContinueReader.TypeAssumptions.method_set
   expectContinueReader.TypeAssumptions.ptr_method_set
+  expectContinueReader.TypeAssumptions.ptr_Read_unfold
 
 class extraHeader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying extraHeader.underlying extraHeader
@@ -869,6 +883,8 @@ class Server.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Server.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"ListenAndServe", (some (go.signature.Signature [] false [go.error]))), (go!"ListenAndServeTLS", (some (go.signature.Signature [go.string, go.string] false [go.error]))), (go!"RegisterOnShutdown", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Serve", (some (go.signature.Signature [_root_.Perennial.net.Listener.ty] false [go.error]))), (go!"ServeTLS", (some (go.signature.Signature [_root_.Perennial.net.Listener.ty, go.string, go.string] false [go.error]))), (go!"SetKeepAlivesEnabled", (some (go.signature.Signature [go.bool] false []))), (go!"Shutdown", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"net/http.closeIdleConns", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.closeListenersLocked", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [] false []))), (go!"net/http.doKeepAlives", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.idleTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.initialReadLimitSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.logf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"net/http.maxHeaderBytes", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.maxHeaderValueCount", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.newConn", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty] false [(go.GoType.PointerType conn.ty)]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.onceSetNextProtoDefaults_Serve", (some (go.signature.Signature [] false []))), (go!"net/http.protocols", (some (go.signature.Signature [] false [Protocols.ty]))), (go!"net/http.readHeaderTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.serveHTTP2Conn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.net.Conn.ty, Handler.ty, go.bool, (go.GoType.PointerType Request.ty), (go.GoType.SliceType go.byte)] false []))), (go!"net/http.setHTTP2Config", (some (go.signature.Signature [http2ExternalServerConfig.ty] false []))), (go!"net/http.setupHTTP2_Serve", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.setupHTTP2_ServeTLS", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.setupTLSConfig", (some (go.signature.Signature [go.string, go.string, (go.GoType.SliceType go.string)] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"net/http.shouldConfigureHTTP2ForServe", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.shuttingDown", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.tlsHandshakeTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net/http.trackConn", (some (go.signature.Signature [(go.GoType.PointerType conn.ty), go.bool] false []))), (go!"net/http.trackListener", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Listener.ty), go.bool] false [go.bool])))]
   ptr_ListenAndServe_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"ListenAndServe" Server.ListenAndServe.impl
   ptr_Serve_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"Serve" Server.Serve.impl
+  ptr_doKeepAlives_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"doKeepAlives" Server.doKeepAlives.impl
+  ptr_idleTimeout_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"idleTimeout" Server.idleTimeout.impl
   ptr_initialReadLimitSize_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"initialReadLimitSize" Server.initialReadLimitSize.impl
   ptr_logf_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"logf" Server.logf.impl
   ptr_maxHeaderBytes_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"maxHeaderBytes" Server.maxHeaderBytes.impl
@@ -878,6 +894,7 @@ class Server.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_onceSetNextProtoDefaults_Serve_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"onceSetNextProtoDefaults_Serve" Server.onceSetNextProtoDefaults_Serve.impl
   ptr_protocols_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"protocols" Server.protocols.impl
   ptr_readHeaderTimeout_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"readHeaderTimeout" Server.readHeaderTimeout.impl
+  ptr_setHTTP2Config_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"setHTTP2Config" Server.setHTTP2Config.impl
   ptr_setupHTTP2_Serve_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"setupHTTP2_Serve" Server.setupHTTP2_Serve.impl
   ptr_shouldConfigureHTTP2ForServe_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"shouldConfigureHTTP2ForServe" Server.shouldConfigureHTTP2ForServe.impl
   ptr_shuttingDown_unfold : MethodUnfold (go.GoType.PointerType Server.ty) go!"shuttingDown" Server.shuttingDown.impl
@@ -952,6 +969,8 @@ attribute [instance] Server.TypeAssumptions.type_repr
   Server.TypeAssumptions.ptr_method_set
   Server.TypeAssumptions.ptr_ListenAndServe_unfold
   Server.TypeAssumptions.ptr_Serve_unfold
+  Server.TypeAssumptions.ptr_doKeepAlives_unfold
+  Server.TypeAssumptions.ptr_idleTimeout_unfold
   Server.TypeAssumptions.ptr_initialReadLimitSize_unfold
   Server.TypeAssumptions.ptr_logf_unfold
   Server.TypeAssumptions.ptr_maxHeaderBytes_unfold
@@ -961,6 +980,7 @@ attribute [instance] Server.TypeAssumptions.type_repr
   Server.TypeAssumptions.ptr_onceSetNextProtoDefaults_Serve_unfold
   Server.TypeAssumptions.ptr_protocols_unfold
   Server.TypeAssumptions.ptr_readHeaderTimeout_unfold
+  Server.TypeAssumptions.ptr_setHTTP2Config_unfold
   Server.TypeAssumptions.ptr_setupHTTP2_Serve_unfold
   Server.TypeAssumptions.ptr_shouldConfigureHTTP2ForServe_unfold
   Server.TypeAssumptions.ptr_shuttingDown_unfold
@@ -1119,25 +1139,6 @@ attribute [instance] initALPNRequest.TypeAssumptions.type_repr
   initALPNRequest.TypeAssumptions.set_h
   initALPNRequest.TypeAssumptions.method_set
   initALPNRequest.TypeAssumptions.ptr_method_set
-
-class loggingConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying loggingConn.underlying loggingConn
-  underlying : go.UnderlyingDirectedEq loggingConn.ty loggingConn.underlying
-  get_name : ∀ (x : loggingConn), go.IsGoStepPureDetTagged under (StructFieldGet loggingConn.underlying go!"name") #x (Val #(x.name'))
-  set_name : ∀ (x : loggingConn) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet loggingConn.underlying go!"name") (PairV #x #y) (Val #(({ x with name' := y } : loggingConn)))
-  get_Conn : ∀ (x : loggingConn), go.IsGoStepPureDetTagged under (StructFieldGet loggingConn.underlying go!"Conn") #x (Val #(x.Conn'))
-  set_Conn : ∀ (x : loggingConn) (y : _root_.Perennial.net.Conn), go.IsGoStepPureDetTagged under (StructFieldSet loggingConn.underlying go!"Conn") (PairV #x #y) (Val #(({ x with Conn' := y } : loggingConn)))
-  method_set : go.MethodSetIs loggingConn.ty [(go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggingConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-
-attribute [instance] loggingConn.TypeAssumptions.type_repr
-  loggingConn.TypeAssumptions.underlying
-  loggingConn.TypeAssumptions.get_name
-  loggingConn.TypeAssumptions.set_name
-  loggingConn.TypeAssumptions.get_Conn
-  loggingConn.TypeAssumptions.set_Conn
-  loggingConn.TypeAssumptions.method_set
-  loggingConn.TypeAssumptions.ptr_method_set
 
 end net.http
 

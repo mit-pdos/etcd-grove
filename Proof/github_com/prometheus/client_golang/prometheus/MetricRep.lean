@@ -125,7 +125,7 @@ def isGaugeNamed (g : GoInterfaceOk) (n : GoString) : IProp GF :=
 
 /-- **A histogram the package built** (sealed, pure): what `histogram.Observe` needs of its receiver,
 which the constructors (`NewHistogram`, `HistogramVec.WithLabelValues`) give and its trust-boundary
-axiom takes (`ImplOk.lean`). Its witnesses read it as `True`. Go: a `*histogram` from `newHistogram`,
+axiom takes (`ImplOk.lean`). Its witnesses read it as its shared interpretation `histogramOk.interp` (`ImplOkWitness.lean`, #94 G-6). Go: a `*histogram` from `newHistogram`,
 whose `upperBounds` are sorted and `counts` have `len(upperBounds)+1` buckets (#94 N1, 2026-12-15,
 coordinator-E 7742767198). -/
 opaque histogramOk (l : Loc) : Prop

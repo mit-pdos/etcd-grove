@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Perennial.Proof.sync.Link
+public import Proof.crypto.tls.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.google_golang_org.grpc.credentials.Init
 

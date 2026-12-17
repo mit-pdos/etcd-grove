@@ -89,7 +89,7 @@ theorem store.Watch.wp_proof
   · intro Φ'
     iintro ⟨#Pcl', #Hc, #Hm, #He, #Hs⟩ HΦ'
     wp_apply (wp_WithRequireLeader ci cd) $$ []
-      as %c' ⟨#HD, #HE, #HV, #HO, #HVal, -, #HDl, #HP, %Hty, -⟩
+      as %c' ⟨#HD, #HE, #HV, #HO, #HVal, #HCh, #HDl, #HP, -, %Hty, -⟩
     · iframe #
       ileft
       iapply context.watchCtx_of_isContext $$ [$Hc $Hm]

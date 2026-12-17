@@ -17,7 +17,9 @@
 # stream's `SendHeader`/`SetHeader`/`SetTrailer`, `writeHeaderLocked` and `WriteStatus` call them.
 translate = ["!*", "MD.Get", "MD.Len", "MD.Copy", "Join", "loggableMetadataKeys", "init.0", "fromOutgoingContextRaw", "FromOutgoingContext", "copyOf",
   "AppendToOutgoingContext",
-  "NewIncomingContext", "FromIncomingContext"]
+  "NewIncomingContext", "FromIncomingContext",
+  # (pinEb, 2026-12-16) for etcd client's `withVersion` and `WithRequireLeader` (`client/v3/ctx.go`)
+  "Pairs", "NewOutgoingContext", "MD.Set"]
 imports = ["!*", "strings", "context", "fmt", "google.golang.org/grpc/internal"]
 
 # translate the definitions of all type declarations goose supports

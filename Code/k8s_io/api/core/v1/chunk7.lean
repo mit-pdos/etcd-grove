@@ -2,6 +2,8 @@
 module
 
 public import Code.k8s_io.api.core.v1.chunk0
+public import Code.k8s_io.api.core.v1.chunk8
+public import Code.k8s_io.api.core.v1.chunk9
 
 @[expose] public section
 
@@ -15,6 +17,25 @@ namespace Perennial
 noncomputable section
 
 namespace k8s_io.api.core.v1
+
+class PodPortForwardOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying PodPortForwardOptions.underlying PodPortForwardOptions
+  underlying : go.UnderlyingDirectedEq PodPortForwardOptions.ty PodPortForwardOptions.underlying
+  get_TypeMeta : ∀ (x : PodPortForwardOptions), go.IsGoStepPureDetTagged under (StructFieldGet PodPortForwardOptions.underlying go!"TypeMeta") #x (Val #(x.TypeMeta'))
+  set_TypeMeta : ∀ (x : PodPortForwardOptions) (y : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.TypeMeta), go.IsGoStepPureDetTagged under (StructFieldSet PodPortForwardOptions.underlying go!"TypeMeta") (PairV #x #y) (Val #(({ x with TypeMeta' := y } : PodPortForwardOptions)))
+  get_Ports : ∀ (x : PodPortForwardOptions), go.IsGoStepPureDetTagged under (StructFieldGet PodPortForwardOptions.underlying go!"Ports") #x (Val #(x.Ports'))
+  set_Ports : ∀ (x : PodPortForwardOptions) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet PodPortForwardOptions.underlying go!"Ports") (PairV #x #y) (Val #(({ x with Ports' := y } : PodPortForwardOptions)))
+  method_set : go.MethodSetIs PodPortForwardOptions.ty [(go!"OpenAPIModelName", (some (go.signature.Signature [] false [go.string]))), (go!"SwaggerDoc", (some (go.signature.Signature [] false [(go.GoType.MapType go.string go.string)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType PodPortForwardOptions.ty) [(go!"APILifecycleIntroduced", (some (go.signature.Signature [] false [go.int, go.int]))), (go!"DeepCopy", (some (go.signature.Signature [] false [(go.GoType.PointerType PodPortForwardOptions.ty)]))), (go!"DeepCopyInto", (some (go.signature.Signature [(go.GoType.PointerType PodPortForwardOptions.ty)] false []))), (go!"DeepCopyObject", (some (go.signature.Signature [] false [_root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty]))), (go!"GetObjectKind", (some (go.signature.Signature [] false [(go.GoType.Named go!"k8s.io/apimachinery/pkg/runtime/schema.ObjectKind" [])]))), (go!"GroupVersionKind", (some (go.signature.Signature [] false [(go.GoType.Named go!"k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind" [])]))), (go!"Marshal", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"MarshalToSizedBuffer", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"OpenAPIModelName", (some (go.signature.Signature [] false [go.string]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"SetGroupVersionKind", (some (go.signature.Signature [(go.GoType.Named go!"k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind" [])] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"SwaggerDoc", (some (go.signature.Signature [] false [(go.GoType.MapType go.string go.string)]))), (go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error])))]
+
+attribute [instance] PodPortForwardOptions.TypeAssumptions.type_repr
+  PodPortForwardOptions.TypeAssumptions.underlying
+  PodPortForwardOptions.TypeAssumptions.get_TypeMeta
+  PodPortForwardOptions.TypeAssumptions.set_TypeMeta
+  PodPortForwardOptions.TypeAssumptions.get_Ports
+  PodPortForwardOptions.TypeAssumptions.set_Ports
+  PodPortForwardOptions.TypeAssumptions.method_set
+  PodPortForwardOptions.TypeAssumptions.ptr_method_set
 
 class PodProxyOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying PodProxyOptions.underlying PodProxyOptions

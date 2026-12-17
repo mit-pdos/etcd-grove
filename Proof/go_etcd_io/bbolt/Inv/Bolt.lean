@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.bbolt.PkgInit
 public import Spec.go_etcd_io.bbolt.Logger
 public import Perennial.Proof.sync.PoolDefs
 public import Proof.go_etcd_io.bbolt.Inv.State
+public import Proof.go_etcd_io.bbolt.Inv.Store
 
 @[expose] public section
 
