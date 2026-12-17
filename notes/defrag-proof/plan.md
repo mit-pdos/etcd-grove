@@ -531,3 +531,25 @@ stronger guarantees: a caller now holds or receives the generation's shares.
      nothing advances it.
   2. The swap: the `swapping` case in `cmtBody` and `cmtBodyK`, the swap stop, `finishDefrag`,
      `defragNonBlocking` and `Defrag`, in plain and crash modes together. The `m1` owners were warned on #92.
+
+**Amendment 2 (approved, coordinator-E, #92, 2026-12-17): no `txGen`; each holder records its generation's names.
+The generation is allocated in the open glues.**
+- **`txGen` is dropped.** It needed every `Begin` to insert `tx ↦ k` into a persistent map, which needs a proof that
+  `tx` is not already registered at an older generation. bbolt cannot give that: its transaction registry is per
+  names (`txsInv` over `B.txs`), it has no law between two names (D19), and every generation shares one namespace.
+- **The transaction-level wrappers take bbolt's real names**: `txLive`, `txBytes`, `ownWTx`/`ownWTxG`, `wBkt`,
+  `ownCur`, `txDB`, `curAt`, `wTxWr`, `rdB`, `rdSlices`, `kvsOutRd`, `rdRest`.
+  - Each backend holder of a transaction records its generation's real names in its own state record: the batch
+    session (`BSess`), the readers' state (`RView`/`RdSt`), the snapshot and the concurrent read transaction.
+  - So agreement is local to the holder (one variable), and there is no freshness obligation.
+  - The begin glue records the names at which bbolt's `Begin` ran. That is the generation current under the
+    reader's `b.mu` share, the one `genAt` names.
+- **The current-state wrappers stay on the virtual name**: `dbHalf`, `ownDB`, `isDB`, `wrTok`, `dbRestF`,
+  `bPath`/`bPathQ`, `bClosed`, `dbFile`.
+- **Text change:** the proved client-facing read outputs (for example `kvsOutRd γ.db rtx …` in the range specs) name
+  the reader's recorded names. Before landing 1: list every axiom whose statement *text* changes, with the old and
+  new conjunct and its polarity. For a POS read output, give the producer argument: the recorded names are the
+  ones the proved begin glue records for that reader.
+- **Allocation in the open glues** (`bbolt.kvGlue_Open` and the crash-mode one), not at `NewAlloc.lean:1012`. The
+  wrappers are needed from `Open`'s post onward, before `BNames` exists. This is still inside the proved `New`, and
+  `wp_core`'s `hOpen` gains the guard's `genCur` quarter.

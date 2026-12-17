@@ -60130,3 +60130,24 @@ Decision: applied with the proof (untrusted: a proved spec and its vocabulary; n
 
 Decision: approved, coordinator-E, #92 (plain mode first as its own landing, then the crash-mode swap; the
 walk re-run against the final predicates before each landing).
+
+### 2026-12-17, #92 defrag plan step 3, defrag-proof lead: the generation design, amendment 2 (no `txGen`; per-holder names) (branch `defrag-gen-plain/2026-12-17`)
+
+- **Defect (in the approved design).**
+  - `txGen` (a persistent map `tx ↦ k`) cannot be allocated. Inserting needs `tx` to be absent from the map, and
+    nothing proves a transaction begun at generation k+1 was not registered at an older generation.
+  - bbolt's registry is per names, with no law between two names (D19). Its `Begin` post is indexed by names
+    (`DB__Begin.lean:65`; `Inv/Txs.lean`'s `txsInv`).
+- **Change.**
+  - The transaction-level wrappers keep bbolt's real names.
+  - Each backend holder of a transaction (the batch session, the readers' state, the snapshot, the concurrent
+    read transaction) records its generation's names in its own state, where the begin glue puts them.
+  - The current-state wrappers stay virtual.
+  - The proved client-facing read outputs name the reader's recorded names instead of `γ.db`.
+  - The generation is allocated in the open glues inside the proved `New`, which adds a `genCur` quarter to
+    `wp_core`'s `hOpen`.
+- **Check before landing.**
+  - Every axiom whose statement text changes: old and new conjunct, polarity.
+  - For a POS read output: the names are the ones the proved begin glue records for that reader.
+
+Decision: approved, coordinator-E, #92 (both changes).
