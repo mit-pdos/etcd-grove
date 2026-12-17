@@ -32,7 +32,7 @@ abbrev backend.batchTx.commit.spec : Prop :=
     (F : IProp GF) (md : BMode hlc GF), armStep γ P W Pk γ.db.ns F st.S n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       -- (K-15, 2026-12-03) the backend's mode `md`, opened by the caller (its commit invariant and tag)
-      cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗ bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗ sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+      cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗ bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗ sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
       -- (backend-snapshot B1) the batch lock's quarter of the open flag (the commit point opens the
       -- commit invariant), and a stop's payment (`stopPay`: the stop's commit stops the backend);
       -- (B2) otherwise a frame `F` with which the commit point, or a no-op, arms the snapshots'
@@ -46,13 +46,13 @@ abbrev backend.batchTx.commit.spec : Prop :=
       fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
       ⌜st.pend = W64 0 → st.S = st.C⌝ }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
-  {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
+  {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
+      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
-       (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
+       (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
           (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
-           else iprop(ownWTx tx' γ.db st.S st.S ∗ txDB tx' γ.db db ∗
+           else iprop(ownWTx tx' st.nm st.S st.S ∗ txDB tx' st.nm db ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }}
 
 end spec

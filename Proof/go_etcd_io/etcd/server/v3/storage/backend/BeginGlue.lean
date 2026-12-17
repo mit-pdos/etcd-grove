@@ -53,7 +53,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   intro db γ P W Pk path qo i n R Q hns hl0
@@ -115,7 +115,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
     have h' := h false db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
-    icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
+    icases rdRest_split nm hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
     icases Hr with (⟨%He, -, %D, Htx, %ν, Hq, -⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
@@ -141,7 +141,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   intro db γ P W Pk Pkh Pr path qo i n R Q hns hl0
@@ -239,7 +239,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
     have h' := h true db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
-    icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
+    icases rdRest_split nm hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr
     · iintro Hnc
       iapply bbolt.readAU_of_unversioned γ.db (fun D => iprop(notCrashed ∗ bOpen γ qo ∗ R ∗
@@ -267,7 +267,7 @@ theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with

@@ -362,7 +362,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         hsafe (rbClean_writeback Hnw)) $$ [$Hci $Hwb $HRB $Hrvs $Hfkr $Hupd]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, HB⟩
       ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
-          rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+          rtBL γ P b nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
       · unfold rtBL rtHeldBL
         icases HB with ⟨%x, HB⟩
         iframe Hmu Hbdb
@@ -463,7 +463,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
         · simp only [↓reduceIte]; itrivial
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
-            rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+            rtBL γ P b nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
         · unfold rtBL rtHeldBL
           icases HB with ⟨%x, HB⟩
           iframe Hmu Hbdb
@@ -518,7 +518,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
         · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hvf]; iexact Hrel
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
-            rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+            rtBL γ P b nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
         · unfold rtBL rtHeldBL
           icases HB with ⟨%x, HB⟩
           iframe Hmu Hbdb

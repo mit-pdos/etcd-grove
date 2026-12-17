@@ -287,12 +287,12 @@ theorem cacheInv_alloc (γ : BNames) :
   ileft
   ipureintro; rfl
 
-theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : Data) :
+theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) {nm : DBNames} (cm : GoMap) (D : Data) :
     ownMap (GF := GF) cm (DFrac.own 1) (∅ : GMap w64 Loc) ⊢
-      |={⊤}=> intvInv γ P rtx cm D := by
+      |={⊤}=> intvInv γ P rtx nm cm D := by
   iintro Hcm
   unfold intvInv
-  imod inv_alloc (bN.@"intv") ⊤ iprop(∃ (M : GMap w64 Loc) (qm : Rat), □ cmFacts γ P rtx D M ∗
+  imod inv_alloc (bN.@"intv") ⊤ iprop(∃ (M : GMap w64 Loc) (qm : Rat), □ cmFacts γ P rtx nm D M ∗
       ⌜0 ≤ qm ∧ qm ≤ 1⌝ ∗ mapPart cm qm M ∗ tokPart γ (1 - qm)) $$ [Hcm] with #H1
   · inext
     iexists ∅, 1
@@ -309,14 +309,14 @@ theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : 
   imodintro
   iframe #
 
-theorem wgInv_alloc (γ : BNames) (rtx : Loc) (D : Data) (db wg : Loc) (γw γo γt : GName) :
+theorem wgInv_alloc (γ : BNames) (rtx : Loc) {nm : DBNames} (D : Data) (db wg : Loc) (γw γo γt : GName) :
     ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ∗ wg ↦ (zero_val sync.WaitGroup) ∗
-      ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro D) ∗
-      ownToks γ.rdt 0 ∗ rdRest γ.db ∗ isDB db γ.db ⊢
-      |={⊤}=> wgInv γ rtx D wg γw γo γt := by
+      ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx nm (1 : Qp).half.half (bbolt.TxView.ro D) ∗
+      ownToks γ.rdt 0 ∗ rdRest nm ∗ isDB db γ.db ⊢
+      |={⊤}=> wgInv γ rtx nm D wg γw γo γt := by
   iintro ⟨#Ha, Hwg, Ho, Hl, Ht, Hrr, #Hdb⟩
   imod sync.init_WaitGroup (bN.@"wg") wg $$ Hwg with ⟨%γwg, #Hiwg, Hc, Hws⟩
-  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht Hrr] with #Hinv
+  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx nm D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht Hrr] with #Hinv
   · inext
     unfold wgBody
     ileft
@@ -347,7 +347,7 @@ theorem H0_facts (D : Data) : (H0 D).lookup (W64 0, 0) = some (rv0 D) ∧
   · simp at hk; exact absurd hk.1.symm he
 
 /-- `readTx.mu`'s resource in a new backend: the first interval, its read transaction `rtx`. -/
-theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) (D : Data)
+theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) {nm : DBNames} (m cm : GoMap) (D : Data)
     (γw γo γt : GName) :
     structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
       ({ buckets' := m } : txBuffer) ∗
@@ -359,11 +359,11 @@ theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) 
     ghostVar γ.cur (1 : Qp).half ((((W64 0), 0) : w64 × Nat), false) ∗
     ghostMapAuth γ.hist 1 (H0 D) ∗ histAt γ (W64 0) 0 (rv0 D) ∗
     rtxOf (baseOf rt) ↦ rtx ∗ rwgOf (baseOf rt) ↦ wg ∗
-    ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
-    intvInv γ P rtx cm D ∗ wgInv γ rtx D wg γw γo γt ∗ ghostVar γw 1 () ∗ ghostVar γt 1 () ∗
+    ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗ txLive rtx nm (1 : Qp).half (bbolt.TxView.ro D) ∗
+    intvInv γ P rtx nm cm D ∗ wgInv γ rtx nm D wg γw γo γt ∗ ghostVar γw 1 () ∗ ghostVar γt 1 () ∗
     fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ∗ ghostVar γ.hkc (1 : Qp).half (hkData P D) ∗
-    txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro D) ⊢
-    rtRes (GF := GF) γ P rt 1 ∗ rtPhB γ P rt rtx (rv0 D) := by
+    txLive rtx nm (1 : Qp).half.half (bbolt.TxView.ro D) ⊢
+    rtRes (GF := GF) γ P rt 1 ∗ rtPhB γ P rt rtx nm (rv0 D) := by
   iintro ⟨Hrb1, Hrb2, Hm, Hcm, Hv, Hrd, Hrvs, Hcln, Hcur, Hh, #Hh0, Hrtx, Hwg, #Hrdt, Hl, #Hi,
     #Hw, Hgw, Hgt, #Hfk, Hrbr, Hhkc, HlB⟩
   -- a new backend's view is exact
@@ -418,14 +418,14 @@ theorem batchFree_initG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W P
     txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗ ownWB (wbOf t) ⟨∅, ∅⟩ ∗
     bF go!"txPostLockInsideApplyHook" b ↦ func.nil ∗
     dghostVar γ.hook (DFrac.own (1 : Qp).half) func.nil ∗
-    ownDB db γ.db D ∗ ownWTx wtx γ.db D D ∗ txDB wtx γ.db db ∗
+    ownDB db γ.db D ∗ ownWTx wtx nm D D ∗ txDB wtx nm db ∗
     sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     ghostVar γ.view (1 : Qp).half.half (vData P (rv0 D)) ∗
     ghostVar γ.rvs (1 : Qp).half (rv0 D, false) ∗ ownTokAuth γ.wb wbInit ∗
     monoNatAuthOwn γ.wbc 1 0 ∗ ghostVar γ.used (1 : Qp).half 0 ∗
     dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
     trkSide γ P (st0 D wtx) ∗ fkHalf γ P (st0 D wtx) ∗ W ∗ Pk ∗ bDB γ db ∗ bufRc (st0 D wtx) ∗
-    rtBL γ P b ((st0 D wtx).C, (st0 D wtx).R) ∗
+    rtBL γ P b nm ((st0 D wtx).C, (st0 D wtx).R) ∗
     -- (backend-il item (i); I-B, I-L) the lock's view-indexed resource at the first state's view
     Pr (rbData P (st0 D wtx).S) ∗ G (st0 D wtx).S ⊢
     batchFreeG (GF := GF) G γ P W Pk b t Pr := by
@@ -1179,7 +1179,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · inext; unfold tmTok; iframe
   -- (I-B; D67 step 1c) the batch lock's slot of `txMu`: the one the readers' tokens leave
   icases rep_le1 _ rdSlotsN (by have := rdSlotsN_add_one; omega) _ $$ Htms with ⟨Htms, Htm1⟩
-  ihave HrB : rtBL γ P b ((st0 D wtx).C, (st0 D wtx).R) $$ [HphB Htm1]
+  ihave HrB : rtBL γ P b nm ((st0 D wtx).C, (st0 D wtx).R) $$ [HphB Htm1]
   · unfold rtBL rtHeldBL
     iexists rtx, rt, tm
     rw [show (((st0 D wtx).C, (st0 D wtx).R) : RView) = rv0 D from rfl]

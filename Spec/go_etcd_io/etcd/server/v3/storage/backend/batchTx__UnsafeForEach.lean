@@ -35,10 +35,10 @@ abbrev backend.batchTx.UnsafeForEach.spec : Prop :=
       bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ isBucket bk bi ∗ I 0 ∗
       □ (∀ (G : GoString → Nat) (i : Nat) (e : Ent) (k v : GoSlice),
           ⌜(bktEnts (bktOf st.S bi.name))[i]? = some e⌝ →
-          {{ I i ∗ ownWTxG st.tx γ.db st.C st.S G ∗ ⌜k ≠ slice.nil⌝ ∗ txBytes st.tx γ.db k e.1 ∗
-              txBytes st.tx γ.db v e.2 }}
+          {{ I i ∗ ownWTxG st.tx st.nm st.C st.S G ∗ ⌜k ≠ slice.nil⌝ ∗ txBytes st.tx st.nm k e.1 ∗
+              txBytes st.tx st.nm v e.2 }}
             (App (App (Val #fn) (Val #k)) (Val #v))
-          {{ (err : GoInterface), RET #err; ownWTxG st.tx γ.db st.C st.S G ∗
+          {{ (err : GoInterface), RET #err; ownWTxG st.tx st.nm st.C st.S G ∗
               ((⌜err = GoInterface.nil⌝ ∗ I (i + 1)) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ E i err)) }}) }}
     (App (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"UnsafeForEach")) (Val #bk)) (Val #fn))
   {{ (err : GoInterface), RET #err; btW γ t st ∗

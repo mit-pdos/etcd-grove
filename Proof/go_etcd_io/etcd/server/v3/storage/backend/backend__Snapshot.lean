@@ -265,7 +265,7 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   try wp_auto
   -- the snapshot's ghost variable, whole, and its invariant with `stopc`'s close right
   imod (ghostVar_alloc (GF := GF) ((tx, γ.db) : Loc × DBNames)) with ⟨%γs, Hg⟩
-  imod inv_alloc snapN ⊤ iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest γ.db) ∨
+  imod inv_alloc snapN ⊤ iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest nm) ∨
       ghostVar γs 1 (tx, γ.db)) $$ [Hspend Hrr] with #Hinv
   · inext; ileft; iframe Hspend Hrr
   -- (8) the `*snapshot`, its fields read-only for good

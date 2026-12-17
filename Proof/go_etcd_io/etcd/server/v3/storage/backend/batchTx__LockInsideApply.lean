@@ -93,7 +93,7 @@ theorem backend.batchTx.LockInsideApply.wp_proof
       · iexists _
         iframe
         iframe #
-        try (iunfold rtBL; iexists rtx; iexact HrB)
+        try (iunfold rtBL; iexists rtx; nm iexact HrB)
       · ipureintro
         exact Hwf
     iframe

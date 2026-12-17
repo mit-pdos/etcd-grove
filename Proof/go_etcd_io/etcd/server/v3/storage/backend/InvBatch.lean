@@ -41,7 +41,7 @@ instance notInterface_int64 [GooseExts] : go.NotInterface go.int64 := ⟨by unfo
 /-- The batch transaction's writer for `st`: its `tx` and `pending` fields and bbolt's write
 transaction `st.tx` (begun at `st.C`, contents `st.S`). The rest of `st` is not its. -/
 def btW (γ : BNames) (t : Loc) (st : BSess) : IProp GF :=
-  iprop(txFOf t ↦ st.tx ∗ pendOf t ↦ st.pend ∗ ownWTx st.tx γ.db st.C st.S)
+  iprop(txFOf t ↦ st.tx ∗ pendOf t ↦ st.pend ∗ ownWTx st.tx st.nm st.C st.S)
 
 /-- What a batch transaction's method reads of its backend: the backend field, the logger (not
 nil), the batch limit, the hooks, the batch lock, bbolt's database. -/
@@ -52,7 +52,7 @@ theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
-        sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+        sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗ bDB γ db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
   unfold isBackend isBackendXH
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
@@ -69,8 +69,8 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isBackend γ P W Pk b Pr ⊢
       ∃ (db : Loc) (path : GoString),
-        sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-        isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
+        sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+        bDB γ db ∗ bFile γ path ∗ dbFile db γ.db path := by
   iintro #Hb
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
@@ -86,8 +86,8 @@ theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
         sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-        sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-        isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
+        sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+        bDB γ db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   iintro #Hb
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, -, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
@@ -414,7 +414,8 @@ theorem batchGhost_step (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C
     (hO : ∀ L : VData, (∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → L.lookup nk = some v) →
       dlsW P st L → dlsW P st' L)
     (hK : ∀ m, P.RB m = true → st'.tk m = st.tk m) (hcw : st'.cw = st.cw) (c : Bool := false)
-    (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
+    (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
+    (hN : st'.nm = st.nm := by first | rfl | simp_all) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ batchGhost γ P st' c := by
   unfold batchGhost batchGhostAt trkSide
   iintro #Hbr' ⟨Hv, Hrest⟩
@@ -423,7 +424,7 @@ theorem batchGhost_step (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C
   icases Hrest with ⟨%n, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨Hk, Hrr⟩, Hfk, -, %Hok⟩
   ihave Hrr := rbrSide_congr γ P st st' hC hR c
     (fun h h1 h2 => by rw [hcw]; exact h h1 (by rw [← hc]; exact h2)) $$ Hrr
-  rw [hC, hR, trkHalf_eq γ P (S := st.S) (S' := st'.S) hS hB (tkI P st),
+  rw [hC, hR, hN, trkHalf_eq γ P (S := st.S) (S' := st'.S) hS hB (tkI P st),
     ← tkI_congr (fun m hm => ⟨hK m hm, by rw [hcw]⟩)]
   iexists n, w, u
   iframe
@@ -489,7 +490,8 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
     (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
-    (secured : Bool := false) :
+    (secured : Bool := false)
+    (hN : st'.nm = st.nm := by first | rfl | simp_all) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k ={⊤}=∗
       batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
@@ -498,7 +500,7 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
   imod rbWriteCell secured γ P st st' n k c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hc $Hrr] with ⟨Hb, Hc, Hrr⟩
-  rw [hC, hR, hS]
+  rw [hC, hR, hN, hS]
   ihave Hfk := fkHalf_mono γ P hF hV hD hOk $$ Hfk
   imodintro
   isplitl [Hv Hr Ha Hm Hu Ho Hk Hb Hrr Hfk]
@@ -564,7 +566,8 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
     (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
-    (secured : Bool := false) :
+    (secured : Bool := false)
+    (hN : st'.nm = st.nm := by first | rfl | simp_all) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
       batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k ∗ dlPut γ P n := by
   cases hsb : P.SB n
@@ -589,7 +592,7 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     icases Hk with ⟨⟨Hk, Hb⟩, Hrr⟩
     imod rbWriteCell secured γ P st st' n k c hC hR (by rw [hc]) hBT hB
       (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
-    rw [hC, hR, hS]
+    rw [hC, hR, hN, hS]
     imodintro
     iframe Hrp
     iexists n0, w, u
@@ -620,7 +623,8 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
     (hcwT : kc = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
     (hkc : kc = true → c = true)
     (hOk : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
-    (secured : Bool := false) :
+    (secured : Bool := false)
+    (hN : st'.nm = st.nm := by first | rfl | simp_all) :
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ hkPut γ P n k st.S -∗ rbPutCell secured γ P n st.S kc -∗
       fkPut γ n k ={⊤}=∗
       batchGhost γ P st' c ∗ hkPut γ P n k st'.S ∗ rbPutCell secured γ P n st'.S kc ∗ fkPut γ n k := by
@@ -630,7 +634,7 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
   imod rbWriteCell secured γ P st st' n kc c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
-  rw [hC, hR]
+  rw [hC, hR, hN]
   icases (hkPut_split γ P n k st.S).1 $$ Hhp with ⟨Hhp, Hop⟩
   imod fkHalf_put γ P (st := st) (st' := st') n k hF hFk hV hD hOk $$ Hfk Hfp Hop with ⟨Hfk, Hfp, Hop⟩
   ihave Hk2 : iprop(|==> (ghostVar γ.hkd (1 : Qp).half (hkData P st'.S) ∗ hkPutH γ P n k st'.S))
@@ -865,9 +869,10 @@ theorem batchGhostAt_take (γ : BNames) (P : BParams) (st : BSess) :
 write transaction (`UnsafeRange`'s capability). -/
 theorem batchLocked_rdB (γ : BNames) (P : BParams) (b : Loc) (st st' : BSess) (s : GoSlice)
     (v : GoString) (c : Bool := false) :
-    rdB γ.db st.tx s v ∗ batchLocked γ P b st' c ∗ ⌜st'.tx = st.tx⌝ ⊢
+    rdB st.nm st.tx s v ∗ batchLocked γ P b st' c ∗ ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ ⊢
       ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ batchLocked (GF := GF) γ P b st' c) := by
   iintro ⟨Hr, Hl, %Htx⟩
+  obtain ⟨Htx, Hnm⟩ := Htx
   unfold rdB
   icases Hr with (#Hs | #Hs)
   · iexists DFrac.discard
@@ -877,9 +882,9 @@ theorem batchLocked_rdB (γ : BNames) (P : BParams) (b : Loc) (st st' : BSess) (
   · unfold batchLocked batchLockedAt batchPhys
     icases Hl with ⟨%t, %db, #Ht, Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩,
       Hg, %Hwf⟩
-    rw [Htx]
-    icases ownWTx_live st.tx γ.db st'.C st'.S $$ Hwtx with ⟨%T, Hlive, Hback⟩
-    icases txBytes_acc st.tx γ.db s v 1 T $$ [Hs Hlive] with ⟨%dq, Hsv, Hclose⟩
+    rw [Htx, Hnm]
+    icases ownWTx_live st.tx st.nm st'.C st'.S $$ Hwtx with ⟨%T, Hlive, Hback⟩
+    icases txBytes_acc st.tx st.nm s v 1 T $$ [Hs Hlive] with ⟨%dq, Hsv, Hclose⟩
     · iframe Hlive
       iexact Hs
     iexists dq
@@ -914,20 +919,21 @@ with the same write transaction (the backend-compaction stage: the compaction jo
 its value together, mvcc's `rdCap2`): each read with half of bbolt's transaction. -/
 theorem batchLocked_rdB2 (γ : BNames) (P : BParams) (b : Loc) (st st' : BSess)
     (s1 s2 : GoSlice) (v1 v2 : GoString) :
-    rdB γ.db st.tx s1 v1 ∗ rdB γ.db st.tx s2 v2 ∗ batchLocked γ P b st' ∗ ⌜st'.tx = st.tx⌝ ⊢
+    rdB st.nm st.tx s1 v1 ∗ rdB st.nm st.tx s2 v2 ∗ batchLocked γ P b st' ∗ ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ ⊢
       ∃ dq1 dq2 : DFrac, s1 ↦*{dq1} v1 ∗ s2 ↦*{dq2} v2 ∗
         (s1 ↦*{dq1} v1 -∗ s2 ↦*{dq2} v2 -∗ batchLocked (GF := GF) γ P b st') := by
   iintro ⟨Hr1, Hr2, Hl, %Htx⟩
+  obtain ⟨Htx, Hnm⟩ := Htx
   unfold batchLocked batchLockedAt batchPhys
   icases Hl with ⟨%t, %db, #Ht, Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩,
     Hg, %Hwf⟩
-  rw [Htx]
-  icases ownWTx_live st.tx γ.db st'.C st'.S $$ Hwtx with ⟨%T, Hlive, Hback⟩
-  have hf := (txLive_fractional (GF := GF) st.tx γ.db T).fractional (1 : Qp).half (1 : Qp).half
+  rw [Htx, Hnm]
+  icases ownWTx_live st.tx st.nm st'.C st'.S $$ Hwtx with ⟨%T, Hlive, Hback⟩
+  have hf := (txLive_fractional (GF := GF) st.tx st.nm T).fractional (1 : Qp).half (1 : Qp).half
   rw [Qp.half_add_half] at hf
   icases hf.1 $$ Hlive with ⟨Hl1, Hl2⟩
-  icases rdB_acc γ.db st.tx s1 v1 _ T $$ [$Hr1 $Hl1] with ⟨%dq1, Hs1, Hc1⟩
-  icases rdB_acc γ.db st.tx s2 v2 _ T $$ [$Hr2 $Hl2] with ⟨%dq2, Hs2, Hc2⟩
+  icases rdB_acc st.nm st.tx s1 v1 _ T $$ [$Hr1 $Hl1] with ⟨%dq1, Hs1, Hc1⟩
+  icases rdB_acc st.nm st.tx s2 v2 _ T $$ [$Hr2 $Hl2] with ⟨%dq2, Hs2, Hc2⟩
   iexists dq1, dq2
   iframe Hs1 Hs2
   iintro Hs1 Hs2
@@ -946,7 +952,7 @@ theorem batchLocked_rdB2 (γ : BNames) (P : BParams) (b : Loc) (st st' : BSess)
 /-- The batch lock's ghost share, held, with the `Unlock` window flag `win`. -/
 def batchGhostW (γ : BNames) (P : BParams) (st : BSess) (win : Bool) (c : Bool := false) : IProp GF :=
   iprop((if win then batchViewQ0 γ P st else batchViewQ γ P st) ∗
-    ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), win) ∗
+    ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), win, st.nm) ∗
       ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       trkSide γ P st c ∗ fkHalf γ P st ∗ bufRc st ∗ ⌜bgOk P st false n w u⌝)
@@ -987,9 +993,9 @@ lent the batch lock holder's view of it** (`rtHeldBL`, `LockInsideApply`'s hook 
 transaction `rtx` and readers' state `rv`. What a caller whose hook needs no read passes to `LockInsideApply`. -/
 theorem hookBL_of_triple (γ : BNames) (P : BParams) (b : Loc) (Pk Pre Q : IProp GF) (f : GoFunc) :
     iprop(□ {{ Pk ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) ⊢
-      □ (∀ (rtx : Loc) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }} (App (Val #f) (Val #()))
-        {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}) := by
-  iintro #H !> %rtx %rv !> %Φ ⟨HPk, Hpre, HR⟩ HΦ
+      □ (∀ (rtx : Loc) (nm : DBNames) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx nm rv }} (App (Val #f) (Val #()))
+        {{ RET #(); Q ∗ rtHeldBL γ P b rtx nm rv }}) := by
+  iintro #H !> %rtx %nm %rv !> %Φ ⟨HPk, Hpre, HR⟩ HΦ
   iapply H $$ [HPk Hpre]
   · iframe
   inext
@@ -1033,11 +1039,11 @@ abbrev batchTxBuffered.UnsafeDelete.specCell (secured : Bool) : Prop :=
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗
-      (if own then key ↦*{dk} kb else txBytes st.tx γ.db key kb) ∗
+      (if own then key ↦*{dk} kb else txBytes st.tx st.nm key kb) ∗
       rbPutCell secured γ P bi.name st.S k ∗ dlPut γ P bi.name }}
     (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafeDelete")) (Val #bk)) (Val #key))
   {{ RET #(); batchLocked γ P b (st.del bi kb k) c ∗
-      (if own then key ↦*{dk} kb else txBytes st.tx γ.db key kb) ∗ rbPutCell secured γ P bi.name (st.del bi kb k).S k ∗
+      (if own then key ↦*{dk} kb else txBytes st.tx st.nm key kb) ∗ rbPutCell secured γ P bi.name (st.del bi kb k).S k ∗
       dlPut γ P bi.name }}
 
 end preds

@@ -140,7 +140,7 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
     iintro %j %e %k %v %He
     wp_start as ⟨⟨visitor, dups, HM, HI⟩, Hl, %Hk, #Hkb, #Hvb⟩
     wp_auto
-    icases txBytes_acc rtx γ.db k e.1 q _ $$ [$Hkb $Hl] with ⟨%dk, Hkp, Hkback⟩
+    icases txBytes_acc rtx nm k e.1 q _ $$ [$Hkb $Hl] with ⟨%dk, Hkp, Hkback⟩
     wp_apply wp_bytes_to_string $$ Hkp as Hkp
     ispecialize Hkback $$ Hkp
     wp_apply wp_map_lookup2 $$ HM as HM
@@ -211,8 +211,8 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
   -- the buffer's entries
   wp_apply (hFE (rbufOf base) dq m Pb rv.2 bk bi fn
       (fun i => iprop(I ((es.filter (fun e => !decide (e.1 ∈ bf.map Prod.fst))).length + i) ∗
-        txLive rtx γ.db q (bbolt.TxView.ro rv.1)))
-      (fun err => iprop(txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗ ∃ i : Nat,
+        txLive rtx nm q (bbolt.TxView.ro rv.1)))
+      (fun err => iprop(txLive rtx nm q (bbolt.TxView.ro rv.1) ∗ ∃ i : Nat,
         ⌜i < (es.filter (fun e => !decide (e.1 ∈ bf.map Prod.fst)) ++ bf).length⌝ ∗ E i err)))
     $$ [$Hrb HI Hlive] as %err ⟨Hrb, Hres⟩
   · rw [hbf]

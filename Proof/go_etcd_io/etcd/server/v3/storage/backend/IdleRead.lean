@@ -37,12 +37,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **The idle-read law**: a reader holding the shared read transaction at `rv`, with the idle part of
 a tracked bucket `n` of the table at `r` and its claim token, sees `bktOf r n` in `n`
 (`rvBkt P rv n`); everything is handed back. -/
-theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp)
+theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp)
     (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
-    iprop(rtHeldF (GF := GF) γ P b rtx rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+    iprop(rtHeldF (GF := GF) γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
       rbClaimToks γ P (fun k => k = n)) ⊢
-      |={E}=> iprop(rtHeldF γ P b rtx rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+      |={E}=> iprop(rtHeldF γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
         rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
   iintro ⟨Hh, Hc, Htk⟩
   unfold rbClaimToks
@@ -104,12 +104,12 @@ theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RVi
     cases Hv
 
 /-- The same of `rtHeld` (`rtHeldF` at `readTx`'s own share). -/
-theorem rtHeld_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+theorem rtHeld_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
     (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
-    iprop(rtHeld (GF := GF) γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+    iprop(rtHeld (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
       rbClaimToks γ P (fun k => k = n)) ⊢
-      |={E}=> iprop(rtHeld γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+      |={E}=> iprop(rtHeld γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
         rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
   rw [rtHeld_eq]
   exact rtHeldF_rbOwnIn_idle γ P b rtx rv _ n r hBT hRB E hE
@@ -154,11 +154,11 @@ theorem rbClaimToks_noClaim (γ : BNames) (P : BParams) (S : GoString → Prop) 
 /-- **The idle-read law over `rbNoClaim`**: a reader holding the shared read transaction at `rv`, with the idle
 part of a tracked bucket `n` of the table at `r`, `n` among the never-claimed buckets `S`, sees `bktOf r n` in `n`;
 the part is handed back. -/
-theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (S : GoString → Prop)
+theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (S : GoString → Prop)
     (n : GoString) (r : GMap GoString BktData) (hS : S n) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) :
-    iprop(rtHeld (GF := GF) γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
-      |={⊤}=> iprop(rtHeld γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+    iprop(rtHeld (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
+      |={⊤}=> iprop(rtHeld γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
   have hset : ∀ k, S k ↔ (k = n ∨ (S k ∧ k ≠ n)) := by
     intro k; by_cases hk : k = n
     · subst hk; exact ⟨fun _ => Or.inl rfl, fun _ => hS⟩

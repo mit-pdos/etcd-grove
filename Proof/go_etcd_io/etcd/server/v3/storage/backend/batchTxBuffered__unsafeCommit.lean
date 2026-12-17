@@ -75,7 +75,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       armStep γ P W Pk γ.db.ns F st.S n →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
-          bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
+          bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
           sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
           (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
@@ -83,12 +83,12 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
           ⌜st.pend = W64 0 → st.S = st.C⌝ }}
         (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
       {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-          ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
+          ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
               dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
            (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
             ∃ tx' : Loc, txFOf t ↦ tx' ∗
               (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
-               else iprop(ownWTx tx' γ.db st.S st.S ∗ txDB tx' γ.db db ∗
+               else iprop(ownWTx tx' nm st.S st.S ∗ txDB tx' nm db ∗
                  dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }})
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
     ∀ (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF)
@@ -278,7 +278,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
   icombine Hrt HrtB gives %HeqB
   subst HeqB
-  ihave HphB : rtPhB γ P rt rtxB (st.C, st.R) $$ [HphB]
+  ihave HphB : rtPhB γ P rt rtxB nm (st.C, st.R) $$ [HphB]
   · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R]]
     iexact HphB
   icases rtRes_cm_join γ P rt st.C st.R rtx rtxB cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $Hhkc $HphB]
@@ -409,7 +409,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
-      ihave Hrd2 : iprop(txLive txr γ.db 1 (bbolt.TxView.ro st'.C) ∗ rdRest γ.db) $$ [Hrd]
+      ihave Hrd2 : iprop(txLive txr nm 1 (bbolt.TxView.ro st'.C) ∗ rdRest nm) $$ [Hrd]
       · iexact Hrd
       icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.C, st'.R.reset)) L'
@@ -434,7 +434,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
       -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
-      ihave HB : (∃ rtx, rtPhB γ P rt rtx (st'.C, st'.R.reset)) $$ [HB]
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm (st'.C, st'.R.reset)) $$ [HB]
       · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.C st'.tx m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
@@ -485,7 +485,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
-      ihave Hrd2 : iprop(txLive txr γ.db 1 (bbolt.TxView.ro st'.S) ∗ rdRest γ.db) $$ [Hrd]
+      ihave Hrd2 : iprop(txLive txr nm 1 (bbolt.TxView.ro st'.S) ∗ rdRest nm) $$ [Hrd]
       · iexact Hrd
       icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
@@ -510,7 +510,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
       -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
-      ihave HB : (∃ rtx, rtPhB γ P rt rtx (st'.S, st'.R.reset)) $$ [HB]
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm (st'.S, st'.R.reset)) $$ [HB]
       · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.S tx' m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg

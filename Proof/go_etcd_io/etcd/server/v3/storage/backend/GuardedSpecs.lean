@@ -723,41 +723,41 @@ abbrev backend.readTx.RLock.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rdTok γ P b ∗ bOpen γ qo }}
     (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RLock")) (Val #()))
-  {{ RET #(); ∃ (rtx : Loc) (rv : RView), rtHeld γ P b rtx rv ∗ bOpen γ qo }}
+  {{ RET #(); ∃ (rtx : Loc) (nm : DBNames) (rv : RView), rtHeld γ P b rtx nm rv ∗ bOpen γ qo }}
 
 abbrev backend.readTx.RUnlock.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView),
+    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) {nm : DBNames} (rv : RView),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv }}
+      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx nm rv }}
     (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RUnlock")) (Val #()))
   {{ RET #(); rdTok γ P b }}
 
 abbrev backend.readTx.UnsafeRange.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView)
+    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) {nm : DBNames} (rv : RView)
     (p : Qp) (bk : GoInterface) (bi : BucketInfo) (key endKey : GoSlice) (kb eb : GoString)
     (dk de : DFrac) (limit : w64),
   (endKey = slice.nil ↔ eb = []) → (sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) → P.has bi →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldF γ P b rtx rv p ∗
+      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldF γ P b rtx nm rv p ∗
       isBucket bk bi ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb }}
     (App (App (App (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"UnsafeRange")) (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
-  {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldF γ P b rtx rv p ∗
-      key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }}
+  {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldF γ P b rtx nm rv p ∗
+      key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd nm rtx keys vals (rtRange rv bi kb eb limit) }}
 
 abbrev backend.readTx.UnsafeRange.specBLG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView)
+    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) {nm : DBNames} (rv : RView)
     (bk : GoInterface) (bi : BucketInfo) (key endKey : GoSlice) (kb eb : GoString)
     (dk de : DFrac) (limit : w64),
   (endKey = slice.nil ↔ eb = []) → (sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) → P.has bi →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldBL γ P b rtx rv ∗
+      isBackendG G γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldBL γ P b rtx nm rv ∗
       isBucket bk bi ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb }}
     (App (App (App (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"UnsafeRange")) (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
-  {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldBL γ P b rtx rv ∗
-      key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }}
+  {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldBL γ P b rtx nm rv ∗
+      key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd nm rtx keys vals (rtRange rv bi kb eb limit) }}
 
 abbrev backend.batchTx.UnsafeCreateBucket.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
@@ -838,7 +838,7 @@ abbrev backend.batchTx.commit.specG : Prop :=
   armStep γ P W Pk γ.db.ns F st.S n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
-      bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
+      bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
       sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
@@ -846,12 +846,12 @@ abbrev backend.batchTx.commit.specG : Prop :=
       ⌜st.pend = W64 0 → st.S = st.C⌝ }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
+      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
        (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
           (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
-           else iprop(ownWTx tx' γ.db st.S st.S ∗ txDB tx' γ.db db ∗
+           else iprop(ownWTx tx' nm st.S st.S ∗ txDB tx' nm db ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }}
 
 abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=

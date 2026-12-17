@@ -129,7 +129,7 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
   · iframe
   -- not cached: `txMu.Lock()`, the bucket from the transaction, cached
   wp_join iprop(∃ (bkv : Loc) (lh : Bool), bucket_ptr ↦ bkv ∗ lockHeld_ptr ↦ lh ∗
-      bktFact γ rtx rv.1 bi.name bkv ∗ rtxOf base ↦{dq} rtx ∗ txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗
+      bktFact γ rtx nm rv.1 bi.name bkv ∗ rtxOf base ↦{dq} rtx ∗ txLive rtx nm q (bbolt.TxView.ro rv.1) ∗
       baseReadTx_ptr ↦ base ∗ bucketType_ptr ↦ GoInterface.ok bo ∗ bn_ptr ↦ bi.id ∗
       rbktOf base ↦{dq} cm ∗
       (if lh then sync.ownRWMutexWLocked tm (fun q => tmTok γ q) ∗ ghostVar γ.txa 1 ()
@@ -156,7 +156,7 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
       with ⟨%M', HM, #Hf'⟩
     wp_apply +noauto wp_mapInsert $$ HM as HM
     ihave #Hf'' := cmFacts_insert γ P rtx rv.1 M' bi bkv Hhas $$ [Hf' Hbf]
-    · iframe #; unfold bktFact; iexact Hbf
+    · iframe #; unfold bktFact; iexact nm Hbf
     imod intv_return γ P rtx cm rv.1 1 _ ⊤ (by solve_ndisj) $$ [$Hintv $HM $Hf''] with Hta
     wp_auto
     isplitr

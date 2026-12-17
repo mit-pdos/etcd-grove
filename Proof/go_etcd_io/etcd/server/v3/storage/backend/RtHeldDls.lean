@@ -112,12 +112,12 @@ theorem dlsOwnM_insert (E : CoPset) (γ : BNames) (X : VData) (nk : GoString × 
 /-- **`rtHeldDlsLaw` over the strengthening** (`dlsOwnM` for `dlsOwn`): from the projection law the
 strengthened `rtCore` would give (`hCov`, `rtHeld_clean`'s pattern), the law. -/
 theorem rtHeldDlsLawM_of
-    (hCov : ∀ (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q : Qp) (vd : VData),
-      rtHeld (GF := GF) γ P b rtx rv ∗ bViewC γ q vd true ⊢
-        rtHeld γ P b rtx rv ∗ bViewC γ q vd true ∗ dlCov γ P (vData P rv) vd)
-    (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q : Qp) (vd : VData) (X : VData) :
-    rtHeld (GF := GF) γ P b rtx rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ⊢
-      rtHeld γ P b rtx rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ∗
+    (hCov : ∀ (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData),
+      rtHeld (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ⊢
+        rtHeld γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlCov γ P (vData P rv) vd)
+    (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) (X : VData) :
+    rtHeld (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ⊢
+      rtHeld γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ∗
       ⌜∀ nk, P.SB nk.1 = true → P.HB nk.1 = false → vd.lookup nk ≠ none →
         (vData P rv).lookup nk = none → X.lookup nk ≠ none⌝ := by
   iintro ⟨Hh, Hv, Hx⟩

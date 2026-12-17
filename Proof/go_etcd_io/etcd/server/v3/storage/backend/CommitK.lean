@@ -211,8 +211,8 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-        txLive tx γ.db 1 (wView D S G) ⊢
-      |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ txLive tx γ.db 1 (wView D S G) ∗
+        txLive tx nm 1 (wView D S G) ⊢
+      |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ txLive tx nm 1 (wView D S G) ∗
         □ Out D := by
   iintro ⟨#Hinv, Hopn, Htx⟩ Hnc
   iunfold cmtInvKcH at Hinv

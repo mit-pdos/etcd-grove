@@ -37,8 +37,8 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ q ∗
-        txLive tx γ.db 1 (wView D S G) ∗ R ∗ notCrashed ⊢
-      |={E}=> bOpen γ q ∗ txLive tx γ.db 1 (wView D S G) ∗
+        txLive tx nm 1 (wView D S G) ∗ R ∗ notCrashed ⊢
+      |={E}=> bOpen γ q ∗ txLive tx nm 1 (wView D S G) ∗
         notCrashed ∗ Q := by
   iintro ⟨#Hinv, Hopn, Htx, HR, Hnc⟩
   iunfold cmtInvKcH at Hinv
@@ -100,8 +100,8 @@ theorem cmtK_sync_updateW (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs
     (tx : Loc) (D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
     ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ bOpen γ q -∗
-        ownWTx tx γ.db D D -∗ notCrashed -∗ R ={E}=∗
-      bOpen γ q ∗ ownWTx tx γ.db D D ∗ notCrashed ∗ Q := by
+        ownWTx tx nm D D -∗ notCrashed -∗ R ={E}=∗
+      bOpen γ q ∗ ownWTx tx nm D D ∗ notCrashed ∗ Q := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [ownWTx, ownWTxG, txLive, onFs_none hfs]
     iintro - - ⟨%G, H, -⟩

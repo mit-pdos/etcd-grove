@@ -84,7 +84,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
   armStep γ P W Pk γ.db.ns F S n →
   γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ.db D ∗ backend.txDB tx γ.db db ∗
-      ownWTx tx γ.db D S ∗ cmtInv γ P W Pk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
+      ownWTx tx nm D S ∗ cmtInv γ P W Pk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then stopPay γ else iprop(F ∗ cntLb γ n)) }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
@@ -319,7 +319,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   armStep γ P W Pk γ.db.ns F S n →
   γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ.db D ∗ backend.txDB tx γ.db db ∗
-      ownWTx tx γ.db D S ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
+      ownWTx tx nm D S ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCertR γ P W Pkh Pr F D S md Hk ∗ £ 1 }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
@@ -440,8 +440,8 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (tx : Loc) (D S : backend.Data)
     (md : BMode hlc GF) {Hk : Data → IProp GF} :
     cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-      ownWTx tx γ.db D S ⊢
-    |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownWTx tx γ.db D S ∗ bSynced γ D := by
+      ownWTx tx nm D S ⊢
+    |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownWTx tx nm D S ∗ bSynced γ D := by
   cases md with
   | plain =>
     simp only [cmtInvMH, BMode.tagOf]
@@ -502,7 +502,7 @@ theorem backend.batchTx.commit.wp_proofG
   unfold btW
   icases Hw with ⟨Htxf, Hpend, Hwtx⟩
   icases ownWTx_live st.tx γ.db st.C st.S $$ Hwtx with ⟨%Tw, Hlive, Hback⟩
-  icases persistent_entails_right (txLive_nonnull st.tx γ.db 1 Tw) $$ Hlive with ⟨%Hnn, Hlive⟩
+  icases persistent_entails_right (txLive_nonnull st.tx st.nm 1 Tw) $$ Hlive with ⟨%Hnn, Hlive⟩
   ihave Hwtx := Hback $$ Hlive
   wp_auto
   rw [decide_eq_false Hnn]

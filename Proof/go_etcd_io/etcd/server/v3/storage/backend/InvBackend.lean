@@ -1297,7 +1297,7 @@ instance wgInv_persistent (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (w
 
 /-- **The protocol's body after a later**, given the database: its pool's transaction is not
 timeless (`txLive_later`), the rest is. -/
-theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (γwg : sync.WaitGroupNames)
+theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) {nm : DBNames} (D : Data) (γwg : sync.WaitGroupNames)
     (γw γo γt : GName) :
     isDB (GF := GF) db nm ⊢ ▷ wgBody γ rtx nm D γwg γw γo γt -∗ ◇ wgBody γ rtx nm D γwg γw γo γt := by
   iintro #Hdb Hb

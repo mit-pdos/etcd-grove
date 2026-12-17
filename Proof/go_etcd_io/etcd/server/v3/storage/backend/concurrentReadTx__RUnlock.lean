@@ -30,9 +30,9 @@ theorem backend.wg_wgi_mask_r : (↑(bN.@"wg") : CoPset) ⊆ ⊤ \ ↑(bN.@"wgi"
 
 /-- A reader's `txWg.Done()`: its share given back to the interval's protocol, for its budget
 token. -/
-theorem backend.wp_rdDone (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : GName) (k : Nat)
+theorem backend.wp_rdDone (γ : BNames) (rtx : Loc) {nm : DBNames} (D : Data) (wg : Loc) (γw γo γt : GName) (k : Nat)
     (q : Qp) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ □ wgInv γ rtx D wg γw γo γt ∗ rdShare γ rtx D γo k q }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ □ wgInv γ rtx nm D wg γw γo γt ∗ rdShare γ rtx nm D γo k q }}
       (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Done")) (Val #()))
     {{ RET #(); ownToks γ.rdt 1 }} := by
   iintro %Φ ⟨#Hsync, #Hwgi, Hsh⟩ HΦ
@@ -66,7 +66,7 @@ theorem backend.wp_rdDone (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw �
   iintro Hwgo
   imod Hmask with -
   imod ghost_map_delete $$ Hoa Hrc with Hoa
-  ihave Hpool := (txLive_fractional rtx γ.db (bbolt.TxView.ro D)).fractional pool q |>.2 $$ [Hpool Hlive]
+  ihave Hpool := (txLive_fractional rtx nm (bbolt.TxView.ro D)).fractional pool q |>.2 $$ [Hpool Hlive]
   · iframe
   imod Hclose $$ [Hwgo Hoa Hpool Htoks Hrr Hw] with -
   · inext
