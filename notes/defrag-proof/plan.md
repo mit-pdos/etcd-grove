@@ -258,3 +258,24 @@ knowledge (`idxCert`, `idxNevLb`) but neither of the other two. Design (untruste
 
 Until this lands, `mvcc.store.scheduleCompaction.wp_proof` does not build on this branch (a known break,
 untrusted; no `sorry` was added).
+
+## The pin bump's and the job slot's fingerprint changes (approved by coordinator-E, #92, 2026-12-17)
+
+`etc/tcb-report.py --check` on `defrag-land/2026-12-17` (lean `9fa4edade04` as the previous run) names, for 20
+axioms whose text is unchanged, two causes: the translated `store.scheduleCompaction.impl` (the fork's
+`3677461a6`, 19 of them) and the ghost additions (`mvcc.StoreNames`/`PhysNames` with `jslot`, `physOk` with
+`idxJobSlot`, `compactTok` with `jobSlotKey`). Where each axiom has the changed definitions (pre: it claims
+less; post: it claims more, which needs a producer):
+
+| axiom | reaches | `physOk`/`compactTok` in | verdict |
+|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | `physOk`, `compactTok`, `StoreNames`, `sc.impl` | pre (`isServerReqM`, `isServerReadM`, `srvLessorRd`); the post's only server fact, `leaseTTLRow s γl`, is a wand's premise | consumes |
+| `EtcdServer.rangeStream.implOk` | same | pre (`isServerReqM`, `isServerReadM`); post gives back `mvccReaders E.γ 1`, `srvLgReader s` as taken | consumes |
+| `etcd_dist.Serve_dist.wp_proof` | same | pre (`memberUpAt`/`memberUpL` of a server `NewServer` built); post `True` | consumes |
+| `etcd_dist.Watch_dist.wp_proof`, `RequestProgress_dist`, `authd.WatchOn_dist`, `authd.Lease_{GrantOn,LeasesOn,RevokeOn,TimeToLiveOn}_dist` | `physOk`, `StoreNames`, `sc.impl` | pre (the cluster table's member facts); posts: the response, the channel and its cursor, `levelTok`, client errors | consume |
+| `EtcdServer.monitor{ClusterVersions,StorageVersion}.implOk`, `bootstrap.{wp_proofOne,wp_proofRestart,wp_proofUnserved,wp_proof_dist}`, `etcd_noRefusal` | `StoreNames` (as a type of ghost values: the countable instance), `sc.impl` (all but `etcd_noRefusal`) | neither: no resource at `jslot` | names only |
+| `txn.WarnOf{Expensive,Failed}Request.implOk`, `v3rpc.logUnaryRequestStats.implOk` | `sc.impl` only | neither | code only |
+
+No axiom produces `physOk` or `compactTok` in a post. The only producers are `mvcc.NewStore` (`NewStoreR`,
+`Api/NewStoreTimer`) and `store.Restore` (both branches), which are proved and allocate `jslot` and the slot from
+a real spare reader slot of the new index (`rep_nReaders_job`).
