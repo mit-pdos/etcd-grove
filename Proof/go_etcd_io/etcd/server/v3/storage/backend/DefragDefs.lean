@@ -39,6 +39,15 @@ def catchUpOk (D Dt : bbolt.Data) (lk : GMap GoString GoString) : Prop :=
     (∀ kk v, m.lookup kk = some v → md.lookup kk = some v) ∧
     (∀ k, lk.lookup n = some k → bktUpTo md k m)
 
+/-- **What the bulk copy leaves** (`defragdbAndTrackLastKeys`, `backend.go:871`), of the live data `D` its
+read transaction saw: the temporary database's committed data `Dt` holds some of `D`'s buckets, each whole,
+and only safe-range ones (the registry's: `key`); a recorded last key `k` of a bucket is one of its keys and
+its largest (every key of the copy is at or below it, in `GoStringLt`). -/
+def bulkOk (D Dt : bbolt.Data) (lk : GMap GoString GoString) : Prop :=
+  (∀ n m, Dt.lookup n = some m → n = go!"key" ∧ D.lookup n = some m) ∧
+  (∀ n k, lk.lookup n = some k → ∃ m, Dt.lookup n = some m ∧ m.lookup k ≠ none ∧
+    ∀ kk, m.lookup kk ≠ none → ¬ go.GoStringLt k kk)
+
 end backend
 
 end EtcdGrove
