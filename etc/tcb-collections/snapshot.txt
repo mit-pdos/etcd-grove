@@ -24,19 +24,19 @@ axiom DescribeConfChange.wp_proof 17844206710644389061
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom http.Flush_implOk 3650842054777160745
-axiom http.NewRequest_implOk 4895328893406367438
+axiom http.Flush_implOk 5363406697988220245
+axiom http.NewRequest_implOk 17023138822045602526
 axiom http.ReadAll_resp_okP 12215938217055051830
-axiom http.RespCloseAny_implOk 16652408301792190080
-axiom http.RespClose_implOk 969035756247185472
+axiom http.RespCloseAny_implOk 2188694465513204264
+axiom http.RespClose_implOk 1889265963463574256
 axiom http.URLStringAny_ok 12078489732977416786
 axiom http.URLString_okP 7909298067809791117
-axiom http.WithContext_implOk 16779214580839001919
+axiom http.WithContext_implOk 2198757436242925147
 axiom http.reqURL_okP 14892548831999000795
 axiom http.respReadAny_of_okP 17133405051846598776
-axiom http.respRead_implOk 10260894587074779064
-axiom http.respWrite_implOk 6432337382464470128
-axiom httputil.GracefulClose.implOk 10980638988754077908
+axiom http.respRead_implOk 17977152249752211128
+axiom http.respWrite_implOk 8664846269671995952
+axiom httputil.GracefulClose.implOk 13320150639094925628
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -53,12 +53,12 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 545832740193913884
+axiom rafthttp.addPeerToProber.implOk 18098326697895585080
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
-axiom storage.NewBackendQuota.wp_proof 17643203638311633456
+axiom storage.NewBackendQuota.wp_proof 8471728786822334804
 axiom strings.ToLower.implOk 14179716517871294689
 axiom types.NewURLs.implOk 1051303207176556324
 axiom zap.Stack.implOk 9221018875979401598
@@ -140,7 +140,6 @@ opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
-opaque Perennial.net.http.MaxBytesReader.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
@@ -163,12 +162,12 @@ opaque Perennial.net.http.gzipReader.Close.impl
 opaque Perennial.net.http.gzipReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
-opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.net.http.noBody.Read.impl
 opaque Perennial.net.http.response.Flush.impl
 opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
+opaque Perennial.net.http.response.requestTooLarge.impl
 opaque Perennial.net.netip.Addr.Is4.impl
 opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
