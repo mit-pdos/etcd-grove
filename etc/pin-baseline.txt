@@ -5,40 +5,24 @@
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
 cs WithRequireLeader.implOk .Value via context.foreignCtxValue
 dyn bootstrap.wp_proofOne .?
-dyn bootstrap.wp_proofOne .Add
 dyn bootstrap.wp_proofOne .Error
 dyn bootstrap.wp_proofOne .Is
-dyn bootstrap.wp_proofOne .Observe
-dyn bootstrap.wp_proofOne .OnPreCommitUnsafe
 dyn bootstrap.wp_proofOne .Unwrap
-dyn-cb bootstrap.wp_proofOne .String
 interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
-dyn bootstrap.wp_proofRestart .Add
 dyn bootstrap.wp_proofRestart .Error
 dyn bootstrap.wp_proofRestart .Is
-dyn bootstrap.wp_proofRestart .Observe
-dyn bootstrap.wp_proofRestart .OnPreCommitUnsafe
 dyn bootstrap.wp_proofRestart .Unwrap
-dyn-cb bootstrap.wp_proofRestart .String
 interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
-dyn bootstrap.wp_proofUnserved .Add
 dyn bootstrap.wp_proofUnserved .Error
 dyn bootstrap.wp_proofUnserved .Is
-dyn bootstrap.wp_proofUnserved .Observe
-dyn bootstrap.wp_proofUnserved .OnPreCommitUnsafe
 dyn bootstrap.wp_proofUnserved .Unwrap
-dyn-cb bootstrap.wp_proofUnserved .String
 interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
-dyn bootstrap.wp_proof_dist .Add
 dyn bootstrap.wp_proof_dist .Error
 dyn bootstrap.wp_proof_dist .Is
-dyn bootstrap.wp_proof_dist .Observe
-dyn bootstrap.wp_proof_dist .OnPreCommitUnsafe
 dyn bootstrap.wp_proof_dist .Unwrap
-dyn-cb bootstrap.wp_proof_dist .String
 interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
@@ -75,13 +59,11 @@ dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Error
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Get
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Is
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Put
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .String
 dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Unwrap
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.Serve_dist.wp_proof .?
@@ -137,7 +119,6 @@ dyn-cb etcd_dist.Serve_dist.wp_proof .LeaseGrant
 dyn-cb etcd_dist.Serve_dist.wp_proof .LeaseRevoke
 dyn-cb etcd_dist.Serve_dist.wp_proof .Lookup
 dyn-cb etcd_dist.Serve_dist.wp_proof .MemberID
-dyn-cb etcd_dist.Serve_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.Serve_dist.wp_proof .Put
 dyn-cb etcd_dist.Serve_dist.wp_proof .Range
 dyn-cb etcd_dist.Serve_dist.wp_proof .Revision
@@ -148,7 +129,6 @@ dyn-cb etcd_dist.Serve_dist.wp_proof .RoleGet
 dyn-cb etcd_dist.Serve_dist.wp_proof .RoleGrantPermission
 dyn-cb etcd_dist.Serve_dist.wp_proof .RoleList
 dyn-cb etcd_dist.Serve_dist.wp_proof .RoleRevokePermission
-dyn-cb etcd_dist.Serve_dist.wp_proof .String
 dyn-cb etcd_dist.Serve_dist.wp_proof .Term
 dyn-cb etcd_dist.Serve_dist.wp_proof .Txn
 dyn-cb etcd_dist.Serve_dist.wp_proof .Unwrap
@@ -207,13 +187,11 @@ dyn-cb etcd_dist.Watch_dist.wp_proof .Error
 dyn-cb etcd_dist.Watch_dist.wp_proof .Get
 dyn-cb etcd_dist.Watch_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.Watch_dist.wp_proof .Is
-dyn-cb etcd_dist.Watch_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.Watch_dist.wp_proof .Put
 dyn-cb etcd_dist.Watch_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.Watch_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.Watch_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.Watch_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.Watch_dist.wp_proof .String
 dyn-cb etcd_dist.Watch_dist.wp_proof .Unwrap
 cs etcd_dist.Watch_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .?
@@ -249,13 +227,11 @@ dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .String
 dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unwrap
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .?
@@ -291,13 +267,11 @@ dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .String
 dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unwrap
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .?
@@ -333,13 +307,11 @@ dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .String
 dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unwrap
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .?
@@ -375,13 +347,11 @@ dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .String
 dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unwrap
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Value via context.foreignCtxValue
 dyn etcd_dist.authd.WatchOn_dist.wp_proof .?
@@ -417,13 +387,11 @@ dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Error
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Get
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .GetRequestMetadata
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .OnPreCommitUnsafe
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Put
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .RecvMsg
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .RequireTransportSecurity
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .ResolveNow
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .String
 dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Unwrap
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via context.foreignCtxValue
 dyn-cb etcd_noRefusal .AddEvent

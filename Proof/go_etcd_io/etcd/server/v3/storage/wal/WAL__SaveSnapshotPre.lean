@@ -104,6 +104,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
+  icases Hhspec with ⟨#Hhspec, -⟩
   wp_if_destruct
   · wp_apply wp_Duration as %f1 -
     wp_apply wp_Duration as %f2 -

@@ -78,8 +78,14 @@ def stringMethodWith (R : IProp GF) (ii : GoInterfaceOk) (m : GoString) : IProp 
 - an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`; `fmt` checks
   `error` before `Stringer`, so `String` is never called);
 - a **Stringer** under a method verb: `String() string`, no `Format`, and no `Error() string`
-  (so Go's `case error` does not match), and `String()` returns given `R` (`os.FileMode`,
-  `*Options`);
+  (so Go's `case error` does not match), and `String()` returns given `R`, of one of the two types
+  bbolt passes (`os.FileMode`, i.e. `fs.FileMode`, and `*Options`; 2026-12-16, #94 pin428 G3,
+  coordinator-E 7790513163: the type pinned at the value, so that the logger's contract claims only
+  those two `String` methods; a restriction of the contract's precondition, so a claim-less of a
+  `boltLogger`: Go, bbolt `8ca0aa7c0`, `db.go:217`, `Open` logs `mode` (`os.FileMode`) and `options`
+  (`*Options`) with `%s`, the only Stringer arguments of the verified code's logging calls
+  (`Open/FileModeString.lean`, `Open/LogFmt.lean`; every other one is a string, an integer, a `[]byte`
+  or an error));
 - a **`[]byte`** (a key, `%q`/`%s`; `fmt` formats it directly) whose bytes `R` lends.
 `GoString` is never called (no `%#v`: `fmtVerbs`), and `%w` is excluded, so no argument is printed
 by reflection through a pointer. -/
@@ -89,7 +95,8 @@ def logArgOk (R : IProp GF) (v : w8) : GoInterface → IProp GF
       (⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)) ∨
       (⌜methodSet ii.ty !! go!"Format" = none ∧
           methodSet ii.ty !! go!"Error" ≠ some noArgStringSig ∧
-          methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs⌝ ∗
+          methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs ∧
+          (ii.ty = io.fs.FileMode.ty ∨ ii.ty = go.GoType.PointerType Options.ty)⌝ ∗
         stringMethodWith R ii go!"String") ∨
       (∃ (s : GoSlice) (b : GoString),
         ⌜ii.ty = go.GoType.SliceType go.byte ∧ ii.v = #s⌝ ∗

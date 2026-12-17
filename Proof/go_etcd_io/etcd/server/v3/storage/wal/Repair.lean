@@ -653,6 +653,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       iunfold wal.metricsInit at Hmet
       icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
       iunfold wal.histSpec at Hhspec
+      icases Hhspec with ⟨#Hhspec, -⟩
       wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
       try wp_auto
       haveI _hni : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩

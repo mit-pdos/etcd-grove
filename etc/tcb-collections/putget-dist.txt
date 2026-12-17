@@ -13,8 +13,8 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/putget-dist.txt [--check [--update]]
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness\.lean$
 axiom Client.Close.implOk 17249569943269127771
-axiom EtcdServer.monitorClusterVersions.implOk 5205427352381833485
-axiom EtcdServer.monitorStorageVersion.implOk 6162617292014249143
+axiom EtcdServer.monitorClusterVersions.implOk 5354985694075240754
+axiom EtcdServer.monitorStorageVersion.implOk 17875841945655316952
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7158757850148338016
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,9 +47,9 @@ axiom auth.redactToken.implOk 5611235883958911974
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 12792096558195336200
+axiom bootstrap.wp_proofOne 9742124778125362356
 axiom context.WithValue.wp_core 8582682164233571869
-axiom etcd_dist.Serve_dist.wp_proof 4165203797731447641
+axiom etcd_dist.Serve_dist.wp_proof 9399494137032299287
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
@@ -113,7 +113,7 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
-axiom storage.NewBackendQuota.wp_proof 17643203638311633456
+axiom storage.NewBackendQuota.wp_proof 6538278913772769919
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 17568304584847082710

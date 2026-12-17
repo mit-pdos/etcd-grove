@@ -59600,3 +59600,38 @@ is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd
 `outgoingCtxOk` and reads its `V k`; it still proves.
 
 Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).
+
+### 2026-12-16, #94 pin428 G3, zeldovich-proving-2, the bootstrap posts' produced values: WAL metrics, backend hooks, bbolt log arguments (branch `p2-pin428-g3/2026-12-16`)
+
+Specs and predicates: `prometheus.NewHistogram.spec` (`Spec/github_com/prometheus/client_golang/prometheus/NewHistogram.lean`),
+`wal.histSpec`/`wal.gaugeAddSpec` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Metrics.lean`, the WAL's package fact
+`wal.metricsInit`), the backend's hooks contracts `hooksSpec`, `hooksSpecH`, `hooksReq`, `hooksReqD` (`InvBackend.lean`),
+`hooksSpecHG` (`HooksLaws.lean`), `hooksReqG`, `hooksReqDG` (`GuardedSpecs.lean`), and bbolt's `logArgOk`
+(`Spec/go_etcd_io/bbolt/Logger.lean`).
+
+Defect: the interim bootstrap axioms (`bootstrap.wp_proof{One,Restart,Unserved,_dist}`) claim, through their posts, the
+methods `Observe`/`Add` of the WAL's metrics, `OnPreCommitUnsafe` of the backend's hooks and (under a flip) `String` of
+bbolt's log arguments, each on an interface value of no fixed dynamic type: an unpinned table entry (pin gate rows
+`dyn .Add .Observe .OnPreCommitUnsafe`, `dyn-cb .String`; coordinator-E 7790513163: pin the type at the value).
+
+Evidence (every return path): client_golang v1.24.1 `histogram.go:526-527` (`NewHistogram` returns `newHistogram`), `:562`,
+`:614` (its only return, `h := &histogram{...}`; the other exits panic), `gauge.go:86-88` (`NewGauge`'s only return,
+`&gauge{...}`); etcd `319645612` `server/storage/wal/metrics.go:20,31,40` (`walFsyncSec`, `walWriteSec` are
+`NewHistogram`s, `walWriteBytes` a `NewGauge`); `server/etcdserver/bootstrap.go:325-326`, `:557`, `server.go:1098`
+(the server's hooks, `NewBackendHooks`'s `&BackendHooks{...}`, `server/storage/hooks.go:41-43`, reach `backend.New`
+only through `server/storage/backend.go:61-62`), `server/storage/backend/hooks.go:34-36` (`NewHooks` returns
+`hooks{...}`); bbolt `8ca0aa7c0` `db.go:217` (`Open` logs `mode`, an `os.FileMode`, and `options`, an `*Options`,
+under `%s`: the only Stringer log arguments of the verified code).
+
+Change:
+- `NewHistogram.spec`'s post adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝` (claim-more; `NewHistogram.implSpec` has it).
+- `wal.histSpec h` adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝`, `wal.gaugeAddSpec g` adds `⌜∃ l, g = ⟨ptr gauge, #l⟩⌝`
+  (claim-more of the WAL's package fact; proved in the generated `wal/InitLinked.lean`, `etc/gen-init.py`).
+- every hooks contract's `⌜h = GoInterface.ok ho⌝` is `⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝`, `hooksTyOk ho`:
+  `ho.ty` is `*storage.BackendHooks` or `backend.hooks` (claim-more of `isBackend`/`isBackendS` and the posts that
+  hold them; a premise of `backend.New`'s `hooksOk`: its callers pass the server's hooks, `NewHooks`'s or nil).
+- `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options` (a premise of the logger's
+  contract: `boltLogger` claims less; its producers, `newBoltLoggerZap` and `discardLogger`, ignore the arguments).
+Callers: they still prove (the hooks' producers state the type, the WAL's consumers drop the fact).
+
+Decision: coordinator-E 7790513163 (G3 go: producer pins with Go evidence per return path).
