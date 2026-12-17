@@ -13,9 +13,9 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.implOk 17249569943269127771
-axiom EtcdServer.leaseTimeToLive.implOk 13742935659455455117
-axiom EtcdServer.monitorClusterVersions.implOk 5205427352381833485
-axiom EtcdServer.monitorStorageVersion.implOk 6162617292014249143
+axiom EtcdServer.leaseTimeToLive.implOk 17512981810893891307
+axiom EtcdServer.monitorClusterVersions.implOk 5354985694075240754
+axiom EtcdServer.monitorStorageVersion.implOk 17875841945655316952
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7158757850148338016
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -50,13 +50,13 @@ axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 5590481808720398696
-axiom etcd_dist.Watch_dist.wp_proof 16286857948261314544
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 5030764042737286710
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 14244593859050492808
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 1323706935399121958
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 7835428204227066100
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 2838979958029010292
+axiom etcd_dist.RequestProgress_dist.wp_proof 4152491341304669757
+axiom etcd_dist.Watch_dist.wp_proof 6682295258567499433
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 6677829018509562463
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 14931273820860771429
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 14859509263553779195
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 15560316347702085197
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 5277256601380224221
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -168,7 +168,7 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 17643203638311633456
+axiom storage.NewBackendQuota.wp_proof 6538278913772769919
 axiom strings.SplitN.implOk 8764524046979318199
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
@@ -179,7 +179,7 @@ axiom txnRequestStringer.String.implOk 7726264062660816175
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 487287164033007895
+axiom v3rpc.logUnaryRequestStats.implOk 2529441366690147792
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom withVersion.implOk 2799757057886604874
