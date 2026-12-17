@@ -202,7 +202,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         · ipureintro
           exact hookStep_refl P (st.setHw true)
         · iexact HHk
-      · subst Hho
+      · obtain ⟨Hho, -⟩ := Hho; subst Hho
         wp_auto
         wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$HG $Hl $HWR $HPr $Hpay] as ⟨%st', HG', Hl, HWR, HSv, HPr, #HHk, Hpay, %Hs⟩
         · ipureintro
@@ -222,7 +222,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       subst Heqh
       unfold hooksReqDG
       icases Hrq with ⟨%ho, %Hho, #Hhook⟩
-      subst Hho
+      obtain ⟨Hho, -⟩ := Hho; subst Hho
       wp_auto
       wp_apply Hhook $$ %(st.setHw true) %stop %m %u [$HG $Hl $HWR $HX $HPr $Hpay] as ⟨%st', HG', Hl, HWR, HSv, HY, HPr, #HHk, Hpay, %Hs⟩
       · ipureintro

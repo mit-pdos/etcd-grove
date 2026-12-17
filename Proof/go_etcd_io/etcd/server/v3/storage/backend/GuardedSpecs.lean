@@ -275,7 +275,7 @@ def hooksReqG (G : Data → IProp GF) (γ : BNames) (P : BParams) (Pk Pkh Sv : I
     (b t : Loc) (h : GoInterface) (X Y : IProp GF)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ G st.S ∗ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
@@ -314,7 +314,7 @@ def hooksReqDG (G : Data → IProp GF) (γ : BNames) (P : BParams) (Pk Pkh Sv : 
     (b t : Loc) (h : GoInterface) (X : IProp GF) (Y : Data → IProp GF)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ G st.S ∗ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))

@@ -292,25 +292,25 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of watchSendLoopWatchStreamDuration))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwatchSendLoopWatchStreamDuration BwatchSendLoopWatchStreamDuration
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopWatchStreamDuration as %cwatchSendLoopWatchStreamDuration ⟨#CwatchSendLoopWatchStreamDuration, #NwatchSendLoopWatchStreamDuration⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopWatchStreamDuration as %cwatchSendLoopWatchStreamDuration ⟨#CwatchSendLoopWatchStreamDuration, #NwatchSendLoopWatchStreamDuration, -⟩
   try wp_auto
   iunfold EtcdGrove.prometheus.metric.histSpec at CwatchSendLoopWatchStreamDuration
   -- translated initializer of watchSendLoopWatchStreamDurationPerEvent))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwatchSendLoopWatchStreamDurationPerEvent BwatchSendLoopWatchStreamDurationPerEvent
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopWatchStreamDurationPerEvent as %cwatchSendLoopWatchStreamDurationPerEvent ⟨#CwatchSendLoopWatchStreamDurationPerEvent, #NwatchSendLoopWatchStreamDurationPerEvent⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopWatchStreamDurationPerEvent as %cwatchSendLoopWatchStreamDurationPerEvent ⟨#CwatchSendLoopWatchStreamDurationPerEvent, #NwatchSendLoopWatchStreamDurationPerEvent, -⟩
   try wp_auto
   iunfold EtcdGrove.prometheus.metric.histSpec at CwatchSendLoopWatchStreamDurationPerEvent
   -- translated initializer of watchSendLoopControlStreamDuration))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwatchSendLoopControlStreamDuration BwatchSendLoopControlStreamDuration
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopControlStreamDuration as %cwatchSendLoopControlStreamDuration ⟨#CwatchSendLoopControlStreamDuration, #NwatchSendLoopControlStreamDuration⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopControlStreamDuration as %cwatchSendLoopControlStreamDuration ⟨#CwatchSendLoopControlStreamDuration, #NwatchSendLoopControlStreamDuration, -⟩
   try wp_auto
   iunfold EtcdGrove.prometheus.metric.histSpec at CwatchSendLoopControlStreamDuration
   -- translated initializer of watchSendLoopProgressDuration))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwatchSendLoopProgressDuration BwatchSendLoopProgressDuration
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopProgressDuration as %cwatchSendLoopProgressDuration ⟨#CwatchSendLoopProgressDuration, #NwatchSendLoopProgressDuration⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwatchSendLoopProgressDuration as %cwatchSendLoopProgressDuration ⟨#CwatchSendLoopProgressDuration, #NwatchSendLoopProgressDuration, -⟩
   try wp_auto
   iunfold EtcdGrove.prometheus.metric.histSpec at CwatchSendLoopProgressDuration
   -- translated initializer of toGRPCErrorMap))

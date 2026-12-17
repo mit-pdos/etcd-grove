@@ -171,21 +171,25 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of walFsyncSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwalFsyncSec BwalFsyncSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwalFsyncSec as %cwalFsyncSec ⟨#CwalFsyncSec, #NwalFsyncSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwalFsyncSec as %cwalFsyncSec ⟨#CwalFsyncSec, #NwalFsyncSec, %TwalFsyncSec⟩
   try wp_auto
   ihave #EwalFsyncSec : (EtcdGrove.wal.histSpec cwalFsyncSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CwalFsyncSec
     unfold EtcdGrove.wal.histSpec
+    isplitr
     iexact CwalFsyncSec
+    ipureintro; exact TwalFsyncSec
   -- translated initializer of walWriteSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwalWriteSec BwalWriteSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwalWriteSec as %cwalWriteSec ⟨#CwalWriteSec, #NwalWriteSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwalWriteSec as %cwalWriteSec ⟨#CwalWriteSec, #NwalWriteSec, %TwalWriteSec⟩
   try wp_auto
   ihave #EwalWriteSec : (EtcdGrove.wal.histSpec cwalWriteSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CwalWriteSec
     unfold EtcdGrove.wal.histSpec
+    isplitr
     iexact CwalWriteSec
+    ipureintro; exact TwalWriteSec
   -- translated initializer of walWriteBytes))
   wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %cwalWriteBytes ⟨#RwalWriteBytes, #NwalWriteBytes⟩
   ihave #CwalWriteBytes : (EtcdGrove.prometheus.metric.gaugeSpec cwalWriteBytes : IProp GF) $$ []
@@ -199,7 +203,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · iunfold EtcdGrove.prometheus.metric.gaugeSpec at CwalWriteBytes
     icases CwalWriteBytes with ⟨-, -, #K⟩
     unfold EtcdGrove.wal.gaugeAddSpec
+    isplitr
     iexact K
+    ihave #RtwalWriteBytes := RwalWriteBytes
+    iunfold EtcdGrove.prometheus.metric.isGauge at RtwalWriteBytes
+    icases RtwalWriteBytes with ⟨%ltwalWriteBytes, %HtwalWriteBytes, -⟩
+    ipureintro; exact ⟨ltwalWriteBytes, HtwalWriteBytes⟩
   -- translated initializer of errBadWALName))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xBW ⟨#CBW, #EBW⟩

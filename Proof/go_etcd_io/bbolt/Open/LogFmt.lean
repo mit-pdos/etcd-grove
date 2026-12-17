@@ -111,7 +111,7 @@ theorem options_logArgOk (hStr : Options.String.spec (GF := GF) (hG := hG)) (l :
     have h2 := (go.MethodSetIs.method_set_is (t := go.GoType.PointerType Options.ty) go!"Error")
     have h3 := (go.MethodSetIs.method_set_is (t := go.GoType.PointerType Options.ty) go!"String")
     simp (config := { decide := true }) only [go.methodSetLookup, reduceIte] at h1 h2 h3
-    refine ⟨by simpa using h1, by simp [h2], by simpa [noArgStringSig] using h3, by decide⟩
+    refine ⟨by simpa using h1, by simp [h2], by simpa [noArgStringSig] using h3, by decide, by simp⟩
   unfold stringMethodWith
   imodintro
   iintro %Φ HR HΦ

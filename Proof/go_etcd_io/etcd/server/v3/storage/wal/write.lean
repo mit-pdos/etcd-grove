@@ -55,7 +55,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   · iexact Hw
   · iframe
   iunfold wal.gaugeAddSpec at Hgspec
+  icases Hgspec with ⟨#Hgspec, -⟩
   iunfold wal.histSpec at Hhspec
+  icases Hhspec with ⟨#Hhspec, -⟩
   wp_apply Hgspec
   icases Hres with (⟨%ys, ⟨%Herr, %hr1, -⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %hp1, %hab⟩, Hbad⟩)
   rotate_left

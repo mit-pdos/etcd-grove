@@ -155,7 +155,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of commitSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bcommitSec BcommitSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BcommitSec as %ccommitSec ⟨#CcommitSec, #NcommitSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BcommitSec as %ccommitSec ⟨#CcommitSec, #NcommitSec, -⟩
   try wp_auto
   ihave #EcommitSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec ccommitSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CcommitSec
@@ -164,7 +164,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of rebalanceSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %brebalanceSec BrebalanceSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BrebalanceSec as %crebalanceSec ⟨#CrebalanceSec, #NrebalanceSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BrebalanceSec as %crebalanceSec ⟨#CrebalanceSec, #NrebalanceSec, -⟩
   try wp_auto
   ihave #ErebalanceSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec crebalanceSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CrebalanceSec
@@ -173,7 +173,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of spillSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bspillSec BspillSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BspillSec as %cspillSec ⟨#CspillSec, #NspillSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BspillSec as %cspillSec ⟨#CspillSec, #NspillSec, -⟩
   try wp_auto
   ihave #EspillSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec cspillSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CspillSec
@@ -182,7 +182,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of writeSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwriteSec BwriteSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwriteSec as %cwriteSec ⟨#CwriteSec, #NwriteSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BwriteSec as %cwriteSec ⟨#CwriteSec, #NwriteSec, -⟩
   try wp_auto
   ihave #EwriteSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec cwriteSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CwriteSec
@@ -191,17 +191,17 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of defragSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bdefragSec BdefragSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragSec as %cdefragSec ⟨#CdefragSec, #NdefragSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragSec as %cdefragSec ⟨#CdefragSec, #NdefragSec, -⟩
   try wp_auto
   -- translated initializer of defragBlockingSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bdefragBlockingSec BdefragBlockingSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragBlockingSec as %cdefragBlockingSec ⟨#CdefragBlockingSec, #NdefragBlockingSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragBlockingSec as %cdefragBlockingSec ⟨#CdefragBlockingSec, #NdefragBlockingSec, -⟩
   try wp_auto
   -- translated initializer of snapshotTransferSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapshotTransferSec BsnapshotTransferSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapshotTransferSec as %csnapshotTransferSec ⟨#CsnapshotTransferSec, #NsnapshotTransferSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapshotTransferSec as %csnapshotTransferSec ⟨#CsnapshotTransferSec, #NsnapshotTransferSec, -⟩
   try wp_auto
   ihave #EsnapshotTransferSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec csnapshotTransferSec : IProp GF) $$ []
   · iunfold EtcdGrove.prometheus.metric.histSpec at CsnapshotTransferSec
