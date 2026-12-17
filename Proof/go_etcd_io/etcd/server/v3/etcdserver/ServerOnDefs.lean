@@ -11,6 +11,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTags
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelM
 public import Proof.go_etcd_io.etcd.server.v3.auth.Boot
@@ -249,12 +250,20 @@ def srvUberOn (s : Loc) : IProp GF :=
 instance srvUberOn_persistent (s : Loc) : Persistent (srvUberOn (GF := GF) s) := by
   unfold srvUberOn; infer_instance
 
+/-- A revocable server publishes its lease journal to readers. -/
+def srvJournal (E : apply.AEnv GF) (r : ReadNames) : IProp GF :=
+  iprop(□ (⌜r.kv.lm = .revocable⌝ -∗
+    ⌜E.lpRow ≠ none ∨ E.rawTag ≠ none⌝ ∗ leaseTags.monitor (mvcc.api.mvccLeases E.γ) r))
+
+instance srvJournal_persistent (E : apply.AEnv GF) (r : ReadNames) :
+    Persistent (srvJournal E r) := by unfold srvJournal; infer_instance
+
 /-- **The apply thread's KV invariants in the auth mode `on`**: `srvKVInvsOff`, or at `on = true`
 `srvKVInvs` from `srvAuthSt0` (the mode's KV and certificates' invariants, and the auth history's
 tie to the log, `authHistTie`) with (step 6 of the auth-mode merge, 2026-10-30) the server's
 uber-applier contracts (`srvUberOn s`). -/
 def srvKVInvsU (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(srvKVInvs E γr ∗ srvUberOn s)
+  iprop(srvKVInvs E γr ∗ srvUberOn s ∗ srvJournal E γr)
 
 instance srvKVInvsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsU (GF := GF) s E γr) := by
@@ -290,7 +299,7 @@ theorem srvKVInvsM_rows (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNam
 /-- `srvKVInvsU`'s uber-applier contracts. -/
 theorem srvKVInvsM_uberOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢ srvUberOn s := by
-  unfold srvKVInvsU; iintro ⟨-, #H⟩; iexact H
+  unfold srvKVInvsU; iintro ⟨-, #H, -⟩; iexact H
 
 /-- **The row's KV contract** at an uber-applier of the server (`srvUberBase`). -/
 theorem srvUberOn_kv {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)

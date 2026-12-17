@@ -249,7 +249,7 @@ least the claim), its premises from `Expired`'s post, the server's pins (`srvWPi
 Then `promisesPastUpTo_mint`, with one later credit. -/
 theorem promisesPast_of_seal (γ : ServerRaftNames) (γk : KVNames) (γl : GName) (id claim : w64) (ε : Nat)
     (xs : lease.XEntry) (h : List lease.XEntry) (τn : Rat) (hrv : γk.lm = .revocable)
-    (h0 : mvcc.LogNoLease γk.log0) (hS3 : lease.xS3) (hnle : ¬ lease.leasesNoExpiry) (hcε : uint.nat claim ≤ ε)
+    (h0 : mvcc.LogNoLease γk.log0) (hS3 : lease.xS3) (hcε : uint.nat claim ≤ ε)
     (hE : xs.E ≤ τn) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvWPins γk γl -∗ lease.lessorRdInv γl -∗ £ 1 -∗ £ 1 -∗ realTimeLbK γk τn -∗
       lease.sealed γl id ε (lease.segIdx h ε) xs -∗ lease.xhistLb γl id h -∗ lease.ttlRec γl id xs.t -∗
@@ -316,8 +316,7 @@ theorem promisesPast_of_seal (γ : ServerRaftNames) (γk : KVNames) (γl : GName
       ihave H3 := hws $$ H2
       iunfold promoStartK at H3
       icases H3 with ⟨%k, %τp, %hk, #Hrec, #Hw⟩
-      have hsn : lease.xS3 ∧ ¬ lease.leasesNoExpiry := ⟨hS3, hnle⟩
-      ihave ⟨%τs', %ms', #Her, %hle⟩ := Hw $$ %hsn
+      ihave ⟨%τs', %ms', #Her, %hle⟩ := Hw $$ %hS3
       ihave %hag := lease.epochStart_rec_agree γl ε τs ms D τs' ms' γk.lt.D $$ [$Hst $Her]
       iexists k, τp
       iframe Hrec

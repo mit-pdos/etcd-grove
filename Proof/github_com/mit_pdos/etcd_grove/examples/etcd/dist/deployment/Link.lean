@@ -26,7 +26,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.kindNames
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.memberIDs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.nameOk
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsNoExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsSoleWriter
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.writesKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMemberOne
@@ -106,13 +105,9 @@ theorem wp_writesKeys :
     EtcdGrove.etcd_dist.writesKeys.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.writesKeys.wp_proof
 
-theorem wp_needsNoExpiry :
-    EtcdGrove.etcd_dist.needsNoExpiry.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.needsNoExpiry.wp_proof
-
 theorem wp_compatible :
     EtcdGrove.etcd_dist.compatible.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.compatible.wp_proof wp_alone wp_needsSoleWriter wp_writesKeys wp_needsNoExpiry wp_grantsLeases
+  EtcdGrove.etcd_dist.compatible.wp_proof wp_alone wp_needsSoleWriter wp_writesKeys wp_grantsLeases
 
 end links
 

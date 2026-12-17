@@ -17,7 +17,8 @@ theorem srvTag_boot (E : apply.AEnv GF) (r : ReadNames) (A : List EntryModel)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (w : Option lease.LWin)
     (hγ : mvcc.api.mvccLeases E.γ = γl) (hpre : r.raft.pre = [])
     (hrow : E.lpRow ≠ none ↔ m = .revocable) (hpr : E.PrB ≠ fun _ _ => iprop(True))
-    (ht : m = .revocable → ∀ id, id ∈ (kvLeases r.kv A).ids ↔ id ∈ L) :
+    (ht : m = .revocable → ∀ id, id ∈ (kvLeases r.kv A).ids ↔ id ∈ L)
+    (htg : E.rawTag = none := by rfl) :
     lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ lease.lessorRdInv γl ∗ srvRLogLb r.raft A ⊢
     |={⊤}=> lease.leaseOwnW γl L I w ∗ lease.leaseHandles γl L ∗ apply.domainGate E ∗
       srvTag E r A ∗ □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E r) := by
@@ -30,7 +31,7 @@ theorem srvTag_boot (E : apply.AEnv GF) (r : ReadNames) (A : List EntryModel)
     isplitl [Hd]
     · iunfold apply.domainGate; iintro -; iexact Hd
     isplitr
-    · iapply srvTag_none E r A h
+    · iapply srvTag_none E r A h htg
     iintro !> %hm; exact absurd h (hrow.mpr hm)
   icases leaseOwnW_lendLast _ _ _ _ $$ Hu with ⟨%lr,%hs,%σ,%n,%hl,#Hpin,Ha,Hret⟩
   have he : leaseTags.matchesAt r A σ.1 := by
@@ -46,8 +47,8 @@ theorem srvTag_boot (E : apply.AEnv GF) (r : ReadNames) (A : List EntryModel)
   isplitr
   · iapply apply.domainGate_empty E (fun hr => hr.elim h hpr)
   isplitl
-  · iunfold srvTag
-    rw [ite_eq_left (Option.isSome_iff_ne_none.mpr h)]
+  · simp only [srvTag, ite_eq_left (show E.lpRow ≠ none ∨ E.rawTag ≠ none from .inl h)]
+    simp only [rawPermit, htg]
     iframe Hw Hi
   iintro !> -
   iunfold etcd_dist.server.memberTag; iframe Hmon

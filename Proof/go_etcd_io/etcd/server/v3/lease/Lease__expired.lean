@@ -1,9 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean` (S5 stage A, 2026-12-06): over
 `Remaining.spec`, with the lessor's share of `l.expiry` lent to it (so the expiry it reads is the
-lessor's `e`) and the lease's anchor. Until then the trust boundary `lease.Lease.expired.wp_proof`
-(an axiom, prove-ps2-newlessor3, 2026-11-21); what is left of it is
-`lease.leasesNoExpiryUntil.wp_proof` (`LeasesNoExpiryUntil.lean`), which `Remaining`'s proof takes.
+lessor's `e`) and the lease's anchor.
 -/
 module
 
@@ -57,46 +55,37 @@ theorem lease.Lease.expired.wp_proof
     isplitl [He]; · iframe He; iexact Hanc
     iexact Hg
   iunfold remainingOf at Hrem
-  icases Hrem with (%Hpos | ⟨%hNE, %τn, #Hτ, %HE⟩)
-  · isplitr
-    · ipureintro; intro hb; simp at hb; omega
-    · ileft; isplitr
-      · ipureintro; simp; omega
-      iapply remainingLb_pos Hpos $$ Hlbd
-  · by_cases hpos : 0 < sint.Z d
-    · isplitr
-      · ipureintro; intro hb; simp at hb; omega
-      · ileft; isplitr
-        · ipureintro; simp; omega
-        iapply remainingLb_pos hpos $$ Hlbd
-    isplitr
-    · ipureintro; intro _; exact hNE
-    · iright; iexists τn
-      isplitr
-      · iexact Hτ
-      isplitr
-      · ipureintro; exact fun h => HE (xS3.intro h)
-      -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
-      iunfold remainingAt at Hat
-      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, %Hw, #Hrd⟩)
-      · exact absurd hN hNE
-      iexists s, mono
-      isplitr
-      · iexact Hs
-      isplitr
-      · iexact Hm
-      isplitr
-      · ipureintro
-        intro hS hm
-        have h1 := Hd hS hm
-        have h2 := (H62 hS hm).2
-        have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
-        exact ⟨by omega, h2⟩
-      isplitr
-      · ipureintro
-        intro hS hm
-        exact ⟨fun hw => by have := Hw hS hm (Or.inl hw); omega, fun hz => by have := Hw hS hm (Or.inr hz); omega⟩
-      iexact Hrd
+  by_cases hpos : 0 < sint.Z d
+  · ileft; isplitr
+    · ipureintro; simp; omega
+    iapply remainingLb_pos hpos $$ Hlbd
+  icases Hrem with (%Hpos | ⟨%τn, #Hτ, %HE⟩)
+  · exact absurd Hpos hpos
+  iright; iexists τn
+  isplitr
+  · iexact Hτ
+  isplitr
+  · ipureintro; exact fun h => HE (xS3.intro h)
+  -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
+  iunfold remainingAt at Hat
+  icases Hat with ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, %Hw, #Hrd⟩
+  iexists s, mono
+  isplitr
+  · iexact Hs
+  isplitr
+  · iexact Hm
+  isplitr
+  · ipureintro
+    intro hS hm
+    have h1 := Hd hS hm
+    have h2 := (H62 hS hm).2
+    have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
+    exact ⟨by omega, h2⟩
+  isplitr
+  · ipureintro
+    intro hS hm
+    exact ⟨fun hw => by have := Hw hS hm (Or.inl hw); omega, fun hz => by have := Hw hS hm (Or.inr hz); omega⟩
+  iexact Hrd
 
 end proof
 

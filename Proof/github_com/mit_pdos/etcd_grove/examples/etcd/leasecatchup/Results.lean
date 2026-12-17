@@ -3,13 +3,12 @@ The multi-member lease example's results (`examples/etcd/leasecatchup/leasecatch
 step 1, 2026-11-06, `notes/lease-mono3-plan.md`), restated, with the trust base of each printed in
 the build log (`#print axioms`). Lean-first (no Rocq counterpart).
 
-* **`leasecatchup_Main`** (`MainLinked.lean`): `Main` -- three etcd members started in process in
-  the monotone lease mode (`cluster3.StartCluster`), a client of member 3's bridge and one of member
-  1's, a lease granted through member 3, member 3 cut off while fillers are granted through member 1,
-  the links mended, member 3's listing polled until it lists the last filler, and a panic unless it
-  lists the first lease too -- returns: it does not panic. From `isPkgInit leasecatchup`, the
-  cluster's start bundle, the main thread's token and the cluster's named premises
-  (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/Main.lean`).
+* **`leasecatchup_Main`** (`MainLinked.lean`) starts three members in revocable mode and
+  grants a lease through member 3. While member 3 is cut off, member 1 processes the fillers.
+  If member 3 omits the first lease when it lists the last filler, member 1 grants a new
+  lease before confirming that the first is absent there too. The proof rules out a panic
+  given package initialization, the cluster start bundle, the main thread token and the
+  cluster premises in `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/Main.lean`.
 
 **The closed theorem retired (2026-11-21, the user's decision D2 of `notes/etcd-unified-scope.md`).**
 Its closed theorem `etcd_leasecatchup_safe` (with its `_adequate` and `_robust` forms, `Adequacy.lean`, `PkgTable.lean`, `TopLevelDefs.lean` and the

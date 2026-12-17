@@ -37,12 +37,11 @@ def goWellFormed (d : Deployment) : Prop :=
   (d.cfg.retention ≠ W64 0 →
     (d.cfg.compactorMode = go!"revision" ∧ 1 ≤ sint.Z d.cfg.retention) ∨
     (d.cfg.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z d.cfg.retention)) ∧
-  -- 5. compatible, the token provider, compact, leaseExpiry
+  -- 5. compatible, the token provider, compact
   goCompatible d.workloads ∧
   (∀ w ∈ d.workloads, kindAlone w.kind = true → d.cfg.auth = true) ∧
   (∀ w ∈ d.workloads, w.kind = W64 3 →
     ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic")) ∧
-  (∀ w ∈ d.workloads, w.kind = W64 9 → d.cfg.auth = false) ∧
   -- the token provider only with a workload that needs it
   (d.cfg.auth = true → ∃ w ∈ d.workloads, kindAlone w.kind = true) ∧
   -- the sizes (1, 2, 4)
@@ -115,13 +114,11 @@ theorem typedW_preds (w : Workload) (h : kindKnown w.kind) :
     (typedW w).needsSoleWriter = kindNeedsSoleWriter w.kind ∧
     (typedW w).alone = kindAlone w.kind ∧ (typedW w).needsAuth = kindAlone w.kind ∧
     (typedW w).grantsLeases = kindGrantsLeases w.kind ∧
-    (typedW w).needsNoExpiry = kindNeedsNoExpiry w.kind ∧
-    ((typedW w = .compact) ↔ w.kind = W64 3) ∧ ((typedW w = .leaseExpiry) ↔ w.kind = W64 9) := by
+    ((typedW w = .compact) ↔ w.kind = W64 3) := by
   rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.writesKeys, typed.Workload.needsSoleWriter,
       typed.Workload.alone, typed.Workload.needsAuth, typed.Workload.grantsLeases,
-      typed.Workload.needsNoExpiry, kindWritesKeys, kindNeedsSoleWriter, kindAlone,
-      kindGrantsLeases, kindNeedsNoExpiry]
+      kindWritesKeys, kindNeedsSoleWriter, kindAlone, kindGrantsLeases]
 
 /-- `c * o ≤ m` from Go's `c == 0 || o <= m/c` (`c, o ≥ 0`). -/
 theorem mul_le_of_div {c o m : Int} (hc : 0 ≤ c) (h : c = 0 ∨ o ≤ m / c) : c * o ≤ m ∨ c = 0 := by
@@ -224,15 +221,15 @@ theorem forall₂_map_self {α β : Type} (l : List α) (f : α → β) (R : β 
 /-- **Soundness of Go's check**: a deployment that passes it is well formed. -/
 theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed := by
   obtain ⟨hmem, hnames, hnameOk, hkinds, hnl, haddrOk, haddrNd, hnodes, hids, htok, hsc, hcu, hret,
-    hcompat, hauth, hcompact, hexp, hneed, hsz⟩ := h
+    hcompat, hauth, hcompact, hneed, hsz⟩ := h
   obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret
   have hwE : ∀ w ∈ d.workloads, (typedW w).Encodes w ∧ (typedW w).BoundsOk :=
     fun w hw => typedW_encodes w (hkinds w hw).1 (hkinds w hw).2
   refine ⟨typedOf d, ⟨rfl, rfl, hcE, ?_, rfl⟩, ?_⟩
   · exact forall₂_map_self d.workloads typedW _ (fun w hw => (hwE w hw).1)
-  obtain ⟨hnd, halone, hsole, hnoexp⟩ := hcompat
+  obtain ⟨hnd, halone, hsole⟩ := hcompat
   have haddrs : (typedOf d).addrs = d.addrs := rfl
-  refine ⟨hmem, hnames, hnameOk, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, htok, hcS, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hmem, hnames, hnameOk, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, htok, hcS, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [haddrs]; exact haddrOk
   · rw [haddrs]; exact haddrNd
   · simp only [typedOf, List.length_map]; exact hnl
@@ -253,7 +250,7 @@ theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed 
     simp only [typedOf, List.mem_map] at hw
     obtain ⟨w', hw', rfl⟩ := hw
     exact hids.2.2.2 ⟨w', hw', by rw [← (typedW_preds w' (hkinds w' hw').1).2.2.2.2.1]; exact hg⟩
-  · refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨?_, ?_, ?_, ?_⟩
     · have e : (typedOf d).workloads.map typed.Workload.kind =
           d.workloads.map (fun w => uint.nat w.kind) := by
         simp only [typedOf, List.map_map]
@@ -283,12 +280,6 @@ theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed 
       rw [(typedW_preds y (hkinds y hy).1).1]
       exact hsole i j x y hi hj (Ne.symm hij)
         (Or.inl (by rw [← (typedW_preds x (hkinds x hx).1).2.1]; exact hs))
-    · intro ⟨he, w, hw, hn⟩
-      simp only [typedOf, List.mem_map] at he hw
-      obtain ⟨x, hx, hxe⟩ := he
-      obtain ⟨y, hy, rfl⟩ := hw
-      exact hnoexp ⟨⟨x, hx, ((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.2).1 hxe⟩, y, hy,
-        by rw [← (typedW_preds y (hkinds y hy).1).2.2.2.2.2.1]; exact hn⟩
     · intro w hw hg w2 hw2 hne
       simp only [typedOf, List.mem_map] at hw hw2
       obtain ⟨x, hx, rfl⟩ := hw
@@ -318,7 +309,7 @@ theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed 
   · intro hc
     simp only [typedOf, List.mem_map] at hc
     obtain ⟨x, hx, hxe⟩ := hc
-    have h3 := ((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.1).1 hxe
+    have h3 := ((typedW_preds x (hkinds x hx).1).2.2.2.2.2).1 hxe
     have hno := hcompact x hx h3
     simp only [typedOf, typedCfg, typed.Compactor.isPeriodic]
     by_cases h0 : d.cfg.retention = W64 0
@@ -329,14 +320,6 @@ theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed 
         rcases hret h0 with ⟨hm', -⟩ | ⟨hm', -⟩
         · exact hm hm'
         · exact hno ⟨h0, hm'⟩
-  · intro ⟨ha, hle⟩
-    simp only [typedOf, List.mem_map] at hle
-    obtain ⟨x, hx, hxe⟩ := hle
-    have h9 := ((typedW_preds x (hkinds x hx).1).2.2.2.2.2.2.2).1 hxe
-    have := hexp x hx h9
-    simp only [typedOf, typedCfg] at ha
-    rw [this] at ha
-    cases ha
   · rw [haddrs]; exact hsz
 
 end etcd_dist

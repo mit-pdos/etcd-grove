@@ -37,7 +37,7 @@ member's floor `F` dropped, the update persistent (`writeAuD`: a write is resent
 by the principal of `cfg`; a success tells the member and its grant, `writeCheckedD`; the error arm claims
 nothing). A lease `0`, or the revocable lease mode, as `etcdPutSpecOn`'s filter: this is also F2's
 `KV_PutLease_dist` row (`Put` with `WithLease(id)`, auth on), at `leaseID ≠ 0`; the lease's attach is
-`kvOpStep`'s (the update's `Q` sees it), its absence `ErrLeaseNotFound` (a refusal, no step).
+`kvOpStep`'s (the update's `Q` sees it), a missing lease leaves the state unchanged and excludes success.
 No revision lower bound: the in-process `etcdPutSpecMW` gives one only with auth off; the bound was dropped
 while `kvRevLb` read the auth-off model (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`) and is not
 re-added (since N1b-2 `kvRevLb`'s `kvModel` is the fold from `srvAuthSt0`; re-adding waits for N5).
@@ -61,7 +61,8 @@ abbrev KV_PutOn_dist.spec : Prop :=
         go!"Put")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #val)) (Val #opts_sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
-        ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
+        ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+        ¬ σ.leaseMissing (putWireOf (opPutModel key val opts)).leaseID⌝ ∗
         writeCheckedD eps Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val opts))) L₀) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 

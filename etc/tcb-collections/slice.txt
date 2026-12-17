@@ -14,10 +14,10 @@
 roots \bv3rpc\.(etcd_model_of_server|etcdReached_of_hdr|etcdState_of_range|etcdState_of_txnRead|revToken_of_put)$
 roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etcd_kv_served)$
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
-axiom RangeRequest.String.implOk 8095109765231428264
+axiom RangeRequest.String.implOk 6785211814919376463
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 3993838773105301597
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
@@ -26,8 +26,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 4645170713643982401
-axiom pbTxnResponseT_reg 5824771122596119078
+axiom pbTxnRequestT_reg 3842283346121893238
+axiom pbTxnResponseT_reg 1878831828882872173
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.EqualStatus.implOk 8659041911876047228
@@ -36,10 +36,10 @@ axiom proto.MarshalIRR.coreOk 779946993762412696
 axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 5806958814283318518
+axiom storage.NewBackendQuota.wp_proof 12681476413107741037
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 7726264062660816175
+axiom txnRequestStringer.String.implOk 10704976405887205912
 axiom zap.Stack.implOk 9221018875979401598
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -79,6 +79,7 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
@@ -124,7 +125,6 @@ opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
-opaque Perennial.net.http.MaxBytesReader.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
@@ -147,12 +147,12 @@ opaque Perennial.net.http.gzipReader.Close.impl
 opaque Perennial.net.http.gzipReader.Read.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
-opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque Perennial.net.http.noBody.Read.impl
 opaque Perennial.net.http.response.Flush.impl
 opaque Perennial.net.http.response.Header.impl
 opaque Perennial.net.http.response.Write.impl
 opaque Perennial.net.http.response.WriteHeader.impl
+opaque Perennial.net.http.response.requestTooLarge.impl
 opaque Perennial.net.netip.Addr.Is4.impl
 opaque Perennial.net.netip.ParseAddr.impl
 opaque Perennial.os.Getpagesize.impl
@@ -175,7 +175,6 @@ opaque grpcReqModelOf
 opaque grpcSrvPI
 opaque http.httpCliP
 opaque http.httpSrvP
-opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

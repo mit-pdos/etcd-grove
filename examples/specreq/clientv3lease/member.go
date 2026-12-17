@@ -8,7 +8,7 @@ import (
 
 // REQ clientv3lease/grant-then-list-one-member: through a client of one endpoint (never changed), a
 // lease granted and not revoked is listed by Leases.
-// Users: examples/etcd/leasegrant/leasegrant.go:61-80 ("Leases did not list the lease granted"),
+// Users: examples/etcd/leasegrant/leasegrant_test.go (TestSingleMemberLeaseGrant),
 // examples/etcd/leasecatchup (member 3, caught up, lists the first lease).
 // Assumes: cli is New's client of the single endpoint ep, auto-sync off, its endpoints token frozen
 // (clientVia c ep: epsTok_persist); no principal revokes the lease and leases do not expire

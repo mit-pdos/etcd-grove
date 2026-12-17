@@ -86,6 +86,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   listed_unfold : FuncUnfold listed [] listed.impl
   leaseReadCheck_unfold : FuncUnfold leaseReadCheck [] leaseReadCheck.impl
   RunLeaseRead_unfold : FuncUnfold RunLeaseRead [] RunLeaseRead.impl
+  catchupMissing_unfold : FuncUnfold catchupMissing [] catchupMissing.impl
+  catchupResult_unfold : FuncUnfold catchupResult [] catchupResult.impl
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
@@ -179,6 +181,8 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.listed_unfold
   Assumptions.leaseReadCheck_unfold
   Assumptions.RunLeaseRead_unfold
+  Assumptions.catchupMissing_unfold
+  Assumptions.catchupResult_unfold
   Assumptions.RunLeaseCatchup_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold

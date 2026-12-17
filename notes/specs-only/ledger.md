@@ -57901,6 +57901,78 @@ Evidence: `counter.Inc` calls `atomic.AddUint64`, and `counter.Add` calls `math.
 Proposed change: the pre `True` becomes `isPkgInitSome pkg_id.github_com.prometheus.client_golang.prometheus`. This strengthens a pre, and it takes the package's `Assumptions`. The other ten constructors' specs are unchanged.
 
 Decision: proposed (proving-2), with N1's review request (coordinator-E, #94).
+## 2026-12-15 — #89 §4, revocable leases in the distributed theorem (zeldovich-codex-1)
+
+**Spec and defect.** `etcd_robust.spec` and `etcd_robust_nocrash.spec` take
+`(Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)`.
+The conclusion of this premise names no particular execution or lease. A large grant TTL cannot
+establish it. The actual lessor compares a nonzero expiry with the clock. A lease can expire
+between a grant and a successful read, including during snapshot catch-up.
+
+**Evidence and proposed change.** Delete the binder in both statements and the matching
+`BootPremises` conjunct. Keep the conclusions. Drop F10 and the exclusion between
+`LeaseExpiry` and `LeaseCatchup`. The provider and singleton constraints on auth workloads
+remain. In `Lease.Remaining` use the real `time.Until` and remove the opaque
+`leasesNoExpiry` and axiom `leasesNoExpiryUntil.wp_proof`. The expiry channel identifies
+candidates. The worker checks the claim and current expiry again before proposing a revoke.
+Boot supplies `.none` or `.revocable`. The latter carries the worker proof in both auth modes.
+
+**Decision.** Upamanyu approved the workload direction and wider deployment validation
+(#89 7420568193). E recommended the exact statement deletion (#89 7740604442, 7740679285).
+Frans approved that statement change and the two validation changes (#89 7741008076). The standalone `leasegrant`
+driver is a separate request (#89 7740310042).
+
+### Authenticated expiry and returned keys
+
+**Spec and defect.** The disabled-mode `authStore.WithRoot.spec` returns the input context.
+The real simple provider can produce an internal root token at index zero. The old prefix
+contract also omitted the generator's error return. The in-process TTL post discarded the
+slice contents needed to check which keys a caller actually received.
+
+**Evidence and proposed change.** `authStore.WithRoot.specOn` accounts for the unchanged
+context on a disabled store or a prefix error, and the root context on success. The model in
+`auth/PrefixTrust.lean` assumes a successful prefix has never previously been issued by the
+source, including for expired tokens. This is an explicit idealization of sampling with
+replacement. The model permits failure. See
+`nonissues/etcd-auth-withroot-token-collision-panic.md`. The old client
+`lessor.TimeToLive.spec` is the identity post of `specWith`. The proved `specKeys` instance
+also gives the slices for the response model's keys. The server's verdict covers every
+returned key. A successful empty reply after expiry discloses no key.
+
+**Decision.** E approved the prefix boundary and the associated precondition changes in
+`AuthInfoFromTLS`, `leaseTimeToLive` and `rangeStream` (#89 7735646313, 7738409088).
+Frans approved the executable authLease checks (#89 7741203371). User v may
+receive no keys and u may never receive z/lease. In the empty Get case root makes no additional
+call. The invariant relates the Get to the absence of Lz internally.
+
+### Revoke pre-state and ordered observations
+
+**Spec and defect.** A successful `Lease_RevokeOn_dist.spec` gave only `∃ σ, Q σ`.
+For a revocable lease the caller must distinguish a live attachment at the operation from
+one already removed by expiry. A previous grant alone gives no such fact.
+
+**Evidence and proposed change.** In the pinned lessor, a missing ID returns
+`ErrLeaseNotFound`. Add `⌜id ∈ σ.leases.ids⌝` at the same pre-state as `Q σ` on success.
+The applier carries the pre-state IDs. `etcdLeaseRevokeSpecVOn_M` and
+`etcdLeaseRevokeSpecVOn_D` project membership and `Q` at one committed prefix. Error cases
+are unchanged. Put and Txn project the corresponding lease checks already proved below.
+For catch-up, `grantPast` gives a grant in an extension of the caller's prefix and a
+`grantListingFloor` for later listings. A missing ID can stay absent. Grant-log uniqueness
+rules out its reappearance in an ordered later listing. The revocable server supplies
+`srvJournal` and either writer path publishes the receipt.
+
+**Decision.** E approved the successful Revoke strengthening subject to the same pre-state
+and a proved server bridge (#89 7736452605, evidence 7737111266). E approved the 20 changed deep fingerprints after independent review
+(#89 7741968937). See #89 7741659936 for the individual rows, 7741809087 for the client's
+choice of the ordered grant contract and 7742024484 for prefix separation at issuance.
+
+E confirmed the same changes after the etcdserver initializer update (#89 7745091865).
+After #94 T1, six more gRPC contracts reach the reviewed metadata change through the
+new assumptions. E approved all 26 rows and the pin baseline change (#89 7745971526).
+The deleted time.Until axiom loses its entry. The prefix generator gains a dynamic
+Error entry through the auth package initialization precondition. In the RPC error
+contract, Is takes a description whose proof mentions Error. Neither the generator
+nor its model calls that method.
 ### 2026-12-15, #94 7740193200 (ruling (a), also 7729877262), zeldovich-proving-2, etcdserver's `init.0` consumes its 19 metrics' registration rights
 
 Spec: `Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk` (trust-boundary axiom, the names-only `init.«0»` of `metrics.go`), and etcdserver's `wp_initialize'_res` (generated, `etc/gen-init.py`) with the `regQs` of every package whose import closure holds etcdserver.
@@ -59328,6 +59400,38 @@ resp R γk 200 w`, which `streamReader.dial`'s post now gives (from `RoundTrip`'
 No top-level statement changes.
 
 Decision: pending: coordinator-E on #94 (via the pinB lead).
+### 2026-12-16, #94 pinB4 (helper r1), zeldovich-proving-2, `http.MaxBytesReader`: translated with its body, `MaxBytesReader_implOk` proved; the new trusted `response.requestTooLarge` and its axiom `requestTooLarge_typedOk` (branch `p2-pinB4/2026-12-16`; approved by coordinator-E, #94 7778942194)
+
+Spec: `Proof/net/http/Boundary.lean` `MaxBytesReader_spec` and `Proof/net/http/Axioms.lean` `MaxBytesReader_implSpec`
+(one premise added, below); until now the axiom `http.MaxBytesReader_implOk` over the opaque `MaxBytesReader.impl`, whose
+post claimed the `Read` of the opaque `maxBytesReader.Read.impl`.
+
+Defect: none in the statement. It was an axiom over two trusted bodies (`request.go:1209-1214`, `:1234-1270`) that goose
+can translate once net/http's configuration imports `io` (`maxBytesReader.r` is an `io.ReadCloser`).
+
+Change:
+- `Code/net/http.toml`: `io` imported; `MaxBytesReader`, `maxBytesReader.Read`, `maxBytesReader.Close` and
+  `MaxBytesError.Error` translated with their bodies (out of `trusted`); `response.requestTooLarge` (`server.go:566-572`)
+  goose `trusted`: an `opaque` body (`TrustedCode/net/http.lean`) pinned by the `Assumptions`. Its body writes
+  `*response` fields, whose type is not translated, and the header map behind the sealed `respHdrs`.
+- New axiom `http.requestTooLarge_typedOk` (`Axioms.lean`): with `wr` a `*response`, from `respHdrs wr hs` it returns
+  with `respHdrs wr hs'`, where `hs' = hs` (header already written) or `hs' = hdrSet hs "Connection" "close"`. That is
+  exactly what `server.go:566-572` does to the headers (`w.Header().Set("Connection", "close")` only if
+  `!w.wroteHeader`); the other two writes (`closeAfterReply`, `requestBodyLimitHit`) are not observable through
+  `respHdrs`.
+- `MaxBytesReader_implOk` is a theorem over the translated bodies.
+- Premise added to `MaxBytesReader_spec`/`_implSpec`: `isPkgInit io` (the pre's first conjunct). The post's error
+  predicate claims that the limited reader's error is the caller's `E r e` at an `io.EOF` (`∀ x, ioEOF x -∗ ⌜e = x⌝ -∗
+  E r e`); at the limit that error is the fresh `*MaxBytesError`, and proving it is not `io.EOF` needs `EOF`'s value,
+  which only `io`'s initialization gives (`io.eof_of_init`: an `*errors.errorString`). The axiom assumed it silently.
+
+Polarity: the new premise is a strengthening of the pre (a caller has more to give). The one caller,
+`leasehttp.leaseHandler.ServeHTTP` (`Proof/go_etcd_io/etcd/server/v3/lease/leasehttp/leaseHandler__ServeHTTP.lean`), already
+has `isPkgInit io` (`iPkgInit`, line 166) and now frames it (`[$Hio ...]`); no other caller (`etc/importers.py --uses
+MaxBytesReader_spec`: Boundary, Axioms, that proof, the etcdserver `Link`, which passes `http.MaxBytesReader_ok` unchanged). Trust: one axiom replaced by a narrower one (−1 +1). Pin rows: the
+two `dyn http.MaxBytesReader_implOk .As .Unwrap` go; the new axiom has no error, so it has no dyn row.
+
+Decision: approved, coordinator-E #94 7778942194.
 
 ### 2026-12-16, #94 pinH H1v, zeldovich-proving-2, `http.reqURL_okP` / net/http's sealed predicates: a heap fact from a predicate that does not take the heap (false axiom)
 

@@ -311,6 +311,10 @@ their Go code, translation and triples too (the k8s precedent). `notes/etcd-all-
 - **Stay**: every driver's `Main` triple, `MainLinked`/`Link`, `Init`/`InitLinked` (the new table needs
   the package facts; check each `InitLinked`'s importers with `etc/importers.py` before deleting), and the
   Go drivers (their tests keep testing them alone).
+  **Update for #89 (2026-12-17).** The standalone `leasegrant` triple and driver have since
+  been retired. A lease can expire between Grant and Leases. The one- and three-member
+  Go tests retain the immediate listing check with a long TTL. The distributed proof
+  covers expiry during catch-up and authenticated lease use.
 - Note partition's `Main` triple stays though its closed theorem goes (its `Link` is shared with
   `MainWatch`).
 

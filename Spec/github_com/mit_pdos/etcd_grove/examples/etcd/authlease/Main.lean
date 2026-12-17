@@ -11,9 +11,7 @@ bundles (`startOf (members k)`), the main thread's token and `Main`'s named prem
 
 **The pure premises:** authN's (the `k` members' ids `ids` in the members' order and the bootstrap log Go
 computes, putgetN's `BootFacts`), and the lease premises of `etcd_leaseexpiryN`'s `Main`: the ids' 15 low
-bits distinct (`leaseIdsApart`), the peers' `/leases/internal` answers (`leasePeersOk`), and no lease
-granted in the run expiring before it ends (`lease.leasesNoExpiry`, the deployment premise of the
-revocable mode with auth on).
+bits distinct (`leaseIdsApart`) and the peers' `/leases/internal` answers (`leasePeersOk`).
 -/
 module
 
@@ -52,7 +50,7 @@ abbrev Main.spec : Prop :=
   apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
-  leasePeersOk → lease.leasesNoExpiry →
+  leasePeersOk →
   v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ∗

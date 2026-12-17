@@ -38,9 +38,8 @@ namespace etcd_authlease
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver client etcd_auth
 
-/-- **`grantPut`'s and the checks' lease TTL** (`grantTTL`: etcd's `MaxLeaseTTL`, so that no lease of
-the run expires however long the process runs, `lease.leasesNoExpiry`). -/
-abbrev grantTTLv : w64 := W64 946080000
+/-- Requested TTL in seconds for the standalone authlease workload. -/
+abbrev grantTTLv : w64 := W64 60
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

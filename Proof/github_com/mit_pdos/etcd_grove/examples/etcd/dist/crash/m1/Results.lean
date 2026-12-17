@@ -17,7 +17,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- The same crash boot rule applies to every deployment mode. Malformed deployments
 stop during validation, before a member starts serving requests. -/
 theorem etcd_safe : etcd_robust.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
@@ -36,7 +36,7 @@ theorem etcd_safe : etcd_robust.spec := by
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       Hd.addrs.1 Hd.addrs.2 Hfs
       (fun _ hb => hBoot d Hd ⟨rfl, rfl⟩ σs σc σn
-        ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
+        ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       List.nodup_nil (by simp) Hfs (fun _ hb => ?_)

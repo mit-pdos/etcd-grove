@@ -29,12 +29,11 @@ store's own vocabulary, what `IsAuthEnabled.spec` gives of the real store and th
 `apply.isAuthStore` of its store, `apply.isAuthStore_isAuthEnabled`), it returns `ctx` itself
 (`if !as.IsAuthEnabled() { return ctx }`), `RD` back.
 
-Two departures, both deliberate. (1) A restriction of scope: the mode is `off`, so the root-token
-branch (`store.go:1180-1212`, a derived context with the root's token) is not proved; the one caller,
-the server's expiry revocation, runs with auth off (the premise of `revokeExpiredLeases`, from the
-slice's guard and the payload's `¬ leasesNoExpiry`, auth-lease S3c; S3b dropped the auth-off half of
-`srvRevokesLeases`). Extending it is a change of the
-spec (the post gains the token branch). (2) It takes the implementation's own call, `IsAuthEnabled`'s
+This contract handles the disabled mode. The expiry worker uses
+`authStore.WithRoot.specOn` in the simple-provider mode, including the internal root
+token and the prefix error branch.
+
+It takes the implementation's own call, `IsAuthEnabled`'s
 contract at `st`'s method, not an API predicate of the store: an implementation that read
 `as.enabled` under `enabledMu` itself would not meet it. The reason: in the mode `off` the server's
 store was `NewAuthStore`'s axiom (`authStoreKit_off`; both deleted 2026-12-10, unused), which gave

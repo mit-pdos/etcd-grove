@@ -332,9 +332,7 @@ theorem robustStart_crash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctio
 
 /-! ## `EtcdEnv` -/
 
-/-- **`EtcdEnv` is the opaque environment propositions** (its `peerRequests` field holds; #89 step 3,
-2026-12-04: until then at a deployment with no workload that needs no lease to expire, for its
-`noExpiry` field, now the statements' separate premise `Hexp`). -/
+/-- The peer request condition holds for every deployment. -/
 theorem etcdEnv_iff (d : Deployment) :
     EtcdEnv d ↔ (apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
       leasePeersOk) := by
@@ -385,12 +383,6 @@ theorem pwDeployment_names : ∀ m ∈ pwDeployment.members, typed.nameOk m.name
   simp only [pwDeployment, List.mem_cons, List.not_mem_nil, or_false] at hm
   rcases hm with rfl | rfl | rfl <;> decide
 
-theorem pwDeployment_noExpiry : ∀ w ∈ pwDeployment.workloads, w.needsNoExpiry = false := by
-  intro w hw
-  simp only [pwDeployment, List.mem_singleton] at hw
-  subst hw
-  decide
-
 /-- The witness member's machine is `memberState`'s, at its name. -/
 theorem witnessMemberσ_eq [GoLocalContext] : witnessMemberσ = memberState witnessMember.name := rfl
 
@@ -412,12 +404,6 @@ theorem witnessDeployment_names : ∀ m ∈ witnessDeployment.members, typed.nam
 
 theorem witnessDeployment_boot : BootFacts witnessDeployment etcd_putget_dist.pgBoot :=
   bootFacts_witness witnessDeployment rfl rfl
-
-theorem witnessDeployment_noExpiry : ∀ w ∈ witnessDeployment.workloads, w.needsNoExpiry = false := by
-  intro w hw
-  simp only [witnessDeployment, List.mem_singleton] at hw
-  subst hw
-  decide
 
 end etcd_dist
 end EtcdGrove

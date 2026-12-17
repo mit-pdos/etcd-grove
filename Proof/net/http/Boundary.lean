@@ -1540,11 +1540,16 @@ it if nothing was written yet (`examples/premisefix/httpconnclose`), and the con
 `io.keepOut_scratchOut`, `readerOkUntil_of_readerOkOut`). Reviewed: `notes/axiom-review/http-maxbytes.md` (its first form refuted,
 revision 2 not), `notes/axiom-review/http-bodyread-failed.md` (the wrapped reader's contract up to its
 first error). (etcd-grove#94 N2b, 2026-12-15) The returned reader is a `*maxBytesReader` (`request.go:1213`), so that
-its `Read` is the one `net.http.Assumptions` pin (`maxBytesReader.Read.impl`), not any instance's choice. -/
+its `Read` is the one `net.http.Assumptions` pin (`maxBytesReader.Read.impl`), not any instance's choice.
+(etcd-grove#94 pinB4, 2026-12-16) Proved over the translated `MaxBytesReader` and `maxBytesReader.Read`
+(`MaxBytesReader_implOk`, until then an axiom), with `io`'s package initialization: its `EOF`'s value, a
+`*errors.errorString`, is not the fresh `*MaxBytesError` the reader returns past its limit (which the post's error
+predicate needs). -/
 def MaxBytesReader_spec : Prop :=
   ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
-    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+          readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
           respHdrs wr hs }}
         (App (App (App (Val (@! _root_.Perennial.net.http.MaxBytesReader)) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))

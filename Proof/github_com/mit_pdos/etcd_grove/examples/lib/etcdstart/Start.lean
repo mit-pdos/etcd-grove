@@ -11,6 +11,8 @@ the gRPC run pool from them (`srvRunPool_init`) once `Start` returns (#85 S3, 20
 `StartMember` use it, with `Start`'s result as a hypothesis.
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryRoot
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
@@ -63,6 +65,7 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn N
@@ -130,6 +133,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn N
@@ -235,12 +239,12 @@ slot's `on γa`, as `StartMemberAuth`). -/
 theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
-    (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48) (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        memberBuiltOnL s ρ E₀ lg γn id N sv γa m γl ∗ threadTok }}
+        memberBuiltOnL s ρ E₀ lg γn id N sv γa m γl ∗ srvRootAuth s γa ∗ authExpiryCap true ρ.kv ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
     {{ RET #(); memberUpOnL s ρ E₀ lg γn id γa m γl }} := by
-  iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
+  iintro %Φ ⟨#Psrv, Hmb, #Hrt, #Hcap, Htok⟩ HΦ
   iunfold memberBuiltOnL at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
     Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep, #Htls, #HBF⟩
@@ -257,6 +261,11 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_of_root hWR s E ρ γa hγa $$ []
+  · iunfold authExpiryCap at Hcap
+    rw [show ρ.kv.au = true from hau]
+    iframe Hrt Hcap
+    iPkgInit
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N

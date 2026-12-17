@@ -60,7 +60,7 @@ theorem apply.uberApplier.Apply.wp_grant
       ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
       ⌜apply.applyStepCl cl rq true x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
         apply.applyFloorOk rq true F x.log out⌝ ∗
-      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq out ar ∗
+      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
       apply.applyResultIs rq true x.log ar out ∗
       apply.applyAuthRes E.authMode x.chain rq true out }} := by
   wp_start as ⟨#HlgN, #Hlg, #Hwad, #Hbf, #Hbase, #Hw, Hown, Hkv, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip,
@@ -105,7 +105,7 @@ theorem apply.uberApplier.Apply.wp_grant
         ⌜apply.dispatchStepCl cl x.chain rq true x.log o ∧ apply.chainAfter rq true x.chain c' ∧
           apply.kvFloorOk rq true F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : true = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
-        apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true x.log skip ar o))
+        apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq T ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true x.log skip ar o))
       [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge] as %ar Hpost
   · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge
     isplitr
@@ -196,7 +196,7 @@ theorem apply.Apply.wp_grant
         ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
         ⌜apply.applyStepCl cl rq true x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o sk) ∧
           apply.applyFloorOk rq true F x.log out⌝ ∗
-        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq out ar ∗
+        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
         apply.applyResultIs rq true x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq true out)))
       $$ [HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge] as %ar %id' ⟨HRD, %Hid', Hout⟩

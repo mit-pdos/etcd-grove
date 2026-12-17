@@ -381,20 +381,33 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iapply HΦ
   iexact Hiss
 
-/-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
-theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
-    (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
-        authnCtx (.on γa) ctx user }}
+/-- The two keys consumed by simple-token assignment, for an ordinary
+Authenticate entry or an internal root context. -/
+def assignValues (ci : GoInterfaceOk) (idx : w64) (pre : GoString) : IProp GF :=
+  iprop(
+    □ (∀ x : AuthenticateParamIndex,
+      {{ True }} (App (Val #(methods ci.ty go!"Value" ci.v))
+        (Val #(interface.mkOk AuthenticateParamIndex.ty #x)))
+      {{ (v : GoInterface), RET #v; ⌜v = interface.mkOk go.uint64 #idx⌝ }}) ∗
+    □ (∀ x : AuthenticateParamSimpleTokenPrefix,
+      {{ True }} (App (Val #(methods ci.ty go!"Value" ci.v))
+        (Val #(interface.mkOk AuthenticateParamSimpleTokenPrefix.ty #x)))
+      {{ (v : GoInterface), RET #v; ⌜v = interface.mkOk go.string #pre⌝ }}))
+
+/-- The simple provider uses the two supplied keys exactly. The authority for
+the resulting token must already have been issued to this caller. -/
+theorem tokenSimple_assign_at [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (p : Loc) (γa : AuthNames) (ci : GoInterfaceOk) (user : GoString) (rev idx : w64)
+    (pre : GoString) (Hpre : tokPrefixOk pre) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+        simpleOk p γa.tok γa.fresh ∗ assignValues ci idx pre ∗
+        tokFresh γa (simpleTok pre idx) user }}
       (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assign" #p))
-        (Val #ctx)) (Val #user)) (Val #rev))
-    {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
-        (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user ∗ ⌜tokIdxPos t⌝) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }} := by
-  wp_start as ⟨#Hok, Hctx⟩
-  iunfold authnCtx at Hctx
-  icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre, %Hidx⟩
-  subst Hci
+        (Val #(GoInterface.ok ci))) (Val #user)) (Val #rev))
+    {{ RET (PairV #(simpleTok pre idx) #(GoInterface.nil)); tokIssued γa (simpleTok pre idx) user }} := by
+  wp_start as ⟨#Hok, Hctx, Hfr⟩
+  iunfold assignValues at Hctx
+  icases Hctx with ⟨#HVi, #HVp⟩
   (try wp_auto)
   wp_apply HVi as %v1 %Hv1
   subst Hv1
@@ -420,10 +433,33 @@ theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     simp (config := { decide := true }) [Htok, simpleTok, fmt.render, fmt.dirOutFn, fmt.decimalPad_zero]
   subst htok
   (try wp_auto)
-  wp_apply (tokenSimple_assignToUser p γt γf γa hγt hγf user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
+  wp_apply (tokenSimple_assignToUser p γa.tok γa.fresh γa rfl rfl user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
     $$ [Hfr] as #Hiss
-  · iframe #; iunfold freshOk at Hfr; iexact Hfr
+  · iframe #; iexact Hfr
   (try wp_auto)
+  iapply HΦ; iexact Hiss
+
+/-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
+theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+    (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
+        authnCtx (.on γa) ctx user }}
+      (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assign" #p))
+        (Val #ctx)) (Val #user)) (Val #rev))
+    {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
+        (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user ∗ ⌜tokIdxPos t⌝) ∨
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }} := by
+  subst hγt hγf
+  iintro %Φ ⟨#Hpkg, #Hok, Hctx⟩ HΦ
+  iunfold authnCtx at Hctx
+  icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre, %Hidx⟩
+  subst Hci
+  iapply tokenSimple_assign_at p γa ci user rev idx pre Hpre $$ [Hfr] [HΦ]
+  · iframe Hpkg Hok
+    isplitl []
+    · iunfold assignValues; iframe HVi HVp
+    iunfold freshOk at Hfr; iexact Hfr
+  inext; iintro #Hiss
   iapply HΦ
   ileft
   isplitr

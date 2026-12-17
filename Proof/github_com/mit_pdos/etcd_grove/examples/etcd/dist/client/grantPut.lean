@@ -83,7 +83,7 @@ theorem grantPut.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -, #Hgout, -⟩
   (try wp_auto)
-  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 946080000) Qg Hau Hls Hauth Hrev HγR
+  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 60) Qg Hau Hls Hauth Hrev HγR
       (outTokOk_none _)) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
   · unfold callerSupplied; iframe #
   (try wp_auto)
@@ -135,7 +135,7 @@ theorem grantPut.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, -, #Hck⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, %Hlive, #Hck⟩ | %Hperr)
   · subst Hperr
     (try wp_auto)
     iapply HΦ
@@ -144,7 +144,8 @@ theorem grantPut.wp_proof
     isplitl []
     · ipureintro; exact ⟨rfl, Hid⟩
     iframe HR' Hck
-    iexists σ; iexact HQp
+    iexists σ; iframe HQp
+    ipureintro; exact Classical.byContradiction fun h => Hlive.2.2.2 ⟨Hid, h⟩
   · cases perr with
     | nil => exact absurd rfl Hperr.1
     | ok ei =>

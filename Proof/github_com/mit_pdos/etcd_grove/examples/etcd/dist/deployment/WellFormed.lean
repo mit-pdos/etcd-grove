@@ -537,8 +537,7 @@ theorem WellFormed.wp_proof
                   "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "needed" ∷ needed_ptr ↦ nb ∗
                   "%Hj" ∷ ⌜j ≤ d.workloads.length ∧ (∀ w ∈ d.workloads.take j,
                     (kindAlone w.kind = true → d.cfg.auth = true) ∧
-                    (w.kind = W64 3 → ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic")) ∧
-                    (w.kind = W64 9 → d.cfg.auth = false)) ∧
+                    (w.kind = W64 3 → ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic"))) ∧
                     (nb = true → ∃ w ∈ d.workloads.take j, kindAlone w.kind = true)⌝ : IProp GF) $$ [i w needed]
               · iexists 0, _, false
                 iframe
@@ -574,7 +573,7 @@ theorem WellFormed.wp_proof
                     · have h := Hf2 w hw'
                       first | exact h | (simp only [hau] at h; exact h) | simpa [hau] using h
                     clear hNameOk hNames hBounds hAddr hNodeCount hIds hCompat hAuth hErrorf
-                    refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> simp_all
+                    refine ⟨fun h => ?_, fun h => ?_⟩ <;> simp_all
                   · rw [htake]
                     first
                       | exact ⟨ww, List.mem_append_right _ (List.mem_singleton_self _), hal⟩
@@ -609,7 +608,7 @@ theorem WellFormed.wp_proof
                 apply goWellFormed_sound
                 refine ⟨hmem, Hj3, fun m hm => (Hj4 m hm).1, Hk2, hnl', fun a ha => (Hok.2.2 a ha).1,
                   Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hbc rfl,
-                  fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2.1, fun w hw => (Hf2 w hw).2.2,
+                  fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2,
                   hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_⟩
                 · intro j' w ns hw hns
                   exact Hn3 j' w ns (List.getElem?_eq_some_iff.1 hw).1 hw hns

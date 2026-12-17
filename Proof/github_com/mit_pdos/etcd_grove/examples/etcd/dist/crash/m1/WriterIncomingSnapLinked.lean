@@ -53,10 +53,10 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
@@ -515,12 +515,15 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
       refine intuitionistically_elim.trans ?_
       iintro #H; iapply H
     iapply key; iexact HGall
-  have ht : E.lpRow ≠ none → ∀ id, id ∈ (appliedTableM γr A').ids ↔
+  have ht : E.lpRow ≠ none ∨ E.lm = .revocable → ∀ id, id ∈ (appliedTableM γr A').ids ↔
       id ∈ srvIds E (appliedTableM γr A').ids := by
     intro h id
-    have hm : ρ.kv.lm = .revocable := by
-      exact Classical.byContradiction (fun hn => h (henv.2.2.1.2.2.2.1.2 hn))
-    rw [ReqNames.kv, hrdTag, ← hlmk] at hm
+    have hm : E.lm = .revocable := by
+      rcases h with h|h
+      · have hm : ρ.kv.lm = .revocable :=
+          Classical.byContradiction (fun hn => h (henv.2.2.1.2.2.2.1.2 hn))
+        rwa [ReqNames.kv, hrdTag, ← hlmk] at hm
+      exact h
     rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm (by rw [hm]; decide))]
   iapply wp_fupd
   iapply (applySnapshot_walkPinned L fresh cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr

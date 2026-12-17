@@ -31,17 +31,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `revokePre` with the certificates of the outcomes `X` admits (`certPreW`, as `putPreW`). -/
-def apply.revokePreW (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (r : Loc) (rq : IRRModel) (id : w64)
-    (log : mvcc.Log) (T : List w64) (rs : apply.RestM) (Pre Q Post : IProp GF)
-    (X : apply.Outcome → Prop) : IProp GF :=
-  iprop(⌜rq.leaseRevoke = some id ∧ dispatchKind rq = .leaseRevoke ∧ apply.putOk log ∧
-      (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
-    apply.certPreW E c rq log X ∗
-    apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log X Pre Q Post ∗ apply.revokeRes E T rs ∗
-    ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝)
-
 /-- The same latest-state verdict for either writer. The tracked writer
 only promises a close when a non-auth-rejected outcome is possible. -/
 def apply.revokePreWAt (tracked : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
@@ -57,7 +46,8 @@ def apply.revokePreWAt (tracked : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF
         token E.γl ∗ mvcc.api.hookIs B E.f ∗ E.BkTie B ∗
         (if tracked then iprop(Pre ∗ mvcc.api.hookRun (E.Pk B) E.f Pre Q (apply.bkRd B) ∗
           (⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ apply.revokeUpdate E Ch B id log T Q Post))
-        else apply.csContractK Ch c rq log false [] X (E.Pk B) E.f Pre Q Post (apply.bkRd B))) ∗
+        else iprop(apply.csContractK Ch c rq log false [] X (E.Pk B) E.f Pre Q Post (apply.bkRd B) ∗
+          (⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ apply.domainTransfer E T (T.filter (· != id)) (id ∈ T))))) ∗
     (apply.rdHeld E ∗ lease.lessorRevocable (mvcc.api.mvccLeases E.γ) ∗ apply.ltHalf E T ∗ E.RO rs ∗
       ⌜if tracked then E.lm = .revocable else E.lm = .revocable ∧ E.PrB = fun _ _ => iprop(True)⌝) ∗
     ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝)
@@ -213,8 +203,9 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
       iexists B
       iframe Hbk Htk Hhk Htie
     ihave HPre : Pre $$ [Hcs]
-    · cases tracked <;> isimp only [Bool.false_eq_true, ↓reduceIte, apply.csContractK] at Hcs <;>
-        icases Hcs with ⟨HP, -⟩ <;> iexact HP
+    · cases tracked <;> isimp only [Bool.false_eq_true, ↓reduceIte, apply.csContractK] at Hcs
+      · icases Hcs with ⟨⟨HP, -⟩, -⟩; iexact HP
+      · icases Hcs with ⟨HP, -⟩; iexact HP
     iapply apply.auth_reject_kvPostFL_pre E E.authOn c p inner info rq log [] _ Pre Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
       (Or.inl ⟨rfl, Or.inr ⟨id, List.mem_singleton.2 rfl, Hvd.2 (fun h => by cases h)⟩⟩)
@@ -224,7 +215,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
     simp only [apply.revokeOutcomeIs, apply.rejErrIs]
     iunfold apply.revokeResAfter
     rw [apply.revokeIds_rejected, apply.revokeRest_rejected]
-    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq null (GoInterface.ok e')
+    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq T null (GoInterface.ok e')
       (by intro h; cases h)
     iframe Hrdat Hrev HltT HRO Hra
     isplitr
@@ -249,6 +240,8 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
   · iframe Htt
     cases tracked
     · simp only [Bool.false_eq_true, ↓reduceIte] at Hmode ⊢
+      icases Hcs with ⟨Hcs,Htransfer⟩
+      ihave Htransfer := Htransfer $$ %hpass
       iunfold apply.revokePre
       iframe Hcp Hr
       isplitr
@@ -262,7 +255,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
         iexists B
         iframe Hbk Htk Hhk Htie Hcs
       iunfold apply.revokeRes
-      iframe Hrdat Hrev HltT HRO
+      iframe Hrdat Hrev HltT HRO Htransfer
       ipureintro; exact ⟨Hmode, Hwt hpass⟩
     · simp only [↓reduceIte] at Hmode ⊢
       icases Hcs with ⟨HPre, Htr, Hupd⟩

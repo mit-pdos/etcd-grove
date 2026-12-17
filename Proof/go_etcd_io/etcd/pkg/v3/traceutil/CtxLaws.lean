@@ -10,6 +10,7 @@ public import Proof.context.ReqKeys
 public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Perennial.Proof.context.Results
+public import Perennial.Proof.context.ValueCtxContext
 public import Spec.context.WithCancelBackground
 public import Proof.go_opentelemetry_io.otel.trace.SpanCtxLaws
 
@@ -80,7 +81,9 @@ theorem traceutil.wp_WithCancelBackground_noTrace :
           { Values := ∅, Deadline := none, Done_gn := γ', PDone := iprop(True) } ∗
         traceutil.ctxTraceIs ctx' none ∗ trace.spanCtxOk ctx' ∗ context.startTimeOk ctx' ∗
         context.libCtxOk ctx' ∗
-        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx' }} := by
+        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx' ∗
+        _root_.Perennial.context.innerCancelCtx ctx'
+          { Values := ∅, Deadline := none, Done_gn := γ', PDone := iprop(True) } }} := by
   iintro %Φ #Hpkg HΦ
   ihave #Hcci := _root_.Perennial.context.isClosedchanInit_of_init $$ Hpkg
   iapply _root_.Perennial.context.wp_WithCancel_gen
@@ -120,8 +123,15 @@ theorem traceutil.wp_WithCancelBackground_noTrace :
     iframe #
     iapply _root_.Perennial.context.ctxValueFrom_cancel c
     iexact Hf
+  isplitl []
   · iapply _root_.Perennial.context.ctxValueFrom_cancel c
     iexact Hf
+  iapply _root_.Perennial.context.innerCancelCtx_cancelCtx
+  iunfold _root_.Perennial.context.isCancelCtxCtx
+  iexists c
+  isplitr
+  · ipureintro; rfl
+  iexact Hc
 
 end lemmas
 

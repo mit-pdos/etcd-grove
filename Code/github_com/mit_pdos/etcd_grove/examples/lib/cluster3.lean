@@ -90,7 +90,7 @@ noncomputable def RandomSchedule [GooseExts] [GoGlobalContext] : GoString :=
 /-- holdToken sleeps forever. StartMember runs it on a goroutine of its own, which touches no lock:
     the proof hands that goroutine's thread token to the gRPC server's one slot, for the goroutine
     grpc runs a call on, whose lease reads take the lessor's and the leases' reader slots through it
-    (notes/lease-ex-plan.md, "The run's thread token"; examples/etcd/leasegrant's, for a cluster
+    (notes/lease-ex-plan.md, "The run's thread token", and for a cluster
     that grants leases, notes/lease-mono3-plan.md). In a cluster that grants none it is idle.
 
     go: cluster3.go:92:6 -/

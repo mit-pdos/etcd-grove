@@ -1,29 +1,12 @@
 /-
-**The lease subsystem's slots in the boot hub** (2026-11-04; the lease-expiry plan's Part C,
-`notes/lease-expiry-plan.md`, revision 4's C1; the slot convention, `notes/spec-first-plan.md`, "The
-slot convention"). Lean-first.
+Lease resources at server startup.
 
-`NewServer.specG` named the lease subsystem's premises and facts inline: the auth/lease coupling
-(`on = true → lg = false`), the open cases of a cluster that grants leases (`lg = true →
-leasesNoExpiry ∧ srvGrantOpen`, the latter gone since S2–S4), the lessor's checkpointer (`ckptEffectsOk`, deleted 2026-11-12), and four conjuncts of
-its postcondition (the lessor finding no lease with auth on, deleted by auth-lease S3c, 2026-11-15;
-the peers' round tripper, the lessor's reader side and its reader pool). They are now two sealed slots (`etc/import-all.txt`):
+`lease.bootCfg lm m on` relates the KV mode and the server mode. Both auth settings allow
+revocable leases. The expiry worker obtains credentials separately when the server starts.
 
-- `lease.bootCfg lm m on`, the subsystem's pure boot premise, at the lease mode `m` the caller
-  chooses (`lease.Mode`: no grants, monotone grants, or revocable grants);
-- `lease.srvInv s E m`, the subsystem's part of the built server (a first start's: the
-  lessor's history from the empty snapshot; `lease.srvInvAt s E m σ₀`, from `σ₀`, a restart's).
-
-A later change inside the lease subsystem (the expiry stage's Part X: admitting the revocable mode)
-changes their bodies and laws, not the hub's text. No `lease.Names` yet: the mode is the only datum
-the caller chooses (the lessor's ghost name is `NewLessor`'s, in the post's `(mvcc.api.mvccLeases E.γ)`), and
-`lg` stays `KVNames.lg` (the plan's C2).
-
-Couplings: `bootCfg`'s `on` is the auth mode; the coupling (with auth on, in a granting mode no lease
-expires; auth-lease S3c, 2026-11-15: until then "auth on grants no lease") is owned by lease, with
-auth's mode as its parameter; `lg` is the KV names' grant flag, tied to the mode by
-`lg = decide (m ≠ none)`; since X7 option (iii) (2026-11-04) the KV names' mode `lm`, tied by
-`lm = m` (`lease.bootCfg_lm`).
+`lease.srvInv s E m` records the lessor's history from the empty snapshot on a first start.
+`lease.srvInvAt s E m σ₀` records it from the restored snapshot on restart. The lessor
+allocates its ghost name at construction.
 -/
 module
 
@@ -53,83 +36,25 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The lease subsystem's boot premise** (sealed), at the KV names' lease mode `lm`, the lease mode
-`m` and the auth mode `on`: `lm` is `m` (the lease-expiry plan's X7 option (iii), 2026-11-04: until
-then the KV names' grant flag `lg` with `lg = decide (m ≠ none)`, which `lm = m` gives,
-`KVNames.lg`); with auth on, in the revocable mode, no lease expires during the run (the
-auth/lease coupling, owned by lease with auth's mode as its parameter; auth-lease S3c, 2026-11-15,
-the hub change: until then, from the lease-grant stage's 2.13, "with auth on, no lease granted",
-`m = none`); in the monotone mode, no lease expires during the run; in the revocable mode the open
-case of `run`'s expiry arm (`srvRevokeOpen`; the expiry stage's Part X-a, 2026-11-04: until then
-`m = revocable → False`). (Until 2026-11-12 also the lessor's checkpointer's effects, the opaque
-`ckptEffectsOk`, `NewLessor`'s premise, deleted: no checkpointer is installed, `lessorInv` records
-`cp = nil`, so it covered no call. Until the plan's S2–S4, 2026-11-05, also in a granting mode the open case of a granting
-cluster's snapshot job, `srvGrantOpen`.) At `m = none` exactly the premises `NewServer.specG`
-stated inline until 2026-11-04. -/
-@[no_expose] def lease.bootCfg (lm : lease.Mode) (m : lease.Mode) (on : Bool) : Prop :=
-  lm = m ∧ (on = true → m = .revocable → lease.leasesNoExpiry) ∧ (m = .mono → lease.leasesNoExpiry) ∧
-    (m = .revocable → srvRevokeLevels (GF := GF) ∧ srvRevokeOpen (GF := GF) (hG := hG))
+/-- Boot uses the same lease modes as the running server. Revocable leases
+can expire in either auth mode. Start supplies the expiry worker's credentials. -/
+@[no_expose] def lease.bootCfg (lm m : lease.Mode) (_on : Bool) : Prop :=
+  lease.runCfg (GF := GF) lm m
 
-/-- `lease.bootCfg` for a cluster that grants no lease (every non-granting example), in either auth
-mode. -/
 theorem lease.bootCfg_none (lm : lease.Mode) (on : Bool) (hlm : lm = .none) :
     lease.bootCfg (GF := GF) lm .none on := by
-  unfold lease.bootCfg
-  subst hlm
-  refine ⟨rfl, ?_, ?_, ?_⟩
-  · intro _ h; cases h
-  · intro h; cases h
-  · intro h; cases h
+  subst lm
+  exact lease.runCfg_none
 
-/-- `lease.bootCfg` for a cluster that grants monotone leases (`examples/etcd/leasegrant`), in either
-auth mode (auth-lease S3c: until then auth off), no lease expiring during the run. -/
-theorem lease.bootCfg_mono (lm : lease.Mode) (on : Bool) (hlm : lm = .mono)
-    (hne : lease.leasesNoExpiry) :
-    lease.bootCfg (GF := GF) lm .mono on := by
-  unfold lease.bootCfg
-  subst hlm
-  refine ⟨rfl, ?_, fun _ => hne, ?_⟩
-  · intro _ h; cases h
-  · intro h; cases h
+theorem lease.bootCfg_lm {lm m : lease.Mode} {on : Bool}
+    (h : lease.bootCfg (GF := GF) lm m on) : lm = m :=
+  lease.runCfg_lm h
 
-/-- **The KV names' mode is the mode** (X7 option (iii); until then `lease.bootCfg_lg`, the grant
-flag `lg = decide (m ≠ none)`, which follows). -/
-theorem lease.bootCfg_lm {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) : lm = m := h.1
+theorem lease.bootCfg_run {lm m : lease.Mode} {on : Bool}
+    (h : lease.bootCfg (GF := GF) lm m on) : lease.runCfg (GF := GF) lm m := h
 
-/-- **What the auth mode takes from `lease.bootCfg`** (`NewServer`'s grant guard, `srvGrantGuard`;
-auth-lease S3c, 2026-11-15, in place of `bootCfg_auth`'s "auth on grants no lease"): in a granting
-cluster with auth on, no lease expires. -/
-theorem lease.bootCfg_noExpiry {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) (hon : on = true) (hg : lm ≠ .none) :
-    lease.leasesNoExpiry := by
-  obtain ⟨hlm, hr, hmono, -⟩ := h
-  subst hlm
-  cases hc : lm with
-  | none => exact absurd hc hg
-  | mono => exact hmono hc
-  | revocable => exact hr hon hc
-
-/-- **The running server's lease premise from the boot slot** (`NewServer`'s construction premise
-for `start` and `run`, `srvBuilt`'s `%Hslg`): `lease.runCfg` at the same KV mode and mode. -/
-theorem lease.bootCfg_run {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) : lease.runCfg (GF := GF) lm m := by
-  unfold lease.bootCfg at h
-  unfold lease.runCfg
-  obtain ⟨hlg, -, hmono, hrev⟩ := h
-  exact ⟨hlg, hmono, hrev⟩
-
-/-- **The boot slot from the running server's lease premise** (`etcdstart`'s `newServerMode`, from
-`memberBoot`'s `lease.runCfg`): with the auth/lease coupling at the auth mode `on` (auth-lease S3c:
-with auth on, in the revocable mode no lease expires; until then `on = true → m = none`) (until
-2026-11-12 also the lessor's checkpointer's `ckptEffectsOk`). -/
-theorem lease.bootCfg_of_run {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.runCfg (GF := GF) lm m) (hon : on = true → m = .revocable → lease.leasesNoExpiry) :
-    lease.bootCfg (GF := GF) lm m on := by
-  unfold lease.runCfg at h
-  unfold lease.bootCfg
-  obtain ⟨hlg, hmono, hrev⟩ := h
-  exact ⟨hlg, hon, hmono, hrev⟩
+theorem lease.bootCfg_of_run {lm m : lease.Mode} {on : Bool}
+    (h : lease.runCfg (GF := GF) lm m) : lease.bootCfg (GF := GF) lm m on := h
 
 /-- **The lease subsystem's part of the built server, its lessor's history starting at `σ₀`**
 (sealed, persistent), of the server `s` at the apply environment `E` (whose

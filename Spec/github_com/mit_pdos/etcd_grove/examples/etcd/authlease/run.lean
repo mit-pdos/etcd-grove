@@ -16,8 +16,8 @@ Every error returns `Failed` (`1`).
 … .revocable`, `StartMembersAuth`'s post at `.revocable`, its KV names in that mode), its cluster without
 snapshots (`clusterNoSnap`, the lessor law's premise: Main allocates with `ns := true`), under the
 deployment premise `leasePeersOk` (the member's lease reads, `lease_served_on`); in place of authN's
-history invariant, the client's half of member `0`'s KV state (`etcdKV`) at a state without `a/x` (the
-driver's cell, `Cell.lean`, is allocated over it): `run` returns `0` or `1`.
+history invariant, the cell allocated at member `0`'s KV names before starting the servers.
+The servers can already perform expiry updates. `run` returns `0` or `1`.
 -/
 module
 
@@ -26,6 +26,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3On
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Hist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseCellBoot
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
@@ -60,14 +61,14 @@ abbrev run.spec : Prop :=
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   x0.2.ρ.rd.kv.c0 = W64 0 → x0.2.ρ.rd.kv.log0 = [[], []] →
   (∀ x ∈ xs, x.2.ρ.rd.kv.lm = .revocable) → leasePeersOk → clusterNoSnap x0.2.ρ.rd.raft.raft.cl →
-  (∀ x ∈ xs, etcdstart.sameCluster x0.2.ρ x.2.ρ) → mvcc.findKey go!"a/x" σ0.kvs = none →
+  (∀ x ∈ xs, etcdstart.sameCluster x0.2.ρ x.2.ρ) →
   etcd_auth.changesOnce σ0.changes →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ∗
       zapLoggerOk lg ∗ srvsl ↦* ss ∗ msl ↦*□ xs.map (·.1) ∗ threadTok ∗
       ([∗list] x ∈ xs, netAddrFree x.1.Client') ∗
       ([∗list] s; x ∈ ss; xs,
         (threadTok -∗ ∃ γa : auth.AuthNames, etcdstart.memberUpOn s x.2.ρ x.2.E lg γn x.2.id γa .revocable)) ∗
-      etcdKV x0.2.ρ.rd.kv σ0 ∗ authHistView x0.2.ρ.rd.kv [srvAuthSt0] }}
+      cellStart x0.2.ρ.rd.kv σ0 ∗ authHistView x0.2.ρ.rd.kv [srvAuthSt0] }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.authlease.run))
       (Val #srvsl)) (Val #msl)) (Val #lg))
   {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r = W64 1⌝ }}

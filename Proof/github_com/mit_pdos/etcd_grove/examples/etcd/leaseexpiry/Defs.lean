@@ -1,7 +1,7 @@
 /-
 **The adequacy example's `Main`: its named premises** (the closed lease-expiry example, 2026-11-04, `notes/lease-expiry-plan.md`, Part E; as leasegrant's). Lean-first
-(no Rocq counterpart). The premises are leasegrant's at this example's addresses; `Main`'s spec (with no
-`leasesNoExpiry`) waits on the restated `leaseTimeToLive` (the plan's "Plumbing: Part E").
+(no Rocq counterpart). The member runs with revocable leases. The client uses the
+`TimeToLive` response to establish absence before it checks the listing.
 
 `Main` (`examples/etcd/leaseexpiry/leaseexpiry.go`) is proved from `isPkgInit leaseexpiry`, the right to listen on its
 client address, the main thread's token, and the premises below

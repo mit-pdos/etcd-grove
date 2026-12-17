@@ -7,6 +7,7 @@ premise at the view's grant `opGrantD`), and the leased transaction's model fact
 model half (`Proof/.../examples/etcd/authlease/run.lean`). Lean-first (no Rocq counterpart).
 -/
 module
+public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthFrozenFloor
@@ -27,6 +28,18 @@ open etcd_dist etcd_dist.authd etcd_authlease
 section pure
 variable [GooseExts]
 
+/-- The exact result of a linearizable single-key Get after attachment.
+A missing key proves that the lease was gone at that same read. -/
+theorem attached_get (k : GoString) (id : w64) (σ : KVState) (kvs : List EtcdKv)
+    (h : Attached σ k id)
+    (hs : kvs = σ.kvs.filter (fun v => decide (v.key = k))) :
+    (id ∉ σ.leases.ids ∧ kvs = []) ∨
+      (id ∈ σ.leases.ids ∧ ∃ kv, kvs = [kv] ∧ kv.lease = id) := by
+  by_cases hl : id ∈ σ.leases.ids
+  · obtain ⟨kv, hf, hlease⟩ := leaseOf_some_findKey (h.1 hl)
+    exact .inr ⟨hl, kv, hs.trans (client.filter_key_of_findKey k _ σ.kvs_sorted kv hf), hlease⟩
+  exact .inl ⟨hl, hs.trans (client.filter_key_of_findKey_none k _ (h.2 hl))⟩
+
 /-- `Txn().Then(OpPut(k, "v", WithLease(L)))`'s model is plain (no nested transaction) and has no read. -/
 theorem leaseTxnD_model (k : GoString) (L : w64) :
     TxnModel.plain (leaseTxn k L) ∧ txnModelIn (txnWireOf (leaseTxn k L)) := by
@@ -34,6 +47,15 @@ theorem leaseTxnD_model (k : GoString) (L : w64) :
   · simp [TxnModel.plain, TxnOp.plain]
   · intro o ho
     simp [txnWireOf, opWire] at ho
+
+/-- A successful lease transaction used the live lease in the prestate of its put. -/
+theorem leaseTxnD_present (k : GoString) (L : w64) (σ : KVState) (hne : L ≠ W64 0)
+    (h : txn.PathsLeaseOk σ.kvs σ.leases.ids
+      ((txnWireOf (leaseTxn k L)).branch (txn.txnOk σ.kvs (txnWireOf (leaseTxn k L))))) :
+    L ∈ σ.leases.ids := by
+  refine Classical.byContradiction fun hn => ?_
+  simp [txnWireOf, opWire, TxnModel.branch, txn.txnOk, txn.PathsLeaseOk, txn.PathLeaseOk, hn] at h
+  exact hne h
 
 end pure
 
@@ -96,7 +118,7 @@ theorem fixZD (γk : KVNames) (γc : CellNames) (P : Option GoString) (L₀ : Li
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ps ([] : List Nat) ⊢
       ∀ id : w64, ⌜id ≠ W64 0⌝ -∗ (∃ σ, gsHas γc id σ) -∗ monoListAuthOwn γc.ids (1 : Qp).half ([] : List w64)
         ={⊤}=∗ (monoListAuthOwn γc.ids (1 : Qp).half [id] ∗ monoListLbOwn γc.ids [id] ∗ ⌜id ≠ W64 0⌝) ∗
-          writeAuD γk P (.put (putWireOf (opPutModel zK go!"v" [withLeaseM id]))) L₀ (psAtLeast γc 1) := by
+          writeAuD γk P (.put (putWireOf (opPutModel zK go!"v" [withLeaseM id]))) L₀ (orMissing id (psAtLeast γc 1)) := by
   iintro ⟨#Hinv, #Hp0⟩ %id %hid ⟨%σ, Hg⟩ HR
   iunfold gsHas at Hg
   icases Hg with ⟨%gs, #Hgs, %hgs⟩
@@ -127,7 +149,7 @@ theorem fixAD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.Au
         ={⊤}=∗ (monoListAuthOwn γc.ids (1 : Qp).half [Lz, id] ∗ monoListLbOwn γc.ids [Lz, id] ∗
             ⌜id ≠ W64 0⌝) ∗
           writeAuD γk (some go!"u") (.put (putWireOf (opPutModel aK go!"v" [withLeaseM id]))) Lset
-            (psAtLeast γc 2) := by
+            (orMissing id (psAtLeast γc 2)) := by
   iintro ⟨#Hinv, #Hps1, #Hz⟩ %id %hid ⟨%σ, Hg⟩ HR
   iunfold gsHas at Hg
   icases Hg with ⟨%gs, #Hgs, %hgs⟩

@@ -34,6 +34,7 @@ No axiom, no `sorry`.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
@@ -174,7 +175,7 @@ def nodeAt (d : Deployment) (n : Nat) : IProp GF :=
 orchestrators, then the client machines. -/
 def startShares (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
   if i < d.members.length then
-    iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i)
+    iprop(∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i)
   else if i < d.members.length + d.workloads.length then orchAt (Gg := Gg) d (i - d.members.length)
   else nodeAt (Gg := Gg) d (i - d.members.length - d.workloads.length)
 
@@ -211,7 +212,7 @@ theorem nodeShareF_at (d : Deployment) (n : Nat) (hn : n < 2 ^ 63) :
 
 theorem startShares_member {d : Deployment} {boot : List LogEntry} {i : Nat} (h : i < d.members.length) :
     startShares (Gg := Gg) d boot i =
-      iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) := by
+      iprop(∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) := by
   unfold startShares; rw [if_pos h]
 
 theorem startShares_orch {d : Deployment} {boot : List LogEntry} {j : Nat} (h : j < d.workloads.length) :
@@ -354,7 +355,7 @@ kind needs, injective lessor names and auth off, and (#90, ledger 2026-12-08) fo
 lease right at the view's KV names. -/
 theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : DistView)
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
-    (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
+    (h8 : w.kind = W64 8 → Γ.kv.lm = .revocable) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
     (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false) :
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗
       □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight Γ.kv) ⊢ wlShare (Gg := Gg) w eps ns := by
@@ -605,15 +606,15 @@ theorem nodes_of_sole [ρ : RemoteGS] {d : Deployment} (boot : List LogEntry) {j
 
 /-- **The members' shares as the start's** (for any `ρ`). -/
 theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (c : ClusterNames) :
-    ([∗list] i ↦ _m ∈ d.members, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) ⊢
+    authExpiryCap d.cfg.auth c.γk ∗ ([∗list] i ↦ _m ∈ d.members, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) ⊢
       [∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) d boot i := by
-  iintro H
+  iintro ⟨#Hcap, H⟩
   iapply (BigSepL.bigSepL_impl (Ψ := fun i _ => startShares (Gg := Gg) d boot i)) $$ H
   imodintro
   iintro %k %m %hk Hm
   rw [startShares_member (List.getElem?_eq_some_iff.1 hk).1]
   iexists c
-  iexact Hm
+  iframe Hcap Hm
 
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
@@ -934,7 +935,11 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   imodintro
   iexists ρ
   iframe HO HN
-  iapply (members_shares (ρ := ρ) d boot c) $$ Hms
+  iapply (members_shares (ρ := ρ) d boot c) $$ [Hms]
+  iframe Hms
+  iunfold authExpiryCap
+  iintro !> %hf
+  exact absurd (ha.symm.trans hf) Bool.false_ne_true
 
 end start
 

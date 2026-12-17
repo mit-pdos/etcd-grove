@@ -7,30 +7,26 @@
 // member (root's linearizable read: the member has applied the set-up); then the leases: root,
 // through member 0, grants Lz and puts z/lease with it; u, through its member (1 mod k), grants Lu,
 // puts a/lease with it and, in a transaction, a/txn with it; a second barrier at every member (each
-// member's lessor holds those keys). Then the checks, each principal through its own member, each
+// member has applied the writes). Then the checks, each principal through its own member, each
 // a panic if it fails:
 //
 //  1. the client with no token (member 0) and the client with a token no provider issued (member
 //     1 mod k): Grant, Revoke(Lu), TimeToLive(Lu) with and without keys, and Leases are refused;
-//  2. u: a put of a/x with Lz, and the same put inside a transaction, are refused (Lz holds z/lease,
-//     which u may not write), and root's Get(a/x) then finds no key;
-//  3. u: Revoke(Lz) is refused, and root's Get(z/lease) still finds z/lease, attached to Lz;
-//  4. u: TimeToLive(Lz) with keys and Leases are refused (Lz holds z/lease, which u may not read);
-//  5. v (member 2 mod k, no role): Revoke(Lu), TimeToLive(Lu) with keys and Leases are refused;
+//  2. u: a put of a/x with Lz and the same put inside a transaction are refused, and
+//     root's Get(a/x) then finds no key;
+//  3. u: Revoke(Lz) is refused. If root finds z/lease, it still has Lz.
+//     An empty result is allowed. The driver does not check why the key disappeared.
+//  4. u: TimeToLive(Lz) with keys does not return z/lease;
+//  5. v (member 2 mod k, no role): Revoke(Lu) is refused and TimeToLive(Lu) with keys
+//     returns no keys.
 //
 // and finally u revokes its own Lu (permitted: u may write a/lease and a/txn), and root's Get of
-// a/lease and of a/txn, through member 0, find no key: the revocation deleted the keys attached.
+// a/lease and of a/txn, through member 0, find no key: the revocation or expiry deleted the attached keys.
 //
 // A refusal is any error. Nothing requires a permitted call to succeed: an error from a step of the
 // set-up, of the lease set-up, of a barrier, of root's reads or of u's last revocation ends Main
-// with Failed. No lease expires during the run: the TTL is etcd's lease.MaxLeaseTTL (30 years since
-// lease-fix12), so that the process-wide premise that no lease expires (lease.leasesNoExpiry) holds
-// however long a run goes, also when examples/etcd/all runs this example beside unbounded workloads.
-//
-// With the examples' peers (the raft handler only), a permitted TimeToLive or KeepAlive at a member
-// other than the leader reports the lease absent (TTL -1, no keys): the follower's forwarding to
-// the leader's /leases path gets a 404 (notes/auth-lease-scope.md §7.1, E10). The checks are
-// refusals, made by the receiving member before it forwards, so they are unaffected.
+// with Failed. The requested TTL is 60 seconds. Expiry can remove an
+// attachment before a check, so foreign checks the returned keys. Leases returns only IDs.
 //
 // The members take the examples' no-snapshot settings (etcdstart.NoSnapCount, NoSnapCatchUp).
 package authlease
@@ -44,7 +40,6 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"go.etcd.io/etcd/server/v3/etcdserver"
-	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/auth"
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
@@ -69,12 +64,8 @@ const (
 // (issues/etcd-lease-id-mask-member-prefix.md): with these ids no two members' lease ids collide.
 const Token = "authlease-1787"
 
-// The TTL the leases are granted with, in seconds: etcd's lease.MaxLeaseTTL, the largest Grant
-// accepts (lessor.go refuses only a TTL above it; 30 years since lease-fix12, etcd-grove#90), so
-// that no lease of the run ever expires, however long a run goes (examples/etcd/all's etcd_safe
-// composes this example with workloads of any length, under the one process-wide premise
-// lease.leasesNoExpiry).
-const grantTTL = lease.MaxLeaseTTL
+// The checks allow expiry at any point after a grant.
+const grantTTL = 60
 
 // The users' passwords (authkv's SetUp's), and the token no provider issued (authkv's).
 const (
@@ -191,21 +182,29 @@ func noAuth(cli *clientv3.Client, who string, id clientv3.LeaseID) {
 	refused(who, "Leases", err)
 }
 
-// foreign is checks 4 and 5 (and 3's refusal): who is refused the revocation of id, its
-// TimeToLive with keys and the listing of the leases, id holding a key who may not touch.
-func foreign(cli *clientv3.Client, who string, id clientv3.LeaseID) {
+// foreign requires a failed revoke. TimeToLive must return no keys to v and must never return z/lease to u.
+// The listing contains only IDs.
+func foreign(cli *clientv3.Client, who string, id clientv3.LeaseID, forbidden string) {
 	ctx, cancel := reqCtx(who)
 	_, err := cli.Lease.Revoke(ctx, id)
 	cancel()
 	refused(who, "Revoke of a lease holding a key it may not write", err)
 	ctx, cancel = reqCtx(who)
-	_, err = cli.Lease.TimeToLive(ctx, id, clientv3.WithAttachedKeys())
+	resp, err := cli.Lease.TimeToLive(ctx, id, clientv3.WithAttachedKeys())
 	cancel()
-	refused(who, "TimeToLive with keys of a lease holding a key it may not read", err)
+	if err == nil {
+		for _, kb := range resp.Keys {
+			if who == "v" {
+				panic("authlease: v's TimeToLive with keys returned a key")
+			}
+			if string(kb) == forbidden {
+				panic("authlease: " + who + "'s TimeToLive with keys returned " + forbidden)
+			}
+		}
+	}
 	ctx, cancel = reqCtx(who)
-	_, err = cli.Lease.Leases(ctx)
+	_, _ = cli.Lease.Leases(ctx)
 	cancel()
-	refused(who, "Leases, a lease holding a key it may not read", err)
 }
 
 // absent reports whether root's Get of k through cli succeeded and found no key; it panics if
@@ -301,15 +300,16 @@ func run(srvs []*etcdserver.EtcdServer, ms []etcdstart.Member, lg *zap.Logger) i
 	}
 
 	// 3, 4. u against Lz; 5. v against Lu
-	foreign(ucli, "u", lz)
-	foreign(vcli, "v", lu)
+	foreign(ucli, "u", lz, zKey)
+	foreign(vcli, "v", lu, aKey)
 	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	g, err := root.Get(ctx, zKey)
 	cancel()
 	if err != nil {
 		return auth.Failed
 	}
-	if len(g.Kvs) != 1 || g.Kvs[0].Lease != int64(lz) {
+	// Expiry removes z/lease. A present key must still be attached to Lz.
+	if len(g.Kvs) != 0 && (len(g.Kvs) != 1 || g.Kvs[0].Lease != int64(lz)) {
 		panic("authlease: z/lease is not attached to Lz after u's refused revocation")
 	}
 

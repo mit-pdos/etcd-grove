@@ -35,9 +35,9 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 names distinct, so that one member's lessor facts are not another's (`LeaseLeases` reads the member's own
 lessor, with no read index); the view has no member set, so the premise is over every id. `DistView.ofKV`
 (`ls := fun _ => 0`) fails it; P-L1 discharges it: the start allocates a distinct lessor name per member
-(`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name. In monotone mode the member's
-start must also run it with `lease.leasesNoExpiry` (`lease.runCfg _ .mono`, through `kvCongr`'s `lm`); a run
-without it is outside every closed theorem. (#90, ledger 2026-12-08) The caller hands in its lease right at
+(`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name.
+The monotone interface is retained for the generic service table. Distributed server boot
+uses revocable mode whenever grants are enabled. (#90, ledger 2026-12-08) The caller hands in its lease right at
 the view's KV names (`kvLeaseRight Γ.kv`, persistent: grpc may retry), which the auth-off member's grant
 fires at the commit (the view entry `etcdLeaseGrantSpecV`'s). -/
 abbrev Lease_Grant_dist.spec : Prop :=

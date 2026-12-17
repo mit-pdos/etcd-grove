@@ -95,10 +95,6 @@ workload's client machines, its address (in the workloads' order, then the index
 def Deployment.nodeList (d : Deployment) : List (Workload × Nat × GoString) :=
   (d.workloads.zip d.nodes).flatMap (fun p => p.2.zipIdx.map (fun q => (p.1, q.2, q.1)))
 
-/-- A workload whose proof needs that no lease expires (`AuthLease`, `LeaseCatchup`). -/
-def Workload.needsNoExpiry (w : Workload) : Bool :=
-  decide (w.kind = W64 6 ∨ w.kind = W64 8)
-
 /-- **etcd's member id** of the member whose one peer URL is `peerURL`, in the cluster `token`: the Lean
 model of `computeMemberID`, single URL, no time (`membership.memberIdOf`: the first 8 bytes, big-endian,
 of the SHA-1 of the URL followed by the token), the definition `membership.NewMember`'s proved one-URL spec (`specOne`)
@@ -279,9 +275,7 @@ each to be discharged or turned into a decidable fact of `WellFormed` (the plan,
 decidable"): every backend under its quota;
 every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
 opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
-here: every peer address is a member's peer handler). (#89 step 3, 2026-12-04: until then also `noExpiry`, no
-lease expires when a workload needs it; now `etcd_robust{,_nocrash}`'s own marked interim premise `Hexp`, so
-that `k8s_robust_nocrash`, whose workloads grant no lease, no longer names `lease.leasesNoExpiry`.) -/
+here: every peer address is a member's peer handler). -/
 structure EtcdEnv (d : Deployment) : Prop where
   underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit

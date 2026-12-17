@@ -136,7 +136,8 @@ does not give). -/
 def putStOkVOn (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM) : IProp GF :=
   iprop(∃ σ : KVState, Q σ ∗ ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧
     m.prev = (if o.base.prevKV then (σ.store.lookup o.key).map (KVRec.toKv o.key) else none) ∧
-    kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧ kvLogOk (kvOpStep (.put o) σ)⌝)
+    kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧ kvLogOk (kvOpStep (.put o) σ) ∧
+    ¬ σ.leaseMissing o.leaseID⌝)
 
 /-! ## The entries -/
 
@@ -216,7 +217,8 @@ def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp 
         (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
       kvRevFits σ.rev ∧ kvLogOk σ ∧
       (txn.txnReadonly t = false →
-        kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1))⌝)
+        kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1) ∧
+        txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch (txn.txnOk σ.kvs t)))⌝)
 
 /-- The told grant of a writing transaction at the view, for the header binding `Gb`. -/
 def txnGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (t : TxnModel) (L₀ : List EntryModel)
@@ -355,7 +357,7 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
         (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
-      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
+      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Q σ) -∗
         leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)
 

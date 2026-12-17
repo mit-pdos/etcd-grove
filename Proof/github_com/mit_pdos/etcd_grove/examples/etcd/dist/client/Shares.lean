@@ -17,7 +17,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 5 `auth` | `authShare eps ns` (`client/AuthShares.lean`; F7 S14) |
   | 6 `authLease` | `authLeaseShare eps` (`client/AuthShares.lean`; F7 fork, K-6) |
   | 7 `leaseRead` | `∃ Γ, [∗list] a ∈ eps, leaseMember Γ a` |
-  | 8 `leaseCatchup` | the same with `Γ.kv.lm = .mono` and `Γ.ls` injective |
+  | 8 `leaseCatchup` | the same with `Γ.kv.lm = .revocable` and `Γ.ls` injective |
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 10 `durable` | `durableShare eps` (N9a) |
   | other | `True` |
@@ -209,7 +209,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 6 then authLeaseShare (Gg := Gg) eps
   else if w.kind = W64 7 then leaseShare (Gg := Gg) (fun _ => True) eps
   else if w.kind = W64 8 then
-    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
+    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 9 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
@@ -261,7 +261,7 @@ theorem wlShare_leaseRead (h : w.kind = W64 7) :
 
 theorem wlShare_leaseCatchup (h : w.kind = W64 8) :
     wlShare (Gg := Gg) w eps ns =
-      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
+      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_leaseExpiry (h : w.kind = W64 9) :

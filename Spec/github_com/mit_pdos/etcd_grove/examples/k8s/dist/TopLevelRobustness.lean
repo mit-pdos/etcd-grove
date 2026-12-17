@@ -96,11 +96,10 @@ interpretation keyed by incarnation, D4b, and idutil's clock assumption, that th
 back across a restart, `nonissues/etcd-request-id-restart-reuse.md`, spans a member's restarts); the feature
 gates' environment assumption (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
-**No lease premise** (`k8s_robust.spec` does not carry `etcd_robust.spec`'s interim `Hexp`, #89): `Hexp` is
-about etcd-dist's own lease workloads (`authLease`, `leaseCatchup`: `Workload.needsNoExpiry`), and a k8s
-deployment's cluster runs none (`dist.WellFormed`: `d.Cluster.Workloads` empty, auth off, no compactor); the
-k8s workloads grant no lease, so the members run at the lease mode `.none` (as `k8s_safe_nocrash`'s proof
-does, on well-formed and malformed deployments alike).
+**Lease mode.** Kubernetes workloads grant no leases. In a well-formed deployment
+`d.Cluster.Workloads` is empty, auth is off and there is no compactor. Both Kubernetes
+proofs start members of a well-formed cluster at mode `.none`, even when the enclosing
+deployment fails validation.
 
 **Not covered**: a k8s machine crashing (an orchestrator's or a client machine's: Frans's scope, 2026-12-15;
 the orchestrators keep the histories they check in memory); in `k8s_robust_nocrash.spec`, members crashing;

@@ -203,7 +203,7 @@ theorem Apply_specGrant_win (h : apply.Apply.specGrant (GF := GF) (hG := hG)) :
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRestA T rq true out
           (apply.grantRestA t rq true out (apply.restOut rq true out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq out ar ∗
+        apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq true x x' out ∧ apply.applyFloorOk rq true F x.log out⌝ ∗
         apply.applyResultIs rq true x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq true out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} := by
@@ -509,7 +509,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
             (fun hr => ⟨hbn, hbP, hbt dB Hd, rfl⟩))
           iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
         · iunfold apply.grantClV
-          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ (fun h => (HEo.2.2.1.2.2.2.1.1 h).1) ?_
+          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ _ ?_
           · intro _ hok id
             have hgE : E.lg = true := apply.AEnv.lg_true_of_lm hgr.1
             rw [srvIds_lg E _ hgE] at hok ⊢
@@ -614,7 +614,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
       ihave HAu : authnArM true E ar rq out $$ []
       · iapply (authnArM_of_ne true E ar rq out (by rw [hg.1]; decide))
       ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-      ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+      ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (by rw [hg.1]; decide)
       ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
           ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
           unbumpWit ρ.lw ∗ srvTag E γr (A ++ [m]) ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout Hskip]

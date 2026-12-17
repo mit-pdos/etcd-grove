@@ -161,7 +161,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
-  wp_start as ⟨%hC, Hb⟩
+  wp_start as ⟨%hC, #HexReady, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   have hm : E.authMode = C.mode := hm
   have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hm]; rfl
@@ -277,7 +277,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   -- (R8, 2026-11-07) with its trace and span facts (`traceutil.wp_WithCancelBackground_noTrace`:
   -- the revocation's `LeaseRevoke` takes the span fact, `srvRevokeCtx`)
   wp_apply traceutil.wp_WithCancelBackground_noTrace $$ [] as %cctx %γcx %cancel
-    ⟨#Hcancel, #Hcctx, -, #Hcspan, #Hcst, #Hclib, #Hcfrom⟩
+    ⟨#Hcancel, #Hcctx, -, #Hcspan, #Hcst, #Hclib, #Hcfrom, #Hinner⟩
   iunfold context.cancelSpec at Hcancel
   icases Hctx with ⟨%ctx0, Hctx⟩
   icases Hcancel0 with ⟨%cn0, Hcancel0⟩
@@ -784,18 +784,12 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     isplitr
     · iapply srvRevokeOuterPool_intro s γr γg γB $$ HBp
     isplitr
-    · -- (no-mode N3 m5a) at the deployment's auth setting `false`, the views keyed on it; the store
-      -- runs at `.on γa`
-      isplitr
-      · iintro !> %Hoff
-        have hk : γr.kv.au = false := by subst Hρrd; exact Hoff
-        isplitl
-        · rw [← hk]; iexact Hreq
-        · rw [← hk]; iexact Hrd
+    · isplitr
+      · subst Hρrd; iframe Hreq Hrd
       ipureintro; exact ⟨γa, hm⟩
     iframe HNR
     iexists cctx, _
-    iframe Hctx Hcctx Hclib Hcspan Hcst
+    iframe Hctx Hcctx Hclib Hcspan Hcst Hcfrom Hinner
   -- (R2d'a swap batch 5; restart S4) `run`'s start conjuncts in restart form, at `P` and the backend's
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
@@ -826,6 +820,9 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
       as Htok
     · simp only [srvStopReqK_wait, srvStopImgL_wait]
       iframe Htok
+      ihave #HexRun : srvExpiryReady s E { ρ with wait := γw } $$ []
+      · iExactEq HexReady; rfl
+      iframe HexRun
       iunfold isServerRunCL
       iframe
       iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnapT Hmirs

@@ -61,8 +61,7 @@ not panic: the apply of a `LeaseGrant` request answers that type.
 
 The margin (the review's M4): the request's `ID` is not given back (the post drops it); Go's unary
 interceptors read no field of a `LeaseGrantRequest` after the handler (`v3rpc/interceptor.go`), so no
-caller needs it. Conditional, through `NewServer`, on the deployment premise
-`lease.leasesNoExpiry` (`srvGrantsLeases`). (Auth-lease S3b D5) The margin: the success does not say
+caller needs it. The cluster must permit grants (`srvGrantsLeases`). (Auth-lease S3b D5) The margin: the success does not say
 the lease was added at the state the update fired at (the client's `Q id σ` can only condition on
 it); no error branch carries a client result (D4).
 

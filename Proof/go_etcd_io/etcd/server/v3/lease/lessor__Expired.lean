@@ -40,8 +40,7 @@ lock's share `q` of the time ghost and of the lease's record `xv e`, the caller'
 false result needs nothing; a true one under S3 with a monotonic record mints (`lessorTimeMuT_sealP`), the clock
 past the record by the reading `expired()` made (`xClockPast`). -/
 theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (id : w64) (c : Nat)
-    (ex : Bool) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor) (r : w64)
-    (hex : ex = true → ¬ leasesNoExpiry) :
+    (ex : Bool) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor) (r : w64) :
     lessorRdInv (GF := GF) γl ∗ £ 1 ∗ lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗ epochLb γl c ∗
       ((⌜ex = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
@@ -69,7 +68,6 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
   cases ex
   · imodintro; iframe Hmu Hx; ileft; ipureintro; rfl
-  have hnx := hex rfl
   by_cases hS0 : ¬ xS3
   · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
     isplitr
@@ -83,7 +81,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
     obtain ⟨hnT, hnz⟩ := Hnw hS hm0
     have hvF : xv e ≠ xvForever := fun hF => hnz ⟨congrArg Prod.fst hF, congrArg Prod.snd hF⟩
     have hvm : ¬ xvMono (xv e) := fun hv => by rw [xvMono_xv, hm0] at hv; cases hv
-    exact (hnT (xWallT_of_xWall e hm0 (Hwl hnx hS hvF hvm))).elim
+    exact (hnT (xWallT_of_xWall e hm0 (Hwl hS hvF hvm))).elim
   have hm : e.hasMono = true := by simpa using hm0
   obtain ⟨h1, h2⟩ := Hmn hS hm
   icases Hrd with (%hnm | ⟨%τm, #Hτm, #Hbm⟩)
@@ -91,7 +89,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   ihave #Hcp : xClockPast (GF := GF) (sint.Z (xv e).2 + sint.Z s) $$ []
   · iunfold xClockPast; iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, mono; iframe Hm; ipureintro; exact h1
   imod (lessorTimeMuT_sealP γl M dc q q id (xv e) s c ⊤ (fun _ _ => CoPset.mem_full) hS ((xvMono_xv e).2 hm)
-      hnx (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
+      (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
     ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hxE, #Hxa, #Htx, %τs, %ms, %D, %x0, -, %hf, Harm⟩
   -- (#90 r45, H1) the entry's bound: its anchor and `expired()`'s reading, two readings of this boot within the
   -- drift bound of each other under S3, the reading past the entry's deadline (`entry_reach_le`)
@@ -189,8 +187,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; intro h; cases h
       ileft; ipureintro; rfl
   | some l =>
     simp only [Option.getD_some]
@@ -213,11 +209,11 @@ theorem lease.lessor.Expired.wp_proof
     all_goals (try (exfalso; apply Hnn; symm; assumption))
     · imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
       wp_apply (hExp γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
-        as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
+        as %ex ⟨Hml, Hloan, Hreal⟩
       · ipureintro; exact Hbound
       -- (#90 r44) the seal, under the lock
       iapply fupd_wp
-      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hreal]
+      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hreal]
         with ⟨Htm, Hxe, Hres⟩
       imodintro
       (try wp_auto)
@@ -239,8 +235,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; exact Hex
       icases Hres with (%Hf | ⟨%τn, #Hτ, %Hτn, Hseal⟩)
       · ileft; ipureintro; exact Hf
       iright
@@ -275,8 +269,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; intro h; cases h
       ileft; ipureintro; rfl
 
 end proof

@@ -39,20 +39,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- See the file header: u's check at `z/lease`, v's at `a/lease`, from the frozen floor of member `mid`. -/
+/-- See the file header: u's check at `z/lease`, v's at every returned key, from the frozen floor of member `mid`. -/
 theorem foreign_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Lset : List EntryModel) (m : Nat)
     (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv Lset = hs)
-    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r) (P : Option GoString) (k : GoString)
-    (hP : (P = some go!"u" ∧ k = zK) ∨ (P = some go!"v" ∧ k = aK)) :
+    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r) (who forbidden : GoString)
+    (hP : (who = go!"u" ∧ forbidden = zK) ∨ who = go!"v") :
     ⊢ kvInv (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
-      □ (∀ n : Nat, ⌜m ≤ n⌝ -∗
-          leaseCheckD (Γ.au mid) P n
+      □ (∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗ ∀ n : Nat, ⌜m ≤ n⌝ -∗
+          leaseCheckD (Γ.au mid) (some who) n
             (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil) ={⊤}=∗
           False) := by
   iintro #Hk #Hz #Hf
   ihave ⟨%i, %hi, #Hfz⟩ := authFloorD_frozen Γ γR mid Lset Lset m γz hs r (List.prefix_refl _) hadm hst ⊤
     CoPset.subseteq_top $$ Hk Hz Hf
-  iintro !> %n %hn Hc
+  iintro !> %k %hbad %n %hn Hc
   simp only [leaseCheckD, auth.enabledVerdictFrom, auth.adminVerdictFrom, auth.permVerdictFrom]
   icases Hc with (⟨%j, %st, #Hst, %Hj⟩ | ⟨%info, %Hp, (⟨%j, %st, #Hst, %Hj⟩ | ⟨⟨%j, %st, #Hst, %Hj⟩, -, -⟩)⟩)
   · imod Hfz $$ %j %st [] Hst with %Heq
@@ -63,17 +63,19 @@ theorem foreign_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Ls
     · ipureintro; omega
     subst Heq
     have hu : info.Username' = go!"u" ∨ info.Username' = go!"v" := by
-      rcases hP with ⟨rfl, -⟩ | ⟨rfl, -⟩
+      rcases hP with ⟨rfl, -⟩ | rfl
       · exact Or.inl (Option.some.inj Hp).symm
       · exact Or.inr (Option.some.inj Hp).symm
     exact absurd (Hj.2 trivial) (not_adminOk_setupSt r info hu)
   · imod Hfz $$ %j %st [] Hst with %Heq
     · ipureintro; omega
     subst Heq
-    rcases hP with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact absurd (Hj.2 trivial) (not_permitted_setupSt r info zK (by decide)
+    rcases hP with ⟨rfl, rfl⟩ | rfl
+    · have h : k = zK := hbad.resolve_left (by decide)
+      subst h
+      exact absurd (Hj.2 trivial) (not_permitted_setupSt r info zK
         (Or.inl ⟨(Option.some.inj Hp).symm, not_inRangeK_zK⟩))
-    · exact absurd (Hj.2 trivial) (not_permitted_setupSt r info aK (by decide)
+    · exact absurd (Hj.2 trivial) (not_permitted_setupSt r info k
         (Or.inr (Option.some.inj Hp).symm))
 
 end refutes
