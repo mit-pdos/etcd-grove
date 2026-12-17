@@ -155,7 +155,6 @@ theorem kvWriteNR_of_kvNR {α : Type _} (f : α → GoString) (l : List α) :
     ([∗list] x ∈ l, etcdKVNRAt (GF := GF) (f x)) ⊢ kvWriteNR (l.map f) := by
   iintro #H
   unfold kvWriteNR
-  iright
   isplitl []
   · iapply (isGrpcRpcsNR_of_kvNR f _ (fun a => by
       iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨#Hp, -⟩; iexact Hp) l) $$ H

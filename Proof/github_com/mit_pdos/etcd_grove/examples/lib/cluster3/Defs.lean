@@ -302,13 +302,11 @@ private theorem isGrpcRpcsNR_of_etcdKVNRAt (name : GoString)
 
 open Iris.ProofMode in
 /-- **Flagged members refuse no write** (#92, 2026-12-17): etcd's KV calls flagged never refusing at
-each of `addrs` (`etcdKVNRAt`, what `memberAt` keeps of each member's addresses) give the flag disjunct
-of `kvWriteNR addrs`, what a client of those addresses reads for its writes (`client.clientWriteOnce`). -/
+each of `addrs` (`etcdKVNRAt`, what `memberAt` keeps of each member's addresses) give `kvWriteNR addrs`, what a client of those addresses reads for its writes (`client.clientWriteOnce`). -/
 theorem kvWriteNR_of_etcdKVNRAt (addrs : List GoString) :
     ([∗list] a ∈ addrs, etcdKVNRAt (GF := GF) a) ⊢ kvWriteNR addrs := by
   iintro #H
   unfold kvWriteNR
-  iright
   isplitl []
   · iapply (isGrpcRpcsNR_of_etcdKVNRAt _ (fun a => by
       iintro #Ha; iunfold etcdKVNRAt at Ha; icases Ha with ⟨#Hx, -⟩; iexact Hx) addrs) $$ H

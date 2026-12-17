@@ -64,7 +64,8 @@ it is `mid` (`memberUpL`'s id), so every call meets the spec the member's handle
 
 **The KV entries never refuse** (stage B′, 2026-11-28; `notes/etcdsvc-b.md`). With auth off, serving a flagged
 entry (`grpcServesEnt`) means the member's KV handler, through etcd's unary chain, meets `grpcRunNRMd`: no error
-it returns has a description among `refusalDescs`. True of etcd at the pin (`etcd_noRefusal`'s argument):
+it returns has a description among `refusalDescs`. True of etcd at the pin (the argument of the members' no-refusal axiom,
+retired 2026-12-17):
 * the three auth refusals (`togRPCError`'s `ErrUserEmpty`, `ErrInvalidAuthToken`, `ErrAuthOldRevision`) come
   only from checks that return them with authentication enabled. The member's auth store (at `.on γa`) starts
   disabled (`memberUpL`: the deployment's setting `ρ.kv.au = false`, whose KV invariant keeps `noAdminAbove` (hence `noAuthEnable`); until

@@ -64,8 +64,7 @@ private theorem kv_started_nrIf [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvUnaryNR s il im iu ∗
-        ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-          grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
+        (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) ∗
         (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
@@ -178,7 +177,6 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
         (Htb rfl) HL (hset rfl))
       rw [hRs, hRE]
       iframe; iframe #
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   -- the one gRPC slot, a run's bundle with its level-0 token
   have h1 : srvRunBundle s E γr ⊢
       (client.etcdGrpcSlot s E γr) ∗ iprop(True) := by

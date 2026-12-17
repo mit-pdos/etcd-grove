@@ -6,7 +6,7 @@ prefix)` from the continue key (or the prefix) at `opts.Revision` (`0`: the late
 The answer is about the state `σ` the update fired at: its revision is the response's, the page
 of `σ`'s store at the read revision (`listRespIs`; the `Kvs` slice owned: `appendChunk` writes it);
 an error is the client's, with the future-revision soundness (`rangeErrSound`) for a non-empty
-prefix on members that refuse no range (`noRefusalFor`, the `noRefusalAt` certificate or the
+prefix on members that refuse no range (`noRefusalFor`, the
 `Range` entries flagged, #92; k8s 7e-1). The continue key is
 none or has the prefix (review of 2026-11-10, which refuted the statement without this premise: the
 client reads the raw range `[Continue, GetPrefixRangeEnd prefix)`, so a key below the prefix returns

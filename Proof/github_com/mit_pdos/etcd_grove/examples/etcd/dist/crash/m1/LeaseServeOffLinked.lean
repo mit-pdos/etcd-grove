@@ -81,8 +81,8 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
       iexists c, svcs
-      isplitl [Hnew Hlis]
-      · ileft; iframe Hnew Hlis
+      isplitl [Hnew]; · iexact Hnew
+      isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
       isplitr; · ileft; ipureintro; exact Hfit
       isplitr

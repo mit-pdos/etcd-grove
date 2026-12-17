@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **An attempt's outcome** (`grpcInvokerOk`'s post, at the trivial resource and no peer buffer; #92,
-2026-12-17: without its clause on the retired certificate `noRefusalAt`, the flag `isGrpcRpcsNR` its
+2026-12-17: without its clause on a retired certificate, the flag `isGrpcRpcsNR` its
 no-refusal clause). -/
 def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
@@ -103,7 +103,7 @@ theorem plain_Invoke (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := 
   · iright
     ihave He := grpcAttemptErr_arm _ _ _ _ _ err $$ He
     iunfold grpcAttemptErrArm at He
-    icases He with ⟨Ha, Hb, Hc, Hd, He, Hf, %d, Hg, -, Hh, Hi⟩
+    icases He with ⟨Ha, Hb, Hc, Hd, He, Hf, %d, Hg, Hh, Hi⟩
     iframe Ha Hb Hc Hd He Hf
     iexists d
     iframe Hg Hh Hi

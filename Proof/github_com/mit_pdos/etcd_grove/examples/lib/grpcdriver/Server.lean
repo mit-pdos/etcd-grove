@@ -131,11 +131,10 @@ theorem Server.wp_proof
       unfold grpcServeTokAt
       iexists ⟨[], [], [] ++ descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #sptr),
         [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName]
-      isplitl [Hgs Hlo]
-      · ileft
-        isplitl [Hgs]
-        · iexact Hgs
-        · iexact Hlo
+      isplitl [Hgs]
+      · iexact Hgs
+      isplitl [Hlo]
+      · iexact Hlo
       isplitr
       · ipureintro
         simp only [grpcSrvNodup, List.nil_append]

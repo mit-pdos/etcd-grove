@@ -628,10 +628,8 @@ being built with etcd's interceptor chains and services (`v3rpc.Server.spec`'s p
 the configuration `C` `grpcCfgOk_of_started` gives: the KV answers of the server's views at
 `E`, `ρ`, `γr`; the watch server's state `R` at `E`; per-type stage B3: no reader stock of the
 watchable store any more, the watch runs borrow from the run pools), the
-server's resources back, and the listener `lis` at `addr`, or the server and the listener bound by
-the members' no-refusal certificate, with the certificate (`grpcSrvAtLis`, `noRefusalAt`:
-`etcd_noRefusal` takes the former and gives the latter, `grpcUp_noRefusal`); the unary chain etcd's
-by identity (`v3rpc.etcdUnaryIcs`, what `etcd_noRefusal` reads); (#92, 2026-12-17) the interceptors
+server's resources back, and the listener `lis` at `addr`; the unary chain etcd's by identity
+(`v3rpc.etcdUnaryIcs`); (#92, 2026-12-17) the interceptors
 refusing nothing on their own (`srvUnaryNR`, from `v3rpc.Server.spec`'s post), for `kv_servedNR`. -/
 def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
@@ -642,8 +640,7 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
       R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧
       ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
-    ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-      (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝)) ∗
+    (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗
     v3rpc.quotaKVServerAt q
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
@@ -655,18 +652,6 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗ v3rpc.etcdUnaryIcs s [il, im, iu] ∗
     srvUnaryNR s il im iu)
-
-/-- **`grpcUp`'s server at its listener, the certificate dropped**: what the
-single-process start takes (`client.grpcStartAtLis`). -/
-theorem grpcSrvUp_lis (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics : List GoFunc)
-    (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)) :
-    ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerAt lis addr) ∨
-        (grpcSrvAtLis gs lis addr ics sics svcs regs sregs ∗ ⌜noRefusalAt addr⌝)) ⊢
-      (grpcSrvNew gs ics sics svcs regs sregs ∗ netListenerAt lis addr) ∨
-        grpcSrvAtLis gs lis addr ics sics svcs regs sregs := by
-  iintro (H | ⟨H, -⟩)
-  · ileft; iexact H
-  · iright; iexact H
 
 /-- **What member `id`'s `NewServer` takes of the ghost state, with auth on** (the auth plan's
 E3zb, 2026-10-28; `memberBoot`'s, `NewServer.specM true`'s): the start chain with the auth layer
@@ -904,7 +889,7 @@ theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
   isplitr
   · iexact Hc
   isplitl [Hn Hlis]
-  · ileft; iframe Hn Hlis
+  · iframe Hn Hlis
   iframe; iframe #
 
 open Iris.ProofMode in

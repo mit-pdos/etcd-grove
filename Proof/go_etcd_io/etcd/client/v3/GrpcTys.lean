@@ -234,8 +234,8 @@ theorem etcdTys_reg : ∀ (n : GoString) (Req Rep : ProtoMsgT GF), etcdTys (GF :
 
 An auth-off member's five KV methods never refuse (their run contracts through etcd's unary chain,
 `client.etcd_putRunNRM`, ...), so its single-process start flags them (`grpcStartSvc … etcdKVNR`,
-`client.etcd_kv_startedNR`), and a client of the member reads the flag (`etcdKVNRAt`), in place of the
-retired certificate `noRefusalAt`. -/
+`client.etcd_kv_startedNR`), and a client of the member reads the flag (`etcdKVNRAt`), in place of a
+retired certificate. -/
 
 /-- **The names of etcd's KV methods** (`Put`, `Range`, `DeleteRange`, `Txn`, `Compact`): the flags
 of an auth-off member's table (`grpcStartSvc`'s `nrs`). -/

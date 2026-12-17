@@ -245,7 +245,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       isplitr
       · iexact Hgc
       isplitl [Hgsn Hclis]
-      · ileft; iframe Hgsn Hclis
+      · iframe Hgsn Hclis
       iframe; iframe #
     -- (R9) the watch path's server facts
     haveI := v3rpc.srvWOk_persistent hP (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN
@@ -338,7 +338,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       iunfold idCred
       ipureintro; exact Hrb48
     isplitl [Hgsn Hclis]
-    · ileft; iframe Hgsn Hclis
+    · iframe Hgsn Hclis
     isplitr
     · iintro !>
       iapply BigSepL.bigSepL_nil.2

@@ -51,7 +51,7 @@ theorem StartBridge.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     · iframe Hleft Hc
     imod Hw $$ %addr Hb with HP
     wp_auto
-    wp_apply wp_New client addr l (grpcStartSvc ics regs tys sms nrs) $$ [Hl Hab] as %br ⟨Hob, -⟩
+    wp_apply wp_New client addr l (grpcStartSvc ics regs tys sms nrs) $$ [Hl Hab] as %br Hob
     · iframe #; iframe
     iapply HΦ
     ileft

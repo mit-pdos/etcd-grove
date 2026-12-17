@@ -216,14 +216,12 @@ instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :
 
 /-- **The right to serve `gs` on `lis` at the valid address `a`, for the table `Svc`** (the
 specific-address form of `grpcServeTok`): Go's configuration `c` of `gs`, being built (`grpcSrvNew`),
-with the node's open listener at `a`, or both bound together by a no-refusal certificate
-(`grpcSrvAtLis`); full names jointly distinct; the replies' size premise, or (since grpc-trusted-T, T9)
+with the node's open listener at `a`; full names jointly distinct; the replies' size premise, or (since grpc-trusted-T, T9)
 the table's registered reply models bounding every reply (`grpcRepliesBounded`); `a` serving `Svc`
 (`grpcAddrAt`); `gs` serving `Svc` (`grpcServes`). Until 2026-12-01 this was `grpcServeTok` itself. -/
 def grpcServeTokAt (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
   iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-    ((grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a) ∨
-      grpcSrvAtLis gs lis a c.ics c.sics svcs c.regs c.sregs) ∗
+    grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗
     ⌜grpcSrvNodup c⌝ ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
     (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∗
@@ -236,8 +234,7 @@ configuration `c` of `gs`, being built (`grpcSrvNew`), with the node's open list
 distinct; the table's registered reply models bounding every reply (`grpcRepliesBounded`: no
 `grpcRepliesFit` branch, the workload premise is not extended to it); every address `la` takes
 serving `Svc` (`grpcLisAt`: for a wildcard, every valid address with its port); `gs` serving `Svc`
-(`grpcServes`). No no-refusal certificate form (`grpcSrvAtLis` is the first server's at a specific
-address). -/
+(`grpcServes`). -/
 def grpcServeTokOn (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc GF) : IProp GF :=
   iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
     grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpenOn lis la ∗
@@ -550,8 +547,8 @@ theorem grpc.serve (addr : GoString) (ics : List GoFunc)
     |={⊤}=> [∗list] m ∈ ms, isGrpcRpcMd addr m.name m.spec := fun hreg hty =>
   grpc.serveWith addr ics regs tys sms (fun _ => false) ms hreg hty (fun _ _ => rfl)
 
-/-- **Serving methods that never refuse** (a theorem; #92, the in-process half of retiring
-`etcd_noRefusal`): the methods `ms` of the server at `addr` (`grpcServerAt`, made by `grpc.start'`),
+/-- **Serving methods that never refuse** (a theorem; #92, 2026-12-17, in place of the members' retired
+no-refusal axiom): the methods `ms` of the server at `addr` (`grpcServerAt`, made by `grpc.start'`),
 each flagged (`nrs`), registered with its handler and service, at its models, and meeting the
 never-refusing run contract (`grpcRunNRMd`), are registered at `addr` (`isGrpcRpcMd`) and never refuse
 there (`isGrpcRpcNR`, the flag a client reads: `isGrpcRpcNR_of_addr`). -/
@@ -603,67 +600,6 @@ theorem grpc.serveNR (addr : GoString) (ics : List GoFunc)
   · imodintro; iexact Ha
   iapply BigSepL.bigSepL_wand $$ Hms Hw
 
-/-- **The single-process start, over either form of the server at its listener** (`grpc.start'` and
-`grpc.startBound` are its two instances; see `grpc.start'`). -/
-theorem grpc.startCore (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics : List GoFunc)
-    (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
-    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
-    (htys : ∀ n Req Rep, tys n = some (Req, Rep) →
-      grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
-    (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
-    (hsnd : (sms.map (·.name)).Nodup)
-    (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (nrs : GoString → Bool := fun _ => false) :
-    ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerOpen lis addr) ∨
-        grpcSrvAtLis gs lis addr ics sics svcs regs sregs) ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
-          □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
-    |={⊤}=> grpcServerAt addr ics regs tys sms nrs ∗
-      ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-      grpcServeTok gs lis addr (grpcStartSvc ics regs tys sms nrs) := by
-  iintro ⟨Hn, Hleft, #Hms⟩
-  iunfold netAddrLeft at Hleft
-  icases Hleft with ⟨%hX, Hp, #Hv, #Hti⟩
-  imod netProto_alloc (Gg := hG.goose_globalGS) ⊤ with ⟨%π, #Hreg⟩
-  imod depSlots_alloc (Gg := hG.goose_globalGS) ⊤ with ⟨%σ, #Hsl⟩
-  imod grpc_addr_set_tok (Gg := hG.goose_globalGS) (π := π) (σ := σ) ⊤ addr
-    (grpcStartSvc ics regs tys sms nrs) $$ Hreg Hsl Hp Hv Hti with #Ha
-  ihave #Hsv := (grpcServes_start ics sics regs sregs tys htys sms hsms hnd nrs) $$ Hms
-  imodintro
-  isplitr [Hn]
-  · unfold grpcServerAt
-    iexists hX, π, σ
-    iexact Ha
-  isplitr [Hn]
-  · have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) addr
-        (grpcStartSvc ics regs tys sms nrs)) ⊢
-        [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
-          □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd addr m.name m.Up m.spec) :=
-      BigSepL.bigSepL_intro (fun _ m hk => by
-        have hm : m ∈ sms := List.mem_of_getElem? hk
-        have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm nrs
-        iintro #Ha ⟨-, #Hsp⟩
-        iapply (isGrpcStreamMd_of_addr (Req := m.Req.toStreamMsg) (Rep := m.Rep.toStreamMsg)
-          addr m.name (grpcStartSvc ics regs tys sms nrs) m.Up m.dn m.spec he) $$ [Ha Hsp]
-        iframe Ha Hsp)
-    ihave Hw := Hm $$ []
-    · imodintro; iexact Ha
-    iapply BigSepL.bigSepL_wand $$ Hms Hw
-  iapply grpcServeTok_at
-  unfold grpcServeTokAt
-  iexists ({ ics := ics, sics := sics, regs := regs, sregs := sregs } : GrpcSrvCfg GF), svcs
-  isplitl [Hn]
-  · iexact Hn
-  isplitr
-  · ipureintro
-    exact hnd
-  isplitr
-  · ileft; ipureintro; exact hfit
-  isplitr
-  · iexists hX, π, σ
-    iexact Ha
-  iexact Hsv
-
 /-- **The single-process start** (a theorem): the server being built and a listener bound at `addr`, with what `Listen`
 left (`netAddrLeft`), set `addr`'s table to Go's configuration (`grpcStartSvc ics regs tys sms`: the
 unary methods `tys` gives models for, and the streams `sms`), in one ghost step that allocates the net
@@ -692,33 +628,49 @@ theorem grpc.start' (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics :
   iintro ⟨Hn, Hl, Hleft, #Hms⟩
   iunfold netListenerAt at Hl
   icases Hl with ⟨-, Hl⟩
-  iapply (grpc.startCore gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd nrs)
-  iframe Hleft Hms
-  ileft
-  iframe
-
-/-- **The single-process start of a server certified at its listener** (`grpcSrvAtLis`): as
-`grpc.start'`. -/
-theorem grpc.startBound (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics : List GoFunc)
-    (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
-    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
-    (htys : ∀ n Req Rep, tys n = some (Req, Rep) →
-      grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
-    (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
-    (hsnd : (sms.map (·.name)).Nodup)
-    (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (nrs : GoString → Bool := fun _ => false) :
-    grpcSrvAtLis (GF := GF) gs lis addr ics sics svcs regs sregs ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
-          □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
-    |={⊤}=> grpcServerAt addr ics regs tys sms nrs ∗
-      ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-      grpcServeTok gs lis addr (grpcStartSvc ics regs tys sms nrs) := by
-  iintro ⟨Hn, Hleft, #Hms⟩
-  iapply (grpc.startCore gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd nrs)
-  iframe Hleft Hms
-  iright
-  iexact Hn
+  iunfold netAddrLeft at Hleft
+  icases Hleft with ⟨%hX, Hp, #Hv, #Hti⟩
+  imod netProto_alloc (Gg := hG.goose_globalGS) ⊤ with ⟨%π, #Hreg⟩
+  imod depSlots_alloc (Gg := hG.goose_globalGS) ⊤ with ⟨%σ, #Hsl⟩
+  imod grpc_addr_set_tok (Gg := hG.goose_globalGS) (π := π) (σ := σ) ⊤ addr
+    (grpcStartSvc ics regs tys sms nrs) $$ Hreg Hsl Hp Hv Hti with #Ha
+  ihave #Hsv := (grpcServes_start ics sics regs sregs tys htys sms hsms hnd nrs) $$ Hms
+  imodintro
+  isplitr [Hn Hl]
+  · unfold grpcServerAt
+    iexists hX, π, σ
+    iexact Ha
+  isplitr [Hn Hl]
+  · have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) addr
+        (grpcStartSvc ics regs tys sms nrs)) ⊢
+        [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+          □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd addr m.name m.Up m.spec) :=
+      BigSepL.bigSepL_intro (fun _ m hk => by
+        have hm : m ∈ sms := List.mem_of_getElem? hk
+        have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm nrs
+        iintro #Ha ⟨-, #Hsp⟩
+        iapply (isGrpcStreamMd_of_addr (Req := m.Req.toStreamMsg) (Rep := m.Rep.toStreamMsg)
+          addr m.name (grpcStartSvc ics regs tys sms nrs) m.Up m.dn m.spec he) $$ [Ha Hsp]
+        iframe Ha Hsp)
+    ihave Hw := Hm $$ []
+    · imodintro; iexact Ha
+    iapply BigSepL.bigSepL_wand $$ Hms Hw
+  iapply grpcServeTok_at
+  unfold grpcServeTokAt
+  iexists ({ ics := ics, sics := sics, regs := regs, sregs := sregs } : GrpcSrvCfg GF), svcs
+  isplitl [Hn]
+  · iexact Hn
+  isplitl [Hl]
+  · iexact Hl
+  isplitr
+  · ipureintro
+    exact hnd
+  isplitr
+  · ileft; ipureintro; exact hfit
+  isplitr
+  · iexists hX, π, σ
+    iexact Ha
+  iexact Hsv
 
 end reg
 

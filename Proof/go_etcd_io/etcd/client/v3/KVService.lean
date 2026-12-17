@@ -1770,7 +1770,7 @@ instance rangeErrΨ_persistent (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (
   unfold rangeErrΨ; infer_instance
 
 /-- **What a failed range tells its caller** (persistent; k8s 7e-1, the Draft's §2.3): an error on
-a client whose endpoints refuse no range (`noRefusalFor`: refusal-free members, `noRefusalAt`, or the
+a client whose endpoints refuse no range (`noRefusalFor`: the
 `Range` entries flagged, `isGrpcRpcsNR`, #92) has the error outcome at its description
 (`rangeErrΨ`), or (incomingof Part B, approved by the user 2026-11-17 via etcd-grove-03) is the
 context's error, which `ContextError` returns as it is (of a context error's shape, `ctxErrShape`: no
@@ -2917,7 +2917,7 @@ over a connection to the endpoints `addrs` (`kvObjAt`), at each endpoint etcd's 
 registered at the specs that name no member (`kvRegsV`: `etcdPutSpecV γ`, ...: the caller's update
 at `γ`, the reply's fields as the client's reply facts, `putStOkV`, ...; `Compact` on a compacting
 cluster), and, unless `dup`, no endpoint refusing a write (`kvDupNR`, `kvWriteNR`, D29: a write is
-delivered at most once): refusal-free endpoints (`noRefusalAt`, the in-process members') or, at every
+delivered at most once): at every
 endpoint, flagged entries for `Put`, `DeleteRange` and `Txn` (`isGrpcRpcsNR`; stage B′, 2026-11-28: what an
 auth-off member's table gives across machines). It names no member and no heap but the client's own, so a remote member can supply
 it: a registration is a fact of the service table at the address (`isGrpcRpcMd`).

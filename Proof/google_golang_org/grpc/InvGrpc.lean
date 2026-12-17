@@ -604,16 +604,6 @@ theorem kvMethod_txn : kvMethod go!"/etcdserverpb.KV/Txn" := .tail _ (.tail _ (.
 theorem kvMethod_compact : kvMethod go!"/etcdserverpb.KV/Compact" :=
   .tail _ (.tail _ (.tail _ (.tail _ (.head _))))
 
-/-- **The server at `addr` never answers a unary call of etcd's KV service with a refusal**
-(opaque; D29, 2026-10-21; narrowed to the KV service 2026-10-23, to its five exact method names
-2026-11-24): no status it sends in answer to a `kvMethod` call has a description among `refusalDescs`. Established by the trust-boundary axiom of
-etcd's members (`etcd_noRefusal`), carried by the network's relays (linkv3p's `forwards`), and read
-by the attempt contract (`grpcInvokerOk`) for a `kvMethod` call only. Until 2026-10-23 it covered
-every status the server sends, which is false of etcd: its Auth service answers `UserAdd` of an
-empty name with `"etcdserver: user name is empty"` even with authentication off
-(`authStore.UserAdd`). -/
-opaque noRefusalAt : GoString → Prop
-
 /-- **An error that is not `rpctypes.ErrGRPCNotSupportedForLearner`'s value** (persistent; errdesc
 stage 2b, 2026-11-21): what grpc's invoker returns is never etcd's package variable (grpc builds its
 status errors from the status the server sends, `status.FromProto(...).Err()`, a fresh `*status.Error`,
@@ -627,26 +617,6 @@ def notLearnerErr (err : GoInterface) : IProp GF :=
 
 instance notLearnerErr_persistent (err : GoInterface) : Persistent (notLearnerErr (GF := GF) err) := by
   unfold notLearnerErr; infer_instance
-
-/-- **The non-auth refusals** (F-S2, 2026-10-29): the learner's (`isSafeRetry`) and the old
-balancer's two (`isSafeRetryMutableRPC`), the members of `refusalDescs` that do not depend on
-authentication. -/
-def otherRefusalDescs : List GoString :=
-  [go!"etcdserver: rpc not supported for learner",
-    go!"there is no address available", go!"there is no connection available"]
-
-theorem otherRefusalDescs_sub (d : GoString) (h : d ∈ otherRefusalDescs) :
-    d ∈ go_etcd_io.etcd.cache.v3.refusalDescs := by
-  simp [otherRefusalDescs] at h; rcases h with rfl | rfl | rfl <;>
-    simp [go_etcd_io.etcd.cache.v3.refusalDescs]
-
-/-- **The server at `addr` never answers a unary call of etcd's KV service with a non-auth
-refusal** (opaque; F-S2, 2026-10-29): no status it sends in answer to a `kvMethod` call has a
-description among `otherRefusalDescs`. Established in either auth mode by the trust-boundary axiom
-`etcd_noOtherRefusal`; `noRefusalAt`'s half that does not depend on authentication. Not read yet:
-the attempt contract (`grpcInvokerOk`) is to read it with the auth refusals' identity proved in the
-server's error branches (`notes/auth-mode-merge-plan.md`, F-S2 part 2). -/
-opaque noOtherRefusalAt : GoString → Prop
 
 /-- **The namespace of a client connection's invariant** (#81 group D, decision (A+), 2026-12-03):
 where `grpcConn`'s ghost record of what the connection's per-RPC credentials returned lives; reading
@@ -844,16 +814,14 @@ instance grpcInvokerDone_persistent (conn : Loc) (Ok : IProp GF → Prop) (inv :
 /-- **An attempt's error outcome** (#94 dyn, 2026-12-15: `grpcInvokerOk`'s error arm, out of its post,
 its text unchanged, so that the post can state it at the error's dynamic type, `grpcAttemptErr`): a
 non-nil client error grpc's `status` accepts, no caller's `errors.New` value, `out` back, not etcd's
-learner error, a status error or `io.EOF`, whose description `d` is no refusal when the connection's
-addresses or the method's entries say so, and the caller's `Ψe d` for a handler's description. -/
+learner error, a status error or `io.EOF`, whose description `d` is no refusal when the method's
+entries say so (`isGrpcRpcsNR`), and the caller's `Ψe d` for a handler's description. -/
 def grpcAttemptErrArm (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (out : Loc)
     (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
     go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
     (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
     ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-    ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
-      d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
     (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
     (⌜d ∈ handlerDescs⌝ -∗ Ψe d))
 
@@ -910,13 +878,8 @@ transparent retry re-sends only a stream the server never handed to its applicat
 no hedging. This restates what the axiom `grpc.ClientConn.Invoke` promises (through this
 definition); no axiom is added.
 
-Since 2026-10-21 (D29, the user's choice) the error is not a refusal (its
-description `d`, `descIs err d` since errdesc stage 2b, is none of `refusalDescs`, the descriptions after which etcd's client resends a write)
-when every address of the connection is refusal-free (`noRefusalAt`) and (2026-10-23) the method is
-one of etcd's KV service (`kvMethod`), the calls `noRefusalAt` speaks of. True of grpc-go: a status
-the server sends is forwarded unchanged (`grpc-status`, `grpc-message`), and grpc's own errors
-carry grpc's messages (neither of the old balancer's two strings occurs in grpc v1.84's sources;
-the four etcd strings are etcd's). Again a restatement of `grpc.ClientConn.Invoke`'s promise.
+From 2026-10-21 (D29) until 2026-12-17 (#92) the error was also not a refusal of an etcd KV call when
+every address of the connection carried a no-refusal certificate, which the flags below replaced.
 
 Since 2026-10-23 (D37) the error is no caller's `errors.New` value (`errCellOk`: if it is an
 `*errors.errorString`, its cell holds `"EOF"`). True of grpc-go v1.84: `invoke` returns what
@@ -991,7 +954,8 @@ Since grpc-nr-e (2026-11-27, `notes/grpc-nr-e.md`) the error is also not a refus
 entry is flagged as never refusing at every address of the connection (`isGrpcRpcsNR`, the tables'
 `GrpcEntry.nr`). True of grpc-go v1.84: a flagged entry's runs, interceptors included, return `nil` or
 a non-refusal (`grpcServesEnt`, an obligation of whoever serves the table), grpc forwards a server's
-status unchanged, and its own errors carry grpc's messages (as for `noRefusalAt` above). -/
+status unchanged (`grpc-status`, `grpc-message`), and its own errors carry grpc's messages (neither of
+the old balancer's two strings occurs in grpc v1.84's sources; the four etcd strings are etcd's). -/
 def grpcInvokerOk (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop) (inv : GoFunc) :
     IProp GF :=
   iprop((□ ∀ (method : GoString) (Req Rep : ProtoMsgT GF)

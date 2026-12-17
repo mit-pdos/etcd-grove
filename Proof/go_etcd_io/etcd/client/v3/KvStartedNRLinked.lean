@@ -1,11 +1,11 @@
 /-
-**etcd's KV service, started with its methods flagged as never refusing** (#92, 2026-12-17: the in-process
-half of retiring `etcd_noRefusal`). `etcd_kv_started` (`Results.lean`) starts a member's gRPC server at
+**etcd's KV service, started with its methods flagged as never refusing** (#92, 2026-12-17: in place of the
+members' retired no-refusal axiom). `etcd_kv_started` (`Results.lean`) starts a member's gRPC server at
 Go's configuration's table; here the start flags the five KV methods (`grpcStartSvc … etcdKVNR`,
 `GrpcTys.lean`), whose run contracts through etcd's unary chain never refuse (`etcd_putRunNRM`, ...,
 `KvNR*Linked.lean`, at an auth-off member with its TLS fallback off and its interceptors refusing nothing
 on their own, `srvInterceptorNR`), and `grpc.serveNR` registers them with the flag (`etcdKVNRAt`), which a
-client of the member reads (`isGrpcRpcsNR`, `kvWriteNR`) in place of the certificate `noRefusalAt`. A
+client of the member reads (`isGrpcRpcsNR`, `kvWriteNR`). A
 linking module (it applies the `…RunNRM` linked results). Lean-first (no Rocq counterpart).
 -/
 module
@@ -55,14 +55,13 @@ def etcdKVMethodsNR (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
      GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid), (functions etcdserverpb._KV_Compact_Handler []),
      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q, pbCompactionRequestT_reg, pbCompactionResponseT_reg⟩]
 
-/-- **The flags at a member are what a client of it reads for its writes** (`kvWriteNR`'s flag
-disjunct, at the one address). -/
+/-- **The flags at a member are what a client of it reads for its writes** (`kvWriteNR`, at the one
+address). -/
 theorem etcdKVNRAt_kvWriteNR (a : GoString) : etcdKVNRAt (GF := GF) a ⊢ kvWriteNR [a] := by
   iintro #H
   iunfold etcdKVNRAt at H
   icases H with ⟨#Hp, #Hr, #Hd, #Ht, -⟩
   unfold kvWriteNR
-  iright
   iframe #
 
 end defs
@@ -200,14 +199,12 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   unfold etcdKVNRAt
   iframe #
 
-/-- **etcd's KV service, started never refusing, with other methods and streams, from either form of
-the server at its listener** (`etcd_kv_started_with` at a table flagging the KV methods, `etcdKVNR`): the
-start (`grpcStartAtLis` at the flags) and `etcd_kv_served_withNR` at every address serving the start's
+/-- **etcd's KV service, started never refusing, with other methods and streams** (`etcd_kv_started_with` at a table flagging the KV methods, `etcdKVNR`): the
+start (`grpc.start'` at the flags) and `etcd_kv_served_withNR` at every address serving the start's
 table term (a bridge's too). Its premises: `etcd_kv_started_with`'s, with the interceptors refusing nothing
 on their own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post) for their `srvInterceptorOk`, the member's
 TLS fallback off (`ClientCertAuthEnabled`, `NewServer.spec`'s post), and the other methods `ms` unflagged.
-The bound form (`grpcSrvAtLis`) goes with `etcd_noRefusal` (#92 step 4); `etcd_kv_startedNR` is the
-plain form. -/
+`etcd_kv_startedNR` is the form without other methods. -/
 theorem etcd_kv_started_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (addr : GoString) (gs q p s : Loc)
     (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
@@ -233,8 +230,7 @@ theorem etcd_kv_started_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
         srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
         srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-        ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-          grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
+        (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) ∗
         (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
@@ -262,10 +258,11 @@ theorem etcd_kv_started_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
           etcdKVNRAt a) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hleft, #Hb, #Hrp, #Hxs,
     #Hsms, #Hpin, #Hcca⟩
-  imod (grpcStartAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs etcdTys etcdTys_reg sms
-    hsms hsnd Hrf hnd etcdKVNR) $$ [Hgs Hleft]
+  icases Hgs with ⟨Hgs, Hgl⟩
+  imod (grpc.start' gs lis addr [il, im, iu] [ims, is] svcs regs sregs etcdTys etcdTys_reg sms
+    hsms hsnd Hrf hnd etcdKVNR) $$ [Hgs Hgl Hleft]
     with ⟨#Hat', -, Htok⟩
-  · iframe Hgs Hleft Hsms
+  · iframe Hgs Hgl Hleft Hsms
   ihave #Htab : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys sms etcdKVNR ={⊤}=∗
       ([∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec) ∗
       isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecEWl E ρ.rd wl cid mid) ∗
@@ -294,8 +291,7 @@ methods): the server `v3rpc.Server` built and the listener `Listen` returned bec
 the right to serve `gs` on `lis` at the flagged table, its streams `sms` registered, etcd's specs of
 `Put`, `Range`, `DeleteRange`, `Txn` and `Compact` registered at `addr` (as `etcd_kv_started`), and those
 five methods never refusing at `addr` (`etcdKVNRAt addr`: the flags a client reads, `isGrpcRpcNR`), at
-every address serving the start's table term too. Premises: `etcd_kv_started`'s, at the plain form of
-the server at its listener, with the interceptors refusing nothing on their own (`srvInterceptorNR`,
+every address serving the start's table term too. Premises: `etcd_kv_started`'s, with the interceptors refusing nothing on their own (`srvInterceptorNR`,
 `v3rpc.Server.spec`'s post) and the member's TLS fallback off (`ClientCertAuthEnabled`). -/
 theorem etcd_kv_startedNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (addr : GoString) (gs q p s : Loc)
@@ -352,7 +348,7 @@ theorem etcd_kv_startedNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     isplitr
     · ipureintro; exact Hany
     isplitl [Hgs Hlis]
-    · ileft; iframe Hgs Hlis
+    · iframe Hgs Hlis
     iintro !>
     iapply BigSepL.bigSepL_nil.2
     itrivial

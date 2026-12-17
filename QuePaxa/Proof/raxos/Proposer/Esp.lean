@@ -107,8 +107,6 @@ def invokeOut (method : GoString) (addrs : List GoString) (Rep : ProtoMsgT GF) (
       go_etcd_io.etcd.cache.v3.errCellOk err ∗ Rep.own out ∗ notLearnerErr err ∗
       (⌜go_etcd_io.etcd.cache.v3.hasGRPCStatus err⌝ ∨ eofIs err) ∗
       ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-      ⌜(kvMethod method ∧ ∀ a ∈ addrs, noRefusalAt a) →
-        d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
       (isGrpcRpcsNR addrs method -∗ ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) ∗
       (⌜d ∈ handlerDescs⌝ -∗ Ψe d)))
 

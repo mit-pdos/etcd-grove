@@ -18,8 +18,7 @@ component's stage 5, 2026-11-05; until then `Serve.specOn` with auth on): an aut
 its `grpcUp` off the step's input by `grpcUpM_false` at its mode `false` (its views by
 `serveViews_off`), an auth-on one its `grpcUpOn` by `grpcUpM_true`. The ghost step is the
 caller's because what it registers at the address differs among the examples (etcd's KV calls,
-`client.etcd_kv_started`; with the watch server's facts, watchkv's `wk_served`; with the member's
-refusal-freedom first, `etcd_noRefusal`); it is a wand, which may hold the caller's own resources
+`client.etcd_kv_started`; with the watch server's facts, watchkv's `wk_served`; with the KV calls flagged never refusing, `kv_servedNR`); it is a wand, which may hold the caller's own resources
 (the request slots `memberUp` left) in its closure.
 
 **The premises** (in the precondition): the configuration's logger a zap logger (`zapLoggerOk`;

@@ -73,7 +73,6 @@ theorem kvWatch_served_tbl [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw R (srvWOf R.E γr false) ims is γr rfl Htb HL
     Hms.watch_impl $$ []
   · iframe #
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started addr gs q p R.s lis R.E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [v3rpc.watchMethod pw R (srvWOf R.E γr false)] Hregs
       (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact Hsreg) (by simp)
@@ -232,7 +231,6 @@ theorem kvWatch_served_tblNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw R (srvWOf R.E γr false) ims is γr rfl Htb HL
     Hms.watch_impl $$ []
   · iframe #
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started_withNR addr gs q p R.s lis R.E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [] [v3rpc.watchMethod pw R (srvWOf R.E γr false)] Hregs
       (by intro m hm; simp at hm) (by intro m hm; simp at hm) (by intro m hm; simp at hm)

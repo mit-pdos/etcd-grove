@@ -1,6 +1,6 @@
 /-
 **etcd's unary interceptor chain, by identity** (2026-11-24, `notes/axiom-review/norefusal-link.md`):
-which `GoFunc`s `v3rpc.Server(s, ...)` chains, so that the members' axiom (`etcd_noRefusal`) can say
+which `GoFunc`s `v3rpc.Server(s, ...)` chains, so that a statement (until 2026-12-17 the members' no-refusal axiom) can say
 "the server at the address runs etcd's chain over `s`", not just "a chain meeting etcd's contracts" (a
 refusing interceptor meets `srvInterceptorOk`). Lean-first (no Rocq counterpart).
 

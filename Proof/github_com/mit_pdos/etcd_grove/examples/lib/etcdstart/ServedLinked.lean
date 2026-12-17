@@ -57,7 +57,6 @@ theorem kv_served_tbl_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [] Hregs (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn) hau)
       $$ [Hgsn Hleft]
@@ -204,7 +203,7 @@ theorem kv_served_tbl0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 `kv_served`'s ghost step with the member's table flagging the KV methods (`client.etcd_kv_started_withNR`):
 the KV calls registered as `kv_served` registers them, and never refusing (`etcdKVNRAt`, the flags a client
 reads), at every address serving the table. The examples whose clients retry take it in place of
-`grpcUp_noRefusal` and `kv_served`. Premises: `kv_served`'s, and the member's TLS fallback off
+`kv_served`. Premises: `kv_served`'s, and the member's TLS fallback off
 (`srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`, what `NewServer.spec`'s post gives at a
 configuration without it); the interceptors' `srvInterceptorNR` come with `grpcUp` (`srvUnaryNR`). -/
 
@@ -236,7 +235,6 @@ theorem kv_served_tblNR_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started_withNR addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [] [] Hregs (by intro m hm; simp at hm) (by intro m hm; simp at hm) (by intro m hm; simp at hm)
       (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn) hau)
@@ -309,7 +307,7 @@ theorem kv_servedNR_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   iframe Hserv Hkv Hnr Hgo
 
 /-- **etcd's KV calls registered at the address, never refusing** (#92; `kv_served` with the flags,
-`kv_served_tblNR_go`): in place of `grpcUp_noRefusal` and `kv_served`. -/
+`kv_served_tblNR_go`): in place of `kv_served`. -/
 theorem kv_servedNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)

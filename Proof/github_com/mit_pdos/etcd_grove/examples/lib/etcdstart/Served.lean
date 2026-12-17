@@ -8,16 +8,18 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   started member leaves (`memberUp`'s raw stocks; the run pools built from them, per-type stage B3), the right
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
-* `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
-  `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`;
 * (#92, 2026-12-17) `kv_servedNR` (`ServedLinked.lean`): `kv_served` with the member's table flagging the KV
   methods (`client.etcd_kv_started_withNR`), so the KV calls never refuse (`etcdKVNRAt`, the flags a
-  client reads), in place of `grpcUp_noRefusal` and its axiom.
+  client reads); until 2026-12-17 the members' no-refusal axiom gave a certificate instead.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.net.InvNet
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.ServerWatcher
@@ -145,38 +147,6 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   iunfold etcdKVAt at H
   unfold client.kvRegsAt
   iexact H
-
-/-- **The member never refuses** (see the file header): `etcd_noRefusal` at `grpcUp`'s gRPC
-server and listener. -/
-theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
-    (hau : ρ.kv.au = false) :
-    isServerReqM ρ.kv.au s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
-      grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
-  iintro ⟨#Hreq, Hup⟩
-  iunfold grpcUp at Hup
-  icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbemu, Hgo,
-    Hleft, #Hlu, #Hics, #Hunr⟩
-  -- (phase 7's switch, SW1) the axiom binds the server to its listener; a bound one has its
-  -- certificate already
-  ihave ⟨Hgsn, %Hnr⟩ : iprop(grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗
-      ⌜noRefusalAt addr⌝) $$ [Hgsn]
-  · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
-    · iapply (EtcdGrove.etcd_noRefusal addr gs q p s lis E ρ [il, im, iu]
-        [ims, is] svcs regs sregs HC.2.2.1 hau)
-      iframe Hgsn Hlis; iframe #
-    · iexact Hb
-  ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-      (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
-    $$ [Hgsn]
-  · iright; iframe Hgsn; ipureintro; exact Hnr
-  isplitl
-  · iunfold grpcUp
-    iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
-    iframe; iframe #
-    ipureintro; exact HC
-  ipureintro; exact Hnr
 
 /-- **The server's watch facts, as the watch path names them** (R9, the `lean` merge: v3rpc's
 `SrvW` of the server at its apply environment `E`, read names `γr` and auth mode `on`): the store's

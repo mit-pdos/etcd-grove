@@ -117,19 +117,6 @@ codec's; what the wire models (`ProtoMsg`) presume. etcd's `v3rpc.codec` is one
 predicate: the witnesses of the axioms whose statements name it rested on it). -/
 opaque grpcProtoCodec [GooseExts] (c : GoInterface) : Prop
 
-/-- **The server being built, bound to the listener `lis` at `addr`** (exclusive), as certified by
-`etcd_noRefusal`/`etcd_noOtherRefusal`; intended reading `grpcSrvNew gs … ∗ netListenerAt lis addr`;
-consumed only by `grpc.startBound`, inside `grpcServeTok`. It covers only the server certified at the
-listener it was certified with, the FIRST server at `addr`: the certificate `noRefusalAt addr` is a
-fact about the address string and outlives that listener. Once the listener is closed (a synchronous
-`Serve` returning on an `Accept` failure, a crash) or on another node, a new listener at `addr`
-(`listen_au` from `grpcAddrAt`) can host a server that refuses while `noRefusalAt addr` still holds
-(`notes/axiom-review/phase7-switch.md`, finding 1). Interim: retired by decision E (no-refusal a
-property of the table's entries). -/
-axiom grpcSrvAtLis {GF : BundledGFunctors} [GooseExts] (gs : Loc) (lis : GoInterface) (addr : GoString)
-  (ics sics : List GoFunc) (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)) :
-  IProp GF
-
 section pure
 variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
 
