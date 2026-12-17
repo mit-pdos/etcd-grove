@@ -59,7 +59,8 @@ an abstract semantics binder is not. **G-7** (#94 7777268758, family 2): a hypot
 a fact `errors.TreeTypes S Ts` in force on the path (as a type fact must be: not from one disjunct for
 another, nor from a sibling wand's left side), `Ts` a list literal, is walked once per `T ∈ Ts` with the
 type fact `ii.ty = T`, so G-2/G-3 decide `Is`/`Unwrap` per type. **G-8** (same comment, families 3 and
-4b): an interface method inside `Perennial.callerSupplied P` (a value the caller supplied, passed on) is
+4b): an interface method inside `Perennial.callerSupplied P` (a value or fact the caller supplies, including
+one an axiom's own hypothesis gives and the axiom passes through unchanged, #94 7793765791) is
 a `cs` finding instead of `dyn`/`dyn-cb`, its baseline line `cs AXIOM .M via PREDICATE` naming the
 innermost definition enclosing the marker (`-`: the statement itself), so the tag cannot hide a
 producer-side claim; `cs` lines are judged as `dyn` lines (the baseline only shrinks) and listed apart

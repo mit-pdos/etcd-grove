@@ -96,10 +96,15 @@ abbrev bootstrap.specOne (Prt : GoInterface → IProp GF := transport.peerRtOk) 
 none of the sealed opaques and reaches none through its definitions (pin gate G-6), and at `Q := httpPredsLit` with
 `implOk` it is `bootstrap.specOne` (`bootstrap.wp_proofOne_lit`, `BootstrapLitLinked.lean`). True of Go for every such
 `Q`: at one member `bootstrap` sends nothing on its round tripper (`getRemotePeerURLs` returns no URL), so all it knows
-of `prt` is what `NewTimeoutTransport` returned, and it only stores it (`bootstrappedServer.prt`). -/
+of `prt` is what `NewTimeoutTransport` returned, and it only stores it (`bootstrappedServer.prt`).
+(#94 pin32 G3, 2026-12-17, ledger) The `Prt` slot is marked `callerSupplied` (`callerSupplied P := P`, meaning unchanged):
+`transport.peerRtOkP Q` of the returned round tripper is the hypothesis `bootstrap.rtQ Q`'s fact about the transport
+`NewTimeoutTransport` returns (`bootstrap.go:71-72`), passed through unchanged, so its claims about the round tripper's
+errors (`Error`/`Is`/`Unwrap`, `errStrOk`) are that hypothesis's (`transport.NewTimeoutTransport.implOk`, witnessed in
+`Proof/net/http/WitTransport.lean`), not this axiom's; the pin gate reports them `cs`. -/
 abbrev bootstrap.specOneQ : Prop :=
   ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q →
-    bootstrap.specOne (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
+    bootstrap.specOne (GF := GF) (hG := hG) (Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))
 
 end spec
 

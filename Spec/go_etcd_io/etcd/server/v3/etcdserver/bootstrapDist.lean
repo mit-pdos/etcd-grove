@@ -120,10 +120,12 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] (Prt : GoInterface → IProp GF 
 `bootstrap.rtQ Q` and `bootstrap.peerGetQ Q` (`isMemberBootstrapped`'s `GET /members` to the other members, through
 `getClusterFromRemotePeers`'s HTTP client calls), `bootstrap.specDist` with the round tripper's `transport.peerRtOkP Q`.
 The interim axiom `bootstrap.wp_proof_dist`'s statement; at `Q := httpPredsLit` it is `bootstrap.specDist`
-(`bootstrap.wp_proof_dist_lit`, `BootstrapLitLinked.lean`). -/
+(`bootstrap.wp_proof_dist_lit`, `BootstrapLitLinked.lean`).
+(#94 pin32 G3, 2026-12-17) The `Prt` slot is marked `callerSupplied`, as in `bootstrap.specOneQ`: the hypothesis
+`bootstrap.rtQ Q`'s round-tripper fact, passed through unchanged. -/
 abbrev bootstrap.specDistQ [π : Net.NetProtoGS] : Prop :=
   ∀ Q : http.HttpPreds GF, bootstrap.rtQ (GF := GF) (hG := hG) Q → bootstrap.peerGetQ (GF := GF) (hG := hG) Q →
-    bootstrap.specDist (GF := GF) (hG := hG) (Prt := transport.peerRtOkP Q)
+    bootstrap.specDist (GF := GF) (hG := hG) (Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))
 
 end spec
 

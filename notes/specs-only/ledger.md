@@ -59740,4 +59740,4 @@ is the one that function returns (`bootstrap.go:71-72`).
 Change: `(Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))`; meaning unchanged (`callerSupplied P := P`), the
 `Lit` theorems by `rfl`.
 
-Decision: pending coordinator-E (#94 7793726801).
+Decision: approved by coordinator-E (#94 7793765791), all three groups; G2 on the check that no axiom's post produces `v3rpc.grpcCfgOk`; G3 with the widened `cs` reading recorded (`notes/axiom-review/pin32.md`, `etc/pin-check.py`).
