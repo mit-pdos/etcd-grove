@@ -7,21 +7,29 @@ dyn bootstrap.wp_proofOne .?
 dyn bootstrap.wp_proofOne .Error
 dyn bootstrap.wp_proofOne .Is
 dyn bootstrap.wp_proofOne .Unwrap
+cs bootstrap.wp_proofOne .Error via bbolt.logArgOk
+cs bootstrap.wp_proofOne .String via bbolt.logArgOk
 interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
 dyn bootstrap.wp_proofRestart .Error
 dyn bootstrap.wp_proofRestart .Is
 dyn bootstrap.wp_proofRestart .Unwrap
+cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
+cs bootstrap.wp_proofRestart .String via bbolt.logArgOk
 interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
 dyn bootstrap.wp_proofUnserved .Error
 dyn bootstrap.wp_proofUnserved .Is
 dyn bootstrap.wp_proofUnserved .Unwrap
+cs bootstrap.wp_proofUnserved .Error via bbolt.logArgOk
+cs bootstrap.wp_proofUnserved .String via bbolt.logArgOk
 interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
 dyn bootstrap.wp_proof_dist .Error
 dyn bootstrap.wp_proof_dist .Is
 dyn bootstrap.wp_proof_dist .Unwrap
+cs bootstrap.wp_proof_dist .Error via bbolt.logArgOk
+cs bootstrap.wp_proof_dist .String via bbolt.logArgOk
 interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
@@ -36,6 +44,7 @@ cs etcd_dist.RequestProgress_dist.wp_proof .Deadline via etcd_dist.RequestProgre
 cs etcd_dist.RequestProgress_dist.wp_proof .Do via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .Done via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .Err via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.RequestProgress_dist.wp_proof .Error via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .ForceCommit via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .Get via etcd_dist.RequestProgress_dist.spec
@@ -54,6 +63,7 @@ cs etcd_dist.RequestProgress_dist.wp_proof .ResolveNow via etcd_dist.RequestProg
 cs etcd_dist.RequestProgress_dist.wp_proof .SendMsg via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .Size via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .SizeInUse via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.RequestProgress_dist.wp_proof .Unlock via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeCreateBucket via etcd_dist.RequestProgress_dist.spec
@@ -85,6 +95,7 @@ cs etcd_dist.Serve_dist.wp_proof .DeleteRange via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Do via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Done via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Err via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.Serve_dist.wp_proof .Error via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .ForceCommit via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .ForceSnapshot via etcd_dist.Serve_dist.spec
@@ -119,6 +130,7 @@ cs etcd_dist.Serve_dist.wp_proof .RoleList via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .RoleRevokePermission via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Size via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .SizeInUse via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.Serve_dist.wp_proof .Term via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Txn via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Unlock via etcd_dist.Serve_dist.spec
@@ -164,6 +176,7 @@ cs etcd_dist.Watch_dist.wp_proof .Deadline via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Do via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Done via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Err via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.Watch_dist.wp_proof .Error via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .ForceCommit via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Get via etcd_dist.Watch_dist.spec
@@ -182,6 +195,7 @@ cs etcd_dist.Watch_dist.wp_proof .ResolveNow via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .SendMsg via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Size via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .SizeInUse via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.Watch_dist.wp_proof .Unlock via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .UnsafeCreateBucket via etcd_dist.Watch_dist.spec
@@ -204,6 +218,7 @@ cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Deadline via etcd_dist.authd.Lea
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Do via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Done via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Err via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Get via etcd_dist.authd.Lease_GrantOn_dist.spec
@@ -222,6 +237,7 @@ cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ResolveNow via etcd_dist.authd.L
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Size via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_GrantOn_dist.spec
@@ -244,6 +260,7 @@ cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Deadline via etcd_dist.authd.Le
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Do via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Done via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Err via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Get via etcd_dist.authd.Lease_LeasesOn_dist.spec
@@ -262,6 +279,7 @@ cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ResolveNow via etcd_dist.authd.
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Size via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_LeasesOn_dist.spec
@@ -284,6 +302,7 @@ cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Deadline via etcd_dist.authd.Le
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Do via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Done via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Err via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Get via etcd_dist.authd.Lease_RevokeOn_dist.spec
@@ -302,6 +321,7 @@ cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ResolveNow via etcd_dist.authd.
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Size via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_RevokeOn_dist.spec
@@ -324,6 +344,7 @@ cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Deadline via etcd_dist.auth
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Do via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Done via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Err via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Get via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
@@ -342,6 +363,7 @@ cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ResolveNow via etcd_dist.au
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Size via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
@@ -364,6 +386,7 @@ cs etcd_dist.authd.WatchOn_dist.wp_proof .Deadline via etcd_dist.authd.WatchOn_d
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Do via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Done via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Err via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Error via bbolt.logArgOk
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Error via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .ForceCommit via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Get via etcd_dist.authd.WatchOn_dist.spec
@@ -382,6 +405,7 @@ cs etcd_dist.authd.WatchOn_dist.wp_proof .ResolveNow via etcd_dist.authd.WatchOn
 cs etcd_dist.authd.WatchOn_dist.wp_proof .SendMsg via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Size via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .SizeInUse via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .String via bbolt.logArgOk
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Unlock via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.WatchOn_dist.spec

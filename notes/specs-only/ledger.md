@@ -59752,4 +59752,5 @@ Scope addition (coordinator, 2026-12-17, same branch): the bootstrap axioms' oth
   already) is supplied by the logger's caller, as the Stringer's `String`. Identity mark, same meaning. The bootstrap
   `.Error` row stays, from `http.errStrOk` (net/http, not this branch's); the bbolt path is now `cs .Error via bbolt.logArgOk`.
 
-Decision: pending (coordinator-E, #94).
+Decision: approved by coordinator-E (#94 7794435073), the `.?` withdrawal included (bbolt's `.?` left; a backend-side
+type predicate not worth a design now); 24 `cs … via bbolt.logArgOk` lines and 15 fingerprints re-recorded.
