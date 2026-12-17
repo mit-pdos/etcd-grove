@@ -1052,11 +1052,12 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       $$ [Hsl] as Hsl
     · iexact Hsl
     rw [hW', prepend_writeAt _ _ _ _ (by omega) (by omega)]
-    rw [if_pos ⟨by word, by word⟩]
+    rw [if_pos ⟨by (clear_props_except [Hiv, hge, hvl, Hlen]; word), by (clear_props_except [Hiv, hge, hvl, Hlen]; word)⟩]
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
-    · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
+    · iframe; ipureintro; simp only [List.length_append, List.length_take]; (clear_props_except [Hiv, hge, hvl, Hlen]; word)
     rw [show (sint.Z (iv - W64 ((varint o.svrSeq.toNat).length : Nat) - W64 1)).toNat
-        = sint.nat iv - (varint o.svrSeq.toNat).length - 1 by word,
+        = sint.nat iv - (varint o.svrSeq.toNat).length - 1 from
+        sub_varint_tag_nat _ _ Hiv.1 hvl hge,
       prepend_set _ _ _ _ (by omega) (by omega)]
     wp_join_done
     iexists _
@@ -1064,7 +1065,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
     rw [show (W8 24 : w8) = (0x18 : w8) from rfl]
     simp only [List.cons_append]
     rw [show sint.nat (iv - W64 ((varint o.svrSeq.toNat).length : Nat) - W64 1) =
-      sint.nat iv - (varint o.svrSeq.toNat).length - 1 by word]
+      sint.nat iv - (varint o.svrSeq.toNat).length - 1 from sub_varint_tag_nat _ _ Hiv.1 hvl hge]
     iframe
     ipureintro
     refine ⟨by word, ?_⟩
@@ -1103,11 +1104,12 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       $$ [Hsl] as Hsl
     · iexact Hsl
     rw [hW', prepend_writeAt _ _ _ _ (by omega) (by omega)]
-    rw [if_pos ⟨by word, by word⟩]
+    rw [if_pos ⟨by (clear_props_except [Hiv, hge, hvl, Hlen]; word), by (clear_props_except [Hiv, hge, hvl, Hlen]; word)⟩]
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
-    · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
+    · iframe; ipureintro; simp only [List.length_append, List.length_take]; (clear_props_except [Hiv, hge, hvl, Hlen]; word)
     rw [show (sint.Z (iv - W64 ((varint o.proSeq.toNat).length : Nat) - W64 1)).toNat
-        = sint.nat iv - (varint o.proSeq.toNat).length - 1 by word,
+        = sint.nat iv - (varint o.proSeq.toNat).length - 1 from
+        sub_varint_tag_nat _ _ Hiv.1 hvl hge,
       prepend_set _ _ _ _ (by omega) (by omega)]
     wp_join_done
     iexists _
@@ -1115,7 +1117,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
     rw [show (W8 16 : w8) = (0x10 : w8) from rfl]
     simp only [List.cons_append]
     rw [show sint.nat (iv - W64 ((varint o.proSeq.toNat).length : Nat) - W64 1) =
-      sint.nat iv - (varint o.proSeq.toNat).length - 1 by word]
+      sint.nat iv - (varint o.proSeq.toNat).length - 1 from sub_varint_tag_nat _ _ Hiv.1 hvl hge]
     iframe
     ipureintro
     refine ⟨by word, ?_⟩
@@ -1154,9 +1156,9 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       $$ [Hsl] as Hsl
     · iexact Hsl
     rw [hW', prepend_writeAt _ _ _ _ (by omega) (by omega)]
-    rw [if_pos ⟨by word, by word⟩]
+    rw [if_pos ⟨by (clear_props_except [Hiv, hge, hvl, Hlen]; word), by (clear_props_except [Hiv, hge, hvl, Hlen]; word)⟩]
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
-    · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
+    · iframe; ipureintro; simp only [List.length_append, List.length_take]; (clear_props_except [Hiv, hge, hvl, Hlen]; word)
     rw [show (sint.Z (iv - W64 ((varint o.proId.toNat).length : Nat) - W64 1)).toNat
         = sint.nat iv - (varint o.proId.toNat).length - 1 from
         sub_varint_tag_nat _ _ Hiv.1 hvl hge,

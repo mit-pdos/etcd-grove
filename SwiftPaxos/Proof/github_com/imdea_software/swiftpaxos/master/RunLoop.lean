@@ -28,6 +28,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swi
 public import Net.Spec.net.rpc.Client__Call
 public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.replica.defs.NewBeTheLeaderReply
 public import Proof.fmt.SprintfPure
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Perennial.Proof.fmt.Link
 
 @[expose] public section
@@ -566,9 +567,9 @@ theorem master.Master.run.wp_proof
         · iapply Hcl
           ipureintro
           rw [List.getElem?_set_ne (by omega)] at Ht
-          exact ⟨by have := Ht.1; word, Ht.2⟩
+          exact ⟨by (clear_props_except [Ht, Hj', Hjl0, hN, htj]; word), Ht.2⟩
       ipureintro
-      refine ⟨by word, by word, by simp only [List.length_set]; exact Hj.2.2.1, Hj'.2.2⟩
+      refine ⟨by (clear_props_except [Hj', Hjl0, hN]; word), by (clear_props_except [Hj', Hjl0, hN]; word), by simp only [List.length_set]; exact Hj.2.2.1, Hj'.2.2⟩
     · rcases derr with ei | _
       · wp_auto
         wp_apply wp_slice_literal (V := GoInterface)
@@ -716,7 +717,7 @@ theorem master.Master.run.wp_proof
         iNamed HR
         ihave %Hall := ownSlice_len _ _ _ $$ Halives
         have hta : sint.Z t < sint.Z aliveS.len := by have := Hwf.2.2.1; word
-        have htN : (sint.Z t).toNat < alive.length := by have := Hwf.2.2.1; word
+        have htN : (sint.Z t).toNat < alive.length := by have haN := Hwf.2.2.1; (clear_props_except [haN, Htn]; word)
         list_elem alive (sint.Z t).toNat as alv
         rw [if_pos (show 0 ≤ sint.Z t ∧ sint.Z t < sint.Z aliveS.len from ⟨Htn.1, hta⟩)]
         wp_apply wp_load_slice_index _ (sint.Z t) _ _ alv Htn.1 $$ [Halives] as Halives
@@ -743,7 +744,7 @@ theorem master.Master.run.wp_proof
             ⟨by word, Hcn_lookup⟩
           ihave #Hcn := Hcl $$ %((sint.Z t).toNat) %cn %htj
           icases Hcn with ⟨%acn, %Hacn, #Hcn⟩
-          rw [if_pos (show 0 ≤ sint.Z t ∧ sint.Z t < sint.Z nodesS0.len by rw [Hcs'] at htc; word)]
+          rw [if_pos (show 0 ≤ sint.Z t ∧ sint.Z t < sint.Z nodesS0.len by (clear_props_except [Htn, Hcsl2, Hcs']; word))]
           wp_apply wp_load_slice_index _ (sint.Z t) _ _ cn Htn.1 $$ [Hns] as Hns
           · iframe; ipureintro; exact Hcn_lookup
           wp_apply master.wp_call_btl (C := kitCodec) wp_Call cn W acn γc γm _ pa btl $$ [$Hcn $Hconf $Hpa $Hbtl] as %berr Hbr
@@ -753,7 +754,7 @@ theorem master.Master.run.wp_proof
             wp_auto
             wp_apply master.wp_UpdateBTL $$ [$Hb] as Hb
             rw [HN.1] at Hok
-            have hNpos : 0 < N := by have := Htn.2.1; have := Htn.1; omega
+            have hNpos : 0 < N := by omega_only [Htn.1, Htn.2.1]
             generalize hl' : (if l = W32 (-2) then W32 0 else l) = l' at *
             generalize hn' : (if n = W32 (-2) then W32 0 else n) = n' at *
             have Hl' : 0 ≤ l'.toInt ∧ l'.toInt < N := by
@@ -763,7 +764,7 @@ theorem master.Master.run.wp_proof
               · rw [if_neg h2]
                 rcases Hok.1 with h | h
                 · exact absurd h h2
-                · omega
+                · omega_only [h]
             have Hn' : n' = W32 (-1) ∨ (0 ≤ n'.toInt ∧ n'.toInt < N) := by
               subst hn'
               by_cases h2 : n = W32 (-2)
@@ -779,12 +780,12 @@ theorem master.Master.run.wp_proof
             wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
             iNamed HR
             ihave %Hldl := ownSlice_len _ _ _ $$ Hleaders
-            have hl2 : sint.Z (W64 (sint.Z l')) < sint.Z leaderS.len := by have := Hwf.2.1; word
+            have hl2 : sint.Z (W64 (sint.Z l')) < sint.Z leaderS.len := by have hlN := Hwf.2.1; (clear_props_except [hlN, Hl', Hldl]; word)
             have hl3 : 0 ≤ sint.Z (W64 (sint.Z l')) := by word
             rw [if_pos (show 0 ≤ sint.Z (W64 (sint.Z l')) ∧ sint.Z (W64 (sint.Z l')) < sint.Z leaderS.len
               from ⟨hl3, hl2⟩)]
             wp_apply wp_store_slice_index $$ [$Hleaders] as Hleaders
-            · ipureintro; word
+            · ipureintro; (clear_props_except [hl2, hl3, Hldl]; word)
             wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hlists Hleaders Halives Hlats Hfi]
             · inext
               unfold master.lockInv
@@ -802,7 +803,7 @@ theorem master.Master.run.wp_proof
             ipureintro
             rcases Hn' with h | h
             · left; subst h; rfl
-            · right; constructor <;> word
+            · right; constructor <;> (clear_props_except [h, hN]; word)
           · rcases berr with ei | _
             · wp_auto
               iapply HΦ' $$ HnlF Hns
@@ -852,7 +853,7 @@ theorem master.Master.run.wp_proof
         iNamed HR
         ihave %Hldl := ownSlice_len _ _ _ $$ Hleaders
         ihave %Hall := ownSlice_len _ _ _ $$ Halives
-        have htl : sint.Z t < sint.Z leaderS.len := by have := Hwf.2.1; word
+        have htl : sint.Z t < sint.Z leaderS.len := by have hlN := Hwf.2.1; (clear_props_except [hlN, Hif, Hcsl, Hcs', Hldl]; word)
         have hta : sint.Z t < sint.Z aliveS.len := by have := Hwf.2.2.1; word
         try wp_auto
         wp_join iprop(∃ (alive' leaders' : List Bool) (b' : Bool), aliveS ↦* alive' ∗

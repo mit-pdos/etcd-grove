@@ -1462,14 +1462,14 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       wp_auto
       wp_if_destruct
       rotate_left
-      · exfalso; rw [Hentslen.1] at Hjl; apply Hif; word
+      · exfalso; rw [Hentslen.1] at Hjl; apply Hif; (clear_props_except [Hjl, Hentswf]; word)
       have Hlen' := Hentslen.1
       rw [Hplen] at Hlen'
       have hb1 : 0 ≤ sint.Z (rq.Entries'.len - W64 (j : Int) - W64 1) ∧
           sint.Z (rq.Entries'.len - W64 (j : Int) - W64 1) < sint.Z (rq.Entries'.len - W64 (j : Int)) := by
         constructor <;> word
       rw [if_pos hb1]
-      have hNj : (sint.Z (rq.Entries'.len - W64 (j : Int) - W64 1)).toNat = ents.length - 1 - j := by word
+      have hNj : (sint.Z (rq.Entries'.len - W64 (j : Int) - W64 1)).toNat = ents.length - 1 - j := by (clear_props_except [Hlen', Hj, Hentswf]; word)
       obtain ⟨pL, HpLk⟩ : ∃ pL, ptrs[ents.length - 1]? = some pL :=
         ⟨_, List.getElem?_eq_getElem (by omega)⟩
       wp_apply wp_load_slice_index _ _ (ptrs.drop j) _ pL hb1.1 $$ [Hsub2] as -
@@ -1592,7 +1592,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         rw [hn1] at Hent
         have hnL := (ent_some_bound _ _ _ Hent).2
         have hnb : prev + j + sint.nat m + 1 < 2 ^ 64 := by have := Hsf2.2.2.2.2.2.2.1; simp only at hnL this; omega
-        have hm1' : sint.nat (m + W64 1) = sint.nat m + 1 := by word
+        have hm1' : sint.nat (m + W64 1) = sint.nat m + 1 := by (clear_props_except [hm1]; word)
         have ht := Hlvmf.2.2
         have hty23 : lvm.Type' ≠ W8 2 ∧ lvm.Type' ≠ W8 3 := by
           simp only [kCommand, kNoop, kBarrier, kConfig] at hkind2
@@ -1625,7 +1625,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             simp only [Nat.add_sub_cancel]
             iexact Hpc
           have hix : lvm.Index' = W64 ((prev + j + sint.nat m + 1 : Nat) : Int) := by
-            have := Hlvmf.1; word
+            have hIdx := Hlvmf.1; (clear_props_except [hIdx, hnb]; word)
           try wp_auto
           iframe
           iexists m + W64 1, _, c, cfgm, lim, lvm.Index'

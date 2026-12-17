@@ -5,6 +5,7 @@ executor steps.
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.ExecLemmas
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.InStack
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.NodeArray
@@ -1183,13 +1184,13 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
           wp_for_post
           have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by
             have h1 : sint.nat j < sint.nat yx.Cmds'.len := by rw [← Hvsl2.1, Hvsl]; exact hjn
-            word
+            (clear_props_except [h1, hj0, Hvsl2]; word)
           iframe
           iexists j + W64 1, (execCmdAt σj w (sint.nat j)).1
           rw [hj1]
           iframe
           ipureintro
-          exact ⟨by word, by omega, popOk_cmd hpopj hwj (Or.inl hwc) _⟩
+          exact ⟨by (clear_props_except [hj0, hjn, Hvsl, Hvsl2]; word), by omega, popOk_cmd hpopj hwj (Or.inl hwc) _⟩
         · -- `w.Status = EXECUTED`, the instance's end
           have hjc : sint.nat j = cs.length := by rw [← Hvsl]; word
           have hwj : σj.inst x = some w := by rw [hpopj.inst_of hxD]; exact hw
@@ -1214,7 +1215,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
           rw [← hjk, ← execDone_inst hwj, upd_self _ _ _ rfl]
           wp_for_post
           have hysl : ys.length ≤ 2 ^ 62 := by rw [← Hperm.length_eq]; exact hlen62
-          have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by word
+          have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by (clear_props_except [hb]; word)
           iframe
           iexists k + W64 1, execDone σj x
           rw [execDone_store, hk1]

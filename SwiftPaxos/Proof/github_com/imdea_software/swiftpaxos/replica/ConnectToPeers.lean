@@ -17,6 +17,7 @@ started for every peer with a reader, with its `Ewma` element.
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.ConnSlots
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.ConnDefs
@@ -51,7 +52,7 @@ local macro "nextIt" : tactic => `(tactic| (
   rw [hj1]
   iframe i
   isplitr
-  · ipureintro; omega
+  · ipureintro; omega_only [hj1', hj0, hjlt]
   isplitl [reader]
   · iexists _; iexact reader
   isplitl [rid]
@@ -418,7 +419,7 @@ theorem replica.Replica.ConnectToPeers.wp_proof
   · iexists (W64 0)
     iframe i
     isplitr
-    · ipureintro; exact ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega⟩
+    · ipureintro; exact ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega_only []⟩
     isplitl [reader]
     · iexists _; iexact reader
     isplitl [rid]
@@ -432,8 +433,9 @@ theorem replica.Replica.ConnectToPeers.wp_proof
   wp_if_destruct
   · rw [hprl] at Hif
     obtain ⟨hj0, hjN⟩ := Hj
+    have hjlt := Hif
     have hjz : (((sint.Z j).toNat : Nat) : Int) = sint.Z j := Int.toNat_of_nonneg hj0
-    have hjl : (sint.Z j).toNat < (rds.zip ews).length := by simp; omega
+    have hjl : (sint.Z j).toNat < (rds.zip ews).length := by simp; omega_only [hjlt, hj0, hrdl, hews]
     rw [List.drop_eq_getElem_cons hjl]
     icases (bigSepL_cons (Φ := fun k (x : Loc × w64) => iprop(
         replica.readerPart γ γc γm me ((sint.Z j).toNat + k) x.1 ∗
@@ -443,7 +445,7 @@ theorem replica.Replica.ConnectToPeers.wp_proof
     have hrd : rds[(sint.Z j).toNat]? = some rds[(sint.Z j).toNat] :=
       List.getElem?_eq_getElem (by omega)
     try wp_auto
-    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hj0, by omega⟩)]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hj0, by omega_only [hjlt, hprl]⟩)]
     wp_apply wp_load_slice_index _ _ _ _ rds[(sint.Z j).toNat] hj0 $$ [$Hpr] as -
     · ipureintro; exact hrd
     icases reader with ⟨%v1, reader⟩
@@ -469,7 +471,7 @@ theorem replica.Replica.ConnectToPeers.wp_proof
       · isplitr
         · ipureintro; unfold sp.peerRdKind; split <;> simp
         isplitr
-        · ipureintro; omega
+        · ipureintro; omega_only [hj0, hjlt]
         isplitr
         · ipureintro; exact Hat
         isplitr
