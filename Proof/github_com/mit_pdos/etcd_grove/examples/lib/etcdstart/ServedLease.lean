@@ -20,8 +20,9 @@ its lease's grant (`etcdLeaseGrantSpec`), and a listing lists every grant the ca
 (`etcdLeaseLeasesSpec`); the KV's registrations are not passed on (the KV service makes no claim in
 that cluster, the plan's Q1). The grant handler calls the server's (`v3rpc.lessorGrantOkLM_server`).
 `kv_lease_served_false`: the post at `lg = false`, as before. `kv_lease_served_watch` (lease-mono3's
-pass 2(c), 2026-11-06): the same, with the member's `Watch` stream served at the address,
-`noRefusalAt` and `srvGoRes` (what `cluster3.memberServed` keeps in every lease mode).
+pass 2(c), 2026-11-06): the same, with the member's `Watch` stream served at the address, (#92) its KV
+calls flagged never refusing (`etcdKVNRAt`) and `srvGoRes` (what `cluster3.memberServed` keeps in every
+lease mode).
 
 Why one member's lessor (review S5): the contracts name `(mvcc.api.mvccLeases E.γ)`, this member's, not a
 cluster-level certificate, because Go's listing is member-local: `LeaseLeases` reads the member's

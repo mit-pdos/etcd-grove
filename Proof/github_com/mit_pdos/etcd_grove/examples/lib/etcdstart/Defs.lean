@@ -897,14 +897,14 @@ theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
   icases H with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hc,
     Hn, #Hq, #Hk, -, #Hw, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbe, Hgo, Hlis, Hleft, #Hlu, #Hics, #Hnr⟩
   obtain ⟨hA, hE, hkv, -, hw, h6, h7, h8, h9⟩ := HC
-  ihave Hn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-      (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
-    $$ [Hn Hlis]
-  · ileft; iframe Hn Hlis
   iunfold grpcUp
   iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
   isplitr
   · ipureintro; exact ⟨hA, hE, hkv, hw, h6, h7, h8, h9⟩
+  isplitr
+  · iexact Hc
+  isplitl [Hn Hlis]
+  · ileft; iframe Hn Hlis
   iframe; iframe #
 
 open Iris.ProofMode in

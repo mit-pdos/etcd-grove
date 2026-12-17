@@ -89,20 +89,20 @@ theorem Main.wp_proof
     %Hal⟩
   obtain ⟨hst₂, hst₃, -⟩ := Hal
   isimp only [cluster3.memberAt_none] at Hm₁ Hm₂ Hm₃
-  icases Hm₁ with ⟨#Hmb₁, %Hb₁, -, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, %Hnr₁, -, -, -, -, %Hp₁⟩
-  icases Hm₂ with ⟨#Hmb₂, %Hb₂, -, #HPut₂, #HRange₂, #HDel₂, #HTxn₂, #HCmp₂, %Hnr₂, -, -, -, -, -⟩
-  icases Hm₃ with ⟨#Hmb₃, %Hb₃, -, #HPut₃, #HRange₃, #HDel₃, #HTxn₃, #HCmp₃, %Hnr₃, -, -, -, -, -⟩
+  icases Hm₁ with ⟨#Hmb₁, #Hnb₁, -, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, -, -, -, -, -, %Hp₁⟩
+  icases Hm₂ with ⟨#Hmb₂, #Hnb₂, -, #HPut₂, #HRange₂, #HDel₂, #HTxn₂, #HCmp₂, -, -, -, -, -, -⟩
+  icases Hm₃ with ⟨#Hmb₃, #Hnb₃, -, #HPut₃, #HRange₃, #HDel₃, #HTxn₃, #HCmp₃, -, -, -, -, -, -⟩
   -- (phase 7's switch, SW1) each member's registrations at its bridge's address
   iunfold cluster3.memberRegs at Hmb₁
-  icases Hmb₁ with ⟨#Hsb₁, #Hwb₁⟩
+  icases Hmb₁ with ⟨#Hsb₁, #Hwb₁, -⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₁
   icases Hsb₁ with ⟨#BPut₁, #BRange₁, #BDel₁, #BTxn₁, #BCmp₁⟩
   iunfold cluster3.memberRegs at Hmb₂
-  icases Hmb₂ with ⟨#Hsb₂, #Hwb₂⟩
+  icases Hmb₂ with ⟨#Hsb₂, #Hwb₂, -⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₂
   icases Hsb₂ with ⟨#BPut₂, #BRange₂, #BDel₂, #BTxn₂, #BCmp₂⟩
   iunfold cluster3.memberRegs at Hmb₃
-  icases Hmb₃ with ⟨#Hsb₃, #Hwb₃⟩
+  icases Hmb₃ with ⟨#Hsb₃, #Hwb₃, -⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₃
   icases Hsb₃ with ⟨#BPut₃, #BRange₃, #BDel₃, #BTxn₃, #BCmp₃⟩
   obtain ⟨-, -, -, hlog₁⟩ := Hp₁
@@ -193,24 +193,30 @@ theorem Main.wp_proof
       iexact BCmp₃
     iapply BigSepL.bigSepL_nil.2
     itrivial
-  -- (D29) the bridges' addresses are refusal-free, as their members' are: every client's writes
-  -- are sent at most once, whatever its retry bound
-  have hnr : ∀ a ∈ [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃], noRefusalAt a := by
-    intro a ha
-    simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-    rcases ha with rfl | rfl | rfl
-    · exact Hb₁
-    · exact Hb₂
-    · exact Hb₃
+  -- (D29, #92) the bridges' addresses are refusal-free, as their members' are (the KV calls flagged
+  -- never refusing at each, `cluster3.memberAt`): every client's writes are sent at most once,
+  -- whatever its retry bound
+  ihave #Hnrs : ([∗list] a ∈ [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃], EtcdGrove.etcdKVNRAt a) $$ []
+  · iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · iexact Hnb₁
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · iexact Hnb₂
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · iexact Hnb₃
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   ihave #Hwo₁ : EtcdGrove.client.clientWriteOnce (GF := GF) cl₁
       [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃] $$ []
-  · iunfold EtcdGrove.client.clientWriteOnce; ipureintro; exact hnr
+  · iunfold EtcdGrove.client.clientWriteOnce; iapply cluster3.kvWriteNR_of_etcdKVNRAt $$ Hnrs
   ihave #Hwo₂ : EtcdGrove.client.clientWriteOnce (GF := GF) cl₂
       [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃] $$ []
-  · iunfold EtcdGrove.client.clientWriteOnce; ipureintro; exact hnr
+  · iunfold EtcdGrove.client.clientWriteOnce; iapply cluster3.kvWriteNR_of_etcdKVNRAt $$ Hnrs
   ihave #Hwo₃ : EtcdGrove.client.clientWriteOnce (GF := GF) cl₃
       [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃] $$ []
-  · iunfold EtcdGrove.client.clientWriteOnce; ipureintro; exact hnr
+  · iunfold EtcdGrove.client.clientWriteOnce; iapply cluster3.kvWriteNR_of_etcdKVNRAt $$ Hnrs
   -- (kvscw-tw20) each client is a KV client of the first member's KV names (the members' the same,
   -- `kvSame`), with the instance's invariant there
   ihave ⟨%api₁, #Hkvc₁⟩ := (etcd_txnlin.kvCli_of_newClient cl₁ ms [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃]

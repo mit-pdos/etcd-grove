@@ -165,7 +165,7 @@ theorem StartCluster.wp_proof
   wp_auto
   iunfold memberServed at Hup₁
   icases Hup₁ with ⟨%E₁', %γw₁, %cid₁, %mid₁, %HE₁, #Hreq₁, #Hrd₁, #Hlb₁, Hgo₁, Hctl₁, #Hsr₁,
-    ⟨%pw₁, %R₁, #Hws₁, %HR₁, #Hwl₁, #Hstr₁, #Htb₁⟩, %Hnr₁⟩
+    ⟨%pw₁, %R₁, #Hws₁, %HR₁, #Hwl₁, #Hstr₁, #Htb₁⟩, #Hnr₁⟩
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
   iunfold memberBoot at Hmb₂
@@ -191,7 +191,7 @@ theorem StartCluster.wp_proof
   wp_auto
   iunfold memberServed at Hup₂
   icases Hup₂ with ⟨%E₂', %γw₂, %cid₂, %mid₂, %HE₂, #Hreq₂, #Hrd₂, #Hlb₂, Hgo₂, Hctl₂, #Hsr₂,
-    ⟨%pw₂, %R₂, #Hws₂, %HR₂, #Hwl₂, #Hstr₂, #Htb₂⟩, %Hnr₂⟩
+    ⟨%pw₂, %R₂, #Hws₂, %HR₂, #Hwl₂, #Hstr₂, #Htb₂⟩, #Hnr₂⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   iunfold memberBoot at Hmb₃
@@ -217,7 +217,7 @@ theorem StartCluster.wp_proof
   wp_auto
   iunfold memberServed at Hup₃
   icases Hup₃ with ⟨%E₃', %γw₃, %cid₃, %mid₃, %HE₃, #Hreq₃, #Hrd₃, #Hlb₃, Hgo₃, Hctl₃, #Hsr₃,
-    ⟨%pw₃, %R₃, #Hws₃, %HR₃, #Hwl₃, #Hstr₃, #Htb₃⟩, %Hnr₃⟩
+    ⟨%pw₃, %R₃, #Hws₃, %HR₃, #Hwl₃, #Hstr₃, #Htb₃⟩, #Hnr₃⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩
   iclear Hb₁ Hb₂ Hb₃ Hq₁ Hq₂ Hq₃ Hu₁ Hu₂ Hu₃ Hcm Hpeer₁ Hpeer₂ Hpeer₃ Hpm
@@ -233,7 +233,7 @@ theorem StartCluster.wp_proof
       (fun a => memberRegs lm a s₁ E₁' ρ₁ cid₁ mid₁ R₁)) $$ [Hba₁]
     as %br₁ %berr₁ Hbr₁
   · iframe; iframe #
-  icases Hbr₁ with (⟨%Hberr, Hob₁, #Hbr₁, %Hfw₁⟩ | %Hberr)
+  icases Hbr₁ with (⟨%Hberr, Hob₁, #Hbr₁⟩ | %Hberr)
   rotate_left
   · cases berr₁ with
     | nil => exact absurd rfl Hberr
@@ -246,7 +246,7 @@ theorem StartCluster.wp_proof
       (fun a => memberRegs lm a s₂ E₂' ρ₂ cid₂ mid₂ R₂)) $$ [Hba₂]
     as %br₂ %berr₂ Hbr₂
   · iframe; iframe #
-  icases Hbr₂ with (⟨%Hberr, Hob₂, #Hbr₂, %Hfw₂⟩ | %Hberr)
+  icases Hbr₂ with (⟨%Hberr, Hob₂, #Hbr₂⟩ | %Hberr)
   rotate_left
   · cases berr₂ with
     | nil => exact absurd rfl Hberr
@@ -259,7 +259,7 @@ theorem StartCluster.wp_proof
       (fun a => memberRegs lm a s₃ E₃' ρ₃ cid₃ mid₃ R₃)) $$ [Hba₃]
     as %br₃ %berr₃ Hbr₃
   · iframe; iframe #
-  icases Hbr₃ with (⟨%Hberr, Hob₃, #Hbr₃, %Hfw₃⟩ | %Hberr)
+  icases Hbr₃ with (⟨%Hberr, Hob₃, #Hbr₃⟩ | %Hberr)
   rotate_left
   · cases berr₃ with
     | nil => exact absurd rfl Hberr
@@ -285,6 +285,13 @@ theorem StartCluster.wp_proof
     s₁, s₂, s₃, br₁, br₂, br₃
   iunfold clusterAt
   iframe Hob₁ Hob₂ Hob₃ Hctl₁ Hctl₂ Hctl₃
+  -- (#92) each bridge's address flagged never refusing, as its member's table is (`memberRegs`)
+  ihave #Hnb₁ : etcdKVNRAt cfg.Bridge1' $$ []
+  · iunfold memberRegs at Hbr₁; icases Hbr₁ with ⟨-, -, #H⟩; iexact H
+  ihave #Hnb₂ : etcdKVNRAt cfg.Bridge2' $$ []
+  · iunfold memberRegs at Hbr₂; icases Hbr₂ with ⟨-, -, #H⟩; iexact H
+  ihave #Hnb₃ : etcdKVNRAt cfg.Bridge3' $$ []
+  · iunfold memberRegs at Hbr₃; icases Hbr₃ with ⟨-, -, #H⟩; iexact H
   obtain ⟨hr₁, hc₁, hch₁, hl₁, -⟩ := Hp₁
   obtain ⟨hr₂, hc₂, hch₂, hl₂, -⟩ := Hp₂
   obtain ⟨hr₃, hc₃, hch₃, hl₃, -⟩ := Hp₃
@@ -293,29 +300,17 @@ theorem StartCluster.wp_proof
   · iunfold memberAt
     iframe #
     isplitr
-    · ipureintro; exact Hfw₁ Hnr₁
-    isplitr
-    · ipureintro; exact Hnr₁
-    isplitr
     · ipureintro; exact HR₁
     ipureintro; exact ⟨⟨reg₁, hr₁⟩, hc₁, hch₁, hl₁⟩
   isplitr
   · iunfold memberAt
     iframe #
     isplitr
-    · ipureintro; exact Hfw₂ Hnr₂
-    isplitr
-    · ipureintro; exact Hnr₂
-    isplitr
     · ipureintro; exact HR₂
     ipureintro; exact ⟨⟨reg₂, hr₂⟩, hc₂, hch₂, hl₂⟩
   isplitr
   · iunfold memberAt
     iframe #
-    isplitr
-    · ipureintro; exact Hfw₃ Hnr₃
-    isplitr
-    · ipureintro; exact Hnr₃
     isplitr
     · ipureintro; exact HR₃
     ipureintro; exact ⟨⟨reg₃, hr₃⟩, hc₃, hch₃, hl₃⟩

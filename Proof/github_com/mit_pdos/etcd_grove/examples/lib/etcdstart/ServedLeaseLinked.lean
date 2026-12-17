@@ -146,8 +146,9 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       |={⊤}=> ∃ (Svc : GrpcSvc GF), grpcServeTok gs lis addr Svc ∗ srvGoRes s ∗
         (∃ pw : Loc, ⌜R.s = s ∧ R.E = E⌝ ∗ v3rpc.isWatchServer pw R ∗
           tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
-            [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
-              isGrpcStreamMd a x.name x.Up x.spec))) ∗
+            ([∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
+              isGrpcStreamMd a x.name x.Up x.spec) ∗
+            (bif nr then etcdKVNRAt a else iprop(True))))) ∗
         client.etcdLeaseReadAt addr ∗ etcdLeaseServedAtW wl m addr s E ρ γr cid mid ∗
         (bif nr then etcdKVNRAt addr else iprop(True)) := by
   iintro ⟨HWo, #Pv3, #Psrv, #Hreq, #Hrd, #HaLb, #Hlr, Hstk, Hup, #Hpin, Hcca⟩
@@ -276,21 +277,22 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) nrs ={⊤}=∗
         client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .none a s E ρ γr cid mid ∗
-        [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
-          isGrpcStreamMd a x.name x.Up x.spec) $$ []
+        ([∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
+          isGrpcStreamMd a x.name x.Up x.spec) ∗
+        (bif nr then etcdKVNRAt a else iprop(True))) $$ []
     · iintro !> %a #Ha
-      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, -⟩
+      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, HNa⟩
       simp only [client.etcdLeaseReadMethods, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
       icases Hle with ⟨#H1, #H2, -⟩
       ihave #H1' := (isGrpcRpc_md _ _ _).2 $$ H1
       ihave #H2' := (isGrpcRpc_md _ _ _).2 $$ H2
       imodintro
-      iframe Hss
+      iframe Hss HNa
       simp only [etcdLeaseServedAtW]
       iunfold etcdKVAtW
       iunfold client.etcdLeaseReadAt
       iframe #
-    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -⟩
+    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -, -⟩
     imod Htab $$ %addr Hsat with ⟨-, HNRa⟩
     imodintro
     iexists _
@@ -360,10 +362,11 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) nrs ={⊤}=∗
         client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .mono a s E ρ γr cid mid ∗
-        [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
-          isGrpcStreamMd a x.name x.Up x.spec) $$ []
+        ([∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
+          isGrpcStreamMd a x.name x.Up x.spec) ∗
+        (bif nr then etcdKVNRAt a else iprop(True))) $$ []
     · iintro !> %a #Ha
-      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, -⟩
+      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, HNa⟩
       simp only [client.etcdLeaseGrantMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
       icases Hle with ⟨#H1, #H2, #H3, -⟩
       ihave #H1' := (isGrpcRpc_md _ _ _).2 $$ H1
@@ -371,12 +374,12 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave #H3' := (isGrpcRpc_md _ _ _).2 $$ H3
       ihave #H2a := isGrpcRpc_leaseLeases_any a (mvcc.api.mvccLeases E.γ) $$ H2'
       imodintro
-      iframe Hss
+      iframe Hss HNa
       simp only [etcdLeaseServedAtW]
       iunfold etcdLeaseGrantAt
       iunfold client.etcdLeaseReadAt
       iframe #
-    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -⟩
+    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -, -⟩
     imod Htab $$ %addr Hsat with ⟨-, HNRa⟩
     imodintro
     iexists _
@@ -447,10 +450,11 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) nrs ={⊤}=∗
         client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .revocable a s E ρ γr cid mid ∗
-        [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
-          isGrpcStreamMd a x.name x.Up x.spec) $$ []
+        ([∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
+          isGrpcStreamMd a x.name x.Up x.spec) ∗
+        (bif nr then etcdKVNRAt a else iprop(True))) $$ []
     · iintro !> %a #Ha
-      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, -⟩
+      imod Htab $$ %a Ha with ⟨⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩, HNa⟩
       simp only [client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
       icases Hle with ⟨#H1, #H2, #H3, -⟩
       ihave #H1' := (isGrpcRpc_md _ _ _).2 $$ H1
@@ -460,12 +464,12 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave #H1a := isGrpcRpc_leaseTTL_live_any a (mvcc.api.mvccLeases E.γ) s 0 $$ [$Hlb0 $H1']
       ihave #H2a := isGrpcRpc_leaseLeases_live_any a (mvcc.api.mvccLeases E.γ) 0 $$ [$Hlb0 $H2']
       imodintro
-      iframe Hss
+      iframe Hss HNa
       simp only [etcdLeaseServedAtW]
       iunfold etcdLeaseGrantLiveAt
       iunfold client.etcdLeaseReadAt
       iframe #
-    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -⟩
+    imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -, -⟩
     imod Htab $$ %addr Hsat with ⟨-, HNRa⟩
     imodintro
     iexists _
@@ -575,7 +579,7 @@ to serve, the `GoAttach` resources `grpcUp` holds (`srvGoRes`, back to the calle
 and the mode's registrations (`etcdLeaseServedAt`), the watch server `R` with its `Watch` stream
 served at the address (`v3rpc.etcd_watch_served_chain`, its runs borrowing from the server's run
 pools; since phase 7's switch, SW1, registered by the start), and (#92, 2026-12-17) the KV calls flagged never refusing at the address (`etcdKVNRAt`; the start
-flags them, `kv_started_nrIf`), under the member's TLS fallback off besides. -/
+flags them, `kv_started_nrIf`), there and at every address serving the table, under the member's TLS fallback off besides. -/
 theorem kv_lease_served_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
@@ -606,7 +610,8 @@ theorem kv_lease_served_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
           isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
             go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
-            (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn))) := by
+            (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn) ∗
+          etcdKVNRAt a)) := by
   iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, #HaLb, Hlr, Hst, Hup, HW, #Hpin, #Hcca⟩
   have hcore := kv_lease_served_core (some W) true s E ρ γr wl gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL hau
     (by intro W' hW'; cases hW'; exact hW) (fun _ => hset) (fun _ => Htb)
@@ -621,16 +626,17 @@ theorem kv_lease_served_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Htb : tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
       isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
-        (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn))) $$ []
+        (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn) ∗
+      etcdKVNRAt a)) $$ []
   · iapply tableAt_mono
     iframe Hss
-    iintro !> %a ⟨#HRd, #HSv, #HL⟩
+    iintro !> %a ⟨#HRd, #HSv, #HL, #HN⟩
     simp only [Option.toList_none, Option.toList_some, List.map_nil, List.map_cons]
     ihave #Hw := BigSepL.bigSepL_singleton.1 $$ HL
     try simp only [v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
     imodintro
     iframe #
-  imod (tableAt_self addr _) $$ Htb with ⟨-, -, #Hwst⟩
+  imod (tableAt_self addr _) $$ Htb with ⟨-, -, #Hwst, -⟩
   imodintro
   iframe Hgo Hr Hl
   isplitl [Hserv]
