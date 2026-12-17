@@ -8,6 +8,45 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-17: the defragmentation and hash-check target's specs (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, Frans; drafts, `notes/defrag-proof/plan.md` §2): (a) the hash chain states the hash; (b) the stored compaction hash and the computed one disagree at the pin; (c) the corruption checker's specs; (d) the feature gate's persistent facts; (e) the backend's defragmentation
+
+- **Spec.** (a) `mvcc.kvHasher.WriteKeyValue.spec`, `mvcc.newKVHasher.spec`, `mvcc.kvHasher.Hash.spec`,
+  `mvcc.unsafeHashByRev.spec`, `mvcc.store.hashByRev.spec`, `mvcc.hashStorage.HashByRev.spec`,
+  `mvcc.hashStorage.Store.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/`, all proved). SpecPlan:
+  `kvHasher__Hash` ("the crc not"), `hashStorage__HashByRev` ("claims only that it returns"). (c)
+  `newCorruptionChecker.spec`, `EtcdServer.monitorKVHash.spec`, `EtcdServer.monitorCompactHash.spec` (proved,
+  "check off" premises); SpecPlan `newCorruptionChecker` ("their only effect … an alarm, which needs no
+  guarantee"). (d) `features.NewDefaultServerFeatureGate.spec` (proved). (e) none in `Spec/`; SpecPlan
+  `backend__Defrag`, and `backend.backend.LockForSafeRangeDelete.spec` (its mutex guards `True`).
+- **Defect.** (a) No spec states the hash's value, so no member-agreement fact exists: the maint workload's
+  `HashKV` check and the corruption checker's comparisons (approved statement, #92 7754198853) cannot be
+  proved. (b) Stating it (`Proof/.../mvcc/HashModel.lean`'s `storedFresh.law`) found the Go wrong: the hash
+  `scheduleCompaction(rev, prev)` stores filters by `Compact(rev)` (holding the tombstone at `rev`),
+  `hashByRev` at the same `(rev, prev)` by `Keep(rev)`, empty when no key is live, then `Keep(prev)`: the
+  two differ (`issues/etcd-hashkv-stored-compaction-hash-differs.md`). (c) SpecPlan's margin is false for
+  this target: a `CORRUPT` alarm makes every later write fail (`applierV3Corrupt`) and the maint workload
+  panics on listing one. (d) `featureIs fg f b` is persistent, so after the server's `SetFromMap` (the
+  approved `server.featureGate`) it is false; the spec has no exclusive form to set through. (e) A non-blocking
+  defragmentation needs `safeRangeDeleteMu` to exclude safe-range deletes and every safe-range put to append.
+- **Evidence.** `hash.go`, `kvstore.go:167-206`, `kvstore_compaction.go:28-104` at the fork's `319645612`;
+  `TestStoredCompactionHashMatchesFreshHash` fails at etcd-io/etcd@83327da60 and the fork's `319645612` and
+  `8b012706e`; `corrupt.go:179-295`; `feature_gate.go:210-248`; `backend.go:703-1047`; the existing
+  invariants (`kvApplied`, `InvRequest.lean:2021`; `bucketLog`, `InvStore.lean:3588`; `keepOfIs`).
+- **Change (before → after).** (a) posts strengthened: the hasher's abstract digest `kvHasherAt h c r K filt
+  bs`; `unsafeHashByRev`'s `Hash = kvHashOf prev rev K filt ents`; `store.hashByRev`'s and
+  `hashStorage.HashByRev`'s `err = nil → ∃ L, mvccLogLb γ L ∗ ⌜h = ⟨hashOfLog L c r, c, r⟩⌝` (new sealed API
+  predicate `mvccLogLb`); `hashStorage.Store` takes `compactHashOf`; `hashesR` and `InvStore`'s `compactRes`
+  gain a conjunct each. (b) no spec change: the fork needs a fix first (approval), after which
+  `storedFresh.law` is the obligation. (c) the monitors lose their "check off" premises and promise no
+  `CORRUPT` proposal; `newCorruptionChecker` returns SpecPlan's `isCorruptionChecker`; new specs for
+  `InitialCheck`, `PeriodicCheck`, `CompactHashCheck`. (d) `NewDefaultServerFeatureGate` returns an exclusive
+  `ownFeatureGate fg K E` with a freeze law to today's persistent facts; new `featureGate.SetFromMap.spec`
+  and `server.featureGate.spec`. (e) new `backend.backend.Defrag.spec` (SpecPlan's statement, the main tree's
+  `isBackendS`/`bOpen`/`wbTok`, plus a persistent `defragOk γ b`); `safeRangeDeleteMu`'s resource a read-side
+  delete token; `UnsafePut`/`UnsafeSeqPut` on a safe-range bucket take "above every key". All untrusted
+  (proved specs or new ones); no axiom.
+- **Decision:** pending (coordinator-E); (b)'s fork fix needs Frans's or Upamanyu's approval.
+
 ## 2026-12-12 (copied from d4-hSC's ledger, 2026-12-11; ported to `lean` by member-start lead 5): d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
 
 - **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
