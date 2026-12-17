@@ -75,7 +75,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 
 /-- The backend's ghost names. -/
 structure BNames where
-  db : DBNames
+  /-- the database's virtual name (#92 landing 1: until then bbolt's names, `DBNames`): its generations -/
+  db : VDB
   view : GName
   rd : GName
   hist : GName
@@ -129,8 +130,9 @@ structure BNames where
   and (M2 storage plan, items 27/29, 2026-10-30) the flag's value and the keys' values at the open
   (`fkInit`, `fkVals`) -/
   fkv : GName
-  /-- `dghostVar (Loc × GoString)`, discarded at allocation (2026-11-04, R2b-3c): bbolt's database
-  and the file it is (`bDB`, `bFile`), so that the stop's escrow and `Close` agree on it -/
+  /-- `dghostVar GoString`, discarded at allocation (2026-11-04, R2b-3c; #92 landing 1: until then
+  `(Loc × GoString)`, with the database's pointer): the file the database is (`bFile`), so that the
+  stop's escrow and `Close` agree on it -/
   dbf : GName
   /-- saved proposition (2026-11-04, the restart plan's R2b-3d stage 3): the result `Y` of the
   request `Close`'s caller makes of the stop's commit (`stopReq`): both halves in the stop
@@ -203,12 +205,14 @@ structure RdSt where
   live : Bool
   /-- the read buffer known clean off the hook's buckets (`γ.cln`'s value) -/
   cln : Bool
+  /-- (#92 landing 1) the bbolt names of the generation the interval's transaction `rtx` was begun on -/
+  nm : DBNames
 
 instance rdSt_countable : Pos.Countable RdSt :=
   countableOfLeftInverse
-    (fun x : RdSt => (x.rtx, x.wg, x.γw, x.γo, x.γt, x.idx, x.win, x.live, x.cln))
+    (fun x : RdSt => (x.rtx, x.wg, x.γw, x.γo, x.γt, x.idx, x.win, x.live, x.cln, x.nm))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 end phys
@@ -251,6 +255,52 @@ abbrev cbufOf (b : Loc) : Loc := structFieldRef txReadBufferCache go!"buf" (cach
 abbrev cverOf (b : Loc) : Loc := structFieldRef txReadBufferCache go!"bufVersion" (cacheOf b)
 
 end addrs
+
+section guard
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- (#92 landing 1) **`b.mu`'s guard**: `b.db` at `q` (until then all of it), and a quarter of `q` of the
+current generation, whose pointer `b.db` holds (`genCurAt`): the guard's quarter of `genCur`. -/
+def bmGuard (γv : VDB) (b : Loc) (q : Qp) : IProp GF :=
+  iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own q} db ∗ genCurAt γv q.half.half db)
+
+/-- `b.mu`'s guard splits and joins. -/
+theorem bmGuard_split (γv : VDB) (b : Loc) (q1 q2 : Qp) :
+    bmGuard (GF := GF) γv b (q1 + q2) ⊣⊢ bmGuard γv b q1 ∗ bmGuard γv b q2 := by
+  unfold bmGuard
+  rw [Qp_half_add, Qp_half_add]
+  constructor
+  · iintro ⟨%db, H, Hg⟩
+    icases (typedPointsto_frac_add _ db q1 q2).1 $$ H with ⟨H1, H2⟩
+    icases (genCurAt_split γv q1.half.half q2.half.half db).1 $$ Hg with ⟨G1, G2⟩
+    isplitl [H1 G1]
+    · iexists db; iframe H1 G1
+    · iexists db; iframe H2 G2
+  · iintro ⟨⟨%db, H1, G1⟩, ⟨%db', H2, G2⟩⟩
+    ihave %he := typedPointsto_agree_wand _ _ _ db db' $$ H1 H2
+    subst he
+    iexists db
+    isplitl [H1 H2]
+    · iapply (typedPointsto_frac_add _ db q1 q2).2; iframe H1 H2
+    iapply (genCurAt_split γv q1.half.half q2.half.half db).2
+    iframe G1 G2
+
+instance bmGuard_fractional (γv : VDB) (b : Loc) : Fractional (bmGuard (GF := GF) γv b) where
+  fractional q1 q2 := bmGuard_split γv b q1 q2
+
+/-- `bmGuard_split` as `isRWMutexGuard` takes it. -/
+theorem bmGuard_frac (γv : VDB) (b : Loc) :
+    ⊢ □ (∀ q1 q2, bmGuard (GF := GF) γv b (q1 + q2) ∗-∗ bmGuard γv b q1 ∗ bmGuard γv b q2) := by
+  imodintro
+  iintro %q1 %q2
+  isplit
+  · iintro H; iapply (bmGuard_split γv b q1 q2).1 $$ H
+  · iintro H; iapply (bmGuard_split γv b q1 q2).2 $$ H
+
+end guard
 
 /-! ## The logical view after a put session (question 2, option (a), 2026-10-29) -/
 
@@ -428,51 +478,55 @@ instance bStopped_timeless (γ : BNames) : Timeless (bStopped (GF := GF) γ) := 
 
 /-- (2026-11-04, R2b-3c) **The backend's bbolt database is `db`, the file at `path`** (persistent),
 opened at level `0` (B10, #88: its read transactions' reader slots are `levelTok 0`, `rdRest`). -/
-def bDBAt (γ : BNames) (db : Loc) (path : GoString) : IProp GF :=
-  iprop(dghostVar γ.dbf DFrac.discard ((db, path) : Loc × GoString) ∗ ⌜γ.db.lvl = 0⌝)
+def bFile (γ : BNames) (path : GoString) : IProp GF :=
+  iprop(dghostVar γ.dbf DFrac.discard path ∗ ⌜γ.db.ns = dbNs path ∧ γ.db.lvl = 0⌝)
+
+instance bFile_persistent (γ : BNames) (path : GoString) : Persistent (bFile (GF := GF) γ path) := by
+  unfold bFile; infer_instance
+
+/-- (R2b-3c; #92 landing 1: until then the one database's pointer, fixed for the backend's life) **`db`
+is a generation's database** (persistent): the pointer of an entry of the history. -/
+def bDB (γ : BNames) (db : Loc) : IProp GF := iprop(∃ (k : Nat) (gd : Gen), genAt γ.db k gd ∗ ⌜gd.db = db⌝)
+
+instance bDB_persistent (γ : BNames) (db : Loc) : Persistent (bDB (GF := GF) γ db) := by
+  unfold bDB; infer_instance
+
+/-- (2026-11-04, R2b-3c; #92 landing 1) `db` is a generation's database, and the backend's file is at
+`path`. -/
+def bDBAt (γ : BNames) (db : Loc) (path : GoString) : IProp GF := iprop(bDB γ db ∗ bFile γ path)
 
 instance bDBAt_persistent (γ : BNames) (db : Loc) (path : GoString) :
     Persistent (bDBAt (GF := GF) γ db path) := by
   unfold bDBAt; infer_instance
 
-/-- The backend's database was opened at level `0` (B10). -/
-theorem bDBAt_lvl (γ : BNames) (db : Loc) (path : GoString) :
-    bDBAt (GF := GF) γ db path ⊢ ⌜γ.db.lvl = 0⌝ := by
-  unfold bDBAt
+/-- The backend's database is opened at level `0` (B10). -/
+theorem bFile_lvl (γ : BNames) (path : GoString) :
+    bFile (GF := GF) γ path ⊢ ⌜γ.db.ns = dbNs path ∧ γ.db.lvl = 0⌝ := by
+  unfold bFile
   iintro ⟨-, %h⟩
   ipureintro; exact h
 
-/-- (R2b-3c) The backend's bbolt database is `db` (persistent). -/
-def bDB (γ : BNames) (db : Loc) : IProp GF := iprop(∃ path : GoString, bDBAt γ db path)
-
-instance bDB_persistent (γ : BNames) (db : Loc) : Persistent (bDB (GF := GF) γ db) := by
-  unfold bDB; infer_instance
-
-/-- (R2b-3c) **The backend's file is at `path`** (persistent; `New` gives it, `Close` gives the file
-back there). -/
-def bFile (γ : BNames) (path : GoString) : IProp GF := iprop(∃ db : Loc, bDBAt γ db path)
-
-instance bFile_persistent (γ : BNames) (path : GoString) : Persistent (bFile (GF := GF) γ path) := by
-  unfold bFile; infer_instance
-
-theorem bDBAt_agree (γ : BNames) (db db' : Loc) (p p' : GoString) :
-    bDBAt (GF := GF) γ db p ∗ bDBAt γ db' p' ⊢ ⌜db = db' ∧ p = p'⌝ := by
-  unfold bDBAt
-  iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
-  ihave %H := dghostVar_agree _ _ _ _ _ $$ H1 H2
-  ipureintro
-  simp only [Prod.mk.injEq] at H
-  exact H
+/-- The backend's database was opened at level `0` (B10). -/
+theorem bDBAt_lvl (γ : BNames) (db : Loc) (path : GoString) :
+    bDBAt (GF := GF) γ db path ⊢ ⌜γ.db.lvl = 0⌝ := by
+  unfold bDBAt bFile
+  iintro ⟨-, -, %h⟩
+  ipureintro; exact h.2
 
 /-- (R2b-3c part 2b) **The backend's file has one path**: `New`'s `bFile` and `Close`'s agree, so the
 closed file is at the configuration's path. -/
 theorem bFile_agree (γ : BNames) (p p' : GoString) :
     bFile (GF := GF) γ p ∗ bFile γ p' ⊢ ⌜p = p'⌝ := by
   unfold bFile
-  iintro ⟨⟨%db, H1⟩, ⟨%db', H2⟩⟩
-  ihave %H := bDBAt_agree γ db db' p p' $$ [H1 H2]
-  · iframe H1 H2
-  ipureintro; exact H.2
+  iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
+  iapply dghostVar_agree _ _ _ _ _ $$ H1 H2
+
+/-- Two of `bDBAt`'s files agree (#92 landing 1: no longer their pointers, which are generations'). -/
+theorem bDBAt_agree (γ : BNames) (db db' : Loc) (p p' : GoString) :
+    bDBAt (GF := GF) γ db p ∗ bDBAt γ db' p' ⊢ ⌜p = p'⌝ := by
+  unfold bDBAt
+  iintro ⟨⟨-, H1⟩, ⟨-, H2⟩⟩
+  iapply bFile_agree $$ [$H1 $H2]
 
 instance bStopped_persistent (γ : BNames) : Persistent (bStopped (GF := GF) γ) := by
   unfold bStopped; infer_instance
@@ -1163,10 +1217,10 @@ def tmTok (γ : BNames) (q : Qp) : IProp GF := iprop(ghostVar γ.txa q ())
 
 /-- What the buckets cache of an interval over `D` holds, by the table's ids: handles of `D`'s
 buckets, or nil for a bucket `D` does not have. -/
-def cmFacts (γ : BNames) (P : BParams) (rtx : Loc) (D : Data) (M : GMap w64 Loc) : IProp GF :=
+def cmFacts (γ : BNames) (P : BParams) (rtx : Loc) (nm : DBNames) (D : Data) (M : GMap w64 Loc) : IProp GF :=
   iprop([∗map] i ↦ bk ∈ M, ∃ n : GoString, ⌜P.BT.lookup n = some i⌝ ∗
     (⌜D.lookup n = none ∧ bk = Loc.null⌝ ∨
-     ∃ m : BktData, ⌜D.lookup n = some m ∧ bk ≠ Loc.null⌝ ∗ wBkt rtx γ.db bk n 0))
+     ∃ m : BktData, ⌜D.lookup n = some m ∧ bk ≠ Loc.null⌝ ∗ wBkt rtx nm bk n 0))
 
 /-- A fraction `q` (a rational, `0` for none) of the buckets map `cm` holding `M`. -/
 def mapPart (cm : GoMap) (q : Rat) (M : GMap w64 Loc) : IProp GF :=
@@ -1176,12 +1230,12 @@ def mapPart (cm : GoMap) (q : Rat) (M : GMap w64 Loc) : IProp GF :=
 def tokPart (γ : BNames) (q : Rat) : IProp GF :=
   if h : 0 < q then ghostVar γ.txa ⟨q, h⟩ () else iprop(True)
 
-instance cmFacts_timeless (γ : BNames) (P : BParams) (rtx : Loc) (D : Data) (M : GMap w64 Loc) :
-    Timeless (cmFacts (GF := GF) γ P rtx D M) := by
+instance cmFacts_timeless (γ : BNames) (P : BParams) (rtx : Loc) (nm : DBNames) (D : Data) (M : GMap w64 Loc) :
+    Timeless (cmFacts (GF := GF) γ P rtx nm D M) := by
   unfold cmFacts; infer_instance
 
-instance cmFacts_persistent (γ : BNames) (P : BParams) (rtx : Loc) (D : Data) (M : GMap w64 Loc) :
-    Persistent (cmFacts (GF := GF) γ P rtx D M) := by
+instance cmFacts_persistent (γ : BNames) (P : BParams) (rtx : Loc) (nm : DBNames) (D : Data) (M : GMap w64 Loc) :
+    Persistent (cmFacts (GF := GF) γ P rtx nm D M) := by
   unfold cmFacts; infer_instance
 
 instance mapPart_timeless (cm : GoMap) (q : Rat) (M : GMap w64 Loc) :
@@ -1196,12 +1250,12 @@ for the same fraction of the token: the invariant holds the map at `qm` and the 
 `1 - qm`). (Until stage S1, 2026-11-17, also its transaction's statistics, `rtxStats`, against a
 second token: the proved bbolt's `Tx.Bucket` and `Bucket.Cursor` take any fraction of a read
 transaction.) -/
-def intvInv (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : Data) : IProp GF :=
-  iprop(inv (bN.@"intv") iprop(∃ (M : GMap w64 Loc) (qm : Rat), □ cmFacts γ P rtx D M ∗
+def intvInv (γ : BNames) (P : BParams) (rtx : Loc) (nm : DBNames) (cm : GoMap) (D : Data) : IProp GF :=
+  iprop(inv (bN.@"intv") iprop(∃ (M : GMap w64 Loc) (qm : Rat), □ cmFacts γ P rtx nm D M ∗
       ⌜0 ≤ qm ∧ qm ≤ 1⌝ ∗ mapPart cm qm M ∗ tokPart γ (1 - qm)))
 
-instance intvInv_persistent (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : Data) :
-    Persistent (intvInv (GF := GF) γ P rtx cm D) := by
+instance intvInv_persistent (γ : BNames) (P : BParams) (rtx : Loc) (nm : DBNames) (cm : GoMap) (D : Data) :
+    Persistent (intvInv (GF := GF) γ P rtx nm cm D) := by
   unfold intvInv; infer_instance
 
 /-! ## The interval's `WaitGroup` -/
@@ -1211,9 +1265,9 @@ the commit that ends the interval deposits it whole). -/
 def wgOpen (γw : GName) (q : Qp) : IProp GF := ghostVar γw q ()
 
 /-- A reader's share of the interval: its fraction of the transaction's `txLive`, and its
-receipt. The transaction reads the snapshot `D` of the database `γ.db`. -/
-def rdShare (γ : BNames) (rtx : Loc) (D : Data) (γo : GName) (k : Nat) (q : Qp) : IProp GF :=
-  iprop(txLive rtx γ.db q (bbolt.TxView.ro D) ∗ ghostMapElem γo k (DFrac.own 1) q)
+receipt. The transaction reads the snapshot `D` of the database generation `nm`. -/
+def rdShare (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (γo : GName) (k : Nat) (q : Qp) : IProp GF :=
+  iprop(txLive rtx nm q (bbolt.TxView.ro D) ∗ ghostMapElem γo k (DFrac.own 1) q)
 
 /-- The interval's `WaitGroup` protocol (the invariant's body). Active: the counter is the
 number of outstanding receipts (each reader also brought a budget token); the pool and the
@@ -1221,31 +1275,31 @@ receipts sum to half the transaction (the other half is `readTx.mu`'s while the 
 current); open to readers, or closed (`wgOpen 1` inside: no reader adds any more; the commit
 then holds the waiters' authority). Finished: the rollback goroutine's `Wait` found the counter
 0 and took the pool, leaving its token `γt`. -/
-def wgBody (γ : BNames) (rtx : Loc) (D : Data) (γwg : sync.WaitGroupNames) (γw γo γt : GName) :
+def wgBody (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (γwg : sync.WaitGroupNames) (γw γo γt : GName) :
     IProp GF :=
   iprop((∃ (n : w32) (outs : GMap Nat Qp) (pool : Qp),
-      sync.ownWaitGroup γwg n ∗ ghostMapAuth γo 1 outs ∗ txLive rtx γ.db pool (bbolt.TxView.ro D) ∗
-      ownToks γ.rdt (sint.nat n) ∗ rdRest γ.db ∗
+      sync.ownWaitGroup γwg n ∗ ghostMapAuth γo 1 outs ∗ txLive rtx nm pool (bbolt.TxView.ro D) ∗
+      ownToks γ.rdt (sint.nat n) ∗ rdRest nm ∗
       ⌜sint.Z n = (GMap.size outs : Int) ∧ (pool : Rat) + qsum outs = 1 / 4⌝ ∗
       (sync.ownWaitGroupWaiters γwg 0 ∨ wgOpen γw 1)) ∨
     (ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ wgOpen γw 1 ∗ ghostVar γt 1 ()))
 
 /-- The interval's `WaitGroup` and its protocol, with the readers' budget's authority, and (stage
 S1: the protocol's pool, a bbolt transaction, is not timeless; `wgBody_later`) the database. -/
-def wgInv (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : GName) : IProp GF :=
+def wgInv (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (wg : Loc) (γw γo γt : GName) : IProp GF :=
   iprop(∃ (γwg : sync.WaitGroupNames) (db : Loc), sync.isWaitGroup wg γwg (bN.@"wg") ∗
-    inv (bN.@"wgi") (wgBody γ rtx D γwg γw γo γt) ∗ ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗
-    isDB db γ.db)
+    inv (bN.@"wgi") (wgBody γ rtx nm D γwg γw γo γt) ∗ ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗
+    isDB db nm)
 
-instance wgInv_persistent (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : GName) :
-    Persistent (wgInv (GF := GF) γ rtx D wg γw γo γt) := by
+instance wgInv_persistent (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (wg : Loc) (γw γo γt : GName) :
+    Persistent (wgInv (GF := GF) γ rtx nm D wg γw γo γt) := by
   unfold wgInv; infer_instance
 
 /-- **The protocol's body after a later**, given the database: its pool's transaction is not
 timeless (`txLive_later`), the rest is. -/
-theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) (D : Data) (γwg : sync.WaitGroupNames)
+theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (γwg : sync.WaitGroupNames)
     (γw γo γt : GName) :
-    isDB (GF := GF) db γ.db ⊢ ▷ wgBody γ rtx D γwg γw γo γt -∗ ◇ wgBody γ rtx D γwg γw γo γt := by
+    isDB (GF := GF) db nm ⊢ ▷ wgBody γ rtx nm D γwg γw γo γt -∗ ◇ wgBody γ rtx nm D γwg γw γo γt := by
   iintro #Hdb Hb
   unfold wgBody wgOpen
   icases Hb with (Hb | >Hf)
@@ -1253,7 +1307,7 @@ theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) (D : Data) (γwg : syn
     imod later_exists_except0 $$ Hb with ⟨%outs, Hb⟩
     imod later_exists_except0 $$ Hb with ⟨%pool, Hb⟩
     icases Hb with ⟨>Hwg, >Ha, Hl, >Ht, >Hrr, >%Hp, >Hw⟩
-    ihave Hl := txLive_later db rtx γ.db pool (bbolt.TxView.ro D) $$ Hdb Hl
+    ihave Hl := txLive_later db rtx nm pool (bbolt.TxView.ro D) $$ Hdb Hl
     imod Hl
     imodintro
     ileft
@@ -1374,8 +1428,8 @@ def bksOk (Pb : BksPhys) (B : GMap w64 (List Ent)) : Prop :=
 def rtIntv (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (cm : GoMap) (D : Data)
     (p : Qp := q.half) : IProp GF :=
   if rd.live then
-    iprop(txLive rd.rtx γ.db p (bbolt.TxView.ro D) ∗ □ intvInv γ P rd.rtx cm D ∗
-      □ wgInv γ rd.rtx D rd.wg rd.γw rd.γo rd.γt ∗ wgOpen rd.γw q ∗ ghostVar rd.γt q ())
+    iprop(txLive rd.rtx rd.nm p (bbolt.TxView.ro D) ∗ □ intvInv γ P rd.rtx rd.nm cm D ∗
+      □ wgInv γ rd.rtx rd.nm D rd.wg rd.γw rd.γo rd.γt ∗ wgOpen rd.γw q ∗ ghostVar rd.γt q ())
   else iprop(⌜rd.rtx = Loc.null⌝ ∗ bStopped γ)
 
 /-- `readTx.mu`'s share `q` of the read buffer's clean flag (`γ.cln`, at the layout's `rd.cln`),
@@ -1406,7 +1460,7 @@ def rtCore (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RVi
     (cm : GoMap) (H : GMap (w64 × Nat) RView) (p : Qp := q.half) (L : VData := vData P rv) :
     IProp GF :=
   iprop(ghostVar γ.rd q rd ∗
-    ghostVar γ.rvs q.half (rv, rd.win) ∗ ghostVar γ.cur q.half ((rv.2.ver, rd.idx), rd.win) ∗
+    ghostVar γ.rvs q.half (rv, rd.win, rd.nm) ∗ ghostVar γ.cur q.half ((rv.2.ver, rd.idx), rd.win) ∗
     clnPart γ P q rd rv ∗
     ghostMapAuth γ.hist q H ∗
     rtxOf (baseOf rt) ↦{DFrac.own q.half} rd.rtx ∗ rwgOf (baseOf rt) ↦{DFrac.own q} rd.wg ∗
@@ -1445,11 +1499,11 @@ and of the transaction's fields (`readTx.mu`'s resource holds the other halves, 
 interval's transaction (`readTx.mu` ½, the `WaitGroup`'s pool and receipts ¼: `wgBody`) and the interval's
 invariant. I-B, D67 step 3a. Its quarter of the committed hook keys agrees with a client's half, and
 `hkRdV` ties the buffered lookup to those keys. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
-def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
     rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb rv.2 ∗
     rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗ rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗
-    txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
+    txLive rtx nm (1 : Qp).half.half (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx nm cm rv.1 ∗
     ghostVar γ.hkc (1 : Qp).half.half (hkData P rv.1) ∗
     ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks ∧ hkRdV P rv⌝)
 
@@ -1457,13 +1511,14 @@ def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (rv : RView) : IPro
 without `RLock` (Go's `UnsafeConsistentIndex` from the post-lock hook: `readTx.UnsafeRange.specBL`): the batch
 lock's physical half (`rtPhB`) over the readers' state `rv` and bbolt's transaction `rtx`, with its slot of `txMu`
 (what `baseReadTx.UnsafeRange` read-locks). Held in `batchPhys` at `(st.C, st.R)`. -/
-def rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
-  iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtPhB γ P rt rtx rv ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+def rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
+  iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtPhB γ P rt rtx nm rv ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     sync.ownRWMutex tm (fun q => tmTok γ q))
 
-/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rtHeldBL` at some transaction: what `batchPhys` holds, at `(st.C, st.R)`. -/
-def rtBL (γ : BNames) (P : BParams) (b : Loc) (rv : RView) : IProp GF :=
-  iprop(∃ rtx : Loc, rtHeldBL γ P b rtx rv)
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rtHeldBL` at some transaction: what `batchPhys` holds, at `(st.C, st.R)`
+and (#92 landing 1) the interval's generation's names `nm` (the batch session's). -/
+def rtBL (γ : BNames) (P : BParams) (b : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
+  iprop(∃ rtx : Loc, rtHeldBL γ P b rtx nm rv)
 
 
 /-! ## The cache -/
@@ -1539,12 +1594,12 @@ def batchPhys (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) : IProp GF
   iprop(∃ hk : GoFunc,
     txFOf t ↦ st.tx ∗ pendOf t ↦ st.pend ∗ delOf t ↦ st.ndel ∗ ownWB (wbOf t) st.W ∗
     bF go!"txPostLockInsideApplyHook" b ↦ hk ∗ dghostVar γ.hook (DFrac.own (1 : Qp).half) hk ∗
-    ownDB db γ.db st.C ∗ ownWTx st.tx γ.db st.C st.S ∗ txDB st.tx γ.db db ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    ownDBN db γ.db st.nm st.C ∗ ownWTx st.tx st.nm st.C st.S ∗ txDB st.tx st.nm db ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
     -- (2026-11-04, R2b-3c) the database the backend's (its stop gives it to `Close`)
     bDB γ db ∗
     -- (I-B; D67 step 1c) the batch lock's physical half of the shared read transaction
-    rtBL γ P b (st.C, st.R))
+    rtBL γ P b st.nm (st.C, st.R))
 
 /-- **The batch lock's quarter of the readers' view, over the logical view** (question 2, option (a),
 2026-10-29; until then the quarter at the physical view `vData P (st.C, st.R)` itself): some logical
@@ -1593,7 +1648,7 @@ bounds of `bgOk` over the state's counters (`free`: the lock is free). -/
 def batchGhostAt (γ : BNames) (P : BParams) (st : BSess) (free : Bool) (c : Bool := false) :
     IProp GF :=
   iprop(batchViewQ γ P st ∗
-    ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false) ∗
+    ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false, st.nm) ∗
       ownTokAuth γ.wb n ∗
       monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
@@ -2095,11 +2150,11 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
 /-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or that the crash record's file
 `i0` is the database's inode (`boltIno`), so `Close` hands bbolt's `DB.Close.spec` at `inv` the record at the inode it
 holds. -/
-def tagIno (γd : DBNames) : Option Fs.Ino → IProp GF
+def tagIno (γd : VDB) : Option Fs.Ino → IProp GF
   | none => iprop(True)
-  | some i0 => onFs iprop(bbolt.boltIno γd i0)
+  | some i0 => iprop(∃ (k : Nat) (gd : Gen), genAt γd k gd ∗ onFs iprop(bbolt.boltIno gd.names i0))
 
-instance tagIno_persistent (γd : DBNames) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
+instance tagIno_persistent (γd : VDB) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
   cases t <;> unfold tagIno
   · infer_instance
   · rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
@@ -3264,10 +3319,10 @@ def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPro
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+    bDB γ db ∗ ⌜P.Wf⌝ ∗
     -- (2026-11-04, R2b-3c) the database and its file
-    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (I-B; D67 step 1b) the client's law of the committed hook keys
@@ -3302,9 +3357,9 @@ def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GM
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+    bDB γ db ∗ ⌜P.Wf⌝ ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (I-B; D67 step 1b) the client's law of the committed hook keys
     hkcLaw γ P W Pk ∗
@@ -3341,9 +3396,9 @@ def isBackendS (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+    bDB γ db ∗ ⌜P.Wf⌝ ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     hkcLaw γ P W Pk ∗
     (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf))
@@ -3528,7 +3583,7 @@ def crTok (γ : BNames) (b : Loc) : IProp GF :=
 (`rdTok`), so a snapshotter lends its own (`notes/backend-snapshot-plan.md`, "The reader slot of
 `b.mu`"). -/
 def bmSlot (γ : BNames) (b : Loc) : IProp GF :=
-  iprop(∃ db : Loc, bDB γ db ∗ sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db))
+  iprop(∃ db : Loc, bDB γ db ∗ sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b))
 
 /-- A reader's token: a slot of `readTx.mu`, `crTok`, and (backend-snapshot B3) a read slot of
 `b.mu` (`bmSlot`). -/
@@ -3541,27 +3596,27 @@ transaction): its read buffer at `dq` (writable buffers unless read-only for goo
 concurrent one's copy), its bbolt transaction `rtx` (open: `txLive` at `q`) over
 the readers' state `rv`, its buckets map with the interval's invariant, `txMu` and a slot of it.
 -/
-def baseRd (γ : BNames) (P : BParams) (base : Loc) (dq : DFrac) (rtx : Loc) (rv : RView) (q : Qp) :
+def baseRd (γ : BNames) (P : BParams) (base : Loc) (dq : DFrac) (rtx : Loc) (nm : DBNames) (rv : RView) (q : Qp) :
     IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap) (tm : Loc),
     rbAt (rbufOf base) dq m Pb rv.2 ∗ rtxOf base ↦{dq} rtx ∗ rbktOf base ↦{dq} cm ∗
     rtmuOf base ↦□ tm ∗ sync.ownRWMutex tm (fun q => tmTok γ q) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
+    txLive rtx nm q (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx nm cm rv.1 ∗
     ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ P.Wf ∧ (dq = DFrac.discard ∨ bksOk Pb rv.2.bks)⌝)
 
 /-- A `ConcurrentReadTx` at `crt` (until its `RUnlock`): its fields (its copy of the read
 buffer read-only for good), its share of the interval, its slot of `txMu`, over the readers' state
 `rv` (the interval's committed data and the copy) and bbolt's transaction `rtx`. -/
-def crtSnap (γ : BNames) (P : BParams) (b crt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+def crtSnap (γ : BNames) (P : BParams) (b crt : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap) (tm wg : Loc) (γw γo γt : GName) (k : Nat)
       (q : Qp) (rt : Loc),
     bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     rbAt (rbufOf (cbaseOf crt)) DFrac.discard m Pb rv.2 ∗ rtxOf (cbaseOf crt) ↦□ rtx ∗
     rbktOf (cbaseOf crt) ↦□ cm ∗ rtmuOf (cbaseOf crt) ↦□ tm ∗ rwgOf (cbaseOf crt) ↦□ wg ∗
     sync.ownRWMutex tm (fun q => tmTok γ q) ∗ sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    rdShare γ rtx rv.1 γo k q ∗ □ intvInv γ P rtx cm rv.1 ∗
-    □ wgInv γ rtx rv.1 wg γw γo γt ∗ ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ P.Wf⌝)
+    rdShare γ rtx nm rv.1 γo k q ∗ □ intvInv γ P rtx nm cm rv.1 ∗
+    □ wgInv γ rtx nm rv.1 wg γw γo γt ∗ ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ P.Wf⌝)
 
 /-- The shared read transaction held (`ReadTx().RLock()`), over the readers' state `rv` and
 bbolt's transaction `rtx`, **its interval live** (the transaction not nil: the backend-auth-split
@@ -3570,23 +3625,23 @@ stage's decision 1, 2026-11-01). `RLock` takes an open share to know the backend
 stays live until `RUnlock`, since the stop's commit (`CommitAndStop` → `commit`) takes
 `readTx.Lock()`, which waits for every reader. So a read in progress needs no open share of its
 own (`UnsafeRange`, `rtHeldF_lend'`, `rtHeldF_read'`). -/
-def rtHeld (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+def rtHeld (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
   iprop(∃ (rt : Loc) (rd : RdSt) (H : GMap (w64 × Nat) RView) (L : VData), bF go!"readTx" b ↦□ rt ∗
     sync.ownRWMutexRLocked (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-    rtResAt γ P rt sync.rfrac rd rv H (L := L) ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null⌝ ∗
+    rtResAt γ P rt sync.rfrac rd rv H (L := L) ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null ∧ rd.nm = nm⌝ ∗
     iprop(crTok γ b ∗ bmSlot γ b))
 
 /-- The shared read transaction held with the share `p` of bbolt's transaction (`rtHeld` holds
 `sync.rfrac.half`; a part lent to another reader of the same snapshot, `rtHeld_lend`: the restore
 plan's R5b), its interval live (`rtHeld`). -/
-def rtHeldF (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) (p : Qp) : IProp GF :=
+def rtHeldF (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) (p : Qp) : IProp GF :=
   iprop(∃ (rt : Loc) (rd : RdSt) (H : GMap (w64 × Nat) RView) (L : VData), bF go!"readTx" b ↦□ rt ∗
     sync.ownRWMutexRLocked (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-    rtResAt γ P rt sync.rfrac rd rv H p L ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null⌝ ∗
+    rtResAt γ P rt sync.rfrac rd rv H p L ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null ∧ rd.nm = nm⌝ ∗
     iprop(crTok γ b ∗ bmSlot γ b))
 
-theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx rv = rtHeldF γ P b rtx rv sync.rfrac.half := rfl
+theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx nm rv = rtHeldF γ P b rtx nm rv sync.rfrac.half := rfl
 
 end preds
 

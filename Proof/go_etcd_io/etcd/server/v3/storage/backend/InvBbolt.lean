@@ -123,8 +123,39 @@ now, with no error case: nothing gives `¬ dbOpenOk` any more, and it is `True` 
 `dbCloseOk`. -/
 def dbOpenOk : Prop := True
 
-/-- The ghost names of a database: bbolt's (D-I2; until S1 a structure of two names). -/
+/-- The ghost names of a bbolt database: bbolt's (D-I2; until S1 a structure of two names). Since the
+generation-indexed backend (#92, landing 1, 2026-12-17) these are a **generation's** real names, what a
+transaction's wrappers (`txLive`, `txBytes`, `wBkt`, ...) are indexed by; the backend's own database name is
+the virtual `VDB`. -/
 abbrev DBNames := bbolt.BoltName
+
+/-- **A generation of the backend's database** (#92, `notes/defrag-proof/plan.md`, "`finishDefrag`: the
+generation-indexed backend" and its amendments): its index `k`, its `*bolt.DB` and its bbolt names. -/
+structure Gen where
+  k : Nat
+  db : Loc
+  names : bbolt.BoltName
+  deriving Inhabited, DecidableEq
+
+instance gen_countable : Pos.Countable Gen :=
+  countableOfLeftInverse (fun x : Gen => (x.k, x.db, x.names)) (fun p => ⟨p.1, p.2.1, p.2.2⟩)
+    (fun _ => rfl)
+
+/-- **The backend's database's virtual name** (#92, landing 1): the ghost names of the current generation
+(`genCur`, a ghost variable of `Option Gen`), the history of the generations (`genAt`, a ghost map
+`k ↦ Gen` of discarded elements), the current file's inode (`inoCur`), and the namespace and level every
+generation's bbolt names have (`Open` is called with them: the path does not change). -/
+structure VDB where
+  cur : GName
+  hist : GName
+  ino : GName
+  ns : Namespace
+  lvl : Nat
+  deriving Inhabited, DecidableEq
+
+instance vdb_countable : Pos.Countable VDB :=
+  countableOfLeftInverse (fun x : VDB => (x.cur, x.hist, x.ino, x.ns, x.lvl))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩) (fun _ => rfl)
 
 /-! ## The file extension's instances (D-I1) -/
 
@@ -217,6 +248,58 @@ theorem onFs_none (h : theFs GF = none)
     onFs (GF := GF) f = iprop(False) := by
   unfold onFs; rw [h]
 
+/-! ### The generations (#92, landing 1) -/
+
+/-- **The current generation is `og`**, at the share `q` (a ghost variable; `none` only during the swap of
+`finishDefrag`, landing 2). Its whole is held in three parts: the commit invariant's half (in `dbHalf`, or the
+crash record `dbCrashKeep`), the batch lock's quarter (in `ownDB`), and `b.mu`'s guard's quarter. -/
+def genCur (γv : VDB) (q : Qp) (og : Option Gen) : IProp GF := ghostVar γv.cur q og
+
+/-- **Generation `k` is `gd`** (persistent): a discarded element of the history, its bbolt names in the
+virtual name's namespace and level, and `gd.db` the open database `gd.names` (`isBolt`). -/
+def genAt (γv : VDB) (k : Nat) (gd : Gen) : IProp GF :=
+  iprop(ghostMapElem γv.hist k DFrac.discard gd ∗ ⌜gd.k = k ∧ gd.names.ns = γv.ns ∧ gd.names.lvl = γv.lvl⌝ ∗
+    onFs (bbolt.isBolt gd.db gd.names))
+
+/-- **The current generation's file is the inode `i`**, at the share `q`: half in the path claim (`bPath`),
+half in what the open database keeps of its file (`dbRestF`). -/
+def inoCur (γv : VDB) (q : Qp) (i : Fs.Ino) : IProp GF := ghostVar γv.ino q i
+
+/-- The history's authority (in `dbRestF`: the batch lock's). -/
+def genHist (γv : VDB) : IProp GF := iprop(∃ m : GMap Nat Gen, ghostMapAuth γv.hist 1 m)
+
+instance genCur_timeless (γv : VDB) (q : Qp) (og : Option Gen) : Timeless (genCur (GF := GF) γv q og) := by
+  unfold genCur; infer_instance
+instance inoCur_timeless (γv : VDB) (q : Qp) (i : Fs.Ino) : Timeless (inoCur (GF := GF) γv q i) := by
+  unfold inoCur; infer_instance
+instance genHist_timeless (γv : VDB) : Timeless (genHist (GF := GF) γv) := by
+  unfold genHist; infer_instance
+instance genAt_persistent (γv : VDB) (k : Nat) (gd : Gen) : Persistent (genAt (GF := GF) γv k gd) := by
+  unfold genAt onFs; split <;> infer_instance
+
+/-- Two shares of the current generation agree. -/
+theorem genCur_agree (γv : VDB) (q1 q2 : Qp) (a b : Option Gen) :
+    genCur (GF := GF) γv q1 a ∗ genCur γv q2 b ⊢ ⌜a = b⌝ := by
+  unfold genCur
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  ipureintro; exact H.2
+
+/-- Two shares of the current file agree. -/
+theorem inoCur_agree (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
+    inoCur (GF := GF) γv q1 a ∗ inoCur γv q2 b ⊢ ⌜a = b⌝ := by
+  unfold inoCur
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  ipureintro; exact H.2
+
+/-- A generation's facts. -/
+theorem genAt_facts (γv : VDB) (k : Nat) (gd : Gen) :
+    genAt (GF := GF) γv k gd ⊢ ⌜gd.k = k ∧ gd.names.ns = γv.ns ∧ gd.names.lvl = γv.lvl⌝ := by
+  unfold genAt
+  iintro ⟨-, %h, -⟩
+  ipureintro; exact h
+
 /-! ### The database files (S3e) -/
 
 /-- **The namespace of the database opened at `p`** (S3e): `Open` is called with it, so that a
@@ -250,41 +333,164 @@ the right to close it (`boltCloser`, S3f), and that the backend opened it at lev
 transactions' reader slots are `levelTok 0`, `rdRest`). The claim on the file's name is no longer here: `New`
 gives it to its caller (`bPath`), so that a client may rename another file onto the name while the
 database is open (the server's snapshot install). -/
-def dbRestF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : DBNames) : IProp GF :=
-  iprop(∃ i : Ino, bbolt.boltIno γ i ∗ bbolt.boltCloser γ ∗ ⌜γ.lvl = 0⌝)
+def dbRestF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (gd : Gen) : IProp GF :=
+  iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloser gd.names ∗
+    ⌜gd.names.lvl = 0⌝ ∗ genHist γv)
 
 /-- `db` is the open database `γ` with committed data `D`: half of bbolt's `boltState` (the other
 half is the backend's commit invariant's, `cmtInv`, through which a commit fires bbolt's update and a
 snapshot reads the committed data without the batch lock: backend-snapshot B1, 2026-11-20; until
 then all of it), and what it keeps of its file (`dbRestF`, S3e). -/
-def ownDB (db : Loc) (γ : DBNames) (D : Data) : IProp GF :=
-  onFs iprop(bbolt.isBolt db γ ∗ bbolt.boltState γ (1 : Qp).half D ∗ dbRestF γ)
+def ownDBN (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv (1 : Qp).half.half (some gd) ∗ genAt γv gd.k gd ∗ ⌜gd.db = db ∧ gd.names = nm⌝ ∗
+    onFs iprop(bbolt.boltState nm (1 : Qp).half D ∗ dbRestF γv gd))
+
+/-- `ownDBN` at some names: the open database `db`, the current generation of `γv`, with committed data
+`D` (#92 landing 1: until then over bbolt's names directly). -/
+def ownDB (db : Loc) (γv : VDB) (D : Data) : IProp GF := iprop(∃ nm : DBNames, ownDBN db γv nm D)
+
+/-- **The other half of the committed data's `boltState`** (backend-snapshot B1), at the current
+generation's names `nm`: with the commit invariant's half of `genCur` (#92 landing 1). -/
+def dbHalfN (γv : VDB) (nm : DBNames) (D : Data) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
+    onFs iprop(bbolt.boltState nm (1 : Qp).half D))
 
 /-- **The other half of the committed data's `boltState`** (backend-snapshot B1): what the
 constructor puts in the backend's commit invariant (`cmtInv`) beside `ownDB`'s half, and what
-`Close` takes back out of it. -/
-def dbHalf (γ : DBNames) (D : Data) : IProp GF :=
-  onFs iprop(bbolt.boltState γ (1 : Qp).half D)
+`Close` takes back out of it; at the current generation (#92 landing 1). -/
+def dbHalf (γv : VDB) (D : Data) : IProp GF := iprop(∃ nm : DBNames, dbHalfN γv nm D)
 
-instance dbHalf_timeless (γ : DBNames) (D : Data) : Timeless (dbHalf (GF := GF) γ D) := by
-  unfold dbHalf onFs; split <;> infer_instance
+instance dbHalfN_timeless (γv : VDB) (nm : DBNames) (D : Data) : Timeless (dbHalfN (GF := GF) γv nm D) := by
+  unfold dbHalfN onFs; split <;> infer_instance
+
+instance dbHalf_timeless (γv : VDB) (D : Data) : Timeless (dbHalf (GF := GF) γv D) := by
+  unfold dbHalf; infer_instance
+
+/-- **The commit invariant's half at its version `ν`** (the committed txid, `bbolt.boltStateV`), at the
+current generation's names `nm`. -/
+def dbHalfVN (γv : VDB) (nm : DBNames) (D : Data) (ν : Nat) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
+    onFs iprop(bbolt.boltStateV nm (1 : Qp).half D ν))
+
+instance dbHalfVN_timeless (γv : VDB) (nm : DBNames) (D : Data) (ν : Nat) :
+    Timeless (dbHalfVN (GF := GF) γv nm D ν) := by
+  unfold dbHalfVN onFs; split <;> infer_instance
 
 /-- **The commit invariant's half at its version `ν`** (the committed txid, `bbolt.boltStateV`): what
 C-I1's `dbCrashKeep_take` lends for `Tx.Commit`'s update, whose commit gives the data back at `ν + 1`. -/
-def dbHalfV (γ : DBNames) (D : Data) (ν : Nat) : IProp GF :=
-  onFs iprop(bbolt.boltStateV γ (1 : Qp).half D ν)
+def dbHalfV (γv : VDB) (D : Data) (ν : Nat) : IProp GF := iprop(∃ nm : DBNames, dbHalfVN γv nm D ν)
 
 /-- The half at a version is the half. -/
-theorem dbHalfV_dbHalf (γ : DBNames) (D : Data) (ν : Nat) :
-    dbHalfV (GF := GF) γ D ν ⊢ dbHalf γ D := by
-  unfold dbHalfV dbHalf onFs
+theorem dbHalfVN_dbHalfN (γv : VDB) (nm : DBNames) (D : Data) (ν : Nat) :
+    dbHalfVN (GF := GF) γv nm D ν ⊢ dbHalfN γv nm D := by
+  unfold dbHalfVN dbHalfN
+  iintro ⟨%gd, Hc, %h, H⟩
+  iexists gd
+  iframe Hc
+  isplitr
+  · ipureintro; exact h
+  unfold onFs
   split
   · rename_i c _
     letI := c.S; letI := c.ok; letI := c.has
-    iintro H
-    iapply (bbolt.boltState_eq_V (GF := GF) γ (1 : Qp).half D).2
-    iexists ν; iexact H
-  · exact .rfl
+    iapply (bbolt.boltState_eq_V (GF := GF) nm (1 : Qp).half D).2
+    iexists ν
+    iexact H
+  · iexact H
+
+/-- The half at a version is the half. -/
+theorem dbHalfV_dbHalf (γv : VDB) (D : Data) (ν : Nat) :
+    dbHalfV (GF := GF) γv D ν ⊢ dbHalf γv D := by
+  unfold dbHalfV dbHalf
+  iintro ⟨%nm, H⟩
+  iexists nm
+  iapply dbHalfVN_dbHalfN $$ H
+
+/-- **The batch lock's database and the commit invariant's half are at the same generation**: their shares
+of `genCur` agree. -/
+theorem ownDBN_dbHalf (db : Loc) (γv : VDB) (nm : DBNames) (D D' : Data) :
+    ownDBN (GF := GF) db γv nm D ∗ dbHalf γv D' ⊢ ownDBN db γv nm D ∗ dbHalfN γv nm D' := by
+  unfold ownDBN dbHalf dbHalfN genCur
+  iintro ⟨⟨%gd, Hc, #Ha, %h, Hr⟩, ⟨%nm', %gd', Hc', %h', Hs⟩⟩
+  icombine Hc Hc' gives %he
+  have he := he.2
+  injection he with he
+  subst he
+  obtain ⟨h1, h2⟩ := h
+  obtain ⟨h1', h2'⟩ := h'
+  subst h2 h1'
+  isplitl [Hc Hr]
+  · iexists gd; iframe Hc Ha Hr; ipureintro; exact ⟨h1, rfl⟩
+  · iexists gd; iframe Hc' Hs; ipureintro; exact ⟨rfl, h2'⟩
+
+/-- `ownDBN_dbHalf` at a version. -/
+theorem ownDBN_dbHalfV (db : Loc) (γv : VDB) (nm : DBNames) (D D' : Data) (ν : Nat) :
+    ownDBN (GF := GF) db γv nm D ∗ dbHalfV γv D' ν ⊢ ownDBN db γv nm D ∗ dbHalfVN γv nm D' ν := by
+  unfold ownDBN dbHalfV dbHalfVN genCur
+  iintro ⟨⟨%gd, Hc, #Ha, %h, Hr⟩, ⟨%nm', %gd', Hc', %h', Hs⟩⟩
+  icombine Hc Hc' gives %he
+  have he := he.2
+  injection he with he
+  subst he
+  obtain ⟨h1, h2⟩ := h
+  obtain ⟨h1', h2'⟩ := h'
+  subst h2 h1'
+  isplitl [Hc Hr]
+  · iexists gd; iframe Hc Ha Hr; ipureintro; exact ⟨h1, rfl⟩
+  · iexists gd; iframe Hc' Hs; ipureintro; exact ⟨rfl, h2'⟩
+
+/-- **`b.mu`'s guard's share of the current generation** (#92 landing 1), at `q`: the current generation
+`gd` (with its history entry: its database is bbolt's), whose pointer is `db`. `b.mu`'s guard holds it at
+`q/4` beside `b.db ↦{q} db`. -/
+def genCurAt (γv : VDB) (q : Qp) (db : Loc) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv q (some gd) ∗ genAt γv gd.k gd ∗ ⌜gd.db = db⌝)
+
+/-- `genCurAt` splits and joins (its generation agrees). -/
+theorem genCurAt_split (γv : VDB) (q1 q2 : Qp) (db : Loc) :
+    genCurAt (GF := GF) γv (q1 + q2) db ⊣⊢ genCurAt γv q1 db ∗ genCurAt γv q2 db := by
+  unfold genCurAt genCur
+  constructor
+  · iintro ⟨%gd, Hc, #Ha, %h⟩
+    icases ghostVar_split γv.cur (some gd) q1 q2 $$ Hc with ⟨H1, H2⟩
+    isplitl [H1]
+    · iexists gd; iframe H1 Ha; ipureintro; exact h
+    · iexists gd; iframe H2 Ha; ipureintro; exact h
+  · iintro ⟨⟨%gd, H1, #Ha, %h⟩, ⟨%gd', H2, -, -⟩⟩
+    icombine H1 H2 gives %he
+    have he := he.2
+    injection he with he
+    subst he
+    iexists gd
+    iframe Ha
+    isplitl [H1 H2]
+    · iframe H1 H2
+    · ipureintro; exact h
+
+/-- The guard's share and the batch lock's database name one generation: the names' facts. -/
+theorem genCurAt_ownDBN (γv : VDB) (q : Qp) (db db' : Loc) (nm : DBNames) (D : Data) :
+    genCurAt (GF := GF) γv q db ∗ ownDBN db' γv nm D ⊢
+      genCurAt γv q db ∗ ownDBN db' γv nm D ∗ ⌜db = db'⌝ := by
+  unfold genCurAt ownDBN genCur
+  iintro ⟨⟨%gd, Hc, #Ha, %h⟩, ⟨%gd', Hc', #Ha', %h', Hr⟩⟩
+  icombine Hc Hc' gives %he
+  have he := he.2
+  injection he with he
+  subst he
+  isplitl [Hc]
+  · iexists gd; iframe Hc Ha; ipureintro; exact h
+  isplitl [Hc' Hr]
+  · iexists gd; iframe Hc' Ha Hr; ipureintro; exact h'
+  ipureintro; rw [← h, h'.1]
+
+/-- The batch lock's database's facts: its names in the virtual name's namespace and level. -/
+theorem ownDBN_names (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
+    ownDBN (GF := GF) db γv nm D ⊢ ownDBN db γv nm D ∗ ⌜nm.ns = γv.ns ∧ nm.lvl = γv.lvl⌝ := by
+  unfold ownDBN
+  iintro ⟨%gd, Hc, #Ha, %h, Hr⟩
+  icases genAt_facts γv gd.k gd $$ Ha with %hf
+  isplitl [Hc Hr]
+  · iexists gd; iframe Hc Ha Hr; ipureintro; exact h
+  ipureintro; rw [← h.2]; exact ⟨hf.2.1, hf.2.2⟩
 
 /-- **The claim on the name `path`, which names the inode `i`** (S5), at the instances: `path` is
 `d/b`, with the path of `d`, a share of the call permission, and the whole claim on `b`, whose
@@ -343,13 +549,13 @@ exclusive): the claim on `path`, which names `γ`'s inode. `New` gives it; the c
 the database is open, and either joins it with what `Close` gives back (`bPath_join`: the file at
 `path` again) or renames another file onto `path` (`os.Rename`), the open database keeping its
 inode. Until S5 the claim was in `ownDB`. -/
-def bPath (γ : DBNames) (path : GoString) : IProp GF :=
-  onFs iprop(∃ i : Ino, bbolt.boltIno γ i ∗ nameAtF path i)
+def bPath (γv : VDB) (path : GoString) : IProp GF :=
+  onFs iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ nameAtF path i)
 
 /-- **The closed database `γ`'s file holds `D`** (S5): its inode (`boltIno γ i`) holds a database
 with the data `D` (`fileHoldsM`), named or not: what `Close` gives back. -/
-def bClosed (γ : DBNames) (D : Data) : IProp GF :=
-  onFs iprop(∃ i : Ino, bbolt.boltIno γ i ∗ bbolt.fileHoldsM i D)
+def bClosed (γv : VDB) (D : Data) : IProp GF :=
+  onFs iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.fileHoldsM i D)
 
 /-- The right to begin the write transaction: bbolt's whole writer right, unsynced (`boltWr γ 1 false`, R4-A,
 2026-12-07: `Open` gives it, `Begin(true)` takes it, the writer's `Commit` gives it back; `Begin(true)` still waits
@@ -397,25 +603,24 @@ def fileHolds (path : GoString) (D : Data) : IProp GF := onFs (fileHoldsF path D
 `path`** (persistent): `Open_kv` gives it, `DB.Close_kv` gives the file back (`fileHolds path D`).
 (S3e: until then an axiom, without `γ`.) The database's names record its path (`dbNs`); the claim
 on the name is the caller's (`bPath`, S5; until then in `ownDB`'s `dbRestF`). -/
-def dbFile (_db : Loc) (γ : DBNames) (path : GoString) : IProp GF := iprop(⌜γ.ns = dbNs path⌝)
-@[instance] theorem dbFile_persistent (db : Loc) (γ : DBNames) (path : GoString) :
+def dbFile (_db : Loc) (γ : VDB) (path : GoString) : IProp GF := iprop(⌜γ.ns = dbNs path⌝)
+@[instance] theorem dbFile_persistent (db : Loc) (γ : VDB) (path : GoString) :
     Persistent (dbFile (GF := GF) db γ path) := by
   unfold dbFile; infer_instance
-@[instance] theorem dbFile_timeless (db : Loc) (γ : DBNames) (path : GoString) :
+@[instance] theorem dbFile_timeless (db : Loc) (γ : VDB) (path : GoString) :
     Timeless (dbFile (GF := GF) db γ path) := by
   unfold dbFile; infer_instance
 
 /-- **A closed database's file, at the name the caller kept, is the file at that name** (S5):
 the inodes agree (`bbolt.boltIno_agree`). -/
-theorem bPath_join (γ : DBNames) (path : GoString) (D : Data) :
+theorem bPath_join (γ : VDB) (path : GoString) (D : Data) :
     bPath (GF := GF) γ path ∗ bClosed γ D ⊢ fileHolds path D := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [bPath, onFs_none hfs]
     iintro ⟨H, -⟩; iexfalso; iexact H
   · simp only [bPath, bClosed, fileHolds, onFs_some hfs]
-    iintro ⟨⟨%i, #Hi, Hn⟩, ⟨%i', #Hi', Hf⟩⟩
-    ihave %he := bbolt.boltIno_agree γ i i' $$ [Hi Hi']
-    · iframe #
+    iintro ⟨⟨%i, Hi, Hn⟩, ⟨%i', Hi', Hf⟩⟩
+    ihave %he := inoCur_agree γ _ _ i i' $$ [$Hi $Hi']
     subst he
     unfold nameAtF fileHoldsF
     icases Hn with ⟨%R, %d, %b, %dq, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hnm⟩
@@ -456,9 +661,9 @@ theorem fileAt_fileHolds (path : GoString) (D : Data) :
 local macro "fs_law" : tactic =>
   `(tactic| (rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩ <;>
     first
-    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
+    | simp only [isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
         onFs_none hfs]
-    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
+    | simp only [isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
         onFs_some hfs]))
 
 @[instance] theorem isDB_persistent (db : Loc) (γ : DBNames) :
@@ -514,13 +719,13 @@ theorem txLive_agree (tx : Loc) (γ : DBNames) (q1 q2 : Qp) (T1 T2 : bbolt.TxVie
   · exact bbolt.boltTx_agree tx γ q1 q2 T1 T2
 
 /-- What an open database keeps of its file says it was opened at level `0` (B10). -/
-theorem dbRestF_lvl [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : DBNames) :
-    dbRestF (GF := GF) γ ⊢ dbRestF γ ∗ ⌜γ.lvl = 0⌝ := by
+theorem dbRestF_lvl [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (gd : Gen) :
+    dbRestF (GF := GF) γv gd ⊢ dbRestF γv gd ∗ ⌜gd.names.lvl = 0⌝ := by
   unfold dbRestF
-  iintro ⟨%i, Hi, Hc, %h⟩
-  isplitl [Hi Hc]
+  iintro ⟨%i, Hc0, Hi, Hc, %h, Hh⟩
+  isplitl [Hc0 Hi Hc Hh]
   · iexists i
-    iframe Hi Hc
+    iframe Hc0 Hi Hc Hh
     try (ipureintro; exact h)
   · ipureintro; exact h
 

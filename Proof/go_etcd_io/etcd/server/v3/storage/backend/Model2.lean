@@ -187,6 +187,9 @@ structure BSess where
   ndel : w64
   tx : Loc
   cnt : BCnt
+  /-- (#92 landing 1) the bbolt names of the generation the session's transaction (and the readers'
+  interval, `rtBL`) was begun on: the current generation's (`ownDBN`) -/
+  nm : DBNames
   /-- Ghost data (the user's decision, 2026-11-04, probe M2: a snapshot's observation knows the
   safe-range buckets exactly): every entry deleted from the writer's contents while present, since
   the open (bucket and key, to the value deleted). Only `UnsafeDelete` changes it (`BSess.del`);
