@@ -133,11 +133,6 @@ def Workload.grantsLeases : Workload → Bool
   | .authLease | .leaseCatchup | .leaseExpiry => true
   | _ => false
 
-/-- A workload whose proof needs that no lease expires (`lease.leasesNoExpiry`). -/
-def Workload.needsNoExpiry : Workload → Bool
-  | .authLease | .leaseCatchup => true
-  | _ => false
-
 /-- The workload's own bounds (today's drivers' premises). -/
 def Workload.BoundsOk : Workload → Prop
   | .kv c o => c < 2 ^ 31 ∧ c * o < 2 ^ 60
@@ -157,7 +152,7 @@ instance (w : Workload) : Decidable w.BoundsOk := by
 
 /-- **The workloads can run at once on one cluster** (review F1): at most one of each kind; a
 workload that enables auth alone; a workload that reads revisions as its own beside no other
-workload that writes keys; never an expiring lease beside a workload that needs none to expire;
+workload that writes keys;
 a workload that grants leases beside no other workload that writes keys (decided 2026-11-26,
 `notes/etcd-dist-plan.md` §27.7 Q2: in a cluster that grants leases the KV invariant keeps the store's
 ghost state whole, so no client holds the share a key writer's proof needs; the single-process
@@ -168,7 +163,6 @@ def Compatible (ws : List Workload) : Prop :=
   ((∃ w ∈ ws, w.alone = true) → ws.length = 1) ∧
   (∀ w ∈ ws, w.needsSoleWriter = true →
     ∀ w' ∈ ws, w' ≠ w → w'.writesKeys = false) ∧
-  ¬ (Workload.leaseExpiry ∈ ws ∧ ∃ w ∈ ws, w.needsNoExpiry = true) ∧
   (∀ w ∈ ws, w.grantsLeases = true →
     ∀ w' ∈ ws, w' ≠ w → w'.writesKeys = false)
 
@@ -238,8 +232,7 @@ def nameOk (n : GoString) : Bool :=
    workload from auth, §26.4); (the token provider beside either compactor since the `cmp` removal's Stage B,
    2026-12-06; from 2026-11-26 only with the compactor off, `notes/etcd-dist-f7.md`'s Handoff S2-2 (a));
    `compact` not under the periodic
-   compactor (review F5); no token provider beside expiring leases (review F10, now implied by the
-   clause before: kept as the Go check is);
+   compactor (review F5);
 6. at most `maxMembers` members, every member name of at most `maxNameLen` bytes (its data directory and WAL
    area fit), and every address and the token of at most `maxLen` bytes (so that `strings.Join` of a member's
    URLs, or of all members', stays in bounds). -/
@@ -257,8 +250,6 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   (d.cfg.auth = true → ∃ w ∈ d.workloads, w.needsAuth = true) ∧
   -- review F5: compactwatch's checks hold under the revision compactor (or none), not the periodic
   (Workload.compact ∈ d.workloads → d.cfg.compactor.isPeriodic = false) ∧
-  -- review F10: the revocable lease mode with the token provider needs `leasesNoExpiry`
-  ¬ (d.cfg.auth = true ∧ Workload.leaseExpiry ∈ d.workloads) ∧
   -- 6. the sizes: at most `maxMembers` members; names of at most `maxNameLen` bytes, addresses and the
   -- token of at most `maxLen` bytes
   d.members.length ≤ maxMembers ∧ (∀ m ∈ d.members, m.name.length ≤ maxNameLen) ∧
@@ -332,7 +323,7 @@ theorem Deployment.WellFormed.members {d : Deployment} (h : d.WellFormed) :
       d.members.length ≤ typed.maxMembers ∧ ∀ m ∈ d.members, m.name.length ≤ typed.maxNameLen := by
   obtain ⟨t, he, hw⟩ := h
   have hm : t.members = d.members := he.1
-  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -, -⟩ := hw
+  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -, -⟩ := hw
   rw [← hm]
   exact ⟨h1, h2, h3, h18, h19⟩
 
@@ -358,7 +349,7 @@ theorem Deployment.WellFormed.urlBounds {d : Deployment} (h : d.WellFormed) :
   obtain ⟨t, he, hw⟩ := h
   have e := typed.Deployment.addrs_encodes he
   have hm : t.members = d.members := he.1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, haddr, -⟩ := hw
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, haddr, -⟩ := hw
   intro m hmem
   have hp : m.peer ∈ t.addrs := by
     rw [typed.Deployment.addrs, hm]

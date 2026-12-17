@@ -286,7 +286,8 @@ def runRevokeLaw (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMt cl tag) (TMh := TMh) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
       lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
-      srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
+      srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF)⌝ ∗
+      □ srvExpirySupport s E ρ ∗
       threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLeases")) (Val #ls))
   {{ RET #(); threadTok }}

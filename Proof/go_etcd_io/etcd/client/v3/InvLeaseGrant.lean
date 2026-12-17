@@ -7,7 +7,7 @@ derive the old): stronger than the ones before (now `etcdLeaseGrantSpecAny`, `et
 `InvLease.lean`/`InvLeaseRead.lean`), which follow (`isGrpcRpc_leaseGrant_any`,
 `isGrpcRpc_leaseLeases_any`: a registration at these is one at those), so their callers keep
 them. For a server whose lessor `γl` is monotone (it grants leases and revokes none,
-`lease.lessorModeIs γl true`, under the deployment premise `lease.leasesNoExpiry`):
+`lease.lessorModeIs γl true`):
 
 * `LeaseGrant`'s reply carries the persistent fact that its lease was granted at some index of the
   lessor's history (`lease.leaseGrantedAt γl i id`): the apply thread's `Grant` appended the

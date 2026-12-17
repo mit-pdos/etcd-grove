@@ -8,6 +8,7 @@ token, URLs and snapshot settings. Lean-first (no Rocq counterpart).
 condition `Uok` parameters, `bootstrap`'s contract at `bootPremiseOn` (auth3's `bootPremise`).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersAuthDefs
@@ -67,7 +68,7 @@ abbrev StartMemberAuth.spec : Prop :=
       peer ↦*□ [httpURL peerAddr] ∗ cluster ↦$□ M ∗ ([∗map] k ↦ sl ∈ M, sl ↦*□ iu k) ∗
       bootPremiseOn N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
-      memberBootOn γ ctxs ρ E₀ Φs id m ∗
+      memberBootOn γ ctxs ρ E₀ Φs id m ∗ authExpiryCap true ρ.kv ∗
       netHttpOk γn id ∗
       memberFreshRes name ⟨some peerAddr, none⟩ γn }}
     (App (App (App (App (App (App (App (App (App

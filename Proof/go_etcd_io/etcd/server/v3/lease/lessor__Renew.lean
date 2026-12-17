@@ -352,12 +352,12 @@ theorem lease.lessor.Renew.wp_proof
       ihave Hmode : |={⊤}=> xexpFrag (GF := GF) γl id 1 (xv e) ∗ ∃ r1 : w64, machineClockLb r1 ∗
           ((lessorTimeMuT γl M dc 1 ∗ (⌜¬ xS3⌝ ∨ ∃ s : w64,
               globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-              ⌜xvMono (xv e) ∧ sint.Z e.ext' + sint.Z s ≤ sint.Z r1 ∧ ¬ leasesNoExpiry⌝)) ∨
+              ⌜xvMono (xv e) ∧ sint.Z e.ext' + sint.Z s ≤ sint.Z r1⌝)) ∨
             (⌜xS3⌝ ∗ lessorTimeMuF γl M dc id ∗ £ 1)) $$ [Htm Hxe Hlc1]
       · by_cases hSm : xS3 ∧ xvMono (xv e)
         · imod (lessorTimeMuT_peek (GF := GF) γl M dc id (xv e) ⊤ (fun _ _ => CoPset.mem_full) hSm.1 hSm.2)
             $$ [$Hrdi $Htm $Hxe] with ⟨Hxe, (⟨Htm, %s, #Hs, Hlat⟩ | Hf)⟩
-          · imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc1 Hlat with ⟨#Hcp, %Hcp2⟩
+          · imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc1 Hlat with ⟨#Hcp, -⟩
             icases (xClockPast_lbAt (GF := GF) _) $$ Hcp with ⟨%r1, #Hr1, %Hr1le⟩
             imodintro
             iframe Hxe
@@ -370,7 +370,7 @@ theorem lease.lessor.Renew.wp_proof
             iexists s
             iframe Hs
             ipureintro
-            exact ⟨hSm.2, Hr1le, Hcp2.1⟩
+            exact ⟨hSm.2, Hr1le⟩
           · imodintro
             iframe Hxe
             iexists clockMinReading
@@ -381,7 +381,6 @@ theorem lease.lessor.Renew.wp_proof
             exact hSm.1
         · by_cases hS0 : xS3
           · -- (#90 r39) under S3 a record without a monotonic reading is frozen too (`lessorTimeMuT_freeze`):
-            -- no start of the epoch is needed (`lessorTimeMuT_wall` asked one, which `leasesNoExpiry` withholds)
             imod (lessorTimeMuT_freeze (GF := GF) γl M dc id (xv e) ⊤ (fun _ _ => CoPset.mem_full) hS0 hdc
               (fun h => hSm ⟨hS0, h⟩)) $$ [$Hrdi $Htm $Hxe] with ⟨Hxe, Hf⟩
             imodintro
@@ -556,7 +555,7 @@ theorem lease.lessor.Renew.wp_proof
           · -- sealed: the re-check, at a bound past the seal's value, found the lease not expired
             ihave #HnE := remainingLb_pos (GF := GF) hd2 $$ HLb
             iexfalso
-            iapply (seal_notExpired_false (GF := GF) e r1 s ((xvMono_xv e).mp Hsl.1) Hsl.2.1 Hsl.2.2)
+            iapply (seal_notExpired_false (GF := GF) e r1 s ((xvMono_xv e).mp Hsl.1) Hsl.2)
               $$ [$Hs $HnE]
         · icases (lessorTimeMuF_ttl (GF := GF) γl M dc id id l' t hS hdc hM') $$ [$Hf $Httl] with ⟨Hf, %Htc⟩
           have hn : ne.hasMono = true := by

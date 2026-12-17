@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublicStartSelectedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
 
@@ -90,6 +91,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
     □ (⌜lm = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗
+    srvRootAuth srv γa ∗
     srvStop.keepL srv cfg E γrn γk (K γw γd γf γA ρw p).RD)
 
 /-- Public Start consumes the constructor row at the restored tag and
@@ -101,16 +103,17 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     ∀ high : List EntryModel,
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
-      iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗ monoListLbOwn ρ.kv.rlog high))
+      iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
+        monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
       true lg γn idm lm high := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro Hrb48 high srv ρ E₀ γl
-  iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh⟩, Htok⟩ HΦ
+  iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, Hkeep⟩
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberRestartPinnedSeam cn dep bl i π a L γw0 γd γf γA ρw p
@@ -161,12 +164,13 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
   ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
   · iunfold srvReqLogLb; rw [← hrl]; iexact Hhigh
+  ihave #HexReady := srvExpiryReady_linked srv E ρ γa dep.cfg.auth hγa hau $$ [$Psrv $Hroot $Hcap]
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
-    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres HreqHigh
+    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres HreqHigh
     iunfold srvReadyCloser
     iframe Hrch Hrc
   simp only [Bool.cond_true]

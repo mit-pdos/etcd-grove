@@ -9,6 +9,7 @@ for `ReadyNotify`, serves etcd's gRPC API on its client address (`etcdstart.Serv
 `Serve_dist`) and runs until its machine crashes; each step's error returns.
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Repr
@@ -49,9 +50,6 @@ abbrev MainLogger.spec : Prop :=
     (i : Nat) (m : Member) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (lm : lease.Mode),
   d.WellFormed → d.members[i]? = some m →
-  -- the scope (option (a), `notes/specs-only/ledger.md` 2026-11-26): with auth on, in the revocable lease mode no
-  -- lease expires (`NewServer_dist`'s `lease.bootCfg` auth row)
-  (d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry) →
   crypto.fips140.GodebugFips140Off →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
@@ -68,7 +66,7 @@ abbrev MainLogger.spec : Prop :=
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
       -- its share of the cluster's start
       ∃ c : ClusterNames,
-        memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i }}
+        authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
       (Val #lg))
   {{ RET #(); True }}

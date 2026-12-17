@@ -169,7 +169,7 @@ theorem StartMembersAuth.wp_proof (wp_StartMemberAuth : StartMemberAuth.spec (GF
       ihave Hpre := BigSepL.bigSepL_cons.1 $$ Hpre
       icases Hpre with ⟨Hx1, Hpre⟩
       iunfold memberPreOn at Hx1
-      icases Hx1 with ⟨#Hbp, Hmb, #Hnet, Hfr⟩
+      icases Hx1 with ⟨#Hbp, Hmb, #Hcap, #Hnet, Hfr⟩
       obtain ⟨h1, h2, h3, h4, h5⟩ := Hx xj hxj
       -- `StartMemberAuth(m.Name, cluster[m.Name], m.Peer, m.Client, cluster, token, snapCount,
       -- catchUp, lg)`

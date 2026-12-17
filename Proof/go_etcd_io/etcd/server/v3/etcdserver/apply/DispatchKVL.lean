@@ -274,7 +274,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL (tracked : Bool := false) : Prop :=
         apply.revokeGate tracked v3 E rq cl⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
-      E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq ar ∗
+      E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq T ar ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
@@ -765,7 +765,7 @@ theorem apply.uberApplier.dispatch.wp_kvLAt (tracked : Bool) [ExtSemantics clock
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
       (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
-        apply.chainResAny c (GoInterface.ok ai) ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
+        apply.chainResAny c (GoInterface.ok ai) ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq T «$r0_ptr» ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
@@ -1315,7 +1315,7 @@ theorem apply.uberApplier.dispatch.wp_kvLAt (tracked : Bool) [ExtSemantics clock
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_ans`), and back
   icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, Hrv, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12,
     Hq13, Hq14, Hq15, Hq16, Hdr⟩
-  icases apply.warnLend_ans hWL E rq log skip «$r0_ptr» o _
+  icases apply.warnLend_ans (T := T) hWL E rq log skip «$r0_ptr» o _
       (apply.warnKind_of_kv _ (apply.authKVKind_cases _ Hkk)) $$ [$H0 $Hrv $Hdr]
     with ⟨%Pw, HPw, #Hdw, Hbw⟩
   ihave #H0' := H0

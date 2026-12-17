@@ -129,6 +129,7 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (dd : GoString) (c : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
+      srvExpiryReady s E ρ ∗
       isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
         (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be TMht ∗ threadTok }}

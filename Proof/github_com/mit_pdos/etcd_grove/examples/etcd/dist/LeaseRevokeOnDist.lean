@@ -1,5 +1,5 @@
 /-
-`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
+`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
 `notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
 which retires it. Lean-first (no Rocq counterpart).
 -/
@@ -53,7 +53,7 @@ applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
 has, and this copy has not: `client_lease_revoke_on`'s `□ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q)`. The sources' auth-off conjunct is `⌜false⌝ → _` on the dist copies' domain
 (`Γ.auth = true`, from `Serve_dist`'s auth-on premise), so each copy is no stronger than its source where it applies.
 
-**Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: NEEDS-FIX (F1); F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Unchanged since (`f7-changed-since-review.md`).
+**Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: NEEDS-FIX (F1); F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). In #89 (7736452605), success also carries membership before the revoke. The server and client projections are `etcdLeaseRevokeSpecVOn_M` and `etcdLeaseRevokeSpecVOn_D`.
 
 Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
 change. -/

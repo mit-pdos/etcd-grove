@@ -616,7 +616,7 @@ theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.serv
       isplitr
       · ipureintro
         refine ⟨trivial, Hkc', ⟨hrau, ?_⟩, hraft, hrau⟩
-        have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+        have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg)
         rw [h]; decide
       isplitl [Hrest Hva Hph]
       · simp only [srvMemberDir]

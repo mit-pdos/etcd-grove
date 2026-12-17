@@ -240,8 +240,8 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("no workload, no token provider failed: %v", err)
 	}
-	// a workload that grants leases beside no key writer (§27.7 Q2); leaseRead beside anything (over
-	// a deployment whose member ids pass the lease workloads' condition 3, and no compactor)
+	// A workload that grants leases excludes other key writers (§27.7 Q2).
+	// LeaseRead can accompany either grant workload with auth off.
 	lws := []Workload{{Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}}
 	bad, err = RandomDeployment("wfl", 3, addr, lws, testNodes(lws))
 	if err != nil {
@@ -262,6 +262,29 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("%v beside leaseRead failed: %v", g, err)
 		}
 	}
+	// A lease can expire while another member catches up. Both grant workloads
+	// also run alongside leaseRead, in either order.
+	for _, ws := range [][]Workload{
+		{{Kind: deployment.LeaseCatchup}, {Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}},
+	} {
+		bad.Workloads, bad.Nodes = ws, testNodes(ws)
+		if err := WellFormed(bad); err != nil {
+			t.Errorf("compatible lease workloads %v failed: %v", ws, err)
+		}
+	}
+	// Only Auth and AuthLease need the token provider, and each runs alone.
+	bad.Cfg.Auth = true
+	for _, ws := range [][]Workload{
+		{{Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
+	} {
+		bad.Workloads, bad.Nodes = ws, testNodes(ws)
+		if WellFormed(bad) == nil {
+			t.Errorf("workloads %v with the token provider passed", ws)
+		}
+	}
+	bad.Cfg.Auth = false
 	bad.Workloads = []Workload{{Kind: deployment.PutGet}, {Kind: deployment.LeaseRead}}
 	bad.Nodes = [][]string{{}, {}}
 	if err := WellFormed(bad); err != nil {
@@ -531,6 +554,9 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		return
 	}
 	for _, l := range res.Lines {
+		if strings.HasPrefix(l, "leaseCatchup: checked") && l != "leaseCatchup: checked (minimum TTL expired)" {
+			t.Errorf("round %d: leaseCatchup did not observe the minimum-TTL lease expire", round)
+		}
 		if err := cacheNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
 		}
@@ -563,6 +589,8 @@ func cacheNonVacuous(l string) error {
 // 4) larger ones. The faults start once every workload's set-up is done (client.MainReady), or,
 // with DIST_FAULTS=start, from the start; DIST_WANT=kind,... keeps only random deployments with a
 // workload of those kinds; DIST_OPS=n sets the kv clients', the writers' and the cache's operations to n each.
+// For a checked leaseCatchup run, TestDist also requires a listing that omits
+// the minimum-TTL lease granted through the first member.
 // Network namespaces need root with CAP_NET_ADMIN: without them, the test runs again where it
 // can make them (robust.RerunTest: a container's root in a user namespace of its own, a non-root by
 // sudo -n), and in the local mode (one loopback address, no network faults) if it cannot.

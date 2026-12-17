@@ -101,6 +101,7 @@ inbound path reads and its transport `τ`, frozen, every other member added as a
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
@@ -399,7 +400,7 @@ abbrev NewServer.specG : Prop :=
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ srvRootAuthAt srv E.authMode ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction
@@ -504,7 +505,7 @@ abbrev NewServer.specGAt : Prop :=
           lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ srvRootAuthAt srv E.authMode ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **`NewServer(cfg)` with the lessor and the auth names at the caller's** (#50 F7 S2, P-A1, 2026-11-26; as F2's P-L1
@@ -617,7 +618,7 @@ abbrev NewServer.specGAtA : Prop :=
           lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ srvRootAuthAt srv E.authMode ∗
           srvStop.keep srv cfg E γrn γk) }}
 
 /-- **`NewServer(cfg)`, one case of the one triple** (one-spec M2, 2026-12-06; drafted as `NewServer.specOne`,

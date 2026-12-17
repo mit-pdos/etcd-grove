@@ -497,7 +497,7 @@ abbrev NewServer.specRAt : Prop :=
             lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           -- (no-mode N3 m5a) the auth store, as a first start's (`MemberDir.srvServed`'s)
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ srvRootAuthAt srv E.authMode ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **The graceful restart's spec from `specRAt`**: the restart contract's instance at the image. -/

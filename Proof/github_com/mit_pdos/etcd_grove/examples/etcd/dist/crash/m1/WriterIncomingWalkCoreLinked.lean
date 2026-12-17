@@ -212,7 +212,7 @@ abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storag
     (hNAuB : schema.NewAuthBackend.spec (GF := etcdDistGF) (hG := hG))
     -- (P6.2, F9) the image's auth facts by the mode (off, `hauthb`), its log `A'`
     (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
-    (ht : E.lpRow ≠ none → ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr)
+    (ht : E.lpRow ≠ none ∨ E.lm = .revocable → ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr)
     -- (d6 round (B) B2, Finding 13, proposed) the image's committed log ends at the snapshot's index
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (strict M1, 2026-11-06) the image's state reachable and short (`dbImage`'s `imageStOk`; the
@@ -785,8 +785,8 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   have hstq : E.stq = (1 : Qp).half.half.half := HenvW.2.2.1.2.1
   imod incomingReleaseKV hj s γ π' E γr ρ.lw ua x d L0 Lr hkb hwin hstq hns
       $$ [$HkvAll $Hufor $HaKV $HshO $HrQ $HL0] with
-        ⟨#Haus, HmO, HmB, HwSt, HcrO, HERD, HLt1, HLt2, Hdom,
-         ⟨%up, %Hup, HuOwn⟩, ⟨%Ll, %HLeq, #HlK, HlUser⟩, %γtw, %HWt, #Hti, HlWt⟩
+        ⟨#Haus, HmO, HmB, HwSt, HcrO, HERD, HLt1, HLt2,
+         ⟨%up, %Hup, HuOwn⟩, ⟨%Ll, %HLeq, #HlK, HlUser, Hdom⟩, %γtw, %HWt, #Hti, HlWt⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
@@ -945,7 +945,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     · iexact HtpE
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
   ihave HU0 := srvPrI_rbUpdS_lease (GF := etcdDistGF) γr k0 π0.ls (fun _ => True) (backend.rbData d.P D) trivial
-  icases incomingDomain E γr A A' Ll Lr hAA' ht $$ [Htag HA' Hdom HlRv] with ⟨%Dtag,HlRv,HbackTag⟩
+  icases srvTag_replace E γr A A' Ll Lr hAA' ht $$ [Htag HA' Hdom HlRv] with ⟨%Dtag,HlRv,HbackTag⟩
   · iframe Htag HA' Hdom HlRv
   wp_apply hLR Dtag lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (PkIn d'.γB) (1 : Qp).half

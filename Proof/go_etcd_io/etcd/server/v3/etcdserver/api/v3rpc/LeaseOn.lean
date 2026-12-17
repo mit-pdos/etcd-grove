@@ -64,7 +64,7 @@ with the revocation granted at `L` (`grantedAt`). `True` off. -/
 def leaseRevokeResT (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜on = true⌝ → ∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
-      ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
+      ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L ∧ id ∈ (kvLeases ρ.kv L).ids⌝ ∗
       pubAfterM on E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
       Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 

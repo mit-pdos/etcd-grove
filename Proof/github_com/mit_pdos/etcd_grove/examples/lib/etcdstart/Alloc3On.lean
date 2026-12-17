@@ -61,7 +61,7 @@ theorem kvInvOn_reg (γ : SrvRaft) (r : GName) (γk : KVNames) :
 with auth on; authkv's `ak_alloc`'s framing; auth-lease S4, 2026-11-16: at any lease mode, until then
 mode `none`): at the cluster's names `γ` with the member's own storage registry `reg`; in the
 revocable mode the member's prefix one of the cluster's grant prefixes, which meet their condition
-(`kvPfxOk`), and no lease expiring (`lease.bootCfg`'s auth row); (F7 S2, 2026-11-26) the read names' KV names `kvSame` and `kvCongr` to the
+(`kvPfxOk`); (F7 S2, 2026-11-26) the read names' KV names `kvSame` and `kvCongr` to the
 cluster's (what `Serve_dist` takes; `srvMemberBootOn_alloc`'s `kvCongr`). -/
 theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -73,7 +73,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
+    (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     (Hau : γk.au = true)
@@ -139,7 +139,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
   · ipureintro
     exact ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
       hpfx, by rw [hpfx]; exact HΦ, trivial,
-      by rw [hklg', Hklm]; exact hrun, hne, by rw [hau', Hau], memberLtOk_of_kvCongr hcg Hlt⟩
+      by rw [hklg', Hklm]; exact hrun, by rw [hau', Hau], memberLtOk_of_kvCongr hcg Hlt⟩
   iunfold idNoZero
   rw [hiss', Hiss]
   iexact H0
@@ -156,7 +156,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
+    (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     (Hau : γk.au = true)
@@ -185,7 +185,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
         memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt := by
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi Hsp
   imod (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
-      Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi Hsp
+      Hc0 Hch Hlog Hvs lm hrun Hklm hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi Hsp
     with ⟨%ρ, %Hρ, Hb⟩
   imodintro
   iexists ρ
@@ -231,7 +231,7 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi
   -- (#90 pg13) at the mode `none` no registration right
   iapply (memberBootOn_ofM γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0
-    Hch Hlog Hvs .none lease.runCfg_none (fun h => nomatch h) hlm (fun h => nomatch h)
+    Hch Hlog Hvs .none lease.runCfg_none hlm (fun h => nomatch h)
     (fun h => by rw [hlm] at h; cases h) HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
   iintro %h
   cases h

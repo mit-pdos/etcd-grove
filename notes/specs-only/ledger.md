@@ -57901,6 +57901,78 @@ Evidence: `counter.Inc` calls `atomic.AddUint64`, and `counter.Add` calls `math.
 Proposed change: the pre `True` becomes `isPkgInitSome pkg_id.github_com.prometheus.client_golang.prometheus`. This strengthens a pre, and it takes the package's `Assumptions`. The other ten constructors' specs are unchanged.
 
 Decision: proposed (proving-2), with N1's review request (coordinator-E, #94).
+## 2026-12-15 — #89 §4, revocable leases in the distributed theorem (zeldovich-codex-1)
+
+**Spec and defect.** `etcd_robust.spec` and `etcd_robust_nocrash.spec` take
+`(Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)`.
+The conclusion of this premise names no particular execution or lease. A large grant TTL cannot
+establish it. The actual lessor compares a nonzero expiry with the clock. A lease can expire
+between a grant and a successful read, including during snapshot catch-up.
+
+**Evidence and proposed change.** Delete the binder in both statements and the matching
+`BootPremises` conjunct. Keep the conclusions. Drop F10 and the exclusion between
+`LeaseExpiry` and `LeaseCatchup`. The provider and singleton constraints on auth workloads
+remain. In `Lease.Remaining` use the real `time.Until` and remove the opaque
+`leasesNoExpiry` and axiom `leasesNoExpiryUntil.wp_proof`. The expiry channel identifies
+candidates. The worker checks the claim and current expiry again before proposing a revoke.
+Boot supplies `.none` or `.revocable`. The latter carries the worker proof in both auth modes.
+
+**Decision.** Upamanyu approved the workload direction and wider deployment validation
+(#89 7420568193). E recommended the exact statement deletion (#89 7740604442, 7740679285).
+Frans approved that statement change and the two validation changes (#89 7741008076). The standalone `leasegrant`
+driver is a separate request (#89 7740310042).
+
+### Authenticated expiry and returned keys
+
+**Spec and defect.** The disabled-mode `authStore.WithRoot.spec` returns the input context.
+The real simple provider can produce an internal root token at index zero. The old prefix
+contract also omitted the generator's error return. The in-process TTL post discarded the
+slice contents needed to check which keys a caller actually received.
+
+**Evidence and proposed change.** `authStore.WithRoot.specOn` accounts for the unchanged
+context on a disabled store or a prefix error, and the root context on success. The model in
+`auth/PrefixTrust.lean` assumes a successful prefix has never previously been issued by the
+source, including for expired tokens. This is an explicit idealization of sampling with
+replacement. The model permits failure. See
+`nonissues/etcd-auth-withroot-token-collision-panic.md`. The old client
+`lessor.TimeToLive.spec` is the identity post of `specWith`. The proved `specKeys` instance
+also gives the slices for the response model's keys. The server's verdict covers every
+returned key. A successful empty reply after expiry discloses no key.
+
+**Decision.** E approved the prefix boundary and the associated precondition changes in
+`AuthInfoFromTLS`, `leaseTimeToLive` and `rangeStream` (#89 7735646313, 7738409088).
+Frans approved the executable authLease checks (#89 7741203371). User v may
+receive no keys and u may never receive z/lease. In the empty Get case root makes no additional
+call. The invariant relates the Get to the absence of Lz internally.
+
+### Revoke pre-state and ordered observations
+
+**Spec and defect.** A successful `Lease_RevokeOn_dist.spec` gave only `∃ σ, Q σ`.
+For a revocable lease the caller must distinguish a live attachment at the operation from
+one already removed by expiry. A previous grant alone gives no such fact.
+
+**Evidence and proposed change.** In the pinned lessor, a missing ID returns
+`ErrLeaseNotFound`. Add `⌜id ∈ σ.leases.ids⌝` at the same pre-state as `Q σ` on success.
+The applier carries the pre-state IDs. `etcdLeaseRevokeSpecVOn_M` and
+`etcdLeaseRevokeSpecVOn_D` project membership and `Q` at one committed prefix. Error cases
+are unchanged. Put and Txn project the corresponding lease checks already proved below.
+For catch-up, `grantPast` gives a grant in an extension of the caller's prefix and a
+`grantListingFloor` for later listings. A missing ID can stay absent. Grant-log uniqueness
+rules out its reappearance in an ordered later listing. The revocable server supplies
+`srvJournal` and either writer path publishes the receipt.
+
+**Decision.** E approved the successful Revoke strengthening subject to the same pre-state
+and a proved server bridge (#89 7736452605, evidence 7737111266). E approved the 20 changed deep fingerprints after independent review
+(#89 7741968937). See #89 7741659936 for the individual rows, 7741809087 for the client's
+choice of the ordered grant contract and 7742024484 for prefix separation at issuance.
+
+E confirmed the same changes after the etcdserver initializer update (#89 7745091865).
+After #94 T1, six more gRPC contracts reach the reviewed metadata change through the
+new assumptions. E approved all 26 rows and the pin baseline change (#89 7745971526).
+The deleted time.Until axiom loses its entry. The prefix generator gains a dynamic
+Error entry through the auth package initialization precondition. In the RPC error
+contract, Is takes a description whose proof mentions Error. Neither the generator
+nor its model calls that method.
 ### 2026-12-15, #94 7740193200 (ruling (a), also 7729877262), zeldovich-proving-2, etcdserver's `init.0` consumes its 19 metrics' registration rights
 
 Spec: `Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk` (trust-boundary axiom, the names-only `init.«0»` of `metrics.go`), and etcdserver's `wp_initialize'_res` (generated, `etc/gen-init.py`) with the `regQs` of every package whose import closure holds etcdserver.

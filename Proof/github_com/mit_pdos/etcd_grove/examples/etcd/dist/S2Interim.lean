@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
 
 @[expose] public section
 
@@ -132,10 +133,16 @@ def etcdLeaseGrantSpecV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGra
 `etcdLeaseGrantSpecLiveW γl` without `etcdReached`: a request with no id asked gets a reply whose id is
 not `NoLease`, live in `γl`'s history from some index, with the requested TTL. (#90, ledger 2026-12-08)
 The caller hands in its lease right at the KV names `γk`, as `etcdLeaseGrantSpecV`'s. -/
-def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+def etcdLeaseGrantSpecPlainV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
     iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
       (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗ Φ m)
+
+/-- Revocable grants let callers choose a live lease receipt or order
+a later listing after an observed prefix of the committed log. -/
+def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) :
+    w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+  fun req Φ => iprop(etcdLeaseGrantSpecPlainV γl γk req Φ ∨ leaseGrantBarrierV γl γk req Φ)
 
 /-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
 `etcdLeaseLeasesSpecLiveW γl` (the caller hands in a lower bound of the history and gets a snapshot's
@@ -194,10 +201,10 @@ theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNa
   iintro %m %hm _ Hg
   iapply H $$ %m %hm Hg
 
-theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames)
+theorem etcdLeaseGrantSpecPlainV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames)
     (hk : kvCongr γk' γk) (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
-    etcdLeaseGrantSpecLiveV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecLiveW γl) req Φ := by
-  unfold etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
+    etcdLeaseGrantSpecPlainV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecLiveW γl) req Φ := by
+  unfold etcdLeaseGrantSpecPlainV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
     leaseRightPre
   rw [kvLeaseRight_kvCongr hk]
   iintro ⟨#HKR, %hr, H⟩

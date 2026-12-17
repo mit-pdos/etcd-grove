@@ -242,7 +242,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
+      icases Hans with (⟨%Hlive, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
@@ -346,7 +346,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
+      icases Hans with (⟨%Hlive, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
@@ -391,7 +391,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iframe HpAf HQ
       isplitr
       · iexact Hhb
-      ipureintro; exact Hga
+      ipureintro; exact ⟨Hga, Hlive.2⟩
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

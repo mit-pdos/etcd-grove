@@ -139,7 +139,7 @@ theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · exfalso; rcases Hno with h | h
     · exact h hopts
     · omega
-  obtain ⟨-, rfl⟩ := Hp
+  obtain ⟨Hpnn, -, rfl⟩ := Hp
   subst hy
   -- (auth-schema-fix S1 option A) the provider's index waiter: the caller's waiter, once ready
   ihave #Hwok : auth.simpleWaitOk p γa.rdy $$ []
@@ -157,6 +157,8 @@ theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   isplitr
   · ipureintro
     exact ⟨rfl, fun _ => rfl, fun γa' h => by cases h; rfl, fun h => absurd h (by decide)⟩
+  isplitl []
+  · iexists p; iframe Hok; ipureintro; exact ⟨Hpnn, rfl⟩
   iapply (authStoreKitH_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange
     hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB
     hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT

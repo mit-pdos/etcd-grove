@@ -47,7 +47,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) := by
   intro s E ρ lg on l ctx cd tok lid
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%Hpre, #Hreq, #Hci, #Hla, #Hlok, Hltr, HRD, #Hid, Htok, Hctx, Hlib, Htk, Hspan, Hst⟩
+  wp_start as ⟨%hlm, Hupdate, #Hreq, #Hci, #Hla, #Hlok, Hltr, HRD, #Hid, Htok, Hctx, Hlib, Htk, Hspan, Hst⟩
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave ⟨⟨%eNP, #HNP, #HNPe, -⟩, -⟩ := leaseErrsB $$ Hlp
@@ -71,7 +71,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     iright
     iframe HNPe
     ipureintro; intro h; cases h
-  -- (#90, from `lease-kvswitch`) the claim is not 0: the revocation is an expiry one (`reqPropOkL`'s second form)
+  -- (#90, from `lease-kvswitch`) the claim is not 0: the revocation is an expiry one (the worker permit in `reqPropOkMC`)
   have Hclaim0 : claim ≠ W64 0 := by
     intro h; apply Hif; first | exact h | (subst h; rfl) | simp [h]
   -- (#90 r46, ledger 2026-12-09 r46) the own claim's tie: the server's lessor (`lessorOk`'s, by the field), at the
@@ -106,7 +106,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
   -- (#90 r46) `Expired`'s epoch bound: the claim (the tie's `epochLb`)
-  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, %Hnle, Hpost⟩
+  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, Hpost⟩
   · iframe Hinv Hmlb HcLb
     ipureintro; exact Hbound
   -- the slot back, for the level token
@@ -124,8 +124,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     iframe Hltr HRD Htok
     ileft; ipureintro; rfl
   -- expired: `_, err := s.raftRequest(ctx, &pb.InternalRaftRequest{LeaseRevoke: ..., LeaseRevokeClaim: claim})`,
-  -- through `reqPropOk`'s revocation form (auth off: the premise), at any claim (ledger 2026-12-07)
-  obtain ⟨hlm, hoff⟩ := Hpre
+  -- using the nonzero claim and proof that the lease expired. The stamped header may still be refused.
   (try wp_auto)
   ihave ⟨Hv0, %Hv0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v0»
   iStructNamedSuffix Hv0 "A"
@@ -234,7 +233,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       iapply (lease.renewTok_other_seg_false γl lid ε (lease.segIdx h ε) n' h x x' _
         lessorTimeN_sub_promise hxs (Ne.symm hn'))
       iframe Hrdi Hlb Htok
-    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 (Hnle rfl) hcε hE) $$
+    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 hcε hE) $$
       Hkv Hpins Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
     imodintro
     iintro -
@@ -246,27 +245,19 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     iframe Hlc2 HGe
   wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
       (apply.irrDepthOk_of_txnW_none rfl)
-      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev] as %resp %err ⟨Hltr, HRD, Hres⟩
+      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev Hupdate] as %resp %err ⟨Hltr, HRD, Hres⟩
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
-    isplitl [Hev]
-    · rw [hoff]
-      iapply reqPropOkMC_intro
-      iunfold reqPropOkM
-      try dsimp only
+    isplitl [Hev Hupdate]
+    · iunfold reqPropOkMC
+      iright
       isplitr
-      · iapply primaryStamp_other _ _ (by rw [Hk]; decide)
-      isplitl
-      rotate_left
-      · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
-      iexists (fun _ => iprop(True))
-      isplitl
-      · iunfold reqPropOk
-        iright; iright; ileft
-        iunfold reqPropOkL
-        iright
-        iframe Hev
-        ipureintro; exact ⟨⟨hlm, Hrk⟩, Hclaim0, Hshape, rfl⟩
-      ipureintro; rfl
+      · ipureintro; exact ⟨⟨⟨hlm, Hrk⟩, Hclaim0, Hshape⟩, rfl⟩
+      iframe Hev
+      iunfold expiryUpdateOn
+      iintro %hon %target %ht
+      have heq : lid = target := Option.some.inj ht
+      subst target
+      iapply Hupdate $$ %hon
     iexists _; iexact Header
   (try wp_auto)
   icases Hres with (⟨%Herr, -⟩ | ⟨%Hre, #HaE, -⟩)

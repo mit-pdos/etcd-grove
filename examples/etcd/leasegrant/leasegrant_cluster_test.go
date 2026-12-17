@@ -23,7 +23,7 @@ import (
 )
 
 // TestClusterLeaseGrant tests, on a three-member cluster, the facts the lease-grant specs claim
-// (Proof/go_etcd_io/etcd/client/v3/InvLeaseGrant.lean) on the paths Main's single member does not
+// (Proof/go_etcd_io/etcd/client/v3/InvLeaseGrant.lean) on the paths the single-member test does not
 // reach: grants proposed by a follower as well as by the leader, listings asked of followers, and
 // grants that fail at the apply.
 //
@@ -48,7 +48,7 @@ import (
 //     failed grant is listed afterwards.
 //
 // The peer listeners serve the raft and lease handlers, as in examples/etcd/lease's
-// TestClusterLeaseReads; the ports differ from it and from Main's, so the tests can run at once.
+// TestClusterLeaseReads; the ports differ from it and from the single-member test's, so the tests can run at once.
 func TestClusterLeaseGrant(t *testing.T) {
 	t.Chdir(t.TempDir())
 	walarea.ResetFamily(t, "leasegrant3") // the members' WAL areas (wal-link P2)

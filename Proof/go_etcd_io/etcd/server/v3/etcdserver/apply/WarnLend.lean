@@ -203,11 +203,11 @@ local macro "pers_arm" t:term : tactic => `(tactic| (
 
 /-- **The answer in `dispatch`'s result, lent** (a `warnKind`: its reply is in `dispatchAnswer`, or for a
 revocation in `revokeAnsR`). -/
-theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
+theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
     (log : mvcc.Log) (skip : Bool) (ar : Loc) (o : Outcome) (v : Result)
     (hk : warnKind (dispatchKind rq) = true) :
-    ar ↦□ v ∗ revokeAnsR E rq ar ∗ dispatchResult rq true log skip ar o ⊢
-      warnLent v.Resp' iprop(revokeAnsR E rq ar ∗ dispatchResult rq true log skip ar o) := by
+    ar ↦□ v ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
+      warnLent v.Resp' iprop(revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o) := by
   obtain ⟨hSz, hPut, hDel, hRange, hTxn, hCmp, -, hRev, hAE, hAD, hAS, hUA, hUD, hUC, hUG, hUR, hRA,
     hRG, hRR, hRD, -⟩ := hW
   by_cases hn : ar = null
@@ -597,11 +597,11 @@ theorem warnLend_grant (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (
       ipureintro; exact Hap
 
 /-- **`uberApplier.dispatch`'s result, lent** (a request `rqOk` admits). -/
-theorem warnLend_uber (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
+theorem warnLend_uber {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq : IRRModel)
     (log : mvcc.Log) (skip : Bool) (ar : Loc) (o : Outcome) (v : Result) (lm : lease.Mode)
     (hok : rqOk lm log rq) (hn : dispatchKind rq ≠ .none) :
-    ar ↦□ v ∗ grantRes E rq o ar ∗ revokeAnsR E rq ar ∗ dispatchResult rq true log skip ar o ⊢
-      warnLent v.Resp' iprop(grantRes E rq o ar ∗ revokeAnsR E rq ar ∗
+    ar ↦□ v ∗ grantRes E rq o ar ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
+      warnLent v.Resp' iprop(grantRes E rq o ar ∗ revokeAnsR E rq T ar ∗
         dispatchResult rq true log skip ar o) := by
   by_cases hg : dispatchKind rq = .leaseGrant
   · iintro ⟨#Har, Hg, Hrv, Hdr⟩

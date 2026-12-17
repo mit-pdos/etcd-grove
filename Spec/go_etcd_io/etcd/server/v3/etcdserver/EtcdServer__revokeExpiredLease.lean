@@ -41,14 +41,15 @@ view (`isServerReqM`), the server's claim fields and lessor (`lessorOk`: `Lookup
 lease found, borrow with the thread's level-0 token, `levelTok 0`, all the function uses of its token: ledger
 2026-12-08, ruling (4) corrected), and what `raftRequest` takes (as `LeaseRevoke.spec`'s: a reader
 slot of `leadTimeMu`, the auth store's reader resource, an id credential, the context's facts), in a
-cluster that revokes leases (`srvRevokesLeases`) with auth off (ledger 2026-12-07: the revocation goes
-through `reqPropOk`'s revocation form; the caller, `revokeExpiredLeases`, runs at auth off): some error,
-the resources given back; a non-nil one the gRPC layer can take. -/
+cluster that revokes leases. Auth-off grants already deposited the update. With auth
+enabled the worker supplies it here, for this lease only. The caller ignores errors,
+including refusal when the root credential is stale. -/
 abbrev EtcdServer.revokeExpiredLease.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (lg on : Bool) (l : GoInterface) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) (lid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      ⌜srvRevokesLeases E ρ ∧ ρ.kv.au = false⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ srvLeaseClaimInv s E.γcl ρ.kv ∗ srvLessorAddr s ↦□ l ∗
+      ⌜srvRevokesLeases E ρ⌝ ∗ (⌜ρ.kv.au = true⌝ -∗ depositAU ρ.kv lid) ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvLeaseClaimInv s E.γcl ρ.kv ∗ srvLessorAddr s ↦□ l ∗
       lessorOk ρ.kv lg on l ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ levelTok 0 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗

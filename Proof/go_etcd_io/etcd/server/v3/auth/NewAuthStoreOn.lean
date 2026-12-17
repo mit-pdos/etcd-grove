@@ -307,7 +307,7 @@ theorem newAuthStore_onT
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List AuthState),
-        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAtT stp (.on γa) P f T Wb ab BL RbA hs' ∗
+        ⌜st = authIface stp⌝ ∗ aF go!"tokenProvider" stp ↦□ tp ∗ authInv stp R (.on γa) ∗ authWRAtT stp (.on γa) P f T Wb ab BL RbA hs' ∗
         tpAdmin stp (.on γa) ∗ Post ∗ authOwn (.on γa) hs' ∗
         ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [bump stl])⌝ ∗
         -- (authkv's Main, 2026-10-30) the cost field, read-only (`BcryptCost()`'s)
@@ -636,7 +636,7 @@ theorem newAuthStore_onT
   iexists «$r0_ptr», hs'
   isplitr
   · ipureintro; rfl
-  iframe Hinv HPost Hown
+  iframe tokenProvider Hinv HPost Hown
   isplitl [Hbe2 HT Hen2 HfeA Hca]
   · iunfold authWRAtT
     iframe HT
@@ -714,7 +714,7 @@ theorem newAuthStore_on
   iintro %Φ Hpre HΦ
   iapply (newAuthStore_onT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi γa γc R P f
     T Wb A Pre Q Post hs stl hlast hfit hempty N hN BL RbA) $$ Hpre
-  iintro !> %st ⟨%stp, %hs', %Hst, #Hinv, HWR, Hrest⟩
+  iintro !> %st ⟨%stp, %hs', %Hst, -, #Hinv, HWR, Hrest⟩
   iapply HΦ
   iexists stp, hs'
   iframe Hinv Hrest

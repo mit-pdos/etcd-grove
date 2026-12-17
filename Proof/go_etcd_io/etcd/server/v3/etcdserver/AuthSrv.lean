@@ -411,7 +411,10 @@ def authStoreKitH (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ }}
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
-    {{ (st : GoInterface), RET #st; backend.bOpen d.γB qo ∗ backend.plHook d.γB func.nil ∗
+    {{ (st : GoInterface), RET #st;
+        (∃ (stp : Loc) (R : IProp GF), ⌜st = auth.authIface stp⌝ ∗
+          auth.aF go!"tokenProvider" stp ↦□ tp ∗ auth.authInv stp R M) ∗
+        backend.bOpen d.γB qo ∗ backend.plHook d.γB func.nil ∗
         authKitOut M d r ∗
         ∃ (RD : IProp GF) (stl : Loc), ⌜st = auth.authIface stl⌝ ∗ authBeOn stl d.be ∗
         authRdSupply RD ∗
@@ -474,7 +477,9 @@ abbrev authSrvTPAtH (on : Bool) : Prop :=
       (⌜err = GoInterface.nil⌝ -∗ |==> ∃ M : auth.AuthMode,
         ⌜M.isOn = on ∧ (on = true → M = .on γa) ∧
           (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
-          authStoreKitH M tp) }}
+          (∃ p : Loc, ⌜p ≠ null ∧ tp = interface.mkOk
+            (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
+            auth.simpleOk p γa.tok γa.fresh) ∗ authStoreKitH M tp) }}
 
 /-- Built servers use the simple token provider. The ordinary and lock-indexed
 kits make the same mode choice at fresh startup and restart. -/
@@ -641,7 +646,7 @@ theorem authStoreKitP_of_H (M : auth.AuthMode) (tp : GoInterface) :
     #HkW, H10, H11, H12, H13, H14, %H15, %H16⟩ HΦ
   ihave HKt := Ht $$ %lg %ab %abl %d %W %Pk %qo %r %cost %Pr %([auth.bootState, auth.bump auth.bootState] : List auth.AuthState)
     %(auth.bump auth.bootState)
-  wp_apply HKt $$ [HK H10 H11 H12 H13 H14] as %st Hpost
+  wp_apply HKt $$ [HK H10 H11 H12 H13 H14] as %st ⟨-, Hpost⟩
   · iframe HK H1 H2 H3 H4 H8 H9 HB HkW H10 H11 H12 H13 H14
     ipureintro
     refine ⟨H5, H6, H7, ?_, H16⟩
@@ -855,7 +860,7 @@ theorem authStoreKitH_on
           · exact auth.authRestartHist_empty hhR)
       (backend.authRdN - 1) hR (RbA := kitRb Pr))
     $$ [$Hpkg $Hrdok Hbk $Hcu $HwokR $HRb0 $HCreate $HT $Hwb1 $Hwb2 $Hwb3 $Hwb4 $Hcs $HtpA $HA $Hown $Hcur $Hcn]
-    as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs', #Hbc, #Htot, Hslots⟩
+    as %st ⟨%stp, %hs', %Hst, #HtpField, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs', #Hbc, #Htot, Hslots⟩
   · iframe; isplitr
     · iexact Hlg
     isplitr
@@ -954,6 +959,8 @@ theorem authStoreKitH_on
         hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) bel Pk' f' T' Wb')
     iframe Hpkg Hinv Hgu Hwr
   iapply HΦ
+  isplitl []
+  · iexists stp, R; iframe HtpField Hinv; ipureintro; exact Hst
   iframe Hopen Hhook
   isplitr
   · simp only [authKitOut]; itrivial
@@ -1230,7 +1237,7 @@ theorem authSrvTPAtP_of_H (on : Bool) (h : authSrvTPAtH (GF := GF) on) : authSrv
   isplitr
   · ipureintro; exact H1
   iintro %he
-  imod H2 $$ %he with ⟨%M, %HM, Hk⟩
+  imod H2 $$ %he with ⟨%M, %HM, -, Hk⟩
   imodintro
   iexists M
   isplitr

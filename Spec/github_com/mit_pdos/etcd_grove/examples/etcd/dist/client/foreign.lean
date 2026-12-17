@@ -8,7 +8,7 @@ the user may not write or read: `Revoke(id)`, which must be refused (`refused` p
 contract at `mid`, which takes a published auth index `n₀` (and until #84 7728922654, 2026-12-15, a lower bound of
 `mid`'s lessor). As the
 single-process `etcd_authlease.foreign.spec`, the caller refutes what would panic, with its resource `R`
-(returned): `Revoke`'s success (its result `Qr σ` and its check `writeCheckedD`), and member `mid`'s read verdict
+(returned): `Revoke`'s success (the live id at σ, its result `Qr σ` and its check `writeCheckedD`), and member `mid`'s read verdict
 granting the principal the key `forbidden` at a published index `n ≥ n₀` (what `TimeToLive`'s post says of each
 returned key). Lean-first (no Rocq counterpart); F7 stage S5, the TimeToLive check F7 (fork).
 
@@ -64,11 +64,11 @@ abbrev foreign.spec : Prop :=
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ R ∗
       writeAuD Γ.kv (principalOf cfg) (.leaseRevoke id) L₀ Qr ∗
-      □ (∀ σ : KVState, Qr σ -∗ writeCheckedD [addr] Γ γR (principalOf cfg) (irrLeaseRevoke id) L₀ -∗
+      □ (∀ σ : KVState, ⌜id ∈ σ.leases.ids⌝ -∗ Qr σ -∗ writeCheckedD [addr] Γ γR (principalOf cfg) (irrLeaseRevoke id) L₀ -∗
           R ={⊤}=∗ False) ∗
-      □ (∀ n : Nat, ⌜n₀ ≤ n⌝ -∗
+      □ (∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗ ∀ n : Nat, ⌜n₀ ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) (principalOf cfg) n
-            (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info forbidden [] .read GoInterface.nil) -∗
+            (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil) -∗
           R ={⊤}=∗ False) }}
     (App (App (App (App (Val (@! client.foreign)) (Val #cl)) (Val #who)) (Val #id)) (Val #forbidden))
   {{ RET #(); levelTok 0 ∗ R }}

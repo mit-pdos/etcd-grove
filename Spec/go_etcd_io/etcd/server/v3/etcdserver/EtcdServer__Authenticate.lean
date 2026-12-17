@@ -2,7 +2,8 @@
 `s.Authenticate(ctx, r)` (`v3_server.go`): the read index (`s.read.LinearizableReadNotify`), then,
 until the auth store's revision is the one the password was checked at, `CheckPassword(r.Name,
 r.Password)`, `GenTokenPrefix()` and `raftRequest` on `&pb.InternalRaftRequest{Authenticate:
-&pb.InternalAuthenticateRequest{Name: r.Name, SimpleToken: st}}`; a `defer` clears `r.Password`.
+&pb.InternalAuthenticateRequest{Name: r.Name, SimpleToken: st}}`. Prefix generation can return
+`ErrAuthFailed` before the proposal. The deferred password reset also runs on this path.
 Lean-first (no Rocq counterpart); C1's A4 (2026-10-31, `notes/c1-plan.md`).
 -/
 module

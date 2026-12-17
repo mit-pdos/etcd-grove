@@ -124,6 +124,9 @@ attribute [irreducible] Result.ty
 @[reducible] noncomputable def expiryEvery [GooseExts] [GoGlobalContext] : val :=
   #(W64 250000000)
 
+@[reducible] noncomputable def catchupTTL [GooseExts] [GoGlobalContext] : val :=
+  #(60 : Int)
+
 @[reducible] noncomputable def catchupFillers [GooseExts] [GoGlobalContext] : val :=
   #(20 : Int)
 
@@ -255,6 +258,12 @@ noncomputable def leaseReadCheck [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunLeaseRead [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseRead"
+
+noncomputable def catchupMissing [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.catchupMissing"
+
+noncomputable def catchupResult [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.catchupResult"
 
 noncomputable def RunLeaseCatchup [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseCatchup"

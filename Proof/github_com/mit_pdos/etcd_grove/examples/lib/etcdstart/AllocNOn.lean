@@ -35,17 +35,17 @@ raft names' fields, what `sameCluster` reads). -/
 def memberGOkOn (γ : SrvRaft) (γk : KVNames) (g : MemberG GF) : Prop :=
   ∃ r, g.γ = { γ with reg := r } ∧ g.ρ.rd.raft = ⟨{ γ with reg := r }, [], W64 0⟩ ∧
     g.ρ.rd.kv.st = γk.st ∧ g.ρ.rd.kv.c0 = γk.c0 ∧ g.ρ.rd.kv.ch0 = γk.ch0 ∧
-    g.ρ.rd.kv.log0 = γk.log0 ∧ g.ρ.rd.kv.hist = γk.hist
+    g.ρ.rd.kv.log0 = γk.log0 ∧ g.ρ.rd.kv.hist = γk.hist ∧ kvCongr g.ρ.rd.kv γk
 
 theorem sameCluster_of_gOkOn (γ : SrvRaft) (γk : KVNames) (g g' : MemberG GF)
     (h : memberGOkOn γ γk g) (h' : memberGOkOn γ γk g') : sameCluster g.ρ g'.ρ := by
-  obtain ⟨r, -, hr, h1, h2, h3, h4, h5⟩ := h
-  obtain ⟨r', -, hr', h1', h2', h3', h4', h5'⟩ := h'
+  obtain ⟨r, -, hr, h1, h2, h3, h4, h5, -⟩ := h
+  obtain ⟨r', -, hr', h1', h2', h3', h4', h5', -⟩ := h'
   refine ⟨by rw [h1, h1'], by rw [h2, h2'], by rw [h3, h3'], by rw [h4, h4'], by rw [h5, h5'],
     ?_, ?_, ?_, ?_⟩ <;> rw [hr, hr']
 
 /-- **Every member's `memberBootOn`, from the cluster's allocation with auth on**: `memberBoots_of`
-with `memberBootOn_ofM`, at the lease mode `lm` (auth-lease S4, 2026-11-16). -/
+with `memberBootOn_ofMC`, at the lease mode `lm` (auth-lease S4, 2026-11-16). -/
 theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (γm : mvcc.api.MvccName) (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName)
@@ -56,7 +56,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm) (hpo : kvPfxOk γk)
+    (Hklm : γk.lm = lm) (hpo : kvPfxOk γk)
     (Hau : γk.au = true)
     -- (#90 pg3) the cluster's lease timing constants `lt`'s
     (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt)
@@ -103,9 +103,9 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     icases Hms with ⟨Hm, Hms⟩
     icases Hws with ⟨Hw, Hws⟩
     icases Hns with ⟨⟨Hi, Hc, Hr, Hg⟩, Hns⟩
-    imod (memberBootOn_ofM γ ps ctxs (reg q) issued cnt wn fs gen γk Φs q γm (idx q) (cok q) (rev q)
+    imod (memberBootOn_ofMC γ ps ctxs (reg q) issued cnt wn fs gen γk Φs q γm (idx q) (cok q) (rev q)
         (xs (idPfxOf (W16 (uint.Z q)))) (Hx q (by simp)) Hiss Hwn Hfs Hgen Hc0 Hch Hlog Hvs
-        lm hrun hne Hklm (hpfx q (by simp)) hpo (HΦ q (by simp)) Hau lt Hlt)
+        lm hrun Hklm (hpfx q (by simp)) hpo (HΦ q (by simp)) Hau lt Hlt)
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi Hsp with ⟨%ρ, %Hρ, Hb⟩
     imod (ih (fun id h => hpfx id (List.mem_cons_of_mem _ h))
         (fun id h => HΦ id (List.mem_cons_of_mem _ h))
@@ -117,8 +117,8 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     · ipureintro
       refine ⟨by simp [Hgs.1], fun g hg => ?_⟩
       rcases List.mem_cons.1 hg with rfl | hg
-      · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hρ
-        exact ⟨reg q, rfl, h6, h1, h2, h3, h4, h5⟩
+      · obtain ⟨h1, h2, h3, h4, h5, h6, -, hcg⟩ := Hρ
+        exact ⟨reg q, rfl, h6, h1, h2, h3, h4, h5, hcg⟩
       · exact Hgs.2 g hg
     iapply BigSepL.bigSepL_cons.2
     iframe
@@ -127,8 +127,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
 the mode-`on` allocators (`alloc3On`'s), for the members `ms` whose ids are `ids` in the members'
 order, `id0` one of them: every member's `memberBootOn` at names of one cluster (`memberGOkOn`), the
 head KV names' store at the boot state and the auth history's view; (auth-lease S4, 2026-11-16) at the
-lease mode `lm`, in the revocable mode with the members' ids apart (`leaseIdsApart`) and no lease
-expiring. -/
+lease mode `lm`, in the revocable mode with the members' ids apart (`leaseIdsApart`). -/
 theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : ps.Perm ids)
     (id0 : w64) (hid0 : id0 ∈ ids)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
@@ -137,7 +136,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hnx : lm = .revocable → lease.leasesNoExpiry) (hap : lm = .revocable → leaseIdsApart ids)
+    (hap : lm = .revocable → leaseIdsApart ids)
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`srvClusterBootOn_alloc`'s)
     (ns : Bool := false)
     -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
@@ -185,7 +184,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
   ihave Hwns := (BigSepL.bigSepL_perm hperm).1 $$ Hwns
   imod (memberBootsOn_ofM γ ps ctxs issued cnt wn fs gen γk (ΦsOf ids idx) γm idx cok rev reg (xsOf ids idx)
-      hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hnx hklm hpo hau _ (kvLtOk_of_eq hlt) ids
+      hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hklm hpo hau _ (kvLtOk_of_eq hlt) ids
       (fun id hid _ => by rw [hgps]; exact idPfxOf_mem_idPfxsOf _ id hid)
       (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
     $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hwns Hns Hpis Hspr with ⟨%gs, %Hgs, Hbs⟩
@@ -243,7 +242,7 @@ theorem allocNOn (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm 
   -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (allocNOnM hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 .none
-      lease.runCfg_none (fun h => nomatch h) (fun h => nomatch h)) $$ Htie Hm Hs
+      lease.runCfg_none (fun h => nomatch h)) $$ Htie Hm Hs
     with ⟨%γ, %γk, %Φs, %γn, %gs, Hp, -, Hr⟩
   imodintro
   iexists γ, γk, Φs, γn, gs
@@ -264,11 +263,12 @@ theorem memberPresOn_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : Li
         bootPremiseOn N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
       (□ ∀ lid : w64, netHttpOk γn lid) -∗
       ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id m) -∗
+      (□ ∀ g : MemberG GF, ⌜g ∈ gs⌝ -∗ authExpiryCap true g.ρ.kv) -∗
       ([∗list] m ∈ ms, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn) -∗
       [∗list] x ∈ ms.zip gs, memberPreOn N tok ms0 ps bootLog ctxs dir Φs γn x m := by
   induction ms generalizing gs ids with
   | nil =>
-    iintro _ _ _ _
+    iintro _ _ _ _ _
     simp only [List.zip_nil_left]
     iempintro
   | cons m' ms ih =>
@@ -277,7 +277,7 @@ theorem memberPresOn_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : Li
     | cons g gs =>
       subst hids
       simp only [List.map_cons]
-      iintro Hbp #Hnet Hb Hf
+      iintro Hbp #Hnet Hb #Hex Hf
       ihave Hbp := BigSepL2.bigSepL2_cons.1 $$ Hbp
       ihave Hb := BigSepL.bigSepL_cons.1 $$ Hb
       ihave Hf := BigSepL.bigSepL_cons.1 $$ Hf
@@ -288,9 +288,13 @@ theorem memberPresOn_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : Li
       iapply BigSepL.bigSepL_cons.2
       isplitl [Hbp1 Hb1 Hf1]
       · iunfold memberPreOn
+        ihave #Hcap := Hex $$ %g %(by simp)
+        iframe Hcap
         iframe
         iapply Hnet
-      iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb Hf
+      iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb [] Hf
+      iintro !> %g' %hg
+      iapply Hex $$ %g' %(List.mem_cons_of_mem _ hg)
 
 /-- **A member's KV names are at its boot bundle's lease mode, with auth on** (`memberBootOn`'s
 `lease.runCfg`). -/
@@ -332,7 +336,7 @@ theorem etcdKV_member (γ : SrvRaft) (γk : KVNames) (g : MemberG GF) (h : membe
 /-- The client's view of the auth history at the cluster's KV names is the one at a member's. -/
 theorem authHistView_member (γ : SrvRaft) (γk : KVNames) (g : MemberG GF) (h : memberGOkOn γ γk g)
     (hs : List auth.AuthState) : authHistView (GF := GF) γk hs ⊢ authHistView g.ρ.rd.kv hs := by
-  obtain ⟨-, -, -, -, -, -, -, h5⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, h5, -⟩ := h
   unfold authHistView
   rw [h5]
 

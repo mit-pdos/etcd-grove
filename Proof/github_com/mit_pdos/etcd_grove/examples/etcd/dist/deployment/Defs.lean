@@ -58,9 +58,6 @@ def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6)
 /-- `grantsLeases(k)`. -/
 def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9)
 
-/-- `needsNoExpiry(k)`. -/
-def kindNeedsNoExpiry (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8)
-
 /-- `NodeCount(w)`. -/
 def Workload.goNodeCount (w : Workload) : w64 :=
   if w.kind = W64 0 ∨ w.kind = W64 1 ∨ w.kind = W64 2 then w.clients
@@ -81,14 +78,13 @@ instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsO
 
 /-- What `compatible(ws)` returning `true` says: the kinds distinct; a kind that is `alone` the only
 workload; beside a kind that `needsSoleWriter` or `grantsLeases` (at another index) no kind that
-`writesKeys`; not both `LeaseExpiry` and a kind that `needsNoExpiry`. -/
+`writesKeys`. -/
 def goCompatible (ws : List Workload) : Prop :=
   (ws.map Workload.kind).Nodup ∧
   (∀ w ∈ ws, kindAlone w.kind = true → ws.length = 1) ∧
   (∀ (i j : Nat) (w x : Workload), ws[i]? = some w → ws[j]? = some x → i ≠ j →
     (kindNeedsSoleWriter w.kind = true ∨ kindGrantsLeases w.kind = true) →
-    kindWritesKeys x.kind = false) ∧
-  ¬ ((∃ w ∈ ws, w.kind = W64 9) ∧ ∃ w ∈ ws, kindNeedsNoExpiry w.kind = true)
+    kindWritesKeys x.kind = false)
 
 /-- `RaftIdOk(id)`: `id` is neither of raft's local message targets (`math.MaxUint64`,
 `math.MaxUint64 - 1`), which raft v3.7's `Config.validate` refuses as a node's id. -/

@@ -26,10 +26,7 @@ lock's, half its user's, `lessorBeOn`, which the lent part `Ln` lends: the lease
 returns, of slices of leases each of which met the lessor's grant guard `GA` (D19n, 2026-10-18:
 the expiry loop sends only non-empty slices of leases of its map; until then no logical content;
 the lease-expiry plan's X3, 2026-11-04: the slice and each lease's `ID` read-only, `expiredLeases`);
-a server whose guard is `False` receives nothing from it. (The lease-grant plan, 2026-11-02, D1)
-A slice is sent only once a lease has expired, so each also refutes the deployment premise
-`leasesNoExpiry` (no lease granted in the run expires before the run ends): a server whose guard
-implies that premise receives nothing either.
+a server whose guard is `False` receives nothing from it.
 -/
 module
 
@@ -50,8 +47,6 @@ namespace EtcdGrove
 namespace lease
 
 open Iris Iris.BI Iris.ProofMode
-
--- `leasesNoExpiry`: `LessorTime.lean` (moved 2026-12-08, lease timing stage B: the seals of `lessorTimeInv` record its negation).
 
 -- `Mode`: `InvLessor.lean` (moved 2026-11-04, X7 option (iii): `KVNames` and `AEnv` name it).
 
@@ -252,11 +247,10 @@ theorem expiredLeases_read (GA : w64 → IProp GF) (ls : GoSlice) :
 
 /-- The lessor's `expiredC` (persistent): read-only, a channel of slices of leases each meeting the
 grant guard `GA` (D19n; the lease-expiry plan's X3, 2026-11-04: the slice's elements, read-only,
-with their `ID`s, `expiredLeases`; until then only "some lease of each meets `GA`"), (the lease-grant
-plan's D1, 2026-11-02) each sent only once a lease has expired, so refuting `leasesNoExpiry`. -/
+with their `ID`s, `expiredLeases`). -/
 def lessorExpiredC (lp : Loc) (GA : w64 → IProp GF) : IProp GF :=
   iprop(∃ (c : GoChan) (γc : ChanNames), lF go!"expiredC" lp ↦□ c ∗
-    isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)))
+    isChanBag γc c (V := GoSlice) (expiredLeases GA))
 
 instance lessorExpiredC_persistent (lp : Loc) (GA : w64 → IProp GF) :
     Persistent (lessorExpiredC (GF := GF) lp GA) := by

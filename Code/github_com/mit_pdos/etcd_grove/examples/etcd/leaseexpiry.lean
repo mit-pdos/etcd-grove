@@ -45,7 +45,7 @@ noncomputable def holdToken [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def Main [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/leaseexpiry.Main"
 
-/-- holdToken is the run's thread token's goroutine (as in examples/etcd/leasegrant).
+/-- holdToken keeps the run's thread token alive.
 
     go: leaseexpiry.go:48:6 -/
 noncomputable def holdToken.impl [GooseExts] [GoGlobalContext] : val :=

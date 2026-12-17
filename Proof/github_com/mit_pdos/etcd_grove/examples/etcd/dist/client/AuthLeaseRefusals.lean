@@ -128,21 +128,22 @@ theorem refused_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : Li
     (hpre : Lset <+: L₀) (hadm : admStates γk Lset = hs)
     (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hop : opChecksLeaseD (GF := GF) γk P op L) (hPw : ∀ u, userOk P u → etcd_auth.akUser who u)
-    (hcell : ∀ σ ids ps gs d, CellOk σ ids ps gs d → pre <+: ids → ps0.length ≤ ps.length →
+    (hcell : ∀ σ ids ps gs d, CellOk σ ids ps gs d → pre <+: ids → ps0.length ≤ ps.length → L ∈ σ.leases.ids →
       leaseOf k σ.kvs = some L ∧ L ≠ W64 0)
-    (hw2 : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v" ∨ (who = go!"u" ∧ ¬ etcd_auth.inRangeK k)) :
+    (hw2 : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v" ∨ (who = go!"u" ∧ ¬ etcd_auth.inRangeK k))
+    (hskip : ∀ σ : KVState, L ∉ σ.leases.ids → kvOpStep op σ = σ) :
     cellInv γk γc ∗ monoListLbOwn γc.ids pre ∗ monoListLbOwn γc.ps ps0 ∗ authHistFrozen γk γz hs ⊢
-      writeAuD γk P op L₀ Q := by
+      writeAuD γk P op L₀ (orMissing L Q) := by
   iintro ⟨#Hinv, #Hi0, #Hp0, #Hz⟩
-  ihave #Hau := cell_refusedAu γk γc op (opGrantD γk P op L₀) Q $$ []
+  ihave #Hau := cell_refusedLeaseAu γk γc op (opGrantD γk P op L₀) Q L hskip $$ []
   · isplitl []
     · iexact Hinv
-    iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
+    iintro !> %σ %ids %ps %gs %d %HS %hlive Hids Ha HG
     ihave %Hpre := ids_of_lb γc ids pre $$ Hids Hi0
     iunfold cellAuth at Ha
     icases Ha with ⟨Hp, -, -, -⟩
     ihave %Hps := len_of_lb γc ps ps0 $$ Hp Hp0
-    obtain ⟨hk, hL⟩ := hcell σ ids ps gs d HS Hpre Hps
+    obtain ⟨hk, hL⟩ := hcell σ ids ps gs d HS Hpre Hps hlive
     ihave HG := hop L₀ σ $$ HG
     icases HG with ⟨%rq, %hrq, HG⟩
     imod (akGrantedL_of_writeGrantGD γk γz hs Lset L₀ r P who rq σ cellM authHistN_cellM hpre hadm hst hPw)
@@ -153,7 +154,7 @@ theorem refused_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : Li
   iexact Hau
 
 /-- **A revocation of `Lu` by `who`** (v, or the anonymous client) **under the cell** (the dist
-`revokeLu_update`): refuted while `a/lease` holds `Lu`, a no-op after u's revocation; it tells `revoked`. -/
+`revokeLu_update`): refuted while `a/lease` holds `Lu`, a no-op if the lease is already absent. -/
 theorem revokeLu_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (Lz Lu : w64)
     (ps0 : List Nat) (h3 : 3 ≤ ps0.length)
@@ -162,7 +163,7 @@ theorem revokeLu_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : L
     (hPw : ∀ u, userOk P u → etcd_auth.akUser who u)
     (hwho : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v") :
     cellInv γk γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.ps ps0 ∗ authHistFrozen γk γz hs ⊢
-      writeAuD (GF := GF) γk P (.leaseRevoke Lu) L₀ (revoked γc) := by
+      writeAuD (GF := GF) γk P (.leaseRevoke Lu) L₀ (orMissing Lu (revoked γc)) := by
   iintro ⟨#Hinv, #Hi0, #Hp0, #Hz⟩
   ihave #Hau := cell_revokeLuAu γk γc Lz Lu ps0 h3 (opGrantD γk P (.leaseRevoke Lu) L₀) $$ []
   · iframe Hinv Hi0 Hp0
@@ -229,9 +230,9 @@ theorem cell_seen_now (γk : KVNames) (γc : CellNames) (ps1 : List Nat) (E : Co
   iframe Hidl Hpl Hgl Hdl Hvl
   ipureintro; exact ⟨HS.1, Hpp.2, Nat.zero_le _⟩
 
-/-- **A state the cell saw after root's attachment has `z/lease` on `Lz`** (authlease's `seen_z`). -/
+/-- **A state the cell saw after root's attachment keeps `z/lease` exactly while `Lz` lives** (authlease's `seen_z`). -/
 theorem seenD_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz : w64) (h1 : 1 ≤ ps1.length) :
-    cellSeen (GF := GF) γc ps1 d1 σ ∗ monoListLbOwn γc.ids [lz] ⊢ ⌜leaseOf zK σ.kvs = some lz⌝ := by
+    cellSeen (GF := GF) γc ps1 d1 σ ∗ monoListLbOwn γc.ids [lz] ⊢ ⌜Attached σ zK lz⌝ := by
   iintro ⟨H, #Hl⟩
   iunfold cellSeen at H
   icases H with ⟨%ids, %ps, %gs, %d, %h, #Hil, -⟩
@@ -239,7 +240,7 @@ theorem seenD_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz
   ipureintro
   obtain ⟨hok, hps, -⟩ := h
   have hp1 : 1 ≤ ps.length := Nat.le_trans h1 hps.length_le
-  have hz := hok.1.z_at hp1
+  have hz := hok.1.z_key hp1
   have hi1 := hok.1.ps_ids.2.1 hp1
   have hl : lzOf ids = lz := by
     rcases Hc with ⟨t, ht⟩ | ⟨t, ht⟩
@@ -247,7 +248,7 @@ theorem seenD_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz
       | nil => simp at hi1
       | cons a r => simp at ht; simp [lzOf, ht.1]
     · subst ht; simp [lzOf]
-  rw [hz, hl]
+  exact hl ▸ hz
 
 /-- **A state the cell saw after u's revocation has neither `a/lease` nor `a/txn`** (authlease's
 `seen_gone`). -/

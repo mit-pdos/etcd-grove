@@ -1146,7 +1146,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hRevL : runRevokeLaw (hG := hG) HkSp TMt := by exact runRevokeLaw_default) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht := by
   intro K s γ ci TM C E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
-  wp_start as ⟨%hP, Hpre, Htok⟩
+  wp_start as ⟨%hP, #HexReady, Hpre, Htok⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨hM, hRB⟩ := hP
   iunfold isServerRunCL at Hpre
@@ -1772,11 +1772,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     iunfold named
     iintro !> ⟨H, -⟩
     iexact H
-  -- `leases := <-expiredLeaseC` (the lease-expiry plan's X1, 2026-11-04; until then dead in every
-  -- mode): a slice of expired leases under the server's grant guard (`lessorOk`), so the cluster
-  -- grants leases and the deployment never enables auth (`ρ.kv.au = false`); by the lease mode (`lease.runCfg`): `none` grants none (dead),
-  -- `mono` lets none expire (dead: `leasesNoExpiry`), `revocable` revokes them
-  -- (`revokeExpiredLeases`, through the open premise `srvRevokeOpen`)
+  -- A nonempty expiry batch rules out the no-grant mode. Every running
+  -- server that grants leases has a revocation worker.
   iapply BigAndL.bigAndL_cons.2
   isplit
   · simp only [chan.blockingClausePre]
@@ -1787,12 +1784,10 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     · iapply is_bag_is_chan $$ Helc
     iapply bag_recv_au γel elc _ _ $$ [$Hlc1 $Hlc2] Helc
     inext
-    iintro %ls ⟨%Hnx, #Hls⟩
-    -- (auth-lease S3c; no-mode N3 m5a: keyed on the deployment's auth setting `ρ.kv.au`, the fields' grant
-    -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ leasesNoExpiry`
-    -- and the slice's guard
-    ihave %Hg := srvGrantGuard_expired_off E.lg ρ.kv.au ls $$ []
-    · iframe Hls; ipureintro; exact Hnx
+    iintro %ls #Hls
+    -- A nonempty expiry batch implies that this cluster grants leases.
+    -- The worker obtains its authorization separately at Start.
+    ihave %Hg := srvGrantGuard_expired E.lg ρ.kv.au ls $$ Hls
     ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp
       (TMt γr.raft.raft.cl tag0) _ $$ Hsrv
     obtain ⟨mo, Hmo⟩ := Hslg
@@ -1801,11 +1796,11 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       have h1 : γr.kv.lg = false := by rw [KVNames.lg_eq, lease.runCfg_lm Hmo]; rfl
       have h2 : γr.kv.lg = E.lg := by simp only [KVNames.lg, apply.AEnv.lg, Hlgt.2]
       iexfalso; ipureintro
-      rw [h1, Hg.1] at h2
+      rw [h1, Hg] at h2
       exact Bool.false_ne_true h2
     | mono =>
       iexfalso; ipureintro
-      exact Hnx (lease.runCfg_noExpiry Hmo)
+      exact lease.runCfg_ne_mono Hmo rfl
     | revocable =>
       -- (revoke-open, 2026-11-06) the revocation with `#Hrvk` and the loop's thread token
       obtain ⟨hlev, hrevo⟩ := lease.runCfg_revoke Hmo
@@ -1817,7 +1812,13 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       (try wp_auto)
       wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls _ tag0 _ $$ [Htok] as Htok
       · iframe #; iframe Htok
-        ipureintro; exact ⟨hlm, hlev, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨hlm, hlev⟩
+        iintro !>
+        iunfold srvExpiryReady at HexReady
+        iapply HexReady $$ %hlm []
+        ihave ⟨#HreqEx, #HrdEx⟩ := srvRevokeCtx_viewsM s E ρ γr γg $$ Hrvk
+        iapply srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ [$HreqEx $HrdEx]
       (try wp_auto)
       wp_for_post
       iframe

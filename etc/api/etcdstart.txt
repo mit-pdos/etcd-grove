@@ -118,6 +118,9 @@ importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLea
 # `ServedLease` (`kv_served`, `kv_lease_served*`)
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLinked
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+# The served grant's listing floor and the expiry worker supplied at first start and restart (#89).
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.GrantObserve
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 # (auth-lease S4, 2026-11-19) the Lease service registered with auth on: `etcdLeaseServedOn` (defs) and
 # `lease_served_on` (over linked results)
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseOn

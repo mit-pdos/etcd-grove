@@ -23,9 +23,9 @@ theorem tokRegistry_R1Upd (r : ServerRaftNames) (γa : auth.AuthNames) (cl : Opt
     tokRegistry (GF := GF) r γa.tok ⊢ R1Upd γa cl := by
   subst cl
   unfold R1Upd
-  iintro #Hi !> %E %t %u %hE #Ht -
+  iintro #Hi !> %E %t %u %hE #Ht %htpos
   ihave %hs := auth.tokIssued_shape γa t u $$ Ht
-  imod tokRegistry_lookup r γa t u E hE $$ [$Hi $Ht] with #Ho
+  imod tokRegistry_lookup r γa t u E hE htpos $$ [$Hi $Ht] with #Ho
   iunfold tokOrigin at Ho
   icases Ho with ⟨%L, %m, %rq, %am, %x, #HL, %hp⟩
   obtain ⟨ht, hd, hdec, ham, hx, h1, rfl, rfl⟩ := hp
