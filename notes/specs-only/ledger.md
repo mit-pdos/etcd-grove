@@ -49,7 +49,7 @@ One entry per defect, newest first, in this format:
   holder of the whole right (the writer side, `Defrag`) can set a mark, and a deleter's share proves the mark
   unset. `Defrag` sets it (`D0 = ∅`) once its `ForceCommit` (`backend.go:735`, after the `Lock`) has committed
   the deletes compactions left pending, raises `D0` to the image its bulk-read transaction sees at `Begin`
-  (the bulk-read lemma), and clears it before `Unlock`. From the mark and (1), every key committed in a
+  (the bulk-read lemma: `bbolt.DB.Begin(false)`'s atomic update over `boltStateV`, the step `backend.Snapshot`'s proof (2026-11-21, B4) already takes with the commit invariant open to run `reg_take`, factored out with a caller-chosen ghost update at the committed data, so that `Snapshot`'s proof and `Defrag`'s share it), and clears it before `Unlock`. From the mark and (1), every key committed in a
   safe-range bucket after the bulk read is above every key of `D0`, and `D0` is still committed at the
   catch-up: its correctness. All untrusted (proved specs); no axiom, no trusted text, no top-level statement changed.
 - **Decision:** pending (coordinator-E, #92).
