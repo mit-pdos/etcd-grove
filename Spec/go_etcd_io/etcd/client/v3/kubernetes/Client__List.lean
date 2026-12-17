@@ -6,7 +6,8 @@ prefix)` from the continue key (or the prefix) at `opts.Revision` (`0`: the late
 The answer is about the state `σ` the update fired at: its revision is the response's, the page
 of `σ`'s store at the read revision (`listRespIs`; the `Kvs` slice owned: `appendChunk` writes it);
 an error is the client's, with the future-revision soundness (`rangeErrSound`) for a non-empty
-prefix on members that refuse no request (`noRefusalAt`; k8s 7e-1). The continue key is
+prefix on members that refuse no range (`noRefusalFor`, the `noRefusalAt` certificate or the
+`Range` entries flagged, #92; k8s 7e-1). The continue key is
 none or has the prefix (review of 2026-11-10, which refuted the statement without this premise: the
 client reads the raw range `[Continue, GetPrefixRangeEnd prefix)`, so a key below the prefix returns
 and counts keys outside it; the store's continue keys are `DecodeContinue`'s `keyPrefix ++ ...` and
@@ -60,7 +61,8 @@ abbrev Client.List.spec : Prop :=
           (if opts.Continue' = [] then pfx else opts.Continue')) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
         go_etcd_io.etcd.cache.v3.errCellOk err ∗
-        (⌜pfx ≠ [] ∧ ∀ x ∈ ms, noRefusalAt x.addr⌝ → rangeErrSound opts.Revision' Q err))) }}
+        (⌜pfx ≠ []⌝ → noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map client.SrvAt.addr) -∗
+          rangeErrSound opts.Revision' Q err))) }}
 
 end spec
 

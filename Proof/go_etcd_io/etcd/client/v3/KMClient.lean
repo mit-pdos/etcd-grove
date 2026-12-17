@@ -86,9 +86,11 @@ theorem isKv_of_regs [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumpti
   iintro ⟨#Ho, #Hr⟩
   imodintro
   iapply (isKv_of_members api γk true (srvsAt addr E γr cid mid)
-    (fun x hx => by obtain ⟨a, -, rfl⟩ := srvsAt_mem hx; exact hst) (fun h => by cases h) hrb)
+    (fun x hx => by obtain ⟨a, -, rfl⟩ := srvsAt_mem hx; exact hst) hrb)
   rw [srvsAt_addr]
   iframe #
+  unfold kvDupNR
+  ileft; ipureintro; rfl
 
 end proofs
 

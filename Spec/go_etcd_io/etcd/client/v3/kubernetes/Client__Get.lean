@@ -10,7 +10,8 @@ is about the state `σ` the update fired at (`□ Q σ`): its revision is the re
 revision read (`σ.readRev`), and its key-value of `key` at the revision read the response's `KV`
 (`nil` if there is none). Or an error of the client (`clientErr`, `statusErrOk`: its `Error()`
 returns some string; `errCellOk`: no caller's `errors.New` value, D37), which, for a non-empty key
-on members that refuse no request (`noRefusalAt`), is mvcc's future-revision error only if the
+on members that refuse no range (`noRefusalFor`: the `noRefusalAt` certificate or the
+entries flagged, `isGrpcRpcsNR`, #92), is mvcc's future-revision error only if the
 update fired at a state below the revision asked (`rangeErrSound`, for some prophesied pair).
 
 **The update knows the response** (D30n, 2026-10-23): `Get` prophesies its response's revision
@@ -74,7 +75,7 @@ abbrev Client.Get.spec : Prop :=
         kvOut resp.KV' (mvcc.findKey key (σ.at (σ.readRev opts.Revision')).kvs)) ∨
       ⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
         go_etcd_io.etcd.cache.v3.errCellOk err ∗
-        (⌜key ≠ [] ∧ ∀ x ∈ ms, noRefusalAt x.addr⌝ →
+        (⌜key ≠ []⌝ → noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map client.SrvAt.addr) -∗
           k8s.rangeErrSound opts.Revision' (fun R σ => ∃ m, Q R m σ) err)) }}
 
 end spec

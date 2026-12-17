@@ -127,9 +127,8 @@ theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T 
       iexact Hau
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iexact Hau
   inext
@@ -335,9 +334,8 @@ theorem client_delete_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) 
       iexact Hau
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iexact Hau
   inext
@@ -437,9 +435,9 @@ theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) 
       iexact Hu
     · iright
       iunfold txnWriteOnce at Ho
-      icases Ho with %Hnr
+      icases Ho with #Ho
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iexact Hu
   inext

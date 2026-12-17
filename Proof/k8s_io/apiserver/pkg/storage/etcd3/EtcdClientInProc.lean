@@ -126,9 +126,9 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     unfold txnReqPre client.txnUpd
     iright
     iunfold client.txnWriteOnce at Hone
-    icases Hone with %Hnr
+    icases Hone with #Hone
     isplitl []
-    · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+    · iexact Hone
     inext
     iexact Hau'
   inext
@@ -176,6 +176,8 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 def inProcEtcd [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (ms : List (client.SrvAt GF)) (V : client.WEnv GF) : K8sEtcd GF where
   kvs := ms.map (fun x => x.γr.kv)
+  -- read by none of the laws (#92: a range error's soundness is the handle's, `clientWriteOnce`'s
+  -- `kvWriteNR`); `True` once the `noRefusalAt` certificate is deleted
   live := ∀ x ∈ ms, noRefusalAt x.addr
   eps := ms.map client.SrvAt.addr
   handle cl := iprop(isNewClient cl (ms.map client.SrvAt.addr) V ∗
@@ -209,19 +211,51 @@ theorem inProcEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
   get := by
     intro _ _ kc ci cd key opts Q h1 h2
     simp only [inProcEtcd, BigAndL.bigAndL_map]
-    iintro %Φ ⟨#P1, #P2, Hlt, ⟨#Hnc, -, #Hregs⟩, #Hctx, #Hce, Hau⟩ HΦ
+    iintro %Φ ⟨#P1, #P2, Hlt, ⟨#Hnc, #Hwo, #Hregs⟩, #Hctx, #Hce, Hau⟩ HΦ
     iapply (wp_Get kc ms V ci cd key opts Q h1 h2) $$ [Hlt Hau] [HΦ]
     · iframe Hlt Hau
       iframe #
-    · iexact HΦ
+    -- the range-error soundness on the handle's no-refusal (`clientWriteOnce`: `kvWriteNR`, #92)
+    inext
+    iintro %resp %err ⟨Hlt, Hout⟩
+    iapply HΦ
+    iframe Hlt
+    icases Hout with (Hok | ⟨%Hne, %Hce', #Hse, #Hcl, Hs⟩)
+    · ileft; iexact Hok
+    iright
+    iframe Hse Hcl
+    isplitl []
+    · ipureintro; exact Hne
+    isplitl []
+    · ipureintro; exact Hce'
+    iintro %Hk
+    iapply Hs $$ %Hk.1
+    iunfold client.clientWriteOnce at Hwo
+    iapply (kvWriteNR_range (GF := GF) _) $$ Hwo
   list := by
     intro _ _ kc ci cd pfx opts Q h1 h2 h3 h4 h5
     simp only [inProcEtcd, BigAndL.bigAndL_map]
-    iintro %Φ ⟨#P1, #P2, Hlt, ⟨#Hnc, -, #Hregs⟩, #Hctx, #Hce, Hau⟩ HΦ
+    iintro %Φ ⟨#P1, #P2, Hlt, ⟨#Hnc, #Hwo, #Hregs⟩, #Hctx, #Hce, Hau⟩ HΦ
     iapply (wp_List kc ms V ci cd pfx opts Q h1 h2 h3 h4 h5) $$ [Hlt Hau] [HΦ]
     · iframe Hlt Hau
       iframe #
-    · iexact HΦ
+    -- the range-error soundness on the handle's no-refusal (`clientWriteOnce`: `kvWriteNR`, #92)
+    inext
+    iintro %resp %err ⟨Hlt, Hout⟩
+    iapply HΦ
+    iframe Hlt
+    icases Hout with (Hok | ⟨%Hne, %Hce', #Hse, #Hcl, Hs⟩)
+    · ileft; iexact Hok
+    iright
+    iframe Hse Hcl
+    isplitl []
+    · ipureintro; exact Hne
+    isplitl []
+    · ipureintro; exact Hce'
+    iintro %Hk
+    iapply Hs $$ %Hk.1
+    iunfold client.clientWriteOnce at Hwo
+    iapply (kvWriteNR_range (GF := GF) _) $$ Hwo
   optimisticPut := by
     intro _ _ kc ci cd key vsl val rev opts Q h1 h2 h3
     simp only [inProcEtcd, BigAndL.bigAndL_map]

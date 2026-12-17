@@ -2058,6 +2058,14 @@ instance noRefusalFor_persistent (method : GoString) (addr : List GoString) :
     Persistent (noRefusalFor (GF := GF) method addr) := by
   unfold noRefusalFor; infer_instance
 
+/-- Refusal-free endpoints refuse no method (the pure disjunct, `noRefusalAt`; it goes with it, #92). -/
+theorem noRefusalFor_of_pure (method : GoString) (addr : List GoString) (h : ∀ a ∈ addr, noRefusalAt a) :
+    ⊢ noRefusalFor (GF := GF) method addr := by
+  unfold noRefusalFor
+  iintro
+  ileft
+  ipureintro; exact h
+
 /-- **The retry interceptor's error outcome** (k8s 7e-1): the caller's `Ψe` at a returned error's
 description when it is a handler's (`handlerDescs`), for a KV method that no endpoint refuses
 (`noRefusalFor`: refusal-free endpoints, `noRefusalAt`, or the method's entries flagged as never
@@ -2191,6 +2199,16 @@ theorem kvWriteNR_of_pure (addr : List GoString) (h : ∀ a ∈ addr, noRefusalA
   ileft
   ipureintro; exact h
 
+/-- `ipureintro` proves `kvWriteNR` from refusal-free endpoints (#92: so that the producers of the pure
+certificate, `iunfold clientWriteOnce; ipureintro`, compile unchanged while `writeOnce` and its kin read
+the flag form; it goes with the pure disjunct). -/
+instance kvWriteNR_fromPure (addr : List GoString) {ioφ : Iris.ProofMode.InOut} :
+    Iris.ProofMode.FromPure (PROP := IProp GF) false (kvWriteNR addr) ioφ (∀ a ∈ addr, noRefusalAt a) where
+  from_pure := by
+    show iprop(⌜∀ a ∈ addr, noRefusalAt a⌝) ⊢ kvWriteNR addr
+    iintro %h
+    iapply (kvWriteNR_of_pure (GF := GF) addr h)
+
 /-- A `*kv`'s write method is refused by no endpoint. -/
 theorem kvWriteNR_for (addr : List GoString) (method : GoString)
     (hm : method = go!"/etcdserverpb.KV/Put" ∨ method = go!"/etcdserverpb.KV/DeleteRange" ∨
@@ -2248,7 +2266,7 @@ instance etcdInterceptorOkM_persistent (md : AttemptMode) (ic : GoFunc) :
 
 /-- **The retry interceptor's contract for a write on a refusal-free connection** (persistent;
 2026-10-21, D29): as `etcdInterceptorOk`, for the caller's ordinary `▷ Spec m Φ`, whatever the
-retry bound, when every address of the connection is refusal-free (`noRefusalAt`) and the call
+retry bound, when no address of the connection refuses the method (`noRefusalFor`) and the call
 options hold only scalars (`scalarOpts`): the call's policy is the default `nonRepeatable`, and
 the interceptor sends it again only after a refusal, which such a connection never returns. -/
 def etcdInterceptorOkW (ic : GoFunc) : IProp GF := etcdInterceptorOkM .write ic

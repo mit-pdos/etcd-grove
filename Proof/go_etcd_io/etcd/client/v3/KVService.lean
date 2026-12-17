@@ -1324,27 +1324,33 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **A write through the `*kv` `api` sent at most once** (persistent; D29): a client of
-refusal-free members (any retry bound). -/
+/-- **A write through the `*kv` `api` sent at most once** (persistent; D29): no endpoint refuses a
+write (`kvWriteNR`: refusal-free members, or the KV methods' entries flagged, `isGrpcRpcsNR`, #92; any
+retry bound). -/
 def writeOnce (api : Loc) (addrs : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addrs, noRefusalAt a⌝)
+  kvWriteNR addrs
 
 instance writeOnce_persistent (api : Loc) (addrs : List GoString) :
     Persistent (writeOnce (GF := GF) api addrs) := by
   unfold writeOnce; infer_instance
 
-/-- **`New`'s client `cl` sends a write at most once** (persistent; D29): a client of refusal-free
-members (any retry bound). -/
+/-- **`New`'s client `cl` sends a write at most once** (persistent; D29): no endpoint refuses a write
+(`kvWriteNR`, #92; any retry bound). -/
 def clientWriteOnce (cl : Loc) (addrs : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addrs, noRefusalAt a⌝)
+  kvWriteNR addrs
 
 instance clientWriteOnce_persistent (cl : Loc) (addrs : List GoString) :
     Persistent (clientWriteOnce (GF := GF) cl addrs) := by
   unfold clientWriteOnce; infer_instance
 
-/-- **A transaction through the `*txn` `tp` sent at most once** (D29): refusal-free members. -/
+/-- **A transaction through the `*txn` `tp` sent at most once** (D29): no endpoint refuses a write
+(`kvWriteNR`, #92). -/
 def txnWriteOnce (tp : Loc) (addrs : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addrs, noRefusalAt a⌝)
+  kvWriteNR addrs
+
+instance txnWriteOnce_persistent (tp : Loc) (addrs : List GoString) :
+    Persistent (txnWriteOnce (GF := GF) tp addrs) := by
+  unfold txnWriteOnce; infer_instance
 
 /-- **etcd's KV registrations at a member** (persistent): etcd's `Put`, `Range`, `DeleteRange`,
 `Txn` and (the client's `kv.Compact`, 2026-11-01) `Compact` at its address, at its apply
@@ -1764,39 +1770,32 @@ instance rangeErrΨ_persistent (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (
   unfold rangeErrΨ; infer_instance
 
 /-- **What a failed range tells its caller** (persistent; k8s 7e-1, the Draft's §2.3): an error on
-a client of refusal-free members (`noRefusalAt`) has the error outcome at its description
+a client whose endpoints refuse no range (`noRefusalFor`: refusal-free members, `noRefusalAt`, or the
+`Range` entries flagged, `isGrpcRpcsNR`, #92) has the error outcome at its description
 (`rangeErrΨ`), or (incomingof Part B, approved by the user 2026-11-17 via etcd-grove-03) is the
 context's error, which `ContextError` returns as it is (of a context error's shape, `ctxErrShape`: no
 `EtcdError` and no `Is` method, so `errors.Is` against an `EtcdError` is false of it). -/
 def rangeErrOut (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil ∧ ∀ x ∈ ms, noRefusalAt x.addr⌝ →
+  iprop(⌜err ≠ GoInterface.nil⌝ → noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr) -∗
     ((∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ rangeErrΨ ms c F o Q d) ∨
       ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝))
 
-instance rangeErrOut_persistent (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : OpFull)
-    (Q : KVState → IProp GF) (err : GoInterface) : Persistent (rangeErrOut ms c F o Q err) := by
-  unfold rangeErrOut; infer_instance
-
-/-- The interceptor's outcome at `rangeErrΨ`, on refusal-free members, is `rangeErrΨ` at the error's
-description (a description that is no handler's is neither of `rangeErrΨ`'s). -/
+/-- The interceptor's outcome at `rangeErrΨ`, on members refusing no range (`noRefusalFor`), is
+`rangeErrΨ` at the error's description (a description that is no handler's is neither of `rangeErrΨ`'s). -/
 theorem rangeErrΨ_of_ifc (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : OpFull)
-    (Q : KVState → IProp GF) (err : GoInterface) (h : ∀ x ∈ ms, noRefusalAt x.addr) :
-    ifcErrOut go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr) (rangeErrΨ ms c F o Q) err ⊢
+    (Q : KVState → IProp GF) (err : GoInterface) :
+    noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr) ⊢
+    ifcErrOut go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr) (rangeErrΨ ms c F o Q) err -∗
       ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ rangeErrΨ ms c F o Q d := by
   unfold ifcErrOut
-  iintro ⟨%d, #Hd, H⟩
+  iintro #Hnr ⟨%d, #Hd, H⟩
   iexists d
   iframe Hd
   by_cases hm : d ∈ handlerDescs
   · iapply H
     · ipureintro; exact kvMethod_range
-    · unfold noRefusalFor
-      ileft
-      ipureintro
-      intro a ha
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ha
-      exact h x hx
+    · iexact Hnr
     · ipureintro; exact hm
   · unfold rangeErrΨ
     iintro %_
@@ -3980,12 +3979,12 @@ theorem kvRegsV_of_members (γk : KVNames) (hrb : receiptBound GF ≤ 2 ^ 62) :
 
 /-- **A `*kv` of members serving etcd's auth-off specs is a client of their KV**: its object over
 the members' addresses and their registrations (`kvRegs`), each member at names of the KV `γ`'s,
-refusal-free unless `dup`, the store's receipts bounded. -/
+no endpoint refusing a write unless `dup` (`kvDupNR`, #92: refusal-free members or flagged entries), the
+store's receipts bounded. -/
 theorem isKv_of_members (api : Loc) (γ : KVNames) (dup : Bool) (ms : List (SrvAt GF))
-    (hn : ∀ x ∈ ms, kvSame x.γr.kv γ) (hr : dup = false → ∀ x ∈ ms, noRefusalAt x.addr)
-    (hrb : receiptBound GF ≤ 2 ^ 62) :
-    kvObjAt api (ms.map SrvAt.addr) ∗ kvRegs ms ⊢ isKv api γ dup := by
-  iintro ⟨#Ho, #Hr⟩
+    (hn : ∀ x ∈ ms, kvSame x.γr.kv γ) (hrb : receiptBound GF ≤ 2 ^ 62) :
+    kvObjAt api (ms.map SrvAt.addr) ∗ kvRegs ms ∗ kvDupNR dup (ms.map SrvAt.addr) ⊢ isKv api γ dup := by
+  iintro ⟨#Ho, #Hr, #Hd⟩
   unfold isKv
   iexists ms.map SrvAt.addr
   isplitr
@@ -3993,13 +3992,7 @@ theorem isKv_of_members (api : Loc) (γ : KVNames) (dup : Bool) (ms : List (SrvA
   isplitr
   · iunfold kvRegs at Hr
     iapply (kvRegsV_of_members γ hrb ms hn) $$ Hr
-  unfold kvDupNR
-  cases dup
-  · iright
-    iapply (kvWriteNR_of_pure (GF := GF) _ (fun a ha => by
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ha
-      exact hr rfl x hx))
-  · ileft; ipureintro; rfl
+  iexact Hd
 
 end viewMembers
 

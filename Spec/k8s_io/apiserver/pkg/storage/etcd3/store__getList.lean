@@ -5,8 +5,8 @@ not, its `Get` at the revision (`Client.Get.spec`, at any revision since 7e-1), 
 one-element slice (`Count` 1) or none (`Count` 0); the request metric; the size estimator under
 `collectorMux.RLock` (`nil`, so `stats.Update` is not called). The answer is a page of the state
 `σ` the read update fired at (`listRespIs`), or a failed read's error (`readErrIs`). The continue key
-is none or has the prefix (`Client.List.spec`'s premise); the prefix is not empty and the members
-refuse no request (`noRefusalAt`), for the error's soundness (k8s 7e-1). Proved (stage
+is none or has the prefix (`Client.List.spec`'s premise); the prefix is not empty and the client is
+live (`c.K.live`; in-process the handle's no-refusal, #92), for the error's soundness (k8s 7e-1). Proved (stage
 7e-2, `notes/k8s-7e-2-draft.md` §3.5). Lean-first (no Rocq counterpart).
 -/
 module

@@ -51,7 +51,7 @@ abbrev Client.List.specV : Prop :=
           (if opts.Continue' = [] then pfx else opts.Continue')) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
         go_etcd_io.etcd.cache.v3.errCellOk err ∗
-        (⌜pfx ≠ [] ∧ W.live⌝ → rangeErrSound opts.Revision' Q err))) }}
+        (⌜pfx ≠ []⌝ → W.live -∗ rangeErrSound opts.Revision' Q err))) }}
 
 end spec
 

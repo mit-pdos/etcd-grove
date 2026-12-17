@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-17: the k8s client's range-error soundness reads the no-refusal flag, not the `noRefusalAt` certificate (norefusal helper B, branch `p2-norefusal-B/2026-12-17`; #92 retirement, `notes/grpc-nr-e.md` "Retirement plan")
+
+- **Spec.** `kubernetes.Client.Get.spec`, `kubernetes.Client.List.spec` (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`, proved:
+  instances of `Client.Get.specV`/`Client.List.specV` at `inProcView`), and those two `specV`s (their error clause reads
+  `ClientView.live`). SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/client/v3/kubernetes/Client__{Get,List}.lean` have no
+  counterpart (their error "settles nothing"), so nothing there to keep consistent.
+- **Defect.** The error arm's soundness clause is conditioned on the opaque pure certificate `∀ x ∈ ms, noRefusalAt x.addr`
+  (`⌜key ≠ [] ∧ ∀ x ∈ ms, noRefusalAt x.addr⌝ → rangeErrSound …`), which only the axiom `etcd_noRefusal` produces; #92
+  deletes both. The fact the proof uses is only that no endpoint answers `Range` with a refusal, which the service
+  table's flag (`isGrpcRpcsNR addrs Range`, read by `grpcInvokerOk`'s error arm) also gives, and which a client of
+  remote or in-process members with flagged entries can supply.
+- **Evidence.** `inProc_rangeLaw` (`View.lean`) used the certificate only to build `noRefusalFor Range addrs` for
+  `ifcErrOut`'s wand (`rangeErrΨ_of_ifc`, `KVService.lean`).
+- **Change (before → after).** In `Client.Get.spec` `(⌜key ≠ [] ∧ ∀ x ∈ ms, noRefusalAt x.addr⌝ → rangeErrSound …)` →
+  `(⌜key ≠ []⌝ → noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map client.SrvAt.addr) -∗ rangeErrSound …)`;
+  `Client.List.spec` the same with `pfx`. `noRefusalFor m addrs := ⌜∀ a ∈ addrs, noRefusalAt a⌝ ∨ isGrpcRpcsNR addrs m`
+  (`InvKVConn.lean`), so every caller holding the certificate still discharges it (`noRefusalFor_of_pure`); at the
+  certificate's deletion the disjunct goes. `ClientView.live` becomes an `IProp` (in-process `noRefusalFor Range addrs`,
+  the dist view `⌜K.live⌝`) and the `specV`s' clause `(⌜key ≠ [] ∧ W.live⌝ → …)` → `(⌜key ≠ []⌝ → W.live -∗ …)`. The
+  clause stops being persistent (it is a wand); no caller duplicated it. No axiom, no trusted code.
+- **Decision:** pending coordinator-E, #92.
+
 ## 2026-12-17: the defragmentation and hash-check target's specs (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, Frans; drafts, `notes/defrag-proof/plan.md` §2): (a) the hash chain states the hash; (b) the stored compaction hash and the computed one disagree at the pin; (c) the corruption checker's specs; (d) the feature gate's persistent facts; (e) the backend's defragmentation
 
 - **Spec.** (a) `mvcc.kvHasher.WriteKeyValue.spec`, `mvcc.newKVHasher.spec`, `mvcc.kvHasher.Hash.spec`,

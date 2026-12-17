@@ -3101,9 +3101,8 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
       iExactEq Hau; rfl
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iExactEq Hau; rfl
   inext
@@ -3171,7 +3170,7 @@ theorem client_range_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) 
     iunfold rangeUpd
     iexact Hdq
   inext
-  iintro %resp %err ⟨Hlt, HR, Hout, #Heo⟩
+  iintro %resp %err ⟨Hlt, HR, Hout, Heo⟩
   iapply HΦ
   iframe Hlt
   iframe HR Heo
@@ -3229,9 +3228,8 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
       iExactEq Hau; rfl
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iExactEq Hau; rfl
   inext
@@ -3294,9 +3292,9 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
       iexact Hu
     · iright
       iunfold txnWriteOnce at Ho
-      icases Ho with %Hnr
+      icases Ho with #Ho
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iexact Hu
   inext
