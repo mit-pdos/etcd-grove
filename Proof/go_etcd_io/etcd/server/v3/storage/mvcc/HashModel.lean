@@ -39,6 +39,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CutDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactIdx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
 public import Spec.hash.crc32.Model
 
 @[expose] public section
@@ -108,7 +109,7 @@ def compactHashOf (L : Log) (prev r : Int) : w32 :=
 /-- **The hash does not see the compaction's progress**: every cut a compaction at `c` can leave
 (`entsCutAt`) hashes, at any revision `r` from `c` to the history's last, as the canonical entries. -/
 abbrev hashCut.law : Prop :=
-  ∀ (L : Log) (c r : Int) (ents : List KvEnt), LogWf L → -1 ≤ c → c ≤ r → r < L.length →
+  ∀ (L : Log) (c r : Int) (ents : List KvEnt), LogWf L → LogB L → -1 ≤ c → c ≤ r → r < L.length →
     entsCutAt L c ents →
     kvHashOf c r (hashKeep L c r) (hashFilt L c r) ents = hashOfLog L c r
 
@@ -220,6 +221,74 @@ theorem hashPrefix_holds : hashPrefix.law := by
     unfold hashFilt; rw [hkr]
   rw [hK, hF, hX, List.filter_append,
     filter_hashWrites_above c r _ _ X (fun e he => by have := hlater e he; omega), List.append_nil]
+
+/-! ## `hashCut.law`, from one fact of the key index -/
+
+/-- **The key index's fact `hashCut.law` rests on** (stated, not proved yet; tested in Go, a
+randomized differential test of a store mid-compaction against one that finished, 300 histories with
+deletes and re-creations in one revision, at the fork's `3677461a6`): `keep` at `r` chooses, at or
+below `c ≤ r`, only what compaction at `c` keeps. -/
+abbrev kiKeepAvail.law : Prop :=
+  ∀ (L : Log) (k : GoString) (r c : w64) (x : Rev), LogB L → sint.Z c ≤ sint.Z r →
+    sint.Z x.main ≤ sint.Z c → kiKeep r (kiOfKey (evsOf L) k) = some x →
+    kiAvail c (kiOfKey (evsOf L) k) = some x
+
+/-- No entry of a well-formed log is at revision `0`. -/
+theorem logEnts_main_pos (L : Log) (hwf : LogWf L) (hb : LogB L) (e : KvEnt)
+    (he : e ∈ logEnts L 0 L.length) : 0 < sint.Z e.rev.main := by
+  obtain ⟨j, i, c, kv, -, -, hj, -, -, hc, -, rfl⟩ := logEnts_entry L 0 L.length e he
+  have hl := hb.1
+  show 0 < sint.Z (W64 j)
+  rcases Nat.eq_zero_or_pos j with h0 | hpos
+  · subst h0
+    have h0' : L.getD 0 [] = [] := by
+      simp [List.getD_eq_getElem?_getD, hwf.1]
+    rw [h0'] at hc
+    simp at hc
+  · word
+
+/-- **An entry a compaction at `c` may delete is not hashed** at any revision `r ≥ c`. -/
+theorem keyDel_not_hashWrites (hK : kiKeepAvail.law) (L : Log) (c r : Int) (hwf : LogWf L)
+    (hb : LogB L) (hc : -1 ≤ c) (hcr : c ≤ r) (hr : r < L.length) (e : KvEnt)
+    (he : e ∈ logEnts L 0 L.length) (hdel : KeyDel L c (revBytes e.rev e.tomb)) :
+    ¬ hashWrites c r (hashKeep L c r) (hashFilt L c r) e := by
+  obtain ⟨-, r', t, hrb, h0, hle, hnk⟩ := hdel
+  obtain ⟨-, hre⟩ := revBytes_inj _ _ _ _ hrb
+  subst hre
+  have hpos := logEnts_main_pos L hwf hb e he
+  have hl := hb.1
+  rintro ⟨-, hK', -⟩
+  have hf : hashFilt L c r = true := by
+    unfold hashFilt; simp only [Bool.or_eq_true, decide_eq_true_eq]; right; omega
+  have hk := hK' hle hf
+  apply hnk
+  unfold hashKeep at hk
+  split at hk
+  · obtain ⟨k, hkk⟩ := hk
+    refine ⟨k, hK L k (W64 r) (W64 c) e.rev hb (by word) (by word) hkk⟩
+  · obtain ⟨k, hkk⟩ := hk
+    refine ⟨k, ?_⟩
+    rcases kiKeep_eq (W64 c) (kiOfKey (evsOf L) k) with h | h
+    · rw [h] at hkk; cases hkk
+    · rw [← h]; exact hkk
+
+theorem hashCut_holds (hK : kiKeepAvail.law) : hashCut.law := by
+  intro L c r ents hwf hb hc hcr hr hcut
+  obtain ⟨hsub, hdel, -⟩ := hcut
+  have hdist : (logEnts L 0 L.length).Pairwise (fun a b => a.rev ≠ b.rev) :=
+    (logEnts_codes_sorted L hb.1 hb.2 0 L.length).imp (fun hlt he => by rw [he] at hlt; omega)
+  have hents := sublist_eq_filter_rev hsub hdist
+  unfold hashOfLog kvHashOf hashInput
+  rw [← hents, List.filter_filter]
+  congr 4
+  apply List.filter_congr
+  intro e he
+  by_cases hw : hashWrites c r (hashKeep L c r) (hashFilt L c r) e
+  · have hin : e ∈ ents := Classical.byContradiction fun hne =>
+      keyDel_not_hashWrites hK L c r hwf hb hc hcr hr e he (hdel e he hne) hw
+    have h2 : decide (∃ e', e' ∈ ents ∧ e'.rev = e.rev) = true := decide_eq_true ⟨e, hin, rfl⟩
+    rw [h2, Bool.and_true]
+  · rw [decide_eq_false hw, Bool.false_and]
 
 end mvcc
 end EtcdGrove
