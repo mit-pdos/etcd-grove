@@ -12,10 +12,26 @@ The package fact of `client/pkg/v3/fileutil` (the part's translation, with bodie
   `*errors.errorString` (its type since pinE walerr, 2026-12-16) whose `Error()` returns (`errOk`).
 
 Its `wp_initialize'`: `Init.lean` (`etc/gen-init.py`, `LFS_SPECIAL`). WAL package init, 2026-11-13.
+It imports only the instances of `fileutil`'s own imports (until 2026-12-17 it imported the WAL's
+`DepsPkgInit`, which brings in the main raft, so no part redeclaring raft could import it).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DepsPkgInit
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
+public import Proof.bufio.PkgInit
+public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.PkgInit
+public import Proof.go_uber_org.zap.PkgInit
+public import Proof.golang_org.x.sys.unix.PkgInit
+public import Proof.os.PkgInit
+public import Proof.path.filepath.PkgInit
+public import Proof.syscall.PkgInit
+public import Perennial.Proof.ProofPrelude
+public import Perennial.Proof.errors
+public import Perennial.Proof.fmt
+public import Perennial.Proof.io
+public import Perennial.Proof.sort
+public import Perennial.Proof.strings
+public import Perennial.Proof.time
 public import Spec.fmt.ErrorfErrs
 
 @[expose] public section
