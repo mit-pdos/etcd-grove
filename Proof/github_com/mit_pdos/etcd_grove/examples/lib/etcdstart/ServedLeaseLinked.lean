@@ -66,7 +66,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
   iintro ⟨HWo, #Pv3, #Psrv, #Hreq, #Hrd, #HaLb, #Hlr, Hstk, Hup, #Hpin⟩
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, #Hlu, #Hics⟩
+    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, #Hlu, #Hics, -⟩
   obtain ⟨HCA, -, Hregs, Hwreg, hRs, hRE, -, -, Hnd, HCn⟩ := HC
   -- the run pools, built from `memberUp`'s stocks
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
@@ -207,7 +207,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     · ipureintro; exact ⟨hRs, hRE⟩
     iframe Hws
     iunfold tableAt
-    iexists _, _, _, _
+    iexists _, _, _, _, _
     iframe Hsat
     iexact Htab'
   | mono =>
@@ -287,7 +287,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     · ipureintro; exact ⟨hRs, hRE⟩
     iframe Hws
     iunfold tableAt
-    iexists _, _, _, _
+    iexists _, _, _, _, _
     iframe Hsat
     iexact Htab'
   | revocable =>
@@ -370,7 +370,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
     · ipureintro; exact ⟨hRs, hRE⟩
     iframe Hws
     iunfold tableAt
-    iexists _, _, _, _
+    iexists _, _, _, _, _
     iframe Hsat
     iexact Htab'
 

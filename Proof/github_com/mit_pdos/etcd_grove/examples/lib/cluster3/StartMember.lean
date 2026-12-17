@@ -234,6 +234,8 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         (grpcSrvAtLis gs clis client [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt client⌝))
       $$ [Hgsn Hclis]
     · ileft; iframe Hgsn Hclis
+    ihave #Hunr : etcdstart.srvUnaryNR srv il im iu $$ []
+    · iunfold etcdstart.srvUnaryNR; iframe #
     ihave Hup : etcdstart.grpcUp srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
         $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hcleft]
     · iunfold etcdstart.grpcUp
@@ -342,7 +344,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   ihave #Htbl : etcdstart.tableAt client
       (fun a => memberRegs .none a srv E ρ cid mid R) $$ []
   · iunfold etcdstart.tableAt
-    iexists _, _, _, _
+    iexists _, _, _, _, _
     iframe Hsat
     iintro !> %a #Ha
     try dsimp only

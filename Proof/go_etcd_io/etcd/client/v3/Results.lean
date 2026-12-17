@@ -3965,19 +3965,20 @@ theorem grpcStartAtLis (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sic
       grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
     (hsnd : (sms.map (·.name)).Nodup)
-    (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
+    (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (nrs : GoString → Bool := fun _ => false) :
     ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerAt lis addr) ∨
         grpcSrvAtLis gs lis addr ics sics svcs regs sregs) ∗ netAddrLeft addr ∗
       □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
-    |={⊤}=> grpcServerAt addr ics regs tys sms ∗
+    |={⊤}=> grpcServerAt addr ics regs tys sms nrs ∗
       ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-      grpcServeTok gs lis addr (grpcStartSvc ics regs tys sms) := by
+      grpcServeTok gs lis addr (grpcStartSvc ics regs tys sms nrs) := by
   iintro ⟨Hn, Hleft, #Hms⟩
   icases Hn with (⟨Hn, Hl⟩ | Hn)
-  · iapply (grpc.start' gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd)
+  · iapply (grpc.start' gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd nrs)
     iframe Hn Hl Hleft Hms
-  · iapply (grpc.startBound gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd)
+  · iapply (grpc.startBound gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd nrs)
     iframe Hn Hleft Hms
 
 /-- **The streams a server at `a` serves** (phase 7's switch, SW1): an address serving the start's
@@ -3987,8 +3988,9 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
-    (hsnd : (sms.map (·.name)).Nodup) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
-    grpcServerAt (GF := GF) a ics regs tys sms ∗
+    (hsnd : (sms.map (·.name)).Nodup) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (nrs : GoString → Bool := fun _ => false) :
+    grpcServerAt (GF := GF) a ics regs tys sms nrs ∗
       □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     [∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec := by
@@ -3996,15 +3998,15 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
   iunfold grpcServerAt at Hs
   icases Hs with ⟨%hX, %π, %σ, #Ha⟩
   have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
-      (grpcStartSvc ics regs tys sms)) ⊢
+      (grpcStartSvc ics regs tys sms nrs)) ⊢
       [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
         □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd a m.name m.Up m.spec) :=
     BigSepL.bigSepL_intro (fun _ m hk => by
       have hm : m ∈ sms := List.mem_of_getElem? hk
-      have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm
+      have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm nrs
       iintro #Ha ⟨-, #Hsp⟩
       iapply (isGrpcStreamMd_of_addr (Req := m.Req.toStreamMsg) (Rep := m.Rep.toStreamMsg)
-        a m.name (grpcStartSvc ics regs tys sms) m.Up m.dn m.spec he) $$ [Ha Hsp]
+        a m.name (grpcStartSvc ics regs tys sms nrs) m.Up m.dn m.spec he) $$ [Ha Hsp]
       iframe Ha Hsp)
   ihave Hw := Hm $$ []
   · imodintro; iexact Ha

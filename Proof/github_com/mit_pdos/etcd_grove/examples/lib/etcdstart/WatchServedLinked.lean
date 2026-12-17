@@ -55,7 +55,7 @@ theorem kvWatch_served_tbl [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · rw [hau, kvWlIsM_false]; iexact Hpin
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
+    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics, -⟩
   obtain ⟨HCA, -, Hregs, Hsreg, hRs, hRE, hRw, -, Hnd, HCn⟩ := HC
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
@@ -91,7 +91,7 @@ theorem kvWatch_served_tbl [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   isplitl [Hserv]
   · iexists _; iexact Hserv
   iunfold tableAt
-  iexists _, _, _, _
+  iexists _, _, _, _, _
   iframe Hsat
   iintro !> %a #Ha
   try dsimp only
