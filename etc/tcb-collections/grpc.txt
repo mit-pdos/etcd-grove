@@ -54,7 +54,7 @@ axiom bridge.bridge.Blackhole.wp_proof 1077275235007949049
 axiom bridge.bridge.DropConnections.wp_proof 11117821802328659167
 axiom bridge.bridge.Unblackhole.wp_proof 18215317000046671037
 axiom bridge.bridgeAt 15049005131196096463
-axiom etcd_noRefusal 59811592252187407
+axiom etcd_noRefusal 343701639631405341
 axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
 axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
 axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
