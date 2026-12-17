@@ -165,6 +165,8 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   wp_apply (etcdstart.wp_Start_built wp_Start srv ρ E₀ lg γn id N _ HrbN lm Hrb48) $$ [Hmb Htok] as Hup
   · iframe
   (try wp_auto)
+  -- (#92) the member's TLS fallback off, for the flagged start (`kv_lease_served_watch`)
+  icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup with ⟨Hup, #Hcca⟩
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
   obtain ⟨HEa, hau, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
@@ -251,11 +253,15 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       iapply (etcdstart.srvWOk_of_up hP hR srv E ρ.rd cfg C (by omega))
       iframe #
     ihave #HWl := EtcdGrove.client.srvWLaws_of_ok (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN $$ HWok
+    -- (#92, until `memberServed` keeps the flags) the address refusal-free, as `memberServed` holds it
+    ihave ⟨Hup, %Hnr⟩ := etcdstart.grpcUp_noRefusal srv E { ρ with wait := γw } ρ.rd none gs clis client
+      cid mid R hau $$ [Hup]
+    · iframe Hup; iframe #
     imod (etcdstart.kv_lease_served_watch srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
         Hrb48 (by omega) Hrf (HlP hlm) rfl lm hm Hms.watch_impl (etcdstart.srvWOf E ρ.rd false) rfl
         Htbr HLv hau)
       $$ [Hstk Hup HWok]
-      with ⟨⟨%Svc, Hserv⟩, Hgo, #Hlr, Hls, ⟨%pw', #Hws'⟩, %HR', #Hstr, %Hnr, #Htb⟩
+      with ⟨⟨%Svc, Hserv⟩, Hgo, #Hlr, Hls, ⟨%pw', #Hws'⟩, %HR', #Hstr, -, #Htb⟩
     · iframe; iframe #
     -- `go gs.Serve(l)`
     wp_apply wp_fork $$ [Hserv]
