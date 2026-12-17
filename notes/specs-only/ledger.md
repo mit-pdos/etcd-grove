@@ -59704,3 +59704,35 @@ Change:
 Callers: they still prove (the hooks' producers state the type, the WAL's consumers drop the fact).
 
 Decision: coordinator-E 7790513163 (G3 go: producer pins with Go evidence per return path).
+
+### 2026-12-17, #94 pin428 G3 follow-up, zeldovich-proving-2, bbolt's `logArgOk`: a Stringer argument carries its `String` spec, no closed list of types (branch `p2-logarg/2026-12-17`)
+
+Spec: `logArgOk` (`Spec/go_etcd_io/bbolt/Logger.lean`), through it `boltLogger` and `dbLogger` (`Proof/go_etcd_io/bbolt/Inv/Bolt.lean`),
+so every statement that holds a `boltLogger`: bbolt's `Open` (its option's logger), `newBoltLoggerZap.spec`, `discardLogger`'s
+`boltLogger`, the bolt invariant, and the axioms whose posts give the database (the four `bootstrap.wp_proof*`).
+
+Defect (the user, 2026-12-17: fragile): G3 (entry above) added `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options ∨ ii.ty = *bbolt.Bucket`
+to the Stringer alternative, a premise of the logger's contract. It is a claim about every log call of bbolt, the untranslated
+code included: an axiom that runs bbolt code against a `boltLogger` (assumes it) is false as soon as that code logs, under a
+method verb, a Stringer of another type, and nothing checks it (a future `%s` of a new type in bbolt, or a pin bump, silently
+falsifies it). The first G3 version listed two types and missed `*Bucket` (`bucket.go:382`, `MoveBucket`), found only by
+coordinator-E's whole-package check (7792431135); a type list in a precondition over unverified code is that check, done by
+hand, once.
+
+Evidence: what the logger's contract needs of a Stringer is only that its `String()` returns given the lent resources: `fmt`
+(`print.go` `handleMethods`, the verbs `v s x X q`) calls it and nothing else of it; `stringMethodWith R ii "String"` already says
+exactly that, carried with the argument by whoever calls the logger. The type list adds nothing a logger uses: both producers,
+`newBoltLoggerZap` (zap's `nopCore` specs) and `discardLogger`, return without touching the arguments, and their proofs never read
+the type. The two consumers in the verified code (`Open`'s `mode` and `options`, `db.go:217`) prove the `String` spec of their
+type (`Open/FileModeString.lean` over `fs.FileMode.String`'s proof, `Open/LogFmt.lean` over `Options.String`'s).
+
+Change: the Stringer alternative drops the type disjunction and wraps the carried method spec, `callerSupplied (stringMethodWith R
+ii "String")` (Perennial's `callerSupplied P := P`, G-8: the logger relays what its caller said of a value its caller passed). The
+method-set facts (`Format` none, no `Error() string`, `String() string`, a method verb) stay: they describe `fmt`'s dispatch, not a
+type. Polarity: a statement that assumes a `boltLogger` (bbolt's `Open`, any axiom running bbolt code against the option's
+logger) assumes more, so claims less, and claims nothing about which types bbolt's log calls pass; a statement that gives one (the
+bootstrap posts' `dbLogger`, `newBoltLoggerZap.spec`) claims the logger accepts every Stringer whose `String` spec its caller
+supplies: the pre-G3 text (true of zap: `fmt` calls `String` exactly as the carried spec allows, and recovers a panic in it), with
+no `String` method of any type claimed. Pin gate: the `.String` rows are `cs ... via bbolt.logArgOk`, no `dyn`/`dyn-cb`.
+
+Decision: pending (coordinator-E, #94).

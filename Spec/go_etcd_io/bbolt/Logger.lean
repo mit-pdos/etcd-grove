@@ -9,6 +9,7 @@ module
 public import GeneratedProof.go_etcd_io.bbolt
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.CallerSupplied
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.Specs
 
@@ -78,17 +79,15 @@ def stringMethodWith (R : IProp GF) (ii : GoInterfaceOk) (m : GoString) : IProp 
 - an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`; `fmt` checks
   `error` before `Stringer`, so `String` is never called);
 - a **Stringer** under a method verb: `String() string`, no `Format`, and no `Error() string`
-  (so Go's `case error` does not match), and `String()` returns given `R`, of one of the two types
-  bbolt passes (`os.FileMode`, i.e. `fs.FileMode`, `*Options` and `*Bucket`; 2026-12-16, #94 pin428 G3,
-  coordinator-E 7790513163: the type pinned at the value, so that the logger's contract claims only
-  those two `String` methods; a restriction of the contract's precondition, so a claim-less of a
-  `boltLogger`: Go, bbolt `8ca0aa7c0`, `db.go:217`, `Open` logs `mode` (`os.FileMode`) and `options`
-  (`*Options`) with `%s`, the only Stringer arguments of the verified code's logging calls
-  (`Open/FileModeString.lean`, `Open/LogFmt.lean`; every other one is a string, an integer, a `[]byte`
-  or an error); and, in the whole package (coordinator-E 7792431135: bbolt code an axiom runs logs too),
-  `bucket.go:382`, `MoveBucket`'s same-bucket error, logs `b` and `dstBucket` (`*Bucket`, a Stringer
-  through its embedded `*common.InBucket`'s `String`, `internal/common/bucket.go:52`) with `%s`: the
-  third type. Every logging call site of bbolt `8ca0aa7c0`: `notes/axiom-review/pin428-boot.md`));
+  (so Go's `case error` does not match), carrying **its own spec of `String()`**: it returns given
+  `R` (`stringMethodWith`), supplied by whoever calls the logger with it (`callerSupplied`: the
+  logger relays it to `fmt`, which calls `String` and nothing else of the argument). No list of the
+  types bbolt passes (2026-12-17, the user, `notes/specs-only/ledger.md` "#94 pin428 G3 follow-up":
+  G3's `fs.FileMode ∨ *Options ∨ *Bucket` was a claim about every log call of bbolt, the
+  untranslated code included, and its first version missed `*Bucket`); a call site proves its
+  argument's `String` (`Open`'s `mode` and `options`: `Open/FileModeString.lean`,
+  `Open/LogFmt.lean`). Every logging call site of bbolt `8ca0aa7c0`:
+  `notes/axiom-review/pin428-boot.md`;
 - a **`[]byte`** (a key, `%q`/`%s`; `fmt` formats it directly) whose bytes `R` lends.
 `GoString` is never called (no `%#v`: `fmtVerbs`), and `%w` is excluded, so no argument is printed
 by reflection through a pointer. -/
@@ -98,10 +97,8 @@ def logArgOk (R : IProp GF) (v : w8) : GoInterface → IProp GF
       (⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)) ∨
       (⌜methodSet ii.ty !! go!"Format" = none ∧
           methodSet ii.ty !! go!"Error" ≠ some noArgStringSig ∧
-          methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs ∧
-          (ii.ty = io.fs.FileMode.ty ∨ ii.ty = go.GoType.PointerType Options.ty ∨
-            ii.ty = go.GoType.PointerType Bucket.ty)⌝ ∗
-        stringMethodWith R ii go!"String") ∨
+          methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs⌝ ∗
+        callerSupplied (stringMethodWith R ii go!"String")) ∨
       (∃ (s : GoSlice) (b : GoString),
         ⌜ii.ty = go.GoType.SliceType go.byte ∧ ii.v = #s⌝ ∗
         □ (R -∗ ∃ dq : DFrac, s ↦*{dq} b ∗ (s ↦*{dq} b -∗ R))))
