@@ -59704,3 +59704,40 @@ Change:
 Callers: they still prove (the hooks' producers state the type, the WAL's consumers drop the fact).
 
 Decision: coordinator-E 7790513163 (G3 go: producer pins with Go evidence per return path).
+
+### 2026-12-17, #94 pin32, zeldovich-proving-2, the last fixable `dyn` rows: raft's logger by method name and type, otelgrpc's provider option, the bootstrap round tripper passed through (branch `p2-pin32/2026-12-17`)
+
+Design: #94 7793726801. Base lean `baea219d4d0` (32 `dyn`/`dyn-cb` rows).
+
+**G1. raft's `isLogger` (`Proof/go_etcd_io/raft/v3/InvLogger.lean`) and the bootstrap posts' logger.**
+Defect: `isLogger l` quantifies the method name (`∀ meth (_ : meth ∈ logMethods)`, an Iris `∀`), so the pin gate keys
+the call `T.?` (`dyn .?` on the four bootstrap axioms, through `bootOkK > isLogger`); and the logger's type is open.
+Evidence: etcd `319645612` `server/etcdserver/bootstrap.go:590` (`Logger: NewRaftLoggerZap(cfg.Logger.Named("raft"))`),
+`server/etcdserver/zap_raft.go:39-42` (`NewRaftLoggerZap`'s only return, `&zapRaftLogger{...}`).
+Change: `isLogger l` is the conjunction of `logfOk l m` for the literal `m` of `logMethods` (the same triple per method; same
+meaning, `isLogger_of_all`); `NewRaftLoggerZap.spec`'s post adds `lok.ty = ptr etcdserver.zapRaftLogger` (claim-more of a
+proved spec); the bootstrap posts (`bootOkK` and the restart twin) add the same type fact beside `isLogger lok`
+(claim-more of the four interim axioms, by the Go lines above). Callers: providers through `isLogger_of_all`.
+
+**G2. `otelgrpc.NewServerHandler.implSpec` and `v3rpc.grpcCfgOk`.**
+Defect: `implOk`'s post claims the six span methods of the spans in its handler's contexts (pin428 G2 left them `dyn`: with no
+`WithTracerProvider` option the spans are otel's global provider's, which the program does not configure).
+Evidence: etcd `d3feef9bc` `server/etcdserver/api/v3rpc/grpc.go:67-68` (the handler only `if s.Cfg.EnableDistributedTracing`,
+with `s.Cfg.TracerOptions`), `server/embed/etcd.go:242-251` (`TracerOptions = tracingExporter.opts` exactly when tracing is
+enabled), `server/embed/config_tracing.go:98-107` (those options include `WithTracerProvider(traceProvider)`). A direct
+`etcdserver.ServerConfig` user can enable tracing without options: a premise etcd meets. The examples' `ServerConfig`
+literals leave `EnableDistributedTracing` false (`examples/etcd/dist/server/server.go:155`, etcdstart).
+Change: `implSpec`'s precondition adds an option setting the provider (`otelSrvProvOpt`, a stronger premise: claims less) and
+its post is `grpcStatsHandlerOk` (spans under `trace.isSpan`'s caller-supplied disjunct) again; `WithTracerProvider.spec`'s
+post states `otelSrvProvOpt` for a non-nil provider (proved); `grpcCfgOk` carries `C.tr = true → ∃ o ∈ C.tos, otelSrvProvOpt o`;
+the callers' configuration facts add `cfg.EnableDistributedTracing' = false` beside `cfg.TracerOptions' = slice.nil`.
+
+**G3. The `Prt` slot of `bootstrap.spec{One,Restart,Unserved,Dist}Q`.**
+Defect: the posts claim `Error`/`Is`/`Unwrap` of the round tripper's errors (`transport.peerRtOkP Q > http.roundTripperOkP >
+errStrOk`), an open type. The fact is the axiom's own hypothesis `bootstrap.rtQ Q`'s (`transport.NewTimeoutTransport.implOk`'s
+statement at `Q`, an axiom with a witness, `Proof/net/http/WitTransport.lean`), passed through unchanged: the round tripper
+is the one that function returns (`bootstrap.go:71-72`).
+Change: `(Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))`; meaning unchanged (`callerSupplied P := P`), the
+`Lit` theorems by `rfl`.
+
+Decision: pending coordinator-E (#94 7793726801).
