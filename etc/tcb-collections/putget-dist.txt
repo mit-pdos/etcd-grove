@@ -51,7 +51,7 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom etcd_dist.Serve_dist.wp_proof 5848107218554426754
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom http.CloseIdleConnections_implOk 14788596064185691349
 axiom http.Flush_implOk 3650842054777160745
@@ -287,7 +287,6 @@ opaque io.pipeW
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque probing.newProberRet
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk

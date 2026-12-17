@@ -431,20 +431,6 @@ cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.Watch
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Unwrap via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via context.foreignCtxValue
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via etcd_dist.authd.WatchOn_dist.spec
-dyn-cb etcd_noRefusal .Deadline
-dyn-cb etcd_noRefusal .Done
-dyn-cb etcd_noRefusal .Err
-dyn-cb etcd_noRefusal .Error
-dyn-cb etcd_noRefusal .Is
-dyn-cb etcd_noRefusal .Unwrap
-dyn-cb etcd_noRefusal .Value
-cs etcd_noRefusal .AddEvent via trace.isSpan
-cs etcd_noRefusal .End via trace.isSpan
-cs etcd_noRefusal .IsRecording via trace.isSpan
-cs etcd_noRefusal .RecordError via trace.isSpan
-cs etcd_noRefusal .SetAttributes via trace.isSpan
-cs etcd_noRefusal .SetStatus via trace.isSpan
-cs etcd_noRefusal .Value via context.foreignCtxValue
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
 cs grpc.ClientConn.NewStream.wp_proof .Value via context.foreignCtxValue

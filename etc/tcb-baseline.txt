@@ -96,7 +96,7 @@ axiom bootstrap.wp_proofOne 10968962104199540848
 axiom bootstrap.wp_proofRestart 15569215155237792321
 axiom bootstrap.wp_proofUnserved 7475369556203250846
 axiom bootstrap.wp_proof_dist 3413342060464018928
-axiom bridge.New.wp_proof 2604329735083648600
+axiom bridge.New.wp_proof 7018222190713342746
 axiom bridge.bridge.Blackhole.wp_proof 1077275235007949049
 axiom bridge.bridge.DropConnections.wp_proof 11117821802328659167
 axiom bridge.bridge.Unblackhole.wp_proof 18215317000046671037
@@ -114,27 +114,25 @@ axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.RequestProgress_dist.wp_proof 248994236300236668
+axiom etcd_dist.RequestProgress_dist.wp_proof 2385214825274744567
 axiom etcd_dist.Serve_dist.wp_proof 5848107218554426754
-axiom etcd_dist.Watch_dist.wp_proof 15864438741062077848
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17047598277794318466
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12638476103621043016
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 4606039088258595134
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 6393770258041438912
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 10031922511971223400
-axiom etcd_noRefusal 343701639631405341
+axiom etcd_dist.Watch_dist.wp_proof 14472283618452889815
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17589312023860638121
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 1536904602917734579
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 5924212140737377533
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 3926843231141101067
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 5301097851898000271
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.Sscanf.implOk 11943292000790109661
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom goose_adequacy_start 15823962743124818454
 axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
-axiom grpc.Server.Serve.wp_proof 11386760209051932468
+axiom grpc.Server.Serve.wp_proof 6288535540802838552
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom grpcCliPI_preface 8398850085999165189
-axiom grpcSrvAtLis 3754164526864640788
 axiom grpc_prometheus.NewServerMetrics.implOk 1861556079362623113
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1452384026123203639
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 18227959440016376410
@@ -561,7 +559,6 @@ opaque leasePeersOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque pbUnmarshalLeft
 opaque probing.newProberRet
 opaque promSrvMetricsRaw

@@ -17,7 +17,7 @@ roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
 axiom RangeRequest.String.implOk 8095109765231428264
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
@@ -178,7 +178,6 @@ opaque http.httpSrvP
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels

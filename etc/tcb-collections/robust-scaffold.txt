@@ -55,16 +55,16 @@ axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 248994236300236668
-axiom etcd_dist.Watch_dist.wp_proof 15864438741062077848
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17047598277794318466
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12638476103621043016
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 4606039088258595134
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 6393770258041438912
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 10031922511971223400
+axiom etcd_dist.RequestProgress_dist.wp_proof 2385214825274744567
+axiom etcd_dist.Watch_dist.wp_proof 14472283618452889815
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17589312023860638121
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 1536904602917734579
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 5924212140737377533
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 3926843231141101067
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 5301097851898000271
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom http.Error_implOk 6801931176729114027
 axiom http.Flush_implOk 3650842054777160745
@@ -326,7 +326,6 @@ opaque lease.leasesNoExpiry
 opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque probing.newProberRet
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk

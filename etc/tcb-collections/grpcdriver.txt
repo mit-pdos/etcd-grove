@@ -22,10 +22,9 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigReg
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
 axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
-axiom grpc.Server.Serve.wp_proof 11386760209051932468
-axiom grpcSrvAtLis 3754164526864640788
+axiom grpc.Server.Serve.wp_proof 6288535540802838552
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
 axiom pbStringValueST_reqReg 300267207319182426
@@ -71,7 +70,6 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque noRefusalAt
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

@@ -31,7 +31,7 @@ axioms ^Proof/github_com/mit_pdos/etcd_grove/third_party/bridge/
 axioms ^addrUnclaimed$
 axioms (^|\.)pb\w+T_reg$
 axioms (^|\.)(toGRPCErrorMap_init|client\.v3\.(initFuncsOk|init_0_implOk))$
-axioms ^(etcdStreamInterceptor|etcdResolver_grpc|etcd_noRefusal|etcd_noOtherRefusal|v3rpc\.codec_proto)$
+axioms ^(etcdStreamInterceptor|etcdResolver_grpc|v3rpc\.codec_proto)$
 axioms ^(Client\.(Close|Endpoints|streamClientInterceptor)|WithRequireLeader|withVersion|streamKeyFromCtx)\.wp_proof$
 axioms ^(credentials\.perRPCCredential\.GetRequestMetadata|endpoint\.RequiresCredentials|errors\.IsStatusErr|v3rpc\.logUnaryRequestStats)\.wp_proof$
 axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|leasehttp\.RenewHTTP|rafthttp\.addPeerToProber)\.wp_proof$
@@ -49,19 +49,17 @@ axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom bridge.New.wp_proof 2604329735083648600
+axiom bridge.New.wp_proof 7018222190713342746
 axiom bridge.bridge.Blackhole.wp_proof 1077275235007949049
 axiom bridge.bridge.DropConnections.wp_proof 11117821802328659167
 axiom bridge.bridge.Unblackhole.wp_proof 18215317000046671037
 axiom bridge.bridgeAt 15049005131196096463
-axiom etcd_noRefusal 343701639631405341
 axiom grpc.ClientConn.Close.wp_proof 18238821001141019135
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.ClientConn.NewStream.wp_proof 13679554618146781746
-axiom grpc.Server.Serve.wp_proof 11386760209051932468
+axiom grpc.Server.Serve.wp_proof 6288535540802838552
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom grpcCliPI_preface 8398850085999165189
-axiom grpcSrvAtLis 3754164526864640788
 axiom grpc_prometheus.NewServerMetrics.implOk 1861556079362623113
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1452384026123203639
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 18227959440016376410
@@ -159,7 +157,6 @@ opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
 opaque http.urlOf
-opaque noRefusalAt
 opaque promSrvMetricsRaw
 opaque promUnaryIc
 opaque streamRepModelOf

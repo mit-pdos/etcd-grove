@@ -55,11 +55,11 @@ axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.Serve_dist.wp_proof 5848107218554426754
-axiom etcd_dist.Watch_dist.wp_proof 15864438741062077848
+axiom etcd_dist.Watch_dist.wp_proof 14472283618452889815
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom http.ClientGet_implOk 12791938952126223533
 axiom http.CloseIdleConnections_implOk 14788596064185691349
@@ -382,7 +382,6 @@ opaque leasePeersOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque probing.newProberRet
 opaque promSrvMetricsRaw
 opaque prometheus.metric.histogramOk

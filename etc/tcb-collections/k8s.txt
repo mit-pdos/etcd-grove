@@ -13,7 +13,7 @@ axiom Client.Close.implOk 167685397474556114
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 14472100472110946494
+axiom grpc.ClientConn.Invoke.wp_proof 338669027126052807
 axiom grpc.WithKeepaliveParams.wp_proof 11281385315377242408
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
@@ -220,7 +220,6 @@ opaque lease.leasesNoExpiry
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque noRefusalAt
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf
