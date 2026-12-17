@@ -13,9 +13,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
 axiom Client.Close.implOk 10853233041461387869
-axiom EtcdServer.leaseTimeToLive.implOk 4404204420069936134
+axiom EtcdServer.leaseTimeToLive.implOk 10263632291077954032
 axiom EtcdServer.monitorClusterVersions.implOk 14611856343129142344
-axiom EtcdServer.monitorStorageVersion.implOk 4588203279548577380
+axiom EtcdServer.monitorStorageVersion.implOk 17887389342150309490
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -58,7 +58,7 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Watch_dist.wp_proof 3851249617943942214
+axiom etcd_dist.Watch_dist.wp_proof 11272699914022429744
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
