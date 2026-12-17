@@ -533,7 +533,7 @@ theorem Member.wp_proof
   wp_apply (wp_Serve_dist s ci ρ
       (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd))
       lg γn (memberIdOf pi) c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
-  · iframe; iframe #
+  · unfold callerSupplied; iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)

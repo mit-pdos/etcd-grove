@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvWatch
 public import Proof.go_etcd_io.etcd.client.v3.WatchCheck
 public import Proof.go_etcd_io.etcd.client.v3.WatchStateDefs
 public import Proof.context.WatchCtx
+public import Perennial.Proof.CallerSupplied
 
 @[expose] public section
 
@@ -60,14 +61,15 @@ notification, a progress notification at `p ≥ c` with no event of the range in
 range's events from the cursor to the last one's revision), and whose compaction revision is the
 cluster's permit (`cmpOkOf Γ.kv`). The channel spans the watcher's reconnections: a stream that fails
 is reopened (at any endpoint the connection picks) and resumed from the cursor plus one, under the same
-elements. Any auth mode; no auth row. -/
+elements. Any auth mode; no auth row.
+The caller's rep (`watchClientAt cl w eps V Γ`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev Watch_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString)
     (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ callerSupplied (watchClientAt cl w eps V Γ) ∗
       EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
       ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
         1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
@@ -94,13 +96,14 @@ non-nil only when `ctx` is done: `isContext`'s `Err` gives `isCtxErr`, `context.
 `*errors.errorString`) or `context.DeadlineExceeded` (a `deadlineExceededError`)); `wgs.closeErr` (`:439`),
 the stream's close error, the value the stream's closing responses carry (`:366`, `:381`, `:500`), for which
 `Watch_dist`'s elements already claim `closeErrOk` (its type in `clientErrTys`, k8s 7e-1); and the
-recursive call (`:442`). -/
+recursive call (`:442`).
+The caller's rep (`watchClientAt cl w eps V Γ`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev RequestProgress_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ callerSupplied (watchClientAt cl w eps V Γ) ∗
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
         go!"RequestProgress")) (Val #(GoInterface.ok ctx)))

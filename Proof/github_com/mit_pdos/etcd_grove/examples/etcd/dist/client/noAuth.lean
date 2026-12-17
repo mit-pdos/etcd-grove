@@ -74,7 +74,7 @@ theorem noAuth.wp_proof
   (try wp_auto)
   wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ ci cd (reqMd who) (W64 946080000) Qg Hau Hls Hauth
       Hrev HγR hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -88,7 +88,7 @@ theorem noAuth.wp_proof
   (try wp_auto)
   wp_apply (wp_Revoke cl lp addr V Γ mid cfg γR L₀ n₀ ci cd (reqMd who) id Qr Hau Hauth Hrev HγR hout)
       $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -103,7 +103,7 @@ theorem noAuth.wp_proof
   ihave #Hnil := leaseOptsAt_nil_d (GF := GF)
   wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) id slice.nil [] Hau Hls Hauth Hrev
       hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -127,7 +127,7 @@ theorem noAuth.wp_proof
   (try wp_auto)
   wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) id _ [fun _ => true] Hau Hls Hauth
       Hrev hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
@@ -141,7 +141,7 @@ theorem noAuth.wp_proof
   (try wp_auto)
   wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
       $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
