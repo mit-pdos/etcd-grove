@@ -319,7 +319,7 @@ theorem bootstrapRaftFromCluster.wp_proof
   -- the storage registered
   imod (memStorReg_register (∅ : GMap Loc MemStorNamesRec) ms γs rfl) $$ Hauth with ⟨Hauth, #Hreg⟩
   -- `raftConfig(cfg, uint64(member.ID), s)`
-  wp_apply (hCfg cfg mv.ID' ms) as %cfgl ⟨%lok, Hcv, #Hlok⟩
+  wp_apply (hCfg cfg mv.ID' ms) as %cfgl ⟨%lok, Hcv, %Hlty, #Hlok⟩
   try (· iframe #)
   try wp_auto
   have hid : mv.ID' = bootGo.id cfg U := Hmbid
@@ -339,6 +339,8 @@ theorem bootstrapRaftFromCluster.wp_proof
     simp only [raftCfgOf]; exact hid
   try dsimp only
   iframe #
+  isplitr
+  · ipureintro; exact Hlty
   ipureintro; exact Hsz
 
 end proof

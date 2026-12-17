@@ -254,6 +254,8 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   · ipureintro
     exact ⟨hcfg, hhb, hlg, hcid, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
   isplitr
+  · ipureintro; exact Hlty
+  isplitr
   · ipureintro; exact Hγsz
   isplitr
   · ipureintro; exact hid

@@ -608,6 +608,10 @@ def bootRaftBuilt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boo
       bv.heartbeat' = cfg.TickMs' * W64 1000000 ∧ bv.lg' = cfg.Logger' ∧
       cv.ID' = bootGo.id cfg U⌝ ∗
     "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
+    -- (#94 pin32 G1, 2026-12-17) the logger's type: `NewRaftLoggerZap`'s `*zapRaftLogger` (`bootstrap.go:590`
+    -- `Logger: NewRaftLoggerZap(cfg.Logger.Named("raft"))`, `zap_raft.go:39-42` its only return), so the pin gate
+    -- keys `isLogger`'s calls to that type's methods
+    "%Hlty" ∷ ⌜lok.ty = go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.zapRaftLogger.ty⌝ ∗
     "#Hreg" ∷ memStorReg bv.storage' γs ∗ "%Hγsz" ∷ ⌜γs.sz = true⌝ ∗
     "Hrauth" ∷ memStorRegAuth (GMap.insert bv.storage' γs.tuple (∅ : GMap Loc MemStorNamesRec)) ∗
     "#Hmlock" ∷ memStorLock bv.storage' γs ∗
@@ -751,6 +755,8 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   isplitr
   · ipureintro
     exact ⟨hcfg, hhb, hlg, hcid, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr
+  · ipureintro; exact Hlty
   isplitr
   · ipureintro; exact Hγsz
   isplitr

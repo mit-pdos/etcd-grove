@@ -68,7 +68,10 @@ theorem NewRaftLoggerZap.wp_proof
   iexists _
   isplitr
   · ipureintro; rfl
-  unfold isLogger
+  isplitr
+  · ipureintro; rfl
+  iapply isLogger_of_all
+  unfold isLoggerAll
   iintro %meth %Hmeth %format %args !> %Ψ - HΨ
   simp only [logMethods, List.mem_cons, List.mem_nil_iff, or_false] at Hmeth
   rcases Hmeth with rfl | rfl | rfl | rfl

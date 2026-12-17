@@ -93,6 +93,10 @@ def bootRaftBuiltR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w
     "%Hraft" ∷ ⌜rnRestartCfg bv cv lok [] ∧ bv.heartbeat' = cfg.TickMs' * W64 1000000 ∧
       bv.lg' = cfg.Logger' ∧ cv.ID' = id⌝ ∗
     "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
+    -- (#94 pin32 G1, 2026-12-17) the logger's type: `NewRaftLoggerZap`'s `*zapRaftLogger` (`bootstrap.go:590`
+    -- `Logger: NewRaftLoggerZap(cfg.Logger.Named("raft"))`, `zap_raft.go:39-42` its only return), so the pin gate
+    -- keys `isLogger`'s calls to that type's methods
+    "%Hlty" ∷ ⌜lok.ty = go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.zapRaftLogger.ty⌝ ∗
     "#Hmlock" ∷ memStorLock bv.storage' γs ∗ "%Hγsz" ∷ ⌜γs.sz = true⌝ ∗
     "Hrest" ∷ memStorRestarted bv.storage' γs σ cs ∗
     "Hpeers" ∷ bv.peers' ↦* ([] : List Peer))
@@ -119,7 +123,7 @@ theorem bootRaftBuiltR_fresh (M : GMap Loc MemStorNamesRec) (cfg : go_etcd_io.et
   iunfold bootRaftBuiltR
   iexists cv, lok, γs
   iframe Hc Hlok Hmlock Hpeers Hrest
-  ipureintro; exact ⟨Hraft, Hγsz⟩
+  ipureintro; exact ⟨Hraft, Hlty, Hγsz⟩
 
 end defs
 

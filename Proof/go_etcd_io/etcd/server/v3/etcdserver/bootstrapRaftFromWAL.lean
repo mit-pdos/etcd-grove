@@ -77,7 +77,7 @@ theorem bootstrapRaftFromWAL.wp_proof
   iStructNamedPrefix Hm "T"
   try wp_auto
   -- `raftConfig(cfg, uint64(bwal.meta.nodeID), s)`
-  wp_apply (hCfg cfg mt.nodeID' ms) as %cfgl ⟨%lok, Hcv, #Hlok⟩
+  wp_apply (hCfg cfg mt.nodeID' ms) as %cfgl ⟨%lok, Hcv, %Hlty, #Hlok⟩
   try (· iframe #)
   try wp_auto
   ihave Hw : (w ↦{dq} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
@@ -99,6 +99,8 @@ theorem bootstrapRaftFromWAL.wp_proof
     exact ⟨raftCfgOf_restart cfg mt.nodeID' _ ms lok Hlgnn rfl h0 h1 h2 he, rfl, rfl, rfl⟩
   isplitr
   · iexact Hlok
+  isplitr
+  · ipureintro; exact Hlty
   isplitr
   · iexact Hlock
   isplitr

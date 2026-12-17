@@ -680,6 +680,8 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   · ipureintro
     exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
   isplitr
+  · ipureintro; exact Hlty
+  isplitr
   · ipureintro; exact hM
   isplitl [Hrest]
   · iexists cs
@@ -778,6 +780,7 @@ theorem bootRestartG.okRKQ [inj : go.BasicIntoValInj]
   isplitl [Hwal Harea]
   · iexists h; iframe Hwal Harea; ipureintro; right; rfl
   isplitr; · ipureintro; exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr; · ipureintro; exact Hlty
   isplitr; · ipureintro; exact hM
   isplitl [Hrest]; · iexists cs; iframe Hrest; ipureintro; exact hcs
   isplitr; · ipureintro; exact Hγsz
@@ -871,6 +874,7 @@ theorem bootRestartG.okRKQS [inj : go.BasicIntoValInj]
   isplitl [Hwal Harea]
   · iexists h; iframe Hwal Harea; ipureintro; right; rfl
   isplitr; · ipureintro; exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr; · ipureintro; exact Hlty
   isplitr; · ipureintro; exact hM
   isplitl [Hrest]; · iexists cs; iframe Hrest; ipureintro; exact hcs
   isplitr; · ipureintro; exact Hγsz

@@ -13,7 +13,10 @@ once when the core (`nopCore`) is not enabled at the level (zap v1.28.0 `sugar.g
 DPanicLevel && !s.base.Core().Enabled(lvl)`), so each returns with no effect: `isLogger` (raft's logger
 contract). (i85-zapnamed, 2026-12-10, ledger 2026-12-10, coordinator-E #85 7597331824) The logger is a
 `zapLoggerN` (what `Logger.Named` returns: as `zapLoggerOk`, its name shorter than `2^41` instead of
-`2^40`).
+`2^40`). The returned logger's type is `*zapRaftLogger` (#94 pin32 G1, 2026-12-17: `zap_raft.go:39-42`,
+the function's only return, `&zapRaftLogger{...}`), so that the pin gate keys `isLogger`'s method calls on
+that type (`bootstrap.go:590`, `Logger: NewRaftLoggerZap(cfg.Logger.Named("raft"))`, carries it into the
+bootstrap posts' `bootOkK`/`bootOkRK`).
 -/
 module
 
@@ -40,7 +43,8 @@ abbrev NewRaftLoggerZap.spec : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerN lg }}
     (App (Val (@! NewRaftLoggerZap)) (Val #lg))
-  {{ (l : GoInterface), RET #l; ∃ lok : GoInterfaceOk, ⌜l = interface.ok lok⌝ ∗ isLogger lok }}
+  {{ (l : GoInterface), RET #l; ∃ lok : GoInterfaceOk, ⌜l = interface.ok lok⌝ ∗
+      ⌜lok.ty = go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.zapRaftLogger.ty⌝ ∗ isLogger lok }}
 
 end spec
 
