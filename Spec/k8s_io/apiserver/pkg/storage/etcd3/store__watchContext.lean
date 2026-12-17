@@ -1,7 +1,7 @@
 /-
 `(*store).watchContext(ctx)` (`k8s.io/apiserver/pkg/storage/etcd3/store.go:1154-1163`): is
 `clientv3.WithRequireLeader(ctx)`, so any triple of that call (`WithRequireLeader.spec`'s, with
-`WithRequireLeader.isContext_of_post` and `watchCtx_of_post`) is one of this call; the receiver is not
+its `isContext` and chain transfers) is one of this call; the receiver is not
 read. Proved (k8s 7f-5a-P step 3). Lean-first (no Rocq counterpart).
 -/
 module

@@ -59576,6 +59576,24 @@ Perennial. Interim, landed by branch `p2-pinEb/2026-12-16`: (b) (`ctxWithCancelO
 `WithRequireLeader.implOk` stay axioms, unchanged in text, now over the translated bodies
 (`Code/go_etcd_io/etcd/client/v3/chunk4.lean`) instead of opaque ones. The `WithRequireLeader.spec` restatement and the
 `store.Watch` premises wait for (P).
+Decision, final step (coordinator-E, #94 7785211878 and 7783933958; started 2026-12-16, branch `p2-pinEr/2026-12-16`):
+(P) landed in Perennial (`9ee4e1340`, perennial#756: `isContext` carries `"#HInner"`, `innerCancelCtx` in chain form;
+`isContext_valueCtx[_notIntPtr]` need no `innerCancelCtx`). Under it: `withVersion.implOk` and
+`WithRequireLeader.implOk` proved over the translated bodies, with `ctxOk` unchanged; `WithRequireLeader.implSpec`'s
+post drops the three WP transfers (`Value(&cancelCtxKey)`, `Value(k)` for keys not grpc's, `parentCancelCtx`), keeps
+the chain transfer and gains `isContext ctx s -∗ isContext c s`; `store.Watch.spec` gains the chain-form premise
+`ctxValue ci flowcontrol.initSignalKeyAny …`, which `watchEvents` discharges.
+Done (same branch): both axioms deleted (the theorems `withVersion.wp_proof`, `WithRequireLeader.wp_proof` take
+grpc's `metadata` specs, `FromOutgoingContext`, `MD.Copy`, `MD.Set`, `Pairs`, `NewOutgoingContext`, all proved);
+`WithRequireLeader.spec` (no `implSpec` left) restated as above; `WithRequireLeaderLaws.lean` (`watchCtx_of_post`,
+`isContext_of_post`) deleted, unused; `store.Watch.spec` as above. Two package facts strengthened, both proved by
+the generated initializer proofs (approved by the lead with conditions): `rpctypesInit`'s metadata keys hold their
+literals (`MetadataClientAPIVersionKey = "client-api-version"`, `MetadataRequireLeaderKey = "hasleader"`,
+`MetadataHasLeader = "true"`, etcd `api/v3/v3rpc/rpctypes/metadata.go:17-20`; until then `∃ k`), and `version`'s
+fact gains `∃ av, APIVersion ↦□ av` (etcd `api/version/version.go`: `APIVersion` set by `init` from `Version`):
+`MD.Set`/`Pairs` need lower-case keys, and `withVersion`'s post names the key. Users adapted: the thirteen proofs
+that restate `version`'s fact (`isPkgInit_access`; `etc/gen-init.py` for `schema`'s generated `InitLinked`) and
+`closeRequireLeader`'s `requireLeaderKeys_of_init`; none is an exported statement or a trust-boundary spec.
 
 ### 2026-12-16, #94 pinEb, zeldovich-proving-2, `metadata.FromOutgoingContext.spec`: the result map related to the context's metadata (branch `p2-pinEb/2026-12-16`)
 
