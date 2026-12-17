@@ -33,7 +33,7 @@ theorem mvcc.treeIndex.Keep.wp_proof
     (h1 : mvcc.keyIndex.keep.spec (GF := GF) (hG := hG)) :
     mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG) := by
   have h0 : btree.BTree.Ascend.modelSpec (GF := GF) (hG := hG) := btree.BTree.Ascend.modelSpec_of h0
-  intro ti γ kn rev q c
+  intro ti γ kn rev b q c
   wp_start as ⟨#Hti, Hrd, Hkn, Hcu, %Hcb⟩
   iunfold mvcc.isTreeIndex at Hti
   iNamed Hti
@@ -56,7 +56,7 @@ theorem mvcc.treeIndex.Keep.wp_proof
   iunfold mvcc.idxLockInv at HP
   icases HP with ⟨%ilog, %pend, %L, %cmax, HP⟩
   iNamedSuffix HP "L"
-  ihave %Hcle := mvcc.crevUB_lb γ q c cmax Hcb HLL.2 $$ Hcu HcrevL
+  ihave %Hcle := mvcc.idxLevelUB_lb b γ q _ c cmax _ Hcb HLL.2 $$ Hcu HcrevL HcmpL
   have HbL := HwfL.logB
   have Hsrt := HLL.1.1
   (try wp_auto)

@@ -707,7 +707,14 @@ PROJECTS = [
         # physical compaction's progress and the periodic corruption check raises no false CORRUPT alarm
         # (issues/etcd-hashkv-compaction-no-live-key-false-corrupt.md). The test is 72474c37a
         # (`TestPeriodicCheckNoFalseAlarmDuringCompaction`, tests/integration: fails on 72474c37a, passes on 319645612).
-        rev="319645612730582cad30cb2cdeb96829b95beef1",
+        # Then (2026-12-17, defrag-hash phase 3 step 0, approved by coordinator-E on #92) 3677461a6, branch
+        # `fix-hashkv-stored-keep/2026-12-17` (on 319645612): `scheduleCompaction(rev, prev)` hashes with the keep
+        # set `hashByRev` uses at `(rev, prev)` (`Keep(rev)` taken before `Compact(rev)`, or `Keep(prev)` with
+        # `exactKeep` when it is empty), so that the hash a compaction stores equals HashKV computed at the same
+        # revision and compaction revision by a member that has not applied the compaction
+        # (issues/etcd-hashkv-stored-compaction-hash-differs.md). The test is 1caa77dfa
+        # (`TestStoredCompactionHashMatchesFreshHash`, server/storage/mvcc: fails on 1caa77dfa, passes on 3677461a6).
+        rev="3677461a6303517b5fe50d486fffcb7414027579",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
