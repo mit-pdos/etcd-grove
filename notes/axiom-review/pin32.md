@@ -21,10 +21,43 @@ transport `rafthttp.NewRoundTripper` returns (etcd `319645612` `bootstrap.go:71-
 `dyn bootstrap.* .Error/.Is/.Unwrap`; they are now `cs ... via bootstrap.specXQ`. The `Lit` theorems
 (`BootstrapLitLinked.lean`) still hold by definitional unfolding.
 
+Second use, same axioms' hypothesis `bootstrap.peerGetQ` (`wp_proofUnserved`, `wp_proof_dist`): its
+`bootstrap.clientGetQ` (`Proof/.../etcdserver/BootHttpQ.lean`, `http.ClientGet_implOk`'s statement at `Q`, witnessed)
+takes the round tripper (`roundTripperOkP`, the `rtQ` one, passed through) and returns errors with `errStrOk`: both marked
+`callerSupplied`. These were `dyn-cb .Error/.Is/.Unwrap`, hidden under the `dyn` rows of the same keys until the `Prt`
+slot was marked; now `cs ... via bootstrap.clientGetQ`.
+
 ## G1: raft's `isLogger` by literal method names, the logger's type pinned
 
-See the ledger entry; helper report below.
+`isLogger l` (`Proof/go_etcd_io/raft/v3/InvLogger.lean`) is `logfOk l "Infof" ∧ logfOk l "Debugf" ∧ logfOk l "Warningf" ∧
+logfOk l "Errorf"` (`isLoggerAll`, the old quantified body, equivalent: `isLogger_of_all`, `isLogger_all`); providers go
+through `isLogger_of_all`. The raft configuration's logger carries `⌜lok.ty = ptr etcdserver.zapRaftLogger⌝` (`"%Hlty"`)
+in `bootOkK`, `bootOkRK`, `bootRaftBuilt`, `bootRaftBuiltR`, and the proved posts of `NewRaftLoggerZap.spec` and
+`raftConfig.spec` (etcd `319645612` `bootstrap.go:590`, `zap_raft.go:39-42`). The bootstrap axioms' `.?` row now traces
+only to `bbolt.boltLogger` (p2-logarg).
+
+**The 8 `closure` rows** (coordinator-E 7794354465, option 1): `closure bootstrap.wp_proof{One,Restart,Unserved,_dist}
+*go.uber.org/zap.SugaredLogger.sweetenFields` and `... go.uber.org/zap.getMessage`. With the type pinned, the axioms'
+classes pin `*zapRaftLogger.{Infof,Debugf,Warningf,Errorf}`, whose translated bodies call `(*zap.SugaredLogger).log`; its
+two callees are names-only (`Code/go_uber_org/zap.toml`, pinS boot). Reason: `log` reaches them only after
+`if lvl < DPanicLevel && !s.base.Core().Enabled(lvl) { return }` (zap v1.28.0 `sugar.go`), and the core is a no-op where
+Lean states it: the axioms' precondition holds `zapLoggerOk cfg.Logger'` (`Spec/.../etcdserver/bootstrapOne.lean:73`,
+`bootstrap.lean:76`), whose `zap.nopLogger` fixes the core to the value `nopCore{}` (`Spec/go_uber_org/zap/Defs.lean:38`,
+`:86`), whose `Enabled` is `false` (`Proof/go_uber_org/zap/Logger__check.lean`, `zapcore/core.go:51`); the proved
+`Logger.Named`, `WithOptions`, `Sugar` specs keep that core (`Proof/go_uber_org/zap/Logger__{Named,WithOptions,Sugar}.lean`)
+and `NewRaftLoggerZap.spec` takes such a logger (`zapLoggerN`). Not stated in Lean: that `bootOkK`'s `lok` is
+`NewRaftLoggerZap(cfg.Logger.Named("raft"))`'s result (the post pins only its type), so for these axioms the
+unreachability of the two helpers is Go's (`bootstrap.go:590`) together with those Lean facts, not one Lean statement.
+No claim of the axiom rests on the helpers' bodies. Pre-approved (same reason) for p2-logarg if it pins bbolt's zap logger.
 
 ## G2: otelgrpc's provider option (route (a))
 
-See the ledger entry; helper report below.
+`otelgrpc.NewServerHandler.implSpec`'s precondition adds `∃ o, ⌜o ∈ os⌝ ∗ otelSrvProvOpt o` (an option setting the
+provider to an `otelTracerProviderOk` one; `WithTracerProvider.spec`'s post states it for a non-nil provider, proved) and its
+post is `grpcStatsHandlerOk` (spans under `trace.isSpan`'s `callerSupplied` disjunct): the 6 `dyn` rows are `cs ... via
+trace.isSpan`. The `*Raw` predicates of pin428 G2 are gone. `v3rpc.grpcCfgOk` adds `⌜C.tr = false⌝ ∨ ∃ o, ⌜o ∈ C.tos⌝ ∗
+otelSrvProvOpt o`; the configuration facts read `cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false`,
+proved from the examples' literals. coordinator-E's check: no axiom's post produces `v3rpc.grpcCfgOk`; it is built only by
+the theorem `client.grpcCfgOk_of_startedM` (`ServeFromStart.lean`), and no axiom statement names a definition reaching it
+(`etcdstart.grpcUp{,M,MAt,On}`, `Serve.specAt`). The one axiom the cascade touches, `etcd_dist.Serve_dist.wp_proof`, takes
+the new fact in its precondition (`memberUpL`/`memberUpOnL`): it asks more of its caller, claims less.
