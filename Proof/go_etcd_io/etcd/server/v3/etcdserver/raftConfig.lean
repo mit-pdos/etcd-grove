@@ -43,7 +43,7 @@ theorem raftConfig.wp_proof
   · iframe #
     ipureintro
     decide
-  wp_apply (hNRL l') as %lg ⟨%lok, %Hlg, #Hlok⟩
+  wp_apply (hNRL l') as %lg ⟨%lok, %Hlg, %Hlty, #Hlok⟩
   · iframe #
   subst Hlg
   try wp_auto
@@ -52,6 +52,7 @@ theorem raftConfig.wp_proof
   iframe Hlok
   unfold raftCfgOf
   iframe
+  ipureintro; exact Hlty
 
 end proof
 

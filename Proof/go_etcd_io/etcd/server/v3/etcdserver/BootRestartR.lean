@@ -373,6 +373,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   · ipureintro
     exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
   isplitr
+  · ipureintro; exact Hlty
+  isplitr
   · ipureintro; exact hM
   isplitl [Hrest]
   · iexists cs
