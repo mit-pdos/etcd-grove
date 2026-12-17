@@ -521,7 +521,7 @@ theorem defragdb.wp_proof
         subst Hce
         try wp_auto
         wp_apply hB1 $$ [$Hit $Hwr] as %ntx %berr Hbg
-        icases Hbg with (⟨%Hbe, #Hntdb, %D2, Hntt, #Hntw⟩ | ⟨⟨%Hbe, %Hnull⟩, -, Hwr⟩)
+        icases Hbg with (⟨%Hbe, #Hntdb, %D2, Hntt, #Hntw, -⟩ | ⟨⟨%Hbe, %Hnull⟩, -, Hwr, -, -⟩)
         rotate_left
         · -- the `Begin` failed
           obtain ⟨ei, rfl⟩ : ∃ ei, berr = GoInterface.ok ei := by
