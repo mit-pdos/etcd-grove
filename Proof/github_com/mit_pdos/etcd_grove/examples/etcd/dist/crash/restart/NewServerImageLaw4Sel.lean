@@ -459,7 +459,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
   isplitr
-  · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hok⟩
+  · ipureintro; exact ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, hok⟩
   iframe Hil
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩

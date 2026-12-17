@@ -58,6 +58,15 @@ theorem watchEvents.wp_proof
     as %ctx %γc %cancel ⟨#Hcancel, #Hctx, -, #Hfrom⟩
   ihave #HoC := metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
   ihave #Hk8 := k8sctx.k8sCtxOk_bgFrom ctx $$ [$Pctx $Hfrom]
+  -- (pinEr) the APF initialization signal in the chain form: `Background()`'s `nil`
+  ihave #Hsigc : _root_.Perennial.context.ctxValue ctx flowcontrol.initSignalKeyAny
+      (flowcontrol.initSignalRes (hG := hG)) $$ []
+  · iunfold _root_.Perennial.context.ctxValueFrom at Hfrom
+    iapply Hfrom
+    · ipureintro; exact k8sctx.k8sKeys_notIntPtr _ (Or.inl (by simp))
+    iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil)
+      (flowcontrol.initSignalRes (hG := hG)) (fun v h => Or.inl h)
+    iapply _root_.Perennial.context.ctxValue_background
   ihave #Hce := storeWatchOk_ctxErr sp c driverW γk ctx _ $$ [$Hsw $Hctx]
   wp_apply wp_watchOptions as %p Hp
   imod sendInitOwn_persist p (sieOfL x) $$ Hp with #Hsie

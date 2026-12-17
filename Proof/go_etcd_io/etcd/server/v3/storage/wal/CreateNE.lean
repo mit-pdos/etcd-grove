@@ -160,6 +160,7 @@ macro "create_contNE" w:term:max : tactic => `(tactic| (
     iunfold wal.metricsInit at Hmet0
     icases Hmet0 with ⟨⟨%hfs', #Hhs, #Hhspec⟩, -, -⟩
     iunfold wal.histSpec at Hhspec
+    icases Hhspec with ⟨#Hhspec, -⟩
     wp_apply (wp_Since _) $$ [Hmclk] as %dur -
     all_goals try iexact Hmclk
     try wp_auto

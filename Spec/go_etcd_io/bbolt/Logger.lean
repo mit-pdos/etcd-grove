@@ -9,6 +9,7 @@ module
 public import GeneratedProof.go_etcd_io.bbolt
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.CallerSupplied
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.Specs
 
@@ -75,22 +76,31 @@ def stringMethodWith (R : IProp GF) (ii : GoInterfaceOk) (m : GoString) : IProp 
 `fmt/print.go` `handleMethods`; round 8: by signature, and errors through `fmtErrorOk`). One of:
 - `nil`, or a value `fmt` formats with no method and no pointee (`fmt.ArgWf`: the basic types
   and method-free named integers), under any verb;
-- an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`; `fmt` checks
-  `error` before `Stringer`, so `String` is never called);
+- an **error** under a method verb (`fmtErrorOk`: `Error() string`, no `Format`, and **its own
+  spec of `Error()`**, supplied by whoever calls the logger with it: `callerSupplied`, as for a
+  Stringer below, no list of error types; `fmt` checks `error` before `Stringer`, so `String` is
+  never called);
 - a **Stringer** under a method verb: `String() string`, no `Format`, and no `Error() string`
-  (so Go's `case error` does not match), and `String()` returns given `R` (`os.FileMode`,
-  `*Options`);
+  (so Go's `case error` does not match), carrying **its own spec of `String()`**: it returns given
+  `R` (`stringMethodWith`), supplied by whoever calls the logger with it (`callerSupplied`: the
+  logger relays it to `fmt`, which calls `String` and nothing else of the argument). No list of the
+  types bbolt passes (2026-12-17, the user, `notes/specs-only/ledger.md` "#94 pin428 G3 follow-up":
+  G3's `fs.FileMode ∨ *Options ∨ *Bucket` was a claim about every log call of bbolt, the
+  untranslated code included, and its first version missed `*Bucket`); a call site proves its
+  argument's `String` (`Open`'s `mode` and `options`: `Open/FileModeString.lean`,
+  `Open/LogFmt.lean`). Every logging call site of bbolt `8ca0aa7c0`:
+  `notes/axiom-review/pin428-boot.md`;
 - a **`[]byte`** (a key, `%q`/`%s`; `fmt` formats it directly) whose bytes `R` lends.
 `GoString` is never called (no `%#v`: `fmtVerbs`), and `%w` is excluded, so no argument is printed
 by reflection through a pointer. -/
 def logArgOk (R : IProp GF) (v : w8) : GoInterface → IProp GF
   | .nil => iprop(True)
   | .ok ii => iprop(⌜_root_.Perennial.fmt.ArgWf ii⌝ ∨
-      (⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)) ∨
+      (⌜v ∈ methodVerbs⌝ ∗ callerSupplied (fmtErrorOk (.ok ii))) ∨
       (⌜methodSet ii.ty !! go!"Format" = none ∧
           methodSet ii.ty !! go!"Error" ≠ some noArgStringSig ∧
           methodSet ii.ty !! go!"String" = some noArgStringSig ∧ v ∈ methodVerbs⌝ ∗
-        stringMethodWith R ii go!"String") ∨
+        callerSupplied (stringMethodWith R ii go!"String")) ∨
       (∃ (s : GoSlice) (b : GoString),
         ⌜ii.ty = go.GoType.SliceType go.byte ∧ ii.v = #s⌝ ∗
         □ (R -∗ ∃ dq : DFrac, s ↦*{dq} b ∗ (s ↦*{dq} b -∗ R))))

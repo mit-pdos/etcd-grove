@@ -107,8 +107,20 @@ github.com/upamanyus/etcd/api/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:LEP/67oWr
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:/DuZ/osddKIES1LfZeye/OS8B5pOfQ1XkTzP6Z/t8Gk=
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:/RknyuskcUA40FrcR1VmYX87wni2LquclwHhc5e4xDY=
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:/DuZ/osddKIES1LfZeye/OS8B5pOfQ1XkTzP6Z/t8Gk=
-github.com/upamanyus/etcd/api/v3 v3.0.0-20261216001159-319645612730 h1:wvDH66t7zalttjRY0TFu4NwSbRPw+wlkj30z2YJdi9A=
-github.com/upamanyus/etcd/api/v3 v3.0.0-20261216001159-319645612730/go.mod h1:/DuZ/osddKIES1LfZeye/OS8B5pOfQ1XkTzP6Z/t8Gk=
+github.com/upamanyus/etcd/api/v3 v3.0.0-20261217003239-3677461a6303 h1:l+bL97hhQwNJcxP/dSCEarsaKoGnhS1mPD6ZvouZVro=
+github.com/upamanyus/etcd/api/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:/DuZ/osddKIES1LfZeye/OS8B5pOfQ1XkTzP6Z/t8Gk=
+github.com/upamanyus/etcd/cache/v3 v3.0.0-20261217003239-3677461a6303 h1:NiJfItusFPjrf7oRLIKPMpdHyJjgYR/JuJ856YfF2vs=
+github.com/upamanyus/etcd/cache/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:D7F86th5YiSaXPX4f+/w2CIN56dXd1xUdsIosAQTl2Y=
+github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261217003239-3677461a6303 h1:NY7rXi/1k+U+G5mewZYQHXOaD48Uxuzlw/SOmSRQ/Nc=
+github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:DIKLyEdZoK+b0POIntRaci9uL6+fTGRt6MbZ4CLoX9o=
+github.com/upamanyus/etcd/client/v3 v3.0.0-20261217003239-3677461a6303 h1:nknsHDj8hN1oHrta53M1XTN0SGgvQLoxGsA2juCYxpI=
+github.com/upamanyus/etcd/client/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
+github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261217003239-3677461a6303 h1:YXLVTvXzrJntcCd3Xr8wkbSWO3ZWZobhQ645MgR9zuo=
+github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
+github.com/upamanyus/etcd/server/v3 v3.0.0-20261217003239-3677461a6303 h1:Pnkj1EJjqm/AqdCDHljPnFnvWmY39hls0Qzb0VKugBQ=
+github.com/upamanyus/etcd/server/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:MsGbq+f+4mPxOUcV4eLwG9tt6+p97xJcqy9XHyDBcOE=
+github.com/upamanyus/etcd/tests/v3 v3.0.0-20261217003239-3677461a6303 h1:RDSm2n0d2N9Zd6HTwwDAX1+vPc7ayekHbY1x874WaLw=
+github.com/upamanyus/etcd/tests/v3 v3.0.0-20261217003239-3677461a6303/go.mod h1:7WbZZ83dQsMASs87k895lsjvZkq6qLBcn6TWblWy0Lg=
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261102234523-ce3dbc097fff h1:TQ5XBRyuEegd5wsaWTkCMmhQ7MNpetN6sGsD3vrwsZs=
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:D7F86th5YiSaXPX4f+/w2CIN56dXd1xUdsIosAQTl2Y=
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261103162249-673da07c8fab h1:MKbvbXM5Fv/goAxHAhYUlJy2iA0N6AU+3U8J9dWDObk=
@@ -131,8 +143,6 @@ github.com/upamanyus/etcd/cache/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:yGK68ur
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:D7F86th5YiSaXPX4f+/w2CIN56dXd1xUdsIosAQTl2Y=
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:NrVpwdcJTWPd0jZcX9qXtVKCX4bB/zSr6zb81rGpuVE=
 github.com/upamanyus/etcd/cache/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:D7F86th5YiSaXPX4f+/w2CIN56dXd1xUdsIosAQTl2Y=
-github.com/upamanyus/etcd/cache/v3 v3.0.0-20261216001159-319645612730 h1:1Hp07At0b33je4yLnDaRuqVOtSh4eLVeeXEjP/vc9cw=
-github.com/upamanyus/etcd/cache/v3 v3.0.0-20261216001159-319645612730/go.mod h1:D7F86th5YiSaXPX4f+/w2CIN56dXd1xUdsIosAQTl2Y=
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261102234523-ce3dbc097fff h1:ILiaNd0vQkt8Jrc6bS3LTkWB+1V3zX3X4lpv0JqzLb4=
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:DIKLyEdZoK+b0POIntRaci9uL6+fTGRt6MbZ4CLoX9o=
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261103162249-673da07c8fab h1:U912jmYLQVfmZl4feAR6HKUaajMYkU6WZTqU0DP3ZCs=
@@ -155,8 +165,6 @@ github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:Vt
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:DIKLyEdZoK+b0POIntRaci9uL6+fTGRt6MbZ4CLoX9o=
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:2/q7GoXJfV81pYV0LGZ9m5+hCME7+you4rWYRQykpH8=
 github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:DIKLyEdZoK+b0POIntRaci9uL6+fTGRt6MbZ4CLoX9o=
-github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261216001159-319645612730 h1:Q+KmQfT6YxKnEKhnYabcZi0ZpWpief9Kcv+QeA8uzrA=
-github.com/upamanyus/etcd/client/pkg/v3 v3.0.0-20261216001159-319645612730/go.mod h1:DIKLyEdZoK+b0POIntRaci9uL6+fTGRt6MbZ4CLoX9o=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261102234523-ce3dbc097fff h1:5412czmL0g5BpxqQg4UG2YqVnSYwYky7PI7LwhfMa/w=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:ntYZxkBPUU+GIBAgCv8BHFnvinjORmxVky+PXCwByQc=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261103162249-673da07c8fab h1:/NcygYVITQr7EQ1+q+HWcjMg4Pta74Jne9bjqsOEXfs=
@@ -179,8 +187,6 @@ github.com/upamanyus/etcd/client/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:H0PjO+
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:s5YN99wx9xDiogCqzgwoeNXES5JI50LZKZ8lbFBqDzI=
 github.com/upamanyus/etcd/client/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
-github.com/upamanyus/etcd/client/v3 v3.0.0-20261216001159-319645612730 h1:ebT+NLS3qF1PjXRlO6ezR5moa7mqDXB/d7r0aPacRxk=
-github.com/upamanyus/etcd/client/v3 v3.0.0-20261216001159-319645612730/go.mod h1:Fhwh+wwPRABQweP30CDI22vgVBu7cimEy1j7wtlMLxg=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261102234523-ce3dbc097fff h1:ajfOIIPuLR8WstDBxEK+ohZndtusBI2IepO2YRQIO/8=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261103162249-673da07c8fab h1:BPpVsJL17pwmG6RdAHjgUfx1WB9vWtgeN6TpFiogjio=
@@ -203,8 +209,6 @@ github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:2AaGgtL7m
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:VbEf3Q6lznP0pxzwvY+8vU5OXqZP8hNd9iDmmZmT5Zw=
 github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
-github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261216001159-319645612730 h1:2jES9A2PAyje0M0aZ65iB+C3ALYy0C73Medhtn0Y1rE=
-github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261216001159-319645612730/go.mod h1:VVZoKvlAPMLR5RhNcTMHxWAN/0WZAFN4b3aoLaBkg/w=
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261102234523-ce3dbc097fff h1:wFIjb/19NydMFAHsMFyGN6fNUyEOxKj59V1ywsS0AcI=
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:+ZmNAS82E95ZeF+wdM0nIqP5uEArFJuQlUU/54jH1bs=
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261103162249-673da07c8fab h1:gw9PTJcKrse90JJdoVmRsxQMhgLXYtMLDty9kWXGagQ=
@@ -227,8 +231,6 @@ github.com/upamanyus/etcd/server/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:WjAc+y
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:MsGbq+f+4mPxOUcV4eLwG9tt6+p97xJcqy9XHyDBcOE=
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:VZNUvHIjk/tJrsK1GnqVgJNJIcPMbHwvFZy+nJGVlZ0=
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:MsGbq+f+4mPxOUcV4eLwG9tt6+p97xJcqy9XHyDBcOE=
-github.com/upamanyus/etcd/server/v3 v3.0.0-20261216001159-319645612730 h1:bUQy1y3W5eiPaMBYKO/aEj4eeN8Dd5YS43iHd0qBI4s=
-github.com/upamanyus/etcd/server/v3 v3.0.0-20261216001159-319645612730/go.mod h1:MsGbq+f+4mPxOUcV4eLwG9tt6+p97xJcqy9XHyDBcOE=
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261102234523-ce3dbc097fff h1:qjosWTyshAWz8o8jkv/ltrW8EMOOLuGw0FHTeTUJttY=
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261102234523-ce3dbc097fff/go.mod h1:rZRVZCnoleM2oWDBK+dwrYTKcV86u2X2idJm184iNpg=
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261103162249-673da07c8fab h1:olMbrZJfkZ7Gggk7Im2fODAS9xbmRNq4Q1F9K0Qstrg=
@@ -251,8 +253,6 @@ github.com/upamanyus/etcd/tests/v3 v3.0.0-20261208161558-e1c6e849aa41 h1:lpGZQp7
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261208161558-e1c6e849aa41/go.mod h1:7WbZZ83dQsMASs87k895lsjvZkq6qLBcn6TWblWy0Lg=
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261209200923-ffcd2bf6e6f7 h1:aS5K2sX2x4Ntweq8oI9+Uxo7Y6RnZlrz7mLmRCMyGaU=
 github.com/upamanyus/etcd/tests/v3 v3.0.0-20261209200923-ffcd2bf6e6f7/go.mod h1:7WbZZ83dQsMASs87k895lsjvZkq6qLBcn6TWblWy0Lg=
-github.com/upamanyus/etcd/tests/v3 v3.0.0-20261216001159-319645612730 h1:lBt18oPsrUEtse979YkQ3WO1udh6UH8D5pmCSS4UwGY=
-github.com/upamanyus/etcd/tests/v3 v3.0.0-20261216001159-319645612730/go.mod h1:7WbZZ83dQsMASs87k895lsjvZkq6qLBcn6TWblWy0Lg=
 github.com/upamanyus/etcd/v3 v3.0.0-20261110053807-d2c16c558247 h1:DQsOyOQIsFoJjySa9HJFLx4a9+edxNn+2IOuBjT78Gc=
 github.com/upamanyus/etcd/v3 v3.0.0-20261110053807-d2c16c558247/go.mod h1:6gX6T2X907DjnjsFLODnTxba77stjs84W9gTTI0GUNA=
 github.com/upamanyus/etcd/v3 v3.0.0-20261129204741-f3888e784685 h1:rKoUffmvfM8yC34H/dI29eC2lnLcDw6fBntnpUppESk=

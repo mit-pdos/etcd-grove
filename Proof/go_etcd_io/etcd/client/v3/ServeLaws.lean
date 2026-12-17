@@ -75,7 +75,8 @@ abbrev grpcCfgOk_of_startedM.law : Prop :=
         srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.eofVar ∗
-        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
+        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ∗
+        (⌜cfg.EnableDistributedTracing' = false⌝ ∨ ∃ o, ⌜o ∈ tos⌝ ∗ otelSrvProvOpt o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝
 
 end laws2

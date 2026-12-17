@@ -46,7 +46,8 @@ theorem nodeLogger_isLogger
       isLogger (GF := GF)
         ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.nodeLogger.ty, #l⟩ := by
   iintro #Hpkg #Hq #Hn #Hinv
-  unfold isLogger
+  iapply isLogger_of_all
+  unfold isLoggerAll
   iintro %meth %Hmeth %format %args
   simp only [logMethods, List.mem_cons, List.not_mem_nil, or_false] at Hmeth
   rcases Hmeth with rfl | rfl | rfl | rfl

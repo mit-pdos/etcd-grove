@@ -283,7 +283,7 @@ theorem hooks_freshHeld
   unfold hooksSpecHG
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
   iapply (hOn R γ P W Pk iprop(True) Pb Pr Hk b t bh ix lg st
       Pk Pkh stop m u hH) $$ [Hl HPk HPr Hpay]

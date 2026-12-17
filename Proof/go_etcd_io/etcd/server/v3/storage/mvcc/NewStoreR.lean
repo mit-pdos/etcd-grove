@@ -338,9 +338,11 @@ theorem mvcc.NewStore.wp_proofR
     with ⟨%γjc, Hjc⟩
   icases ghostVar_halves γjc _ $$ Hjc with ⟨Hjc1, Hjc2⟩
   imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl, Hrcl, -⟩
+  -- (defrag-proof, 2026-12-17) the compaction job's slot of the index's lock
+  imod ghostVar_alloc (GF := GF) true with ⟨%γjs, Hjs⟩
   -- the store's current objects and physical names
   imod (dghostVar_alloc (GF := GF) (((⟨b, ti, sc, stopc⟩ : mvcc.StoreObjs),
-      (⟨γi.nev, γi.cmp, γb, γh, γhf, some d, γm, γfin, γs, γwk, γwv, γmk, γx, γrcv, γjc, γrcl⟩ :
+      (⟨γi.nev, γi.cmp, γb, γh, γhf, some d, γm, γfin, γs, γwk, γwv, γmk, γx, γrcv, γjc, γrcl, γjs⟩ :
         mvcc.PhysNames)) : mvcc.StoreObjs × mvcc.PhysNames)) with ⟨%γcur, Hcur1⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γrst, Hrst⟩
   icases ((dghostVar_fractional (GF := GF) γrst false).fractional (1 : Qp).half (1 : Qp).half).1
@@ -364,18 +366,18 @@ theorem mvcc.NewStore.wp_proofR
     with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk, HCrevl⟩
   obtain ⟨γ, hγi, hγb, hγc, hγl, hγr, hγh, hγhf, hγk, hγm, hγfin, hγs, hγok, hγw, hγwr, hγwk,
       hγwv, hγcur, hγrst, hγtk, hγtko, hγwsd, hγtkw, hγtkr, hγmk, hγcm, hγsx, hγcp, hγapi, hγrcv,
-      hγjc, hγrcl, hγrc⟩ :
+      hγjc, hγrcl, hγrc, hγjs⟩ :
       ∃ γ : mvcc.StoreNames,
       γ.idx = γi ∧ γ.bucket = γb ∧ γ.clog = γc ∧ γ.leases = γl ∧ γ.revs = γr ∧ γ.hook = γh ∧
       γ.hookFn = γhf ∧ γ.kb = some d ∧ γ.cmeta = γm ∧ γ.fin = γfin ∧ γ.sch = γs ∧ γ.cok = γok ∧
       γ.watchQ = wq ∧ γ.wr = γwr ∧ γ.wk = γwk ∧ γ.wv = γwv ∧ γ.cur = γcur ∧ γ.rst = γrst ∧
       γ.tk = γtk ∧ γ.tko = γtko ∧ γ.wsd = γwsd ∧ γ.tkw = γtkw ∧ γ.tkr = γtkr ∧ γ.mwk = γmk ∧
       γ.cm = d.cm ∧ γ.sx = γx ∧ γ.cperm = γcp ∧ γ.api = γa ∧ γ.rcv = γrcv ∧
-      γ.jc = γjc ∧ γ.rcl = γrcl ∧ γ.rc = γrc :=
+      γ.jc = γjc ∧ γ.rcl = γrcl ∧ γ.rc = γrc ∧ γ.jslot = γjs :=
     ⟨⟨γi, γb, γc, γl, γr, γh, γhf, some d, γm, γfin, γs, γok, wq, γwr, γwk, γwv, γcur, γrst, γtk,
-        γtko, γwsd, γtkw, γtkr, γmk, d.cm, γx, γcp, γa, γrcv, γjc, γrcl, γrc⟩,
+        γtko, γwsd, γtkw, γtkr, γmk, d.cm, γx, γcp, γa, γrcv, γjc, γrcl, γrc, γjs⟩,
       rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hkγ : γ.kb = some d := hγk
   have hcmγ : mvcc.kbCmpM γ.kb ↔ d.cm = true := by rw [hγk]; simp [mvcc.kbCmpM]
   ihave #HcpIs : mvcc.crevPermIs γ Perm $$ []
@@ -406,7 +408,7 @@ theorem mvcc.NewStore.wp_proofR
   ihave Hmk : ghostVar (GF := GF) γ.mwk 1 true $$ [Hmk]
   · rw [hγmk]; iexact Hmk
   icases mvcc.mwSlot_alloc γ $$ Hmk with ⟨Hslot, Hmrest⟩
-  rw [← hγrcv, ← hγjc, ← hγrcl] at *
+  rw [← hγrcv, ← hγjc, ← hγrcl, ← hγjs] at *
   ihave #HisSched' : schedule.isFifo sc γ.sch $$ []
   · rw [hγs]; iexact HisFifo
   rw [← hγi, ← hγc, ← hγr]
@@ -608,7 +610,7 @@ theorem mvcc.NewStore.wp_proofR
       iprop(mvcc.storeRT γ ∗ mvcc.restoreRegM d) (mvcc.kbRecs γ.kb γ.bucket r)
       (mvcc.nsRevQ «$r0_ptr» γ r ([[], []] ++ R) ents ti) -∗
       |={⊤}=> mvcc.nsReady «$r0_ptr» γ d r ([[], []] ++ R) ti
-      $$ [HiwNR Hil Hc1 Hc2 Hauth HauthR Htoks Hwv1 Hwv2 Hwk HviewW HviewP Hcres Hrg Hmrest HvalsL HbkT
+      $$ [Hjs HiwNR Hil Hc1 Hc2 Hauth HauthR Htoks Hwv1 Hwv2 Hwk HviewW HviewP Hcres Hrg Hmrest HvalsL HbkT
         Hlrd HYa HwY Hrcv1 HXa HFla HcurWi HcurRev HcurPool HcurF HrstF HrstR Htka Htkoa Htkwa Htkra
         Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL HrcM]
   · iintro HD
@@ -728,7 +730,7 @@ theorem mvcc.NewStore.wp_proofR
     · iunfold mvcc.writerInv; iexact Hwi
     -- the readers' pool: every slot but the one lent to the compaction `restore()` resumes
     have hk1 : 1 ≤ mvcc.nReaders - mvcc.nJobRd (some d) := by omega
-    ihave Hird := mvcc.rep_nReaders _ $$ Hird
+    icases mvcc.rep_nReaders_job _ $$ Hird with ⟨HjsR, Hird⟩
     icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ (by omega) $$ Hird with ⟨Hird, -⟩
     icases mvcc.nsr_rep_take1 _ _ hk1 $$ Hird with ⟨Hird1, Hird⟩
     icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ (by omega) $$ Hrts with ⟨Hrts, HjRT⟩
@@ -822,6 +824,8 @@ theorem mvcc.NewStore.wp_proofR
     imod mvcc.physCmp_alloc «$r0_ptr» γ $$ [$Hmrest $Hmw $HrgI] with #HmwP
     ihave #Hpay : mvcc.stopPayAt γ.sx γ.sch (⟨GoInterface.ok bi, ti, sc, stopc⟩ : mvcc.StoreObjs) $$ []
     · iunfold mvcc.stopPayAt; rw [hγsx, hγs]; iframe Hx Hpi
+    imod mvcc.idxJobSlot_alloc γ (⟨GoInterface.ok bi, ti, sc, stopc⟩ : mvcc.StoreObjs) $$ Hjs HjsR
+      with ⟨#Hjslot, HjsK⟩
     ihave #Hph : mvcc.physOk «$r0_ptr» γ (⟨GoInterface.ok bi, ti, sc, stopc⟩ : mvcc.StoreObjs) $$ []
     · iunfold mvcc.physOk
       iexists P, iprop(True)
@@ -874,7 +878,7 @@ theorem mvcc.NewStore.wp_proofR
     -- the right, by the mode
     ihave #HscN : mvcc.isStopChan (GF := GF) stopc $$ []
     · iunfold mvcc.isStopChan; iexists γstop; iexact Hstop0
-    ihave Hjob : mvcc.compactTok (GF := GF) γ r.crev $$ [Hcmp0 HjRT Hsrm Hjc1]
+    ihave Hjob : mvcc.compactTok (GF := GF) γ r.crev $$ [Hcmp0 HjRT Hsrm Hjc1 HjsK]
     · iunfold mvcc.compactTok
       isplitl [Hcmp0]
       · iexists r.crev
@@ -886,10 +890,12 @@ theorem mvcc.NewStore.wp_proofR
         unfold mvcc.storeRT
         rw [hγk]
         iframe HjRT Hsrm
-      iexists (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
       isplitl [Hjc1]
-      · iapply mvcc.jobCur_intro; iexact Hjc1
-      ipureintro; exact hfb.2
+      · iexists (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
+        isplitl [Hjc1]
+        · iapply mvcc.jobCur_intro; iexact Hjc1
+        ipureintro; exact hfb.2
+      iexact HjsK
     ihave Hcq : mvcc.compactQueue (GF := GF) γ r.crev $$ [Hq0 Hjob]
     · iunfold mvcc.compactQueue
       iexists [n₀], p₀, iprop(True), mvcc.compactTok γ r.crev

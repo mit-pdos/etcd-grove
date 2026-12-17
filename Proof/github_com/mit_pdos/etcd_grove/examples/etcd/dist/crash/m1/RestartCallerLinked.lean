@@ -965,7 +965,7 @@ theorem hooks_rtHeldG_direct [HasExt reflectExt]
   unfold hooksSpecHG
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨#HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
   iapply (onPreCommitUnsafe_wp_fk schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut
       schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket R γ P W Pk iprop(True) Pr Pr Hk b t bh ix lg st

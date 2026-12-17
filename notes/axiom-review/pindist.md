@@ -77,6 +77,11 @@ GONE.
 
 ## (i) The caller-supplied rows, left
 
+**2026-12-16 (#94 pin428 G1, branch `p2-pin428-g1/2026-12-16`)**: the rep conjunct of each of the eight specs below
+(`memberUpL`/`memberUpOnL`, `watchClientAt`, `watchUserAt`, `leaseUserAt`) is wrapped in `Perennial.callerSupplied`
+(meaning unchanged), so G-8 reports these rows as `cs … via <def>` instead of `dyn`/`dyn-cb`; ledger of that date,
+"dist reps marked callerSupplied". The lists below are the rows as they stood before.
+
 **`RequestProgress_dist`** (42 rows):
 - `dyn` from post statusErrOk (1): `.Is`
 - `dyn` from post statusErrOk + watchClientAt (1): `.Error`

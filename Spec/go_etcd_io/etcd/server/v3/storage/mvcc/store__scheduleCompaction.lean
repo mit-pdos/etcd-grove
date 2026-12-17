@@ -35,7 +35,8 @@ the objects `o` (the running job's lease, `storeStopR_lease`; M2, the storage si
 given back. (The snapshot image's tracking, the job, 2026-11-06) The batch lock's tracked
 compaction kept through the batches (its cut at the records' compaction revision, the job's deletes
 moving its cursor, `snap.cmpOk`; at the last batch its finished record), the job's half of the
-cursor (`jobCur`, in the token) given back at its revision. -/
+cursor (`jobCur`, in the token) given back at its revision. (defrag-proof, 2026-12-17) Its key to its
+slot of the index's lock (`jobSlotKey`, in the token: the fork's `3677461a6` makes it call `Keep`) given back. -/
 abbrev mvcc.store.scheduleCompaction.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev prev : w64) (q : Qp) (o : mvcc.StoreObjs),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev ∗
@@ -44,7 +45,7 @@ abbrev mvcc.store.scheduleCompaction.spec : Prop :=
       (Val #prev))
   {{ (h : KeyValueHash) (err : GoInterface), RET (PairV #h #err);
       mvcc.fieldShareAt s γ q o ∗ mvcc.idxCompactor γ.idx (sint.Z rev) ∗ mvcc.compactJobResM γ.kb ∗
-      (∃ jc : Int × mvcc.Rev, mvcc.jobCur γ jc ∗ ⌜jc.1 ≤ sint.Z rev⌝) ∗
+      (∃ jc : Int × mvcc.Rev, mvcc.jobCur γ jc ∗ ⌜jc.1 ≤ sint.Z rev⌝) ∗ mvcc.jobSlotKey γ ∗
       ((⌜err = GoInterface.nil⌝ ∗ mvcc.compactedAt γ (sint.Z rev)) ∨
         (mvcc.errorfIs err ∗ mvcc.storeStopped γ)) }}
 

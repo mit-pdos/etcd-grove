@@ -132,6 +132,24 @@ def otelSrvOptOk (o : GoInterface) : IProp GF :=
 instance otelSrvOptOk_persistent (o : GoInterface) : Persistent (otelSrvOptOk (GF := GF) o) := by
   unfold otelSrvOptOk; infer_instance
 
+/-- **The option `o` sets the tracer provider** (persistent; #94 pin32 G2, 2026-12-17): an `optionFunc` `f` whose
+call `f(c)` on a `*config` `c`, from any goroutine, returns with `c`'s `TracerProvider` set to a provider
+`otelTracerProviderOk` and nothing else changed: what `otelgrpc.WithTracerProvider(tp)` returns for a non-nil `tp`
+(`config.go:159-165`). `NewServerHandler`'s premise asks for one among its options, so that the provider its handler
+runs with is one the caller supplied: `newConfig` starts from otel's global provider and applies the options in order
+(`config.go:65-84`), and after this one every later option leaves the provider or sets another `otelTracerProviderOk`
+one (`otelCfgStep`). etcd's `embed` always passes `WithTracerProvider(traceProvider)` when tracing is on (etcd
+d3feef9bc `server/embed/config_tracing.go:98-107`, `server/embed/etcd.go:242-251`). -/
+def otelSrvProvOpt (o : GoInterface) : IProp GF :=
+  iprop(∃ f : GoFunc,
+    ⌜o = interface.mkOk go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.optionFunc.ty #f⌝ ∗
+    □ (∀ (c : Loc) (cv : go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.config),
+      {{ c ↦ cv }} (App (Val #f) (Val #c))
+      {{ RET #(); ∃ tp : GoInterface, c ↦ { cv with TracerProvider' := tp } ∗ otelTracerProviderOk tp }}))
+
+instance otelSrvProvOpt_persistent (o : GoInterface) : Persistent (otelSrvProvOpt (GF := GF) o) := by
+  unfold otelSrvProvOpt; infer_instance
+
 end defs
 
 end EtcdGrove

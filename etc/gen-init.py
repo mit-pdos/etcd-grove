@@ -268,7 +268,7 @@ def register(cfg, p, regs, steps=True):
         if x not in b:
             continue
         for i, l in enumerate(b[x]):
-            for a, z in [(f'⟨#C{x}, -⟩', f'⟨#C{x}, #{n}⟩'), (f'⟨#C{x}, #D{x}, -⟩', f'⟨#C{x}, #D{x}, #{n}⟩'),
+            for a, z in [(f'⟨#C{x}, -⟩', f'⟨#C{x}, #{n}⟩'), (f'⟨#C{x}, -, %T{x}⟩', f'⟨#C{x}, #{n}, %T{x}⟩'), (f'⟨#C{x}, -, -⟩', f'⟨#C{x}, #{n}, -⟩'), (f'⟨#C{x}, #D{x}, -⟩', f'⟨#C{x}, #D{x}, #{n}⟩'),
                          (f'⟨#R{x}, -⟩', f'⟨#R{x}, #{n}⟩'), (f'⟨#L{x}, -⟩', f'⟨#L{x}, #{n}⟩')]:
                 l = l.replace(a, z)
             b[x][i] = l
@@ -1319,7 +1319,9 @@ def gauge_rep(c, h):
             f'· iapply {_PM}.metric.gaugeSetSpec_of_isGauge {_PM}.gauge.Set.wp_proof',
             '  all_goals first | iassumption | iPkgInit']
 
-def metric_steps(x, kind):
+def metric_steps(x, kind, keep_ty=False):
+    """`keep_ty` (2026-12-16, #94 pin428 G3): a histogram's type fact (`NewHistogram.spec`'s
+    `⌜∃ l, c = ⟨ptr histogram, #l⟩⌝`) kept as `%T<x>`, for a package predicate that pins it."""
     P = 'EtcdGrove.prometheus'
     if kind == 'counter':
         return [f'wp_apply {P}.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c{x} ⟨#C{x}, -⟩',
@@ -1331,7 +1333,7 @@ def metric_steps(x, kind):
     return [f'wp_apply {P}.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %b{x} B{x}',
             'try wp_auto',
             f'wp_apply {P}.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) ({P}.expBuckets_ok (by decide))'
-            f' (by decide) $$ B{x} as %c{x} ⟨#C{x}, -⟩',
+            f' (by decide) $$ B{x} as %c{x} ⟨#C{x}, -, {f"%T{x}" if keep_ty else "-"}⟩',
             'try wp_auto']
 
 # (prove-initmisc, 2026-11-20) the `NewGaugeFunc` gauges (mvcc's, auth's)
@@ -1355,12 +1357,21 @@ def metric_conv(x, kind, tgt):
     else:
         get = [], f'D{x}', 'gaugeSetSpec', 'D'
     pre, h, src, hn = get
+    if tgt.startswith('EtcdGrove.wal.'):
+        # (2026-12-16, #94 pin428 G3) the WAL's metric predicates pin the metric's type too (`Metrics.lean`):
+        # a histogram's from `NewHistogram.spec` (`%T<x>`, `metric_steps`'s `keep_ty`), a gauge's from `isGauge`
+        ty = ([f'  iexact {h}', f'  ipureintro; exact T{x}'] if kind == 'hist' else
+              [f'  iexact {h}', f'  ihave #Rt{x} := R{x}', f'  iunfold EtcdGrove.prometheus.metric.isGauge at Rt{x}',
+               f'  icases Rt{x} with ⟨%lt{x}, %Ht{x}, -⟩', f'  ipureintro; exact ⟨lt{x}, Ht{x}⟩'])
+        return ([f'ihave #E{x} : ({tgt} c{x} : IProp GF) $$ []',
+                 f'· iunfold EtcdGrove.prometheus.metric.{src} at {hn}{x}'] + pre +
+                [f'  unfold {tgt}', '  isplitr'] + ty)
     return ([f'ihave #E{x} : ({tgt} c{x} : IProp GF) $$ []',
              f'· iunfold EtcdGrove.prometheus.metric.{src} at {hn}{x}'] + pre +
             [f'  unfold {tgt}', f'  iexact {h}'])
 
 def metric_steps_to(x, kind, tgt):
-    return metric_steps(x, kind) + metric_conv(x, kind, tgt)
+    return metric_steps(x, kind, keep_ty=tgt.startswith('EtcdGrove.wal.')) + metric_conv(x, kind, tgt)
 
 def _walMetric(x, spec):
     return dict(doc=f'/-- `{x} = prometheus.New...(...)` (`metrics.go`): a metric whose method returns. -/',
@@ -1808,7 +1819,9 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
     finish=['ipersist HVersion', 'ipersist HV3_6', 'ipersist HMinClusterVersion',
             'ipersist HV3_7', 'ipersist HV3_8',
             # (b1-schema, 2026-12-04) `V3_5`, which `schema.UnsafeDetectSchemaVersion` returns
-            'ipersist HV3_5'] + FIN_PRE[:6],
+            'ipersist HV3_5',
+            # (pinEr, 2026-12-16) `APIVersion`, which `client/v3`'s `withVersion` sends
+            'ipersist HAPIVersion'] + FIN_PRE[:6],
 )
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
@@ -2763,7 +2776,8 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '    globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗',
             '    (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,',
             '      globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗',
-            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5)) $$ []',
+            '    (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗',
+            '    (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []',
             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.version}',
             'icases Hvv with ⟨-, ⟨%v36, #Hv36⟩, -, ⟨%v37, %v38, #Hv37, #Hv38⟩, -⟩',
             'try wp_auto',

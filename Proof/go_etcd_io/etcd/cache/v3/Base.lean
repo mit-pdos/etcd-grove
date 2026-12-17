@@ -1710,7 +1710,11 @@ returns their description); and (unit P3a: `rpctypes.Error` is translated) the m
 from `auth`'s facts, so that `rpctypes`' initializer proves them) the token keys
 `TokenFieldNameGRPC`, `TokenFieldNameSwagger` (`"token"`, `"authorization"`; the strings since the
 auth plan's E2c); and (grpcerrmap, 2026-11-26) the values of `v3rpc`'s error map, each an error grpc's
-`status` accepts with its description (`rpctypesMapVals`: the last conjunct). -/
+`status` accepts with its description (`rpctypesMapVals`: the last conjunct); and (pinEr, 2026-12-16) the
+metadata keys `MetadataClientAPIVersionKey`, `MetadataRequireLeaderKey`, `MetadataHasLeader` hold their
+literals (`"client-api-version"`, `"hasleader"`, `"true"`, `api/v3/v3rpc/rpctypes/metadata.go:17-20`; until
+then some strings): `client/v3`'s `withVersion` and `WithRequireLeader` pass the keys to grpc's `metadata`,
+which needs them lower case. -/
 abbrev rpctypesInit : IProp GF :=
   iprop((∃ e : GoInterfaceOk,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrFutureRev ↦□ GoInterface.ok e ∗
@@ -1782,9 +1786,9 @@ abbrev rpctypesInit : IProp GF :=
       statusErrOk (GoInterface.ok e)) ∗
     (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader ↦□ GoInterface.ok e ∗
       statusErrOk (GoInterface.ok e)) ∗
-    (∃ k : GoString, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataClientAPIVersionKey ↦□ k) ∗
-    (∃ k : GoString, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataRequireLeaderKey ↦□ k) ∗
-    (∃ k : GoString, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataHasLeader ↦□ k) ∗
+    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataClientAPIVersionKey ↦□ go!"client-api-version" ∗
+    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataRequireLeaderKey ↦□ go!"hasleader" ∗
+    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataHasLeader ↦□ go!"true" ∗
     -- (D19j, 2026-10-18) the `ErrGRPC*` errors `v3rpc`'s watch server returns or reports, whose
     -- `Error()` returns
     (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidAuthToken ↦□ GoInterface.ok e ∗

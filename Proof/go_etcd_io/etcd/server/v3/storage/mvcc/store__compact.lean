@@ -127,10 +127,10 @@ theorem mvcc.store.compact.wp_proof
     wp_auto
     ihave Htok := Hw $$ [HQ HR]
     · iframe HQ HR
-    wp_apply (h3 s γ rev prev mvcc.q8 oj) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hres⟩
+    wp_apply (h3 s γ rev prev mvcc.q8 oj) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hkey, Hres⟩
     · iframe #
-    ihave Htok : mvcc.compactTok γ (sint.Z rev) $$ [Hidx Hjr Hjc]
-    · iunfold mvcc.compactTok; iframe Hjr Hjc; iexists (sint.Z rev); iframe Hidx; ipureintro; exact Int.le_refl _
+    ihave Htok : mvcc.compactTok γ (sint.Z rev) $$ [Hidx Hjr Hjc Hkey]
+    · iunfold mvcc.compactTok; iframe Hjr Hjc Hkey; iexists (sint.Z rev); iframe Hidx; ipureintro; exact Int.le_refl _
     icases Hres with (⟨%Herr, #Hdone⟩ | ⟨Herr, #Hstopped⟩)
     · subst Herr
       wp_auto

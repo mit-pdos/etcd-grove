@@ -37,6 +37,11 @@ step after the indexer's save** (`OnPreCommitUnsafe.spec`'s post): none, or the 
 def hookLastStep (st1 st' : BSess) : Prop :=
   st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false
 
+/-- (2026-12-16, #94 pin428 G3) The server's hooks value has one of the hooks' types (`backend.hooksTyOk`). -/
+theorem hooksTyOk_backendHooks (bh : Loc) :
+    hooksTyOk ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩ :=
+  Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)
+
 /-- **The backend over the server's hooks**: `isBackendNH` with the `hooks` field the server's
 `BackendHooks` `bh` (indexer `ix`), and the indexer's save over the backend (`saveSpec`, given
 `isBackend`), make `isBackend`: the hooks' contract is `OnPreCommitUnsafe`'s. -/
@@ -58,7 +63,7 @@ theorem isBackend_backendHooks
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hooksTyOk_backendHooks bh⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   ihave Hs : ▷ saveReq γ P Pk b t ix iprop(True) iprop(True) $$ []
   · inext
@@ -97,7 +102,7 @@ theorem isBackend_backendHooksR
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hooksTyOk_backendHooks bh⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
   ihave Hs : ▷ saveReq γ P Pk b t ix iprop(True) iprop(True) Pr Hs $$ []
   · inext
@@ -134,7 +139,7 @@ theorem hooksReq_backendHooks
   unfold hooksReq
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hooksTyOk_backendHooks bh⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, -, %Hpre, Hpay⟩ HΦ
   iapply (hOn γ P W Pk Pr (fun _ => iprop(True)) (fun _ => iprop(True)) b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX Hpay
@@ -178,7 +183,7 @@ theorem hooksOk_backendHooks
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hooksTyOk_backendHooks bh⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   ihave #Hs1 := Hsv $$ %γ %b %t Hb Ht
   ihave Hs : ▷ saveReq γ P (Pk γ) b t ix iprop(True) iprop(True) $$ []
@@ -222,7 +227,7 @@ theorem hooksOk_backendHooksR
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hooksTyOk_backendHooks bh⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
   ihave #Hs1 := Hsv $$ %γ %b %t Hb Ht
   ihave Hs : ▷ saveReq γ P (Pk γ) b t ix iprop(True) iprop(True) (Pr γ) (Hs γ) $$ []

@@ -506,6 +506,14 @@ theorem go_humanize.wp_Bytes :
     go_humanize.Bytes.spec (GF := GF) (hG := hG) :=
   go_humanize.Bytes.wp_proof
 
+theorem mvcc.keyIndex.wp_keep :
+    mvcc.keyIndex.keep.spec (GF := GF) (hG := hG) :=
+  mvcc.keyIndex.keep.wp_proof mvcc.keyIndex.wp_isEmpty mvcc.keyIndex.wp_doCompact mvcc.generation.wp_isEmpty
+
+theorem mvcc.treeIndex.wp_Keep :
+    mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG) :=
+  mvcc.treeIndex.Keep.wp_proof btree.BTree.wp_Ascend mvcc.keyIndex.wp_keep
+
 theorem cmp.wp_Compare :
     cmp.Compare.spec (GF := GF) (hG := hG) :=
   cmp.Compare.wp_proof
@@ -549,10 +557,6 @@ theorem mvcc.keyIndex.wp_findGeneration :
 theorem mvcc.keyIndex.wp_get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.get.spec (GF := GF) (hG := hG) :=
   mvcc.keyIndex.get.wp_proof mvcc.keyIndex.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_findGeneration mvcc.generation.wp_isEmpty mvcc.generation.wp_walk
-
-theorem mvcc.keyIndex.wp_keep :
-    mvcc.keyIndex.keep.spec (GF := GF) (hG := hG) :=
-  mvcc.keyIndex.keep.wp_proof mvcc.keyIndex.wp_isEmpty mvcc.keyIndex.wp_doCompact mvcc.generation.wp_isEmpty
 
 theorem mvcc.watcherGroup.wp_contains :
     mvcc.watcherGroup.contains.spec (GF := GF) (hG := hG) :=
@@ -650,10 +654,6 @@ theorem schema.bucket.wp_String :
     schema.bucket.String.spec (GF := GF) (hG := hG) :=
   schema.bucket.String.wp_proof schema.bucket.wp_Name
 
-theorem mvcc.treeIndex.wp_Keep :
-    mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG) :=
-  mvcc.treeIndex.Keep.wp_proof btree.BTree.wp_Ascend mvcc.keyIndex.wp_keep
-
 theorem mvcc.wp_unsafeHashByRev :
     mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) :=
   mvcc.unsafeHashByRev.wp_proof mvcc.wp_newKVHasher mvcc.kvHasher.wp_WriteKeyValue mvcc.kvHasher.wp_Hash
@@ -747,7 +747,7 @@ theorem time.Time.wp_Unix :
 
 theorem mvcc.store.wp_scheduleCompaction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) :=
-  mvcc.store.scheduleCompaction.wp_proof mvcc.treeIndex.wp_Compact binary.bigEndian.wp_PutUint64 mvcc.wp_newKVHasher mvcc.wp_BytesToRev mvcc.kvHasher.wp_WriteKeyValue mvcc.wp_UnsafeSetFinishedCompact mvcc.kvHasher.wp_Hash zap.wp_Int64 zap.wp_Duration zap.wp_Int' zap.wp_Uint32 zap.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info mvcc.wp_RevToBytes time.Time.wp_Unix
+  mvcc.store.scheduleCompaction.wp_proof mvcc.treeIndex.wp_Compact binary.bigEndian.wp_PutUint64 mvcc.wp_newKVHasher mvcc.wp_BytesToRev mvcc.kvHasher.wp_WriteKeyValue mvcc.wp_UnsafeSetFinishedCompact mvcc.kvHasher.wp_Hash zap.wp_Int64 zap.wp_Duration zap.wp_Int' zap.wp_Uint32 zap.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info mvcc.wp_RevToBytes time.Time.wp_Unix mvcc.treeIndex.wp_Keep
 
 theorem mvcc.store.wp_compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.compact.spec (GF := GF) (hG := hG) :=

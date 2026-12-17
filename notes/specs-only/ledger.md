@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-17: the defragmentation and hash-check target's specs (defrag-proof lead, branch `defrag-proof/2026-12-17`; #92, Frans; drafts, `notes/defrag-proof/plan.md` §2): (a) the hash chain states the hash; (b) the stored compaction hash and the computed one disagree at the pin; (c) the corruption checker's specs; (d) the feature gate's persistent facts; (e) the backend's defragmentation
+
+- **Spec.** (a) `mvcc.kvHasher.WriteKeyValue.spec`, `mvcc.newKVHasher.spec`, `mvcc.kvHasher.Hash.spec`,
+  `mvcc.unsafeHashByRev.spec`, `mvcc.store.hashByRev.spec`, `mvcc.hashStorage.HashByRev.spec`,
+  `mvcc.hashStorage.Store.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/`, all proved). SpecPlan:
+  `kvHasher__Hash` ("the crc not"), `hashStorage__HashByRev` ("claims only that it returns"). (c)
+  `newCorruptionChecker.spec`, `EtcdServer.monitorKVHash.spec`, `EtcdServer.monitorCompactHash.spec` (proved,
+  "check off" premises); SpecPlan `newCorruptionChecker` ("their only effect … an alarm, which needs no
+  guarantee"). (d) `features.NewDefaultServerFeatureGate.spec` (proved). (e) none in `Spec/`; SpecPlan
+  `backend__Defrag`, and `backend.backend.LockForSafeRangeDelete.spec` (its mutex guards `True`).
+- **Defect.** (a) No spec states the hash's value, so no member-agreement fact exists: the maint workload's
+  `HashKV` check and the corruption checker's comparisons (approved statement, #92 7754198853) cannot be
+  proved. (b) Stating it (`Proof/.../mvcc/HashModel.lean`'s `storedFresh.law`) found the Go wrong: the hash
+  `scheduleCompaction(rev, prev)` stores filters by `Compact(rev)` (holding the tombstone at `rev`),
+  `hashByRev` at the same `(rev, prev)` by `Keep(rev)`, empty when no key is live, then `Keep(prev)`: the
+  two differ (`issues/etcd-hashkv-stored-compaction-hash-differs.md`). (c) SpecPlan's margin is false for
+  this target: a `CORRUPT` alarm makes every later write fail (`applierV3Corrupt`) and the maint workload
+  panics on listing one. (d) `featureIs fg f b` is persistent, so after the server's `SetFromMap` (the
+  approved `server.featureGate`) it is false; the spec has no exclusive form to set through. (e) A non-blocking
+  defragmentation needs `safeRangeDeleteMu` to exclude safe-range deletes and every safe-range put to append.
+- **Evidence.** `hash.go`, `kvstore.go:167-206`, `kvstore_compaction.go:28-104` at the fork's `319645612`;
+  `TestStoredCompactionHashMatchesFreshHash` fails at etcd-io/etcd@83327da60 and the fork's `319645612` and
+  `8b012706e`; `corrupt.go:179-295`; `feature_gate.go:210-248`; `backend.go:703-1047`; the existing
+  invariants (`kvApplied`, `InvRequest.lean:2021`; `bucketLog`, `InvStore.lean:3588`; `keepOfIs`).
+- **Change (before → after).** (a) posts strengthened: the hasher's abstract digest `kvHasherAt h c r K filt
+  bs`; `unsafeHashByRev`'s `Hash = kvHashOf prev rev K filt ents`; `store.hashByRev`'s and
+  `hashStorage.HashByRev`'s `err = nil → ∃ L, mvccLogLb γ L ∗ ⌜h = ⟨hashOfLog L c r, c, r⟩⌝` (new sealed API
+  predicate `mvccLogLb`); `hashStorage.Store` takes `compactHashOf`; `hashesR` and `InvStore`'s `compactRes`
+  gain a conjunct each. (b) no spec change: the fork needs a fix first (approval), after which
+  `storedFresh.law` is the obligation. (c) the monitors lose their "check off" premises and promise no
+  `CORRUPT` proposal; `newCorruptionChecker` returns SpecPlan's `isCorruptionChecker`; new specs for
+  `InitialCheck`, `PeriodicCheck`, `CompactHashCheck`. (d) `NewDefaultServerFeatureGate` returns an exclusive
+  `ownFeatureGate fg K E` with a freeze law to today's persistent facts; new `featureGate.SetFromMap.spec`
+  and `server.featureGate.spec`. (e) new `backend.backend.Defrag.spec` (SpecPlan's statement, the main tree's
+  `isBackendS`/`bOpen`/`wbTok`, plus a persistent `defragOk γ b`); `safeRangeDeleteMu`'s resource a read-side
+  delete token; `UnsafePut`/`UnsafeSeqPut` on a safe-range bucket take "above every key". All untrusted
+  (proved specs or new ones); no axiom.
+- **Decision:** approved, coordinator-E, #92 (2026-12-17). (b): fix (a) approved (`scheduleCompaction` hashes with
+  `hashByRev`'s keep set at `(rev, prev)`); `storedFresh.law` stays a law until plan step 1 proves it against the fixed code.
+
 ## 2026-12-12 (copied from d4-hSC's ledger, 2026-12-11; ported to `lean` by member-start lead 5): d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
 
 - **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
@@ -59608,6 +59648,24 @@ Perennial. Interim, landed by branch `p2-pinEb/2026-12-16`: (b) (`ctxWithCancelO
 `WithRequireLeader.implOk` stay axioms, unchanged in text, now over the translated bodies
 (`Code/go_etcd_io/etcd/client/v3/chunk4.lean`) instead of opaque ones. The `WithRequireLeader.spec` restatement and the
 `store.Watch` premises wait for (P).
+Decision, final step (coordinator-E, #94 7785211878 and 7783933958; started 2026-12-16, branch `p2-pinEr/2026-12-16`):
+(P) landed in Perennial (`9ee4e1340`, perennial#756: `isContext` carries `"#HInner"`, `innerCancelCtx` in chain form;
+`isContext_valueCtx[_notIntPtr]` need no `innerCancelCtx`). Under it: `withVersion.implOk` and
+`WithRequireLeader.implOk` proved over the translated bodies, with `ctxOk` unchanged; `WithRequireLeader.implSpec`'s
+post drops the three WP transfers (`Value(&cancelCtxKey)`, `Value(k)` for keys not grpc's, `parentCancelCtx`), keeps
+the chain transfer and gains `isContext ctx s -∗ isContext c s`; `store.Watch.spec` gains the chain-form premise
+`ctxValue ci flowcontrol.initSignalKeyAny …`, which `watchEvents` discharges.
+Done (same branch): both axioms deleted (the theorems `withVersion.wp_proof`, `WithRequireLeader.wp_proof` take
+grpc's `metadata` specs, `FromOutgoingContext`, `MD.Copy`, `MD.Set`, `Pairs`, `NewOutgoingContext`, all proved);
+`WithRequireLeader.spec` (no `implSpec` left) restated as above; `WithRequireLeaderLaws.lean` (`watchCtx_of_post`,
+`isContext_of_post`) deleted, unused; `store.Watch.spec` as above. Two package facts strengthened, both proved by
+the generated initializer proofs (approved by the lead with conditions): `rpctypesInit`'s metadata keys hold their
+literals (`MetadataClientAPIVersionKey = "client-api-version"`, `MetadataRequireLeaderKey = "hasleader"`,
+`MetadataHasLeader = "true"`, etcd `api/v3/v3rpc/rpctypes/metadata.go:17-20`; until then `∃ k`), and `version`'s
+fact gains `∃ av, APIVersion ↦□ av` (etcd `api/version/version.go`: `APIVersion` set by `init` from `Version`):
+`MD.Set`/`Pairs` need lower-case keys, and `withVersion`'s post names the key. Users adapted: the thirteen proofs
+that restate `version`'s fact (`isPkgInit_access`; `etc/gen-init.py` for `schema`'s generated `InitLinked`) and
+`closeRequireLeader`'s `requireLeaderKeys_of_init`; none is an exported statement or a trust-boundary spec.
 
 ### 2026-12-16, #94 pinEb, zeldovich-proving-2, `metadata.FromOutgoingContext.spec`: the result map related to the context's metadata (branch `p2-pinEb/2026-12-16`)
 
@@ -59632,3 +59690,175 @@ is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd
 `outgoingCtxOk` and reads its `V k`; it still proves.
 
 Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).
+
+### 2026-12-16, #94 pin428 G2, zeldovich-proving-2, `trace.isSpan` split (3a): a typed no-op span or a caller-supplied span; otelgrpc's claim over `trace.isSpanRaw` (branch `p2-pin428-g2/2026-12-16`)
+
+Spec: `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), the span predicate of every spec that hands a
+span on (`trace.SpanFromContext.spec`, `traceutil.Tracer.Start.spec`, `trace.spanCtxOk`/`spanCtxOkC`, and through them
+`grpcRunCtx`, `statsCtxOk`, `grpcStatsHandlerOk`); `otelgrpc.NewServerHandler.implOk` (the axiom's post). SpecPlan: no
+counterpart (no divergence).
+
+Defect: the pin gate (#94, `etc/pin-check.py`) reported 18 rows (`otelgrpc.NewServerHandler.implOk` 6 `dyn`,
+`grpc.Server.Serve.wp_proof` 6 `dyn-cb`, `etcd_noRefusal` 6 `dyn-cb`; `.AddEvent .End .IsRecording .RecordError
+.SetAttributes .SetStatus`) from `trace.isSpan`, whose span type is open: the methods were stated of a value of any type,
+neither pinned nor marked as the caller's.
+
+Evidence: the span reaching these specs is otel's no-op `noopSpan` (`trace.SpanFromContext` on a context without one,
+translated, pinned by otel/trace's `Assumptions`) or the span of the tracer the program configured: etcd builds otelgrpc's
+stats handler only `if s.Cfg.EnableDistributedTracing` (etcd d3feef9bc `server/etcdserver/api/v3rpc/grpc.go:67-69`) and
+always with `otelgrpc.WithTracerProvider(traceProvider)`, the SDK provider (`server/embed/config_tracing.go:88-97`). Caveat
+(coordinator-E's condition, #94 7790513163): with no provider option otelgrpc starts its spans with otel's global
+provider, not the caller's; `otelSrvOptOk` allows no option, and the server proofs leave `EnableDistributedTracing` free
+with `TracerOptions` nil, so a premise requiring the option (route (a)) cannot be discharged by the callers, and the global
+provider's spans (`internal/global`) are not translated (route (b)).
+
+Change (meaning unchanged): `trace.isSpanRaw sp` := the old body; `trace.isSpan sp := (∃ x : trace.noopSpan, ⌜sp =
+interface.mkOk trace.noopSpan.ty #x⌝) ∨ callerSupplied (trace.isSpanRaw sp)`; laws `trace.isSpan_raw` (needs otel/trace's
+`Assumptions`, for the no-op span's translated methods, `trace.isSpanRaw_noopSpan`) and `trace.isSpan_of_raw`;
+`trace.isSpan_noopSpan` now the typed disjunct (moved to `Defs.lean`, no `Assumptions`). Route (c) for otelgrpc:
+`otelgrpc.NewServerHandler.implOk`'s post is `grpcStatsHandlerOkRaw` (`statsCtxOkRaw`, `grpcRunCtxRaw`,
+`trace.spanCtxOkRaw`, `trace.spanCtxOkCRaw`: the same predicates over `trace.isSpanRaw`, in
+`otelgrpc/Defs.lean` and `otel/trace/Defs.lean`), the same facts (`grpcStatsHandlerOk_of_raw`, `grpcStatsHandlerOk_raw`: neither more nor less; the first applied in
+`NewServerHandler.wp_proof`), so otelgrpc's own claim about the spans its tracer starts does not go through the
+caller-supplied disjunct. Callers that read a span's methods (the server's request paths, `watchStream.Watch`) go through
+`trace.isSpan_raw`; the no-op tracer's witness (`traceutil.Tracer.Start.implOk_witness`) through `trace.isSpan_of_raw`.
+
+Decision: approved by coordinator-E with the condition above (#94 7790513163); route (c) taken. Note:
+`notes/axiom-review/pin428-span.md`.
+### 2026-12-16, #94 pin428 G1, zeldovich-proving-2, the eight interim dist axioms: dist reps marked callerSupplied (branch `p2-pin428-g1/2026-12-16`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{ServeDist,WatchDist,WatchOnDist,LeaseGrantOnDist,
+LeaseLeasesOnDist,LeaseRevokeOnDist,LeaseTimeToLiveOnDist}.lean`: `Serve_dist.spec`, `Watch_dist.spec`,
+`RequestProgress_dist.spec`, `authd.WatchOn_dist.spec`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist.spec`
+(the axioms `*_dist.wp_proof`).
+
+Defect: none (meaning unchanged). Pin gate G-8: every `dyn`/`dyn-cb` row of these eight axioms (368, #94 pin428 G1)
+comes from one caller-supplied precondition conjunct, the caller's rep (`memberUpL`/`memberUpOnL`, `watchClientAt`,
+`watchUserAt`, `leaseUserAt`), which coordinator-E's ruling (i) leaves as caller-supplied (#94 7757790827, 7760651006;
+`notes/axiom-review/pindist.md` "(i)").
+
+Change: that conjunct is wrapped in `Perennial.callerSupplied` (`callerSupplied P := P`) at the spec only; the shared
+predicates are untouched. Callers that frame the rep unfold the mark (`unfold callerSupplied`). The gate reports the rows
+as `cs AX .M via <def>`. Statement text changed by `rfl`; no top-level statement changes.
+
+Decision: approved by coordinator-E as designed, hand-added `cs` lines accepted (#94 7790513163; ruling (i) 7757790827).
+### 2026-12-16, #94 pin428 G3, zeldovich-proving-2, the bootstrap posts' produced values: WAL metrics, backend hooks, bbolt log arguments (branch `p2-pin428-g3/2026-12-16`)
+
+Specs and predicates: `prometheus.NewHistogram.spec` (`Spec/github_com/prometheus/client_golang/prometheus/NewHistogram.lean`),
+`wal.histSpec`/`wal.gaugeAddSpec` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Metrics.lean`, the WAL's package fact
+`wal.metricsInit`), the backend's hooks contracts `hooksSpec`, `hooksSpecH`, `hooksReq`, `hooksReqD` (`InvBackend.lean`),
+`hooksSpecHG` (`HooksLaws.lean`), `hooksReqG`, `hooksReqDG` (`GuardedSpecs.lean`), and bbolt's `logArgOk`
+(`Spec/go_etcd_io/bbolt/Logger.lean`).
+
+Defect: the interim bootstrap axioms (`bootstrap.wp_proof{One,Restart,Unserved,_dist}`) claim, through their posts, the
+methods `Observe`/`Add` of the WAL's metrics, `OnPreCommitUnsafe` of the backend's hooks and (under a flip) `String` of
+bbolt's log arguments, each on an interface value of no fixed dynamic type: an unpinned table entry (pin gate rows
+`dyn .Add .Observe .OnPreCommitUnsafe`, `dyn-cb .String`; coordinator-E 7790513163: pin the type at the value).
+
+Evidence (every return path): client_golang v1.24.1 `histogram.go:526-527` (`NewHistogram` returns `newHistogram`), `:562`,
+`:614` (its only return, `h := &histogram{...}`; the other exits panic), `gauge.go:86-88` (`NewGauge`'s only return,
+`&gauge{...}`); etcd `319645612` `server/storage/wal/metrics.go:20,31,40` (`walFsyncSec`, `walWriteSec` are
+`NewHistogram`s, `walWriteBytes` a `NewGauge`); `server/etcdserver/bootstrap.go:325-326`, `:557`, `server.go:1098`
+(the server's hooks, `NewBackendHooks`'s `&BackendHooks{...}`, `server/storage/hooks.go:41-43`, reach `backend.New`
+only through `server/storage/backend.go:61-62`), `server/storage/backend/hooks.go:34-36` (`NewHooks` returns
+`hooks{...}`); bbolt `8ca0aa7c0` `db.go:217` (`Open` logs `mode`, an `os.FileMode`, and `options`, an `*Options`,
+under `%s`: the only Stringer log arguments of the verified code).
+
+Change:
+- `NewHistogram.spec`'s post adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝` (claim-more; `NewHistogram.implSpec` has it).
+- `wal.histSpec h` adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝`, `wal.gaugeAddSpec g` adds `⌜∃ l, g = ⟨ptr gauge, #l⟩⌝`
+  (claim-more of the WAL's package fact; proved in the generated `wal/InitLinked.lean`, `etc/gen-init.py`).
+- every hooks contract's `⌜h = GoInterface.ok ho⌝` is `⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝`, `hooksTyOk ho`:
+  `ho.ty` is `*storage.BackendHooks` or `backend.hooks` (claim-more of `isBackend`/`isBackendS` and the posts that
+  hold them; a premise of `backend.New`'s `hooksOk`: its callers pass the server's hooks, `NewHooks`'s or nil).
+- `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options` (a premise of the logger's
+  contract: `boltLogger` claims less; its producers, `newBoltLoggerZap` and `discardLogger`, ignore the arguments).
+Callers: they still prove (the hooks' producers state the type, the WAL's consumers drop the fact).
+
+Decision: coordinator-E 7790513163 (G3 go: producer pins with Go evidence per return path).
+
+### 2026-12-17, #94 pin32, zeldovich-proving-2, the last fixable `dyn` rows: raft's logger by method name and type, otelgrpc's provider option, the bootstrap round tripper passed through (branch `p2-pin32/2026-12-17`)
+
+Design: #94 7793726801. Base lean `baea219d4d0` (32 `dyn`/`dyn-cb` rows).
+
+**G1. raft's `isLogger` (`Proof/go_etcd_io/raft/v3/InvLogger.lean`) and the bootstrap posts' logger.**
+Defect: `isLogger l` quantifies the method name (`∀ meth (_ : meth ∈ logMethods)`, an Iris `∀`), so the pin gate keys
+the call `T.?` (`dyn .?` on the four bootstrap axioms, through `bootOkK > isLogger`); and the logger's type is open.
+Evidence: etcd `319645612` `server/etcdserver/bootstrap.go:590` (`Logger: NewRaftLoggerZap(cfg.Logger.Named("raft"))`),
+`server/etcdserver/zap_raft.go:39-42` (`NewRaftLoggerZap`'s only return, `&zapRaftLogger{...}`).
+Change: `isLogger l` is the conjunction of `logfOk l m` for the literal `m` of `logMethods` (the same triple per method; same
+meaning, `isLogger_of_all`); `NewRaftLoggerZap.spec`'s post adds `lok.ty = ptr etcdserver.zapRaftLogger` (claim-more of a
+proved spec); the bootstrap posts (`bootOkK` and the restart twin) add the same type fact beside `isLogger lok`
+(claim-more of the four interim axioms, by the Go lines above). Callers: providers through `isLogger_of_all`.
+
+**G2. `otelgrpc.NewServerHandler.implSpec` and `v3rpc.grpcCfgOk`.**
+Defect: `implOk`'s post claims the six span methods of the spans in its handler's contexts (pin428 G2 left them `dyn`: with no
+`WithTracerProvider` option the spans are otel's global provider's, which the program does not configure).
+Evidence: etcd `d3feef9bc` `server/etcdserver/api/v3rpc/grpc.go:67-68` (the handler only `if s.Cfg.EnableDistributedTracing`,
+with `s.Cfg.TracerOptions`), `server/embed/etcd.go:242-251` (`TracerOptions = tracingExporter.opts` exactly when tracing is
+enabled), `server/embed/config_tracing.go:98-107` (those options include `WithTracerProvider(traceProvider)`). A direct
+`etcdserver.ServerConfig` user can enable tracing without options: a premise etcd meets. The examples' `ServerConfig`
+literals leave `EnableDistributedTracing` false (`examples/etcd/dist/server/server.go:155`, etcdstart).
+Change: `implSpec`'s precondition adds an option setting the provider (`otelSrvProvOpt`, a stronger premise: claims less) and
+its post is `grpcStatsHandlerOk` (spans under `trace.isSpan`'s caller-supplied disjunct) again; `WithTracerProvider.spec`'s
+post states `otelSrvProvOpt` for a non-nil provider (proved); `grpcCfgOk` carries `C.tr = true → ∃ o ∈ C.tos, otelSrvProvOpt o`;
+the callers' configuration facts add `cfg.EnableDistributedTracing' = false` beside `cfg.TracerOptions' = slice.nil`.
+
+**G3. The `Prt` slot of `bootstrap.spec{One,Restart,Unserved,Dist}Q`.**
+Defect: the posts claim `Error`/`Is`/`Unwrap` of the round tripper's errors (`transport.peerRtOkP Q > http.roundTripperOkP >
+errStrOk`), an open type. The fact is the axiom's own hypothesis `bootstrap.rtQ Q`'s (`transport.NewTimeoutTransport.implOk`'s
+statement at `Q`, an axiom with a witness, `Proof/net/http/WitTransport.lean`), passed through unchanged: the round tripper
+is the one that function returns (`bootstrap.go:71-72`).
+Change: `(Prt := fun rt => callerSupplied (transport.peerRtOkP Q rt))`; meaning unchanged (`callerSupplied P := P`), the
+`Lit` theorems by `rfl`.
+
+Decision: approved by coordinator-E (#94 7793765791), all three groups; G2 on the check that no axiom's post produces `v3rpc.grpcCfgOk`; G3 with the widened `cs` reading recorded (`notes/axiom-review/pin32.md`, `etc/pin-check.py`).
+### 2026-12-17, #94 pin428 G3 follow-up, zeldovich-proving-2, bbolt's `logArgOk`: a Stringer argument carries its `String` spec, no closed list of types (branch `p2-logarg/2026-12-17`)
+
+Spec: `logArgOk` (`Spec/go_etcd_io/bbolt/Logger.lean`), through it `boltLogger` and `dbLogger` (`Proof/go_etcd_io/bbolt/Inv/Bolt.lean`),
+so every statement that holds a `boltLogger`: bbolt's `Open` (its option's logger), `newBoltLoggerZap.spec`, `discardLogger`'s
+`boltLogger`, the bolt invariant, and the axioms whose posts give the database (the four `bootstrap.wp_proof*`).
+
+Defect (the user, 2026-12-17: fragile): G3 (entry above) added `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options ∨ ii.ty = *bbolt.Bucket`
+to the Stringer alternative, a premise of the logger's contract. It is a claim about every log call of bbolt, the untranslated
+code included: an axiom that runs bbolt code against a `boltLogger` (assumes it) is false as soon as that code logs, under a
+method verb, a Stringer of another type, and nothing checks it (a future `%s` of a new type in bbolt, or a pin bump, silently
+falsifies it). The first G3 version listed two types and missed `*Bucket` (`bucket.go:382`, `MoveBucket`), found only by
+coordinator-E's whole-package check (7792431135); a type list in a precondition over unverified code is that check, done by
+hand, once.
+
+Evidence: what the logger's contract needs of a Stringer is only that its `String()` returns given the lent resources: `fmt`
+(`print.go` `handleMethods`, the verbs `v s x X q`) calls it and nothing else of it; `stringMethodWith R ii "String"` already says
+exactly that, carried with the argument by whoever calls the logger. The type list adds nothing a logger uses: both producers,
+`newBoltLoggerZap` (zap's `nopCore` specs) and `discardLogger`, return without touching the arguments, and their proofs never read
+the type. The two consumers in the verified code (`Open`'s `mode` and `options`, `db.go:217`) prove the `String` spec of their
+type (`Open/FileModeString.lean` over `fs.FileMode.String`'s proof, `Open/LogFmt.lean` over `Options.String`'s).
+
+Change: the Stringer alternative drops the type disjunction and wraps the carried method spec, `callerSupplied (stringMethodWith R
+ii "String")` (Perennial's `callerSupplied P := P`, G-8: the logger relays what its caller said of a value its caller passed). The
+method-set facts (`Format` none, no `Error() string`, `String() string`, a method verb) stay: they describe `fmt`'s dispatch, not a
+type. Polarity: a statement that assumes a `boltLogger` (bbolt's `Open`, any axiom running bbolt code against the option's
+logger) assumes more, so claims less, and claims nothing about which types bbolt's log calls pass; a statement that gives one (the
+bootstrap posts' `dbLogger`, `newBoltLoggerZap.spec`) claims the logger accepts every Stringer whose `String` spec its caller
+supplies: the pre-G3 text (true of zap: `fmt` calls `String` exactly as the carried spec allows, and recovers a panic in it), with
+no `String` method of any type claimed. Pin gate: the `.String` rows are `cs ... via bbolt.logArgOk`, no `dyn`/`dyn-cb`.
+
+Scope addition (coordinator, 2026-12-17, same branch): the bootstrap axioms' other bbolt-logger rows.
+- `.?`: tried and withdrawn (measured, run 3 of the branch). `boltLogger` quantifies over the method name
+  (`∀ m, ⌜m ∈ boltLogMethods ∧ …⌝ -∗ … methods li.ty m li.v …`), so the gate keys the call `.?`. Restated with one
+  conjunct per literal name (`boltLogCallOk #(methods li.ty go!"Debugf" li.v)` ∗ …), it built, but the gate then reports
+  `dyn .Debugf .Errorf .Infof .Warningf` for each of the four bootstrap axioms (16 new `dyn` lines), and `cs .Debugf
+  .Errorf .Infof .Warningf` in place of one `cs .?` for the eight dist axioms: nothing on the path fixes the logger's
+  dynamic type (`dbLogger lg` in bbolt's invariant holds whatever logger Open's caller passed, or bbolt's own
+  `discardLogger`), so a literal name only splits the one `.?` into four unpinned entries. And the bootstrap `.?` row
+  stays anyway, from raft's `isLogger` (not this branch's). Kept the quantified form. The bbolt source of `.?` clears
+  only with a type fact for the logger on the path (etcd's backend passes `newBoltLoggerZap`'s `*zapBoltLogger`, whose
+  post already says so; bbolt's invariant is generic over Open's caller, so the fact would have to come through a
+  backend-side predicate): left to coordinator-E.
+- `.Error`: `logArgOk`'s error alternative `⌜v ∈ methodVerbs⌝ ∗ fmtErrorOk (.ok ii)` is `⌜v ∈ methodVerbs⌝ ∗
+  callerSupplied (fmtErrorOk (.ok ii))`: the logged error's `Error()` spec (`fmtErrorOk` is by signature, no type list
+  already) is supplied by the logger's caller, as the Stringer's `String`. Identity mark, same meaning. The bootstrap
+  `.Error` row stays, from `http.errStrOk` (net/http, not this branch's); the bbolt path is now `cs .Error via bbolt.logArgOk`.
+
+Decision: approved by coordinator-E (#94 7794435073), the `.?` withdrawal included (bbolt's `.?` left; a backend-side
+type predicate not worth a design now); 24 `cs … via bbolt.logArgOk` lines and 15 fingerprints re-recorded.
