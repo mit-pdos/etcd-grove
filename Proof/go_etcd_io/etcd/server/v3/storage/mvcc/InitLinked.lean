@@ -296,17 +296,17 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of indexCompactionPauseMs))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bindexCompactionPauseMs BindexCompactionPauseMs
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BindexCompactionPauseMs as %cindexCompactionPauseMs ⟨#CindexCompactionPauseMs, #NindexCompactionPauseMs⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BindexCompactionPauseMs as %cindexCompactionPauseMs ⟨#CindexCompactionPauseMs, #NindexCompactionPauseMs, -⟩
   try wp_auto
   -- translated initializer of dbCompactionPauseMs))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bdbCompactionPauseMs BdbCompactionPauseMs
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdbCompactionPauseMs as %cdbCompactionPauseMs ⟨#CdbCompactionPauseMs, #NdbCompactionPauseMs⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdbCompactionPauseMs as %cdbCompactionPauseMs ⟨#CdbCompactionPauseMs, #NdbCompactionPauseMs, -⟩
   try wp_auto
   -- translated initializer of dbCompactionTotalMs))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bdbCompactionTotalMs BdbCompactionTotalMs
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdbCompactionTotalMs as %cdbCompactionTotalMs ⟨#CdbCompactionTotalMs, #NdbCompactionTotalMs⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdbCompactionTotalMs as %cdbCompactionTotalMs ⟨#CdbCompactionTotalMs, #NdbCompactionTotalMs, -⟩
   try wp_auto
   -- translated initializer of dbCompactionLast))
   wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %cdbCompactionLast ⟨#RdbCompactionLast, #NdbCompactionLast⟩
@@ -338,12 +338,12 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of hashSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bhashSec BhashSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BhashSec as %chashSec ⟨#ChashSec, #NhashSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BhashSec as %chashSec ⟨#ChashSec, #NhashSec, -⟩
   try wp_auto
   -- translated initializer of hashRevSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bhashRevSec BhashRevSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BhashRevSec as %chashRevSec ⟨#ChashRevSec, #NhashRevSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BhashRevSec as %chashRevSec ⟨#ChashRevSec, #NhashRevSec, -⟩
   try wp_auto
   -- translated initializer of reportCurrentRev))
   -- translated initializer of currentRev))

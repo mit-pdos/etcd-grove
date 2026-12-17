@@ -36,7 +36,7 @@ theorem backend.NewHooks.wp_proof
   iright
   iexists _
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, Or.inr rfl⟩
   iintro !> %st %stop %m %u !> %Φ' ⟨Hl, HWR, -, Hpre⟩ HΦ'
   iapply (hOn γ P Pk b t ⟨f⟩ st stop m u) $$ [Hl HWR Hpre]
   · iframe

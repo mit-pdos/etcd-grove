@@ -27,44 +27,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_opentelemetry_io.otel.trace.Assumptions]
 
-/-- A `noopSpan` as a `Span` is a span: its `End`, `AddEvent`, `RecordError`, `SetAttributes` and
-`SetStatus` do nothing, its `IsRecording` returns `false`. -/
-theorem trace.isSpan_noopSpan (x : trace.noopSpan) :
-    ⊢ trace.isSpan (GF := GF) (interface.mkOk trace.noopSpan.ty #x) := by
-  unfold trace.isSpan
-  iexists ⟨trace.noopSpan.ty, #x⟩
-  isplitr
-  · ipureintro; rfl
-  isplitr
-  · imodintro
-    iintro %opts
-    wp_start
-    iapply HΦ; itrivial
-  isplitr
-  · imodintro
-    iintro %name %opts
-    wp_start
-    iapply HΦ; itrivial
-  isplitr
-  · imodintro
-    iintro %err %opts
-    wp_start
-    iapply HΦ; itrivial
-  isplitr
-  · imodintro
-    wp_start
-    wp_auto
-    iapply HΦ; itrivial
-  isplitr
-  · imodintro
-    iintro %kv
-    wp_start
-    iapply HΦ; itrivial
-  · imodintro
-    iintro %c %d
-    wp_start
-    iapply HΦ; itrivial
-
 theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (hG := hG) := by
   intro ctx cd
   wp_start as Hc

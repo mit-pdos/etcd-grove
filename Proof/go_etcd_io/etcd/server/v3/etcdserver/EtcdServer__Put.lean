@@ -95,8 +95,9 @@ theorem EtcdServer.Put.wp_proof
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hspc1 := Hspw $$ Hspc
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
+  ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+  iunfold trace.isSpanRaw at HspR
+  icases HspR with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
   (try wp_auto)
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -

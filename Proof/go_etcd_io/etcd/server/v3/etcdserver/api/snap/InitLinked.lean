@@ -99,27 +99,27 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of snapMarshallingSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapMarshallingSec BsnapMarshallingSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapMarshallingSec as %csnapMarshallingSec ⟨#CsnapMarshallingSec, #NsnapMarshallingSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapMarshallingSec as %csnapMarshallingSec ⟨#CsnapMarshallingSec, #NsnapMarshallingSec, -⟩
   try wp_auto
   -- translated initializer of snapSaveSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapSaveSec BsnapSaveSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapSaveSec as %csnapSaveSec ⟨#CsnapSaveSec, #NsnapSaveSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapSaveSec as %csnapSaveSec ⟨#CsnapSaveSec, #NsnapSaveSec, -⟩
   try wp_auto
   -- translated initializer of snapFsyncSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapFsyncSec BsnapFsyncSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapFsyncSec as %csnapFsyncSec ⟨#CsnapFsyncSec, #NsnapFsyncSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapFsyncSec as %csnapFsyncSec ⟨#CsnapFsyncSec, #NsnapFsyncSec, -⟩
   try wp_auto
   -- translated initializer of snapDBSaveSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapDBSaveSec BsnapDBSaveSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapDBSaveSec as %csnapDBSaveSec ⟨#CsnapDBSaveSec, #NsnapDBSaveSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapDBSaveSec as %csnapDBSaveSec ⟨#CsnapDBSaveSec, #NsnapDBSaveSec, -⟩
   try wp_auto
   -- translated initializer of snapDBFsyncSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapDBFsyncSec BsnapDBFsyncSec
   try wp_auto
-  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapDBFsyncSec as %csnapDBFsyncSec ⟨#CsnapDBFsyncSec, #NsnapDBFsyncSec⟩
+  wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BsnapDBFsyncSec as %csnapDBFsyncSec ⟨#CsnapDBFsyncSec, #NsnapDBFsyncSec, -⟩
   try wp_auto
   -- the translated init.«0»
   wp_func_call

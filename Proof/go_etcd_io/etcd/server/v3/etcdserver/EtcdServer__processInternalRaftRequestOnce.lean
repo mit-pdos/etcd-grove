@@ -233,8 +233,9 @@ local macro "piro_tail" : tactic => `(tactic| (
     wp_apply hSp ctx cd $$ [] as %sp #Hsp
     · iframe #
     (try wp_auto)
-    iunfold trace.isSpan at Hsp
-    icases Hsp with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr, -⟩
+    ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+    iunfold trace.isSpanRaw at HspR
+    icases HspR with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr, -⟩
     subst Hsi
     (try wp_auto)
     wp_apply HAddEv

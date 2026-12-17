@@ -343,7 +343,7 @@ theorem openSeed_hooksGuarded (γb : GName)
   unfold hooksSpecHG
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨#HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
   ihave Hs2 : ▷ storage.saveReq γ P Pk b t ix iprop(True) iprop(True) Pr Hs $$ []
   · inext

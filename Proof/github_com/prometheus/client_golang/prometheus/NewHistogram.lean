@@ -36,7 +36,9 @@ theorem prometheus.NewHistogram.wp_proof : prometheus.NewHistogram.spec (GF := G
   iapply HΦ
   isplitr
   rotate_left
-  · iexact HN
+  · isplitr
+    · iexact HN
+    · ipureintro; exact ⟨l, rfl⟩
   iunfold prometheus.metric.histSpec
   imodintro
   iintro %x %Ψ

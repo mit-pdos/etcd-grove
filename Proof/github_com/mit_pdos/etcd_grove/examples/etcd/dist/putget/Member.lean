@@ -141,7 +141,7 @@ theorem Member.wp_proof
   ihave #HaddrW : etcd_dist.etcdAddrAtW (Gg := hG.goose_globalGS) client c.view none id $$ []
   · rw [← etcd_dist.etcdAddrAt_eq_W]; iexact Haddr
   wp_apply (wp_Serve_dist srv client ρ E₀ lg γn id c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
-  · iframe; iframe #
+  · unfold callerSupplied; iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch, at the view's lessor `c.ls id` and mode (`Hlm`)

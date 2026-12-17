@@ -159,6 +159,7 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
   intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+  unfold callerSupplied
   iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) false (fun _ => rfl) Hau hlp) $$ [Hz Hm Ha]
   · isplitr; · iassumption
     iframe Hz Ha Hpin

@@ -59658,3 +59658,89 @@ is `md`, its keys lower-case). Its one caller, `lessor.closeRequireLeader` (etcd
 `outgoingCtxOk` and reads its `V k`; it still proves.
 
 Decision: interim landing of the metadata proofs approved by coordinator-E (#94 7785211878).
+
+### 2026-12-16, #94 pin428 G2, zeldovich-proving-2, `trace.isSpan` split (3a): a typed no-op span or a caller-supplied span; otelgrpc's claim over `trace.isSpanRaw` (branch `p2-pin428-g2/2026-12-16`)
+
+Spec: `trace.isSpan` (`Proof/go_opentelemetry_io/otel/trace/Defs.lean`), the span predicate of every spec that hands a
+span on (`trace.SpanFromContext.spec`, `traceutil.Tracer.Start.spec`, `trace.spanCtxOk`/`spanCtxOkC`, and through them
+`grpcRunCtx`, `statsCtxOk`, `grpcStatsHandlerOk`); `otelgrpc.NewServerHandler.implOk` (the axiom's post). SpecPlan: no
+counterpart (no divergence).
+
+Defect: the pin gate (#94, `etc/pin-check.py`) reported 18 rows (`otelgrpc.NewServerHandler.implOk` 6 `dyn`,
+`grpc.Server.Serve.wp_proof` 6 `dyn-cb`, `etcd_noRefusal` 6 `dyn-cb`; `.AddEvent .End .IsRecording .RecordError
+.SetAttributes .SetStatus`) from `trace.isSpan`, whose span type is open: the methods were stated of a value of any type,
+neither pinned nor marked as the caller's.
+
+Evidence: the span reaching these specs is otel's no-op `noopSpan` (`trace.SpanFromContext` on a context without one,
+translated, pinned by otel/trace's `Assumptions`) or the span of the tracer the program configured: etcd builds otelgrpc's
+stats handler only `if s.Cfg.EnableDistributedTracing` (etcd d3feef9bc `server/etcdserver/api/v3rpc/grpc.go:67-69`) and
+always with `otelgrpc.WithTracerProvider(traceProvider)`, the SDK provider (`server/embed/config_tracing.go:88-97`). Caveat
+(coordinator-E's condition, #94 7790513163): with no provider option otelgrpc starts its spans with otel's global
+provider, not the caller's; `otelSrvOptOk` allows no option, and the server proofs leave `EnableDistributedTracing` free
+with `TracerOptions` nil, so a premise requiring the option (route (a)) cannot be discharged by the callers, and the global
+provider's spans (`internal/global`) are not translated (route (b)).
+
+Change (meaning unchanged): `trace.isSpanRaw sp` := the old body; `trace.isSpan sp := (∃ x : trace.noopSpan, ⌜sp =
+interface.mkOk trace.noopSpan.ty #x⌝) ∨ callerSupplied (trace.isSpanRaw sp)`; laws `trace.isSpan_raw` (needs otel/trace's
+`Assumptions`, for the no-op span's translated methods, `trace.isSpanRaw_noopSpan`) and `trace.isSpan_of_raw`;
+`trace.isSpan_noopSpan` now the typed disjunct (moved to `Defs.lean`, no `Assumptions`). Route (c) for otelgrpc:
+`otelgrpc.NewServerHandler.implOk`'s post is `grpcStatsHandlerOkRaw` (`statsCtxOkRaw`, `grpcRunCtxRaw`,
+`trace.spanCtxOkRaw`, `trace.spanCtxOkCRaw`: the same predicates over `trace.isSpanRaw`, in
+`otelgrpc/Defs.lean` and `otel/trace/Defs.lean`), the same facts (`grpcStatsHandlerOk_of_raw`, `grpcStatsHandlerOk_raw`: neither more nor less; the first applied in
+`NewServerHandler.wp_proof`), so otelgrpc's own claim about the spans its tracer starts does not go through the
+caller-supplied disjunct. Callers that read a span's methods (the server's request paths, `watchStream.Watch`) go through
+`trace.isSpan_raw`; the no-op tracer's witness (`traceutil.Tracer.Start.implOk_witness`) through `trace.isSpan_of_raw`.
+
+Decision: approved by coordinator-E with the condition above (#94 7790513163); route (c) taken. Note:
+`notes/axiom-review/pin428-span.md`.
+### 2026-12-16, #94 pin428 G1, zeldovich-proving-2, the eight interim dist axioms: dist reps marked callerSupplied (branch `p2-pin428-g1/2026-12-16`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{ServeDist,WatchDist,WatchOnDist,LeaseGrantOnDist,
+LeaseLeasesOnDist,LeaseRevokeOnDist,LeaseTimeToLiveOnDist}.lean`: `Serve_dist.spec`, `Watch_dist.spec`,
+`RequestProgress_dist.spec`, `authd.WatchOn_dist.spec`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist.spec`
+(the axioms `*_dist.wp_proof`).
+
+Defect: none (meaning unchanged). Pin gate G-8: every `dyn`/`dyn-cb` row of these eight axioms (368, #94 pin428 G1)
+comes from one caller-supplied precondition conjunct, the caller's rep (`memberUpL`/`memberUpOnL`, `watchClientAt`,
+`watchUserAt`, `leaseUserAt`), which coordinator-E's ruling (i) leaves as caller-supplied (#94 7757790827, 7760651006;
+`notes/axiom-review/pindist.md` "(i)").
+
+Change: that conjunct is wrapped in `Perennial.callerSupplied` (`callerSupplied P := P`) at the spec only; the shared
+predicates are untouched. Callers that frame the rep unfold the mark (`unfold callerSupplied`). The gate reports the rows
+as `cs AX .M via <def>`. Statement text changed by `rfl`; no top-level statement changes.
+
+Decision: approved by coordinator-E as designed, hand-added `cs` lines accepted (#94 7790513163; ruling (i) 7757790827).
+### 2026-12-16, #94 pin428 G3, zeldovich-proving-2, the bootstrap posts' produced values: WAL metrics, backend hooks, bbolt log arguments (branch `p2-pin428-g3/2026-12-16`)
+
+Specs and predicates: `prometheus.NewHistogram.spec` (`Spec/github_com/prometheus/client_golang/prometheus/NewHistogram.lean`),
+`wal.histSpec`/`wal.gaugeAddSpec` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Metrics.lean`, the WAL's package fact
+`wal.metricsInit`), the backend's hooks contracts `hooksSpec`, `hooksSpecH`, `hooksReq`, `hooksReqD` (`InvBackend.lean`),
+`hooksSpecHG` (`HooksLaws.lean`), `hooksReqG`, `hooksReqDG` (`GuardedSpecs.lean`), and bbolt's `logArgOk`
+(`Spec/go_etcd_io/bbolt/Logger.lean`).
+
+Defect: the interim bootstrap axioms (`bootstrap.wp_proof{One,Restart,Unserved,_dist}`) claim, through their posts, the
+methods `Observe`/`Add` of the WAL's metrics, `OnPreCommitUnsafe` of the backend's hooks and (under a flip) `String` of
+bbolt's log arguments, each on an interface value of no fixed dynamic type: an unpinned table entry (pin gate rows
+`dyn .Add .Observe .OnPreCommitUnsafe`, `dyn-cb .String`; coordinator-E 7790513163: pin the type at the value).
+
+Evidence (every return path): client_golang v1.24.1 `histogram.go:526-527` (`NewHistogram` returns `newHistogram`), `:562`,
+`:614` (its only return, `h := &histogram{...}`; the other exits panic), `gauge.go:86-88` (`NewGauge`'s only return,
+`&gauge{...}`); etcd `319645612` `server/storage/wal/metrics.go:20,31,40` (`walFsyncSec`, `walWriteSec` are
+`NewHistogram`s, `walWriteBytes` a `NewGauge`); `server/etcdserver/bootstrap.go:325-326`, `:557`, `server.go:1098`
+(the server's hooks, `NewBackendHooks`'s `&BackendHooks{...}`, `server/storage/hooks.go:41-43`, reach `backend.New`
+only through `server/storage/backend.go:61-62`), `server/storage/backend/hooks.go:34-36` (`NewHooks` returns
+`hooks{...}`); bbolt `8ca0aa7c0` `db.go:217` (`Open` logs `mode`, an `os.FileMode`, and `options`, an `*Options`,
+under `%s`: the only Stringer log arguments of the verified code).
+
+Change:
+- `NewHistogram.spec`'s post adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝` (claim-more; `NewHistogram.implSpec` has it).
+- `wal.histSpec h` adds `⌜∃ l, h = ⟨ptr histogram, #l⟩⌝`, `wal.gaugeAddSpec g` adds `⌜∃ l, g = ⟨ptr gauge, #l⟩⌝`
+  (claim-more of the WAL's package fact; proved in the generated `wal/InitLinked.lean`, `etc/gen-init.py`).
+- every hooks contract's `⌜h = GoInterface.ok ho⌝` is `⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝`, `hooksTyOk ho`:
+  `ho.ty` is `*storage.BackendHooks` or `backend.hooks` (claim-more of `isBackend`/`isBackendS` and the posts that
+  hold them; a premise of `backend.New`'s `hooksOk`: its callers pass the server's hooks, `NewHooks`'s or nil).
+- `logArgOk`'s Stringer alternative adds `ii.ty = fs.FileMode ∨ ii.ty = *bbolt.Options` (a premise of the logger's
+  contract: `boltLogger` claims less; its producers, `newBoltLoggerZap` and `discardLogger`, ignore the arguments).
+Callers: they still prove (the hooks' producers state the type, the WAL's consumers drop the fact).
+
+Decision: coordinator-E 7790513163 (G3 go: producer pins with Go evidence per return path).

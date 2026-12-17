@@ -37,7 +37,7 @@ def hooksSpecHG (G : Data → IProp GF) (γ : BNames) (P : BParams) (Pk Pkh Sv :
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop((⌜h = GoInterface.nil⌝ ∗ □ (Pk -∗ Pkh ∗ Sv) ∗ □ (∀ S : Data, Hk S)) ∨
-    ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+    ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ G st.S ∗ batchLocked γ P b st ∗ Pk ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))

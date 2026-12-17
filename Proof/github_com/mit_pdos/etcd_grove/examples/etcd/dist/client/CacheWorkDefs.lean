@@ -349,7 +349,7 @@ theorem isEtcdProgressNotifier_of_dist (wp_RP : RequestProgress_dist.spec (GF :=
   unfold isEtcdProgressNotifier
   iintro !> %ctx %cs %Φ !> ⟨#Hctx, #HctxO⟩ HΦ
   iapply (wp_RP cl w eps V Γ ctx cs) $$ [] [HΦ]
-  · iframe #
+  · unfold callerSupplied; iframe #
   inext
   iintro %err #Hce
   iapply HΦ

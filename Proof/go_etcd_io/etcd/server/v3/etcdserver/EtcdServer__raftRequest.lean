@@ -209,8 +209,9 @@ theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
     · (try wp_auto)
       wp_apply hSp ctx cd $$ [] as %sp #Hsp
       · iframe #
-      iunfold trace.isSpan at Hsp
-      icases Hsp with ⟨%si, %Hsi, -, -, #HRec, -⟩
+      ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+      iunfold trace.isSpanRaw at HspR
+      icases HspR with ⟨%si, %Hsi, -, -, #HRec, -⟩
       subst Hsi
       (try wp_auto)
       wp_apply HRec

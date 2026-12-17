@@ -43,7 +43,7 @@ theorem fileMode_logArgOk [io.fs.Assumptions] (hStr : fs.FileMode.String.spec (G
     have h2 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"Error")
     have h3 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"String")
     simp (config := { decide := true }) only [go.methodSetLookup, reduceIte] at h1 h2 h3
-    refine ⟨by simpa using h1, by simp [h2], by simpa [noArgStringSig] using h3, hv⟩
+    refine ⟨by simpa using h1, by simp [h2], by simpa [noArgStringSig] using h3, hv, by simp⟩
   unfold stringMethodWith
   imodintro
   iintro %Φ HR HΦ

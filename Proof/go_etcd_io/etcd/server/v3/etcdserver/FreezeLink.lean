@@ -304,7 +304,7 @@ theorem hooksReq_backendHooksR
   unfold hooksReq
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, HX, HPr, %Hpre, Hpay⟩ HΦ
   iapply (hOn γ P W Pk Pr Pr Hs b t bh ix lg st X Y stop m u hH) $$ [Hl HPk HX HPr Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hsv Hb Ht Hl HPk HX HPr Hpay
