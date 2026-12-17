@@ -176,7 +176,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   isplitl [HR]
   · iexact HR
   icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %k0, %Hq,
-    Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hls, #Hcc, #Hao, Hsk⟩)
+    Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hls, #Hcc, #Hao, -, Hsk⟩)
   · ileft
     isplitr
     · ipureintro; exact He
@@ -346,7 +346,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   isplitl [HR]
   · iexact HR
   icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq,
-    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, Hsk⟩)
+    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, -, Hsk⟩)
   · ileft
     isplitr
     · ipureintro; exact He

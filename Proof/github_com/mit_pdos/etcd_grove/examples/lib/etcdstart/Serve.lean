@@ -69,10 +69,12 @@ theorem Serve.wp_proof
       (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
-    rw [Htos]
+    rw [Htos.1]
     isplitr
     · iapply ownSlice_nil
+    isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
+    · ileft; ipureintro; exact Htos.2
   -- the server option: the keepalive policy, neutral (D28; D-T5)
   wp_apply wp_KEP as %kv #Hkv
   wp_apply wp_slice_literal (V := GoInterface) [kv]
@@ -109,6 +111,8 @@ theorem Serve.wp_proof
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
+  ihave #Hunr : srvUnaryNR s il im iu $$ []
+  · iunfold srvUnaryNR; iframe #
   ihave Hup : grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis Hleft]
   · iunfold grpcUpM
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs

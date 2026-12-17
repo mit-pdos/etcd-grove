@@ -193,11 +193,11 @@ theorem kv.Get.wp_members
   iframe HR Hout
   iintro %hs
   unfold rangeErrOut
-  iintro %h
-  ihave Heo' := Heo $$ %(And.intro h.1 hs)
+  iintro %h #Hnr
+  ihave Heo' := Heo $$ %(And.intro h hs)
   icases Heo' with (Heo' | %hctx)
   · ileft
-    iapply (rangeErrΨ_of_ifc ms c F _ Q err h.2)
+    iapply (rangeErrΨ_of_ifc ms c F _ Q err) $$ Hnr
     iexact Heo'
   · iright; ipureintro; exact hctx
 

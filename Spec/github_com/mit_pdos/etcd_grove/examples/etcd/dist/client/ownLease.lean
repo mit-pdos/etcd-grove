@@ -1,5 +1,5 @@
 /-
-`ownLease(cli)` (`examples/etcd/dist/client/authlease.go`): a lease of TTL `maxLeaseTTL` granted through `cli`, in
+`ownLease(cli)` (`examples/etcd/dist/client/authlease.go`): a lease of TTL one second granted through `cli`, in
 a context with the request timeout; whether the grant returned. Auth on, revocable mode, at the cluster view, `cli`
 a user client (`userCli`) of the endpoint `addr` serving member `mid`: the grant over
 `etcd_dist.authd.Lease_GrantOn_dist` at `mid`, its update a persistent offer (`writeAuD`) at every id. Nothing of
@@ -43,7 +43,7 @@ abbrev ownLease.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 946080000)) L₀ (Qg id)) }}
+      □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 1)) L₀ (Qg id)) }}
     (App (Val (@! client.ownLease)) (Val #cl))
   {{ (ok : Bool), RET #ok; levelTok 0 }}
 

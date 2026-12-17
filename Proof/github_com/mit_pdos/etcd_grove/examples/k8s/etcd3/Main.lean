@@ -3,7 +3,7 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/Main.lean` (sta
 `notes/k8s-etcd3-plan.md`). Lean-first (no Rocq counterpart).
 
 As `linkvtxn/Main.lean` to the client (the shared start, `etcdstart.StartServer` and `etcdstart.Serve`,
-at `k8setcd3`'s configuration), then: `kubernetes.New` (a write sent at most once: the member is refusal-free, D29), the seeding (`seedInv` over etcd's
+at `k8setcd3`'s configuration), then: `kubernetes.New` (a write sent at most once: the member's KV methods flagged never refusing, D29, #92), the seeding (`seedInv` over etcd's
 start state, `seed`, cancelled at the seeded state), the store's history at the seeded state
 (`histAuth_seed`), `newStore` (the seed, the features, `etcd3.New` with the driver's contract), the
 instance's invariant at the seeded state (`kInv_seed`), (stage E of 7f-6) the member's watch
@@ -142,37 +142,35 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; rfl
   subst Herr
   wp_auto
+  -- (#92) the member's TLS fallback off, for the flagged start
+  ihave ⟨Hup, #Hcca⟩ := etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
   ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
-  -- `Serve(s, clientAddr)`: (D29) the member never refuses (authentication off, a voter, the
-  -- members' axiom), and etcd's KV calls registered at the address
+  -- `Serve(s, clientAddr)`: etcd's KV calls registered at the address, flagged never refusing
+  -- (#92; D29)
   haveI := Hms
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23896" E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid R => iprop(etcdstart.etcdKVAt go!"127.0.0.1:23896" E { ρ with wait := γw } ρ.rd cid mid ∗
         etcdstart.watchRegAt go!"127.0.0.1:23896" srv E ρ.rd R ∗ srvGoRes srv ∗
-        ⌜noRefusalAt go!"127.0.0.1:23896"⌝)))
+        etcdKVNRAt go!"127.0.0.1:23896")))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal srv E { ρ with wait := γw } ρ.rd none gs lis
-      go!"127.0.0.1:23896" cid mid R Hau $$ [Hg]
-    · iframe; iframe #
-    imod (etcdstart.kvWatch_served0 Hp Hr srv E { ρ with wait := γw } ρ.rd cfg gs lis
+    imod (etcdstart.kvWatch_servedNR0 Hp Hr srv E { ρ with wait := γw } ρ.rd cfg gs lis
       go!"127.0.0.1:23896" cid mid R Hrb48 Hrf rfl HLv Hms
-      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, Hgo⟩
+      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, #Hnr, Hgo⟩
     · iframe; iframe #
     imodintro
-    iframe Hserv Hkv Hwr Hgo
-    ipureintro; exact Hnr
-  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, #Hwr, Hgo, %Hnr⟩)
+    iframe Hserv Hkv Hwr Hgo Hnr
+  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, #Hwr, Hgo, #Hnr⟩)
   · cases serr with
     | nil => exact absurd rfl Hserr
     | ok ei => ?_
@@ -222,11 +220,11 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; rfl
   subst Hcerr
   wp_auto
-  -- (D29) a write sent at most once: the member is refusal-free
+  -- (D29) a write sent at most once: the member's KV methods never refuse (#92)
   ihave #Hone' : client.clientWriteOnce (GF := GF) cl [go!"127.0.0.1:23896"] $$ []
-  · iunfold client.clientWriteOnce; ipureintro
-    intro a ha; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-    subst ha; exact Hnr
+  · iunfold client.clientWriteOnce
+    iapply client.etcdKVNRAt_kvWriteNR
+    iexact Hnr
   -- the one member's KV specs
   ihave #Hreg1 : client.kvRegsAt x $$ []
   · iunfold client.kvRegsAt
@@ -307,8 +305,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   · iPkgInit
   wp_apply (wp_Check γ sp (storeCfgD kc cl [x] V mt lt γh) g0s ρ.rd.kv st0 h0 hs clients ops watchers
       wops (W64 0) rfl rfl rfl rfl rfl hAs hse (by omega)
-      (by intro y hy; simp only [storeCfgD, List.mem_cons, List.not_mem_nil, _root_.or_false] at hy
-          subst hy; exact Hnr)
+      trivial
       (by simp [storeCfgD, k8s.inProcEtcd]) (by omega) H0 Hw0 H31 Hops Hwops Hmul
       (by rw [g0s_len, σs2_rev]; show st3.items.length + 3 < _; rw [st3_items]; simp)
       (by simp [g0s, st3]) runOk_g0s)

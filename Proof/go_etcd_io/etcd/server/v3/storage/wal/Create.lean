@@ -411,6 +411,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iunfold wal.metricsInit at Hmet0
     icases Hmet0 with ⟨⟨%hfs, #Hhs, #Hhspec⟩, -, -⟩
     iunfold wal.histSpec at Hhspec
+    icases Hhspec with ⟨#Hhspec, -⟩
     wp_apply (wp_Since _) $$ [Hmclk] as %dur -
     all_goals try iexact Hmclk
     try wp_auto

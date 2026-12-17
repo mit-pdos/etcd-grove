@@ -43,7 +43,7 @@ abbrev EtcdServer.leasePromote.specAt (recorded : Bool) : Prop :=
       (⌜γk.lm = .revocable⌝ -∗ promoteOutput recorded γk mid γa (uint.nat index) ∗
         uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗
         ∃ τp : Rat, promoRecK γk index τp γl ∗
-          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+          (⌜lease.xS3⌝ -∗
             ∃ (τs : Rat) (ms D : Int), lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)) }}
 
 end Perennial.EtcdGrove

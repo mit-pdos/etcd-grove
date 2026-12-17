@@ -98,7 +98,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
   imodintro
   icases lease.leaseMeta_ids _ M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
-  ihave Hpay := expired_slice γl GA L' M ps HL Hps.2 $$ [$Hguard $Hgr $Hls $Hids]
+  ihave Hpay := expired_slice γl GA L' M ps HL Hps $$ [$Hguard $Hgr $Hls $Hids]
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm
       Hdc Hhist] as Hrd
@@ -131,10 +131,8 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc1 Hpay with Hpay
   imod (ownSlice_persist sl _ ps) $$ Hsl with #Hsl
   imodintro
-  ihave HP : iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA sl) $$ [Hpay]
-  · isplitr
-    · ipureintro; exact Hps.1 hps
-    iunfold expiredLeases
+  ihave HP : expiredLeases GA sl $$ [Hpay]
+  · iunfold expiredLeases
     iexists ps
     iframe Hsl Hpay
     ipureintro; exact hps

@@ -77,6 +77,7 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
+      srvExpiryReady s E ρ ∗
       isServerBuiltCL lent (.on γa) s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s))
         (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo (TMt γr.raft.raft.cl tag0) HkSp (CIPc γr.raft.raft.cl)
         (MSt γr.raft.raft.cl γ γn) Chan be (TMht γr.raft.raft.cl tag0) }}

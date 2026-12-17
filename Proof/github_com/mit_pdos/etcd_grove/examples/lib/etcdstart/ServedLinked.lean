@@ -7,6 +7,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
+public import Proof.go_etcd_io.etcd.client.v3.KvStartedNRLinked
 
 @[expose] public section
 
@@ -51,12 +52,11 @@ theorem kv_served_tbl_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   · rw [hau, kvWlIsM_false]; iexact Hpin
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
+    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics, -⟩
   obtain ⟨HCA, -, Hregs, -, -, -, -, -, Hnd, HCn⟩ := HC
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
-  ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [] Hregs (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn) hau)
       $$ [Hgsn Hleft]
@@ -77,7 +77,7 @@ theorem kv_served_tbl_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   isplitl [Hserv]
   · iexists _; iexact Hserv
   iunfold tableAt
-  iexists _, _, _, _
+  iexists _, _, _, _, _
   iframe Hsat
   iintro !> %a #Ha
   try dsimp only
@@ -197,6 +197,177 @@ theorem kv_served_tbl0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   iintro !> %a #Ha
   imodintro
   iapply etcdKVAtW_none $$ Ha
+
+/-! ### The KV calls never refusing (#92, 2026-12-17)
+
+`kv_served`'s ghost step with the member's table flagging the KV methods (`client.etcd_kv_started_withNR`):
+the KV calls registered as `kv_served` registers them, and never refusing (`etcdKVNRAt`, the flags a client
+reads), at every address serving the table. The examples whose clients retry take it in place of
+`kv_served`. Premises: `kv_served`'s, and the member's TLS fallback off
+(`srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`, what `NewServer.spec`'s post gives at a
+configuration without it); the interceptors' `srvInterceptorNR` come with `grpcUp` (`srvUnaryNR`). -/
+
+/-- **`kv_served_tbl_go` never refusing** (see above). -/
+theorem kv_served_tblNR_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
+        tableAt addr (fun a => iprop(etcdKVAtW wl a E ρ γr cid mid ∗ etcdKVNRAt a)) ∗ srvGoRes s := by
+  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, #HaLb, Hstk, Hup, #Hpin, #Hcca⟩
+  ihave %hM := isServerReadM_authOn ρ.kv.au s E γr $$ Hrd
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv wl $$ []
+  · rw [hau, kvWlIsM_false]; iexact Hpin
+  iunfold grpcUp at Hup
+  icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
+    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics, #Hunr⟩
+  obtain ⟨HCA, -, Hregs, -, -, -, -, -, Hnd, HCn⟩ := HC
+  iunfold srvUnaryNR at Hunr
+  icases Hunr with ⟨#Hiu', #Hil', #Him'⟩
+  ihave #Hil'' := Hil' $$ %v3rpc.learnerReqOk
+  ihave #Him'' := Him' $$ %v3rpc.learnerReqOk
+  imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
+  ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
+  rw [HCA]
+  imod (client.etcd_kv_started_withNR addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
+      sregs [] [] Hregs (by intro m hm; simp at hm) (by intro m hm; simp at hm) (by intro m hm; simp at hm)
+      (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn) hau)
+      $$ [Hgsn Hleft]
+      with ⟨Hserv, -, -, -, -, -, -, -, -, #Hsat, #Htab⟩
+  · iframe; iframe #
+    isplitl []
+    · ipureintro; obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
+    isplitl []
+    · iintro !>
+      imodintro
+      iunfold idCred
+      ipureintro; exact Hrb
+    isplitl []
+    · iintro !>
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
+    iintro !>
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
+  imodintro
+  iframe Hgo
+  isplitl [Hserv]
+  · iexists _; iexact Hserv
+  iunfold tableAt
+  iexists _, _, _, _, _
+  iframe Hsat
+  iintro !> %a #Ha
+  try dsimp only
+  imod Htab $$ %a Ha with ⟨-, #HPut, #HRange, #HDel, #HTxn, #HCmp, -, #HNR⟩
+  imodintro
+  iunfold etcdKVAtW
+  iframe #
+
+/-- **`kv_served_tbl` never refusing** (`kv_served_tblNR_go` without the resources given back). -/
+theorem kv_served_tblNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
+        tableAt addr (fun a => iprop(etcdKVAtW wl a E ρ γr cid mid ∗ etcdKVNRAt a)) := by
+  iintro H
+  imod (kv_served_tblNR_go s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL hau) $$ H with ⟨Htok, #Ht, -⟩
+  imodintro
+  iframe Htok Ht
+
+/-- **`kv_served_go` never refusing** (`kv_served_tblNR_go` at the address). -/
+theorem kv_servedNR_go [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid ∗
+        etcdKVNRAt addr ∗ srvGoRes s := by
+  iintro H
+  imod (kv_served_tblNR_go s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL hau) $$ H with ⟨Hserv, #Ht, Hgo⟩
+  imod (tableAt_self addr _) $$ Ht with ⟨#Hkv, #Hnr⟩
+  imodintro
+  iframe Hserv Hkv Hnr Hgo
+
+/-- **etcd's KV calls registered at the address, never refusing** (#92; `kv_served` with the flags,
+`kv_served_tblNR_go`): in place of `kv_served`. -/
+theorem kv_servedNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid ∗
+        etcdKVNRAt addr := by
+  iintro H
+  imod (kv_servedNR_go s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL hau) $$ H with ⟨Hserv, #Hkv, #Hnr, -⟩
+  imodintro
+  iframe Hserv Hkv Hnr
+
+/-- **`kv_servedNR_go` at no workload restriction** (as `kv_served_go0`). -/
+theorem kv_servedNR_go0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid ∗
+        etcdKVNRAt addr ∗ srvGoRes s := by
+  iintro H
+  imod (kv_servedNR_go s E ρ γr none gs lis addr cid mid R Hrb Hrf hρ HL hau) $$ H
+    with ⟨Hserv, #Hkv, #Hnr, Hgo⟩
+  ihave #Hkv' := etcdKVAtW_none addr E ρ γr cid mid $$ Hkv
+  imodintro
+  iframe Hserv Hkv' Hnr Hgo
+
+/-- **`kv_served_tblNR` at no workload restriction** (as `kv_served_tbl0`). -/
+theorem kv_served_tblNR0 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
+        tableAt addr (fun a => iprop(etcdKVAt a E ρ γr cid mid ∗ etcdKVNRAt a)) := by
+  iintro H
+  imod (kv_served_tblNR s E ρ γr none gs lis addr cid mid R Hrb Hrf hρ HL hau) $$ H with ⟨Htok, #Ht⟩
+  imodintro
+  iframe Htok
+  iapply tableAt_mono
+  iframe Ht
+  iintro !> %a ⟨#Ha, #Hn⟩
+  ihave #Ha' := etcdKVAtW_none a E ρ γr cid mid $$ Ha
+  imodintro
+  iframe #
 
 end served
 

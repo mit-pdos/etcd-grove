@@ -960,6 +960,7 @@ public import Proof.net.http.Axioms
 public import Perennial.Proof.time.Link
 public import Proof.net.http.WitTransport
 public import Proof.github_com.xiang90.probing.NewHandlerWit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.strings.Link
@@ -982,7 +983,6 @@ public import Proof.bytes.BufferLinked
 public import Proof.net.url.Results
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
-public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Perennial.Proof.math.bits.Link
 public import Proof.math.bits.Div64Linked
 public import Perennial.Proof.errors.Link
@@ -1356,7 +1356,7 @@ theorem lease.lessor.wp_isPrimary :
 
 theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic
 
 theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
@@ -2256,7 +2256,7 @@ theorem auth.authStore.wp_setupMetricsReporter :
 
 theorem auth.tokenSimple.wp_genTokenPrefix :
     auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG) :=
-  auth.tokenSimple.genTokenPrefix.wp_proof _root_.Perennial.math.big.wp_NewInt _root_.Perennial.crypto.rand.wp_Int _root_.Perennial.math.big.Int.wp_Int64
+  auth.tokenSimple.genTokenPrefix.wp_proof
 
 theorem membership.RaftCluster.wp_IDFrac :
     membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG) :=
@@ -3546,10 +3546,6 @@ theorem lease.lessor.wp_initAndRecover [ExtSemantics clockExt] [ClockSemOk] [Has
     lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) :=
   lease.lessor.initAndRecover.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_MustUnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
 
-theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    lease.lessor.Recover.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Recover.wp_proof lease.lessor.wp_initAndRecover
-
 theorem EtcdServer.wp_getTxPostLockInsideApplyHook :
     EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) :=
   EtcdServer.getTxPostLockInsideApplyHook.wp_proof consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
@@ -3806,17 +3802,17 @@ theorem lease.Lease.wp_persistTo [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     lease.Lease.persistTo.spec (GF := GF) (hG := hG) :=
   lease.Lease.persistTo.wp_proof schema.wp_MustUnsafePutLease
 
-theorem lease.lessor.wp_Grant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    lease.lessor.Grant.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Grant.wp_proof lease.wp_NewLease lease.lessor.wp_isPrimary lease.Lease.wp_refresh lease.Lease.wp_forever lease.Lease.wp_persistTo lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
+theorem lease.lessor.wp_GrantDomain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.Grant.specDomain (GF := GF) (hG := hG) :=
+  lease.lessor.Grant.wp_proofDomain lease.wp_NewLease lease.lessor.wp_isPrimary lease.Lease.wp_refresh lease.Lease.wp_forever lease.Lease.wp_persistTo lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
 theorem lease.lessor.wp_Checkpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Checkpoint.spec (GF := GF) (hG := hG) :=
   lease.lessor.Checkpoint.wp_proof lease.lessor.wp_shouldPersistCheckpoints lease.Lease.wp_persistTo lease.lessor.wp_isPrimary lease.lessor.wp_scheduleCheckpointIfNeeded
 
-theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
+theorem lease.lessor.wp_RevokeDomain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    lease.lessor.Revoke.specDomain (GF := GF) (hG := hG) :=
+  lease.lessor.Revoke.wp_proofDomain lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 
 theorem auth.authStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.Recover.spec (GF := GF) (hG := hG) :=
@@ -3824,7 +3820,7 @@ theorem auth.authStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem EtcdServer.wp_applySnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applySnapshot.spec (GF := GF) (hG := hG) :=
-  EtcdServer.applySnapshot.wp_proof wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim EtcdServer.wp_leaseDemote backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID membership.RaftCluster.wp_MembersMem EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.applySnapshot.wp_proof wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim EtcdServer.wp_leaseDemote backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend (fun D => lease.lessor.Recover.wp_proofDomain D lease.lessor.wp_initAndRecover) EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID membership.RaftCluster.wp_MembersMem EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_GrantDomain lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_RevokeDomain EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
 theorem notify.Notifier.wp_Notify :
     notify.Notifier.Notify.spec (GF := GF) (hG := hG) :=
@@ -4662,9 +4658,21 @@ theorem lease.lessor.wp_ExpiredLeasesC :
     lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG) :=
   lease.lessor.ExpiredLeasesC.wp_proof
 
+theorem lease.lessor.wp_Grant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.Grant.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Grant.wp_proof lease.wp_NewLease lease.lessor.wp_isPrimary lease.Lease.wp_refresh lease.Lease.wp_forever lease.Lease.wp_persistTo lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
+
 theorem lease.lessor.wp_Promote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
   lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_gapLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.wp_promoteDelay lease.wp_addDurationSat lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
+
+theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    lease.lessor.Recover.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Recover.wp_proof lease.lessor.wp_initAndRecover
+
+theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=

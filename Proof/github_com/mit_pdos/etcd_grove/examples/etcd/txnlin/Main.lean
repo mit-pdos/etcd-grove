@@ -5,9 +5,9 @@ start since 2026-10-22, D33). Lean-first (no Rocq counterpart).
 The server's start is putget's `Main`'s (`Proof/.../putget/Main.lean`), at `linkvtxn`'s
 configuration: `Main`'s premises in the shared start's form (`etcdstart.bootPremise_of`); the ghost
 state `NewServer` takes (`etcdstart.alloc1`);
-`etcdstart.StartServer`; `etcdstart.Serve` with the ghost step `etcdstart.grpcUp_noRefusal` (the member
-refusal-free, D29) then `etcdstart.kv_served` (etcd's KV calls registered at the address);
-`etcdstart.NewClient` (etcd's default configuration; `clientWriteOnce`, D29). Then the instance's
+`etcdstart.StartServer`; `etcdstart.Serve` with the ghost step `etcdstart.kv_servedNR_go0` (etcd's KV
+calls registered at the address, flagged never refusing: #92, 2026-12-17, until then from an axiom);
+`etcdstart.NewClient` (etcd's default configuration; `clientWriteOnce` from the flags, D29). Then the instance's
 invariant at the server's start store (`linkvInv_alloc_boot`: the bootstrap log changes no KV
 state) and `Check(cli, clients, ops, 0)`, which returns `Ok` (`timeout = 0`), so the panic on
 `Illegal` is not taken. Every step's error ends `Main` with `Unknown`.
@@ -129,35 +129,34 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; rfl
   subst Herr
   wp_auto
+  icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup with ⟨Hup, #Hcca⟩
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
   ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
-  -- `Serve(s, clientAddr)`: (D29) the member never refuses (authentication off, a voter, the
-  -- members' axiom), and etcd's KV calls registered at the address
+  -- `Serve(s, clientAddr)`: etcd's KV calls registered at the address, (D29, #92) flagged never
+  -- refusing (authentication off, the TLS fallback off)
   haveI := Hms
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23796" E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt go!"127.0.0.1:23796" E { ρ with wait := γw } ρ.rd cid mid ∗
-        srvGoRes srv ∗ ⌜noRefusalAt go!"127.0.0.1:23796"⌝)))
+        srvGoRes srv ∗ EtcdGrove.etcdKVNRAt go!"127.0.0.1:23796")))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal srv E { ρ with wait := γw } ρ.rd none gs lis
-      go!"127.0.0.1:23796" cid mid R Hau $$ [Hg]
-    · iframe; iframe #
-    imod (etcdstart.kv_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23796" cid mid R Hrb48 Hrf rfl HLv Hau)
-      $$ [Hg Hstk] with ⟨Hserv, #Hkv, Hgo⟩
+    -- (#92) etcd's KV calls registered at the address, flagged never refusing (`kv_servedNR_go0`:
+    -- the member's TLS fallback off, `memberUp_cca`)
+    imod (etcdstart.kv_servedNR_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23796" cid mid R Hrb48 Hrf rfl HLv Hau)
+      $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hnr, Hgo⟩
     · iframe; iframe #
     imodintro
-    iframe Hserv Hkv Hgo
-    ipureintro; exact Hnr
-  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo, %Hnr⟩)
+    iframe Hserv Hkv Hgo Hnr
+  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo, #Hnr⟩)
   · cases serr with
     | nil => exact absurd rfl Hserr
     | ok ei => ?_
@@ -187,9 +186,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   wp_auto
   -- (D29) a write sent at most once: the member is refusal-free
   ihave #Hwo : client.clientWriteOnce (GF := GF) cl [go!"127.0.0.1:23796"] $$ []
-  · iunfold client.clientWriteOnce; ipureintro
-    intro a ha; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-    subst ha; exact Hnr
+  · iunfold client.clientWriteOnce
+    iapply client.etcdKVNRAt_kvWriteNR $$ Hnr
   -- the instance's invariant, at the server's start store (empty)
   imod (linkvInv_alloc_boot ρ.rd.kv hlog (fun _ _ => True) [id] (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) ⊤) $$ Hetcd
     with ⟨%γl, #Hlinv, Hst⟩

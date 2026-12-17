@@ -33,6 +33,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
   cases hA : Γ.auth
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+    unfold callerSupplied
     obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
     ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
     · rw [hA]; iexact Hpin
@@ -47,6 +48,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
     ipureintro; trivial
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+    unfold callerSupplied
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
     have h6' : ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl := by
       rcases h6 with h | h

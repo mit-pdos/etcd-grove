@@ -53,7 +53,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames) (k0 : Nat),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
-      cfg.TracerOptions' = slice.nil ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
@@ -167,6 +167,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
+  ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start K s γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'

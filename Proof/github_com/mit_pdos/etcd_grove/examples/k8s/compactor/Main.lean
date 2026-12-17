@@ -149,6 +149,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
+  -- (#92) the member's TLS fallback off, for the flagged start
+  ihave ⟨Hup, #Hcca⟩ := etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
@@ -163,12 +165,12 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (cinv_alloc ρ.rd.kv ⊤) $$ Hetcd with ⟨%γc, #Hinv⟩
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
   -- facts at the address; watches across a compaction: no revision writes a key twice, from the
-  -- invariant, `noDupKeys_of_one`), the member refusal-free (D29) first
+  -- invariant, `noDupKeys_of_one`), the KV methods flagged never refusing (#92)
   haveI := Hms
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv clientAddr E { ρ with wait := γw } ρ.rd none cfg
-      (fun cid mid R => iprop(⌜R.E = E ∧ noRefusalAt clientAddr⌝ ∗ srvGoRes srv ∗
+      (fun cid mid R => iprop(⌜R.E = E⌝ ∗ etcdKVNRAt clientAddr ∗ srvGoRes srv ∗
         client.kvRegsAt (⟨clientAddr, E, ρ.rd, cid, mid⟩ : client.SrvAt GF) ∗
         watchAddrFacts (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv))))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
@@ -176,11 +178,15 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     isplitr
     · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iunfold etcdstart.grpcUp at Hg
-    icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-      #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
+    iunfold etcdstart.grpcUpM at Hg
+    icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
+      #Hgc, Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hlis, Hleft, -, #Hics, #Hunr⟩
+    obtain ⟨HCA, HCE, Hregs1, -, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
+    -- (#92) the interceptors refusing nothing on their own, at the learner condition
+    iunfold etcdstart.srvUnaryNR at Hunr
+    icases Hunr with ⟨#HiuN, #HilN, #HimN⟩
+    ihave #HilN' := HilN $$ %v3rpc.learnerReqOk
+    ihave #HimN' := HimN $$ %v3rpc.learnerReqOk
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
@@ -201,23 +207,12 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       iapply oneChangeAu $$ Hinv
     ihave #Hkva := client.kvServerAt_of_is p srv C.A cid mid C.n $$ Hkvs
     rw [HCA]
-    -- (phase 7's switch, SW1) the server bound to its listener by the members' certificate
-    ihave ⟨Hgsn, %Hnr⟩ : iprop(grpcSrvAtLis gs lis clientAddr [il, im, iu] [ims, is] svcs regs sregs ∗
-        ⌜noRefusalAt clientAddr⌝) $$ [Hgsn]
-    · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
-      · iapply (EtcdGrove.etcd_noRefusal clientAddr gs q p srv lis R.E
-        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 Hau)
-        iframe Hgsn Hlis; iframe #
-      · iexact Hb
-    ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis clientAddr) ∨
-        grpcSrvAtLis gs lis clientAddr [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgsn]
-    · iright; iexact Hgsn
     imod (etcd_watch.wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv) clientAddr
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
         (EtcdGrove.client.sint_etcdMaxTxnOps HCn) Hau)
-      $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
+      $$ [Hgsn Hlis Hleft HWok] with ⟨Hserv, #HKV, #HWF, #HNRa⟩
     · iframe; iframe #
       isplitr; · ipureintro; exact HEany
       iintro !>
@@ -226,15 +221,15 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       ipureintro; exact Hrb48
     imodintro
     iframe Hserv HKV HWF Hgo
-    ipureintro; exact ⟨rfl, Hnr⟩
-  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, ⟨%HRQ, Hgo, #Hreg1, #HWF⟩⟩)
+    iframe HNRa
+    ipureintro; rfl
+  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, ⟨%HRE, #HNRa, Hgo, #Hreg1, #HWF⟩⟩)
   · cases serr with
     | nil => exact absurd rfl Hserr
     | ok ei => ?_
     wp_auto
     iapply HΦ; itrivial
   subst Hserr
-  obtain ⟨HRE, Hnr⟩ := HRQ
   wp_auto
   -- the one member: its registrations, its start, refusal-free
   let x : client.SrvAt GF := ⟨clientAddr, E, ρ.rd, cid, mid⟩
@@ -275,9 +270,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   icases Hinvs with ⟨#Hkvi, -⟩
   -- a client of the member: refusal-free, its KV handle
   ihave #Hone1 : client.clientWriteOnce (GF := GF) wcl [clientAddr] $$ []
-  · iunfold client.clientWriteOnce; ipureintro
-    intro a ha; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-    subst ha; exact Hnr
+  · iunfold client.clientWriteOnce
+    iapply client.etcdKVNRAt_kvWriteNR
+    iexact HNRa
   imod (client.isKv_of_newClient wcl [x] [clientAddr] V ρ.rd.kv rfl hsame hrb)
     $$ [Hwnc Hone1 Hregs] with ⟨%wapi, #Hwkvf, #Hwkv⟩
   · iframe #
@@ -329,9 +324,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     subst Hcerr
     (try wp_auto)
     ihave #Hone2 : client.clientWriteOnce (GF := GF) cl [clientAddr] $$ []
-    · iunfold client.clientWriteOnce; ipureintro
-      intro a ha; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-      subst ha; exact Hnr
+    · iunfold client.clientWriteOnce
+      iapply client.etcdKVNRAt_kvWriteNR
+      iexact HNRa
     imod (client.isKv_of_newClient cl [x] [clientAddr] V ρ.rd.kv rfl hsame hrb)
       $$ [Hnc Hone2 Hregs] with ⟨%capi, #Hckvf, #Hckv⟩
     · iframe #

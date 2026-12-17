@@ -40,7 +40,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
       "Hlm" ∷ lF go!"leaseMap" lp ↦{dm} lm ∗ "HM" ∷ lm ↦${dm} M ∗
       "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗ "Hn" ∷ notifierAt np 1 ∗
       "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ "Htt" ∷ levelTok leaseLvl ∗
-      "%Hps" ∷ ⌜(ps ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
+      "%Hps" ∷ ⌜∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
     $$ [leases Hs0 Hc0 Hlm HM Hnp Hn Hmeta Htt]
   · iexists s0, (List.replicate (sint.nat (W64 0)) (zero_val Loc))
     iframe
@@ -87,7 +87,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
   icases (leaseMeta_at γl id l q).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
   imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-  wp_apply (hExp γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
+  wp_apply (hExp γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, -⟩
   · ipureintro; exact Htb
   ihave Hml : leaseMeta (GF := GF) γl id l q $$ [Hml Hxe]
   · iapply (leaseMeta_at γl id l q).2; iexists e, oa; iframe Hml Hxe
@@ -99,11 +99,10 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (try iexists s, ps)
     (try iframe)
     ipureintro; exact Hps
-  have hNE : ¬ leasesNoExpiry := Hb rfl
-  have Hps' : ((ps ++ [l]) ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps ++ [l], ∃ id, M.lookup id = some p := by
-    refine ⟨fun _ => hNE, fun p hp => ?_⟩
+  have Hps' : ∀ p ∈ ps ++ [l], ∃ id, M.lookup id = some p := by
+    intro p hp
     rcases List.mem_append.1 hp with hp | hp
-    · exact Hps.2 p hp
+    · exact Hps p hp
     · simp at hp; subst hp; exact ⟨id, hid⟩
   (try wp_auto)
   wp_apply wp_slice_literal (V := Loc) [l]

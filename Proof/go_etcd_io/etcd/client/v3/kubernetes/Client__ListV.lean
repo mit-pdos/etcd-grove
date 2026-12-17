@@ -123,7 +123,7 @@ theorem Client.List.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
         iapply sortNamesIf_false
       ipureintro
       refine ⟨?_, rfl⟩; unfold opGetPanics opFold OpFull.newOp; simp [withRevM, withLimitM, withRangeM]
-    icases Hout with (⟨%Herr, %m, %σ, Hm, #HQ, %Hσ⟩ | ⟨⟨%Herr, %Hrn⟩, #Hke, #Heo⟩)
+    icases Hout with (⟨%Herr, %m, %σ, Hm, #HQ, %Hσ⟩ | ⟨⟨%Herr, %Hrn⟩, #Hke, Heo⟩)
     · subst Herr
       obtain ⟨hsel, hcnt, hrevσ, hle, hb, -⟩ := Hσ
       rw [rangeWireOf_page] at hsel hcnt
@@ -184,14 +184,14 @@ theorem Client.List.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       isplitl []
       · ipureintro; exact Hce
       -- the future-revision error's soundness (the law's, on a live client)
-      iintro %Hg
+      iintro %Hg Hlive
       have hsne : start ≠ [] := by
-        intro h; rw [h] at hpst; exact Hg.1 (List.prefix_nil.1 hpst)
+        intro h; rw [h] at hpst; exact Hg (List.prefix_nil.1 hpst)
       have hck : v3rpc.rangeCheck
           (rangeWireOf (opGetModel start [withRangeM (prefixRangeEnd pfx), withLimitM opts.Limit',
             withRevM opts.Revision'])) = none := by
         rw [rangeWireOf_page]; exact rangeCheck_page pfx start _ _ hsne
-      ihave Ho := Heo $$ %(And.intro hck Hg.2)
+      ihave Ho := Heo $$ %hck Hlive
       iunfold k8s.rangeErrSound at Ho
       iunfold k8s.rangeErrSound
       icases Ho with ⟨%dd, #Hdd, #Ho, #Hoc⟩

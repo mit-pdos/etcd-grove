@@ -25,6 +25,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.noAut
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.absent
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.foreign
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMemberAuth
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMembersAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
@@ -94,11 +95,13 @@ theorem etcd_authlease.wp_absent [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     etcd_authlease.absent.spec (GF := GF) (hG := hG) :=
   etcd_authlease.absent.wp_proof context.wp_ErrAny etcd_auth.context.wp_WithTimeoutBackground
 
-/-- **authlease's `foreign`**: the lease methods on another principal's lease refused. -/
+/-- **authlease's `foreign`**: a refused revocation and no forbidden key in a TTL reply. -/
 theorem etcd_authlease.wp_foreign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_authlease.foreign.spec (GF := GF) (hG := hG) :=
   etcd_authlease.foreign.wp_proof etcd_authlease.wp_reqCtx etcd_authlease.refused.wp_proof
-    client.v3.lessor.wp_Revoke client.v3.lessor.wp_TimeToLive client.v3.lessor.wp_Leases
+    client.v3.lessor.wp_Revoke
+    (lessor.TimeToLive.wp_keys client.v3.wp_toLeaseTimeToLiveRequest client.v3.retryLeaseClient.wp_LeaseTimeToLive
+      client.LeaseTimeToLiveResponse.wp_GetHeader client.v3.wp_ContextError) client.v3.lessor.wp_Leases
     WithAttachedKeys.wp_proof
 
 /-- **authlease's `run`** (`run.lean`), over authkv's linked `SetUp` (`auth/Link.lean`) and the per-member
@@ -117,7 +120,7 @@ theorem etcd_authlease.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 theorem etcd_authlease.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_authlease.Main.spec (GF := GF) (hG := hG) :=
   etcd_authlease.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_Members
-    (etcdstart.StartMembersAuth.wp_proof (etcdstart.StartMemberAuth.wp_proof
+    (etcdstart.StartMembersAuth.wp_proof (etcdstart.StartMemberAuth.wp_proof srvWithRoot_linked
       etcdstart.features.wp_NewDefaultServerFeatureGate server_new_auth_on etcdstart.net.wp_ListenHttp
       EtcdServer.wp_RaftHandler server_Start)) etcd_authlease.wp_run
     (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)

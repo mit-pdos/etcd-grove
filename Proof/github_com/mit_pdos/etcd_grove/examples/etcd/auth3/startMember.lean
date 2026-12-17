@@ -63,7 +63,7 @@ theorem startMember.wp_proof
   iunfold etcdstart.memberBootOn at Hmb
   icases Hmb with ⟨%Hρ, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -, hau, hmlt⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -137,7 +137,7 @@ theorem startMember.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned, with the thread token
     cases err with
     | nil => exact absurd rfl Herr
@@ -207,6 +207,9 @@ theorem startMember.wp_proof
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off srv E ρ (fun hm => by
+    have h : lease.Mode.none = .revocable := (lease.runCfg_lm hslg).symm.trans hm
+    exact nomatch h)
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
@@ -254,7 +257,7 @@ theorem startMember.wp_proof
     iapply srvTLSId_false srv $$ [Ht]
     iframe Ht
     iExactEq Hcca; rfl
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨hagree, hγa, rfl, ⟨rfl, rfl⟩, rfl, rfl⟩
 
 end proof
 

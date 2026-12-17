@@ -94,7 +94,7 @@ theorem Main.wp_proof
   subst Hok
   wp_auto
   iunfold clusterUp at Hup
-  icases Hup with ⟨%γk, %γn, %ss, %bs, %cls, %svs, #Hss, #Hbs, Hcls, %Hal, #Hregs, Hctl, Hobs,
+  icases Hup with ⟨%γk, %γn, %ss, %bs, %cls, %svs, #Hss, #Hbs, Hcls, %Hal, #Hregs, #Hnrs, Hctl, Hobs,
     #Hnc, Hetcd⟩
   imod ownSlice_persist _ _ _ $$ Hcls with #Hcls
   obtain ⟨Hclen, Hsva, Hlog, Hsv⟩ := Hal
@@ -109,12 +109,12 @@ theorem Main.wp_proof
   imod (etcd_txnlin.linkvInv_alloc_boot γk Hlog (fun _ _ => True) ps
       (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) ⊤) $$ Hetcd
     with ⟨%γl, #Hlinv, Hst⟩
-  -- (D29) the bridges' addresses are refusal-free: every client's writes are sent at most once
-  have hnr : ∀ a ∈ bridges k, noRefusalAt a := by
-    intro a ha
-    rw [← Hsva] at ha
-    obtain ⟨sv, hsv, rfl⟩ := List.mem_map.1 ha
-    exact (Hsv sv hsv).2
+  -- (D29, #92) the bridges' addresses are refusal-free (the KV calls flagged never refusing at
+  -- each): every client's writes are sent at most once
+  ihave #Hwo : kvWriteNR (GF := GF) (bridges k) $$ []
+  · iapply cluster3.kvWriteNR_of_etcdKVNRAt
+    rw [← Hsva, BigSepL.bigSepL_map]
+    iexact Hnrs
   have hsvne : svs ≠ [] := by
     intro h
     have := congrArg List.length Hsva
@@ -126,10 +126,10 @@ theorem Main.wp_proof
       iprop(∃ V : EtcdGrove.client.WEnv GF, isNewClient cl (bridges k) V))) $$ Hnc
     iintro !> %i %cl %_ ⟨%V, #HV⟩
     ihave ⟨%api, #Hkvc⟩ := (etcd_txnlin.kvCli_of_newClient cl svs (bridges k) V γk Hsva
-      (fun sv h => (Hsv sv h).1) (by omega)) $$ []
+      (fun sv h => Hsv sv h) (by omega)) $$ []
     · iframe #
       iunfold EtcdGrove.client.clientWriteOnce
-      ipureintro; exact hnr
+      iexact Hwo
     iunfold etcd_partition.clientOk
     iexists api, γk
     iframe #

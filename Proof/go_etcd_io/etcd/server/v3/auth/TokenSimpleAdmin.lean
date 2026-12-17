@@ -509,8 +509,8 @@ theorem tokenSimple_okA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     iapply (tokenSimple_assign p γa.tok γa.fresh γa rfl rfl ctx user rev) $$ [Hctx] HΦ
     iframe #; iexact Hctx
   · iintro !> %Φ !> - HΦ
-    wp_apply h_GTP p as %s %err %Herr
-    iapply HΦ; ipureintro; exact Herr
+    wp_apply h_GTP p as %s %err Herr
+    iapply HΦ; iexact Herr
 
 end proof
 

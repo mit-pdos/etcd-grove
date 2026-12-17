@@ -84,8 +84,8 @@ theorem Serve_dist.wp_proofOff
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
       iexists c, svcs
-      isplitl [Hnew Hlis]
-      · ileft; iframe Hnew Hlis
+      isplitl [Hnew]; · iexact Hnew
+      isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
       isplitr; · ileft; ipureintro; exact Hfit
       isplitr
@@ -147,8 +147,8 @@ theorem Serve_dist.wp_proofOffNone
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
       iexists c, svcs
-      isplitl [Hnew Hlis]
-      · ileft; iframe Hnew Hlis
+      isplitl [Hnew]; · iexact Hnew
+      isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
       isplitr; · ileft; ipureintro; exact Hfit
       isplitr

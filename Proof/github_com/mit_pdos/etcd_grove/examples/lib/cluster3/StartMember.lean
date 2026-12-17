@@ -8,8 +8,8 @@ the cluster's compaction mode; then `net.Listen` at the client address, `s.Start
 (`etcdstart.wp_Start_built`); then the serving steps of linkv3's `Main`, for this member, with the
 keepalive policy: `v3rpc.Server(s, nil, nil, opt)` (its configuration from the started server's,
 `grpcCfgOk_of_started`, with the watchable store's built part `srvWatchBuilt`), the ghost step
-`etcd_kv_started` (etcd's `Put`, `Range`, `DeleteRange` and `Txn` registered at the client address)
-with the members' axiom `etcd_noRefusal` before it (D29: the address refusal-free), (W2 of
+`etcd_kv_started_withNR` (etcd's `Put`, `Range`, `DeleteRange` and `Txn` registered at the client address,
+flagged never refusing: D29, #92, the member's TLS fallback off from `memberUp_cca`), (W2 of
 `notes/watch-cut-plan.md`) the `Watch` stream served there
 (`etcd_watch_served_chain`, watchkv's), the runs borrowing from the server's run pools, built from
 `memberUp`'s stocks (`etcdstart.kvServeStocks_pools`; per-type stage B3), `go holdToken()`
@@ -35,7 +35,7 @@ public import Spec.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
+public import Proof.go_etcd_io.etcd.client.v3.KvStartedNRLinked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.holdToken
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
 
@@ -165,6 +165,8 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   wp_apply (etcdstart.wp_Start_built wp_Start srv ρ E₀ lg γn id N _ HrbN lm Hrb48) $$ [Hmb Htok] as Hup
   · iframe
   (try wp_auto)
+  -- (#92) the member's TLS fallback off, for the flagged start (`kv_lease_served_watch`)
+  icases etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup with ⟨Hup, #Hcca⟩
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
   obtain ⟨HEa, hau, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
@@ -184,10 +186,12 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (v3rpc.srvKVAnsM ρ.kv.au srv E { ρ with wait := γw } ρ.rd none (W64 0) [] .none 0 none)) $$ []
     with ⟨%C, #Hgc, %HC⟩
   · iframe #
-    rw [HEtr]
+    rw [HEtr.1]
     isplitr
     · iapply ownSlice_nil
+    isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
+    · ileft; ipureintro; exact HEtr.2
   -- (2026-10-21, D28) the server option: the keepalive policy, neutral
   (try wp_auto)
   wp_apply wp_KEP as %kv #Hkv
@@ -228,18 +232,21 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       iexists ql, pl, lcid, lmid
       iframe #
       ipureintro; exact Hregs.2.2.2.1
-    ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt clis client) ∨
-        (grpcSrvAtLis gs clis client [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt client⌝))
-      $$ [Hgsn Hclis]
-    · ileft; iframe Hgsn Hclis
+    ihave #Hunr : etcdstart.srvUnaryNR srv il im iu $$ []
+    · iunfold etcdstart.srvUnaryNR; iframe #
     ihave Hup : etcdstart.grpcUp srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
-        $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hcleft]
+        $$ [Hgsn Hclis Hlg4 Hbemu2 Hgo2 Hcleft]
     · iunfold etcdstart.grpcUp
       iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
+      isplitr
+      · ipureintro
+        exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, Hregs.2.2.2.2.2,
+          by rw [HC.2.2]; exact HEmto⟩
+      isplitr
+      · iexact Hgc
+      isplitl [Hgsn Hclis]
+      · iframe Hgsn Hclis
       iframe; iframe #
-      ipureintro
-      exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, Hregs.2.2.2.2.2,
-        by rw [HC.2.2]; exact HEmto⟩
     -- (R9) the watch path's server facts
     haveI := v3rpc.srvWOk_persistent hP (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN
     ihave #HWok : v3rpc.srvWOk (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN $$ []
@@ -251,7 +258,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         Hrb48 (by omega) Hrf (HlP hlm) rfl lm hm Hms.watch_impl (etcdstart.srvWOf E ρ.rd false) rfl
         Htbr HLv hau)
       $$ [Hstk Hup HWok]
-      with ⟨⟨%Svc, Hserv⟩, Hgo, #Hlr, Hls, ⟨%pw', #Hws'⟩, %HR', #Hstr, %Hnr, #Htb⟩
+      with ⟨⟨%Svc, Hserv⟩, Hgo, #Hlr, Hls, ⟨%pw', #Hws'⟩, %HR', #Hstr, #HNR, #Htb⟩
     · iframe; iframe #
     -- `go gs.Serve(l)`
     wp_apply wp_fork $$ [Hserv]
@@ -281,13 +288,13 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       -- (phase 7's switch, SW1) what the member serves, at every address serving its table
       iapply etcdstart.tableAt_mono
       iframe Htb
-      iintro !> %a ⟨#HRd, #HSv, #Hw⟩
+      iintro !> %a ⟨#HRd, #HSv, #Hw, #HN⟩
       imodintro
       iunfold memberRegs
-      iframe Hw
+      iframe Hw HN
       iapply (servedRegs_of_lease lm hlm a srv E ρ γw cid mid)
       iframe #
-    ipureintro; exact Hnr
+    iexact HNR
   subst hlm
   simp only [memberServed_none]
   -- the run pools, from `memberUp`'s stocks
@@ -297,12 +304,6 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   rw [HC.2.1] at hRE
   ihave #Hkva := EtcdGrove.client.kvServerAt_of_is p srv C.A cid mid C.n $$ Hkvs
   rw [HC.1]
-  -- (D29) the member never refuses: authentication off, a voter (the members' axiom); (phase 7's
-  -- switch, SW1) the server comes back bound to its listener
-  ihave ⟨Hgsn, %Hnr⟩ := (EtcdGrove.etcd_noRefusal client gs q p srv clis E
-      { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs.1 hau) $$
-    [Hgsn Hclis]
-  · iframe Hgsn Hclis; iframe #
   -- (W2) the `Watch` stream's run contract, which the start registers (phase 7's switch, SW1)
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
@@ -316,17 +317,19 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       ρ.rd (by rw [hRE]; rfl) Htbr HLv Hms.watch_impl $$ []
   · rw [hRs, hRE]
     iframe #
-  ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt clis client) ∨
-      grpcSrvAtLis gs clis client [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgsn]
-  · iright; iexact Hgsn
-  imod (EtcdGrove.client.etcd_kv_started client gs q p srv clis E { ρ with wait := γw } ρ.rd none
-      cid mid C.n il im iu ims is svcs regs sregs
+  -- (D29, #92) the member never refuses: etcd's KV methods flagged never refusing in its table
+  -- (authentication off, the TLS fallback off: `memberUp_cca`)
+  ihave #HilNR' := HilNR $$ %v3rpc.learnerReqOk
+  ihave #HimNR' := HimNR $$ %v3rpc.learnerReqOk
+  imod (EtcdGrove.client.etcd_kv_started_withNR client gs q p srv clis E { ρ with wait := γw } ρ.rd none
+      cid mid C.n il im iu ims is svcs regs sregs []
       [EtcdGrove.v3rpc.watchMethod pw R (etcdstart.srvWOf E ρ.rd false)] Hregs.1
+      (by intro m hm; simp at hm) (by intro m hm; simp at hm) (by intro m hm; simp at hm)
       (by intro x hx; simp only [List.mem_singleton] at hx; subst hx; exact Hregs.2.1) (by simp)
       Hrf Hregs.2.2.2.2.2 rfl HLv (EtcdGrove.client.sint_etcdMaxTxnOps (by rw [HC.2.2]; exact HEmto)) hau)
-    $$ [Hgsn Hcleft] with ⟨Hserv, #Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, #Hsat, #Htab⟩
-  · iframe Hgsn Hcleft
-    iframe Pv3 Psrv Hreq Hrd Hlb Hkva Hq Hil Him Hiu Hrp Hrb Hwr
+    $$ [Hgsn Hclis Hcleft] with ⟨Hserv, #Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, -, #HNR, #Hsat, #Htab⟩
+  · iframe Hcleft
+    iframe Pv3 Psrv Hreq Hrd Hlb Hkva Hq HilNR' HimNR' HiuNR Hrp Hrb Hwr Hcca
     isplitr
     · ipureintro; exact Hany
     isplitr
@@ -334,17 +337,23 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       imodintro
       iunfold idCred
       ipureintro; exact Hrb48
+    isplitl [Hgsn Hclis]
+    · iframe Hgsn Hclis
+    isplitr
+    · iintro !>
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
     iexact HpinM
   ihave #Hwst := BigSepL.bigSepL_singleton.1 $$ Hss
   -- (phase 7's switch, SW1) what the member serves, at every address serving its table
   ihave #Htbl : etcdstart.tableAt client
       (fun a => memberRegs .none a srv E ρ cid mid R) $$ []
   · iunfold etcdstart.tableAt
-    iexists _, _, _, _
+    iexists _, _, _, _, _
     iframe Hsat
     iintro !> %a #Ha
     try dsimp only
-    imod Htab $$ %a Ha with ⟨#Hsa, #G1, #G2, #G3, #G4, #G5⟩
+    imod Htab $$ %a Ha with ⟨#Hsa, #G1, #G2, #G3, #G4, #G5, -, #GN⟩
     ihave #Hwa := BigSepL.bigSepL_singleton.1 $$ Hsa
     try simp only [EtcdGrove.v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
     ihave #G1' := isGrpcRpcMd_mono_upd _ _ _ _ (EtcdGrove.client.etcdPutSpecEWl_none E _ cid mid) $$ G1
@@ -372,9 +381,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   isplitl []
   · ipureintro
     exact ⟨HEa, hau, HEo⟩
-  isplitl []
-  · ipureintro; exact ⟨hRs, hRE⟩
-  ipureintro; exact Hnr
+  ipureintro; exact ⟨hRs, hRE⟩
 
 end proof
 

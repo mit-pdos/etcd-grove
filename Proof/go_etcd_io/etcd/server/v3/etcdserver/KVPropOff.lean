@@ -372,23 +372,29 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       rw [hσ]
       iexact HQ
 
-/-- **A revocation's entry, on the auth-on chain with no `AuthEnable` committed** (`kvModelSt_snoc_revoke`'s
-over the one invariant's fold; #90, ported from `lease-kvswitch`): the state kept (skipped by the claim, or of no
-live lease), or stepped by the revocation of a live lease `i`. -/
+/-- A skipped or refused revocation, or one of an absent lease, leaves the model unchanged.
+Only an accepted revocation of a live lease changes the model. This also covers expiry under
+auth when the root credential is out of date by the time the entry commits. -/
 theorem kvModelStOn_snoc_revoke (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (rq : apply.IRRModel) (hch : γk.ch0 = apply.alarmChain true false false)
     (h0 : γk.log0 ≠ []) (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
-    (hL : noAuthEnable γk.c0 L) (hna : apply.needAdminPermission rq = false)
+    (hna : apply.needAdminPermission rq = false)
     (hk : apply.dispatchKind rq = .leaseRevoke) :
     kvModelSt γk (L ++ [e]) = kvModelSt γk L ∨
       ∃ i, rq.leaseRevoke = some i ∧ i ∈ (kvModelSt γk L).leases.ids ∧
         kvModelSt γk (L ++ [e]) = kvOpStep (.leaseRevoke i) (kvModelSt γk L) := by
   by_cases hs : revokeSkipped γk.c0 (kvClaim γk L) e
   · exact Or.inl (kvModelSt_snoc_skipped γk L e hs)
+  by_cases hg : grantedAt γk rq L
+  case neg =>
+    have hkv : apply.authKVKind (apply.dispatchKind rq) = true := by rw [hk]; rfl
+    left
+    unfold kvModelSt
+    rw [kvModelOn_snoc_refused γk L e rq ht hd hdec hna hkv hg,
+      kvLeasesOn_snoc_refused γk L e rq ht hd hdec hna hkv hg]
   have hst : kvModelSt γk (L ++ [e]) = kvReqStep rq (kvModelSt γk L) :=
-    kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna
-      (fun _ => grantedAt_of_noAE γk rq L hL) hs
+    kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna (fun _ => hg) hs
   cases hr : rq.leaseRevoke with
   | none =>
     left
@@ -567,19 +573,20 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     rw [show kvModelSt γk L = σ from Hag]
     iexact HQ
 
-/-- **The server's expiry revocation's update at `au = false`** (ported from `lease-kvswitch` over the one
-invariant; the `kvInvOff` form `kv_prop_au_expiry` deleted in S9, unused; #90, the deposited-update design's
-server core, ledger 2026-12-08): a
-revocation the claim skips, or of no live lease, keeps the KV state and the deposits; one of a live lease (in the
-revocable mode, so among the deposits' ids) takes the lease's deposited revocation out of the deposits' invariant
-(`kvDep_take`, its `▷` stripped by the proposal's credit) and fires it at the commit, told the expiry evidence the
-proposal handed (`revokeEvOwn`). The entry is admitted, of a good shape, claims nothing. The result is `True`. -/
-theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
+/-- When auth is enabled the workload can provide an expiry update directly. It is
+used at most once, for the lease named by this request. The auth-off path instead
+takes the update deposited at grant time. -/
+def expiryUpdateOn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
+  iprop(⌜γk.au = true⌝ -∗ ∀ lid : w64, ⌜rq.leaseRevoke = some lid⌝ -∗ depositAU γk lid)
+
+/-- Commit an expiry revocation in either auth mode. Only the live, accepted case spends
+an update. Its evidence combines the original expiry observation and the log at commit. -/
+theorem kv_prop_au_expiry (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hau : γk.au = false)
     (hform : revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ revokeEvOwn γk rq ={E}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ revokeEvOwn γk rq -∗
+      expiryUpdateOn γk rq ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have Hdisj := kvN_raftN
   have hkk : apply.dispatchKind rq = .leaseRevoke := hform.1.2.1
@@ -587,7 +594,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
   have hwp : writePropOk γk.lm rq := Or.inr (Or.inr hform.1)
   have hna := writePropOk_noAdmin γk.lm rq hwp
   have hdepE := kvDepN_sub_main (⊤ \ ↑srvRaftN) Hdisj
-  iintro #Hinv #Hcl #Hreg Hev
+  iintro #Hinv #Hcl #Hreg Hev Hon
   imodintro
   unfold srvPropAu1
   iauintro
@@ -609,7 +616,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     imod Hclose $$ [HL Hσ Hh HG Heo] with -
     · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
     imodintro
-    iexact Hev
+    iframe Hev Hon
   · iintro %e ⟨%He, HL⟩
     imod Hmask with -
     obtain ⟨het, hed, hidx, hsz⟩ := He
@@ -618,11 +625,8 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     have hidxe : uint.Z γk.c0 < uint.Z e.index := by
       have := Hok.2.2.2.1
       omega
-    have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
-    ihave HG := (kvGrantDepM_off γk L hau).1 $$ HG
-    iunfold kvGrantDep at HG
+    iunfold kvGrantDepM at HG
     icases HG with ⟨HG, HD⟩
-    iunfold kvDepHalf at HD
     rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
     -- (#90 S9) the requested log with the entry, for the commit's half of the expiry evidence
     ihave #Hlb := (show srvRLog (GF := GF) γ (L ++ [e]) ⊢ monoListLbOwn γ.raft.log (L ++ [e]) from
@@ -632,12 +636,15 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     -- commit (#90 S9, `expiryEvK_of_commit`: the revocation's claim is the log's, the lease gone for good)
     ihave Hstep : iprop(|={(⊤ \ ↑srvRaftN) \ ↑kvMainN}=>
         ghostVar γk.st (1 : Qp).half (kvModelSt γk (L ++ [e])) ∗
-        ghostVar γk.dep (1 : Qp).half (depIds γk (kvModelSt γk (L ++ [e])))) $$ [Hσ HD Hev]
+        kvDepHalfM γk (L ++ [e])) $$ [Hσ HD Hev Hon]
     · rcases kvModelStOn_snoc_revoke γk L e rq Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe hnae hna hkk with hst | ⟨lid, hlid, hlive, hst⟩
-      · rw [hst]
-        imodintro
-        iframe Hσ HD
+          (by rw [hed]; exact hdec) hidxe hna hkk with hst | ⟨lid, hlid, hlive, hst⟩
+      · imodintro
+        rw [hst]
+        iframe Hσ
+        unfold kvDepHalfM kvDepHalf
+        rw [hst]
+        iexact HD
       · have hx : rqExpiryId rq = some lid := by
           unfold rqExpiryId; rw [if_pos ⟨hkk, hform.2.1⟩, hlid]
         ihave ⟨Hlc, Hp⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
@@ -668,7 +675,23 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
           · iexact Hp
         have hin : lid ∈ depIds γk (kvModelSt γk L) := by
           unfold depIds; rw [if_pos hrev]; exact hlive
-        imod kvDep_take γk _ lid hin _ hdepE $$ Hdi HD Hlc with ⟨HD, Hdep⟩
+        ihave Htake : iprop(|={(⊤ \ ↑srvRaftN) \ ↑kvMainN}=>
+            kvDepHalfM γk (L ++ [e]) ∗ depositAU γk lid) $$ [HD Hon Hlc]
+        · by_cases hau : γk.au = true
+          · unfold kvDepHalfM
+            simp only [ite_eq_left hau]
+            imodintro
+            isplitr
+            · itrivial
+            iunfold expiryUpdateOn at Hon
+            iapply Hon
+            · ipureintro; exact hau
+            · ipureintro; exact hlid
+          · unfold kvDepHalfM kvDepHalf
+            simp only [ite_eq_right hau]
+            rw [hst, depIds_revoke]
+            iapply kvDep_take γk _ lid hin _ hdepE $$ Hdi HD Hlc
+        imod Htake with ⟨HD, Hdep⟩
         iunfold depositAU at Hdep
         icases Hdep with ⟨%Qd, Hau⟩
         iunfold kvAu1G at Hau
@@ -691,9 +714,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
           ipureintro; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
         imod Hmask2 with -
         imodintro
-        iframe Hσ
-        rw [hst, depIds_revoke]
-        iexact HD
+        iframe Hσ HD
     imod Hstep with ⟨Hσ, HD⟩
     have hsh : entryShapeOn γk.lm e :=
       ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, Or.inl hform.2.2⟩, fun h => absurd het h⟩
@@ -716,11 +737,8 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hkk]; decide)
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
     ihave HG' : kvGrantDepM γk (L ++ [e]) $$ [HG HD]
-    · iapply (kvGrantDepM_off γk _ hau).2
-      iunfold kvGrantDep
-      iframe HG
-      iunfold kvDepHalf
-      iexact HD
+    · iunfold kvGrantDepM
+      iframe HG HD
     imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
     imod Hclose $$ [HL Hσ Hh HG' Heo] with -
     · inext
@@ -854,8 +872,11 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     · -- the server's expiry revocation
       obtain ⟨hr, hcl, hs, hQ⟩ := Hx
       subst hQ
-      iapply (kv_prop_au_expiry_off γ γk d rq hd hdec hk id γf hid E hE hau ⟨hr, hcl, hs⟩)
+      iapply (kv_prop_au_expiry γ γk d rq hd hdec hk id γf hid E hE ⟨hr, hcl, hs⟩)
         $$ Hinv Hcl Hreg Hev
+      iunfold expiryUpdateOn
+      iintro %hon
+      simp [hau] at hon
 
 /-- The result predicates `reqPropOk` admits are ones the server's two logs agree on, over the one
 KV invariant (`reqPropOk_qinv`'s: they are of the KV model of the log, `kvOn_qinv`). -/

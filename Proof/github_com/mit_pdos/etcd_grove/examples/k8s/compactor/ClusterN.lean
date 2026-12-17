@@ -109,8 +109,9 @@ def clusterUp (k : Nat) (bootLog : List EntryM) (srvs brs baddrs : GoSlice) : IP
     srvs ↦*□ ss ∗ brs ↦* bs ∗ baddrs ↦* bridges k ∗
     ⌜ss.length = k ∧ svs.map EtcdGrove.client.SrvAt.addr = bridges k ∧ γk.log0 = [[], []] ∧
       γk.cret = 0 ∧
-      ∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr⌝ ∗
+      ∀ sv ∈ svs, kvSame sv.γr.kv γk⌝ ∗
     ([∗list] sv ∈ svs, EtcdGrove.client.kvRegsAt sv) ∗
+    ([∗list] sv ∈ svs, etcdKVNRAt sv.addr) ∗
     ([∗list] s ∈ ss, ∃ id : w64, etcdstart.srvPeerCtl γn s id) ∗
     ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
     etcdKV γk (kvModelSt γk (bootEntries bootLog)) ∗

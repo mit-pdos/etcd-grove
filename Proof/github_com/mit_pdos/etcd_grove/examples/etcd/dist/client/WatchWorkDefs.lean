@@ -136,7 +136,7 @@ theorem kvWatcherW_of_dist (wp_Watch : Watch_dist.spec (GF := GF) (hG := hG)) [�
   iintro !> %ctx %cd %om %key %sl %opts %rev %Q
   iintro !> %Φ ⟨#Hctx, #Hom, #Hopts, %Hp, #Hau⟩ HΦ
   iapply (wp_Watch cl w eps V Γ ctx cd om key sl opts rev Q) $$ [] [HΦ]
-  · iframe #
+  · unfold callerSupplied; iframe #
     ipureintro; exact Hp
   iexact HΦ
 

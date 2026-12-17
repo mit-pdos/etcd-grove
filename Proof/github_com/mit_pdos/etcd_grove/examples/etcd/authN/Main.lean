@@ -148,8 +148,15 @@ theorem Main.wp_proof
   ihave Hbps' : [∗list] m; id ∈ members k; ids, bootPremiseOn N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) token m.Name' (urlsN (members k) m) id $$ []
   · iexact Hbps
+  ihave ⟨%Hlm, Hbs⟩ := memberBootsOn_lm ctxs Φs .none gs $$ Hbs
+  ihave #Hex : □ ∀ g : MemberG GF, ⌜g ∈ gs⌝ -∗ authExpiryCap true g.ρ.kv $$ []
+  · iintro !> %g %hg
+    iunfold authExpiryCap
+    iintro !> %_ %hm
+    have : lease.Mode.none = .revocable := (Hlm g hg).symm.trans hm
+    cases this
   ihave Hpres := memberPresOn_of N token (members k) ps (LogEntry.toEntries boot 0) ctxs
-    (etcd_putgetN.dirN (members k) ids) Φs γn (members k) gs ids hgids hglen $$ Hbps' Hnet Hbs Hfrs
+    (etcd_putgetN.dirN (members k) ids) Φs γn (members k) gs ids hgids hglen $$ Hbps' Hnet Hbs Hex Hfrs
   have hxs1 : ((members k).zip gs).map (·.1) = members k := List.map_fst_zip (by omega)
   have hutf : ∀ x ∈ (members k).zip gs, utf8Valid x.1.Name' :=
     fun x hx => members_names_utf8 k _ (List.of_mem_zip hx).1

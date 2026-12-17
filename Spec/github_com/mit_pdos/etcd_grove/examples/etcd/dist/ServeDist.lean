@@ -10,6 +10,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Perennial.Proof.CallerSupplied
 
 @[expose] public section
 
@@ -77,7 +78,8 @@ incarnation. A member restarted after a crash cannot re-serve at the same `Γ.ls
 fixed `Γ` across crashes is a crash-line item.
 
 The distinct-auth-names premise binds only auth-on views (re-review C's N2: `Γ.au` is never read with auth off,
-so an auth-off start need not pad it). -/
+so an auth-off start need not pad it).
+The caller's rep (the started member, `etcdstart.memberUpOnL`/`memberUpL`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev Serve_dist.spec
     (PC : Loc → NetNames GF → w64 → IProp GF := fun s γn id => etcdstart.srvPeerCtl γn s id) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
@@ -92,7 +94,7 @@ abbrev Serve_dist.spec
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
-      (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid)
+      callerSupplied (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid)
         else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid)) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗

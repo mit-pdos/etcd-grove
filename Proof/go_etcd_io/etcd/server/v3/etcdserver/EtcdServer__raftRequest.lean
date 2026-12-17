@@ -169,7 +169,7 @@ theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
         -- (C1's A3) an `Authenticate`'s response
         ihave Hau' := authnAnsM_of_ar ρ.kv.au E res rq' o skip v hve $$ Hau Hv
         ihave Hga' := grantAnsM_of_ar E res rq' o skip v hve $$ Hga Hv
-        ihave Hva' := revokeAnsM_of_ar E res rq' o skip v hve $$ Hva Hv
+        ihave Hva' := revokeAnsM_of_ar E (kvLeases ρ.kv L).ids res rq' o skip v hve $$ Hva Hv
         (try wp_auto)
         wp_apply hV ctx $$ [] as %val %Hval
         · iframe #
@@ -209,8 +209,9 @@ theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
     · (try wp_auto)
       wp_apply hSp ctx cd $$ [] as %sp #Hsp
       · iframe #
-      iunfold trace.isSpan at Hsp
-      icases Hsp with ⟨%si, %Hsi, -, -, #HRec, -⟩
+      ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+      iunfold trace.isSpanRaw at HspR
+      icases HspR with ⟨%si, %Hsi, -, -, #HRec, -⟩
       subst Hsi
       (try wp_auto)
       wp_apply HRec

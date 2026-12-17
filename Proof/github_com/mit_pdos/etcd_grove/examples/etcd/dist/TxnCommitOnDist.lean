@@ -60,7 +60,9 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
         kvRevFits σ.rev ∧ kvLogOk σ ∧
         (txn.txnReadonly (txnWireOf b.model) = false →
           kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
-            (txnWireOf b.model)).2.1))⌝ ∗
+            (txnWireOf b.model)).2.1) ∧
+          txn.PathsLeaseOk σ.kvs σ.leases.ids
+            ((txnWireOf b.model).branch (txn.txnOk σ.kvs (txnWireOf b.model))))⌝ ∗
       (if txn.txnReadonly (txnWireOf b.model) then
         txnReadCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (txnWireOf b.model)
       else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = txnWireOf b.model⌝ ∗
@@ -92,7 +94,9 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
         kvRevFits σ.rev ∧ kvLogOk σ ∧
         (txn.txnReadonly (txnWireOf b.model) = false →
           kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
-            (txnWireOf b.model)).2.1))⌝ ∗
+            (txnWireOf b.model)).2.1) ∧
+          txn.PathsLeaseOk σ.kvs σ.leases.ids
+            ((txnWireOf b.model).branch (txn.txnOk σ.kvs (txnWireOf b.model))))⌝ ∗
       (if txn.txnReadonly (txnWireOf b.model) then
         txnReadCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (txnWireOf b.model)
       else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = txnWireOf b.model⌝ ∗

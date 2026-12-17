@@ -45,20 +45,19 @@ theorem StartBridge.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   · subst Herr
     -- (phase 7's switch, SW1) `addr`'s table set to `client`'s
     iunfold etcdstart.tableAt at Ht
-    icases Ht with ⟨%ics, %regs, %tys, %sms, #Hc, #Hw⟩
-    imod (etcdstart.grpcServerAt_bridge addr client ics regs tys sms) $$ [Hleft Hc]
+    icases Ht with ⟨%ics, %regs, %tys, %sms, %nrs, #Hc, #Hw⟩
+    imod (etcdstart.grpcServerAt_bridge addr client ics regs tys sms nrs) $$ [Hleft Hc]
       with ⟨#Hb, Hab⟩
     · iframe Hleft Hc
     imod Hw $$ %addr Hb with HP
     wp_auto
-    wp_apply wp_New client addr l (grpcStartSvc ics regs tys sms) $$ [Hl Hab] as %br ⟨Hob, %Hnr⟩
+    wp_apply wp_New client addr l (grpcStartSvc ics regs tys sms nrs) $$ [Hl Hab] as %br Hob
     · iframe #; iframe
     iapply HΦ
     ileft
     isplitr
     · ipureintro; rfl
     iframe Hob HP
-    ipureintro; exact Hnr
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei =>

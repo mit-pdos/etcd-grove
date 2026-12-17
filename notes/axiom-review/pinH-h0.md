@@ -21,7 +21,7 @@ only through `net.http.Assumptions`' `MethodUnfold` (`response.Write.impl`, `bod
   (RoundTrip's triple of a body applied to `#tr`) and `roundTripperOk_of_transportRtOk` (under net/http's
   `Assumptions`). The original definitions and every caller are unchanged.
 - The axioms, stated at `httpPredsLit` (so each names every opaque of the record):
-  - names kept (old statement = the theorem `X_lit`): `Serve`, `MaxBytesReader`, `Error`, `NewRequest`,
+  - names kept (old statement = the theorem `X_lit`): `Serve`, `Error`, `NewRequest`,
     `NewServeMux`, `WithContext`, `ClientGet`, `Handle`, `HandleFunc`, `CloseIdleConnections` `_implOk`,
     `ReqContext_implOk`, `leasehttp.ClientDo.implOk`, `probing.NewHandler.implOk`,
     `transport.NewTimeoutTransport.implOk` (also P3: its post is `transportRtOkP … Transport.RoundTrip.impl tr`);
@@ -33,6 +33,9 @@ only through `net.http.Assumptions`' `MethodUnfold` (`response.Write.impl`, `bod
   - P1 only, renamed `X` -> `XP` (old name a theorem): `respReadAny_of_ok`, `ReadAll_any_ok`,
     `URLString_ok`, `reqURL_ok`, `mux_handlerOk_ok`,
     `leasehttp.transportErr_notLeaseNotFound`, `rafthttp.netErrNotRemoved_ok`.
+- `MaxBytesReader_implOk`: restated here first, then dropped in the merge with pinB's R4 (landed first, as agreed
+  with the pinB lead and coordinator-E), which proves it over the translated body; R4's new
+  `requestTooLarge_typedOk` is left as R4 states it (P1 for it goes with the model).
 - Left: `ReadAll_resp_ok` (untouched), `ReadFull_resp_ok` (proved by pinB); `mux_handlerOk_ok` and `probing.NewHandler.implOk`
   still claim through method entries their statements do not name (`ServeMux.ServeHTTP.impl`,
   `httpHealth.ServeHTTP.impl`): P3 for them goes with the model.

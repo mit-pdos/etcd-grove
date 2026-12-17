@@ -265,7 +265,7 @@ theorem slotNS_fresh
         rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
         (v3compactor.bootCfg_off _ _ _ Hret)
         (memberCfg_tokenOk _ _ _ _ _ _)
-        (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
+        (lease.bootCfg_of_run hslg)
         hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
@@ -387,7 +387,7 @@ theorem slotNS_fresh
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
     (W64 0), bootKVOn, γa, k0
   isplitr
-  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
+  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
   isplitl [Hstk]
   · iexact Hstk
   isplitr

@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 (since 2026-10-22, D33): `etcdstart.alloc1`, then watchkv's invariant over the KV state's half
 (`wkInv_alloc` at the plan `trs.map pairOf`: the bootstrap log changes no KV state,
 `linkv.kvRaftOf_boot`; `Writes.lean`), `etcdstart.StartServer`, `etcdstart.Serve` with the ghost step: the gRPC run pools
-(`etcdstart.kvServeStocks_pools`), the member refusal-free (`etcd_noRefusal`, D29), and `wk_served`
+(`etcdstart.kvServeStocks_pools`), the KV methods flagged never refusing (#92, `wk_served_nd`; until 2026-12-17 the members' certificate, D29), and `wk_served`
 (`Served.lean`: the KV methods and the watch server's facts at the address, the members' KV facts
 `srvKVFacts` from the server's read path). Then `etcdstart.NewClient` (etcd's default configuration;
 `clientWriteOnce`, D29), and from here on the program sees etcd through the client's KV and watch
@@ -50,7 +50,6 @@ public import Perennial.Proof.context.Link
 public import Perennial.Proof.context.Results
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
 public import Proof.go_etcd_io.etcd.cache.v3.Cache__watchEvents
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Served
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
@@ -216,18 +215,20 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; left; rfl
   subst Herr
   wp_auto
+  -- (#92) the member's TLS fallback off, for the flagged start
+  ihave ⟨Hup, #Hcca⟩ := etcdstart.memberUp_cca _ _ _ _ _ _ _ $$ Hup
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd, #Hlb, #Hsf,
     Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HE
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
   ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
-  -- facts at the address), the member refusal-free (D29) first
+  -- facts at the address), the KV methods flagged never refusing (#92)
   haveI := Hms
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23872" E { ρ with wait := γw } ρ.rd none cfg
-      (fun cid mid R => iprop(⌜R.E = E ∧ noRefusalAt go!"127.0.0.1:23872"⌝ ∗
+      (fun cid mid R => iprop(⌜R.E = E⌝ ∗ etcdKVNRAt go!"127.0.0.1:23872" ∗
         srvGoRes srv ∗
         client.kvRegsAt (⟨go!"127.0.0.1:23872", E, ρ.rd, cid, mid⟩ : client.SrvAt GF) ∗
         watchAddrFacts (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23872" [] null null wkPfx null ρ.rd.kv))))
@@ -236,11 +237,15 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     isplitr
     · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iunfold etcdstart.grpcUp at Hg
-    icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-      #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
+    iunfold etcdstart.grpcUpM at Hg
+    icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
+      #Hgc, Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hlis, Hleft, -, #Hics, #Hunr⟩
+    obtain ⟨HCA, HCE, Hregs1, -, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
+    -- (#92) the interceptors refusing nothing on their own, at the learner condition
+    iunfold etcdstart.srvUnaryNR at Hunr
+    icases Hunr with ⟨#HiuN, #HilN, #HimN⟩
+    ihave #HilN' := HilN $$ %v3rpc.learnerReqOk
+    ihave #HimN' := HimN $$ %v3rpc.learnerReqOk
     -- the watch server's environment is the server's: `E` is `R.E` from here on
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
@@ -253,18 +258,6 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       iexact Hinvs
     ihave #Hkva := client.kvServerAt_of_is p srv C.A cid mid C.n $$ Hkvs
     rw [HCA]
-    -- (D29) the member never refuses: authentication off, a voter (the members' axiom)
-    -- (phase 7's switch, SW1) the server bound to its listener by the members' certificate
-    ihave ⟨Hgsn, %Hnr⟩ : iprop(grpcSrvAtLis gs lis go!"127.0.0.1:23872" [il, im, iu] [ims, is] svcs regs sregs ∗
-        ⌜noRefusalAt go!"127.0.0.1:23872"⌝) $$ [Hgsn]
-    · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
-      · iapply (EtcdGrove.etcd_noRefusal go!"127.0.0.1:23872" gs q p srv lis R.E
-        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 Hau)
-        iframe Hgsn Hlis; iframe #
-      · iexact Hb
-    ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis go!"127.0.0.1:23872") ∨
-        grpcSrvAtLis gs lis go!"127.0.0.1:23872" [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgsn]
-    · iright; iexact Hgsn
     -- the watch path's server facts and the watch condition (the `cmp` removal's Stage B: from the
     -- writers' plan, no revision writes a key twice, `srvOnce_of_plan`; until then the cluster never
     -- compacted, `srvOnce_noCmp`)
@@ -283,7 +276,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
         (EtcdGrove.client.sint_etcdMaxTxnOps HCn) Hau)
-      $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
+      $$ [Hgsn Hlis Hleft HWok] with ⟨Hserv, #HKV, #HWF, #HNRa⟩
     · iframe; iframe #
       isplitr; · ipureintro; exact HEany
       iintro !>
@@ -292,8 +285,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       ipureintro; exact Hrb48
     imodintro
     iframe Hserv HKV HWF Hgo
-    ipureintro; exact ⟨rfl, Hnr⟩
-  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, ⟨%HRQ, Hgo, #HKV, #HWF⟩⟩)
+    iframe HNRa
+    ipureintro; rfl
+  icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, ⟨%hRE, #HNRa, Hgo, #HKV, #HWF⟩⟩)
   · cases serr with
     | nil => exact absurd rfl Hserr
     | ok ei => ?_
@@ -301,7 +295,6 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; left; rfl
   subst Hserr
   wp_auto
-  obtain ⟨hRE, Hnr⟩ := HRQ
   -- the watch server's environment is the server's: `E` is `R.E` from here on
   subst hRE
   ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au srv R.E ρ.rd $$ Hrd
@@ -321,11 +314,11 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; ipureintro; right; left; rfl
   subst Hcerr
   wp_auto
-  -- (D29) a write sent at most once: the member is refusal-free
+  -- (D29) a write sent at most once: the member's KV methods flagged never refusing (`etcdKVNRAt`, #92)
   ihave #Hwo : client.clientWriteOnce (GF := GF) cl [go!"127.0.0.1:23872"] $$ []
-  · iunfold client.clientWriteOnce; ipureintro
-    intro a ha; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at ha
-    subst ha; exact Hnr
+  · iunfold client.clientWriteOnce
+    iapply client.etcdKVNRAt_kvWriteNR
+    iexact HNRa
   -- the client's `KV`: a client of etcd's KV, sending a write at most once
   imod (client.isKv_of_newClient cl [(⟨go!"127.0.0.1:23872", R.E, ρ.rd, cid, mid⟩ : client.SrvAt GF)] [go!"127.0.0.1:23872"]
       (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23872" [] null null wkPfx null ρ.rd.kv) ρ.rd.kv rfl

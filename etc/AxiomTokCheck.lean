@@ -929,6 +929,10 @@ partial def walkI (cfg : Cfg) (e : Expr) (pol : Pol) (d : Nat) : W Res := do
     -- unfold
     if (e.find? (·.isConstOf `Perennial.ThreadGS.threadTokName)).isSome && lastStr c == "ghostMapElem" then
       return single pol "tok:raw" Cnt.one
+    -- `Perennial.callerSupplied P := P` (perennial#753) is a marker for the pin gate (G-8): walked
+    -- through as `P` at the same depth, so that marking a conjunct changes nothing here (#94 pin428)
+    if c == `Perennial.callerSupplied && args.size ≥ 1 then
+      return ← walkI cfg args.back! pol d
     if d ≥ cfg.depth then
       -- cut here: a loss only if the term's definitions reach something the walk counts
       if ← reachesRes e.getUsedConstants then truncNote s!"depth: {c}"

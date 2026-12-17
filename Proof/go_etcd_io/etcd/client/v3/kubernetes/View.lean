@@ -4,7 +4,8 @@
 need of the client they are called on, so that each has one spec (`Client.*.specV`) and one proof, of
 which the in-process `Client.*.spec` (the members of `New`'s client) and the single-KV client of the dist
 cluster (`K8sEtcd.view` of `distEtcd`) are instances. The data are the k8s client interface's (`K8sEtcd`,
-`EtcdClient.lean`: the KV names `kvs`, the error-soundness premise `live`, the method's `handle`, what the
+`EtcdClient.lean`: the KV names `kvs`, the error-soundness premise `live` (an `IProp`: in-process, no
+endpoint refuses a range, `noRefusalFor`, #92), the method's `handle`, what the
 client's `*kv` needs `kvAt`, what a transaction builder needs `txnAt`); the laws are Props over a view:
 
 - `kvField`: the handle gives the client's `KV` field, a `*kv` with `kvAt`;
@@ -56,7 +57,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v
 /-- **A client view** (see the file header). -/
 structure ClientView (GF : BundledGFunctors) [GooseExts] where
   kvs : List KVNames
-  live : Prop
+  live : IProp GF
   handle : Loc → IProp GF
   kvAt : Loc → IProp GF
   txnAt : Loc → GoInterfaceOk → context.ContextDesc (IProp GF) → TxnBuild → IProp GF
@@ -99,7 +100,7 @@ def ClientView.rangeLaw (W : ClientView GF) : Prop :=
             σ.readRev (rangeWireOf (opGetModel key opts)).base.rev ≤ σ.rev ∧ kvRevFits σ.rev ∧
             ∀ v ∈ σ.kvs, v.value.length ≤ etcdKeyMax⌝) ∨
         (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ EtcdGrove.kvErr err ∗
-          (⌜v3rpc.rangeCheck (rangeWireOf (opGetModel key opts)) = none ∧ W.live⌝ →
+          (⌜v3rpc.rangeCheck (rangeWireOf (opGetModel key opts)) = none⌝ → W.live -∗
             k8s.rangeErrSound (rangeWireOf (opGetModel key opts)).base.rev (fun _ σ => Q σ) err)))) }}
 
 /-- **The transaction laws** (see the file header). (FIT (A) step 2, #81, S-7) Within the cluster's workload
@@ -172,7 +173,7 @@ handle holds (`clientWriteOnce` for the writes): the data of `inProcEtcd` (`Etcd
 def inProcView [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (ms : List (SrvAt GF)) (V : WEnv GF) (H : Loc → IProp GF) : ClientView GF where
   kvs := ms.map (fun x => x.γr.kv)
-  live := ∀ x ∈ ms, noRefusalAt x.addr
+  live := noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr)
   handle cl := iprop(isNewClient cl (ms.map SrvAt.addr) V ∗ H cl ∗ [∗list] x ∈ ms, kvRegsAt x)
   kvAt api := iprop(EtcdGrove.kvObjAt api (ms.map SrvAt.addr) ∗ [∗list] x ∈ ms, kvRegsAt x)
   txnAt tp ci cd b := iprop(txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗
@@ -213,7 +214,7 @@ theorem inProc_rangeLaw [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
       · iright; iframe h; ipureintro; exact hs
   ihave #Hu' := (BigAndL.bigAndL_mono hm) $$ Hu
   wp_apply (h_range_any api ms (W64 0) ci cd key sl gs R Q [] hsz) $$ [$Hlt $Hopts $HR $Hsn]
-    as %resp %err ⟨Hlt, HR, Hout, #Heo⟩
+    as %resp %err ⟨Hlt, HR, Hout, Heo⟩
   · iframe #
     ipureintro; exact Hg
   iapply HΦ
@@ -231,11 +232,10 @@ theorem inProc_rangeLaw [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
   isplitl []
   · ipureintro; exact ⟨Herr, Hrn⟩
   iframe Hke
-  iintro %Hg2
-  obtain ⟨hck, hlive⟩ := Hg2
+  iintro %hck #Hlive
   ihave Ho := Heo $$ %(sortValid_of_rangeCheck _ hck)
   iunfold client.rangeErrOut at Ho
-  ihave Ho2 := Ho $$ %(And.intro Herr hlive)
+  ihave Ho2 := Ho $$ %Herr Hlive
   iunfold k8s.rangeErrSound
   -- the context's own error has no `Is` and is no `EtcdError` (incomingof Part B)
   icases Ho2 with (⟨%dd, #Hdd, #Ho2⟩ | %hctx)
@@ -360,7 +360,7 @@ registrations within `wl` (`kvRegsAtW`). -/
 def inProcViewW [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (ms : List (SrvAt GF)) (V : WEnv GF) (H : Loc → IProp GF) (wl : Option KVWl) : ClientView GF where
   kvs := ms.map (fun x => x.γr.kv)
-  live := ∀ x ∈ ms, noRefusalAt x.addr
+  live := noRefusalFor go!"/etcdserverpb.KV/Range" (ms.map SrvAt.addr)
   handle cl := iprop(isNewClient cl (ms.map SrvAt.addr) V ∗ H cl ∗ [∗list] x ∈ ms, kvRegsAtW wl x)
   kvAt api := iprop(EtcdGrove.kvObjAt api (ms.map SrvAt.addr) ∗ [∗list] x ∈ ms, kvRegsAtW wl x)
   txnAt tp ci cd b := iprop(txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗
@@ -507,11 +507,11 @@ theorem kv_rangeLaw (h_get : kvGetFuture.law (GF := GF) (hG := hG)) (W : ClientV
   isplitl []
   · ipureintro; exact ⟨Herr, Hrn⟩
   iframe Hke
-  iintro %Hg2
+  iintro %Hg2 -
   have hr : (rangeWireOf (opGetModel key gs)).base.rev = (opGetModel key gs).base.rev := rfl
   rw [hr]
   iapply Heo
-  ipureintro; exact ⟨Hg2.1, hs⟩
+  ipureintro; exact ⟨Hg2, hs⟩
 
 /-- **The transaction laws of a single-KV view** whose builder is over its `*kv` (see the file header):
 `distEtcd_laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and `Commit` by `txnCommitKv_of`. -/

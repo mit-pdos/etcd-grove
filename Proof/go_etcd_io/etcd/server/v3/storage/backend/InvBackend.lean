@@ -1768,6 +1768,22 @@ def payIn (γ : BNames) (st : BSess) (stop : Bool) (m u : Nat) : IProp GF :=
   else if m = 1 then iprop(ghostVar γ.used (1 : Qp).half u ∗ monoNatLbOwn γ.wbc (u + 1))
   else iprop(⌜st.cnt.c = 0⌝ ∗ monoNatLbOwn γ.wbc 1)
 
+/-- (2026-12-16, #94 pin428 G3, coordinator-E 7790513163) **The hooks' dynamic types**: a non-nil hooks value the
+backend is given is etcd's `*storage.BackendHooks` or the backend's own `hooks` (`NewHooks`), the type pinned at the
+value (a claim-more of every hooks contract below, `hooksSpec`, `hooksSpecH`, `hooksReq`, `hooksReqD` and their guarded
+twins; a premise of `backend.New`'s `hooksOk`). Go (etcd `319645612`): the server's only hooks are
+`serverstorage.NewBackendHooks(cfg.Logger, ci)` (`server/etcdserver/bootstrap.go:325`), whose one return is
+`&BackendHooks{lg: lg, indexer: indexer}` (`server/storage/hooks.go:41-43`), kept as a `*BackendHooks`
+(`bootstrap.go:205`, `server.go:268`) and passed to `OpenBackend` (`bootstrap.go:326`), `RecoverSnapshotBackend`
+(`:557`) and `OpenSnapshotBackend` (`server.go:1098`, whose parameter is a `*BackendHooks`, `server/storage/backend.go:66`,
+`:113`); they reach `backend.New` only through `newBackend`'s `bcfg.Hooks = hooks` (`server/storage/backend.go:61-62`, its
+only callers `:78`, `:87`). `NewHooks(f)`'s one return is `hooks{onPreCommitUnsafe: f}`
+(`server/storage/backend/hooks.go:34-36`). `BackendHooks.ty` is written out (`storage` is not imported here: it
+imports the backend). -/
+def hooksTyOk (ho : GoInterfaceOk) : Prop :=
+  ho.ty = go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage.BackendHooks" []) ∨
+  ho.ty = go_etcd_io.etcd.server.v3.storage.backend.hooks.ty
+
 /-- A `Hooks` value: nil, or one whose `OnPreCommitUnsafe(tx)`, on the batch transaction `t`
 held in a state `st` in the hook's window (`hookPre`: room for its operations), with the hooks'
 resource `Pk`, makes a hook step (`hookStep`). (D22 receiver epochs, S8a, 2026-10-24) The hook
@@ -1781,7 +1797,7 @@ every state (`□ ∀ S, Hk S`). At the defaults (`Pr`, `Hk` trivial) the contra
 def hooksSpec (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop((⌜h = GoInterface.nil⌝ ∗ □ (∀ S : Data, Hk S)) ∨ ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+  iprop((⌜h = GoInterface.nil⌝ ∗ □ (∀ S : Data, Hk S)) ∨ ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
@@ -1817,7 +1833,7 @@ def hooksSpecH (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop((⌜h = GoInterface.nil⌝ ∗ □ (Pk -∗ Pkh ∗ Sv) ∗ □ (∀ S : Data, Hk S)) ∨
-    ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+    ∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
@@ -1866,7 +1882,7 @@ def hooksReq (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h :
     (X Y : IProp GF)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
@@ -1909,7 +1925,7 @@ def hooksReqD (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h 
     (X : IProp GF) (Y : Data → IProp GF)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho ∧ hooksTyOk ho⌝ ∗
     □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
       {{ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
         (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))

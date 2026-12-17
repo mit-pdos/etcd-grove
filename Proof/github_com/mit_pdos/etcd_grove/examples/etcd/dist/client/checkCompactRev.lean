@@ -117,7 +117,7 @@ theorem checkCompactRev.wp_proof
   -- `cch := cli.Watcher.Watch(cctx, key, clientv3.WithRev(2))`
   wp_apply (wp_Watch cl w eps V Γ cctx ccd none key optsSl ([withRevM (W64 2)] : List (OpFull → OpFull))
       (W64 2) (fun σ => iprop(⌜cwSeen σ₀ l0 key σ⌝))) $$ [] as %wch %γw ⟨#Hsp, Hcons, Hcur⟩
-  · iframe #
+  · unfold callerSupplied; iframe #
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact cw_watch_ok key hkl

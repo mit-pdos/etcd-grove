@@ -556,8 +556,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave #Hcause1 := Hcausew $$ Hcause
   ihave #HtokE := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
+  ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+  iunfold trace.isSpanRaw at HspR
+  icases HspR with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf

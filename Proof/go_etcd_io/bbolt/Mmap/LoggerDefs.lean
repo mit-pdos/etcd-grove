@@ -71,7 +71,7 @@ theorem logArgOk_of_fmtErrorOk (R : IProp GF) (v : w8) (hv : v ∈ methodVerbs)
     iright; ileft
     isplitr
     · ipureintro; exact hv
-    · iexact H
+    · unfold callerSupplied; iexact H
 
 omit hos package_sem in
 /-- A value `fmt` formats with no method (`fmt.ArgWf`: a string, an integer) is a good log

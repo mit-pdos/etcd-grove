@@ -905,6 +905,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
+  icases Hhspec with ⟨#Hhspec, -⟩
   wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   (try wp_auto)
   -- (`MethodResolve` on a `Duration` needs `NotInterface go.int64`: `go.int64` is a plain `def`, which

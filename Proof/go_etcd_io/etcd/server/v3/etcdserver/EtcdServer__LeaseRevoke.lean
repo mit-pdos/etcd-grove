@@ -89,8 +89,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   ihave #Hspc1 := Hspw $$ Hspc
   -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
+  ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+  iunfold trace.isSpanRaw at HspR
+  icases HspR with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
   (try wp_auto)
   -- `requireAuthInfo`: `nil` with auth off; with auth on, its error is returned
@@ -241,7 +242,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
+      icases Hans with (⟨%Hlive, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
@@ -345,7 +346,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
+      icases Hans with (⟨%Hlive, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
@@ -390,7 +391,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iframe HpAf HQ
       isplitr
       · iexact Hhb
-      ipureintro; exact Hga
+      ipureintro; exact ⟨Hga, Hlive.2⟩
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

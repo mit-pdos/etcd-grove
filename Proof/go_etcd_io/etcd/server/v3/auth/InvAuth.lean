@@ -950,9 +950,8 @@ admin side's resource `A` (the auth plan's S5d, 2026-10-25):
   #84 part 2 authnPos A′, 2026-12-08: the simple provider's `<prefix>.<index>` at the context's index), else the error is one of the package's (`authErrOf`,
   C1's A2: `Authenticate` returns it as its own); on an `Authenticate` context (`authnCtx`: its
   index and prefix, and the right to issue the token; S5b).
-- `genTokenPrefix()` (appended, C1's A4, 2026-10-29) returns a prefix with no space (`tokPrefixOk`,
-  2026-10-31) and no error (the simple provider's draws random letters,
-  `tokenSimple.genTokenPrefix`'s trust-boundary axiom; the no-op and JWT providers' return `""`).
+- `genTokenPrefix()` returns a prefix with no space (`tokPrefixOk`) on success or
+  `ErrAuthFailed` (the simple provider model's error branch, #89).
 `info` is called on a context whose `Done()` returns nil or a channel a receive may complete on
 (`auth.ctxDoneRecv`, which a request context's `auth.ctxDoneAny` gives; auth-schema-fix S1,
 2026-11-12, decided by etcd-grove-81: until then on any context, which the simple provider
@@ -985,7 +984,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-          ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
+          (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOkA_persistent (tp : GoInterface) (M : AuthMode) (A : IProp GF) :
     Persistent (tokenProviderOkA (GF := GF) tp M A) := by
@@ -1015,7 +1014,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-          ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
+          (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOkF_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOkF (GF := GF) tp M) := by
@@ -1049,7 +1048,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
               (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
       □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
         {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-            ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
+            (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOk_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOk (GF := GF) tp M) := by

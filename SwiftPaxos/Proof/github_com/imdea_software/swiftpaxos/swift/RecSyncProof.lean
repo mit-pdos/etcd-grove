@@ -1006,7 +1006,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                   iexists kk + W64 1, _, _
                                   iframe
                                   ipureintro
-                                  refine ⟨by word, by word, ?_⟩
+                                  refine ⟨by (clear_props_except [Hk, Hif]; word), by (clear_props_except [Hk, Hif]; word), ?_⟩
                                   rw [htk2, Hk.2.2, ht]
                                 · wp_auto
                                   wp_for_post
@@ -1048,7 +1048,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                               iexists j + W64 1, _
                               iframe
                               ipureintro
-                              refine ⟨by word, by word, ?_⟩
+                              refine ⟨by (clear_props_except [Hj, Hif]; word), by (clear_props_except [Hj, Hif]; word), ?_⟩
                               rw [htk3, Hj.2.2, hf]
                           · have hjj : sint.nat j = rsS.length := by
                               rw [hrsS, List.length_map, Hrs1l.1]; word
@@ -1741,7 +1741,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                   iexists ii + W64 1, _, _, bv', bo'
                                   iframe
                                   ipureintro
-                                  refine ⟨by word, by word, ?_⟩
+                                  refine ⟨by (clear_props_except [Hi3, Hif]; word), by (clear_props_except [Hi3, Hif]; word), ?_⟩
                                   rw [htk3]
                                 · rw [hpc] at htk3
                                   simp only [↓reduceIte] at htk3
@@ -1811,7 +1811,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                               iexists jj + W64 1, _, bv', bo'
                               iframe
                               ipureintro
-                              refine ⟨by word, by word, ?_⟩
+                              refine ⟨by (clear_props_except [Hm, hjl, Hlsl']; word), by (clear_props_except [Hm, hjl, Hlsl']; word), ?_⟩
                               rw [htkm, Hi3.2.2]
                           · have hjj : sint.nat jj = Lp.length := by rw [Hlsl'.1]; (clear_props_except [Hi, Hif, hN, Hlsll, Ht, ht2, Hlsl', Hm]; word)
                             rw [hjj, List.take_length, ← swift.rec.recPick_pr] at Hm

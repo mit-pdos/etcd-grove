@@ -90,7 +90,7 @@ abbrev apply.Apply.specGrant : Prop :=
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRestA T rq true out
           (apply.grantRestA t rq true out (apply.restOut rq true out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq out ar ∗
+        apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq true x x' out ∧ apply.applyFloorOk rq true F x.log out⌝ ∗
         apply.applyResultIs rq true x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq true out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }}

@@ -78,7 +78,8 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.
 theorem tcLogger_isLogger :
     ⊢ isLogger (GF := GF) ⟨github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.quietLogger.ty,
         #(zero_val github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.quietLogger)⟩ := by
-  unfold isLogger
+  iapply isLogger_of_all
+  unfold isLoggerAll
   iintro %meth %Hmeth %format %args
   simp only [logMethods, List.mem_cons, List.not_mem_nil, or_false] at Hmeth
   rcases Hmeth with rfl | rfl | rfl | rfl <;>

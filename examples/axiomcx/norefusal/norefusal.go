@@ -1,5 +1,6 @@
 // Package norefusal: counterexamples to etcd_noRefusal (Proof/go_etcd_io/etcd/server/v3/etcdserver/
-// api/v3rpc/NoRefusal.lean) as it stood until 2026-11-24 (notes/axiom-review/norefusal-link.md).
+// api/v3rpc/NoRefusal.lean) as it stood until 2026-11-24 (notes/axiom-review/norefusal-link.md);
+// the axiom itself was retired on 2026-12-17 (#92).
 //
 // Main: the route the fix closes. The old axiom derived the pure, global noRefusalAt addrA from etcd's
 // gRPC server gs (built by v3rpc.Server over a started member, authentication off) and a listener at

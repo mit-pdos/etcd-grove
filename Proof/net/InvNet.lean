@@ -19,7 +19,7 @@ token left:
   node opens at most one listener at an address while it is open (net D6). Not one `Listen` per address:
   after a listener's `Close`, or once an address's protocols are set, `listen_au` lends its listening token
   again, to a raw listener without the claim (2026-11-24, `notes/axiom-review/norefusal-link.md`,
-  `http-reserve-addrproto.md`; for `noRefusalAt`, `notes/axiom-review/phase7-switch.md`, finding 1).
+  `http-reserve-addrproto.md`, `notes/axiom-review/phase7-switch.md`, finding 1).
 * `netAddrFree addr` := `addrClaim addr ∗ addrUnset addr`: the claim, and the address unset in the net
   extension's ghost state (`addrUnset`: its pending set, empty, `addr` a valid address, `addrOk`,
   `GooseLang/Ext/Net/Impl.lean`, and the right to listen at it, `netLisTok`, all from its start
@@ -47,13 +47,12 @@ open Iris Iris.BI Net
 
 /-- **The program's closed-world claim on the address `addr`** (exclusive; see the file header).
 
-Known limitation (W1, 2026-11-26, `notes/axiom-review/phase7-w1.md` §3.3): since `grpcSrvNew` is a
-definition, the axioms `etcd_noRefusal`/`etcd_noOtherRefusal` (`v3rpc/NoRefusal.lean`) resist a server
-certified in another program only through this predicate's opacity (inside `netListenerAt`) and its
-single producer, `goose_adequacy_start`. A change that gives `addrClaim` a definition, a law or another
-producer must re-review those two axioms, and `bootstrap.wp_proofUnserved` (2026-11-28: its claims exclude
-every responder at the lent addresses only while `addrClaim` is held once per address; it takes the addresses'
-loopback form, which excludes a proxy, as its own premise `netAddrLit`). -/
+Known limitation (W1, 2026-11-26, `notes/axiom-review/phase7-w1.md` §3.3): `bootstrap.wp_proofUnserved`
+rests on this predicate's opacity (inside `netListenerAt`) and its single producer, `goose_adequacy_start`
+(2026-11-28: its claims exclude every responder at the lent addresses only while `addrClaim` is held once
+per address; it takes the addresses' loopback form, which excludes a proxy, as its own premise
+`netAddrLit`). A change that gives `addrClaim` a definition, a law or another producer must re-review it
+(until 2026-12-17 also the members' no-refusal axioms). -/
 axiom addrClaim {GF : BundledGFunctors} [GooseExts] (addr : GoString) : IProp GF
 
 -- (#84 S3, 2026-12-04) `httpProtoFree addr`, the axiomatized exclusive right to fix `addr`'s HTTP protocol (D39a,

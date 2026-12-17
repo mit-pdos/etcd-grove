@@ -29,7 +29,12 @@ theorem otelgrpc.NewServerHandler.wp_proof [_root_.Perennial.context.Assumptions
     otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG) := by
   unfold otelgrpc.NewServerHandler.spec
   simp only [func_unfold]
-  exact otelgrpc.NewServerHandler.implOk
+  intro sl os
+  iintro %Φ Hpre HΦ
+  ihave Himpl := otelgrpc.NewServerHandler.implOk (GF := GF) (hG := hG) sl os
+  iapply Himpl $$ %Φ Hpre
+  inext
+  iexact HΦ
 
 end proof
 

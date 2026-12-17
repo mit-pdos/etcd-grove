@@ -3032,10 +3032,10 @@ no options, the error a client error (`kvErr`), and the caller's side spelled ou
 the attempt reaches fires its own), is persistent (`□`: fired at each committed occurrence, any
 client), or fired at most once on a client that sends a write at most once (`writeOnce`, D29: a
 client of refusal-free members, whose retry interceptor never sends a write again,
-`noRefusalAt`). A read's update is persistent.
+`kvWriteNR`). A read's update is persistent.
 
 **Members that refuse** (2026-10-25, the auth plan's E2d; `notes/decisions.md`, "E2d of the auth
-plan"): the persistent case needs no `noRefusalAt`, so it is the write path of a client of members
+plan"): the persistent case needs no `kvWriteNR`, so it is the write path of a client of members
 that may refuse, an auth-enabled member's (`"etcdserver: invalid auth token"`, `"user name is
 empty"`, `"revision of auth store is old"`): the retry interceptor's contract for any number of
 attempts (`etcdInterceptorOk`, proved over the token refresh, `refreshToken`/`getToken`) sends the
@@ -3101,9 +3101,8 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
       iExactEq Hau; rfl
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iExactEq Hau; rfl
   inext
@@ -3171,7 +3170,7 @@ theorem client_range_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) 
     iunfold rangeUpd
     iexact Hdq
   inext
-  iintro %resp %err ⟨Hlt, HR, Hout, #Heo⟩
+  iintro %resp %err ⟨Hlt, HR, Hout, Heo⟩
   iapply HΦ
   iframe Hlt
   iframe HR Heo
@@ -3229,9 +3228,8 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
       iExactEq Hau; rfl
     · iright
       iunfold writeOnce at Ho
-      icases Ho with %Hnr
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iExactEq Hau; rfl
   inext
@@ -3294,9 +3292,9 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
       iexact Hu
     · iright
       iunfold txnWriteOnce at Ho
-      icases Ho with %Hnr
+      icases Ho with #Ho
       isplitl []
-      · iapply (kvWriteNR_of_pure (GF := GF) _ Hnr)
+      · iexact Ho
       inext
       iexact Hu
   inext
@@ -3956,32 +3954,6 @@ theorem kvServerAt_of_is (p s : Loc) (A : v3rpc.KVAns GF) (cid mid n : w64) :
   iframe #
   ipureintro; exact ⟨Hp, Hmx⟩
 
-/-- **The single-process start from either form of the server at its listener** (phase 7's switch,
-SW1, 2026-11-24): the server built and the listener `Listen` returned (`grpc.start'`), or both bound
-by a no-refusal certificate (`grpcSrvAtLis`, from `etcd_noRefusal`/`etcd_noOtherRefusal`;
-`grpc.startBound`). -/
-theorem grpcStartAtLis (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics : List GoFunc)
-    (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
-    (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
-    (htys : ∀ n Req Rep, tys n = some (Req, Rep) →
-      grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
-    (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
-    (hsnd : (sms.map (·.name)).Nodup)
-    (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
-    ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerAt lis addr) ∨
-        grpcSrvAtLis gs lis addr ics sics svcs regs sregs) ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
-          □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
-    |={⊤}=> grpcServerAt addr ics regs tys sms ∗
-      ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-      grpcServeTok gs lis addr (grpcStartSvc ics regs tys sms) := by
-  iintro ⟨Hn, Hleft, #Hms⟩
-  icases Hn with (⟨Hn, Hl⟩ | Hn)
-  · iapply (grpc.start' gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd)
-    iframe Hn Hl Hleft Hms
-  · iapply (grpc.startBound gs lis addr ics sics svcs regs sregs tys htys sms hsms hsnd hfit hnd)
-    iframe Hn Hleft Hms
-
 /-- **The streams a server at `a` serves** (phase 7's switch, SW1): an address serving the start's
 table term (`grpcServerAt`) registers its streams, each at its content (`grpc.start'`'s registration,
 at any address of the term: a bridge's, `etcdstart.grpcServerAt_bridge`). -/
@@ -3989,8 +3961,9 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (tys : GoString → Option (ProtoMsgT GF × ProtoMsgT GF))
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
-    (hsnd : (sms.map (·.name)).Nodup) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
-    grpcServerAt (GF := GF) a ics regs tys sms ∗
+    (hsnd : (sms.map (·.name)).Nodup) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (nrs : GoString → Bool := fun _ => false) :
+    grpcServerAt (GF := GF) a ics regs tys sms nrs ∗
       □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     [∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec := by
@@ -3998,15 +3971,15 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
   iunfold grpcServerAt at Hs
   icases Hs with ⟨%hX, %π, %σ, #Ha⟩
   have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
-      (grpcStartSvc ics regs tys sms)) ⊢
+      (grpcStartSvc ics regs tys sms nrs)) ⊢
       [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
         □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd a m.name m.Up m.spec) :=
     BigSepL.bigSepL_intro (fun _ m hk => by
       have hm : m ∈ sms := List.mem_of_getElem? hk
-      have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm
+      have he := grpcStartSvc_stream ics regs sregs tys sms hsms hsnd hnd m hm nrs
       iintro #Ha ⟨-, #Hsp⟩
       iapply (isGrpcStreamMd_of_addr (Req := m.Req.toStreamMsg) (Rep := m.Rep.toStreamMsg)
-        a m.name (grpcStartSvc ics regs tys sms) m.Up m.dn m.spec he) $$ [Ha Hsp]
+        a m.name (grpcStartSvc ics regs tys sms nrs) m.Up m.dn m.spec he) $$ [Ha Hsp]
       iframe Ha Hsp)
   ihave Hw := Hm $$ []
   · imodintro; iexact Ha
@@ -4015,8 +3988,7 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
 /-- **etcd's KV service, started, with other methods and streams** (`etcd_kv_started` with the
 methods `ms`, each meeting grpc's run contract, served by the same `grpc.serve`: `etcd_kv_served_with`;
 the closed lease example, 2026-11-02; since phase 7's switch, SW1, 2026-11-24, with the server's
-streams `sms`, each meeting grpc's stream run contract at its content, registered by the start, and
-the server at its listener in either form). -/
+streams `sms`, each meeting grpc's stream run contract at its content, registered by the start). -/
 theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
     (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
     (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -4039,8 +4011,7 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
-        ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-          grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
+        (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) ∗
         (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
@@ -4065,10 +4036,11 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
           [∗list] m ∈ ms, isGrpcRpcMd a m.name m.spec) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hleft, #Hb, #Hrp, #Hxs,
     #Hsms, #Hpin⟩
-  imod (grpcStartAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs etcdTys etcdTys_reg sms
-    hsms hsnd Hrf hnd) $$ [Hgs Hleft]
+  icases Hgs with ⟨Hgs, Hgl⟩
+  imod (grpc.start' gs lis addr [il, im, iu] [ims, is] svcs regs sregs etcdTys etcdTys_reg sms
+    hsms hsnd Hrf hnd) $$ [Hgs Hgl Hleft]
     with ⟨#Hat', -, Htok⟩
-  · iframe Hgs Hleft Hsms
+  · iframe Hgs Hgl Hleft Hsms
   ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   -- (phase 7's switch, SW1) the registrations at every address serving the start's table term (a
@@ -4097,8 +4069,7 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 
 /-- **etcd's KV service, started** (see the file header): the server `v3rpc.Server` built
 (`grpcSrvNew` with its chains and registrations, the KV methods `kvRegs q` among them, the quota
-wrapper `q` over `p`, the interceptors' contracts) and a listener at `addr` (or both bound by a
-no-refusal certificate, `grpcSrvAtLis`) become, in a ghost step, a server listening at `addr`: the
+wrapper `q` over `p`, the interceptors' contracts) and a listener at `addr` become, in a ghost step, a server listening at `addr`: the
 right to serve `gs` on `lis` (at its table, `grpcStartSvc`), its streams `sms` registered (each
 meeting grpc's stream run contract at its content: since phase 7's switch, SW1, the start registers
 the streams), and etcd's specs of `Put`, `Range`, `DeleteRange` and `Txn` registered at `addr`
@@ -4126,8 +4097,7 @@ theorem etcd_kv_started [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
-        ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-          grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
+        (grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ∗

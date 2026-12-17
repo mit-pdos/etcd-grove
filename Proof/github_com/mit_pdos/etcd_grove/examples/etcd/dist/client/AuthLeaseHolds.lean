@@ -1,15 +1,7 @@
 /-
-**authlease's lessor-side refusals** (auth-lease S4, item 9; Draft §4.3, the S4 probe's
-`leaseKeysVerdict_refused` through the cell): after barrier 2 at a member (its floor `F` and the cell
-seen at `F`'s state with the three attachments), the member's lessor holds `z/lease` on `Lz` and
-`a/lease` on `Lu` at every index from some `m` on, while u's revocation is not yet permitted
-(`cell_holds`, from the per-member lessor law `lessor_keys_of_read` and the cell's attachment
-history). A passed `TimeToLive` keys verdict or `Leases` listing over such a lease, at a principal
-denied the key, is then impossible (`holds_refutes_keys`, `holds_refutes_ids`).
-Lean-first (no Rocq counterpart).
-
-Moved here from the authlease example's `authlease/Holds.lean` (2026-11-27): the multi-machine theorem
-reuses it (names and namespace `etcd_authlease` unchanged).
+**authlease's lessor-side refusals.** The history of an attachment protects the key for as
+long as the lease is live. A separate holdsFrom premise can rule out a passed keys verdict.
+Expiry can invalidate that premise even before the main thread permits revocation.
 -/
 module
 
@@ -37,24 +29,24 @@ variable [GooseExts]
 /-- `z/lease` is kept on `Lz` from a seen state's revision on (its first attachment at or before it). -/
 theorem keptZ_of_cell {σF σ : KVState} {ids0 ids : List w64} {ps0 ps : List Nat} {gs0 gs : List w64}
     {d0 d : Nat} (hF : CellOk σF ids0 ps0 gs0 d0) (h : CellOk σ ids ps gs d) (hps : ps0 <+: ps)
-    (hrev : σF.rev ≤ σ.rev) (h1 : 1 ≤ ps0.length) :
+    (hrev : σF.rev ≤ σ.rev) (h1 : 1 ≤ ps0.length) (hlive : lzOf ids ∈ σ.leases.ids) :
     leaseKeptIn σ σF.rev (lzOf ids) zK := by
   obtain ⟨r0, hr0⟩ : ∃ r0, ps0[0]? = some r0 := ⟨ps0[0], List.getElem?_eq_getElem (by omega)⟩
   have hle := (hF.2.z_hist r0 hr0).1
   have hz := (h.2.z_hist r0 (getElem?_prefix hps hr0)).2
   have hl1 : 1 ≤ ps.length := by have := hps.length_le; omega
-  refine ⟨hrev, fun r h1 h2 => leaseItemsOf_of_leaseOf (hz r (by omega) h2) (h.1.lz_ne (h.1.ps_ids.2.1 hl1))⟩
+  refine ⟨hrev, fun r h1 h2 => leaseItemsOf_of_leaseOf (hz hlive r (by omega) h2) (h.1.lz_ne (h.1.ps_ids.2.1 hl1))⟩
 
 /-- `a/lease` is kept on `Lu` from a seen state's revision on, before the revocation. -/
 theorem keptA_of_cell {σF σ : KVState} {ids0 ids : List w64} {ps0 ps : List Nat} {gs0 gs : List w64}
     {d0 d : Nat} (hF : CellOk σF ids0 ps0 gs0 d0) (h : CellOk σ ids ps gs d) (hps : ps0 <+: ps)
-    (hrev : σF.rev ≤ σ.rev) (h2 : 2 ≤ ps0.length) (hd : d = 0) :
+    (hrev : σF.rev ≤ σ.rev) (h2 : 2 ≤ ps0.length) (hd : d = 0) (hlive : luOf ids ∈ σ.leases.ids) :
     leaseKeptIn σ σF.rev (luOf ids) aK := by
   obtain ⟨r1, hr1⟩ : ∃ r1, ps0[1]? = some r1 := ⟨ps0[1], List.getElem?_eq_getElem (by omega)⟩
   have hle := (hF.1.hist r1 hr1).1
   have ha := (h.2.a_hist r1 (getElem?_prefix hps hr1) hd).2
   have hl2 : 2 ≤ ps.length := by have := hps.length_le; omega
-  refine ⟨hrev, fun r h1 h2 => leaseItemsOf_of_leaseOf (ha r (by omega) h2) (h.1.lu_ne (h.1.ps_ids.2.2 hl2))⟩
+  refine ⟨hrev, fun r h1 h2 => leaseItemsOf_of_leaseOf (ha hlive r (by omega) h2) (h.1.lu_ne (h.1.ps_ids.2.2 hl2))⟩
 
 end pure
 
@@ -84,61 +76,6 @@ def holdsFrom (γc : CellNames) (γl : GName) (m : Nat) (id : w64) (k : GoString
 instance holdsFrom_persistent (γc : CellNames) (γl : GName) (m : Nat) (id : w64) (k : GoString) :
     Persistent (holdsFrom (GF := GF) γc γl m id k) := by
   unfold holdsFrom; infer_instance
-
-/-- **The member's lessor holds the cell's attachments** (see the file header): after a read at the
-member whose floor is `F` and which saw the cell past the three attachments (`ps1`), `z/lease` on `Lz`
-and `a/lease` on `Lu`. -/
-theorem cell_holds (hlaw : lessor_keys_of_read_stmt (GF := GF)) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) (γc : CellNames) (F : mvcc.Log) (lt : LeaseTable) (Lz Lu id : w64) (k : GoString)
-    (ps1 : List Nat) (d1 : Nat) (h3 : 3 ≤ ps1.length) (hns : clusterNoSnap γr.raft.raft.cl)
-    (hk : (id = Lz ∧ k = zK) ∨ (id = Lu ∧ k = aK)) :
-    isServerReadM E.authOn s E γr ∗ srvApi.kvLogLb E.γs F ∗ cellInv γr.kv γc ∗
-        cellSeen γc ps1 d1 (kvStateOf F lt) ∗ monoListLbOwn γc.ids [Lz, Lu] ⊢ |={⊤}=>
-      ∃ m : Nat, lease.lessorLb (mvcc.api.mvccLeases E.γ) m ∗
-        holdsFrom γc (mvcc.api.mvccLeases E.γ) m id k := by
-  iintro ⟨#Hrd, #HF, #Hinv, #Hseen, #Hi0⟩
-  imod (hlaw s E γr F id k hns) $$ [Hrd HF] with ⟨%m, #Hm, #Hlaw⟩
-  · iframe Hrd HF
-  imodintro
-  iexists m
-  iframe Hm
-  iunfold holdsFrom
-  iintro !> %i %σl %hmi #Hat Ham
-  ihave Hl := Hlaw $$ %i %σl %hmi Hat
-  iunfold cellSeen at Hseen
-  icases Hseen with ⟨%ids0, %ps0, %gs0, %d0, %HF0, #Hil0, #Hpl0, -, -, #Hvl0⟩
-  iunfold cellInv at Hinv
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%σ, %ids, %ps, %gs, %d, Hσ, Hids, Ha, Hv, ⟨%a, Hal⟩, %HS⟩
-  imod Hl $$ %((⊤ : CoPset) \ ↑cellN) %σ %lawMask_cell Hσ with ⟨Hσ, %Himp⟩
-  ihave %Hpre := ids_of_lb γc ids [Lz, Lu] $$ Hids Hi0
-  obtain ⟨-, hz, hu⟩ := luOf_of_prefix Hpre
-  iunfold cellAuth at Ha
-  icases Ha with ⟨Hp, Hg, Hd, Hdo⟩
-  ihave %Hpp := mono_list_auth_lb_valid γc.ps 1 ps ps0 $$ Hp Hpl0
-  ihave %Hvv := monoNatLbOwn_valid γc.v 1 σ.rev (kvStateOf F lt).rev $$ Hv Hvl0
-  icases Hdo with (%Hd0 | #Ha1)
-  rotate_left
-  · ihave %Hbad := monoNatLbOwn_valid γc.a _ 0 1 $$ Ham Ha1
-    exfalso; omega
-  have hp3 : 3 ≤ ps0.length := by have := HF0.2.1.length_le; omega
-  have hkept : leaseKeptIn σ (F.length - 1) id k := by
-    rw [← kvStateOf_rev F (lt := lt)]
-    rcases hk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [← hz]; exact keptZ_of_cell HF0.1 HS.1 Hpp.2 Hvv.2 (by omega)
-    · rw [← hu]; exact keptA_of_cell HF0.1 HS.1 Hpp.2 Hvv.2 (by omega) Hd0
-  imod Hclose $$ [Hσ Hids Hp Hg Hd Hv Hal] with -
-  · inext
-    iexists σ, ids, ps, gs, d
-    iframe Hσ Hids Hv
-    isplitl [Hp Hg Hd]
-    · iunfold cellAuth; iframe Hp Hg Hd; ileft; ipureintro; exact Hd0
-    isplitl [Hal]
-    · iexists a; iexact Hal
-    · ipureintro; exact HS
-  imodintro
-  iframe Ham
-  ipureintro; exact Himp hkept
 
 /-- **A passed keys verdict over a held lease is impossible** (the S4 probe's `leaseKeysVerdict_refused`,
 through the cell): the principal is denied reading `k`. -/

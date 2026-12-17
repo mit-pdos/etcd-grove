@@ -217,7 +217,8 @@ theorem qLogger_isLogger
     (wp_Infof : quietLogger.Infof.spec (GF := GF) (hG := hG))
     (wp_Warningf : quietLogger.Warningf.spec (GF := GF) (hG := hG)) :
     ⊢ isLogger (GF := GF) qLogger := by
-  unfold isLogger
+  iapply isLogger_of_all
+  unfold isLoggerAll
   iintro %meth %Hmeth %format %args
   simp only [logMethods, List.mem_cons, List.not_mem_nil, or_false] at Hmeth
   rcases Hmeth with rfl | rfl | rfl | rfl

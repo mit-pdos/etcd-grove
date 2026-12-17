@@ -210,7 +210,6 @@ theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString
       (Ψ := fun _ a => client.kvRegsV a Γ.kv) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
   unfold client.kvDupNR kvWriteNR
   iright
-  iright
   isplitl []
   · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
       (fun a => kvViewAt_put a Γ.kv) eps) $$ Hv
@@ -274,7 +273,6 @@ theorem isKvL_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoStrin
   isplitl []
   · iapply (txnRegsL_of_members Γ hauth eps) $$ Hms
   unfold client.kvDupNR kvWriteNR
-  iright
   iright
   isplitl []
   · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)

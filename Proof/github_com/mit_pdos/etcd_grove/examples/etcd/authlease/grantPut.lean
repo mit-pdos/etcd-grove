@@ -144,8 +144,9 @@ theorem grantPut.wp_proof [HasExt reflectExt]
     · ipureintro; rfl
     iframe HR'
     iunfold putReplied at Hrep
-    icases Hrep with ⟨%hm', %x, %x', %l, %skip, -, -, -, -, -, %lt, -, HQp⟩
-    iexists _; iexact HQp
+    icases Hrep with ⟨%hm', %x, %x', %l, %skip, -, -, -, -, -, %lt, %Hlive, HQp⟩
+    iexists _; iframe HQp
+    ipureintro; exact Classical.byContradiction fun h => Hlive.2 ⟨Hid, h⟩
   · cases perr with
     | nil => exact absurd rfl Hperr.1
     | ok ei =>

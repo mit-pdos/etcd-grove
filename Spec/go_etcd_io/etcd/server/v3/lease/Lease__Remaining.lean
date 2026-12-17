@@ -30,10 +30,10 @@ of the lessor's reader pool, `lessorLoan`, which `lessor.Expired` holds inside i
 it borrows a reader slot of `l.expiryMu` from that pool (at most `2^30 - 1` live threads), `T` given back: the time until the expiry `e` it reads, off the clock
 (`MaxInt64` if the expiry is unset). (S5 stage A) What it says of the clock, for an anchor `oa` the
 caller holds (`leaseAnchor`): `remainingOf e oa d`, the result is positive, or real time has passed
-`e`'s real-time expiry bound from `oa` (and `leasesNoExpiry` is false). The caller may lend its share
+`e`'s real-time expiry bound from `oa`. The caller may lend its share
 of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. (Lease timing stage B, 2026-12-08) And, for a bound `r` of the
 clock the caller holds (`machineClockLb r`), the bound form `remainingLb e r d`: a positive result means `r` is
-below the expiry's monotonic value, if it has one (or the premise `leasesNoExpiry` holds); and the exact value
+below the expiry's monotonic value, if it has one; and the exact value
 `remainingAt e r d` (§2.1 of `notes/lease-stage-b.md`, the sort's `Less`): under S3 (`xS3`), a monotonic expiry's
 result is `e.ext + s − mono` for the reading `mono ≥ r` (saturated at `MinInt64`), the reading in `(0, 2^62)` (#90 r17). -/
 abbrev lease.Lease.Remaining.spec : Prop :=

@@ -66,7 +66,7 @@ def distEtcd [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : 
     txnObjAt tp addrs ci cd b ∗ txnKvIs tp api ∗ client.isKv api Γ.kv false)
 
 /-- **A client's view** (`ClientView`, the `kubernetes` client's): its data without the endpoints. -/
-def K8sEtcd.view (K : K8sEtcd GF) : ClientView GF := ⟨K.kvs, K.live, K.handle, K.kvAt, K.txnAt⟩
+def K8sEtcd.view (K : K8sEtcd GF) : ClientView GF := ⟨K.kvs, iprop(⌜K.live⌝), K.handle, K.kvAt, K.txnAt⟩
 
 /-- The dist client's handle gives its `KV` field, a client of `Γ.kv` (`ClientView.kvField`). -/
 theorem distEtcd_kvField [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
@@ -114,12 +114,50 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     (distEtcd eps V Γ).Laws where
   get := by
     intro _ _ kc ci cd key opts Q h1 h2
-    exact wp_GetV kc (distEtcd eps V Γ).view ci cd key opts Q (distEtcd_kvField eps V Γ)
+    have h := wp_GetV kc (distEtcd eps V Γ).view ci cd key opts Q (distEtcd_kvField eps V Γ)
       (kv_rangeLaw h_get _ Γ.kv rfl (fun _ => rfl)) h1 h2
+    simp only [K8sEtcd.view] at h
+    iintro %Φ Hpre HΦ
+    iapply h $$ [Hpre] [HΦ]
+    · iexact Hpre
+    inext
+    iintro %resp %err ⟨Hlt, Hout⟩
+    iapply HΦ
+    iframe Hlt
+    icases Hout with (Hok | ⟨%Hne, %Hce', #Hse, #Hcl, Hs⟩)
+    · ileft; iexact Hok
+    iright
+    iframe Hse Hcl
+    isplitl []
+    · ipureintro; exact Hne
+    isplitl []
+    · ipureintro; exact Hce'
+    iintro %Hk
+    iapply Hs $$ %Hk.1
+    ipureintro; exact Hk.2
   list := by
     intro _ _ kc ci cd pfx opts Q h1 h2 h3 h4 h5
-    exact wp_ListV kc (distEtcd eps V Γ).view ci cd pfx opts Q (distEtcd_kvField eps V Γ)
+    have h := wp_ListV kc (distEtcd eps V Γ).view ci cd pfx opts Q (distEtcd_kvField eps V Γ)
       (kv_rangeLaw h_get _ Γ.kv rfl (fun _ => rfl)) h1 h2 h3 h4 h5
+    simp only [K8sEtcd.view] at h
+    iintro %Φ Hpre HΦ
+    iapply h $$ [Hpre] [HΦ]
+    · iexact Hpre
+    inext
+    iintro %resp %err ⟨Hlt, Hout⟩
+    iapply HΦ
+    iframe Hlt
+    icases Hout with (Hok | ⟨%Hne, %Hce', #Hse, #Hcl, Hs⟩)
+    · ileft; iexact Hok
+    iright
+    iframe Hse Hcl
+    isplitl []
+    · ipureintro; exact Hne
+    isplitl []
+    · ipureintro; exact Hce'
+    iintro %Hk
+    iapply Hs $$ %Hk.1
+    ipureintro; exact Hk.2
   optimisticPut := by
     intro _ _ kc ci cd key vsl val rev opts Q h1 h2 h3
     have h := wp_OptimisticPutV kc (distEtcd eps V Γ).view none ci cd key vsl val rev opts Q

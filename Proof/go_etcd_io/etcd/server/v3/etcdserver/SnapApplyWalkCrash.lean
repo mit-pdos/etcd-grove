@@ -13,6 +13,7 @@ counter `dataLive_dur` raised); the old backend closed at its tag. Defs tier (th
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRecoverDomain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.SnapConfRows
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
@@ -157,7 +158,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (st : ApplyState) (b : GoInterface)
     (hle : uint.Z (ciEff γ st.k) ≤ uint.Z sv.Metadata'.Index')
     (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
-    (hLR : lease.lessor.Recover.spec (GF := GF) (hG := hG))
+    (hLR : lease.lessor.Recover.applyDomain (GF := GF) (hG := hG))
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
     -- (P6.2, 2026-11-03, F9) a mode the server runs in, in place of `hoff`; `Recover` with auth on
@@ -209,6 +210,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hNAuB : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     -- (P6.2, F9) the image's auth facts by the mode (off, `hauthb`), its log `A'`
     (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
+    (ht : E.lg = true → ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr)
     -- (d6 round (B) B2, Finding 13, proposed) the image's committed log ends at the snapshot's index
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (strict M1, 2026-11-06) the image's state reachable and short (`dbImage`'s `imageStOk`; the
@@ -284,7 +286,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hIn : SrvStore.installTM.law (GF := GF) S γr.raft.raft.cl TMn := by exact SrvStore.installTM_default _ _)
     (hPlain : PrOld = (fun _ => iprop(True)) := by rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
+       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗ srvTag E γr A ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
@@ -381,7 +383,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     {{ RET #(); snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf Lk (CIP := CIP) (HkS := HkS) (TMn := TMn) ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Htag, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -778,10 +780,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
   -- The ordinary restore call uses the uninstalled backend's domain right.
-  iunfold apply.domainGate at Hdom
-  ihave Hdom := Hdom $$ %(Or.inr hPrW)
-  ihave HlRv : lease.leaseRevokers (mvcc.api.mvccLeases E.γ) Ll $$ [HlRv Hdom]
-  · iunfold lease.leaseRevokers; iframe HlRv Hdom
+  have hrow : E.lpRow = none := (HenvW.2.2.1.2.2.2.1.1 hPrW).1
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
@@ -939,7 +938,13 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
   ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
     ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
-  wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
+  have htagT : E.lpRow ≠ none ∨ E.lm = .revocable →
+      ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr := by
+    intro h
+    exact ht (apply.AEnv.lg_true_of_lm (by rw [h.resolve_left (fun hn => hn hrow)]; decide))
+  icases srvTag_replace E γr A A' Ll Lr hAA' htagT $$ [Htag HA' Hdom HlRv] with ⟨%Dtag,HlRv,HbackTag⟩
+  · iframe Htag HA' Hdom HlRv
+  wp_apply hLR Dtag lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE (fun _ => iprop(True))
       trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
@@ -949,6 +954,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
     iunfold backend.rbOwn at HnRB
     rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
+  ihave ⟨HlRv,Hdom,Htag⟩ := HbackTag $$ HlRv
+  ihave HlRv : lease.leaseHandles (mvccLeases E.γ) Lr ∗ apply.domainGateAt E Lr ∗
+      ⌜apply.rawDomain E⌝ $$ [HlRv Hdom]
+  · iframe HlRv Hdom; ipureintro; exact Or.inl hrow
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
@@ -1540,8 +1549,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · wp_for IH2
     -- (the merge with lean, 2026-12-08) the loop's test can come out as `#(decide P) = #true`: normalized
     wp_if_destruct
-    all_goals (try (replace Hif : sint.Z n < sint.Z msl.len := by simpa using Hif))
-    all_goals (try (replace Hif : ¬ sint.Z n < sint.Z msl.len := by simpa using Hif))
+    all_goals (try (replace Hif : sint.Z n < sint.Z msl.len := of_decide_eq_true (go.intoVal_inj Hif)))
+    all_goals (try (replace Hif : ¬ sint.Z n < sint.Z msl.len := of_decide_eq_false (go.intoVal_inj Hif)))
     all_goals (try simp only [if_decide_bool_eq_false, if_decide_bool_eq_true, Hif, decide_true, decide_false,
       Bool.false_eq_true, ↓reduceIte, ite_true, ite_false])
     all_goals (try wp_auto)

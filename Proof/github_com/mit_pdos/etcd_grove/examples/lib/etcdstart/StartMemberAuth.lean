@@ -3,6 +3,7 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/StartMember
 `startMember.wp_proof` at any token, URLs and snapshot settings (authN, 2026-11-15). Lean-first.
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryRoot
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMemberAuth
 public import Spec.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
@@ -37,6 +38,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
 theorem StartMemberAuth.wp_proof
+    (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG))
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
       NewServer.specG (GF := GF) (hG := hG))
@@ -46,7 +48,7 @@ theorem StartMemberAuth.wp_proof
     StartMemberAuth.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn m Htb Hrb48
     HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hbuq Hdbo Hmux Hcu
-  wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
+  wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hcap, #Hnet, Hfresh⟩
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
   -- `http.Serve`); the rest to `NewServer`
   icases memberFreshRes_peer _ _ _ _ rfl $$ Hfresh with ⟨⟨Haddr, Hpown⟩, Hfresh⟩
@@ -55,7 +57,7 @@ theorem StartMemberAuth.wp_proof
   iunfold memberBootOn at Hmb
   icases Hmb with ⟨%Hρ, Hsp, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hlgf, hau, hmlt⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau, hmlt⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -92,8 +94,8 @@ theorem StartMemberAuth.wp_proof
       (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot; (auth-lease S4) at the member's
-      -- mode, with auth on no lease expiring in the revocable mode (`memberBootOn`'s row)
-      (lease.bootCfg_of_run hslg (fun _ => hlgf))
+      -- mode (`memberBootOn`'s row)
+      (lease.bootCfg_of_run hslg)
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
@@ -125,7 +127,7 @@ theorem StartMemberAuth.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, #Hroot, Hkeep⟩)
   · -- `NewServer` failed: the error returned, with the thread token
     cases err with
     | nil => exact absurd rfl Herr
@@ -195,6 +197,13 @@ theorem StartMemberAuth.wp_proof
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+  iunfold srvRootAuthAt at Hroot
+  ihave #Hrt := Hroot $$ %γa %hγa
+  ihave #HexReady := srvExpiryReady_of_root hWR srv E ρ γa hγa $$ []
+  · iunfold authExpiryCap at Hcap
+    rw [show ρ.kv.au = true from hau]
+    iframe Hrt Hcap
+    iPkgInit
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
@@ -244,7 +253,7 @@ theorem StartMemberAuth.wp_proof
     iapply srvTLSId_false srv $$ [Ht]
     iframe Ht
     iExactEq Hcca; rfl
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨hagree, hγa, rfl, ⟨rfl, rfl⟩, rfl, rfl⟩
 
 end proof
 

@@ -32,7 +32,7 @@ otherwise `nil` and `ContextError(ctx, err)`, a client error grpc's `status` acc
 `lessor.Grant.spec`). (Auth-lease S4, Freeze §2.2) Over the connection `conn` (`lessorRemoteAtC`), metadata-indexed: the
 spec at every metadata an attempt may deliver (`attemptPre`); the old form is the new one at
 `GrpcSpec.md` (`attemptPre_md`, `isGrpcRpcs_md`, `lessorRemoteAt_conn`). -/
-abbrev lessor.TimeToLive.spec : Prop :=
+abbrev lessor.TimeToLive.specWith (post : LeaseTTLRespM → GoSlice → IProp GF → IProp GF) : Prop :=
   ∀ (l conn : Loc) (addr : List GoString)
     (Spec : GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse)
     (Q : LeaseTTLRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -50,9 +50,17 @@ abbrev lessor.TimeToLive.spec : Prop :=
         structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"TTL" resp ↦□ m.ttl ∗
         structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"GrantedTTL" resp ↦□
           m.grantedTtl ∗
-        structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"Keys" resp ↦□ ks ∗ Q m) ∨
+        structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"Keys" resp ↦□ ks ∗ post m ks (Q m)) ∨
       (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗
         go_etcd_io.etcd.cache.v3.statusErrOk err)) }}
+
+abbrev lessor.TimeToLive.spec : Prop :=
+  lessor.TimeToLive.specWith (GF := GF) (hG := hG) (fun _ _ q => q)
+
+/-- Keep the returned key slices together with the model used by the server's permission check. -/
+abbrev lessor.TimeToLive.specKeys : Prop :=
+  lessor.TimeToLive.specWith (GF := GF) (hG := hG) (fun m ks q =>
+    iprop((∃ ss : List GoSlice, ks ↦*□ ss ∗ [∗list] s;k ∈ ss;m.keys, s ↦*□ k) ∗ q))
 
 end spec
 

@@ -53,7 +53,7 @@ abbrev Client.Get.specV : Prop :=
         kvOut resp.KV' (mvcc.findKey key (σ.at (σ.readRev opts.Revision')).kvs)) ∨
       ⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
         go_etcd_io.etcd.cache.v3.errCellOk err ∗
-        (⌜key ≠ [] ∧ W.live⌝ →
+        (⌜key ≠ []⌝ → W.live -∗
           k8s.rangeErrSound opts.Revision' (fun R σ => ∃ m, Q R m σ) err)) }}
 
 end spec

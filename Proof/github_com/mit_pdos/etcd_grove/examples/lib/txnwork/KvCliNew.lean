@@ -41,19 +41,21 @@ theorem kvCli_of_newClient (cl : Loc) (ms : List (SrvAt GF)) (eps : List GoStrin
       ∃ api : Loc, kvCli cl api γk := by
   subst heps
   iintro ⟨#Hnc, #Hwo, #Hreg⟩
-  iunfold clientWriteOnce at Hwo
-  icases Hwo with %Hwo
   iunfold isNewClient at Hnc
   icases Hnc with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
   iexists api
   unfold kvCli
   isplitr
   · iExactEq Hkvf; rfl
-  iapply (isKv_of_members api γk false ms hst
-    (fun _ x hx => Hwo x.addr (List.mem_map_of_mem hx)) hrb)
+  iapply (isKv_of_members api γk false ms hst hrb)
   iframe #
-  unfold kvRegs
-  iexact Hreg
+  isplitl []
+  · unfold kvRegs
+    iexact Hreg
+  unfold kvDupNR
+  iright
+  iunfold clientWriteOnce at Hwo
+  iexact Hwo
 
 end proofs
 

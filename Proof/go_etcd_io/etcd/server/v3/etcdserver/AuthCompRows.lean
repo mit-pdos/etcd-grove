@@ -87,7 +87,7 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvsOff`'s, `srvKVInvs`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
     -- (D11 (β′), ledger amendment 2) the admin gate the KV names' auth flag (`srvKVInvs`'s; I-L)
-    ⌜E.adminGate → γr.kv.au = true⌝)
+    ⌜E.adminGate → γr.kv.au = true⌝ ∗ srvJournal E γr)
 
 instance srvKVInvsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsC (GF := GF) C s E γr) := by
@@ -486,7 +486,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by
   dsimp only [srvKVInvsU, srvKVInvsC, srvKVInvs, kvNameTiesM, acModesOk, kvNxM]
   constructor
-  · iintro ⟨⟨#H1, #H2, #H3, #Htie, #Hs, %Hc, %HNx, %Hm, #Hw, %Hg⟩, #Hu⟩
+  · iintro ⟨⟨#H1, #H2, #H3, #Htie, #Hs, %Hc, %HNx, %Hm, #Hw, %Hg⟩, #Hu, #Hj⟩
     iframe H1 H2 H3 Hs
     isplitr
     · ipureintro; exact Hc
@@ -501,10 +501,10 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     isplitl []
     · iapply (acInv_eq C s E γr).2
       iframe Htie Hu
-    iframe Hw; ipureintro; exact Hg
-  · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, -, -, %Hlp, #Hi, #Hw, %Hg⟩
+    iframe Hw Hj; ipureintro; exact Hg
+  · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, -, -, %Hlp, #Hi, #Hw, %Hg, #Hj⟩
     ihave ⟨#Htie, #Hu⟩ := (acInv_eq C s E γr).1 $$ Hi
-    iframe H1 H2 H3 Hs Htie Hu
+    iframe H1 H2 H3 Hs Htie Hu Hj
     isplitr
     · ipureintro; exact Hc
     isplitr

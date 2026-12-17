@@ -580,7 +580,7 @@ private theorem hardHooksOk
   unfold hooksSpec
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   -- Extract the persistent pin invariant from `hardPk`, and refute the pre-return `bFresh` arm immediately.
   iunfold hardPk at HPk
@@ -1742,7 +1742,7 @@ theorem bkPreHooksOkG
   unfold hooksSpecHG
   iright
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
-  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨HG, Hl, HPk, -, %Hpre, Hpay⟩ HΦ
   icases HG with %HG
   iapply (hOn iprop(False) γB P iprop(True) (bkPrePk γB P) (fun _ => iprop(True)) (fun _ => iprop(True))

@@ -27,10 +27,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.third_party.bridge.Assumptions]
 
 /-- **`New(addr, l)`**, `l` a listener bound at `a` (`net.Listen`'s, unused), where `a` and `addr`
-serve one service table `Svc` (`grpcAddrAt`): it returns a bridge to `addr`, not blackholed; and `a`
-is refusal-free if `addr` is: the bridge relays bytes, so a
-status from `addr` reaches the client unchanged, and a cut's (a blackhole's, a dropped connection's)
-errors are grpc's own. The bridge relays bytes, so a call or stream on `a` is one on the server at
+serve one service table `Svc` (`grpcAddrAt`): it returns a bridge to `addr`, not blackholed. The
+bridge relays bytes, so a call or stream on `a` is one on the server at
 `addr` (grpc hands a stream's receiver only whole length-prefixed messages, in order,
 each once, so each side receives a prefix of what the other sent, and a cut ends the stream with an
 error); both addresses run grpc's protocols for the same table, so what a client of `a` writes meets
@@ -53,7 +51,7 @@ abbrev New.spec : Prop :=
         grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) addr Svc) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.third_party.bridge.New)) (Val #addr))
       (Val #l))
-  {{ (br : GoInterface), RET #br; ownBridge br addr false ∗ ⌜noRefusalAt addr → noRefusalAt a⌝ }}
+  {{ (br : GoInterface), RET #br; ownBridge br addr false }}
 
 end spec
 

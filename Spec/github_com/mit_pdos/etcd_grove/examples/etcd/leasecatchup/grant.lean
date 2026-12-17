@@ -1,12 +1,12 @@
 /-
-`grant(cli)` (`examples/etcd/leasecatchup/leasecatchup.go`; lease-mono3, 2026-11-06,
-`notes/lease-mono3-plan.md`): `cli.Lease.Grant(ctx, grantTTL)` in a context with the examples'
+`grant(cli, ttl)` (`examples/etcd/leasecatchup/leasecatchup.go`; lease-mono3, 2026-11-06,
+`notes/lease-mono3-plan.md`): `cli.Lease.Grant(ctx, ttl)` in a context with the examples'
 request timeout (`context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`, cancelled
 after the call). Lean-first (no Rocq counterpart).
 
 **The triple:** for a client `cli` of the endpoints `eps` (`isNewClient`, `NewClients`'s), a spec
 `Spec` registered for `LeaseGrant` at every endpoint and the caller's `Q` that `Spec` gives of the
-request `(grantTTL, 0)` (`lessor.Grant`'s premises), from the package's fact: on success (`err =
+request `(ttl, 0)` (`lessor.Grant`'s premises), from the package's fact: on success (`err =
 nil`) a `*LeaseGrantResponse` whose `ID` field is the reply's lease id, read-only, with `Q` of the
 reply; otherwise an error. Under the client's premise (`errors.As`'s target), as `lessor.Grant`'s callers'.
 -/
@@ -37,13 +37,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchu
 /-- See the file header. -/
 abbrev grant.spec : Prop :=
   ∀
-    (cl : Loc) (eps : List GoString) (V : client.WEnv GF)
+    (cl : Loc) (ttl : w64) (eps : List GoString) (V : client.WEnv GF)
     (Spec : GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse)
     (Q : LeaseGrantRespM → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup ∗ levelTok 0 ∗ (isNewClient cl eps V ∗
-      isGrpcRpcs eps go!"/etcdserverpb.Lease/LeaseGrant" Spec ∗ □ ▷ Spec (grantTTL, W64 0) Q ∗
+      isGrpcRpcs eps go!"/etcdserverpb.Lease/LeaseGrant" Spec ∗ □ ▷ Spec (ttl, W64 0) Q ∗
       ⌜errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝) }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.grant)) (Val #cl))
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.grant)) (Val #cl)) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ID" resp ↦□ m.id ∗ Q m) ∨
       ⌜err ≠ GoInterface.nil⌝) }}

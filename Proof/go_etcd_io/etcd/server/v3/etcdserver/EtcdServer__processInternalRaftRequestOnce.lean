@@ -233,8 +233,9 @@ local macro "piro_tail" : tactic => `(tactic| (
     wp_apply hSp ctx cd $$ [] as %sp #Hsp
     · iframe #
     (try wp_auto)
-    iunfold trace.isSpan at Hsp
-    icases Hsp with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr, -⟩
+    ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+    iunfold trace.isSpanRaw at HspR
+    icases HspR with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr, -⟩
     subst Hsi
     (try wp_auto)
     wp_apply HAddEv
@@ -412,6 +413,9 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · ipureintro; exact Hnn
             iexists y, y', out
+            have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
+              unfold kvLeases; rw [hlbw]
+            rw [heqT]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
@@ -481,6 +485,9 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · ipureintro; exact Hnn
             iexists y, y', out
+            have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
+              unfold kvLeases; rw [hlbw]
+            rw [heqT]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro

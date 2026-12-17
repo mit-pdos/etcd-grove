@@ -105,7 +105,8 @@ theorem traceutil.Tracer.Start.implOk_witness [_root_.Perennial.context.Assumpti
   isplitl []
   · imodintro; iintro %md H; iexact H
   isplitl []
-  · unfold trace.isSpan
+  · iapply trace.isSpan_of_raw
+    unfold trace.isSpanRaw
     iexists _
     isplitl []
     · ipureintro; rfl

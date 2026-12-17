@@ -180,7 +180,7 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 }
 
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
-// grantsLeases, needsNoExpiry).
+// grantsLeases).
 func writesKeys(k Kind) bool {
 	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry
 }
@@ -195,7 +195,6 @@ func NeedsAuth(k Kind) bool { return alone(k) }
 func grantsLeases(k Kind) bool {
 	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry
 }
-func needsNoExpiry(k Kind) bool { return k == AuthLease || k == LeaseCatchup }
 
 // compatible is Lean's Compatible (the kinds known: WellFormed checks them first). A kind that
 // needs a sole writer (review F1), or grants leases, runs beside no workload that writes keys (the
@@ -204,7 +203,6 @@ func needsNoExpiry(k Kind) bool { return k == AuthLease || k == LeaseCatchup }
 // etcd_safe ran every driver on a cluster of its own, so no lease grant met another's key writes).
 func compatible(ws []Workload) bool {
 	seen := map[Kind]bool{}
-	hasExpiry, hasNoExpiry := false, false
 	for _, w := range ws {
 		if seen[w.Kind] {
 			return false
@@ -212,12 +210,6 @@ func compatible(ws []Workload) bool {
 		seen[w.Kind] = true
 		if alone(w.Kind) && len(ws) != 1 {
 			return false
-		}
-		if w.Kind == LeaseExpiry {
-			hasExpiry = true
-		}
-		if needsNoExpiry(w.Kind) {
-			hasNoExpiry = true
 		}
 	}
 	for i, w := range ws {
@@ -230,7 +222,7 @@ func compatible(ws []Workload) bool {
 			}
 		}
 	}
-	return !(hasExpiry && hasNoExpiry)
+	return true
 }
 
 // boundsOk is Lean's Workload.BoundsOk (Lean's parameters are naturals: none negative here).
@@ -421,7 +413,7 @@ func WellFormed(d Deployment) error {
 		return fmt.Errorf("compactor")
 	}
 	// 5. compatible; the token provider exactly where a workload needs it; no compact under the
-	// periodic compactor; no leaseExpiry beside the token provider
+	// periodic compactor
 	if !compatible(d.Workloads) {
 		return fmt.Errorf("workloads not compatible")
 	}
@@ -435,9 +427,6 @@ func WellFormed(d Deployment) error {
 		}
 		if w.Kind == Compact && c.Retention != 0 && c.CompactorMode == CompactorPeriodic {
 			return fmt.Errorf("compact under the periodic compactor")
-		}
-		if w.Kind == LeaseExpiry && c.Auth {
-			return fmt.Errorf("leaseExpiry with the token provider")
 		}
 	}
 	// the token provider only with a workload that needs it (auth and authLease, which run alone;

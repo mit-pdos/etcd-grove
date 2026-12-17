@@ -80,18 +80,17 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hf
     start := start_guarded c d bl i a lm }
 
-/-- `hypsGuarded_lx` at the deployment's own lease mode, with the workload assumption `hexp`. -/
+/-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
     (i : Nat) (a : Inputs) (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     {lm : lease.Mode} (hlm : lmOf d = lm)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
-  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr ⟨hlm, hexp⟩) hprefix hs hf
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hf
 
 end X04
 

@@ -206,7 +206,7 @@ theorem Client.unaryClientInterceptor.wp_proof
     · ileft; iframe; ipureintro; exact He
     · ihave Hres := grpcAttemptErr_arm method addr Rep out Ψe err $$ Hres
       iunfold grpcAttemptErrArm at Hres
-      icases Hres with ⟨%He, #Hse, #Hcl, -, -, -, %d, #Hd, -, -, Heo⟩
+      icases Hres with ⟨%He, #Hse, #Hcl, -, -, -, %d, #Hd, -, Heo⟩
       iright; iframe Hcl Hse
       isplitl []
       · ipureintro; exact He
@@ -319,10 +319,9 @@ theorem Client.unaryClientInterceptor.wp_proof
         ileft; iframe; ipureintro; rfl
       ihave Hres := grpcAttemptErr_arm method addr Rep out Ψe err $$ Hres
       iunfold grpcAttemptErrArm at Hres
-      icases Hres with ⟨%He, #Hse, #Hcl, Hout, #Hnl, -, %d, #Hd, %Hnr, HnrW, Heo'⟩
+      icases Hres with ⟨%He, #Hse, #Hcl, Hout, #Hnl, -, %d, #Hd, HnrW, Heo'⟩
       obtain ⟨Hne, Hce⟩ := He
-      -- (stage B′) a write's connection refuses it at no endpoint: refusal-free endpoints
-      -- (`noRefusalAt`) or flagged entries (`isGrpcRpcsNR`)
+      -- (stage B′) a write's connection refuses it at no endpoint: flagged entries (`isGrpcRpcsNR`)
       -- (K8-51) and, for the interceptor's error outcome, no refusal of a KV method that no
       -- endpoint refuses (`noRefusalFor`)
       ihave ⟨%Hnd, HnrF⟩ : ⌜md = AttemptMode.write → d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
@@ -332,9 +331,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         · ihave Hn := HwN $$ %hmd
           iunfold noRefusalFor at Hn
           ihave %hx : ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ $$ [HnrW]
-          · icases Hn with (%Hp | #Hn)
-            · ipureintro; exact Hnr ⟨(Hw hmd).1, Hp⟩
-            · iapply HnrW $$ Hn
+          · iapply HnrW $$ Hn
           isplitl []
           · ipureintro; intro _; exact hx
           · iintro - -; ipureintro; exact hx
@@ -342,9 +339,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           · ipureintro; intro h; exact absurd h hmd
           · iintro %hk #Hn
             iunfold noRefusalFor at Hn
-            icases Hn with (%Hp | #Hn)
-            · ipureintro; exact Hnr ⟨hk, Hp⟩
-            · iapply HnrW $$ Hn
+            iapply HnrW $$ Hn
       cases err with
       | nil => exact absurd rfl Hne
       | ok ei =>

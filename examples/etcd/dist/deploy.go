@@ -62,8 +62,7 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache) or some of compact, putget and durable, each perhaps with leaseRead; or auth or
-// authLease alone; or lease workloads alone (leaseRead, and leaseCatchup or leaseExpiry: a workload
-// that grants leases runs beside no key writer, and leaseExpiry never beside leaseCatchup).
+// authLease alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(9) {
@@ -94,10 +93,10 @@ func RandomWorkloads(sz Sizes) []Workload {
 			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.LeaseRead})
 			}
-			switch rand.IntN(3) {
-			case 0:
+			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.LeaseCatchup})
-			case 1:
+			}
+			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.LeaseExpiry})
 			}
 		}

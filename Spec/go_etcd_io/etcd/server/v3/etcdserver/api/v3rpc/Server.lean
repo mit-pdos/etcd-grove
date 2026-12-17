@@ -50,7 +50,7 @@ service values above and the `*ClusterServer` `pc` and the `*authMaintenanceServ
 health service's, nothing else; given the service values' method sets (`ServerMethodSets`, Go's
 type checker's facts). The server's resources come back (J8a-3: the progress interval read-only,
 `NewWatchServer` no longer writes it). (2026-11-24) The unary chain is etcd's by identity
-(`etcdUnaryIcs`: the three constructors' closures), what the members' axiom `etcd_noRefusal` reads. -/
+(`etcdUnaryIcs`: the three constructors' closures). -/
 abbrev v3rpc.Server.spec : Prop :=
   v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
   -- the backend stays under its quota (audit phase B3, D19h)

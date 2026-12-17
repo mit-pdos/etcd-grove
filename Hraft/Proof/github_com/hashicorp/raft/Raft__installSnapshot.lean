@@ -8,6 +8,7 @@ through the sink's `Close` (`snapProof.install_commit`), the FSM goroutine's res
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__installSnapshot
 public import Hraft.Proof.github_com.hashicorp.raft.core.SnapFire
 public import Hraft.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
@@ -838,7 +839,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
             have hty : uint.nat lvk.Type' = ek.kind := Hlvk.2.2
             have hT23 : lvk.Type' ≠ W8 2 ∧ lvk.Type' ≠ W8 3 := by
               constructor <;> intro h <;> rw [h] at hty <;>
-                simp only [kCommand, kNoop, kBarrier, kConfig] at hkind <;> word
+                simp only [kCommand, kNoop, kBarrier, kConfig] at hkind <;> (clear_props_except [hty, hkind]; word)
             have hidx : uint.nat lvk.Index' = k := Hlvk.1
             have htk := snapProof.take_ent s.log k ek hek
             by_cases hck : ek.kind = kConfig

@@ -230,8 +230,9 @@ theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF 
       icases HBack with ⟨⟨%σ, %S, HQ, %HSc⟩, Hids, %lm', Hm, %Hrep⟩
       wp_auto
       wp_apply (hspan ctx cd) $$ [$Hctx] as %sp #Hsp
-      iunfold trace.isSpan at Hsp
-      icases Hsp with ⟨%si, %hsi, #HEnd, -⟩
+      ihave #HspR := trace.isSpan_raw (GF := GF) _ $$ Hsp
+      iunfold trace.isSpanRaw at HspR
+      icases HspR with ⟨%si, %hsi, #HEnd, -⟩
       subst hsi
       ipersist c
       ipersist span

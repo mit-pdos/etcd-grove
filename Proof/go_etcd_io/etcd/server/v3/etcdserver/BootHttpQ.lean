@@ -48,7 +48,11 @@ abbrev bootstrap.rtQ (Q : http.HttpPreds GF) : Prop :=
 case `bootstrap` uses, its `http.Client{Transport: prt}` over the `*http.Transport` `rafthttp.NewRoundTripper` returns
 (`cluster_util.go:73-74`, `bootstrap.go:72`). `http.ClientGet_implSpecP` at `rt := interface.mkOk (*http.Transport) #t`
 (`bootstrap.clientGetQ_of`), so it claims no more; stated so that the pin gate resolves the round tripper's
-`RoundTrip` call to `*http.Transport`'s (no `dyn-cb .RoundTrip` finding on the axioms taking it). -/
+`RoundTrip` call to `*http.Transport`'s (no `dyn-cb .RoundTrip` finding on the axioms taking it). (#94 pin32 G3,
+2026-12-17) The round tripper the call takes and the error it returns are marked `callerSupplied` (meaning unchanged,
+`callerSupplied P := P`): in the axioms that take `peerGetQ` as a hypothesis, the round tripper is the hypothesis `rtQ`'s
+(passed through, as their `Prt` slot) and the error is this hypothesis's (`http.ClientGet_implOk`'s statement, witnessed),
+values an axiom's own hypothesis gives (`notes/axiom-review/pin32.md`). -/
 def bootstrap.clientGetQ (Q : http.HttpPreds GF) (H : http.HttpNet GF) : Prop :=
   ∀ (c t : Loc) (tmo : w64) (cr : GoFunc) (a path : GoString),
     http.urlHostOk a → path.head? = some (W8 47) → http.urlPathPlain path →
@@ -56,12 +60,12 @@ def bootstrap.clientGetQ (Q : http.HttpPreds GF) (H : http.HttpNet GF) : Prop :=
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗
           http.clientAt c (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t) tmo cr ∗
           http.redirLastOk cr ∗
-          http.roundTripperOkP Q H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t) ∗
+          callerSupplied (http.roundTripperOkP Q H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t)) ∗
           http.httpProtoAtP Q a (H.proto a) }}
         (App (App (Val _root_.Perennial.net.http.Client.Get.impl) (Val #c))
           (Val #(go!"http://" ++ a ++ path)))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-          ⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∨
+          ⌜err ≠ GoInterface.nil⌝ ∗ callerSupplied (http.errStrOk err) ∨
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γk : GName) (st : w64) (rd : GoInterface),
             http.respAt resp st rd (fun hc => ∃ hs, (H.proto a).rhdr (http.getReq a path) hs ∧ http.srvView hs hc) ∗
             (□ ∃ w, (H.proto a).resp (http.getReq a path) γk st w) ∗

@@ -17,6 +17,7 @@ The proof follows the code's four loops (lemmas in `NewChainsLemmas.lean`):
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import PorcupineDag.Spec.github_com.anishathalye.porcupine.newChains
 public import PorcupineDag.Spec.github_com.anishathalye.porcupine.chains__computeFirstUnk
 public import PorcupineDag.Spec.github_com.anishathalye.porcupine.chains__addToFrontier
@@ -497,7 +498,7 @@ theorem newChains.wp_proof
         · -- every client looked at: `nDeps[i]` is the count
           have hjc : sint.nat jv = cs.length := by
             have : sint.nat jv = (sint.Z jv).toNat := rfl
-            omega
+            omega_only [this, Hj, Hif, hncZ]
           have hndv : sint.Z ndv = (deps h cs (List.replicate cs.length 0) (sint.nat iv) : Int) := by
             rw [Hj.2.2, hjc, deps_init hl]
           ihave Hfus := Hfus $$ %co0 Hfl
@@ -519,17 +520,17 @@ theorem newChains.wp_proof
             ipureintro; exact Hcoo
           ihave Hch := chains_close ch_ptr chV clsl h cs st1
             { st1 with nDeps := st1.nDeps.set (sint.Z iv).toNat ndv } cvs (sint.Z iv)
-            { cv with nDeps' := ndv } Hchcl ⟨Hcvslen, Hnum⟩ (by omega)
+            { cv with nDeps' := ndv } Hchcl ⟨Hcvslen, Hnum⟩ (by omega_only [hbi, hclsl, Hcvslen])
             (fun k hk cv => clientOwn_nDeps_ne h cs st1 _ _ k hk cv) $$ [Hchp Hfr Hcap Hcv Hw Hrest Hc]
           · iframe
-          have hi1 := sint_add_one (a := iv) Hi.1 (by omega)
+          have hi1 := sint_add_one (a := iv) Hi.1 (by omega_only [hbi, hclsl, hnc62])
           wp_for_post
           iframe
           iexists iv + W64 1, { st1 with nDeps := st1.nDeps.set (sint.Z iv).toNat ndv }
           rw [hi1.2]
           iframe
           ipureintro
-          exact ⟨by omega, by omega, ncInv_step Hi.2.2 hin Hst1 _ (fun _ => hndv)⟩
+          exact ⟨by omega_only [hi1.1, hbi, hclsl], by omega_only [hi1.1, hbi, hclsl], ncInv_step Hi.2.2 hin Hst1 _ (fun _ => hndv)⟩
       · -- no operations: `nDeps` stays `0`
         have hl0 : (chain cs (sint.nat iv)).length = 0 := by
           have : ¬ (0 < sint.Z cv.cltOps'.len) := by simpa using Hif
@@ -699,7 +700,7 @@ theorem newChains.wp_proof
     -- the result
     have hjn : sint.nat jv = cs.length := by
       have : sint.nat jv = (sint.Z jv).toNat := rfl
-      omega
+      omega_only [this, Hj, Hif, hncZ]
     rw [hjn] at Hj
     iunfold chainsOwnCl at Hch
     icases Hch with ⟨%chV, Hchp, %Hchcl, Hrep⟩

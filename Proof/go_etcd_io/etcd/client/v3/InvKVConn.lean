@@ -2048,11 +2048,11 @@ theorem attemptPre_attempt {Req Rep : ProtoMsg GF} (conn : Loc) (om : GrpcMd) (v
   iexact h
 
 /-- **No endpoint of `addr` answers `method` with a refusal** (persistent; D29; stage B′,
-2026-11-28): every endpoint is refusal-free (`noRefusalAt`, the in-process members' certificate) or
-serves `method` at a flagged entry (`isGrpcRpcsNR`); either way the attempt contract
-(`grpcInvokerOk`) excludes a refusal of a `kvMethod` call. -/
+2026-11-28): every endpoint serves `method` at a flagged entry (`isGrpcRpcsNR`), so the attempt
+contract (`grpcInvokerOk`) excludes a refusal. (Until 2026-12-17, #92, also a disjunct of refusal-free
+endpoints, the in-process members' certificate.) -/
 def noRefusalFor (method : GoString) (addr : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addr, noRefusalAt a⌝ ∨ isGrpcRpcsNR addr method)
+  iprop(isGrpcRpcsNR addr method)
 
 instance noRefusalFor_persistent (method : GoString) (addr : List GoString) :
     Persistent (noRefusalFor (GF := GF) method addr) := by
@@ -2060,8 +2060,7 @@ instance noRefusalFor_persistent (method : GoString) (addr : List GoString) :
 
 /-- **The retry interceptor's error outcome** (k8s 7e-1): the caller's `Ψe` at a returned error's
 description when it is a handler's (`handlerDescs`), for a KV method that no endpoint refuses
-(`noRefusalFor`: refusal-free endpoints, `noRefusalAt`, or the method's entries flagged as never
-refusing, `isGrpcRpcsNR`, since K8-51; the token refresh, whose error is not an attempt's, follows
+(`noRefusalFor`: the method's entries flagged as never refusing, `isGrpcRpcsNR`, since K8-51; the token refresh, whose error is not an attempt's, follows
 only a refusal). The
 error is then the last attempt's (a wait's error is a context error's, never a handler's
 description: `waitRetryBackoff.spec`), with the invoker's outcome (`grpcInvokerOk`). -/
@@ -2176,20 +2175,12 @@ inductive AttemptMode where
 of `Put`, `DeleteRange` and `Txn` at once; and (K8-51) of `Range`, whose error outcome
 (`ifcErrOut`) a reader of a future revision needs (`kvWriteNR_range`). -/
 def kvWriteNR (addr : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addr, noRefusalAt a⌝ ∨ (isGrpcRpcsNR addr go!"/etcdserverpb.KV/Put" ∗
+  iprop(isGrpcRpcsNR addr go!"/etcdserverpb.KV/Put" ∗
     isGrpcRpcsNR addr go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcsNR addr go!"/etcdserverpb.KV/Txn" ∗
-    isGrpcRpcsNR addr go!"/etcdserverpb.KV/Range"))
+    isGrpcRpcsNR addr go!"/etcdserverpb.KV/Range")
 
 instance kvWriteNR_persistent (addr : List GoString) : Persistent (kvWriteNR (GF := GF) addr) := by
   unfold kvWriteNR; infer_instance
-
-/-- Refusal-free endpoints refuse no write. -/
-theorem kvWriteNR_of_pure (addr : List GoString) (h : ∀ a ∈ addr, noRefusalAt a) :
-    ⊢ kvWriteNR (GF := GF) addr := by
-  unfold kvWriteNR
-  iintro
-  ileft
-  ipureintro; exact h
 
 /-- A `*kv`'s write method is refused by no endpoint. -/
 theorem kvWriteNR_for (addr : List GoString) (method : GoString)
@@ -2197,21 +2188,18 @@ theorem kvWriteNR_for (addr : List GoString) (method : GoString)
       method = go!"/etcdserverpb.KV/Txn") :
     kvWriteNR (GF := GF) addr ⊢ noRefusalFor method addr := by
   unfold kvWriteNR noRefusalFor
-  iintro (%H | ⟨#Hp, #Hd, #Ht, -⟩)
-  · ileft; ipureintro; exact H
-  · iright
-    rcases hm with rfl | rfl | rfl
-    · iexact Hp
-    · iexact Hd
-    · iexact Ht
+  iintro ⟨#Hp, #Hd, #Ht, -⟩
+  rcases hm with rfl | rfl | rfl
+  · iexact Hp
+  · iexact Hd
+  · iexact Ht
 
 /-- A `*kv`'s `Range` is refused by no endpoint (K8-51). -/
 theorem kvWriteNR_range (addr : List GoString) :
     kvWriteNR (GF := GF) addr ⊢ noRefusalFor go!"/etcdserverpb.KV/Range" addr := by
   unfold kvWriteNR noRefusalFor
-  iintro (%H | ⟨-, -, -, #Hr⟩)
-  · ileft; ipureintro; exact H
-  · iright; iexact Hr
+  iintro ⟨-, -, -, #Hr⟩
+  iexact Hr
 
 /-- The request's precondition in a mode. -/
 def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : List GoInterface)
@@ -2248,7 +2236,7 @@ instance etcdInterceptorOkM_persistent (md : AttemptMode) (ic : GoFunc) :
 
 /-- **The retry interceptor's contract for a write on a refusal-free connection** (persistent;
 2026-10-21, D29): as `etcdInterceptorOk`, for the caller's ordinary `▷ Spec m Φ`, whatever the
-retry bound, when every address of the connection is refusal-free (`noRefusalAt`) and the call
+retry bound, when no address of the connection refuses the method (`noRefusalFor`) and the call
 options hold only scalars (`scalarOpts`): the call's policy is the default `nonRepeatable`, and
 the interceptor sends it again only after a refusal, which such a connection never returns. -/
 def etcdInterceptorOkW (ic : GoFunc) : IProp GF := etcdInterceptorOkM .write ic

@@ -64,6 +64,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofLent
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
+  icases Hhspec with ⟨#Hhspec, -⟩
   wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe

@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist`: the distributed etcd theorem, stated (DRAFT)
+# `etcd/dist`: the distributed etcd theorem
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
 `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics, `etcdNetExtsReal`),
 for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
 below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
-Not proved yet.
+The crash proof is in `dist/crash/m1/Results.lean` and the no-crash proof in
+`dist/TopLevelRobustness.lean` under `Proof/`.
 
 **For every deployment** of one etcd cluster and its clients -- `k ≥ 1` members, each running
 `examples/etcd/dist/server` on a machine of its own **that may crash at any step and restart** (with the
@@ -20,6 +21,12 @@ any member, every fault the net extension allows: bytes delayed, a direction cut
 dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 48`) steps along which
 every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine is stuck
 or has an unrecovered panic**. Each client panics if its check fails, so no check fails.
+
+**Not covered by the executable checks**
+- In `authLease`, root checks the attachment of a present `z/lease` after u's refused revoke.
+  Root accepts an empty Get without checking whether Lz expired. The proof establishes that
+  Lz is absent in the state of that empty Get. The theorem makes no separate assertion
+  about the disappearance of `z/lease` after expiry.
 
 **The two bounds** (`Robust`'s; `TopLevelDefs.lean`, `notes/etcd-dist-plan.md` §14):
 - `etcdThreads = 2 ^ 28`, a bound on the execution (one where a machine reaches `2 ^ 28` live threads is
@@ -42,7 +49,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
 - *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
-  `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim assumption `Hexp`, #89); its `peerRequests` field is `True`, a
+  `diskOk`, `leasePeersOk`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
@@ -78,12 +85,15 @@ only fail, not after); no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); a cras
 is not torn (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core
 but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame).
 
-**What the semantics assumes**:
-- the request ids' issue record survives a machine's crash and must tell a restarted member's generator
-  from the one before the crash: today it keys generators by heap address and has no crash
-  interpretation, so the crash statement is **not provable over today's extension** (stage D4b keys it
-  by incarnation). The idutil model's clock assumption (the wall clock does not step back across a
-  restart, `nonissues/etcd-request-id-restart-reuse.md`) then spans machine restarts.
+**Request IDs and token prefixes**
+- The request ID issue record survives a crash. `idIssue_crash_interp` distinguishes
+  incarnations of a restarted generator. The clock assumption spans restarts
+  (`nonissues/etcd-request-id-restart-reuse.md`). Validation requires distinct low 16
+  bits of member IDs, and distinct low 15 bits when a workload grants leases because
+  the server clears the sign bit of generated lease IDs.
+- The simple token provider assumes that successful prefix generation never repeats
+  a previously issued prefix, even after a token expires. The implementation samples
+  with replacement. See `nonissues/etcd-auth-withroot-token-collision-panic.md`.
 
 **Not covered**: gRPC over TLS (etcd's TLS client listeners, served through `grpc.Server.ServeHTTP`); the deployments serve plaintext gRPC only.
 
@@ -128,9 +138,6 @@ def etcd_robust.spec : Prop :=
     -- bootstrap's log at Go's peers and contexts; the environment and workload assumptions not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
-    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
-    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
-    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -161,9 +168,6 @@ def etcd_robust_nocrash.spec : Prop :=
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
-    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
-    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
-    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)

@@ -12,6 +12,7 @@ peer's token), and takes the next step (`next`, `adopt`) or decides (`fast`, `sl
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import QuePaxa.Proof.raxos.Proposer.Esp
 public import QuePaxa.Proof.raxos.Proposer.Conv
 public import QuePaxa.Proof.raxos.Proposer.Collect
@@ -767,7 +768,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     iframe
     iexists n + W64 1, na + W32 1
     have Hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
-    have Hn2 : c.n - (sint.nat n + 1) = c.n - 1 - sint.nat n := by omega
+    have Hn2 : c.n - (sint.nat n + 1) = c.n - 1 - sint.nat n := by omega_only [Hjn]
     rw [Hn1, Hn2]
     iframe
     isplitl [Hwg]
@@ -973,8 +974,8 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iexists i + W64 1, b
             iframe
             ipureintro
-            refine ⟨by word, by word, Hi6.2.2.1, fun m st' hm hst' => ?_⟩
-            have Hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
+            refine ⟨by (clear_props_except [Hi6, hi2, HszR]; word), by (clear_props_except [Hi6, hi2, HszR]; word), Hi6.2.2.1, fun m st' hm hst' => ?_⟩
+            have Hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by (clear_props_except [Hi6, hi2]; word)
             rw [Hi1] at hm
             by_cases hmi : m < sint.nat i
             · exact Hi6.2.2.2 m st' hmi hst'
@@ -1260,7 +1261,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iframe
             iframe #
             ipureintro
-            exact ⟨by word, by word, Hadp.2.2.1, Hadp.2.2.2⟩
+            exact ⟨by (clear_props_except [Hadp, hi2, HszR]; word), by (clear_props_except [Hadp, hi2, HszR]; word), Hadp.2.2.1, Hadp.2.2.2⟩
         · rw [_root_.decide_eq_false hi2]
           simp only [intoVal_eq_iff, Bool.false_eq_true, _root_.decide_false, ↓reduceIte,
             _root_.decide_true]

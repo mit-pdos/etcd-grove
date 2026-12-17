@@ -93,7 +93,7 @@ theorem Client.Get.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       iapply sortNamesIf_false
     ipureintro
     refine ⟨?_, rfl⟩; unfold opGetPanics opFold OpFull.newOp; simp [withRevM, withLimitM]
-  icases Hout with (⟨%Herr, %m, %σ, Hm, #HQ, %Hσ⟩ | ⟨⟨%Herr, %Hrn⟩, #Hke, #Heo⟩)
+  icases Hout with (⟨%Herr, %m, %σ, Hm, #HQ, %Hσ⟩ | ⟨⟨%Herr, %Hrn⟩, #Hke, Heo⟩)
   · subst Herr
     obtain ⟨hsel, -, hrevσ, hle, hb, hvals⟩ := Hσ
     have hbr : (withRevM opts.Revision' (OpFull.getInit key)).base.rev = opts.Revision' := rfl
@@ -201,11 +201,11 @@ theorem Client.Get.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     isplitl []
     · ipureintro; exact Hce
     -- the future-revision error's soundness (GAP-1's hypothesis)
-    iintro %Hg
+    iintro %Hg Hlive
     have hck : v3rpc.rangeCheck
         (rangeWireOf (opGetModel key [withRevM opts.Revision', withLimitM (W64 1)])) = none := by
-      rw [rangeWireOf_getKey1]; exact rangeCheck_getKey1 key _ Hg.1
-    ihave Ho := Heo $$ %(And.intro hck Hg.2)
+      rw [rangeWireOf_getKey1]; exact rangeCheck_getKey1 key _ Hg
+    ihave Ho := Heo $$ %hck Hlive
     iunfold k8s.rangeErrSound at Ho
     iunfold k8s.rangeErrSound
     icases Ho with ⟨%dd, #Hdd, #Ho, #Hoc⟩

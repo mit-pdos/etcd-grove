@@ -182,14 +182,14 @@ theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed)
   iexact Hrl
 
 set_option maxHeartbeats 3200000 in
-/-- `restart_linkedPreH_lx` at the deployment's own lease mode, with the workload assumption `hexp`. -/
+/-- `restart_linkedPreH_lx` at the deployment's own lease mode. -/
 theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hlm : lmOf d = lm) (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm :=
-  restart_linkedPreH_lx c d bl i a Hd hs (Or.inr ⟨hlm, hexp⟩) hprefix hb hso
+  restart_linkedPreH_lx c d bl i a Hd hs (Or.inr hlm) hprefix hb hso
 
 end X04
 end member

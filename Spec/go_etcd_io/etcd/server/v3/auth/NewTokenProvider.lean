@@ -68,7 +68,7 @@ abbrev auth.NewTokenProvider.specAt : Prop :=
   {{ (tp err : GoInterface), RET (PairV #tp #err);
       ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
       ((⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∗ (⌜err = GoInterface.nil⌝ -∗ auth.tokenProviderOff tp)) ∨
-        ∃ (p : Loc), ⌜err = GoInterface.nil ∧
+        ∃ (p : Loc), ⌜p ≠ null ∧ err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
           auth.tsF go!"indexWaiter" p ↦□ iw ∗ auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}
 

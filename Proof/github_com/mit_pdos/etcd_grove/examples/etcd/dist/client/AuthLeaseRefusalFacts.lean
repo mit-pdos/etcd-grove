@@ -1,7 +1,7 @@
 /-
 **authlease's refusals** (auth-lease S4, item 9; what `run` hands the checks): the caller's premises of
-`noAuth` and `foreign` (no lease check passes for the principal: the auth state fixed after the set-up,
-`akAuthFixed`, and the cell's lessor-side facts, `Holds.lean`), and the updates of the refused writes
+`noAuth` and `foreign` (the fixed auth state rules out a check on the forbidden key), and the
+updates of the refused writes
 under the cell (u's leased put of `a/x` with `Lz` and its revocation of `Lz`; the revocations of `Lu` by
 `v`, the client with no token and the one with the invalid token), each refuted at its grant
 (`akGrantedL_of_writeGrantG`, `not_akGrantedL_lease`). Lean-first (no Rocq counterpart).
@@ -44,7 +44,7 @@ theorem not_adminOk_setupSt (r : Nat) (info : go_etcd_io.etcd.server.v3.auth.Aut
 
 /-- u may not read a key outside `[a, b)`, v no key, at `setupSt`. -/
 theorem not_permitted_setupSt (r : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (k : GoString)
-    (hk : k ≠ []) (hu : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v") :
+    (hu : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v") :
     ¬ auth.permitted (setupSt r) (auth.authInfoM info) k [] .read := by
   intro hp
   rcases hp with hen | hg
@@ -128,6 +128,60 @@ theorem noAuth_refutes (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
     exfalso
     rcases hwho with rfl | rfl <;> rcases Hw.2 with h | h <;> exact absurd h (by decide)
 
+/-- A successful TTL read cannot return a key that the requesting user may not read.
+This uses the check on the actual returned keys and permits an empty result after expiry. -/
+theorem foreign_key_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ : ReqNames)
+    (Lset : List EntryModel) (n : Nat) (who forbidden : GoString) (hγa : E.authMode = .on γa)
+    (hwho : (who = go!"u" ∧ ¬ inRangeK forbidden) ∨ who = go!"v") :
+    akAuthFixed (GF := GF) γa ρ Lset n ∗ □ (srvTLSId s -∗ False) ⊢
+      □ ∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗
+        ∀ (tok : Option GoString) (keys : List GoString), ⌜k ∈ keys⌝ -∗ akTokSeen γa who tok -∗
+        leaseCheckFrom (srvTLSId s) E tok n (fun info =>
+          [∗list] j ∈ keys, auth.permVerdictFrom E.authMode n info j [] .read GoInterface.nil) ={⊤}=∗ False := by
+  have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
+  iintro ⟨#Hf, #Htls⟩ !> %k %hbad %tok %keys %hmem #Hs Hck
+  iunfold leaseCheckFrom at Hck
+  icases Hck with (Hen | ⟨%info, #Hpb, Hv⟩)
+  · rw [hγa]
+    unfold auth.enabledVerdictFrom
+    icases Hen with ⟨%j, %st, #Hst, %Hj⟩
+    imod (fixed_state γa ρ Lset n j st Hj.1) $$ [Hf Hst] with %Hr
+    · iframe #
+    obtain ⟨r, hr⟩ := Hr
+    subst hr
+    simp [setupSt] at Hj
+  ihave #Hpb' := Hpb $$ %hon
+  rw [hγa] at *
+  ihave %Hw := princ_who s γa who tok info $$ [Hpb' Hs Htls]
+  · iframe #
+  have hu : info.Username' = go!"u" ∨ info.Username' = go!"v" := by
+    rcases Hw.2 with h | h
+    · left; rw [Hw.1, h]
+    · right; rw [Hw.1, h]
+  icases Hv with (Had | HKi)
+  · iunfold adminVerdictFrom at Had
+    unfold auth.adminVerdictFrom
+    icases Had with ⟨%i, %st, #Hst, %Hi⟩
+    imod (fixed_state γa ρ Lset n i st Hi.1) $$ [Hf Hst] with %Hr
+    · iframe #
+    obtain ⟨r, hr⟩ := Hr
+    subst hr
+    exact absurd (Hi.2 rfl) (not_adminOk_setupSt r info hu)
+  ihave Hp := BigSepL.bigSepL_mem hmem $$ HKi
+  unfold auth.permVerdictFrom
+  icases Hp with ⟨⟨%i, %st, #Hst, %Hi⟩, -, -⟩
+  imod (fixed_state γa ρ Lset n i st Hi.1) $$ [Hf Hst] with %Hr
+  · iframe #
+  obtain ⟨r, hr⟩ := Hr
+  subst hr
+  have hu' : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v" := by
+    rcases hwho with ⟨rfl, hnk⟩ | rfl
+    · have h : k = forbidden := hbad.resolve_left (by decide)
+      subst h
+      exact Or.inl ⟨Hw.1, hnk⟩
+    · exact Or.inr Hw.1
+  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hu')
+
 /-- **`foreign`'s refutation of a passed lease check over a held lease** (u against `Lz`, v against
 `Lu`): auth enabled, the principal no admin, and its keys verdict over the held lease refuted
 (`holds_refutes_keys`), at the main thread's unpermitted revocation `γc.a`. -/
@@ -184,7 +238,7 @@ theorem foreign_check_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
     rcases hwho with ⟨rfl, hnk⟩ | rfl
     · exact Or.inl ⟨Hw.1, hnk⟩
     · exact Or.inr Hw.1
-  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hk hu')
+  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hu')
 
 /-- `holdsFrom` from a later index on. -/
 theorem holdsFrom_mono (γc : CellNames) (γl : GName) (m i : Nat) (id : w64) (k : GoString) (hmi : m ≤ i) :
@@ -195,9 +249,9 @@ theorem holdsFrom_mono (γc : CellNames) (γl : GName) (m i : Nat) (id : w64) (k
   iintro !> %j %σl %hj Ha Ham
   iapply Hh $$ %j %σl %(Nat.le_trans hmi hj) Ha Ham
 
-/-- **`foreign`'s two lessor-side premises** (see `foreign.spec`), at `R` the main thread's unpermitted
-revocation: the keys verdict of a passed `TimeToLive` over the held lease, and a passed listing (which
-lists the held lease, `holds_listed`), are refuted. -/
+/-- Under the additional `holdsFrom` premise, an attachment persists through lessor reads.
+This rules out a successful TTL read with keys or a listing, even for the older checks.
+Expiry means that the workload can no longer provide that premise. -/
 theorem foreign_reads_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ : ReqNames)
     (Lset : List EntryModel) (n : Nat) (who : GoString) (γc : CellNames) (γl : GName) (m : Nat)
     (id : w64) (k : GoString) (hγa : E.authMode = .on γa) (hk : k ≠ [])
@@ -342,13 +396,14 @@ theorem refused_update (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
     (Lset : List EntryModel) (n : Nat) (who : GoString) (γc : CellNames) (op : KVOp)
     (k : GoString) (L : w64) (pre : List w64) (ps0 : List Nat) (Q : KVState → IProp GF)
     (hγa : E.authMode = .on γa) (hop : opChecksLease s E ρ op L)
-    (hcell : ∀ σ ids ps gs d, CellOk σ ids ps gs d → pre <+: ids → ps0.length ≤ ps.length →
+    (hcell : ∀ σ ids ps gs d, CellOk σ ids ps gs d → pre <+: ids → ps0.length ≤ ps.length → L ∈ σ.leases.ids →
       leaseOf k σ.kvs = some L ∧ L ≠ W64 0)
-    (hwho : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v" ∨ (who = go!"u" ∧ ¬ inRangeK k)) :
+    (hwho : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v" ∨ (who = go!"u" ∧ ¬ inRangeK k))
+    (hskip : ∀ σ : KVState, L ∉ σ.leases.ids → kvOpStep op σ = σ) :
     cellInv ρ.kv γc ∗ monoListLbOwn γc.ids pre ∗ monoListLbOwn γc.ps ps0 ∗
       akAuthFixed (GF := GF) γa ρ Lset n ∗ □ (srvTLSId s -∗ False) ⊢
       □ ∀ (conn : Loc) (ctx : GrpcMd), attemptTokOk conn (akTokP γa who) -∗
-        ⌜ctx = akOut who⌝ -∗ clientOpAuOn (srvTLSId s) E ρ conn ctx op Q := by
+        ⌜ctx = akOut who⌝ -∗ clientOpAuOn (srvTLSId s) E ρ conn ctx op (orMissing L Q) := by
   iintro ⟨#Hinv, #Hi0, #Hp0, #Hf, #Htls⟩ !> %conn %ctx #Htk %hout
   iunfold clientOpAuOn
   iexists Lset
@@ -356,15 +411,15 @@ theorem refused_update (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
   · iunfold akAuthFixed at Hf
     icases Hf with ⟨-, -, #Hl, -⟩
     iexact Hl
-  ihave #Hau := cell_refusedAu ρ.kv γc op (clientGrant (srvTLSId s) E ρ conn ctx op Lset) Q $$ []
+  ihave #Hau := cell_refusedLeaseAu ρ.kv γc op (clientGrant (srvTLSId s) E ρ conn ctx op Lset) Q L hskip $$ []
   · isplitl []
     · iexact Hinv
-    iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
+    iintro !> %σ %ids %ps %gs %d %HS %hlive Hids Ha HG
     ihave %Hpre := ids_of_lb γc ids pre $$ Hids Hi0
     iunfold cellAuth at Ha
     icases Ha with ⟨Hp, -, -, -⟩
     ihave %Hps := len_of_lb γc ps ps0 $$ Hp Hp0
-    obtain ⟨hk, hL⟩ := hcell σ ids ps gs d HS Hpre Hps
+    obtain ⟨hk, hL⟩ := hcell σ ids ps gs d HS Hpre Hps hlive
     iunfold clientGrant at HG
     icases HG with ⟨%md, #Hmd, HG⟩
     icases hop _ _ _ $$ HG with ⟨%rq, %hrq, HG⟩
@@ -383,7 +438,7 @@ theorem revokeLu_update (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ
     cellInv ρ.kv γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.ps ps0 ∗
       akAuthFixed (GF := GF) γa ρ Lset n ∗ □ (srvTLSId s -∗ False) ⊢
       □ ∀ (conn : Loc) (ctx : GrpcMd), attemptTokOk conn (akTokP γa who) -∗
-        ⌜ctx = akOut who⌝ -∗ clientOpAuOn (srvTLSId s) E ρ conn ctx (.leaseRevoke Lu) (revoked γc) := by
+        ⌜ctx = akOut who⌝ -∗ clientOpAuOn (srvTLSId s) E ρ conn ctx (.leaseRevoke Lu) (orMissing Lu (revoked γc)) := by
   iintro ⟨#Hinv, #Hi0, #Hp0, #Hf, #Htls⟩ !> %conn %ctx #Htk %hout
   iunfold clientOpAuOn
   iexists Lset

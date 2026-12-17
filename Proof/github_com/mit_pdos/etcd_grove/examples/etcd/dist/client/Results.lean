@@ -8,8 +8,7 @@ named `Results.lean`, not `LeaseResults.lean`, because `etc/proof_roots.py` take
 `Results`/`TopLevelRobustness` files only):
 - `wp_RunLeaseRead` (a cluster at lease mode `none`): `leaseReadCheck` over `newClient`, `leaseList.spec`
   (`Client_LeaseLeases_dist`), `Client_LeaseTimeToLive_dist`;
-- `wp_RunLeaseCatchup` (lease mode `mono`): `leaseGrant.specMono` (`Lease_Grant_dist`), `leaseList.specGranted`
-  (`Lease_LeasesGranted_dist`);
+- `wp_RunLeaseCatchup` (lease mode `revocable`): the first and confirming grants order two listings.
 - `wp_RunLeaseExpiry` (lease mode `revocable`): `leaseGrant.spec` (`Lease_GrantLive_dist`), `leaseList.specLive`
   (`Lease_LeasesLive_dist`), `gone`.
 The client's `newClient` is over `etcdstart`'s linked `NewClients`,
@@ -24,6 +23,9 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.GrantBarrier
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.catchupMissing
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.catchupResult
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseReadCheck
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseGrant
@@ -87,14 +89,22 @@ theorem wp_RunLeaseRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
       (view.Client_LeaseTimeToLive_dist.wp_proof client.v3.lessor.wp_TimeToLive) Client.Close.wp_proof)
     checked.wp_proof ended.wp_proof
 
-/-- **`RunLeaseCatchup`, linked** (lease mode `mono`), at `Lease_Grant_dist` and `Lease_LeasesGranted_dist`. -/
-theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
-  RunLeaseCatchup.wp_proof wp_newClientDist
-    (leaseGrant.wp_proofMono context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      (view.Lease_Grant_dist.wp_proof client.v3.lessor.wp_Grant))
-    (leaseList.wp_proofGranted context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      (view.Lease_LeasesGranted_dist.wp_proof client.v3.lessor.wp_Leases))
-    listed.wp_proof checked.wp_proof ended.wp_proof time.wp_Sleep Client.Close.wp_proof
+/-- The revocable catch-up driver with the log-ordered grant registered by its deployment. -/
+theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hentry : grantBarrierEntry (GF := GF) (hG := hG)) :
+    RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
+  have wpL : leaseList.specLive (GF := GF) (hG := hG) :=
+    leaseList.wp_proofLive context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+      (view.Lease_LeasesLive_dist.wp_proof client.v3.lessor.wp_Leases)
+  have wpB : leaseGrant.specBarrier (GF := GF) (hG := hG) :=
+    leaseGrant.wp_barrier context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+      client.v3.lessor.wp_Grant hentry
+  RunLeaseCatchup.wp_proof wpB wp_newClientDist
+    (leaseGrant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+      (view.Lease_GrantLive_dist.wp_proof client.v3.lessor.wp_Grant))
+    wpL listed.wp_proof (catchupMissing.wp_proof wpB wpL listed.wp_proof)
+    (catchupResult.wp_proof checked.wp_proof (gone.wp_proof wpL listed.wp_proof time.wp_Sleep))
+    ended.wp_proof time.wp_Sleep Client.Close.wp_proof
 
 /-- **`RunLeaseExpiry`, linked** (lease mode `revocable`), at `Lease_GrantLive_dist` and
 `Lease_LeasesLive_dist`. -/

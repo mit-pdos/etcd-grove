@@ -57,7 +57,7 @@ abbrev auth.newTokenProviderSimple.specAt : Prop :=
   {{ (p : Loc), RET #p; auth.tsF go!"indexWaiter" p ↦□ iw ∗
       ((⌜sint.Z ttl ≤ 0⌝ ∗
           auth.tsF go!"simpleTokenKeeper" p ↦{DFrac.own (1 : Qp).half} (null : Loc)) ∨
-        auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}
+        ⌜p ≠ null⌝ ∗ auth.simpleOk p γt γf ∗ auth.simpleAdmin p) }}
 
 end spec
 

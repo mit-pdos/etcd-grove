@@ -231,7 +231,7 @@ theorem Apply_revokeSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG) tru
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV { E with win := wn } Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
-        E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
+        E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         L hs ∗
@@ -566,7 +566,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
             exact congrArg Prod.fst (ilModel_revoke γr k0 A m rq lid Htyp hdata hdec hr hlid hv
               (Hxch.symm.trans Hch) (by rw [hpreE, List.nil_append]; exact hrs)
               (by rw [hpreE, List.nil_append, ← hSm']; exact hyes) hmem)
-          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ (fun h => (HEo.2.2.1.2.2.2.1.1 h).1) ?_
+          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ _ ?_
           · intro _ hmem id
             change id ∈ (appliedTableM γr (A ++ [m])).ids ↔ _
             rw [hnew hmem]
@@ -703,7 +703,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
       ihave HAu := authnArM_of_ne E.authOn E ar rq out (by rw [hk]; decide)
       isimp only [hAuthOn] at HAu
       ihave HGA0 := grantArM_not_grantW E ar rq out (by rw [hk]; decide)
-      ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+      ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
       ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
           ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
           unbumpWit ρ.lw ∗ srvTag E γr (A ++ [m]) ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout Hskip]
@@ -775,6 +775,9 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
       have Har0 : ar ≠ null := Hif
       ihave HGA := HGA0 $$ %Har0
       ihave HVA := HVA0 $$ %Har0
+      irevert HVA
+      rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm (by rw [hgr.1]; decide)), appliedTableM, hpreE, List.nil_append]
+      iintro HVA
       ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Perrs
       icases Hei with ⟨⟨%ens, #Hens, %Hensp⟩, -⟩

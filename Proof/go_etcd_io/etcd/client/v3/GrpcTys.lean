@@ -230,6 +230,29 @@ theorem etcdTys_reg : ∀ (n : GoString) (Req Rep : ProtoMsgT GF), etcdTys (GF :
   rw [h]
   exact etcdTyOf_eq pbAuthenticateRequestT_reg pbAuthenticateResponseT_reg rfl rfl
 
+/-! ### etcd's KV methods, never refusing (#92, 2026-12-17)
+
+An auth-off member's five KV methods never refuse (their run contracts through etcd's unary chain,
+`client.etcd_putRunNRM`, ...), so its single-process start flags them (`grpcStartSvc … etcdKVNR`,
+`client.etcd_kv_startedNR`), and a client of the member reads the flag (`etcdKVNRAt`), in place of a
+retired certificate. -/
+
+/-- **The names of etcd's KV methods** (`Put`, `Range`, `DeleteRange`, `Txn`, `Compact`): the flags
+of an auth-off member's table (`grpcStartSvc`'s `nrs`). -/
+def etcdKVNR (n : GoString) : Bool :=
+  decide (n ∈ [go!"/etcdserverpb.KV/Put", go!"/etcdserverpb.KV/Range",
+    go!"/etcdserverpb.KV/DeleteRange", go!"/etcdserverpb.KV/Txn", go!"/etcdserverpb.KV/Compact"])
+
+/-- **etcd's five KV methods at `a` never refuse** (persistent; the flags, `isGrpcRpcNR`, that a client
+of the member reads: `isGrpcRpcsNR [a]`). -/
+def etcdKVNRAt (a : GoString) : IProp GF :=
+  iprop(isGrpcRpcNR a go!"/etcdserverpb.KV/Put" ∗ isGrpcRpcNR a go!"/etcdserverpb.KV/Range" ∗
+    isGrpcRpcNR a go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcNR a go!"/etcdserverpb.KV/Txn" ∗
+    isGrpcRpcNR a go!"/etcdserverpb.KV/Compact")
+
+instance etcdKVNRAt_persistent (a : GoString) : Persistent (etcdKVNRAt (GF := GF) a) := by
+  unfold etcdKVNRAt; infer_instance
+
 end defs
 
 end EtcdGrove

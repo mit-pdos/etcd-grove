@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvWatch
 public import Proof.go_etcd_io.etcd.client.v3.WatchCheck
 public import Proof.go_etcd_io.etcd.client.v3.WatchStateDefs
 public import Proof.context.WatchCtx
+public import Perennial.Proof.CallerSupplied
 
 @[expose] public section
 
@@ -67,7 +68,8 @@ response is one firing of the update and a read of that state from the cursor's 
 has events, carries the check of its stream's create (`watchCheckedD`): some member of the endpoints passed it
 for the user `""` or the principal's, at the auth history after a committed prefix extending `L₀`. The channel
 spans the watcher's reconnections, as `Watch_dist`'s; each re-created stream is checked again, at the member
-it reaches. A refused create gives no response with events (the error arm, or the channel's close). -/
+it reaches. A refused create gives no response with events (the error arm, or the channel's close).
+The caller's rep (`watchUserAt cl w eps V Γ cfg`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev WatchOn_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (L₀ : List EntryModel)
@@ -77,7 +79,7 @@ abbrev WatchOn_dist.spec : Prop :=
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOkS (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchUserAt cl w eps V Γ cfg ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ callerSupplied (watchUserAt cl w eps V Γ cfg) ∗
       watchFloorsD eps Γ γR L₀ ∗
       EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
       ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧

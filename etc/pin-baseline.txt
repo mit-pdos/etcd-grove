@@ -4,167 +4,173 @@
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
 dyn bootstrap.wp_proofOne .?
-dyn bootstrap.wp_proofOne .Add
-dyn bootstrap.wp_proofOne .Error
-dyn bootstrap.wp_proofOne .Is
-dyn bootstrap.wp_proofOne .Observe
-dyn bootstrap.wp_proofOne .OnPreCommitUnsafe
-dyn bootstrap.wp_proofOne .Unwrap
-dyn-cb bootstrap.wp_proofOne .String
+cs bootstrap.wp_proofOne .Error via bbolt.logArgOk
+cs bootstrap.wp_proofOne .Error via bootOkK
+cs bootstrap.wp_proofOne .Is via bootOkK
+cs bootstrap.wp_proofOne .String via bbolt.logArgOk
+cs bootstrap.wp_proofOne .Unwrap via bootOkK
+closure bootstrap.wp_proofOne *go.uber.org/zap.SugaredLogger.sweetenFields
+closure bootstrap.wp_proofOne go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
-dyn bootstrap.wp_proofRestart .Add
-dyn bootstrap.wp_proofRestart .Error
-dyn bootstrap.wp_proofRestart .Is
-dyn bootstrap.wp_proofRestart .Observe
-dyn bootstrap.wp_proofRestart .OnPreCommitUnsafe
-dyn bootstrap.wp_proofRestart .Unwrap
-dyn-cb bootstrap.wp_proofRestart .String
+cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
+cs bootstrap.wp_proofRestart .Error via bootOkRK
+cs bootstrap.wp_proofRestart .Is via bootOkRK
+cs bootstrap.wp_proofRestart .String via bbolt.logArgOk
+cs bootstrap.wp_proofRestart .Unwrap via bootOkRK
+closure bootstrap.wp_proofRestart *go.uber.org/zap.SugaredLogger.sweetenFields
+closure bootstrap.wp_proofRestart go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
-dyn bootstrap.wp_proofUnserved .Add
-dyn bootstrap.wp_proofUnserved .Error
-dyn bootstrap.wp_proofUnserved .Is
-dyn bootstrap.wp_proofUnserved .Observe
-dyn bootstrap.wp_proofUnserved .OnPreCommitUnsafe
-dyn bootstrap.wp_proofUnserved .Unwrap
-dyn-cb bootstrap.wp_proofUnserved .String
+cs bootstrap.wp_proofUnserved .Error via bbolt.logArgOk
+cs bootstrap.wp_proofUnserved .Error via bootOkK
+cs bootstrap.wp_proofUnserved .Error via bootstrap.clientGetQ
+cs bootstrap.wp_proofUnserved .Is via bootOkK
+cs bootstrap.wp_proofUnserved .Is via bootstrap.clientGetQ
+cs bootstrap.wp_proofUnserved .String via bbolt.logArgOk
+cs bootstrap.wp_proofUnserved .Unwrap via bootOkK
+cs bootstrap.wp_proofUnserved .Unwrap via bootstrap.clientGetQ
+closure bootstrap.wp_proofUnserved *go.uber.org/zap.SugaredLogger.sweetenFields
+closure bootstrap.wp_proofUnserved go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
-dyn bootstrap.wp_proof_dist .Add
-dyn bootstrap.wp_proof_dist .Error
-dyn bootstrap.wp_proof_dist .Is
-dyn bootstrap.wp_proof_dist .Observe
-dyn bootstrap.wp_proof_dist .OnPreCommitUnsafe
-dyn bootstrap.wp_proof_dist .Unwrap
-dyn-cb bootstrap.wp_proof_dist .String
+cs bootstrap.wp_proof_dist .Error via bbolt.logArgOk
+cs bootstrap.wp_proof_dist .Error via bootOkK
+cs bootstrap.wp_proof_dist .Error via bootstrap.clientGetQ
+cs bootstrap.wp_proof_dist .Is via bootOkK
+cs bootstrap.wp_proof_dist .Is via bootstrap.clientGetQ
+cs bootstrap.wp_proof_dist .String via bbolt.logArgOk
+cs bootstrap.wp_proof_dist .Unwrap via bootOkK
+cs bootstrap.wp_proof_dist .Unwrap via bootstrap.clientGetQ
+closure bootstrap.wp_proof_dist *go.uber.org/zap.SugaredLogger.sweetenFields
+closure bootstrap.wp_proof_dist go.uber.org/zap.getMessage
 interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
-dyn etcd_dist.RequestProgress_dist.wp_proof .?
-dyn etcd_dist.RequestProgress_dist.wp_proof .BatchTx
-dyn etcd_dist.RequestProgress_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.RequestProgress_dist.wp_proof .Deadline
-dyn etcd_dist.RequestProgress_dist.wp_proof .Do
-dyn etcd_dist.RequestProgress_dist.wp_proof .Done
-dyn etcd_dist.RequestProgress_dist.wp_proof .Err
-dyn etcd_dist.RequestProgress_dist.wp_proof .ForceCommit
-dyn etcd_dist.RequestProgress_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.RequestProgress_dist.wp_proof .LockInsideApply
-dyn etcd_dist.RequestProgress_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.RequestProgress_dist.wp_proof .RLock
-dyn etcd_dist.RequestProgress_dist.wp_proof .RUnlock
-dyn etcd_dist.RequestProgress_dist.wp_proof .ReadTx
-dyn etcd_dist.RequestProgress_dist.wp_proof .Size
-dyn etcd_dist.RequestProgress_dist.wp_proof .SizeInUse
-dyn etcd_dist.RequestProgress_dist.wp_proof .Unlock
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafePut
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeRange
-dyn etcd_dist.RequestProgress_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.RequestProgress_dist.wp_proof .Value
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Build
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Close
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Context
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Error
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Get
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Is
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Put
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .String
-dyn-cb etcd_dist.RequestProgress_dist.wp_proof .Unwrap
+cs etcd_dist.RequestProgress_dist.wp_proof .? via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .BatchTx via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Build via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Close via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .CloseSend via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .ConcurrentReadTx via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Context via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Deadline via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Do via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Done via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Err via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.RequestProgress_dist.wp_proof .Error via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .ForceCommit via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Get via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .GetRequestMetadata via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Is via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .LockInsideApply via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .LockOutsideApply via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Put via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .RLock via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .RUnlock via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .ReadTx via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .RecvMsg via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .RequireTransportSecurity via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .ResolveNow via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .SendMsg via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Size via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .SizeInUse via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.RequestProgress_dist.wp_proof .Unlock via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeCreateBucket via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeDelete via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeForEach via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafePut via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeRange via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .UnsafeSeqPut via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.RequestProgress_dist.wp_proof .Unwrap via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.Serve_dist.wp_proof .?
-dyn etcd_dist.Serve_dist.wp_proof .BatchTx
-dyn etcd_dist.Serve_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.Serve_dist.wp_proof .Deadline
-dyn etcd_dist.Serve_dist.wp_proof .Do
-dyn etcd_dist.Serve_dist.wp_proof .Done
-dyn etcd_dist.Serve_dist.wp_proof .Err
-dyn etcd_dist.Serve_dist.wp_proof .ForceCommit
-dyn etcd_dist.Serve_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.Serve_dist.wp_proof .LockInsideApply
-dyn etcd_dist.Serve_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.Serve_dist.wp_proof .RLock
-dyn etcd_dist.Serve_dist.wp_proof .RUnlock
-dyn etcd_dist.Serve_dist.wp_proof .ReadTx
-dyn etcd_dist.Serve_dist.wp_proof .Size
-dyn etcd_dist.Serve_dist.wp_proof .SizeInUse
-dyn etcd_dist.Serve_dist.wp_proof .Unlock
-dyn etcd_dist.Serve_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.Serve_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.Serve_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.Serve_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.Serve_dist.wp_proof .UnsafePut
-dyn etcd_dist.Serve_dist.wp_proof .UnsafeRange
-dyn etcd_dist.Serve_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.Serve_dist.wp_proof .Value
-dyn-cb etcd_dist.Serve_dist.wp_proof .Apply
-dyn-cb etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary
-dyn-cb etcd_dist.Serve_dist.wp_proof .AuthDisable
-dyn-cb etcd_dist.Serve_dist.wp_proof .AuthEnable
-dyn-cb etcd_dist.Serve_dist.wp_proof .AuthInfoFromCtx
-dyn-cb etcd_dist.Serve_dist.wp_proof .AuthStatus
-dyn-cb etcd_dist.Serve_dist.wp_proof .Authenticate
-dyn-cb etcd_dist.Serve_dist.wp_proof .Available
-dyn-cb etcd_dist.Serve_dist.wp_proof .Checkpoint
-dyn-cb etcd_dist.Serve_dist.wp_proof .Compaction
-dyn-cb etcd_dist.Serve_dist.wp_proof .ConsistentIndex
-dyn-cb etcd_dist.Serve_dist.wp_proof .Cost
-dyn-cb etcd_dist.Serve_dist.wp_proof .DeleteRange
-dyn-cb etcd_dist.Serve_dist.wp_proof .Error
-dyn-cb etcd_dist.Serve_dist.wp_proof .ForceSnapshot
-dyn-cb etcd_dist.Serve_dist.wp_proof .Grant
-dyn-cb etcd_dist.Serve_dist.wp_proof .Is
-dyn-cb etcd_dist.Serve_dist.wp_proof .IsAdminPermitted
-dyn-cb etcd_dist.Serve_dist.wp_proof .IsAuthEnabled
-dyn-cb etcd_dist.Serve_dist.wp_proof .IsDeleteRangePermitted
-dyn-cb etcd_dist.Serve_dist.wp_proof .IsPutPermitted
-dyn-cb etcd_dist.Serve_dist.wp_proof .IsRangePermitted
-dyn-cb etcd_dist.Serve_dist.wp_proof .Leader
-dyn-cb etcd_dist.Serve_dist.wp_proof .LeaseClaimCurrent
-dyn-cb etcd_dist.Serve_dist.wp_proof .LeaseGrant
-dyn-cb etcd_dist.Serve_dist.wp_proof .LeaseRevoke
-dyn-cb etcd_dist.Serve_dist.wp_proof .Lookup
-dyn-cb etcd_dist.Serve_dist.wp_proof .MemberID
-dyn-cb etcd_dist.Serve_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.Serve_dist.wp_proof .Put
-dyn-cb etcd_dist.Serve_dist.wp_proof .Range
-dyn-cb etcd_dist.Serve_dist.wp_proof .Revision
-dyn-cb etcd_dist.Serve_dist.wp_proof .Revoke
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleAdd
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleDelete
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleGet
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleGrantPermission
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleList
-dyn-cb etcd_dist.Serve_dist.wp_proof .RoleRevokePermission
-dyn-cb etcd_dist.Serve_dist.wp_proof .String
-dyn-cb etcd_dist.Serve_dist.wp_proof .Term
-dyn-cb etcd_dist.Serve_dist.wp_proof .Txn
-dyn-cb etcd_dist.Serve_dist.wp_proof .Unwrap
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserAdd
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserChangePassword
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserDelete
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserGet
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserGrantRole
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserList
-dyn-cb etcd_dist.Serve_dist.wp_proof .UserRevokeRole
-dyn-cb etcd_dist.Serve_dist.wp_proof .assign
-dyn-cb etcd_dist.Serve_dist.wp_proof .disable
-dyn-cb etcd_dist.Serve_dist.wp_proof .enable
-dyn-cb etcd_dist.Serve_dist.wp_proof .genTokenPrefix
-dyn-cb etcd_dist.Serve_dist.wp_proof .info
-dyn-cb etcd_dist.Serve_dist.wp_proof .invalidateUser
+cs etcd_dist.RequestProgress_dist.wp_proof .Value via etcd_dist.RequestProgress_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .? via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Apply via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .AuthDisable via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .AuthEnable via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .AuthInfoFromCtx via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .AuthStatus via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Authenticate via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Available via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .BatchTx via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Checkpoint via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Compaction via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ConcurrentReadTx via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ConsistentIndex via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Cost via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Deadline via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .DeleteRange via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Do via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Done via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Err via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.Serve_dist.wp_proof .Error via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ForceCommit via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ForceSnapshot via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Grant via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Is via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .IsAdminPermitted via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .IsAuthEnabled via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .IsDeleteRangePermitted via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .IsPutPermitted via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .IsRangePermitted via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Leader via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LeaseClaimCurrent via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LeaseGrant via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LeaseRevoke via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LockInsideApply via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .LockOutsideApply via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Lookup via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .MemberID via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Put via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RLock via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RUnlock via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Range via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .ReadTx via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Revision via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Revoke via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleAdd via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleDelete via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleGet via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleGrantPermission via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleList via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .RoleRevokePermission via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Size via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .SizeInUse via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.Serve_dist.wp_proof .Term via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Txn via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Unlock via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafeCreateBucket via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafeDelete via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafeForEach via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafePut via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafeRange via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UnsafeSeqPut via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Unwrap via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserAdd via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserChangePassword via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserDelete via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserGet via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserGrantRole via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserList via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .UserRevokeRole via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Value via context.foreignCtxValue
+cs etcd_dist.Serve_dist.wp_proof .Value via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .assign via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .disable via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .enable via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .genTokenPrefix via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .info via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .invalidateUser via etcd_dist.Serve_dist.spec
 interp-reach etcd_dist.Serve_dist.wp_proof http.netErrRaw
 interp-reach etcd_dist.Serve_dist.wp_proof http.reqCtxRaw
 interp-reach etcd_dist.Serve_dist.wp_proof http.reqRestRaw
@@ -173,281 +179,267 @@ interp-reach etcd_dist.Serve_dist.wp_proof http.respCloserRaw
 interp-reach etcd_dist.Serve_dist.wp_proof http.respReaderOpq
 interp-reach etcd_dist.Serve_dist.wp_proof http.transportOkRaw
 interp-reach etcd_dist.Serve_dist.wp_proof prometheus.vecLabels
-dyn etcd_dist.Watch_dist.wp_proof .?
-dyn etcd_dist.Watch_dist.wp_proof .BatchTx
-dyn etcd_dist.Watch_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.Watch_dist.wp_proof .Deadline
-dyn etcd_dist.Watch_dist.wp_proof .Do
-dyn etcd_dist.Watch_dist.wp_proof .Done
-dyn etcd_dist.Watch_dist.wp_proof .Err
-dyn etcd_dist.Watch_dist.wp_proof .ForceCommit
-dyn etcd_dist.Watch_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.Watch_dist.wp_proof .LockInsideApply
-dyn etcd_dist.Watch_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.Watch_dist.wp_proof .RLock
-dyn etcd_dist.Watch_dist.wp_proof .RUnlock
-dyn etcd_dist.Watch_dist.wp_proof .ReadTx
-dyn etcd_dist.Watch_dist.wp_proof .Size
-dyn etcd_dist.Watch_dist.wp_proof .SizeInUse
-dyn etcd_dist.Watch_dist.wp_proof .Unlock
-dyn etcd_dist.Watch_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.Watch_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.Watch_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.Watch_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.Watch_dist.wp_proof .UnsafePut
-dyn etcd_dist.Watch_dist.wp_proof .UnsafeRange
-dyn etcd_dist.Watch_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.Watch_dist.wp_proof .Value
-dyn-cb etcd_dist.Watch_dist.wp_proof .Build
-dyn-cb etcd_dist.Watch_dist.wp_proof .Close
-dyn-cb etcd_dist.Watch_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.Watch_dist.wp_proof .Context
-dyn-cb etcd_dist.Watch_dist.wp_proof .Error
-dyn-cb etcd_dist.Watch_dist.wp_proof .Get
-dyn-cb etcd_dist.Watch_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.Watch_dist.wp_proof .Is
-dyn-cb etcd_dist.Watch_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.Watch_dist.wp_proof .Put
-dyn-cb etcd_dist.Watch_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.Watch_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.Watch_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.Watch_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.Watch_dist.wp_proof .String
-dyn-cb etcd_dist.Watch_dist.wp_proof .Unwrap
+cs etcd_dist.Watch_dist.wp_proof .? via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .BatchTx via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Build via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Close via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .CloseSend via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .ConcurrentReadTx via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Context via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Deadline via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Do via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Done via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Err via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.Watch_dist.wp_proof .Error via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .ForceCommit via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Get via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .GetRequestMetadata via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Is via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .LockInsideApply via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .LockOutsideApply via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Put via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .RLock via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .RUnlock via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .ReadTx via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .RecvMsg via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .RequireTransportSecurity via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .ResolveNow via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .SendMsg via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Size via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .SizeInUse via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.Watch_dist.wp_proof .Unlock via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafeCreateBucket via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafeDelete via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafeForEach via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafePut via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafeRange via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .UnsafeSeqPut via etcd_dist.Watch_dist.spec
+cs etcd_dist.Watch_dist.wp_proof .Unwrap via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .?
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .BatchTx
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Deadline
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Do
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Done
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Err
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockInsideApply
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RLock
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RUnlock
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ReadTx
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Size
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SizeInUse
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unlock
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafePut
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeRange
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Value
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Build
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Close
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Context
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Get
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Put
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .String
-dyn-cb etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unwrap
+cs etcd_dist.Watch_dist.wp_proof .Value via etcd_dist.Watch_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .? via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .BatchTx via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Build via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Close via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .CloseSend via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ConcurrentReadTx via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Context via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Deadline via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Do via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Done via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Err via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Error via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Get via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Is via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockInsideApply via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .LockOutsideApply via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Put via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RLock via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RUnlock via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ReadTx via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RecvMsg via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .ResolveNow via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Size via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeDelete via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeForEach via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafePut via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeRange via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Unwrap via etcd_dist.authd.Lease_GrantOn_dist.spec
 cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .?
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .BatchTx
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Deadline
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Do
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Done
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Err
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockInsideApply
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RLock
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RUnlock
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ReadTx
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Size
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SizeInUse
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unlock
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafePut
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeRange
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Value
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Build
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Close
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Context
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Get
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Put
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .String
-dyn-cb etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unwrap
+cs etcd_dist.authd.Lease_GrantOn_dist.wp_proof .Value via etcd_dist.authd.Lease_GrantOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .? via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .BatchTx via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Build via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Close via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .CloseSend via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ConcurrentReadTx via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Context via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Deadline via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Do via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Done via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Err via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Error via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Get via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Is via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockInsideApply via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .LockOutsideApply via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Put via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RLock via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RUnlock via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ReadTx via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RecvMsg via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .ResolveNow via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Size via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeDelete via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeForEach via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafePut via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeRange via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Unwrap via etcd_dist.authd.Lease_LeasesOn_dist.spec
 cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .?
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .BatchTx
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Deadline
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Do
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Done
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Err
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockInsideApply
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RLock
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RUnlock
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ReadTx
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Size
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SizeInUse
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unlock
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafePut
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeRange
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Value
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Build
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Close
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Context
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Get
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Put
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .String
-dyn-cb etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unwrap
+cs etcd_dist.authd.Lease_LeasesOn_dist.wp_proof .Value via etcd_dist.authd.Lease_LeasesOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .? via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .BatchTx via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Build via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Close via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .CloseSend via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ConcurrentReadTx via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Context via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Deadline via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Do via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Done via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Err via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Error via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Get via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Is via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockInsideApply via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .LockOutsideApply via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Put via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RLock via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RUnlock via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ReadTx via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RecvMsg via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .ResolveNow via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Size via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeDelete via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeForEach via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafePut via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeRange via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Unwrap via etcd_dist.authd.Lease_RevokeOn_dist.spec
 cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .?
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .BatchTx
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Deadline
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Do
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Done
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Err
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockInsideApply
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RLock
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RUnlock
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ReadTx
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Size
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SizeInUse
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unlock
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafePut
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeRange
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Value
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Build
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Close
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Context
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Get
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Put
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .String
-dyn-cb etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unwrap
+cs etcd_dist.authd.Lease_RevokeOn_dist.wp_proof .Value via etcd_dist.authd.Lease_RevokeOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .? via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .BatchTx via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Build via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Close via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .CloseSend via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ConcurrentReadTx via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Context via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Deadline via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Do via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Done via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Err via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Error via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ForceCommit via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Get via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Is via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockInsideApply via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .LockOutsideApply via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Put via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RLock via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RUnlock via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ReadTx via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RecvMsg via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .ResolveNow via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SendMsg via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Size via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .SizeInUse via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unlock via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeDelete via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeForEach via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafePut via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeRange via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Unwrap via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
 cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Value via context.foreignCtxValue
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .?
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .BatchTx
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .ConcurrentReadTx
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Deadline
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Do
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Done
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Err
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .ForceCommit
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockForSafeRangeDelete
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockInsideApply
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .LockOutsideApply
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .RLock
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .RUnlock
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .ReadTx
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Size
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .SizeInUse
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Unlock
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnlockForSafeRangeDelete
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeCreateBucket
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeDelete
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeForEach
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafePut
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeRange
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeSeqPut
-dyn etcd_dist.authd.WatchOn_dist.wp_proof .Value
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Build
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Close
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .CloseSend
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Context
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Error
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Get
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .GetRequestMetadata
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Is
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .OnPreCommitUnsafe
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Put
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .RecvMsg
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .RequireTransportSecurity
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .ResolveNow
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .SendMsg
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .String
-dyn-cb etcd_dist.authd.WatchOn_dist.wp_proof .Unwrap
+cs etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof .Value via etcd_dist.authd.Lease_TimeToLiveOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .? via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .BatchTx via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Build via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Close via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .CloseSend via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .ConcurrentReadTx via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Context via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Deadline via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Do via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Done via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Err via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Error via bbolt.logArgOk
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Error via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .ForceCommit via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Get via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Is via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .LockForSafeRangeDelete via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .LockInsideApply via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .LockOutsideApply via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Put via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .RLock via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .RUnlock via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .ReadTx via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .RecvMsg via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .ResolveNow via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .SendMsg via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Size via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .SizeInUse via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .String via bbolt.logArgOk
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Unlock via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnlockForSafeRangeDelete via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeCreateBucket via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeDelete via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeForEach via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafePut via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeRange via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .UnsafeSeqPut via etcd_dist.authd.WatchOn_dist.spec
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Unwrap via etcd_dist.authd.WatchOn_dist.spec
 cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via context.foreignCtxValue
-dyn-cb etcd_noRefusal .AddEvent
-dyn-cb etcd_noRefusal .Deadline
-dyn-cb etcd_noRefusal .Done
-dyn-cb etcd_noRefusal .End
-dyn-cb etcd_noRefusal .Err
-dyn-cb etcd_noRefusal .Error
-dyn-cb etcd_noRefusal .Is
-dyn-cb etcd_noRefusal .IsRecording
-dyn-cb etcd_noRefusal .RecordError
-dyn-cb etcd_noRefusal .SetAttributes
-dyn-cb etcd_noRefusal .SetStatus
-dyn-cb etcd_noRefusal .Unwrap
-dyn-cb etcd_noRefusal .Value
-cs etcd_noRefusal .Value via context.foreignCtxValue
+cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via etcd_dist.authd.WatchOn_dist.spec
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
 cs grpc.ClientConn.NewStream.wp_proof .Value via context.foreignCtxValue
-dyn-cb grpc.Server.Serve.wp_proof .AddEvent
-dyn-cb grpc.Server.Serve.wp_proof .End
-dyn-cb grpc.Server.Serve.wp_proof .IsRecording
-dyn-cb grpc.Server.Serve.wp_proof .RecordError
-dyn-cb grpc.Server.Serve.wp_proof .SetAttributes
-dyn-cb grpc.Server.Serve.wp_proof .SetStatus
+cs grpc.Server.Serve.wp_proof .AddEvent via trace.isSpan
+cs grpc.Server.Serve.wp_proof .End via trace.isSpan
+cs grpc.Server.Serve.wp_proof .IsRecording via trace.isSpan
+cs grpc.Server.Serve.wp_proof .RecordError via trace.isSpan
+cs grpc.Server.Serve.wp_proof .SetAttributes via trace.isSpan
+cs grpc.Server.Serve.wp_proof .SetStatus via trace.isSpan
 cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
 interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
 interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
@@ -455,11 +447,11 @@ dyn leasehttp.RenewHTTP.wp_proof .Error
 dyn leasehttp.RenewHTTP.wp_proof .Is
 dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 interp-reach leasehttp.RenewHTTP.wp_proof prometheus.vecLabels
-dyn otelgrpc.NewServerHandler.implOk .AddEvent
-dyn otelgrpc.NewServerHandler.implOk .End
-dyn otelgrpc.NewServerHandler.implOk .IsRecording
-dyn otelgrpc.NewServerHandler.implOk .RecordError
-dyn otelgrpc.NewServerHandler.implOk .SetAttributes
-dyn otelgrpc.NewServerHandler.implOk .SetStatus
+cs otelgrpc.NewServerHandler.implOk .AddEvent via trace.isSpan
+cs otelgrpc.NewServerHandler.implOk .End via trace.isSpan
+cs otelgrpc.NewServerHandler.implOk .IsRecording via trace.isSpan
+cs otelgrpc.NewServerHandler.implOk .RecordError via trace.isSpan
+cs otelgrpc.NewServerHandler.implOk .SetAttributes via trace.isSpan
+cs otelgrpc.NewServerHandler.implOk .SetStatus via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .Value via context.foreignCtxValue
 interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels

@@ -24,8 +24,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- `le.findExpiredLeases(limit)` under the read lock (the lease map at `M`, each lease's state at
 the reader's share `q`), with the notifier the field points to (the expiry loop's, out of its cell):
-a fresh slice of leases of the map for which `l.expired()` returned `true` (so, if any, the
-deployment premise `leasesNoExpiry` is false: `Lease.expired.spec`). -/
+a fresh slice of leases of the map for which `l.expired()` returned `true`. -/
 abbrev lease.lessor.findExpiredLeases.spec : Prop :=
   ∀ (lp lm np : Loc) (γl : GName) (dm dn : DFrac) (q : Qp) (M : GMap w64 Loc)
     (ri : _root_.Perennial.time.Duration) (limit : w64),
@@ -39,7 +38,7 @@ abbrev lease.lessor.findExpiredLeases.spec : Prop :=
       lF go!"leaseMap" lp ↦{dm} lm ∗ lm ↦${dm} M ∗ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗
       notifierAt np 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ levelTok leaseLvl ∗
       ∃ ps : List Loc, s ↦* ps ∗ ownSliceCap Loc s (DFrac.own 1) ∗
-        ⌜(ps ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝ }}
+        ⌜∀ p ∈ ps, ∃ id, M.lookup id = some p⌝ }}
 
 end spec
 

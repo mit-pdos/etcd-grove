@@ -11,6 +11,7 @@ which the plain row has no slot for. `MainLogger.wp_runB` is `MainLogger.wp_runC
 Defs tier (lemmas over specs taken as hypotheses).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
@@ -256,7 +257,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     (Ready : apply.AEnv GF → IProp GF := fun E => readyPublished E ρ high) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = au ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
-      cfg.TracerOptions' = slice.nil ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
@@ -394,7 +395,7 @@ theorem MainLogger.startBAt_of_off (Bt : Loc → ReqNames → apply.AEnv GF → 
     (lg : Loc) (γn : NetNames GF) (idm : w64)
     (h : MainLogger.startB (GF := GF) (hG := hG) Bt K lg γn idm .none) (high : List EntryModel) :
     MainLogger.startBAt (GF := GF) (hG := hG) false
-      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high)) K lg γn idm .none high := by
+      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap false ρ.kv)) K lg γn idm .none high := by
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, ⟨Hb, -⟩, Htok⟩ HΦ
   have h' : MainLogger.startBAt (GF := GF) (hG := hG) false Bt K lg γn idm .none high := h

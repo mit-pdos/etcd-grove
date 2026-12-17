@@ -8,13 +8,18 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   started member leaves (`memberUp`'s raw stocks; the run pools built from them, per-type stage B3), the right
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
-* `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
-  `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`.
+* (#92, 2026-12-17) `kv_servedNR` (`ServedLinked.lean`): `kv_served` with the member's table flagging the KV
+  methods (`client.etcd_kv_started_withNR`), so the KV calls never refuse (`etcdKVNRAt`, the flags a
+  client reads); until 2026-12-17 the members' no-refusal axiom gave a certificate instead.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.net.InvNet
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.ServerWatcher
@@ -143,38 +148,6 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   unfold client.kvRegsAt
   iexact H
 
-/-- **The member never refuses** (see the file header): `etcd_noRefusal` at `grpcUp`'s gRPC
-server and listener. -/
-theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
-    (hau : ρ.kv.au = false) :
-    isServerReqM ρ.kv.au s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
-      grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
-  iintro ⟨#Hreq, Hup⟩
-  iunfold grpcUp at Hup
-  icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
-    #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, Hlg, Hbemu, Hgo,
-    Hleft, #Hlu, #Hics⟩
-  -- (phase 7's switch, SW1) the axiom binds the server to its listener; a bound one has its
-  -- certificate already
-  ihave ⟨Hgsn, %Hnr⟩ : iprop(grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗
-      ⌜noRefusalAt addr⌝) $$ [Hgsn]
-  · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
-    · iapply (EtcdGrove.etcd_noRefusal addr gs q p s lis E ρ [il, im, iu]
-        [ims, is] svcs regs sregs HC.2.2.1 hau)
-      iframe Hgsn Hlis; iframe #
-    · iexact Hb
-  ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-      (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
-    $$ [Hgsn]
-  · iright; iframe Hgsn; ipureintro; exact Hnr
-  isplitl
-  · iunfold grpcUp
-    iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
-    iframe; iframe #
-    ipureintro; exact HC
-  ipureintro; exact Hnr
-
 /-- **The server's watch facts, as the watch path names them** (R9, the `lean` merge: v3rpc's
 `SrvW` of the server at its apply environment `E`, read names `γr` and auth mode `on`): the store's
 handle and names, the store invariant's namespace, the certified bounds of the notified log
@@ -226,7 +199,7 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
-          cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
+          (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
           cfg.MaxTxnOps' = W64 128⌝ ∗
         isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
         srvServeFacts s E cfg ∗
@@ -243,6 +216,28 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   unfold kvServeStocks
   iframe Hstk Hrun
 
+/-- **A started member's TLS fallback, off** (#92, 2026-12-17): the configuration field
+`ClientCertAuthEnabled` of a started member is `false` (`NewServer.spec`'s post at `newServer`'s
+literal, kept through `memberBuilt`), persistent, beside the member itself: what `kv_servedNR` takes
+besides `memberUp_served`'s. -/
+theorem memberUp_cca (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
+    (γn : NetNames GF) (id : w64) (m : lease.Mode) :
+    memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
+      memberUp s ρ E₀ lg γn id m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false := by
+  iintro Hup
+  iunfold memberUp at Hup
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14,
+    #Hcca⟩
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14]
+  · iunfold memberUp
+    iexists E, cfg, γw
+    isplitr; · ipureintro; exact HEc
+    isplitl [H1]; · iexact H1
+    isplitl [H2]; · iexact H2
+    iframe
+    iframe #
+  · iexact Hcca
+
 /-- **A member started with auth on, from its parts** (N6, 2026-11-06; `memberUpOn`'s introduction,
 for a starter outside the package, authkv's `startServer`): its conjuncts (per-type stage B2: with
 the gRPC run pool's raw stocks), the views in its mode (`E.authOn`, `true`). (Until per-type stage
@@ -251,7 +246,7 @@ reader tokens, `srvWatchReaders`.) -/
 theorem memberUpOn_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode := .none) :
-    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
       srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
@@ -282,7 +277,7 @@ theorem memberUpOn_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (m : lease.Mode := .none) :
     memberUpOn (GF := GF) s ρ E₀ lg γn id γa m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-        ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
+        ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
           cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
         isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗

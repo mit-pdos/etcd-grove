@@ -25,7 +25,8 @@ The k8s storage library (`etcd3.store`, its watch and compactor) talks to etcd t
 
 Each triple is the in-process spec of the call (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`) with the
 handle in place of `isNewClient … ∗ clientWriteOnce … ∗ [∗list] x ∈ ms, kvRegsAt x`, `[∧list] γ ∈ K.kvs`
-in place of `[∧list] x ∈ ms, … x.γr.kv …`, and `K.live` in place of `∀ x ∈ ms, noRefusalAt x.addr`.
+in place of `[∧list] x ∈ ms, … x.γr.kv …`, and `K.live` in place of the in-process spec's no-refusal
+premise (`noRefusalFor Range`, which in-process the handle's `clientWriteOnce` gives, #92).
 -/
 module
 

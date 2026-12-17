@@ -289,9 +289,8 @@ theorem etcd_cache_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- (phase 7's switch, SW1) the `Watch` stream's run contract, which the start registers
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw V.R V.W ims is γr hγ Htb HL hset $$ []
   · iframe #
-  ihave Hgs : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
-      grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgs Hlis]
-  · ileft; iframe Hgs Hlis
+  ihave Hgs : iprop(grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) $$ [Hgs Hlis]
+  · iframe Hgs Hlis
   imod (client.etcd_kv_started addr gs q p V.R.s lis V.R.E ρ γr wl cid mid n il im iu ims is svcs regs
     sregs [v3rpc.watchMethod pw V.R V.W] hregs
     (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact hwreg) (by simp)

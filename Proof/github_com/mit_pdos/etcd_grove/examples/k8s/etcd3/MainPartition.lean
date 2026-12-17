@@ -91,22 +91,19 @@ theorem MainPartition.wp_proof
   (try wp_auto)
   iunfold k8s_etcd3N.clusterUp at Hup
   icases Hup with ⟨%γk, %γn, %ss, %bs, %cl, %V, %ms, %ws, %γrc, %m0, #Hss, #Hbs, #Hkc, #Hnc, %Hal,
-    #Hregs, Hctl, Hobs, Hetcd, #Hwregs, %Hwf⟩
+    #Hregs, #Hnrs, Hctl, Hobs, Hetcd, #Hwregs, %Hwf⟩
   obtain ⟨-, Hsva, hlog₁, Hsv⟩ := Hal
   obtain ⟨hsrc, hlogc, hmem, hV⟩ := Hwf
-  have hsame : ∀ x ∈ ms, kvSame x.γr.kv γk := fun x hx => (Hsv x hx).1
-  have hnr : ∀ a ∈ k8s_etcd3N.bridges k, noRefusalAt a := by
-    intro a ha
-    rw [← Hsva] at ha
-    obtain ⟨sv, hsv, rfl⟩ := List.mem_map.1 ha
-    exact (Hsv sv hsv).2
+  have hsame : ∀ x ∈ ms, kvSame x.γr.kv γk := Hsv
   have hmsne : ms ≠ [] := by
     intro h
     have := congrArg List.length Hsva
     rw [h, k8s_etcd3N.bridges_length] at this; simp at this; omega
-  -- (D29) a write sent at most once: every bridge is refusal-free
+  -- (D29) a write sent at most once: every bridge's KV methods never refuse (#92)
   ihave #Hone : client.clientWriteOnce (GF := GF) cl (k8s_etcd3N.bridges k) $$ []
-  · iunfold client.clientWriteOnce; ipureintro; exact hnr
+  · iunfold client.clientWriteOnce
+    rw [← Hsva]
+    iapply (k8s_etcd3N.kvWriteNR_of_kvNR EtcdGrove.client.SrvAt.addr ms) $$ Hnrs
   -- the seeding, from the cluster's start state (`σb`: no key, revision `1`), at every member
   have hboot0 : kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)) = σb := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
@@ -155,7 +152,7 @@ theorem MainPartition.wp_proof
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny wp_Watch hAs cl V ms ws γrc m0 γk hV
-    (by rw [Hsva]; exact k8s_etcd3N.bridges_nodup k hk) hmsne hmem (fun x hx => (Hsv x hx).1)
+    (by rw [Hsva]; exact k8s_etcd3N.bridges_nodup k hk) hmsne hmem hsame
     hsrc hlogc (by omega) $$ [Pcli Ppb Pctx Heo Hnc Hwregs Hone1]
   · rw [Hsva]
     iframe #
@@ -179,7 +176,7 @@ theorem MainPartition.wp_proof
   · iPkgInit
   wp_apply (wp_Check γ sp (storeCfgD kc cl ms V mt lt γh) g0s γk st0 h0 hs clients ops watchers wops
       (W64 0) rfl rfl rfl rfl rfl hAs hse (by omega)
-      (by intro y hy; apply hnr; rw [← Hsva]; exact List.mem_map_of_mem hy)
+      trivial
       (by simpa [storeCfgD, k8s.inProcEtcd] using hmsne) (by omega) H0 Hw0 H31 Hops Hwops Hmul
       (by rw [g0s_len, σs2_rev]; show st3.items.length + 3 < _; rw [st3_items]; simp)
       (by simp [g0s, st3]) runOk_g0s)

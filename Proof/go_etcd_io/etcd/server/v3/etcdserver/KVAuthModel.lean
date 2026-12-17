@@ -907,8 +907,8 @@ amendment), so the fold's auth state stays the start's (`kvAuth_noAdmin`). At `k
 design's server core, ported from `lease-kvswitch`, 2026-12-08: until then, beside it, the share invariant `kvShareInv` in a
 cluster whose server may revoke without a client, `lg ∧ au = false`.) Beside it the leases' deposits' invariant
 (`kvDepInv`, at `kvDepN`), and in the log slot the deposits' half (`kvGrantDepM`) at the live revocable lease ids in a
-deployment that never enables auth (`γk.au = false`; with auth on no proposal deposits, `reqPropOkOn`, and no expiry
-revocation is proposed, so the slot holds no half). (#90, the promise ghost's S4, 2026-12-10) And, last, the lease
+deployment that never enables auth (`γk.au = false`). With auth on, the worker supplies `expiryUpdateOn` at proposal
+time, so the log slot needs no deposit half for that mode (`kv_prop_au_expiry`). (#90, the promise ghost's S4, 2026-12-10) And, last, the lease
 timing's invariants (`leaseTimeInvK`: the promises' and the promotion records'; clock-free, the clock mirror beside).
 (#90, the promise ghost's S6, 2026-12-10) In the body, last, the epoch owners' invariant (`eoInvK`: in a revocable
 deployment, each committed claim's promote token or its spend, and the spenders' registry). -/
