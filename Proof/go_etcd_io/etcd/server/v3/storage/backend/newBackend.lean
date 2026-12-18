@@ -80,7 +80,7 @@ private theorem bbolt.kvGlue_Open
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-      (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+      (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames), (⌜u = false⌝ -∗ dbOptsV γv) ∗
           ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
           dbFile db γv path ∗ bPath γv path }} := by
@@ -195,7 +195,7 @@ theorem backend.newBackend.wp_core
           (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-          (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+          (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
             tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})
@@ -291,7 +291,7 @@ theorem backend.newBackend.wp_core
   ihave Hbo := Hback $$ Hf
   -- `bolt.Open`
   wp_apply (hOpen (W32 384) bo (DFrac.own 1) _ (by decide)) $$ [$Hfile $Hbo]
-    as %db %err ⟨-, Hres⟩
+    as %db %err ⟨Hboc, Hres⟩
   · iframe #
     ipureintro
     obtain ⟨lc, rfl⟩ := Hlty
@@ -300,6 +300,17 @@ theorem backend.newBackend.wp_core
     · simp only []; exact HP.2.2.2.2
   icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
+  -- (#92 landing 2a-bis, B4 (b)) the options `Open` gave back, kept for the defragmentation (`defragFldPre`)
+  icases Hboc with ⟨%xo, %hxo, Hboc⟩
+  imod optsAt_keep bo _ xo hxo $$ [Hboc] with ⟨%ob, #Hbob, %Hob⟩
+  · isplitl [Hboc]
+    · iexact Hboc
+    ipureintro
+    obtain ⟨lc, rfl⟩ := Hlty
+    refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1⟩
+    simp only []; exact HP.2.2.2.1
+  ihave #Hlgo : (⌜ob.logger = GoInterface.nil⌝ ∨ boltLogger ob.logger) $$ []
+  · iright; rw [Hob.2]; iexact Hl
   ihave %hnsd : ⌜γv.ns = dbNs cfg.Path'⌝ $$ []
   · iunfold dbFile at Hdbfile; iexact Hdbfile
   ihave Hmk := Hmk $$ %i0
@@ -322,6 +333,10 @@ theorem backend.newBackend.wp_core
   ipersist stopc
   ipersist donec
   ipersist rtxMu
+  -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` and `b.bopts`, never written after: `defragFldPre`
+  ipersist nonBlockingDefrag
+  ipersist bopts
+  ihave #Hdfp := defragFldPre_intro «$r0_ptr» bo _ ob Hob.1 $$ nonBlockingDefrag bopts Hbob Hlgo
   -- the metrics
   imod inv_alloc (bN.@"metrics") ⊤ iprop(∃ (a c d e : w64), bF go!"size" «$r0_ptr» ↦ a ∗
       bF go!"sizeInUse" «$r0_ptr» ↦ c ∗ bF go!"commits" «$r0_ptr» ↦ d ∗
@@ -418,7 +433,7 @@ private theorem bbolt.kvGlue_OpenP
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-      (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+      (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ dbHalf γv D ∗
         tagIno γv ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗
         wrTok γ ∗ isDB db γ ∗ dbFile db γv cfg.Path' ∗ (bPath γv cfg.Path' ∗
@@ -486,7 +501,7 @@ private theorem bbolt.kvGlue_OpenC
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-      (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+      (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗
         ((∃ (nm : DBNames) (gd : Gen) (gh : GName), ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
           (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
@@ -767,7 +782,7 @@ theorem backend.newBackend.wp_coreGH
           (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-          (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+          (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
             tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})
@@ -856,7 +871,7 @@ theorem backend.newBackend.wp_coreGH
   wp_auto
   ihave Hbo := Hback $$ Hf
   wp_apply (hOpen (W32 384) bo (DFrac.own 1) _ (by decide)) $$ [$Hfile $Hbo]
-    as %db %err ⟨-, Hres⟩
+    as %db %err ⟨Hboc, Hres⟩
   · iframe #
     ipureintro
     obtain ⟨lc, rfl⟩ := Hlty
@@ -865,6 +880,17 @@ theorem backend.newBackend.wp_coreGH
     · simp only []; exact HP.2.2.2.2
   icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
+  -- (#92 landing 2a-bis, B4 (b)) the options `Open` gave back, kept for the defragmentation (`defragFldPre`)
+  icases Hboc with ⟨%xo, %hxo, Hboc⟩
+  imod optsAt_keep bo _ xo hxo $$ [Hboc] with ⟨%ob, #Hbob, %Hob⟩
+  · isplitl [Hboc]
+    · iexact Hboc
+    ipureintro
+    obtain ⟨lc, rfl⟩ := Hlty
+    refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1⟩
+    simp only []; exact HP.2.2.2.1
+  ihave #Hlgo : (⌜ob.logger = GoInterface.nil⌝ ∨ boltLogger ob.logger) $$ []
+  · iright; rw [Hob.2]; iexact Hl
   ihave %hnsd : ⌜γv.ns = dbNs cfg.Path'⌝ $$ []
   · iunfold dbFile at Hdbfile; iexact Hdbfile
   ihave Hmk := Hmk $$ %i0
@@ -886,6 +912,10 @@ theorem backend.newBackend.wp_coreGH
   ipersist stopc
   ipersist donec
   ipersist rtxMu
+  -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` and `b.bopts`, never written after: `defragFldPre`
+  ipersist nonBlockingDefrag
+  ipersist bopts
+  ihave #Hdfp := defragFldPre_intro «$r0_ptr» bo _ ob Hob.1 $$ nonBlockingDefrag bopts Hbob Hlgo
   imod inv_alloc (bN.@"metrics") ⊤ iprop(∃ (a c d e : w64), bF go!"size" «$r0_ptr» ↦ a ∗
       bF go!"sizeInUse" «$r0_ptr» ↦ c ∗ bF go!"commits" «$r0_ptr» ↦ d ∗
       bF go!"openReadTxN" «$r0_ptr» ↦ e) $$ [size sizeInUse commits openReadTxN] with #Hmi
@@ -985,7 +1015,7 @@ theorem backend.newBackend.wp_coreG
           (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
-          (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+          (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
             tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})

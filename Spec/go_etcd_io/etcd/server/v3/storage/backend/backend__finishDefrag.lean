@@ -59,8 +59,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The defragmentation's histogram** (`defragSec`, `metrics.go`; persistent): a fixed interface value whose
-`Observe` returns. Since 2a-bis B4 one of the backend's package facts (`backendInit`); `defragOk` still names it
-until B4's (b). -/
+`Observe` returns. Since 2a-bis B4 one of the backend's package facts (`backendInit`). -/
 def defragHist : IProp GF :=
   iprop(∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h)
 

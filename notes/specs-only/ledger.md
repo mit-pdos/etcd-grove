@@ -60835,3 +60835,33 @@ assumed"); applied, untrusted.
 - **Crash and m1 files.** None.
 
 Decision: approved (coordinator-E, #92, 2026-12-18: B4 (a)); applied, untrusted. B4 (b), (c): not built (handoff).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B4 (b) and (c): `defragFldOk γ b` in `isBackend*`'s file conjunct (produced by the proved `New`), `defragKeysOk γ P` a premise of `defragNonBlocking`/`defrag`/`Defrag`; `defragOk` leaves the four specs (branch `defrag-2abis/2026-12-18`, third session; proposals B4 (b), (c) of "2a-bis proposals B4–B6")
+
+- **Specs.** `isBackendX`, `isBackendXH`, `isBackendS` (`InvBackend.lean`), `HooksLaws.lean`'s and `HooksLoeb.lean`'s copies
+  of the file conjunct: `(∃ path, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b)`, with
+  `defragFldOk γ b` (new, persistent): `∃ nb bo o, b.nonBlockingDefrag ↦□ nb ∗ isRWMutexGuard b.safeRangeDeleteMu
+  (srdRight γ b) ∗ b.bopts ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = nil⌝ ∨ boltLogger
+  o.logger)` (the backend's `boltLogger`: bbolt's at the program's file-extension instances; the proposal's `onFs` is not
+  used, so that `New`, generic in the instances, produces it); `isBackendS_defragFldOk`, `isBackend_defragFldOk`.
+  `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec`: the premise
+  `defragOk γ P b` goes (its fields are `isBackend`'s, its histogram the package fact since B4 (a));
+  `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec` gain the premise `defragKeysOk γ P` (new, `DefragOk.lean`,
+  persistent): `∃ g : FkG, fkVR γ g ∗ ⌜g.1.1 = true ∧ P.SB "key" = true ∧ ∀ k, P.KV k → k.length ≤
+  bbolt.maxKeySize⌝`. `defragOk` is deleted. Internal (untrusted): `backend_initGuardedInH` and its four wrappers
+  (`NewAlloc.lean`) take `defragFldPre b` (the γ-free part: the two fields and the options) and produce
+  `defragFldOk γ b`; `optsAt_bolt`, `optsAtS_bolt`, `optsAtS_boltS` (`BboltOptions.lean`) give the options back with
+  `InitialMmapSize`'s bound (`sint.Z x ≤ 0xFFFFFFFFFFFF`, what `optsAtNoErr` says of it, until now dropped), and so do
+  the `hOpen` hypotheses of `newBackend`'s internal cores (`newBackend.lean`); `newBackend` keeps `Open`'s returned
+  options (until now discarded) and persists them with the `bopts` and `nonBlockingDefrag` fields.
+- **Defect.** `defragOk` was a premise nothing produced (the plan's B4): the defragmentation's specs were
+  unusable by any caller.
+- **Change.** As proposed (B4 (b), (c)), with the two departures above (no `onFs`; `defragFldPre`).
+- **Polarity.** `isBackend*` grows a conjunct: POS in the bootstrap axioms' posts and `Serve_dist`'s claim, produced by
+  the proved `New` as every conjunct of `isBackend` (the axioms' backends come from `New`); no axiom's text changes
+  (their meaning does, through `isBackend`: reported by the fingerprints). `defragKeysOk`: a premise of proved specs
+  no axiom states. `defragOk`'s removal: NEG strengthening of proved specs.
+- **Crash and m1 files.** None expected (the file conjunct is read through `isBackend*_defragMuOk`-style lemmas or
+  bound whole).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B4 approved … (b) … (c)"); applied, untrusted.

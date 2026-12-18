@@ -51,6 +51,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DlLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrkModel
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CrashLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BboltOptions
 public import Perennial.Ghost.GhostVar
 public import Proof.sync.MutexNames
 public import Perennial.Ghost.GhostMap
@@ -363,6 +364,61 @@ def defragMuOk (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
 
 instance defragMuOk_persistent (γ : BNames) (P : BParams) (b : Loc) : Persistent (defragMuOk (GF := GF) γ P b) := by
   unfold defragMuOk; infer_instance
+
+/-- (#92 landing 2a-bis, B4 (b)) bbolt's options at a discarded fraction are persistent (here, outside the sections
+that assume bbolt's package semantics). -/
+instance optsAtNoErr_discard_persistentB (l : Loc) (o : bbolt.OptsM) :
+    Persistent (bbolt.optsAtNoErr (GF := GF) l DFrac.discard o) := by
+  unfold bbolt.optsAtNoErr; infer_instance
+
+/-- The backend's logger contract is persistent (`boltLogger_persistent`, without bbolt's package semantics). -/
+instance boltLogger_persistentB (l : GoInterface) : Persistent (boltLogger (GF := GF) l) := by
+  unfold boltLogger; split <;> infer_instance
+
+/-- (#92 landing 2a-bis, B4 (b)) **The fields the defragmentation reads, before the backend's names** (persistent):
+`b.nonBlockingDefrag` (`backend.go:271`), `b.bopts` and the options `newBackend` opened bbolt with (`backend.go:219-236`),
+which no one writes after `newBackend`. What `New`'s initialization (`backend_initGuardedInH`) takes; with
+`safeRangeDeleteMu`'s guard, `defragFldOk`. -/
+def defragFldPre (b : Loc) : IProp GF :=
+  iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
+    bF go!"nonBlockingDefrag" b ↦□ nb ∗ bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗
+    (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger))
+
+instance defragFldPre_persistent (b : Loc) : Persistent (defragFldPre (GF := GF) b) := by
+  unfold defragFldPre bbolt.optsAtNoErr; infer_instance
+
+/-- (#92 landing 2a-bis, B4 (b)) **The fields the defragmentation reads** (persistent; `isBackend`'s, a named
+sub-predicate of its file conjunct beside `defragMuOk`): `b.nonBlockingDefrag`, `safeRangeDeleteMu`'s guard (the
+safe-range delete right, `srdRight`), `b.bopts` and the options `newBackend` opened bbolt with (no one writes them
+after). Produced by the proved `New` only (`backend_initGuardedInH`). -/
+def defragFldOk (γ : BNames) (b : Loc) : IProp GF :=
+  iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
+    bF go!"nonBlockingDefrag" b ↦□ nb ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗
+    bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗
+    (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger))
+
+instance defragFldOk_persistent (γ : BNames) (b : Loc) : Persistent (defragFldOk (GF := GF) γ b) := by
+  unfold defragFldOk bbolt.optsAtNoErr; infer_instance
+
+/-- `defragFldPre` from the fields and the options. -/
+theorem defragFldPre_intro (b bo : Loc) (nb : Bool) (o : bbolt.OptsM) (hok : o.ok) :
+    ⊢ bF go!"nonBlockingDefrag" b ↦□ nb -∗ bF go!"bopts" b ↦□ bo -∗ bbolt.optsAtNoErr bo DFrac.discard o -∗
+      (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) -∗ defragFldPre (GF := GF) b := by
+  unfold defragFldPre
+  iintro #H1 #H2 #H3 #H5
+  iexists nb, bo, o
+  iframe H1 H2 H3 H5
+  ipureintro; exact hok
+
+/-- `defragFldOk` from its γ-free part and the guard. -/
+theorem defragFldOk_intro (γ : BNames) (b : Loc) :
+    defragFldPre (GF := GF) b ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ⊢
+      defragFldOk γ b := by
+  unfold defragFldPre defragFldOk
+  iintro ⟨⟨%nb, %bo, %o, #H1, #H2, #H3, %H4, #H5⟩, #Hg⟩
+  iexists nb, bo, o
+  iframe H1 H2 H3 H5 Hg
+  ipureintro; exact H4
 
 /-- **A reader's share of `b.mu`'s guard, beside the batch lock's database** (#92 landing 1): they name one
 generation, so the guard's `b.db` is the batch lock's database `db`; the share back from the field. -/
@@ -3843,7 +3899,7 @@ def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPro
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
     bDB γ db ∗ ⌜P.Wf⌝ ∗
     -- (2026-11-04, R2b-3c) the database and its file
-    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b) ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (I-B; D67 step 1b) the client's law of the committed hook keys
@@ -3880,7 +3936,7 @@ def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GM
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
     bDB γ db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b) ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (I-B; D67 step 1b) the client's law of the committed hook keys
     hkcLaw γ P W Pk ∗
@@ -3919,7 +3975,7 @@ def isBackendS (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
     bDB γ db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b) ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     hkcLaw γ P W Pk ∗
     (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf))
@@ -3970,7 +4026,7 @@ theorem isBackendS_defragMuOk (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp G
   iintro #Hb
   unfold isBackendS
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    ⟨%path, -, -, #Hm⟩, -⟩
+    ⟨%path, -, -, #Hm, -⟩, -⟩
   iexact Hm
 
 /-- (#92 landing 2a-bis, B1) `isBackend_defragMuOk`: `isBackend`'s. -/
@@ -3980,7 +4036,28 @@ theorem isBackend_defragMuOk (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : 
   iintro #Hb
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %Hk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, ⟨%path, -, -, #Hm⟩, -⟩
+    -, ⟨%path, -, -, #Hm, -⟩, -⟩
+  iexact Hm
+
+/-- (#92 landing 2a-bis, B4 (b)) **The fields the defragmentation reads**: `isBackendS`'s file conjunct's
+`defragFldOk`. -/
+theorem isBackendS_defragFldOk (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    isBackendS (hlc := hlc) (GF := GF) γ P W Pk Pkh Sv b Pr Hk ⊢ defragFldOk γ b := by
+  iintro #Hb
+  unfold isBackendS
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    ⟨%path, -, -, -, #Hm⟩, -⟩
+  iexact Hm
+
+/-- (#92 landing 2a-bis, B4 (b)) `isBackend_defragFldOk`: `isBackend`'s. -/
+theorem isBackend_defragFldOk (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) :
+    isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr ⊢ defragFldOk γ b := by
+  iintro #Hb
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %Hk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, ⟨%path, -, -, -, #Hm⟩, -⟩
   iexact Hm
 
 instance isBackend0_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :

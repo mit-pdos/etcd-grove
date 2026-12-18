@@ -989,6 +989,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
+    defragFldPre b ∗
     bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGInH G γ P W Pk Pkh K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
@@ -998,7 +999,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive, Hrdr,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
-    #Hdcc, Hdco, Hsrz, Hdfz, Hsrdb, Hdfg⟩
+    #Hdcc, Hdco, Hsrz, Hdfz, #Hdfp, Hsrdb, Hdfg⟩
   icases rdRest_lvl γd $$ Hrdr with ⟨Hrdr, %hl0⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
@@ -1097,6 +1098,8 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod sync.init_RWMutex (srdRight γ b) (E := ⊤) (bF go!"safeRangeDeleteMu" b)
     (HPfrac := srdRight_fractional γ b) $$ [Hdmark1] Hsrz with Hsrs
   · inext; unfold srdRight; iexact Hdmark1
+  -- (#92 landing 2a-bis, B4 (b)) its guard, for `isBackend`'s `defragFldOk`
+  icases rep_guard _ actualMaxReaders_pos' _ _ $$ Hsrs with ⟨Hsrs, #Hsrg⟩
   ihave Hsr : srSlot γ b $$ [Hsrs]
   · unfold srSlot; iapply rep_one _ actualMaxReaders_pos' _ $$ Hsrs
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -1152,10 +1155,14 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod sync.init_Mutex (defragRes γ P b) ⊤ (bF go!"defragMu" b) $$ [Hdfz] [Hsrdb Hdfg] with #Hdfmx
   · iexact Hdfz
   · inext; unfold defragRes; iexists db; iframe Hsrdb Hdfg
-  ihave #Hpathc : (∃ path' : GoString, bFile γ path' ∗ dbFile db γ.db path' ∗ defragMuOk γ P b) $$ []
+  ihave #Hpathc : (∃ path' : GoString, bFile γ path' ∗ dbFile db γ.db path' ∗ defragMuOk γ P b ∗
+      defragFldOk γ b) $$ []
   · iexists path
     iframe Hbfile0 Hdbfile
-    unfold defragMuOk; iexact Hdfmx
+    isplitr
+    · unfold defragMuOk; iexact Hdfmx
+    iapply defragFldOk_intro γ b $$ [Hdfp Hsrg]
+    iframe Hdfp Hsrg
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
   have Hok0 : fkOkG P (fkInit D) ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) (st0 D wtx γd) :=
     fkOkG_init rfl rfl rfl rfl
@@ -1499,6 +1506,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
+    defragFldPre b ∗
     bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGIn G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
@@ -1546,6 +1554,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
+    defragFldPre b ∗
     bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMG G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
@@ -1596,6 +1605,7 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
+    defragFldPre b ∗
     bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMIn γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
@@ -1665,6 +1675,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
+    defragFldPre b ∗
     bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKM γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗

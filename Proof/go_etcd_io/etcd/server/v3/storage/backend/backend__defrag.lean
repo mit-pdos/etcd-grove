@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__defrag.lean` (#92 landing 2a, plain mode):
 `b.defragMu.Lock()` (`isBackend`'s mutex, `defragMuOk`, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
-`b.nonBlockingDefrag` (`defragOk`'s value) to `defragNonBlocking` or `defragBlocking`, through their specs.
+`b.nonBlockingDefrag` (`isBackend`'s `defragFldOk`) to `defragNonBlocking` or `defragBlocking`, through their specs.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -36,9 +36,10 @@ theorem backend.backend.defrag.wp_proof
     backend.backend.defrag.spec (GF := GF) (hG := hG) := by
   intro hT hR γ P W Pk Pkh Sv Pr Hk b qo path j h
   wp_start as ⟨#Hb, Hopen, Hwb, #Hok, Hpath, #Htag, Hdir⟩
-  ihave #Hok' := Hok
-  iunfold defragOk at Hok'
-  icases Hok' with ⟨%nb, %bo, %o, #Hnb, -⟩
+  -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` is `isBackend`'s
+  ihave #Hfl := isBackendS_defragFldOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
+  iunfold defragFldOk at Hfl
+  icases Hfl with ⟨%nb, %bo, %o, #Hnb, -⟩
   -- (#92 landing 2a-bis, B1) `defragMu`'s mutex is `isBackend`'s
   ihave #Hdm := isBackendS_defragMuOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
   iunfold defragMuOk at Hdm
@@ -50,7 +51,7 @@ theorem backend.backend.defrag.wp_proof
   try wp_auto
   cases nb
   · try wp_auto
-    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
+    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hres $Hpath $Htag $Hdir]
       as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
