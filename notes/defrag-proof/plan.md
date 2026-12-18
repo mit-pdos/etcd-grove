@@ -774,3 +774,23 @@ bboltEntryMax` (a file bbolt opens may hold longer keys, `Spec/go_etcd_io/bbolt/
 - *Alternative* (no new conjunct): prove `defragdb`'s `Put`-error path (the temporary writer's loans of the live read
   transaction released before the deferred `Rollback`), and drop the premise; the defragmentation then returns the
   error on oversized keys, as Go does.
+
+## Landing 2a-bis, continued (branch `defrag-2abis/2026-12-18`, 2026-12-18, second session)
+
+**Built** (ledger 2026-12-18: "B3 built", "bbolt `Open.spec`: a third holder", "B5 built", "B4 (a) built"):
+- **B3.** `kpOut` gives out `ownRB … R0 ∗ rbktOf ↦ cm ∗ cm ↦$ ∅ ∗ rwgOf ↦ wg ∗ wg ↦ zero`; the resume takes `R2 = R0 ∨ R2 =
+  R0.reset` with fresh fields. The generalization is a defaulted argument: `commitSt st C' tx' cnt' (Rx := st.R)` sets
+  `R := Rx.reset`; `rtRes_cm_close(V,X)` and `commit_ghost` take `(Rx := R) (hRx : Rx = R ∨ Rx = R.reset)`;
+  `commit_final`/`commit_bgOk` an implicit `Rx` and an auto-param `hRx`; the leaf facts (`fkOkG_commit`, …) an implicit
+  `Rx` (`rvBkt_reset_eq` new). Every existing use is unchanged.
+- **bbolt `Open` with a caller's `OpenFile`.** A third holder `OpenHold.file sy tf fd i` (the caller's open file `i`;
+  the options hold the model `o`'s fields but `OpenFile`, which returns `(tf, nil)`: `ofRet`). `Open.spec`'s text and the
+  `caller`/`inv` arms are unchanged; `OptsM.ok` unchanged. No axiom states `Open.spec`, `OpenHold`, `OptsM`.
+- **B5.** `PathFits (child d b)` in `specCreateExclS(nc)`'s and `CreateTemp.spec`'s success arms (from
+  `openCreateStep_cases`, threaded through `wp_osOpenCreateSQX`'s `W`); `createDefragTmpDB.spec`: `qc`, `[FsNoErrAll]`,
+  `PathFits`, `∃ h2` for the other names. `createDefragTmpDB` **proved** (`backend__createDefragTmpDB.lean`), not linked.
+- **B4 (a).** The three metrics in `backendInit`; `finishDefrag.spec` without `defragHist`.
+
+**Not built:** B4 (b) (`defragFldOk` in `isBackend*`'s file conjunct, produced by `New`/`newBackend`), B4 (c)
+(`defragKeysOk` premise), B6 (the alternative: `defragdb`'s `Put`-error path), `defragBlocking`/`defragNonBlocking`,
+linking `defrag`/`Defrag`/`createDefragTmpDB`. See `HANDOFF-2abis.md` (the job's scripts directory).

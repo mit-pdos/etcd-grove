@@ -432,7 +432,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   -- (2a-bis B4) `defragSec`: a package fact
   ihave Hi : (backendInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
   unfold histSpec
   try wp_auto
   wp_apply Hds

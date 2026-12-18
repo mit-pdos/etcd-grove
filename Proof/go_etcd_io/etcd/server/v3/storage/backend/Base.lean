@@ -150,12 +150,12 @@ abbrev backendInit : IProp GF :=
     -- (backend-snapshot B4, 2026-11-21) `minSnapshotWarningTimeout = 30 * time.Second`, which only the
     -- initializer writes (a `var` for etcd's tests): the floor of `Snapshot`'s ticker interval
     globalAddr minSnapshotWarningTimeout ↦□ (W64 30000000000) ∗
-    -- (defrag plan step 2, 2026-12-17) the safe-range bucket registry holds only `key`
-    srRegOk ∗
     -- (#92 2a-bis B4) the defragmentation's metrics (`metrics.go`)
     (∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     (∃ h : GoInterfaceOk, globalAddr defragBlockingSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
-    (∃ g : GoInterfaceOk, globalAddr isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g))
+    (∃ g : GoInterfaceOk, globalAddr isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
+    -- (defrag plan step 2, 2026-12-17) the safe-range bucket registry holds only `key`
+    srRegOk)
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend :=
   define_is_pkg_init backendInit

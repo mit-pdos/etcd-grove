@@ -60824,8 +60824,8 @@ assumed"); applied, untrusted.
 
 ### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B4 (a) built: the defragmentation's metrics in `backendInit`; `finishDefrag.spec` loses `defragHist` (branch `defrag-2abis/2026-12-18`; proposal B4 (a) of "2a-bis proposals B4–B6")
 
-- **Specs.** `backendInit` (`Base.lean`, so `isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend`) gains, after
-  `srRegOk`, `(∃ h, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗ (… defragBlockingSec …) ∗ (∃ g, globalAddr
+- **Specs.** `backendInit` (`Base.lean`, so `isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend`) gains, before
+  `srRegOk` (kept last: its readers take it as the tail), `(∃ h, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗ (… defragBlockingSec …) ∗ (∃ g, globalAddr
   isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g)` (`gaugeSetSpec`, new, `Base.lean`); `finishDefrag.spec`'s pre
   loses `defragHist` (read from the package fact). `defragOk` still holds `defragHist` (until B4 (b) replaces it).
 - **Producer.** The proved initializer (`InitLinked.lean`, generated: `etc/gen-init.py`'s backend `SPECIAL` converts
