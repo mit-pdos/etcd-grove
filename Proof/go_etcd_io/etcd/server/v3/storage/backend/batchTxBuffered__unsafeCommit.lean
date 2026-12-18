@@ -410,7 +410,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     -- (backend-snapshot B4) the readers' bound at the writer's contents, for the commit invariant
     icases fkHalf_rd γ P st' (st'.S, ⟨∅, W64 0⟩)
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
-        (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
+        (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Rx := st'.R) (Or.inl rfl) f w h)))
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
@@ -578,7 +578,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     -- (backend-snapshot B4) the readers' bound at the writer's contents, for the commit invariant
     icases fkHalf_rd γ P st' (st'.S, ⟨∅, W64 0⟩)
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
-        (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
+        (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Rx := st'.R) (Or.inl rfl) f w h)))
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
@@ -631,38 +631,45 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       isplitr
       · itrivial
       iunfold kpOut
-      iexists st'.S, db, st'.nm
+      iexists st'.S, db, st'.nm, st'.R.reset, cm', wg'
       isplitr
       · ipureintro; exact ⟨Hs.2.2.1, Hs.2.2.2.1⟩
-      iframe Hdb Hwr Hrtx Htok
+      iframe Hdb Hwr Hrtx Htok HRB Hcm Hcmm Hwg Hwgz
       isplitl [Htxf]
       · iexists tx'; iexact Htxf
-      -- the resume: the new transactions, at the new generation's names `nm'`
-      iintro %db' %nm' %txw %txr Hdb #Hbdb' Htxf Hwtx #Htxdbw Hrtx Hrd Hrs #Hisdb'
-      ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
-          else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
-      · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,
+      -- the resume: the new transactions, at the new generation's names `nm'`; (#92 2a-bis B3) the read
+      -- transaction's fields back, the buffer as the stop left it or reset once more: `Rx.reset`
+      iintro %db' %nm' %txw %txr %R2 %cm2 %wg2 %hR2 Hdb #Hbdb' Htxf Hwtx #Htxdbw Hrtx Hrd Hrs #Hisdb'
+        HRB Hcm Hcmm Hwg Hwgz
+      obtain ⟨Rx, hRx, rfl⟩ : ∃ Rx : RBuf, (Rx = st'.R ∨ Rx = st'.R.reset) ∧ R2 = Rx.reset := by
+        rcases hR2 with rfl | rfl
+        · exact ⟨st'.R, Or.inl rfl, rfl⟩
+        · exact ⟨st'.R.reset, Or.inr rfl, rfl⟩
+      ihave Hpre2 : (if win then thinV γ (vData P (st'.S, Rx.reset)) L'
+          else thinV γ (vData P (st'.S, Rx.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
+      · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) (Rx := Rx) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)
+          (hRx := hRx)).2.2, hC, hR,
           setHw_C, setHw_R, setHw_S]
         iexact Hpre
-      icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
-        (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
-        (okRvOf_commit (st := st') (Or.inl rfl))
-        (hkRdV_reset P st'.S st'.R) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
-      ihave Hupd := trkSide_updR γ P st' (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
-        (st'.S, st'.R.reset) false false [] (fun n _ v => v = bktOf st.S n) iprop(True) ⊤ CoPset.subseteq_top
+      icases fkHalf_rd γ P st' (st'.S, Rx.reset)
+        (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Rx := Rx) (Or.inl rfl) f w h))
+        (okRvOf_commit (st := st') (Rx := Rx) (Or.inl rfl))
+        (hkRdV_reset P st'.S Rx) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
+      ihave Hupd := trkSide_updR γ P st' (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩ Rx) (st'.C, st'.R)
+        (st'.S, Rx.reset) false false [] (fun n _ v => v = bktOf st.S n) iprop(True) ⊤ CoPset.subseteq_top
         List.nodup_nil rfl rfl rfl
-        (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inl rfl) hn hi⟩)
-        (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
+        (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle (Rx := Rx) Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inl rfl) hn hi⟩)
+        (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => (rvBkt_reset_eq P st'.S Rx st'.R n).trans (HokC _ (Or.inl rfl) n hn hRB))
         $$ [Hhkd]
       · iframe Hhkd HaccT
-      imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
-        iprop(trkSide γ P (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩) ∗ iprop(True)) st.nm nm') $$
+      imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm2 wg2 Lb L'
+        iprop(trkSide γ P (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩ Rx) ∗ iprop(True)) st.nm nm' Rx hRx) $$
         [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
         with ⟨Hrr, Hrvs, ⟨Hhkd, -⟩, Hv, HB⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
         iframe Hrd Hrs; isplitr; · iexists db'; iexact Hisdb'
         iframe #
-      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm' (st'.S, st'.R.reset)) $$ [HB]
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm' (st'.S, Rx.reset)) $$ [HB]
       · iapply ite_false_ent; iexact HB
       -- the batch lock's names of the shared read transaction, to the new generation's
       imod ghostVar_update_halves (GF := GF) nm' γ.inm _ _ $$ Hinm1 Hinm2 with ⟨Hinm1, Hinm2⟩
@@ -670,14 +677,14 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         (fun _ h => h) $$ Hfkh
       ihave #Hbr2 := bufRc_mono (GF := GF) (st := st') (st' := { st' with nm := nm' }) (fun _ => Nat.le_refl _) $$ Hbr
       have hcg := commit_ghost (GF := GF) γ P (st.setHw true) { st' with nm := nm' } st'.S txw 0 u n w u0 _
-        ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs Hwf Hbg (Or.inl rfl) Hdlc Htk Hwf'
+        ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs Hwf Hbg (Or.inl rfl) Hdlc Htk Hwf' Rx hRx
       dsimp only at hcg
       imod hcg $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr2] with ⟨%cnt', %Hcw, Hg, -⟩
-      obtain ⟨hsw, hfo, hv⟩ := commit_final (st' := { st' with nm := nm' }) (tx' := txw) (cnt' := cnt') HP Hwf Hcw HWe
-        Hs Hwf' (Or.inl rfl)
+      obtain ⟨hsw, hfo, hv⟩ := commit_final (st' := { st' with nm := nm' }) (tx' := txw) (cnt' := cnt') (Rx := Rx) HP Hwf Hcw HWe
+        Hs Hwf' (Or.inl rfl) (hRx := hRx)
       imodintro
       iframe Hrr
-      iexists (commitSt { st' with nm := nm' } st'.S txw cnt')
+      iexists (commitSt { st' with nm := nm' } st'.S txw cnt' Rx)
       iframe Hown Hg
       try unfold batchPhys
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]

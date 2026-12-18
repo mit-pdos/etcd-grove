@@ -374,9 +374,9 @@ theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
   iframe H1 H2 H3 Hf Ho
 
 /-- The readers' state of a commit (`commitSt st C'`), at the open-value keys. -/
-theorem okRvOf_commit {P : BParams} {st : BSess} {C' : Data} (hC : C' = st.S ∨ C' = st.C) :
-    ∀ f g, okOkG P f g st → okOkRvG P f g (C', st.R.reset) := fun f g h =>
-  okOkRvG_of (st := commitSt st C' st.tx st.cnt) (okOkG_mono (fun _ h => okValSt_commit hC h) f g h)
+theorem okRvOf_commit {P : BParams} {st : BSess} {C' : Data} {Rx : RBuf} (hC : C' = st.S ∨ C' = st.C) :
+    ∀ f g, okOkG P f g st → okOkRvG P f g (C', Rx.reset) := fun f g h =>
+  okOkRvG_of (st := commitSt st C' st.tx st.cnt Rx) (okOkG_mono (fun _ h => okValSt_commit hC h) f g h)
 
 /-- The same with an empty read buffer (a snapshot's). -/
 theorem okRvOf_commitE {P : BParams} {st : BSess} {C' : Data} (hC : C' = st.S ∨ C' = st.C) (v : w64) :

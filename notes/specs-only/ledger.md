@@ -60741,3 +60741,25 @@ Decision: open (finding; the generalization is a read-side refactor in `ReadSide
 - **Axioms.** None.
 
 Decision: open (needs B5's approval and the decision on bbolt's `Open` with a caller's `OpenFile`).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B3 built: `kpOut` gives out the `readTx` fields; its resume takes them back reset once more or not (branch `defrag-2abis/2026-12-18`; supersedes the proposal of "B3 `kpOut` and the `readTx` fields: NOT built")
+
+- **Specs.** `backend.kpOut` (`KeepOpen.lean`), through it `batchTxBuffered.unsafeCommit.spec`'s keep-open arm and
+  `GuardedSpecs`' (text of the specs unchanged). Internal (untrusted): `commitSt` gains a defaulted argument `Rx`
+  (`R := Rx.reset`, `Rx := st.R` by default, so every existing use means what it did); the read side's closing
+  lemmas `rtRes_cm_close`, `rtRes_cm_closeV`, `rtRes_cm_closeX` and `commit_ghost` take a defaulted target `Rx` with
+  `Rx = R ∨ Rx = R.reset`; `commit_final`, `commit_bgOk`, `trkOk_commit(G)`, `rvBkt_commit_idle`, `fkAbsSt_commit`,
+  `entWfSt_commit`, `fkOk_commit`, `fkValSt_commit`, `fkOkG_commit`, `okValSt_commit`, `okRvOf_commit` are stated at
+  any `commitSt … Rx` (`rvBkt_reset_eq`, new).
+- **Defect.** As the finding entry says: `kpOut` kept the shared read transaction's buffer, buckets map and
+  `WaitGroup` inside its resume, so `finishDefrag` (which writes them, `b.readTx.reset()`) could not be called.
+- **Change.** `kpOut` gives out `ownRB (rbufOf (baseOf rt)) R0 ∗ rbktOf ↦ cm ∗ cm ↦$ ∅ ∗ rwgOf ↦ wg ∗ wg ↦ zero` (`∃ R0
+  cm wg`; `R0` is the stop's reset buffer), and its resume takes `∀ R2 cm' wg', ⌜R2 = R0 ∨ R2 = R0.reset⌝ -∗ … -∗
+  ownRB … R2 -∗ rbktOf ↦ cm' -∗ cm' ↦$ ∅ -∗ rwgOf ↦ wg' -∗ wg' ↦ zero -∗ …` (the error paths' `R0`, `backend.go:777-779`;
+  `finishDefrag`'s `R0.reset`). The resume's proof closes the readers' interval at `Rx.reset` (`Rx = st'.R` or
+  `st'.R.reset`) and leaves the session `commitSt … Rx`. `finishDefrag.spec` is unchanged (its resume already takes
+  `R.reset` and fresh fields).
+- **Crash and m1 files.** None touched.
+- **Axioms.** None: `kpOut` is read by no axiom (the backend's own proved specs only).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B3 … fine"); applied, untrusted.

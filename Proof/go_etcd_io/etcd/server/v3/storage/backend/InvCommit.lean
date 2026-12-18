@@ -31,11 +31,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **A commit keeps the buffers' receipt** (2026-11-22, step 2): it drops the read buffer and keeps
 the write buffer. -/
-theorem bufRc_commitSt (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) :
-    bufRc (GF := GF) st ⊢ bufRc (commitSt st C' tx' cnt') :=
+theorem bufRc_commitSt (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) (Rx : RBuf := st.R) :
+    bufRc (GF := GF) st ⊢ bufRc (commitSt st C' tx' cnt' Rx) :=
   bufRc_mono (fun i => by
     rw [commitSt_R, commitSt_W]
-    show (bkOf (bksReset st.R.bks) i).length + _ ≤ _
+    show (bkOf (bksReset Rx.bks) i).length + _ ≤ _
     rw [bkOf_bksResetC]
     simp)
 
@@ -58,18 +58,19 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     (hp0 : st.cnt.p0 = sint.nat st.pend) (hs : hookStep P st st') (hst : sessWf P st)
     (hb' : bgOk P st' false n w u0) (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C))
     (hdl : dlsS P st' ∧ dlsOk P st' L)
-    (htk : ∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del) (hst' : sessWf P st') :
+    (htk : ∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del) (hst' : sessWf P st')
+    (Rx : RBuf := st'.R) (hRx : Rx = st'.R ∨ Rx = st'.R.reset := by exact Or.inl rfl) :
     payIn (GF := GF) γ st false m u ∗ ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗
       ghostVar γ.used (1 : Qp).half u0 ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-      viewQ γ (1 : Qp).half.half (vData P (C', st'.R.reset)) L ∗
-      ghostVar γ.rvs (1 : Qp).half (((C', st'.R.reset) : RView), false, st'.nm) ∗
-      trkSide γ P (commitSt st' C' tx' cnt0) ∗ fkHalf γ P st' ∗ bufRc st' ⊢
-    |==> ∃ cnt' : BCnt, ⌜cnt'.hw = false⌝ ∗ batchGhostAt γ P (commitSt st' C' tx' cnt') true ∗
+      viewQ γ (1 : Qp).half.half (vData P (C', Rx.reset)) L ∗
+      ghostVar γ.rvs (1 : Qp).half (((C', Rx.reset) : RView), false, st'.nm) ∗
+      trkSide γ P (commitSt st' C' tx' cnt0 Rx) ∗ fkHalf γ P st' ∗ bufRc st' ⊢
+    |==> ∃ cnt' : BCnt, ⌜cnt'.hw = false⌝ ∗ batchGhostAt γ P (commitSt st' C' tx' cnt' Rx) true ∗
       payOut γ false m := by
   iintro ⟨Hpay, Ha, Hm, Hu, Ho, Hv, Hr, Hk, Hfk, #Hbr⟩
   have hC0 : C' = st'.S ∨ C' = st'.C := hC'.imp id (fun h => h.2)
   have hT := fun (cnt' : BCnt) =>
-    (trkOk_commitG (tx' := tx') (cnt' := cnt') hs htk hb'.2.2.2.2.2.2.2.2.2.2.1 hst' hC').1
+    (trkOk_commitG (tx' := tx') (cnt' := cnt') (Rx := Rx) hs htk hb'.2.2.2.2.2.2.2.2.2.2.1 hst' hC').1
   have hR := hs.2.1
   have hcnt := hs.2.2.2.2.2.2.2.2.2.1
   have hb'0 := hb'
@@ -89,11 +90,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     iexists ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩
     isplitr
     · ipureintro; rfl
-    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0) (commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩) rfl rfl rfl
+    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0 Rx) (commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩ Rx) rfl rfl rfl
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _ Rx) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
@@ -101,13 +102,13 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
       iexists n - 1, w, u0
       iframe Hr Ha Hm Hu Ho
-      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
+      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩ Rx $$ Hbr
       iframe Hbrc
       ipureintro
       have hb4 : uint.Z st.R.ver + ((n - 1 : Nat) : Int) + ((st.cnt.k + 1 : Nat) : Int) < 2 ^ 62 := by
         omega
       refine (commit_bgOk (k' := st.cnt.k + 1) hW hp0 hs hst hb' (n - 1) w u0
-        hb4 hb2 ?_ hwv (hT _))
+        hb4 hb2 ?_ hwv (hT _) (hRx := hRx))
       split at hb3 <;> split <;> omega
     · itrivial
   by_cases hm1 : m = 1
@@ -121,11 +122,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     iexists ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩
     isplitr
     · ipureintro; rfl
-    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0) (commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩) rfl rfl rfl
+    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0 Rx) (commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ Rx) rfl rfl rfl
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _ Rx) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
@@ -133,11 +134,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
       iexists n, w, w
       iframe Hr Ha Hm Hu Ho
-      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
+      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ Rx $$ Hbr
       iframe Hbrc
       ipureintro
       refine (commit_bgOk (k' := st.cnt.k) hW hp0 hs hst hb' n w w
-        hb1 (Nat.le_refl _) ?_ hwv (hT _))
+        hb1 (Nat.le_refl _) ?_ hwv (hT _) (hRx := hRx))
       have : u0 ≠ w := by omega
       simp only [this, ↓reduceIte] at hb3
       simp only [↓reduceIte]
@@ -150,11 +151,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     iexists ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩
     isplitr
     · ipureintro; rfl
-    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0) (commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩) rfl rfl rfl
+    ihave Hk := trkSide_congr γ P (commitSt st' C' tx' cnt0 Rx) (commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ Rx) rfl rfl rfl
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _ Rx) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
@@ -162,11 +163,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
       iexists n, w, u0
       iframe Hr Ha Hm Hu Ho
-      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
+      ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ Rx $$ Hbr
       iframe Hbrc
       ipureintro
       refine (commit_bgOk (k' := st.cnt.k) hW hp0 hs hst hb' n w u0
-        hb1 hb2 ?_ hwv (hT _))
+        hb1 hb2 ?_ hwv (hT _) (hRx := hRx))
       rw [Hc0]
       split <;> omega
     · itrivial
