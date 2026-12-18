@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 8520184614700237474
-axiom EtcdServer.monitorClusterVersions.implOk 16056200538272641105
-axiom EtcdServer.monitorStorageVersion.implOk 16165711952052408372
+axiom EtcdServer.monitorClusterVersions.implOk 4282035544992159806
+axiom EtcdServer.monitorStorageVersion.implOk 5142914902094427140
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -178,7 +178,7 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11829550707972304359
 axiom snap.Snapshotter.SaveDBFrom.implOk 6658186350099412322
-axiom storage.NewBackendQuota.wp_proof 12262889489854449925
+axiom storage.NewBackendQuota.wp_proof 6578872333245429398
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 500806027212539560
 axiom streamKeyFromCtx.implOk 3371670946555748819
 axiom strings.SplitN.implOk 8764524046979318199
@@ -188,13 +188,13 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 10426685823945393824
-axiom txn.WarnOfExpensiveRequest.implOk 7055593415726632309
-axiom txn.WarnOfFailedRequest.implOk 2113901550702009283
+axiom txn.WarnOfExpensiveRequest.implOk 2047631518859291338
+axiom txn.WarnOfFailedRequest.implOk 16315844863818614376
 axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 15509614751299598178
+axiom v3rpc.logUnaryRequestStats.implOk 3789658038496240017
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom wait.Jitter.implOk 12862567208245482866
