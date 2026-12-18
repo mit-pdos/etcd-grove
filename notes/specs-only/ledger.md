@@ -61265,3 +61265,58 @@ Decision: approved (coordinator-E, #92, 2026-12-18, gap 6, revised step 2); appl
 - **Crash and m1 files.** None.
 
 Decision: approved (coordinator-E, #92, 2026-12-18, gap 10); applied, untrusted.
+
+### 2026-12-18, #92 landing 2b-1, defrag-proof (crash mode): the inode into the generation, m1's `inoCur` share, and the open window it leaves (branch `defrag-crash/2026-12-18`; RECORD, before the edit; nothing built)
+
+- **Approved (coordinator-E, #92, 2026-12-18).** Landing 2b is split: 2b-1 is Amendment 3's (a) and (d), with no
+  change to the swap; 2b-2 is (b) and (c). For (a): the shim `BModeF.at md i0` keeps its signature with the inode
+  vestigial (docstring says so; a plan cleanup task removes it later), and `BMode.tagOf` returns the crash flag. For
+  (d): m1 keeps ¼ of `inoCur` beside the body's `osNames ½`; code's `bPathQ ½` keeps the other ¼ of the path's half;
+  the share is indexed by the backend's virtual name; the phases with no open backend have no share. Row 6 lends the
+  body's `osNames ½` and that quarter together to `Defragment`.
+- **Specs and definitions (proposed; untrusted).**
+  - `BMode.crash` and `cmtBodyK`, `cmtBodyLast`, `cmtInvLastR`, `cmtInvKc`, `cmtInvKcH` lose `i0`; each crash case
+    holds `∃ i, inoCur γ.db ¼ i ∗ dbCrashKeep γ.db i …` (`dbFileDurC i …` in the closed case); `dbCrashKeep` keeps its
+    signature. `bModeTag γ (t : Bool)`; `tagIno` deleted; `bClosedM γ true D := recClosedAt γ D`.
+  - `dbRestF`/`dbRestS`/`bClosed`: `inoCur ¼` (was ½). `bPath_join` needs only agreement, so `bClosed`'s ¼ suffices.
+  - Plain mode's quarter (proof choice): the plain `cmtInv` gains a second invariant `inv inoN (∃ i, inoCur γ.db ¼ i)`
+    (so `cmtBody` and its ~25 openers are untouched); plain `finishDefrag` opens it to update `inoCur` at the rename
+    (three pieces: path ½, `dbRestS` ¼, the plain invariant's ¼). Crash `New`'s post gives the caller `inoCur ¼`
+    (was ½).
+  - m1 (proof choice, a deviation from "beside `dataDbName`" in where the share sits, not in the layout): the share is
+    in `dataBkOpen g o i0` (the body's "backend open" keep, held exactly in the phases with an open backend: `moved`,
+    `run true`, `live _ false`), so no `inoCur`-free variant of `dataDbName` is needed; the pin `g.γpk` records the
+    share's ghost name in place of the inode (`GName × GName × DataO`; `bkHandle` ties it to `γb.db.ino`).
+- **Defect found (design gap; not in Amendment 3).** From bbolt's commit point inside a crash-mode open to the return
+  of `New`, no crash-surviving `inoCur` share can reach m1:
+  - `inoCur` is allocated after bbolt's commit (`vdb_alloc`, `InvNew.lean` `newOutM`'s docstring), and all of it is
+    code's until `New` returns;
+  - inside `New`, the open's record moves from `recInv`'s first case into its second, `cmtInvKcH γ … i0 …`
+    (`InvNew.lean:291`), and Go steps of `New` follow before it returns;
+  - in that window the body is at `ropen` (restart) or `opened` (first start); its crash goes through
+    `dataRec_crash` → `bkRecTok_crash` → `bkRecAt_crash`, which opens `recInv`'s moved case and then the commit
+    invariant; after (a) it finds `∃ i, inoCur ¼ i ∗ dbCrashKeep i`, and with no share at the body it cannot show
+    `i = i0`, the inode the durable name `db` names (`dataRec_crash`'s `hent`, needed by `backend.dbCrash`). The same
+    holds for the server's crash image (`InvCrashImage.lean`, `CrashImageK`) and `DataLeftCrash`, which use
+    `bkRecTok_crash` too.
+- **Proposed fix (untrusted; for coordinator-E before it is built).** `New` deposits m1's quarter in `recInv`'s moved
+  case, guarded by a flag the opener's body holds from the commit point:
+  - `recInv`'s moved case: `… ∗ cmtInvKcH γ … ∗ ((ghostVar gq ½ false ∗ inoCur γ.db ¼ i0) ∨ ghostVar gq ½ true)`;
+    `bkRecAt` records `gq`;
+  - the crash-mode `newFileM`'s update (its `osAUnc` post, at the commit) also gives the caller `ghostVar gq ½ false`
+    (a text change of the proved `New.spec`'s pre-side resource `newFileM`, untrusted; no axiom states it; the
+    bootstrap axioms reach it only through definitions);
+  - m1's `dataBkROpen`/`dataDbOpened` (and the server's crash-image slot) hold `ghostVar gq ½ false`, so
+    `bkRecAt_crash` from them finds the share in `recInv` and agrees `i = i0`;
+  - the body's `ropen → run true` step (`dataBody_ropen_run`, and the first start's `opened → moved`) takes the share
+    out of `recInv` with its flag half (both halves set to `true`) into `dataBkOpen`; `New`'s post then gives code
+    only `bPathQ`'s ¼ of the path's half.
+  Size: +400–700 lines over the 2b-1 estimate (`InvNew` record move and crash law, `newFileM` and its two crash
+  callers' `Qc`, m1's `ropen`/`opened` rows and steps, `InvCrashImage`, `DataLeftCrash`).
+- **Alternative** (not recommended): allocate `inoCur` inside bbolt's commit step (the `osAUnc` the caller fires), so
+  `Qc` gets the share directly; it reorders `vdb_alloc` before the names exist and touches the open glues.
+- **Polarity.** All untrusted proof definitions and proved specs. No axiom's text changes. Fingerprints of the four
+  `bootstrap.wp_proof*` axioms move through `newPostKM`, `bModeTag`, `isBackend*` and `newFileM`.
+- **Crash and m1 files.** About 80 (167 mention the crash names or `i0`); none edited yet.
+
+Decision: pending (coordinator-E): the window fix above.

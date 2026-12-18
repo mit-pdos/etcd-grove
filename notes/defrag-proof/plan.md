@@ -893,3 +893,29 @@ has a ledger entry of 2026-12-18 (untrusted):
   Row 6: `backend.Close` cannot race a `Defragment` (`bemu`; "Gap 6" above).
 - Row 6's `EtcdServer.Defragment` must supply: `isBackendS`, `bOpen`, three `wbTok`, `levelTok 0`, `rdTok`, `defragKeysOk`,
   `bPath`, `bFile`, `bModeTag γ none`, `dfgDir`.
+
+## Landing 2b-1 (branch `defrag-crash/2026-12-18`, 2026-12-18): the inode into the generation, m1's share
+
+**Approved split** (coordinator-E, #92): 2b-1 = Amendment 3 (a) + (d), no swap change; 2b-2 = (b) + (c), on a fresh
+branch once 2b-1 is queued. Estimate (2b as a whole): 2900–4900 lines, about 3900; 2b-1 about 2000–2600 before the
+window fix below, 2500–3300 with it.
+
+**Shim (a).** `BModeF.at md i0` keeps its signature, the inode vestigial (docstring); `BMode.tagOf` returns the crash
+flag; `bModeTag γ (t : Bool)`. **Cleanup task (later):** remove `BModeF.at` and the vestigial `i0` arguments it carries
+(about 266 `.at i0` sites in 64 files), making `BModeF` the mode.
+
+**Fractions of `inoCur`** (whole 1): path claim ½ (`bPathQ q` holds `q/2`: code's `bPathQ ½` ¼, the body's ¼ in
+`dataBkOpen`), `dbRestF` ¼ (was ½), the commit invariant ¼ (crash: inside each `cmtBodyK` case; plain: a second
+invariant `inv inoN (∃ i, inoCur ¼ i)` in `cmtInv`, opened only by plain `finishDefrag`'s update). `bClosed` ¼ (from
+`dbRestF`; `bPath_join` needs agreement only). Row 6 lends the body's `osNames ½` and its `inoCur ¼` together.
+
+**Where m1's share sits.** In `dataBkOpen g o i0` (held in `moved`, `run true`, `live _ false`: exactly the phases with
+an open backend), with the pin `g.γpk` naming the share's ghost name (`γb.db.ino`) in place of the inode; so no
+`inoCur`-free variant of `dataDbName` is needed. A deviation in placement from the approval's "beside `dataDbName`",
+not in the layout.
+
+**Design gap (ledger 2026-12-18, "landing 2b-1 … the open window"; pending coordinator-E).** Between bbolt's commit
+inside a crash-mode `New` and its return, the record is in `recInv`'s moved case (`cmtInvKcH`), all of `inoCur` is
+code's, and the body (`ropen`/`opened`) reaches the record through `bkRecAt_crash` with no share to agree the inode.
+Proposed: a flag `gq` from the commit point, and m1's quarter deposited in `recInv`'s moved case until the body's
+`ropen → run true` (`opened → moved`) step takes it. Nothing is built until it is decided.
