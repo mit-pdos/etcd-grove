@@ -60570,3 +60570,46 @@ Decision: applied (coordinator's decision on `os.CreateTemp`, relayed 2026-12-18
   after the bulk read gives `Q` back at its data), and the success disjunct gains `Q D` at the bulk read's `D`.
 - **Axioms.** None: no axiom states or reaches it (untrusted).
 - **Decision:** approved, coordinator-E via the 2a lead, #92 (2026-12-18).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: what 2a leaves open (the plan of landing 2a-bis; decisions of coordinator-E's delegate, #92)
+
+- **Specs.** None changed by this entry: it records the open items of the 2a entries above, for landing 2a-bis (a fresh
+  branch off `lean` once 2a lands).
+- **Proved but unlinked in 2a.** `backend.Defrag`, `backend.defrag` (over the stated, unproved specs of
+  `defragBlocking`, `defragNonBlocking`, `createDefragTmpDB`). `createDefragTmpDB` waits for `os.CreateTemp`'s own landing
+  (option (a) approved: Go's `CreateTemp` translated, `runtime_rand` modelled; branch `os-createtemp/2026-12-18`).
+- **Open items.**
+  - **B1.** `b.db`'s fourth quarter (with the generation tie) moves from `srdRight` to `defragMu`'s resource: every defrag,
+    blocking or not, holds `defragMu` first (`backend.go`'s `defrag`), and both swap paths hold it with `b.mu.Lock`, so
+    they have the whole field to write; nothing else reads `b.db` without `b.mu`. `srdRight` goes back to the approved
+    delete-right shape (the mark's half; it still names `γ`, so `srSlot γ b` and the six text-only m1 edits stay).
+    `isBackend` gains `defragMu`'s mutex as a NAMED sub-predicate inside the existing `∃ path, bFile ∗ dbFile` conjunct
+    (adding a top-level conjunct would break the positional destructuring of `isBackendS` in the crash file
+    `m1/WriterFreshRestBridgeLinked.lean`; approved).
+  - **B2.** The mark's value goes back to `Option Data` (no generation): the blocking swap holds no `safeRangeDeleteMu`,
+    and deleters' shares of `srdRight` may be held during it, so the generation cannot live in a value they carry
+    (decided, agreed by coordinator-E's delegate). The generation pin of the plain commit invariant's open case
+    (`dbHalfAt γ.db gd Dc ∗ dmarkOkAt γ P gd Dc`), `dmark_begin`'s names and its refutation of the swap case come from
+    `defragMu`'s resource instead (the current generation, its `genAt`, a token the swap case excludes). Uses to replace:
+    `InvBackend` (`srdRight`, `dmarkOkAt`/`dmarkOk`/`dmarkStop`/`dmarkSw`, `cmtBody`'s open case, `dmarkOkAt_*`),
+    `InvBbolt.dbHalfAt` (back to `dbHalf`), `CommitK.dbHalfAt_agree`, the openers in `batchTx__commit`/`BeginGlue`,
+    `SwapLaws` (`swap_enter_inv` takes the writer's half; `swap_back*`/`swap_advance` repoint the mark), `NewAlloc`'s
+    allocation at the batch's generation and `dmFresh` (`newBackend`'s `hmk`), `DefragMark`.
+  - **B3.** `kpOut` (the keep-open stop's post) does not give out the `readTx` fields `finishDefrag`'s second
+    `readTx.reset()` writes: extend it to `finishDefrag.spec`'s resume shape (`unsafeCommit`'s proof).
+  - **B4.** Nothing produces `defragOk` (`New`'s post): `newBackend` drops the options after `Open`; `defragSec`,
+    `defragBlockingSec`, `isDefragActive` are initialized but not in `backendInit`. Also, for `bulkFits` (the mark
+    sub-task's item 3): `defragOk` needs `fkVR γ g` with `g.1.1 = true`, `P.SB "key" = true` and `∀ k, P.KV k →
+    k.length ≤ bbolt.maxKeySize` (mvcc's keys: 17/18 revision bytes). Proposal to coordinator-E before building (it changes
+    what `New`'s post and the bootstrap axioms' posts mean).
+  - **B5.** `createDefragTmpDB.spec` asks for the whole call permission of the directory, which a holder of `bPath` (a
+    share) cannot give; and its post gives no `PathFits tdbp`. Proposal before building.
+  - **B6.** `defragdb`'s premise `defragFits Dc` has no backend fact behind it (bucket names within `maxKeySize`): a
+    conjunct of the plain commit invariant is the candidate. Proposal to coordinator-E before building (a new
+    commit-invariant conjunct changes the bootstrap axioms' posts).
+  - The proofs of `defragBlocking` and `defragNonBlocking` (their specs are in `Spec/.../backend/`), then `Defrag` linked
+    once `createDefragTmpDB` is proved over `os.CreateTemp`'s spec (the caller's claim covers every `db.tmp.<digits>`
+    name: `tmpNames j [] 1 h`).
+- **Axioms.** None changed by this entry.
+
+Decision: plan of record for 2a-bis (coordinator-E's delegate, #92, 2026-12-18); B4–B6's conjuncts come back for approval.
