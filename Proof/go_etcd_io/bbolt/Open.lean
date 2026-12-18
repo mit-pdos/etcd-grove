@@ -346,18 +346,32 @@ macro "open_tx_exit" : tactic => `(tactic| (
 the shared mode's `os.OpenFile.specCreateS` for `Open.specS`): the opening's resources `Pre`, given
 back as `Back x` for some `x` (the tree, or the claim on the name, after the open) on every exit,
 and on success the file's inode `i` with `Good x i` (it is the file at the path in `x`) and its
-contents `openedF i D`. Everything after the open is this proof's. -/
+contents `openedF i D`. Everything after the open is this proof's. (#92 2a-bis) The function called, `fv`:
+`os.OpenFile`, or the options' own `OpenFile` (`ofFn`). -/
 private abbrev openFileDb.spec [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] {X : Type} (Ek : Prop)
     (B : Nat → Prop) (Pre : IProp GF)
-    (Back : X → IProp GF) (Good : X → Ino → Prop) (path : GoString) (perm : w32) (D : Data) : Prop :=
+    (Back : X → IProp GF) (Good : X → Ino → Prop) (path : GoString) (perm : w32) (D : Data) (fv : GoFunc) : Prop :=
   {{ osInv (GF := GF) ∗ Pre }}
-    (App (App (App (Val (@! os.OpenFile)) (Val #path)) (Val #(W64 0x42))) (Val #perm))
+    (App (App (App (Val #fv) (Val #path)) (Val #(W64 0x42))) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); ∃ x : X, Back x ∗
       ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ Good x i⌝ ∗
           os.ownFile f fd path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗
           openedF i D B) ∨
        ⌜err ≠ interface.nil ∧ f = null ∧ Ek⌝) ∗
       fmtErrorOkOrNil err }}
+
+/-- (#92 2a-bis) **The function `Open` opens its file with**: `os.OpenFile` for the default (nil) `OpenFile`, else
+the options' own (`dflt`: `os.OpenFile`). -/
+private noncomputable def ofFn (o : OptsM) (dflt : GoFunc) : GoFunc :=
+  if o.openFile = func.nil then dflt else o.openFile
+
+/-- (#92 2a-bis) `OptsM.ok` but any `OpenFile` (what `Open.wp_proofG` needs; `ofFn` calls the options' own). -/
+private def optsOkF (o : OptsM) : Prop :=
+  o.readOnly = false ∧ o.pageSize = W64 0 ∧ True ∧ o.mlock = false ∧
+    (o.mmapFlags.toNat = 0 ∨ o.mmapFlags.toNat = mapPopulate) ∧ loggerPtrOk o.logger
+
+private theorem optsOkF_of_ok {o : OptsM} (h : o.ok) (f : GoFunc) : optsOkF { o with openFile := f } :=
+  ⟨h.1, h.2.1, trivial, h.2.2.2⟩
 
 /-- An opened file's facts hold of it synced: a sync changes no byte's value (each becomes
 `durB` of it) and not the size. -/
@@ -430,9 +444,9 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     (Sy : Prop)
     (hWsy : ∀ dqx (x : Bool), W ∗ opts.[Options, go!"NoSync"] ↦{dqx} x ⊢ ⌜Sy → x = false⌝)
     (hWsyg : ∀ dqx (x : Bool), W ∗ opts.[Options, go!"NoGrowSync"] ↦{dqx} x ⊢ ⌜Sy → x = false⌝)
-    (hOF : openFileDb.spec (GF := GF) (hG := hG) Ek B Pre Back Good path mode D) :
+    (hOF : openFileDb.spec (GF := GF) (hG := hG) Ek B Pre Back Good path mode D (ofFn o (functions os.OpenFile []))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗ Pre ∗
-        optsAt opts dq o ∗ W ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
+        optsAt opts dq o ∗ W ∗ ⌜optsOkF o⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
       (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
@@ -511,7 +525,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   wp_join iprop((∃ lg : GoInterface, dbl.[DB, go!"logger"] ↦ lg ∗ boltLogger lg ∗
       ⌜logPtrTyped lg⌝) ∗ opts.[Options, go!"Logger"] ↦{dqx} (o.logger : Logger) ∗ db_ptr ↦ dbl)
       at next with [logger Hx Hlgr db] as ⟨⟨%lg, logger, #Hlgok, %Hlgty⟩, Hx, db⟩
-  · have hpt := OptsM.ok_logPtrTyped o Hok
+  · have hpt : logPtrTyped o.logger := loggerPtrOk_logPtrTyped _ Hok.2.2.2.2.2
     rcases hlo : o.logger with li | _
     · simp only [hlo] at hpt ⊢
       icases Hlgr with (%h | #Hb)
@@ -624,10 +638,16 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   try wp_auto
   ihave Hopts := Hback $$ Hx
   icases (optsAt_openFile_rd opts dq o) $$ Hopts with ⟨%dqx, Hx, Hback⟩
-  simp only [hof]
   try wp_auto
   ihave Hopts := Hback $$ Hx
-  rw [show (W64 2 ||| W64 64 : w64) = W64 0x42 from rfl]
+  -- (#92 2a-bis) `if db.openFile == nil { db.openFile = os.OpenFile }`: the field holds `ofFn o`
+  wp_join iprop(dbl.[DB, go!"openFile"] ↦ ofFn o (functions os.OpenFile []) ∗ db_ptr ↦ dbl) with [openFile db]
+    as ⟨openFile, db⟩
+  all_goals first
+    | (rw [ofFn, if_pos Hif]; (try wp_auto); first | (wp_join_done; done) | (iframe; done))
+    | (rw [ofFn, if_neg Hif]; first | (wp_join_done; done) | (iframe; done))
+    | skip
+  try rw [show (W64 2 ||| W64 64 : w64) = W64 0x42 from rfl]
   iStructNamed ops
   ihave Hmf : mapFields (GF := GF) dbl (DFrac.own 1) none $$ [dataref data meta0 meta1]
   · simp only [mapFields]; iframe
@@ -2118,7 +2138,7 @@ private theorem openFileDb_shared
         (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝))
       (fun oc : Option (Nat × Nat × Ino) =>
         iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ crOut j (.only [b]) b h (DFrac.own 1) oc))
-      (fun oc i => crIno b h oc i ∧ PathFits (child d b)) (child d b) perm D := by
+      (fun oc i => crIno b h oc i ∧ PathFits (child d b)) (child d b) perm D (functions os.OpenFile []) := by
   iintro %Φ ⟨#Hos, #Hospkg, #Hsi, Hp, Hperm, Hn, Hnh⟩ HΦ
   obtain ⟨hfl, hcr, htr⟩ := boltOpenFlag_create
   by_cases hfit : PathFits (child d b)
@@ -2179,6 +2199,35 @@ private theorem openFileDb_shared
     · iapply fmtErrorOkOrNil_nil
   · iframe Hp Hperm Ho Hok
     iright; ipureintro; exact ⟨herr.1, herr.2.1, fun _ => herr.2.2⟩
+
+/-- (#92 2a-bis) **The caller's own file** as `openFileDb.spec` (the holder `file`): the options' `OpenFile` `f`
+returns it (`ofRet`), the descriptor and the file's contents the caller's (`fileHoldsM`: mappable); never an
+error. -/
+private theorem openFileDb_file (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH)
+    (perm : w32) (D : Data) (tf : Loc) (fd : w64) (i : Ino) (f : GoFunc) (hfd : 0 ≤ fd.toInt) :
+    openFileDb.spec (GF := GF) (hG := hG) (X := Unit)
+      ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
+      iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗
+        os.ownFile tf fd (child d b) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗
+        fileHoldsM i D ∗ ofRet f tf)
+      (fun _ => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc))
+      (fun _ i' => i' = i) (child d b) perm D f := by
+  iintro %Φ ⟨#Hos, Hp, Hperm, Hf, Hfd, Hfh, #Hof⟩ HΦ
+  unfold ofRet
+  wp_apply Hof $$ %(child d b) %(W64 0x42) %perm
+  iapply HΦ
+  iexists ()
+  dsimp only
+  iframe Hp Hperm
+  isplitl [Hf Hfd Hfh]
+  · ileft
+    iexists fd, i
+    iframe Hf Hfd
+    isplitr
+    · ipureintro; exact ⟨rfl, hfd, rfl⟩
+    unfold fileHoldsM
+    iapply fileHoldsM_opened $$ Hfh
+  · iapply fmtErrorOkOrNil_nil
 
 /-- Half of a discardable fraction (`dfHalf dq • dfHalf dq = dq`). -/
 private def dfHalf : DFrac → DFrac
@@ -2587,7 +2636,9 @@ theorem Open.wp_proof [sync.Assumptions]
     (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
     (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
     (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
-    (openFileDb_shared (openFile_specCreateS_of_Snc hCS) hCD R d b dq j qc h mode D hb hpm) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
+    (by rw [show ofFn o (functions os.OpenFile []) = functions os.OpenFile [] from if_pos Hok.2.2.1]
+        exact openFileDb_shared (openFile_specCreateS_of_Snc hCS) hCD R d b dq j qc h mode D hb hpm)
+    $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
   · iframe; iframe #
     isplitr
     · ipureintro; exact HN
@@ -2595,7 +2646,7 @@ theorem Open.wp_proof [sync.Assumptions]
     · iPkgInit
     isplitl [Hv1]
     · iapply optsAt_intro' opts (dfHalf dqo) o v hv.1 $$ Hv1
-    ipureintro; exact Hok
+    ipureintro; exact ⟨Hok.1, Hok.2.1, trivial, Hok.2.2.2⟩
   inext
   iintro %db %err ⟨Hopts, Hv2, %oc, ⟨Hp, Hperm, Ho⟩, Hr⟩
   icases optsAt_elim' opts (dfHalf dqo) o $$ Hopts with ⟨%v', Hv1⟩
@@ -2679,6 +2730,59 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe Hb Hi Hs Hc Hw Hy HQ
     ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2.1, trivial, Hg.2.2.2⟩
   · iright; ipureintro; exact ⟨He.1, fun _ => Or.inr He.2⟩
+  | file sy tf fd i =>
+  -- (#92 2a-bis) the caller's own file: `Open.wp_proofG` at the caller's `Ek`, the options' `OpenFile` the caller's
+  -- closure (`ofFn` of the model with the actual `OpenFile`), the file opened by it (`openFileDb_file`)
+  obtain ⟨hcur, hfd⟩ := hprem
+  dsimp only [openHold, openOpts, openOut, openGot, openFits]
+  iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hf, Hfdo, Hfh⟩, ⟨%v, Hv, %hvs, #Hof⟩, %Hok, Hlgr⟩ HΦ
+  have hv : optsVal v { o with openFile := v.OpenFile' } ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
+  icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
+  iapply Open.wp_proofG hName hFlock hStat hSize hNI hInit hGPS hMmap hLoad hSync hFds hPoison
+    hBegin hCommit hClose hclose hLogger hOptStr hModeStr _ _ _ N l (child d b) mode opts (dfHalf dqo)
+    { o with openFile := v.OpenFile' } D
+    ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
+    (opts ↦{dfHalf dqo} v) (fun hf _ => Or.inl hf)
+    (fun _ hn => Or.inr hn)
+    (optsW_timeout _ opts (dfHalf dqo) v hv.2)
+    (optsW_nfs ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
+    (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
+    (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2.1 h).1) dqx x)
+    (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2.1 h).2) dqx x)
+    (by rw [show ofFn { o with openFile := v.OpenFile' } (functions os.OpenFile []) = v.OpenFile' from if_neg hvs.2.2.2]
+        exact openFileDb_file R d b dq j qc h mode D tf fd i v.OpenFile' hfd)
+    $$ [Hp Hperm Hf Hfdo Hfh Hv1 Hv2 Hlgr]
+  · iframe; iframe #
+    isplitr
+    · ipureintro; exact HN
+    isplitl [Hv1]
+    · iapply optsAt_intro' opts (dfHalf dqo) _ v hv.1 $$ Hv1
+    ipureintro; exact optsOkF_of_ok Hok v.OpenFile'
+  inext
+  iintro %db %err ⟨Hopts, Hv2, %u, ⟨Hp, Hperm⟩, Hr⟩
+  icases optsAt_elim' opts (dfHalf dqo) _ $$ Hopts with ⟨%v', Hv1⟩
+  ihave %hvv := typedPointsto_agree_wand _ _ _ _ _ $$ Hv1 Hv2
+  subst hvv
+  iapply HΦ
+  iframe Hp Hperm
+  isplitl [Hv1 Hv2]
+  · iexists v'
+    isplitl [Hv1 Hv2]
+    · iapply pt_join_half opts v' dqo $$ [Hv1 Hv2]
+      iframe
+    iframe Hof
+    ipureintro; exact hvs
+  iexists none
+  isplitr
+  · ipureintro; rfl
+  icases Hr with (⟨%Hne, %γ, %i', %Hg, Hb, Hi, Hs, Hc, Hw, Hy⟩ | %He)
+  · ileft
+    isplitr
+    · ipureintro; exact Hne
+    iexists γ, i'
+    iframe Hb Hi Hs Hc Hw Hy
+    ipureintro; exact ⟨Hg.1, Hg.2.1, by show h.cur !! b = some (.file i'); rw [Hg.2.2.1]; exact hcur, trivial, Hg.2.2.2⟩
+  · iright; ipureintro; exact He
 
 end canonC
 

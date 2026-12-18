@@ -60763,3 +60763,26 @@ Decision: open (needs B5's approval and the decision on bbolt's `Open` with a ca
 - **Axioms.** None: `kpOut` is read by no axiom (the backend's own proved specs only).
 
 Decision: approved (coordinator-E, #92, 2026-12-18: "B3 … fine"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead, bbolt `Open.spec`: a third holder, the caller's own file (`OpenHold.file`), for an `Options.OpenFile` that returns it (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `bbolt.OpenHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`) gains a constructor `file sy tf fd i`, and
+  `openPrem`, `openOpts`, `openHold`, `openFits`, `openOut`, `openGot` an arm each; `bbolt.ofRet` (new). `Open.spec`'s
+  text is unchanged; at the holders `caller` and `inv` every definition is as before (their arms are untouched).
+- **Defect.** `Open.spec` took only the default `OpenFile` (`OptsM.ok`'s `o.openFile = func.nil`), so etcd's
+  `createDefragTmpDB` (`backend.go:525-531`: `options.OpenFile` returns the file `os.CreateTemp` made) had no spec to
+  call.
+- **Change.** `file sy tf fd i`: the caller has opened the file `i` itself, on the `*os.File` `tf` at the descriptor
+  `fd`, read-write; `openPrem`: `b` names `i` and `0 ≤ fd`; `openHold`: `os.ownFile tf fd (d/b) 1 ∗ osFd fd 1 ⟨i, rw⟩ ∗
+  fileHoldsM i D`; `openOpts`: the options' points-to holding `o`'s fields but `OpenFile` (`optsVal v {o with openFile
+  := v.OpenFile'}`, `optsNoErr`, at `sy` the sync fields off), its `OpenFile` not nil and returning `(tf, nil)` on any
+  arguments (`ofRet v.OpenFile' tf`, persistent: a triple); `openFits`: `True`; `openOut`: `⌜oc = none⌝`; `openGot`: the
+  caller's. So `⌜o.ok⌝` (still `func.nil`) is of the model `o` whose `OpenFile` the actual options do not share. Proof:
+  `Open.wp_proofG` (internal, untrusted) takes the options with any `OpenFile` (`OptsM.okF`) and calls `ofFn o` (the
+  default `os.OpenFile` at `func.nil`, else the caller's), the `if db.openFile == nil` joined (`wp_join`).
+- **Axioms.** None states `Open.spec`, `OpenHold` or `OptsM` (searched: every `axiom` of the repository; the TCB
+  report's closure in the report of this landing). `Open.spec` is proved (`Open.wp_proof`) and linked; its meaning
+  grows by a case (NEG for its callers' hypotheses: they assume it; it is proved, so nothing is assumed).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "bbolt `Open` with a caller's `OpenFile` … fine … generalized
+without weakening: the `func.nil` case stays exactly as it is"); applied, untrusted.
