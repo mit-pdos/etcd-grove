@@ -58,6 +58,49 @@ def bulkFits (D : bbolt.Data) : Prop :=
   ∀ md, D.lookup go!"key" = some md → ∀ k v, md.lookup k = some v →
     k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
 
+/-- **The defragmentation mark's facts** (ledger 2026-12-17, "the backend's safe-range delete right and append
+premise"; landing 2a): what the backend's commit invariant keeps, while the mark is set at the bulk read's data
+`D0`, of the committed data `Dc`, on the safe-range bucket (`key`, the registry's one, as `bulkOk`): every entry
+of `D0`'s bucket is still in `Dc`'s (no safe-range delete while the mark is set), and every key of `Dc`'s bucket
+not in `D0`'s is above every key of `D0`'s (every safe-range put appends). -/
+def markFacts (D0 Dc : bbolt.Data) : Prop :=
+  ∀ m0, D0.lookup go!"key" = some m0 → ∃ mc, Dc.lookup go!"key" = some mc ∧
+    (∀ kk v, m0.lookup kk = some v → mc.lookup kk = some v) ∧
+    (∀ kk v, mc.lookup kk = some v → m0.lookup kk = none →
+      ∀ k, m0.lookup k ≠ none → go.GoStringLt k kk)
+
+/-- **The catch-up's premise from the mark**: the bulk copy's result over the bulk read's data `D0`, with the
+mark's facts at the committed data `Dc`, gives the catch-up's premise at `Dc` (the bucket-name bound, a fact of
+`Dc` alone, is the caller's). -/
+theorem catchUpOk_of_mark {D0 Dc Dt : bbolt.Data} {lk : GMap GoString GoString}
+    (hm : markFacts D0 Dc) (hb : bulkOk D0 Dt lk)
+    (hn : ∀ n md, Dc.lookup n = some md → n.length ≤ bbolt.maxKeySize) :
+    catchUpOk Dc Dt lk := by
+  refine ⟨hn, ?_, ?_⟩
+  · intro n k hk
+    obtain ⟨m, hm', _, _⟩ := hb.2 n k hk
+    rw [hm']; simp
+  · intro n m hDt
+    obtain ⟨rfl, hD0⟩ := hb.1 n m hDt
+    obtain ⟨mc, hDc, hsub, habove⟩ := hm m hD0
+    refine ⟨mc, hDc, hsub, ?_⟩
+    intro k hk kk
+    obtain ⟨m', hm', hkin, hle⟩ := hb.2 _ k hk
+    rw [hDt] at hm'
+    cases hm'
+    by_cases hlt : go.GoStringLt k kk
+    · simp only [hlt, ↓reduceIte]
+      cases hv : m.lookup kk with
+      | none => rfl
+      | some v => exact absurd hlt (hle kk (by rw [hv]; simp))
+    · simp only [hlt, ↓reduceIte]
+      cases hv : m.lookup kk with
+      | some v => exact (hsub kk v hv).symm
+      | none =>
+        cases hc : mc.lookup kk with
+        | none => rfl
+        | some w => exact absurd (habove kk w hc hv k hkin) hlt
+
 end backend
 
 end EtcdGrove
