@@ -13,9 +13,9 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.implOk 8520184614700237474
-axiom EtcdServer.leaseTimeToLive.implOk 11466190319989662388
+axiom EtcdServer.leaseTimeToLive.implOk 13288765534619315102
 axiom EtcdServer.monitorClusterVersions.implOk 4282035544992159806
-axiom EtcdServer.monitorStorageVersion.implOk 390651111618795952
+axiom EtcdServer.monitorStorageVersion.implOk 2609561170116153278
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -50,13 +50,13 @@ axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 11278311782627814531
-axiom etcd_dist.Watch_dist.wp_proof 7922193199453601951
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 14102965829271498705
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12662374839259188367
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 11737103495463159008
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 9419217549447107299
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 13643291348158722563
+axiom etcd_dist.RequestProgress_dist.wp_proof 1225852369671645421
+axiom etcd_dist.Watch_dist.wp_proof 398142610407003289
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 6536116024183665947
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 13658049691517734937
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 15144800082583452886
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 299793321987121569
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 17368217318234262185
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
