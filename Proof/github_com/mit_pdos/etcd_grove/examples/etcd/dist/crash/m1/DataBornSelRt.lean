@@ -87,7 +87,7 @@ instance restartPendingKB_timeless (c : DataNU) (γc γb ρ : GName) (r : Option
 /-- I-B, I-L. Crash mode `BModeF` at `restartPendingKB`, `kbStageIC`, and `pendingOut`. -/
 def restartPendingMd (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (q : Qp) (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (restartPendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt
+  .crash (restartPendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt γt
     rfl (fun _ _ => inferInstance)
 
 /-- I-B, I-S. Step and sync laws for `restartPendingKB`. -/

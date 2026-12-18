@@ -84,7 +84,7 @@ instance pendingOut_persistent (ρ γc : GName) (D : Data) :
 /-- I-B, I-L. Crash mode `BModeF` at `pendingKB`, `kbStageIC`, and `pendingOut`. -/
 def pendingMd (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (q : Qp) (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (pendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt
+  .crash (pendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt γt
     rfl (fun _ _ => inferInstance)
 
 end pendingDefs
@@ -2119,7 +2119,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   imod Hclose $$ Hcu with Hout
   iunfold openOutMH at Hout
   isimp only [pendingMd] at Hout
-  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino⟩
+  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino, -⟩
   imodintro
   icases HR with ⟨HRn, #HRm⟩
   dsimp only [R']

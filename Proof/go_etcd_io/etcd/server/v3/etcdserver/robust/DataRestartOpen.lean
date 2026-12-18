@@ -595,7 +595,7 @@ theorem kbCmtLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO
 client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
 theorem dataIcLaw (clr : Cluster) (P : BParams) (g : DataG) (cl : DataCl GF)
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName) :
-    (□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc IC Out gic gout γo rfl cl.hKBt)) ⊢
+    (□ ∀ i : Fs.Ino, bootIcLaw clr P (.crash i cl.KBc IC Out gic gout γo g.o.γq rfl cl.hKBt)) ⊢
       □ ∀ i : Fs.Ino, bootIcLaw clr P ((dataMd g cl IC Out gic gout γo).at i) := by
   iintro #Hl
   iintro !> %i
@@ -637,7 +637,7 @@ body's half, D7, and code's other quarter), the file as a crash leaves it and th
 back the record's handoff and the claim, and leaves code `dataQu0` (the witness at `ropen`, D8, and the quarter). The
 store's side of `crashK.srvOpen0Lent`'s `osAUnc_coiter` (the rows opened at `.settled`, closed at `.open0`). -/
 def dataOpenUpdG (path : GoString) (J i0 : Fs.Ino) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo gq : GName)
     (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Pn : Fs.NamesH → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
   onFs iprop(∀ (h : Fs.NamesH) (P : BParams) (W Pk : BNames → IProp GF),
@@ -645,7 +645,7 @@ def dataOpenUpdG (path : GoString) (J i0 : Fs.Ino) (D : backend.Data) (KB : back
     Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) h ∗ bbolt.openFileC h go!"db" D ∗
         KB D D)
       (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
-        bkRecAt x.2 D KB IC Out gic gout γo P W Pk ∗
+        bkRecAt x.2 D KB IC Out gic gout γo gq P W Pk ∗
         crOut J (.only [go!"db"]) go!"db" h (DFrac.own Qp.threeQuarters) x.1))
       Qu ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN))
 
@@ -653,7 +653,7 @@ def dataOpenUpdG (path : GoString) (J i0 : Fs.Ino) (D : backend.Data) (KB : back
 def dataOpenUpd (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
-  dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo (dataQu0 c cl g γt d J i0 D γo)
+  dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo g.o.γq (dataQu0 c cl g γt d J i0 D γo)
 
 theorem threeQuarters_half' : Qp.threeQuarters = (1 : Qp).half + Qp.quarter :=
   Subtype.ext (by simp only [Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter, Qp.val_threeQuarters]; grind)
@@ -703,7 +703,7 @@ theorem dataOpen0G (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (g : Da
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       kbStepI (dataKB g.o cl) (dataICw g.o IC) ∗ kbSyncI (dataKB g.o cl) (dataOutw g.o Out) ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o IC p.1 p.2) ∗
-      savedPredOwn gout DFrac.discard (dataOutw g.o Out) ∗ dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo Qu Pn ⊢
+      savedPredOwn gout DFrac.discard (dataOutw g.o Out) ∗ dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo g.o.γq Qu Pn ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (dataMd g cl IC Out gic gout γo) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
@@ -821,7 +821,7 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (Pn : Fs.NamesH → IProp GF) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.run false, J, i0) ∗
       token γo ∗ £ 3 ⊢
-      dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo Qu Pn := by
+      dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo g.o.γq Qu Pn := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hne : FsNoErrAll := by
@@ -2135,8 +2135,8 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) :
     dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
       dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗ dataKBRen cl Ds ∗
-      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
-      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ⊢
+      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo g.o.γq rfl cl.hKBt)) ∗
+      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 g.o.γq rfl cl.hKBt)) ⊢
     dataRestartModes cfg clr c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds := by
   iintro ⟨Hc, Hin, Hkp, #Hmv, #Hl0, #Hl1⟩
   iunfold dataRestartModes

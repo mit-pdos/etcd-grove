@@ -482,7 +482,7 @@ theorem dataU.bootstrapBackend_holdsB
   iexists γf, g, (γo, i0, r, γc), d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
   have hzero : uint.nat (metaIdx D0) = 0 := by rw [preCreateB_metaIdx hpre]; rfl
   isimp only [hzero] at Hvw
-  iframe Hpin Hs Hvw Hk Hci
+  iframe Hpin Hs Hvw Hk Hci Htag
   isplitr; · ipureintro; exact hg
   -- Close owns the sole open token. Finalize keeps the lock predicates and hook.
   isplitl [Hopen]

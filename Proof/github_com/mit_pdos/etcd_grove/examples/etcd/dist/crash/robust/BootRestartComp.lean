@@ -193,9 +193,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         dataClientR cfg dc cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
         dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
-          (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
+          (.crash i cl.KBc IC0 Out0 gic0 gout0 γo g.o.γq rfl cl.hKBt)) ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
-          (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ∗
+          (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 g.o.γq rfl cl.hKBt)) ∗
         srvRestartDirs cfg.DataDir' ∗
         -- the snapshot directory at the data store's images and removal facts (`snapHandle`'s), the generation's take
         -- token at its boot floor `cn` ((β′), applied by H7: was the member's removal counter `γm` at `cn`)
@@ -278,9 +278,9 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         -- the client's payload move to the image (`dataRecLaw`'s, from the image's certificate)
         dataKBRen cl Ds ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
-          (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
+          (.crash i cl.KBc IC0 Out0 gic0 gout0 γo g.o.γq rfl cl.hKBt)) ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
-          (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ∗
+          (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 g.o.γq rfl cl.hKBt)) ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ cn ≤ cl.idx D⌝ ∗
           snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) ∗
@@ -476,8 +476,8 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   · ipureintro; exact hm
   isplitr
   · iexact Hpr
-  iintro %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
-  iapply Hrec $$ Hkp Htag Ho
+  iintro %γB %P0 %W0 %Pk0 %P %W %Pk Hkp Ho
+  iapply Hrec $$ Hkp Ho
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **The kept case holds** (`bootstrap.wp_restartKeptG` at the stores). -/

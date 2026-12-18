@@ -332,7 +332,7 @@ omit package_sem in
 theorem inoMN_sub_diff_cmt (E : CoPset) (hR : (↑inoMN : CoPset) ⊆ E) : (↑inoMN : CoPset) ⊆ E \ ↑cmtN := by
   intro x hx
   rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨hR hx, fun h' => ndot_ne_disjoint bN (show ("inom" : String) ≠ "cmt" by decide) x ⟨hx, h'⟩⟩
+  exact ⟨hR x hx, fun h' => ndot_ne_disjoint bN (show ("inom" : String) ≠ "cmt" by decide) x ⟨hx, h'⟩⟩
 
 /-- (B4-R route R, 2026-12-05) **The crash law of the open's record**: at a crash (`crashed`), the record's
 handoff and the crashed side's token give bbolt's crash record with the payload (the handoff not yet moved, or the

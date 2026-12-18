@@ -544,7 +544,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       (.crash (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr1 B.Dn) IC Out gic gout B.γt1 B.γgq1 rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtID, onFs_none hfs]
-    iintro ⟨-, -, -, -, -, -, -, Hf⟩
+    iintro ⟨-, -, -, -, -, -, -, -, Hf⟩
     iexfalso; iexact Hf
   letI := S; letI := ok; letI := has
   have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩

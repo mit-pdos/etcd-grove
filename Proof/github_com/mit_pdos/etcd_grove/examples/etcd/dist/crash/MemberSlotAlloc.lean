@@ -515,7 +515,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γc γo γoq γk : GName)
     -- (hNS H7, T4 rev. 4) and at the data row's state ghost `γdr`
     (hkr : ∀ a x γw γdr ph k, kr a x γw γdr ph k → k.h.toWalA = a ∧ k.νk.x = x ∧ k.γc = γc ∧ k.γo = γo ∧ k.γw = γw ∧
-      k.γk = γk ∧ (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γd = γd ∧ k.γdr = γdr)
+      k.γk = γk ∧ (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γd = γd ∧ k.γdr = γdr ∧ k.γoq = γoq)
     -- (hNS H7, (d)+F1 amendment (x3r), coordinator-E #84 7544528693) the slot's snapshot map is the cluster's
     (hsl : γ.snapLoc id = some γd)
     (E : CoPset) (hE : ↑WalFs.walN ⊆ E) :
@@ -561,7 +561,8 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     isplitl [Hdk]
     · iexists γc, γo, γoq, γk, γdr; rw [Bool.or_false]; iframe Hdk; ipureintro
       exact fun k ph hk => ⟨(hkr _ _ _ _ ph k hk).2.2.1, (hkr _ _ _ _ ph k hk).2.2.2.1,
-        (hkr _ _ _ _ ph k hk).2.2.2.2.2.1, (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2⟩
+        (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2.2, (hkr _ _ _ _ ph k hk).2.2.2.2.2.1,
+        (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2.1⟩
     iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ _ _ ph k hk).2.1
   imodintro
   iframe Hnc

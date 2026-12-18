@@ -109,7 +109,7 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
   isplitr
   · ipureintro; exact Hties
   isplitl [Hdk]
-  · iexists kp.γc, kp.γo, kp.γk, kp.γdr
+  · iexists kp.γc, kp.γo, kp.γoq, kp.γk, kp.γdr
     isplitr
     · ipureintro; exact Hγc1
     iexact Hdk

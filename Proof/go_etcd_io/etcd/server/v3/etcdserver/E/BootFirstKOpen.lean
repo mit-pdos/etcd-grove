@@ -481,27 +481,27 @@ theorem bootFirstK_openAU [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : GoSt
       srvKeepPh γph (1 : Qp).half (.first false false false) -∗
       ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) -∗
       dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
-      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ token kp.γo -∗ £ 2 -∗
+      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ token kp.γo -∗ token kp.γoq -∗ £ 2 -∗
       ghostVar kp.γw (1 : Qp).half st -∗ KB (openD0 hs Dd) (openD0 hs Dd) -∗
       osAUnc (L := hG.goose_localGS)
         iprop(osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗
           bbolt.openFileC hs go!"db" (openD0 hs Dd) ∗ KB (openD0 hs Dd) (openD0 hs Dd))
         (fun x : Option (Nat × Nat × Ino) × Ino => iprop(⌜crIno go!"db" hs x.1 x.2⌝ ∗
-          bkRecAt x.2 (openD0 hs Dd) KB IC Out gic gout kp.γo P W Pk ∗
+          bkRecAt x.2 (openD0 hs Dd) KB IC Out gic gout kp.γo kp.γoq P W Pk ∗
           crOut js (.except []) go!"db" hs (DFrac.own (1 : Qp).half) x.1))
         (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st)
         ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑osN) \ ↑osShN) := by
-  iintro #Hinv #Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB
+  iintro #Hinv #Hn0 Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB
   iapply osAUnc_coiter _ _ _
     (iprop(srvKeepPh γph (1 : Qp).half (.first false false false) ∗
       ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) ∗
       dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
-      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ token kp.γo ∗ £ 2 ∗
+      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ token kp.γo ∗ token kp.γoq ∗ £ 2 ∗
       ghostVar kp.γw (1 : Qp).half st ∗ KB (openD0 hs Dd) (openD0 hs Dd) ∗ srvOpenLeftLaw KB kp.γc))
-    ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑osN) \ ↑osShN) $$ [] [Hph Hx0 Hc Hk Htok Hlc Hw HKB Hlaw]
+    ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑osN) \ ↑osShN) $$ [] [Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hlaw]
   rotate_left
-  · iframe Hph Hx0 Hc Hk Htok Hlc Hw HKB Hlaw
-  iintro !> ⟨Hph, Hx0, Hc, Hk, Htok, Hlc, Hw, HKB, Hlaw⟩
+  · iframe Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hlaw
+  iintro !> ⟨Hph, Hx0, Hc, Hk, Htok, Htq, Hlc, Hw, HKB, Hlaw⟩
   unfold osAUncPre
   iintro Hnc
   imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr _ (srvKeepN_sub_openMask path)
@@ -566,7 +566,7 @@ theorem bootFirstK_openAU [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : GoSt
       iframe Hdb Hkr
       ipureintro; exact hok
     imodintro
-    iframe Hph Hx0 Hc Hk Htok Hlc Hw HKB Hlaw
+    iframe Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hlaw
   · -- commit: the row at `dbOpenF` with the outcome's claim, at the bound `max n n0`
     iintro %x ⟨%hcr, #Hrec, Hout⟩
     imod Hclose with -
@@ -579,7 +579,7 @@ theorem bootFirstK_openAU [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : GoSt
     have hwb' : dbWritesBelow js hs (max n n0) := fun xe hxe hw =>
       Nat.lt_of_lt_of_le (hwb xe hxe hw) (Nat.le_max_right n n0)
     have hpend := crOutH_pend js hs (max n n0) x.1 x.2 hcoh hwb' hcr hnone
-    imod Hcl $$ %false Hrow [Hcd Hcm Hsr Hdr Hl1 Hl2 Hc Htok Hlaw Hn] with -
+    imod Hcl $$ %false Hrow [Hcd Hcm Hsr Hdr Hl1 Hl2 Hc Htok Htq Hlaw Hn] with -
     · inext
       iunfold dataKeepF
       iexists jd, cd, some (jm, cm, some (js, crOutH js hs x.1)), max n n0, Dd
@@ -604,7 +604,7 @@ theorem bootFirstK_openAU [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : GoSt
       · ipureintro; exact ⟨⟨_, backend.theFs_eq GF⟩, hpend⟩
       iunfold bkRecTok
       iexists IC, Out, gic, gout, P, W, Pk
-      iframe Hrec Htok
+      iframe Hrec Htok Htq
     imodintro
     unfold bootFirstKOpenQc
     iframe Hph Hx0 Hks Hw
@@ -714,7 +714,7 @@ theorem bootFirstK_newFileM [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : Go
       srvKeepPh γph (1 : Qp).half (.first false false false) -∗
       ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) -∗
       dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
-      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ token kp.γo -∗ £ 2 -∗
+      dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ token kp.γo -∗ token kp.γoq -∗ £ 2 -∗
       ghostVar kp.γw (1 : Qp).half st -∗ KB (openD0 hs Dd) (openD0 hs Dd) -∗
       kbStepI KB IC -∗ kbSyncI KB Out -∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) -∗
       savedPredOwn gout DFrac.discard Out -∗
@@ -722,8 +722,8 @@ theorem bootFirstK_newFileM [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : Go
       ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM path noFsync (openD0 hs Dd) (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st)
           (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) P W Pk
-          (.crash KB IC Out gic gout kp.γo rfl hKB) := by
-  iintro #Hinv #Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso Hfx %P %W %Pk
+          (.crash KB IC Out gic gout kp.γo kp.γoq rfl hKB) := by
+  iintro #Hinv #Hn0 Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hstep Hsync Hsv Hso Hfx %P %W %Pk
   simp only [newFileM, bootstrapBackend.existHalfPre, onFs_eq]
   isplitr
   · ipureintro; exact hnf
@@ -747,9 +747,9 @@ theorem bootFirstK_newFileM [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : Go
     ipureintro; exact ⟨hp, hb, hfit⟩
   isplitl [Hn]
   · iexact Hn
-  isplitl [Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB]
+  isplitl [Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB]
   · iapply bootFirstK_openAU γ id dd γd Kb Kbc kr γph γt kp hkr jd jm js cd cm hs Dd n0 st KB IC Out gic gout P W Pk
-      path hcoh hwb hst $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB
+      path hcoh hwb hst $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB
   iintro %x %oc %hcr HQc Hout
   unfold bootFirstKOpenQo
   iexists x
@@ -785,14 +785,14 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ Lk.B ∗ (∀ γB : BNames, Ir γB) ∗
         □ (∀ i0 : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg))
-          ((BModeF.crash KB IC Out gic gout kp.γo rfl hKB : BModeF HasLC.hasLC GF).at i0)) ∗
+          ((BModeF.crash KB IC Out gic gout kp.γo kp.γoq rfl hKB : BModeF HasLC.hasLC GF).at i0)) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
           hG.goose_localGS ∗
         osCommitLb n0 ∗ srvOpenLeftLaw KB kp.γc ∗ srvPreImgLaw KB Ki ∗ Ki ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
         ghostVar kp.γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) ∗
         dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
-        dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ token kp.γo ∗ £ 2 ∗
+        dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ token kp.γo ∗ token kp.γoq ∗ £ 2 ∗
         ghostVar kp.γw (1 : Qp).half st ∗
         kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out ∗
@@ -807,8 +807,8 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
               (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
               (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) i0
-              (BModeF.crash KB IC Out gic gout kp.γo rfl hKB)) ∗
-          bootBackendNewM cl N γA d D ((BModeF.crash KB IC Out gic gout kp.γo rfl hKB : BModeF HasLC.hasLC GF).at i0).tagOf
+              (BModeF.crash KB IC Out gic gout kp.γo kp.γoq rfl hKB)) ∗
+          bootBackendNewM cl N γA d D ((BModeF.crash KB IC Out gic gout kp.γo kp.γoq rfl hKB : BModeF HasLC.hasLC GF).at i0).tagOf
             (Ir := Ir) ∗ wbTok d.γB }} := by
   have hExist : false = false →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
@@ -828,7 +828,7 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
     have h0 := hx hf d0 go!"db" hd0 (by unfold NameOk; decide)
     unfold openD0
     rw [h0]
-  iintro %Φ ⟨#Hpkg, Hz, Hfg, %hver, Htp, HLk, HIr, #Hic, #Hinv, #Hn0, Hlaw, Hpre, Hki, Hph, Hx0, Hc, Hk, Htok, Hlc,
+  iintro %Φ ⟨#Hpkg, Hz, Hfg, %hver, Htp, HLk, HIr, #Hic, #Hinv, #Hn0, Hlaw, Hpre, Hki, Hph, Hx0, Hc, Hk, Htok, Htq, Hlc,
     Hw, Hstep, Hsync, Hsv, Hso, Hfx⟩ HΦ
   iapply (wp_ncfupd _ _ (by rfl))
   iintro Hnc
@@ -846,11 +846,11 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
   iframe Hnc
   wp_apply (bootstrapBackend.spec_T hBB cfg false none N cl Lk Ir false (fun _ _ => iprop(True))
       (bootstrapBackend.existHalfPre (config.backendPathOf cfg.DataDir') (.except []) js (1 : Qp).half hs)
-      (BModeF.crash KB IC Out gic gout kp.γo rfl hKB) (openD0 hs Dd)
+      (BModeF.crash KB IC Out gic gout kp.γo kp.γoq rfl hKB) (openD0 hs Dd)
       (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st)
       (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) True
       hlen hcfg hN hdo bootQMono_true hExist)
-    $$ [Hz Hfg Htp HLk HIr Hfx Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso] as %bkl %err Hpost
+    $$ [Hz Hfg Htp HLk HIr Hfx Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hstep Hsync Hsv Hso] as %bkl %err Hpost
   · iframe Hz Hfg Htp HLk HIr
     isplitr
     · ipureintro; exact hver
@@ -863,7 +863,7 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
       rw [hnf]
       iapply bootFirstK_newFileM γ id dd γd Kb Kbc kr γph γt kp hkr jd jm js cd cm hs Dd n0 st KB hKB IC Out gic gout
         (config.backendPathOf cfg.DataDir') false rfl hpath hcoh hwb hst
-        $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso Hfx
+        $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Htq Hlc Hw HKB Hstep Hsync Hsv Hso Hfx
     isplitr
     · iexact Hic
     isplitr

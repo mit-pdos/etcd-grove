@@ -70,7 +70,7 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (Pn : Fs.NamesH → IProp GF) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.live j true m, J, is) ∗
       token γo ∗ £ 3 ⊢
-      dataOpenUpdG (dataBkPath cfg) J is D (dataKB m cl) (dataICw m IC) (dataOutw m Out) gic gout γo Qu Pn := by
+      dataOpenUpdG (dataBkPath cfg) J is D (dataKB m cl) (dataICw m IC) (dataOutw m Out) gic gout γo m.γq Qu Pn := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hne : FsNoErrAll := by
@@ -257,7 +257,7 @@ theorem dataLive_open (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   · iframe Hs Ha Hb Hvw Ht Hlc
   unfold dataMdO
   iapply dataOpen0K cfg J is D (dataKB m cl) (fun Dl Dc => dataKB_timeless m cl Dl Dc) (dataICw m IC) (dataOutw m Out)
-    gic gout γo dsn hnf hdst (dataROpenW c cl g γt d J is D γo m) _ _
+    gic gout γo m.γq dsn hnf hdst (dataROpenW c cl g γt d J is D γo m) _ _
     (fun _ _ => by unfold dataLQu0; exact .rfl)
     (fun x hx => by
       unfold dataLQc0

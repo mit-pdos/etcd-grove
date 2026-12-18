@@ -61472,4 +61472,48 @@ Decision: pending (coordinator-E): the form above, and phase 2's size (estimate 
   post (positive): `inv (inoCur ¼ i0)` becomes `inv (inoCur ¼ i0 ∨ token gq)`, a weaker claim. `bModeTag` in
   `newPostKM` (positive) loses `tagIno`, also weaker.
 
+- **As built** (2026-12-18, branch `defrag-crash2/2026-12-18`; proof choices unless marked).
+  - `inoPark`/`inoHold` and their laws live in `InvBackend.lean` (where `tagIno` was); `InoHold.lean` is gone.
+  - `bkRecAt_crash`/`bkRecTok_crash` take `token gq` and give it back (`token gq ∗ …`): m1's body keeps its token
+    across the record's crash law. `bkRecAt_crash_self` is the law for a mode whose `gq` is its `γt` (below).
+  - **The take, generic** (deviation, accepted by coordinator-E): `cmtKc_takeAtA`/`cmtKc_takeA` take any resource `A`
+    that agrees the current file with `i`; `cmtKc_takeAt`/`cmtKc_take` are its instances at `inoHold γ.db i0 gq i`, and
+    **`cmtKc_takeTok`/`cmtKc_takeAtTok`** its instances at `inoPark γ.db i0 gq ∗ token gq`, for holders that keep the
+    token inside an invariant and must have it back on an abort (the server's rows at `.recover`'s rename, `KBStep`;
+    m1's body at the stale open's rename, `DataRestartOpen`). `cmtKc_untake` is unchanged (it never took the tag).
+  - **The server's rows hold the token, the keep holds `inoHold`** (deviation, accepted): `SrvRowsB` gains `γgq`,
+    `γgq1` (the kept open's and the snapshot open's token names; `srvRowsInit_ofImage` allocates `token γgq` and sets
+    `γgq1 := γgq`, as `γt1 := γt`); `srvBkRowT` holds `token B.γgq` beside `token B.γt` (settled, open0, stopped) and
+    `token B.γgq1` beside `token B.γt1` (open1); `srvBkRowP`'s records at `B.γgq`/`B.γgq1`; `srvRecLaw`'s and
+    `srvRecLawK`'s `Kp` is `token B.γt1 ∗ token B.γgq1`; the old backend's park comes from `openOutM`. The keep `KeepB`
+    (and `MemberBackendF0I`'s copy) holds `inoHold γ.db k.i0 gq k.i0` (`gq` existential) in place of the tag.
+  - **`bkOpenRow` gains `gq`** (deviation, accepted): `∃ … γt gq, bkRecAt … γt gq … ∗ token γt ∗ token gq`.
+  - The first start: `SrvKN` gains `γoq` (the first open's token name), threaded beside `γo` through `dbOpenF`,
+    `dataDbRow`, `dataKeepF` and `srvKeepAt`'s tie; `dbOpenF`'s `bkRecTok … γo γoq`; the `e` flip
+    (`srvKeepFirst_flipE`) forms `inoHold` from the open's `inoPark` and the row's token and gives it to the keep law.
+  - **`bootstrapContractK`'s statement changes** (an open law of the per-machine crash-safety theorem,
+    `etcdBootCOff_holds`'s `hBK`): it quantifies `gq` beside `γt`, requires `gq = kp.γoq` beside `γt = kp.γo`, its
+    pre gains `token gq` beside `token γt`, the mode is `srvFirstMd … γt gq`, and its law `srvOpenKbLaw … γt gq`
+    takes `inoHold γB.db k.i0 gq k.i0` in place of `tagIno γB.db (some k.i0)`. (The m1/crash-line owners: the
+    contract's instance must allocate and pass `token kp.γoq`.)
+  - `srvOpenKbLaw` (`FirstContractK`), `srvRecLaw` (`CrashContractK`): see above; `srvBootMd0/1` at `B.γgq`/`B.γgq1`.
+  - m1 (`robust/`): `DataO` and `DataG` gain `γq` (the open's token name; `DataG.o`'s); `dataMdO`'s `gq := o.γq`;
+    `dataLive o` holds `token o.γq` beside its one-shot (every body arm with an open holds its `dataLive`), so the body
+    is the holder in the token form; `bkHandle` holds `inoPark γb.db i0 o.γq`, `recHandle`'s record is at `o.γq`.
+    `dataBkOpen`/`dataBkROpen` unchanged.
+  - **The m1 crash directory's own opens park against their crashed-side token** (deviation: `gq := γt`): DataU's
+    `mfU` (`g.γct`), DataBorn's `openSeedMd` and `dataOpenUpdC`'s opens (`γo`). Their handles (`bkHandleU`,
+    `recHandleU`, `runHB`, `runHBAt`, `runCrashB`, `backendB`) hold `inoPark γb.db i0 γt`; the crash laws agree with the
+    one token before closing the crashed side (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`). This needs no
+    second token name threaded through DataGU/DataGB and their registries' tuples (88 + 66 sites). It cannot survive a
+    swap (2b-3's plan rejects `γt` as the exchange token): if 2b-3 swaps these backends, they get a name of their own.
+  - The restart spec's recovery laws and `bootPathLaw`/`dataPathLaw` drop the tag premise; the park comes from
+    `openOutM`'s crash arm. `bClosedM γ (some _) D := recClosedAt γ D`.
+  - The first start's slot key and allocation: `srvKeyF` gains `γoq` (`… ∧ k.γoq = γoq`); `srvMemberDir`'s fresh
+    arm quantifies `γoq` and holds `token γoq` beside `token γo`; dist's slot allocation (`MemberCrashBoot`,
+    `robust/SlotRealize`) allocates it; `srvKeepFirst_alloc`'s key premise gains `k.γoq = γoq`.
+  - m1 `robust/`: `dataOpenUpdG`/`dataOpen0K` take the mode's `gq` (`g.o.γq`, `m.γq` at a live install's open); the
+    restart's certificate laws (`dataIcLaw`, `BootRestartComp`) are at `.crash … γo g.o.γq`.
+  - The born store's `backendB` (`DataBornFreshUI`) holds the parked quarter beside its commit invariant
+    (`inoPark γB.db x.2.1 x.1`), which `Finalize` hands to `runHBAt` (until then from `newPostKM_tag`).
 Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.

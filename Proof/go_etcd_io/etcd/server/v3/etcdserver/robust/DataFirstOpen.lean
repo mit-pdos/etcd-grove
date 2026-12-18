@@ -236,7 +236,7 @@ the claim split in quarters, the directory's side kept for the closing wand), at
 γo`. -/
 theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 : Fs.Ino) (D : backend.Data)
     (KB : backend.Data → backend.Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo gq : GName)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
     (A : IProp GF) (Qu Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, x.2 = i0 →
@@ -249,9 +249,9 @@ theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 :
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       kbStepI KB IC ∗ kbSyncI KB Out ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
-      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdG (dataBkPath cfg) J i0 D KB IC Out gic gout γo Qu Pn ⊢
+      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdG (dataBkPath cfg) J i0 D KB IC Out gic gout γo gq Qu Pn ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
-      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo rfl hKBt) := by
+      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo gq rfl hKBt) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
     iintro ⟨Hf, -⟩
@@ -339,7 +339,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ y : Option (Nat × Nat × Fs.Ino) × Fs.Ino, y.2 = i0 → dataFQu0 c cl g γt d x J i0 D0 y ⊢ Qu y) :
     dataFOpenIn c cl g γt d x J0 i1 ⊢
-      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) g.γfic g.γfout g.γfo Qu
+      dataOpenUpdG (dataBkPath cfg) J i0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) g.γfic g.γfout g.γfo g.o.γq Qu
         (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
@@ -639,7 +639,7 @@ theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c 
   unfold dataMdG dataMd dataMdO
   iapply dataOpen0K cfg J i0 D0 (dataKB g.o cl) (fun Dl Dc => dataKB_timeless g.o cl Dl Dc)
     (dataICw g.o cl.IC) (dataOutw g.o cl.Out)
-    g.γfic g.γfout g.γfo dsn hnf hdst (dataFOpenW c cl g γt d x J i0 D0) _ _
+    g.γfic g.γfout g.γfo g.o.γq dsn hnf hdst (dataFOpenW c cl g γt d x J i0 D0) _ _
     (fun _ _ => by unfold dataFQu0; exact .rfl)
     (fun y hy => by
       unfold dataFQc0

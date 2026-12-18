@@ -1553,7 +1553,7 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       $$ Himg HX Hin Hic [] with ⟨%oi, %hoi, HX⟩
   · iintro %i %Dx %J %hiD %hent Hr ⟨%e, Hrec, HkbW, Htok, Hl1, Hl2⟩
     subst e
-    imod bkRec_crashF Q L L' Dx true V' i J D KB IC Out gic gout γo γo P W Pk hQ nec hent hiD
+    imod bkRec_crashF Q L L' Dx true V' i J D KB IC Out gic gout γo P W Pk hQ nec hent hiD
       $$ Hl1 Hl2 Hcr Hrec Htok Hr with ⟨%Dl, %Dn, %D', %hD', HK, Hf, Hr⟩
     ihave HK := HkbW $$ %Dl %Dn HK
     imodintro

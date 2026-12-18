@@ -373,6 +373,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
             -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's
             imod (token_alloc (GF := etcdDistGF)) with ⟨%γo, Hγo⟩
+            imod (token_alloc (GF := etcdDistGF)) with ⟨%γoq, Hγoq⟩
             -- (hNS H7, (d)+F1 amendment (u), 2026-12-09) the backend file's one-shot, pending, its name the key's
             imod (dghostVar_alloc (GF := etcdDistGF) (none : Option Fs.Ino)) with ⟨%γbk, Hγbk⟩
             -- (T4 rev. 3, G-F2, #84 7547214090) split: one half to the slot's row (`srvKeepFirst_alloc`), one to code
@@ -383,10 +384,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
-              (fun a x γw γdr => srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
-              γc γo γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
+              (fun a x γw γdr => srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
+              γc γo γoq γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
                 hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨r, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2.1,
-                hk.2.2.2.2.2.2.2.2.2.2.2⟩)
+                hk.2.2.2.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.2.2.2⟩)
               Hsloc (⊤ \ ↑memberCrash.memberGenN) walN_sub_bootMask)
               $$ [Hlc2 Hnc Hwb Hrs Hv Hsdir Hγbkr]
               with ⟨Hnc, %x, %γph, %γt, %a, %γw, %γdr, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw, Hcdr⟩
@@ -409,10 +410,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
-              iexists r, γd, RaftState.init, srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a
+              iexists r, γd, RaftState.init, srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a
                 (fun _ => iprop(True)) x γw γbk γd γdr, γph, γt
               iframe Hkinv Htkt Hsids
-              ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo a _ x γw γbk γd γdr Hkc
+              ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo γoq a _ x γw γbk γd γdr Hkc
             imodintro
             iframe Hnc
             -- a fresh lessor name and its slot (lessor option (3); P4-33: in the first start's arm only)
@@ -432,7 +433,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             ihave #Hbp := bootPremiseDistK_of_firstK wpBD (2 ^ 48 - 1)
                 (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) d.token (gmOf m).Name'
                 (urlsN (gmsD d) (gmOf m)) (memberIdD d i) ⟨inferInstance, inferInstance, inferInstance⟩
-                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
+                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
                 (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)
                 Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
             -- (P4-26) the configuration: member `i`'s, auth off (as `MainLogger.wp_proof`)
@@ -520,10 +521,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
             -- precondition's `isPkgInit` against `Pesrv` does not finish)
             have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
-                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
+                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.fresh (distCtxs d)) :=
-              hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr) (distCtxs d)
+              hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr) (distCtxs d)
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
@@ -558,7 +559,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hlw Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi Hγbk Hγo Hcw Hcdr]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hlw Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
             · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
@@ -616,9 +617,9 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               isplitl [Htok]
               · iexact Htok
               -- the data directory held by the generation's keep slot (`srvMemberDir (gen …) (fresh _)`)
-              isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hcw Hcdr]
+              isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
               · simp only [srvMemberDir]
-                iexists γd, γc, γi, γo, a, (fun _ => iprop(True)), x, γw, γbk, γdr
+                iexists γd, γc, γi, γo, γoq, a, (fun _ => iprop(True)), x, γw, γbk, γdr
                 isplitr
                 · ipureintro; exact ⟨rfl, Hsloc⟩
                 isplitl [Hγc]
@@ -629,6 +630,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 · iexact Hγbk
                 isplitl [Hγo]
                 · iexact Hγo
+                isplitl [Hγoq]
+                · iexact Hγoq
                 isplitl [Hcw]
                 · iexact Hcw
                 isplitl [Hcdr]

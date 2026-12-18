@@ -593,10 +593,10 @@ name `γo`, allocated with the slot. (hNS H7, (α), 2026-12-09) And the WAL row'
 amendments (u), (v″), 2026-12-09; coordinator-E #84 7543997377) And the backend file's one-shot `γk`, and the snapshot
 directory's map `γd` (the slot's: `srvKPayEq`'s caller's witness then has it). (hNS H7, T4 rev. 4) And the data row's
 state ghost `γdr`. -/
-def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames)
+def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi γo γoq : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames)
     (γw γk γd γdr : GName) :
     SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.γo = γo ∧ k.h.toWalA = a ∧
-      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw ∧ k.γk = γk ∧ k.γd = γd ∧ k.γdr = γdr
+      k.νk.sd = sd ∧ k.νk.x = x ∧ k.γw = γw ∧ k.γk = γk ∧ k.γd = γd ∧ k.γdr = γdr ∧ k.γoq = γoq
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data

@@ -238,7 +238,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   ihave HbB : backendB c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true WLb $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
   · iunfold backendB
     iexists γf, g, x, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
-    iframe Hbd HDS Hv Hx Hci
+    iframe Hbd HDS Hv Hx Hci Htg
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
     · iunfold bkCloseB

@@ -636,7 +636,7 @@ theorem bornInstall_return (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     let path := config.backendPathOf c.dd;
     let K := fun (Dl Dn : Data) => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb (some (uint.nat j)) Dl Dn);
     let Out := fun D : Data => iprop(srvRetired ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)));
-    let bm : BModeF .hasLC GF := .crash K (kbStageIC c g.γb) Out gic gout γt rfl
+    let bm : BModeF .hasLC GF := .crash K (kbStageIC c g.γb) Out gic gout γt γt rfl
       (fun _ _ => by unfold K; infer_instance);
     let Qo := fun x : Option (Nat × Nat × Ino) × Ino =>
       iprop(ghostVar g.γv (1 : Qp).half
@@ -651,7 +651,7 @@ theorem bornInstall_return (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path K Out bm Qo
   simp only [bm, storage.openOutM, Qo]
-  iintro #Hs #Hm %i %γB ⟨#Hci, ⟨%oc, Hv, Hp, #Hrm⟩, -, Hino⟩ - Hnc
+  iintro #Hs #Hm %i %γB ⟨#Hci, ⟨%oc, Hv, Hp, #Hrm⟩, -, Hino, -⟩ - Hnc
   imodintro
   iframe Hnc Hp Hino Hrm
   iunfold bornActive

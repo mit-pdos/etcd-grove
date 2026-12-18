@@ -1094,3 +1094,16 @@ Estimate for 2b-3: 2500–4400 lines (the 3200–5500 above, less stage 1).
    - Every former `tagIno_agree` site (`BackendKeep`, `MemberBackendF0I`, `DataUCrash`, `DataURestDCrash`,
      `DataCrash`, `FirstContractK`, `CrashContractK`, `DataBornRestartBackend`) agrees by `inoHold_agree` (or by
      `inoPark_agree` with the token).
+
+**Stage 1 as built (2026-12-18; ledger "landing 2b-2 stage 1", its "As built" bullets).** Items 1–3 and 5 as designed,
+with these differences:
+- The takes are one generic lemma (`cmtKc_takeAtA`/`cmtKc_takeA`, any resource that agrees the file) with two forms:
+  `inoHold` (`cmtKc_takeAt`/`cmtKc_take`) and `inoPark ∗ token gq` (`cmtKc_takeTok`/`cmtKc_takeAtTok`), the latter for
+  holders that keep the token inside an invariant and need it back on an abort. The record's crash laws give the token
+  back.
+- Item 4's holders, as built: the keep `KeepB` holds `inoHold`; the server's rows (`SrvRowsB.γgq`, `γgq1`), the first
+  start's row (`SrvKN.γoq`, `dbOpenF`) and m1's body (`DataO.γq`, in `dataLive`) hold the token, the park sitting in the
+  open's output, the handles (`bkHandle`, `recHandle`) or the record. m1's `dataBkOpen` itself is unchanged.
+- The m1 crash directory's own opens (DataU's `mfU`, DataBorn's `openSeedMd`/`dataOpenUpdC`) use `gq := γt`
+  (`bkRecAt_crash_self`); 2b-3 gives them a name of their own if it swaps them.
+- `bootstrapContractK` (an open law of the per-machine crash-safety theorem) gains `token gq` and `gq = kp.γoq`.
