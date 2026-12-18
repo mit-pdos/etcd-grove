@@ -280,8 +280,7 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
       · iexact Hreq
       · iexact Hu
     · ipureintro; exact hdrsCanon_nil
-  · cases K <;> simp only [reqStreamP] <;> (try itrivial)
-    dsimp only [reqStreamRaw.interp]
+  · dsimp only [reqStreamP, reqStreamRaw.interp]
     itrivial
 
 /-- **`WithContext_implOk` under the reading**, of `withContextModel` (Go's body). -/
@@ -308,8 +307,7 @@ theorem WithContext_implOk_witness [_root_.Perennial.net.http.Assumptions] :
   imodintro
   iapply HΦ
   isplitl [Hstr]
-  · cases K <;> simp only [reqStreamP] <;> (try itrivial)
-    dsimp only [reqStreamRaw.interp]
+  · dsimp only [reqStreamP, reqStreamRaw.interp]
     itrivial
   isplitr
   · dsimp only [reqCtxP, reqCtxRaw.interp]
