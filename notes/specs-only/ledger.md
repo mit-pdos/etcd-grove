@@ -60927,8 +60927,11 @@ Decision: pending (coordinator-E).
   `catchUpOk`.
 - **Crash and m1 files.** None.
 
-Decision: approved (coordinator-E, #92, 2026-12-18: "Do (b) now … drop `catchUpOk`'s bucket-name clause"); **NOT
-applied: the finding below.**
+Decision: approved (coordinator-E, #92, 2026-12-18: "Do (b) now … drop `catchUpOk`'s bucket-name clause"); applied
+(fifth session, same day), not as "Change" says: `catchUpDefrag` takes `CreateBucketIfNotExists`' name bound from
+`boltTx_names` of the live read transaction (new bbolt law, entry "bbolt's `boltTx_names`" below), not from a new
+error path (there is none, the finding below); `catchUpOk_of_mark` loses `hn`. (First: **NOT applied: the finding
+below.**)
 
 **Finding (fourth session, same day): the change cannot be proved without a bbolt spec change.** The "Change" above
 assumes `CreateBucketIfNotExists` has an error arm for a name over `MaxKeySize`. It has none, in Go or in the spec:
@@ -60969,3 +60972,39 @@ assumes `CreateBucketIfNotExists` has an error arm for a name over `MaxKeySize`.
   `defragdbAndTrackLastKeys`, `catchUpDefrag`, `snapshot.Close`, `batchTxBuffered.unsafeCommit`; etcdapi `rollback`).
 
 Decision: approved (coordinator-E, #92, 2026-12-18: "build the bbolt loan law"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: bbolt's `boltTx_names`, a read transaction's bucket names within `MaxKeySize` (branch `defrag-2abis/2026-12-18`, fifth session)
+
+- **Specs.** `Spec/go_etcd_io/bbolt/Api.lean`: new law `boltTx_names : boltTx tx γ q (TxView.ro D) ⊢ ⌜∀ n m,
+  D.lookup n = some m → 0 < n.length ∧ n.length ≤ maxKeySize⌝`, beside `boltTx_fit` (same binders, any fraction, a
+  read transaction only). `fileHolds`' docstring corrected: the model restricts bucket names to `1..MaxKeySize` at
+  `Open` (D12, a scope restriction), Go's `CreateBucket` checks only for an empty name (it did say "`CreateBucket`
+  refuses others"; `nonissues/bbolt-bucket-name-length-unchecked.md`, `issues/bbolt-long-bucket-name-unreadable`).
+- **Defect.** Nothing gave a client the bound of the live data's bucket names, which `CreateBucketIfNotExists.spec`'s
+  premise (D12, kept) asks: `catchUpDefrag` took it as `catchUpOk`'s first clause, `defragdb` as `defragFits`, and
+  neither premise has a producer at the swap.
+- **Change.** Proved from `treeOK`'s `rootShape` (every root leaf element `0 < leafKsize ∧ leafKsize ≤ maxKeySize`,
+  kept by every commit and by `fileHolds`), as `boltTx_fit` is (`Proof/go_etcd_io/bbolt/Inv/TxFit.lean`).
+- **Polarity.** A new law of a proved API (POS); no definition changed; D12 kept. No axiom states it; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "build boltTx_names at maxKeySize, D12 kept"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `defragdb.spec` loses `defragFits` (branch `defrag-2abis/2026-12-18`, fifth session)
+
+- **Specs.** `backend.defragdb.spec`: the premise `∀ D, Pd D → defragFits D` goes (and `defragFits`, then unused,
+  from `DefragDefs.lean`). Its post unchanged.
+- **Defect.** The premise had no producer at the swap (the commit invariant says nothing of the file's names or
+  entries; a `defragFits` conjunct was ruled out).
+- **Change.** `CreateBucketIfNotExists`' name bound from `boltTx_names` of the live read transaction (entry above);
+  `Put`'s error arm (a key over `MaxKeySize`: `boltTx_fit` excludes only the empty key and an entry over
+  `bboltEntryMax`) proved by the loan law (entry "bbolt's loan law"): on the error the refused value goes back to the
+  pool, the temporary writer becomes rollback-only (`boltTx_rb`) and the pool's loans come back by `putLoan_rb`, so
+  the deferred `tx.Rollback()` gets the read transaction whole, and the deferred `tmptx.Rollback()` takes
+  `Rollback.spec`'s `rb` arm (the writer right back). The proof's pool (`ddPool`) closes on `txDone` or on the
+  rollback-only writer.
+- **Polarity.** A premise of a proved spec dropped (a strengthening); no axiom states `defragdb.spec`.
+  `defragdbAndTrackLastKeys` keeps `bulkFits`.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "defragdb without defragFits"); applied, untrusted.
