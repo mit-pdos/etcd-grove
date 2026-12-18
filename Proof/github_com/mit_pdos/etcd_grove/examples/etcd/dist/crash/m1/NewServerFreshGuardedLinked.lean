@@ -2906,7 +2906,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   ihave HpinBackend : X04.freshPinnedBackend cn dep bl i Lgen γds γA d.γB i0 ρw $$ [Hph]
   · iunfold X04.freshPinnedBackend
     iexists γt, g, (γo, i0, rF, γcD)
-    iframe Hpin Hstore Hph Hclosed HswF
+    iframe Hpin Hstore Hph Hclosed HswF HmoveCell
     ipureintro; exact ⟨hgn, rfl⟩
   imod (X04.freshPinnedHandover cn dep bl i π a hcw L₀ γw γds γc γmt γma γh γpF γclF γst γf cfg
       hl0 sto.backend' s LkF γA d.γB i0 ρw p γrn hw Hrnν HγB.2.2.2.2 Hcfg0)
