@@ -220,7 +220,7 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iunfold restHB at Hrest
   icases Hrest with ⟨-, -, -, %R, %M0, #HpR, -, #Hsh, -⟩
   isimp only [bPathQ, onFs_eq, nameAtFQJ] at Hpath
-  icases Hpath with ⟨%i, #Hi, %R', %d, %b, %dq, %qc, %h, %hp, #Hos, #Hsh', Hpd, Hcp, Hnm⟩
+  icases Hpath with ⟨%i, Hi, %R', %d, %b, %dq, %qc, %h, %hp, #Hos, #Hsh', Hpd, Hcp, Hnm⟩
   have he : child (config.snapDirOf c.dd) go!"db" = child d b := hp.1
   obtain ⟨rfl, rfl⟩ := snapCrash.child_inj hp.2.1 (by decide) he.symm
   imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsh with #HR
@@ -230,7 +230,7 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   imod osSharedInv_rootsOk (L := atCtxD L) (E := ⊤) R (by simp) $$ Hsh with %hok
   imod osPathS_persist (L := atCtxD L) R (config.snapDirOf c.dd) dq J $$ Hpd with #Hp
   imodintro
-  isplitl [Hcp Hnm]
+  isplitl [Hcp Hnm Hi]
   · isimp only [bPathQ, onFs_eq, nameAtFQJ]
     iexists i
     iframe Hi

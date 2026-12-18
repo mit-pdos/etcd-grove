@@ -99,7 +99,7 @@ theorem memberPin_image (L : GooseLocalGS etcdDistGF) (γd γf : GName) (owner :
 theorem memberPin_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (owner : Option GName) (ic : Cluster → Prop) (p : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
     let T := memberPinStore c d bl i L γd γf owner γ ic p

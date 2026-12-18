@@ -822,7 +822,7 @@ theorem wp_ci_get_unloaded_freshZero (g lw : GName) [go_etcd_io.etcd.server.v3.e
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, Htok, Hrd⟩ HΦ
-  iapply (wp_ci_unsafeGetOpt (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) qo γ ci b rt st hp bl rtx rv hb Lk hM)
+  iapply (wp_ci_unsafeGetOpt (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) qo γ ci b rt st hp bl rtx nm rv hb Lk hM)
     $$ [Hst Hbe Hrt Htok Hrd] HΦ
   iframe Hpkg Hci Hinv Hst Hbe Hrt Htok Hrd
   ileft; ipureintro; exact fun _ => hz
@@ -895,7 +895,7 @@ theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
   (try wp_auto)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) q γ ci b rt st hp bl rtx rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld

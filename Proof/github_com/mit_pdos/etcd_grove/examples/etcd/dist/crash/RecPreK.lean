@@ -57,7 +57,7 @@ theorem srvBPathQ_of_open0 (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
   simp only [bPathQ, onFs_some hfs]
   iintro ⟨Hi, Hn⟩
   ihave Hi : inoCur γd (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
-  · rw [Qp.half_add_half]; iexact Hi
+  · rw [Qp.half_add_half, show srvRowShare = (1 : Qp).half from rfl]; iexact Hi
   iunfold inoCur at Hi
   icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0

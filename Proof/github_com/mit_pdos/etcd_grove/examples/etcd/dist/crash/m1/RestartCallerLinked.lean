@@ -228,7 +228,7 @@ theorem batchTx_wp_unsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hBucket st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
+  wp_apply (hBucket st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
@@ -247,11 +247,11 @@ theorem batchTx_wp_unsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
   wp_if_destruct
   · exact absurd rfl Hnn
   wp_join with [Hwtx bucket]
-  · icases ownWTxG_fill st.tx bkt γ.db st.C st.S G bi.name (G bi.name) $$ [$Hwtx $Hwb] with ⟨%f, Hf, Hback⟩
+  · icases ownWTxG_fill st.tx bkt st.nm st.C st.S G bi.name (G bi.name) $$ [$Hwtx $Hwb] with ⟨%f, Hf, Hback⟩
     wp_auto
     ispecialize Hback $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf
     wp_join_done
-  wp_apply (hPut st.tx γ.db st.C st.S G bkt bi.name (G bi.name) m key value kb vb dk rfl Hm Hk0 Hk1)
+  wp_apply (hPut st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m key value kb vb dk rfl Hm Hk0 Hk1)
     $$ [$Hwtx $Hwb $Hkey $Hval] as %err ⟨Hkey, Hres⟩
   icases Hres with (⟨%Hok, Hwtx⟩ | ⟨%Hbig, -⟩)
   rotate_left
@@ -391,7 +391,7 @@ theorem batchTx_wp_UnsafeRangeG (Gb : Data → IProp GF)
         (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
     {{ (keys vals : GoSlice), RET (PairV #keys #vals);
         btW γ t st ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗
-        kvsOutRd γ.db st.tx keys vals (cursorRange (bktEnts (bktOf st.S bi.name)) kb eb limit) }} := by
+        kvsOutRd st.nm st.tx keys vals (cursorRange (bktEnts (bktOf st.S bi.name)) kb eb limit) }} := by
   have hBucket := bbolt_kvGlue_Tx_Bucket_kvwG (GF := GF) bbolt.Tx.wp_Bucket
   have hCursor := bbolt_kvGlue_Bucket_Cursor_kvwG (GF := GF) bbolt.Bucket.wp_Cursor
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, HendKey⟩
@@ -405,7 +405,7 @@ theorem batchTx_wp_UnsafeRangeG (Gb : Data → IProp GF)
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hBucket st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
+  wp_apply (hBucket st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
@@ -423,10 +423,10 @@ theorem batchTx_wp_UnsafeRangeG (Gb : Data → IProp GF)
   obtain ⟨m, Hm⟩ : ∃ m, st.S.lookup bi.name = some m := Option.ne_none_iff_exists'.mp Hn
   wp_if_destruct
   · exact absurd rfl Hnn
-  wp_apply (hCursor st.tx γ.db st.C st.S G bkt bi.name (G bi.name) m rfl Hm) $$ [$Hwtx $Hwb]
+  wp_apply (hCursor st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m rfl Hm) $$ [$Hwtx $Hwb]
     as %c ⟨Hcur, Hwtx⟩
   iunfold ownWTxG at Hwtx
-  wp_apply (backend.wp_unsafeRange st.tx c γ.db (wView st.C st.S G) (bktEnts m) none 1 key endKey kb eb dk de limit)
+  wp_apply (backend.wp_unsafeRange st.tx c st.nm (wView st.C st.S G) (bktEnts m) none 1 key endKey kb eb dk de limit)
     $$ [$Hcur $Hwtx $Hkey $HendKey] as %keys %vals ⟨⟨%pos', -⟩, Hwtx, Hkey, HendKey, Hout⟩
   iapply HΦ
   unfold bktOf
@@ -449,13 +449,13 @@ theorem batchTxBuffered_wp_UnsafeRangeG (Gb : Data → IProp GF)
         (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
     {{ (keys vals : GoSlice), RET (PairV #keys #vals);
         batchLocked γ P b st c ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗
-        kvsOutRd γ.db st.tx keys vals (cursorRange (bktEnts (bktOf st.S bi.name)) kb eb limit) ∗
-        □ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB γ.db st.tx s v -∗
-          batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx⌝ -∗
+        kvsOutRd st.nm st.tx keys vals (cursorRange (bktEnts (bktOf st.S bi.name)) kb eb limit) ∗
+        □ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB st.nm st.tx s v -∗
+          batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ -∗
           ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ batchLocked γ P b st' c)) }} := by
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, HendKey⟩
-  ihave #Hacc : (□ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB γ.db st.tx s v -∗
-      batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx⌝ -∗
+  ihave #Hacc : (□ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB st.nm st.tx s v -∗
+      batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ -∗
       ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ batchLocked γ P b st' c)) : IProp GF) $$ []
   · iintro !> %s %v %st' Hr Hl %Htx
     iapply batchLocked_rdB γ P b st st' s v c $$ [$Hr $Hl]
@@ -638,7 +638,7 @@ private theorem hookTM_rangeG (Gb : Data → IProp GF)
   irevert Hout
   rw [cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
   iintro Hout
-  imod mvcc.kvsOutRd_keyVals γ.db st.tx ks vs _ kn $$ Hout with #Hkv
+  imod mvcc.kvsOutRd_keyVals st.nm st.tx ks vs _ kn $$ Hout with #Hkv
   have hv : (bktOf st.S schema.metaName).lookup kn = encMeta (sel m) := by
     rw [← dget_eq_bktOf]; exact hsel st.S m hm
   ihave #Hkv2 := keyVals_enc hv $$ Hkv
@@ -658,7 +658,8 @@ private theorem hookTM_rangeG (Gb : Data → IProp GF)
     iframe Hvs
     iintro !> ⟨HTM, -⟩
     icases HTM with ⟨%st', %ui', %ut', %ur', Hl', Hhk', Hti', Htt', Htr', %Hm'⟩
-    have htx : st'.tx = st.tx := by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2.1]
+    have htx : st'.tx = st.tx ∧ st'.nm = st.nm :=
+      ⟨by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1.1, hr.2.2.2.2.2.2.2.1.1], by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1.2, hr.2.2.2.2.2.2.2.1.2]⟩
     ihave Hc := Hcap $$ %vsl %(u64Be (sel m)) %st' Hrd Hl'
     ihave Hc2 := Hc $$ []
     · ipureintro; exact htx

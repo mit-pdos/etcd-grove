@@ -86,7 +86,7 @@ backend's names `γB` and inode `is`, the ticket back at `(γB, is, J, j)`, code
 and the path side's half of the new generation's inode (the open output's, landing 1, 2026-12-18) (`dataBPathQ`'s input) and the removal facts up to `j` using the WAL receipt supplied before the rename. -/
 abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
   ∀ (cl : Cluster) (γ : ApplyNames) (π0 : ApplyPhys) (P : BParams) (gx : GName) (i0 J : Fs.Ino) (j : w64)
-    (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
+    (D : Data) (γo : VDB) (F : Fs.Ino → IProp GF) (dsn : GoString),
     S.icLaw cl → Robust.dbLive D → 0 < uint.nat j → uint.nat j = S.idx D → ciKeys P →
     config.backendPathOf S.dd = Fs.child dsn go!"db" →
     ⊢ □ S.Cb (uint.nat j) -∗
@@ -119,7 +119,7 @@ of `metaTMR cl`'s), from the store's install law. Default (`TMn = metaTMR cl`): 
 def SrvStore.installTM.law (S : SrvStore GF) (cl : Cluster) (TMn : TMFam GF) : Prop :=
   SrvStore.install.law S →
   ∀ (γ : ApplyNames) (π0 : ApplyPhys) (P : BParams) (gx : GName) (i0 J : Fs.Ino) (j : w64)
-    (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
+    (D : Data) (γo : VDB) (F : Fs.Ino → IProp GF) (dsn : GoString),
     S.icLaw cl → Robust.dbLive D → 0 < uint.nat j → uint.nat j = S.idx D → ciKeys P →
     config.backendPathOf S.dd = Fs.child dsn go!"db" →
     ⊢ □ S.Cb (uint.nat j) -∗

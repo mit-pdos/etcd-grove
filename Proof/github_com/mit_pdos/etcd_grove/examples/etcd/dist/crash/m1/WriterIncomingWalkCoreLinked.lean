@@ -386,7 +386,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     (hImage : ∀ (old J : Ino) (j : w64) (D : Data),
       S.Tkn old J j D ⊢ srvImageM (memberClD cn dep bl).γ j D ∗ S.Tkn old J j D)
     (hInstall : ∀ (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D),
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D),
     let C := memberDataNU cn dep bl i
     let Wlb := seamLbStar cn dep i L γf
     let path := config.backendPathOf C.dd;

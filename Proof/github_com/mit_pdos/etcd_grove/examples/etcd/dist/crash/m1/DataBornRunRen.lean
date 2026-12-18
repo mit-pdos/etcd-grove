@@ -270,7 +270,7 @@ theorem bornInstall_renStepAt [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
+    (γo : VDB) (F : Ino → IProp GF) (dsn : GoString)
     (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) (owner : Option GName)
     (writer : GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF)
     [∀ γb r γB, Persistent (writer γb r γB)] :
@@ -370,7 +370,7 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
+    (γo : VDB) (F : Ino → IProp GF) (dsn : GoString)
     (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
     let T := bornTakenAt false c img eqD L γd γf WLb old J j D none;

@@ -329,7 +329,7 @@ theorem restartFirst_renStep [HasExt idIssueExt]
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (ρ : GName) (γ : ApplyNames) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
+    (γo : VDB) (F : Ino → IProp GF) (dsn : GoString)
     (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D)
     (hImg : letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩; img L = srvImageM c.γ) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
@@ -435,7 +435,7 @@ theorem restartFirst_install [HasExt idIssueExt]
     (hW : ∀ a b, a ≤ b → (WLb L γf b ⊢ WLb L γf a))
     (ρ0 : GName) (g : DataGB) (hg : gnAtB g γf)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
+    (γo : VDB) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
     (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
     let path := config.backendPathOf c.dd;
@@ -536,7 +536,7 @@ open Iris.Std Fs backend storage
 theorem memberRestartFirst_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (ic : Cluster → Prop) (ρ0 : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
     let T := fun δ => memberSelectedStoreAt c d bl i L γd γf δ ic
@@ -605,7 +605,7 @@ theorem memberRestartFirst_install (L : GooseLocalGS etcdDistGF) (γd γf : GNam
 theorem memberRestartPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (ρw : GName) (ic : Cluster → Prop) (p : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
     let T := memberRestartPinnedStore c d bl i L γd γf γ ρw ic p

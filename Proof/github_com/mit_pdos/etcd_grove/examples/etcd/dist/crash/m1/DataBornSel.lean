@@ -2004,7 +2004,7 @@ theorem selectedStore_renStep [HasExt idIssueExt]
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (ρ : GName) (γ : ApplyNames) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
+    (γo : VDB) (F : Ino → IProp GF) (dsn : GoString)
     (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D)
     (hImg : letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩; img L = srvImageM c.γ) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
@@ -2211,7 +2211,7 @@ theorem selectedStore_install [HasExt idIssueExt]
     (hW : ∀ a b, a ≤ b → (WLb L γf b ⊢ WLb L γf a))
     (ρ0 : GName) (g : DataGB) (hg : gnAtB g γf)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
+    (γo : VDB) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
     (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
     let path := config.backendPathOf c.dd;

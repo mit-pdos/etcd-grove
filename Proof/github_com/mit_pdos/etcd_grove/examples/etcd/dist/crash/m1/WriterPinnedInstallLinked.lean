@@ -105,7 +105,7 @@ replacement and the updated half issue a ticket of the original store type. -/
 theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (ic : Cluster → Prop) (p : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
     let T := memberPinnedStore c d bl i L γd γf γ ic p
