@@ -2,7 +2,8 @@
 module
 
 public import Proof.os.CreateTempAttempt
-public import Proof.os.OpenFileExclS
+public import Proof.os.CreateTempLinked
+public import Proof.os.Remove
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapNames
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
@@ -386,18 +387,19 @@ theorem defragTmp_create [go.BasicIntoValInj] [GoLocalContext] [go.Semantics] [o
   simp
 
 
-/-- Atomic update for the real exclusive-create spec. On an abort,
-the loop gets the original ticket back. A completed attempt changes
-the ticket and the member's half to the very same history. -/
-theorem defragTmp_au [go.BasicIntoValInj] [GoLocalContext] [go.Semantics] [os.Assumptions]
-    (L : GooseLocalGS GF) (J : Ino) (γ : GName) (N : Namespace) (hN : ↑N ⊆ osAuMask)
-    (b : GoString) (h : NamesH) :
-    letI : HeapGS .hasLC GF := ⟨G, L⟩
+/-- A single filename changes at the OS atomic update. Cancellation
+gives back the original ticket. On completion the caller and the member
+agree on the resulting history, even if the OS reports an error. -/
+theorem defragTmp_update [go.BasicIntoValInj] {A : Type} (L : GooseLocalGS GF) (J : Ino) (γ : GName)
+    (N : Namespace) (hN : ↑N ⊆ osAuMask) (b : GoString) (h : NamesH)
+    (β Q : Option A → IProp GF) (after : Option A → NamesH) (same : after none = h)
+    (abort : osNames (L := L) J (.only [b]) (.own (1 : Qp).half) h ⊢ β none)
+    (move : b ∈ defragTmpList → snapPart L J (.only [b]) (1 : Qp).half h ⊢
+      osNames (L := L) J (.only [b]) (.own (1 : Qp).half) h ∗
+        (∀ o, β o -∗ snapPart L J (.only [b]) (1 : Qp).half (after o) ∗ Q o)) :
     inv N (tmpRow L J γ) ∗ ghostVar γ (1 : Qp).half (some (b, h)) ⊢
-      osAUnc (osNames (L := L) J (.only [b]) (.own (1 : Qp).half) h)
-        (fun o => iprop(crOut J (.only [b]) b h (.own (1 : Qp).half) o ∗ crMeta o))
-        (fun o => iprop(ghostVar γ (1 : Qp).half (some (b, tmpAfter J b h o)) ∗ crMeta o)) := by
-  letI : HeapGS .hasLC GF := ⟨G, L⟩
+      osAUnc (L := L) (osNames (L := L) J (.only [b]) (.own (1 : Qp).half) h) β
+        (fun o => iprop(ghostVar γ (1 : Qp).half (some (b, after o)) ∗ Q o)) := by
   iintro ⟨#Hi, Hg⟩
   iapply osAUnc_coiter (L := L) _ _ _ (ghostVar γ (1 : Qp).half (some (b, h))) $$ [] Hg
   iintro !> Hg
@@ -411,7 +413,7 @@ theorem defragTmp_au [go.BasicIntoValInj] [GoLocalContext] [go.Semantics] [os.As
   subst st
   isimp only [tmpContents] at Ht
   icases Ht with ⟨%hb, Hpart, Hr⟩
-  icases defragTmp_create L J b hb _ h $$ Hpart with ⟨Hn, Hback⟩
+  icases move hb $$ Hpart with ⟨Hn, Hback⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ osAuMask \ ↑N from Iris.Std.LawfulSet.empty_subset)) with Hmc
   imodintro
   iframe Hn Hnc
@@ -419,22 +421,64 @@ theorem defragTmp_au [go.BasicIntoValInj] [GoLocalContext] [go.Semantics] [os.As
   · iintro Hn
     imod Hmc with -
     icases Hback $$ %none [Hn] with ⟨Hp, -⟩
-    · isimp only [crOut, crMeta]; iframe Hn
+    · iapply abort $$ Hn
     imod Hclose $$ [Hg' Hp Hr] with -
     · inext; iunfold tmpRow; iexists some (b, h); iframe Hg'
-      isimp only [tmpContents]; isimp only [tmpAfter] at Hp
+      isimp only [tmpContents]; isimp only [same] at Hp
       iframe Hp Hr; ipureintro; exact hb
     imodintro; iexact Hg
   iintro %o Ho
   imod Hmc with -
   icases Hback $$ %o Ho with ⟨Hp, Hm⟩
-  imod ghostVar_update_halves (some (b, tmpAfter J b h o)) γ _ _ $$ Hg Hg' with ⟨Hg, Hg'⟩
+  imod ghostVar_update_halves (some (b, after o)) γ _ _ $$ Hg Hg' with ⟨Hg, Hg'⟩
   imod Hclose $$ [Hg' Hp Hr] with -
-  · inext; iunfold tmpRow; iexists some (b, tmpAfter J b h o); iframe Hg'
+  · inext; iunfold tmpRow; iexists some (b, after o); iframe Hg'
     isimp only [tmpContents]; iframe Hp Hr; ipureintro; exact hb
   imodintro; isplitl [Hg]
   · iExactEq Hg; rfl
   iExactEq Hm; rfl
+
+/-- Atomic update for the real exclusive-create spec. On an abort,
+the loop gets the original ticket back. A completed attempt changes
+the ticket and the member's half to the very same history. -/
+theorem defragTmp_au [go.BasicIntoValInj] [GoLocalContext] [go.Semantics] [os.Assumptions]
+    (L : GooseLocalGS GF) (J : Ino) (γ : GName) (N : Namespace) (hN : ↑N ⊆ osAuMask)
+    (b : GoString) (h : NamesH) :
+    letI : HeapGS .hasLC GF := ⟨G, L⟩
+    inv N (tmpRow L J γ) ∗ ghostVar γ (1 : Qp).half (some (b, h)) ⊢
+      osAUnc (osNames (L := L) J (.only [b]) (.own (1 : Qp).half) h)
+        (fun o => iprop(crOut J (.only [b]) b h (.own (1 : Qp).half) o ∗ crMeta o))
+        (fun o => iprop(ghostVar γ (1 : Qp).half (some (b, tmpAfter J b h o)) ∗ crMeta o)) := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  apply defragTmp_update L J γ N hN b h _ crMeta (tmpAfter J b h) rfl
+  · simp only [crOut, crMeta]; iintro Hn; iframe Hn
+  · exact fun hb => defragTmp_create L J b hb _ h
+
+/-- The source side of both an unlink and a successful rename. -/
+def tmpGone (h : NamesH) (ent : Nat → Fs.LogEntry) (c : Ents) : Option (Nat × Nat) → NamesH
+  | none => h
+  | some (x, s) => h.log x (ent s) c
+
+omit go_gctx G Of in
+theorem defragTmp_drop (L : GooseLocalGS GF) (J : Ino) (b : GoString) (hb : b ∈ defragTmpList)
+    (q : Qp) (h : NamesH) (ent : Nat → Fs.LogEntry) (c : Ents) (hc : c !! b = none) :
+    snapPart L J (.only [b]) q h ⊢
+      osNames (L := L) J (.only [b]) (.own q) h ∗
+        (∀ o, claimOut (L := L) J (.only [b]) (.own q) h ent
+          c o -∗
+          snapPart L J (.only [b]) q (tmpGone h ent c o)) := by
+  unfold snapPart
+  iintro ⟨Hn, %n, #Hlb, %hs⟩
+  iframe Hn
+  iintro %o Ho
+  rcases o with _ | ⟨x, s⟩
+  · simp only [claimOut, tmpGone]; iframe Ho
+    iexists n; iframe Hlb; ipureintro; exact hs
+  simp only [claimOut, tmpGone]; iframe Ho
+  iexists n; iframe Hlb; ipureintro
+  apply defragTmp_log hb hs
+  intro j
+  simp [hc]
 
 omit Of in
 /-- Publish the temporary names once. The idle ticket goes to the cell. -/
@@ -581,6 +625,102 @@ theorem wp_defragTmp_attempt
   iapply HΦ
   iframe Hp Hc
   iright; iframe Hg Herr
+
+/-- The cell lends the idle ticket at the start of a CreateTemp call.
+On success the name and its history stay pinned until unlink or rename. -/
+def tmpIdle (J : Ino) (γ : GName) (N : Namespace) : IProp GF :=
+  iprop(inv N (tmpRow hG.goose_localGS J γ) ∗ ghostVar γ (1 : Qp).half (none : Option (GoString × NamesH)))
+
+def tmpSelected (J : Ino) (γ : GName) (N : Namespace) (b : GoString) (i : Ino) : IProp GF :=
+  iprop(inv N (tmpRow hG.goose_localGS J γ) ∗
+    ∃ h : NamesH, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames J (.only [b]) (.own (1 : Qp).half) h ∗
+      ghostVar γ (1 : Qp).half (some (b, h)))
+
+/-- The real CreateTemp loop over the member's shared temporary names.
+All failed iterations, including the last one, return the idle ticket. -/
+theorem wp_defragTmp_CreateTemp (R : Roots) (dir : GoString) (J : Ino) (dq : DFrac) (qc : Qp)
+    (γ : GName) (N : Namespace) (hN : ↑N ⊆ osAuMask)
+    (hdir : dir ≠ []) (hlast : dir.getLast? ≠ some slashB) :
+    os.CreateTemp.withAttempt (GF := GF) dir go!"db.tmp.*" R J dq qc
+      (tmpIdle J γ N) (tmpSelected J γ N) := by
+  apply os.CreateTemp.wp_loop os.prefixAndSuffix.wp_proof os.joinPath.wp_proof os.nextRandom.wp_linked
+    os.IsExist.wp_proof _ _ _ _ _ _ _ _ hdir hlast (by decide)
+  intro k hk
+  let b := os.tmpName go!"db.tmp.*" k
+  have hb : b ∈ defragTmpList := by
+    refine (mem_defragTmpList b).mpr ⟨k.toNat, hk, ?_⟩
+    have hp : os.tmpPfx go!"db.tmp.*" = go!"db.tmp." := by decide
+    have hs : os.tmpSfx go!"db.tmp.*" = [] := by decide
+    have hw : W64 (k.toNat : Int) = k := by simp [W64]
+    unfold b os.tmpName backend.decStr
+    rw [hp, hs, List.append_nil, hw]
+  unfold tmpIdle tmpSelected
+  iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hc, #Hi, Hg⟩ HΦ
+  wp_apply (wp_defragTmp_attempt R dir b J dq qc γ N hN hb
+      (W64 2 ||| W64 64 ||| W64 128) (W32 384)
+      (by unfold OpenExclOk O_CREAT O_EXCL O_CLOEXEC; decide) (by decide)
+      (os.tmpName_nameOk go!"db.tmp.*" k (by decide) (by decide)))
+    $$ [$Hpkg $Hos $Hsi $Hp $Hc $Hi $Hg] as %f %err ⟨Hp, Hc, Hres⟩
+  iapply HΦ
+  iframe Hp Hc
+  icases Hres with (⟨%fd, %x, %s, %i, %h, %hf, Hn, Hg, Hrest⟩ | ⟨Hg, Herr⟩)
+  · ileft; iexists fd, x, s, i
+    iframe Hrest Hi
+    isplitr; · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.2⟩
+    iexists h; iframe Hn Hg; ipureintro; exact hf.2.2.1
+  iright; iframe Hi Hg Herr
+
+/-- A cleanup attempt returns the idle ticket for either OS outcome.
+A failed unlink may leave a regular file for startup to clean up. -/
+theorem wp_defragTmp_Remove (R : Roots) (dir b : GoString) (J i : Ino) (dq : DFrac) (qc : Qp)
+    (γ : GName) (N : Namespace) (hN : ↑N ⊆ osAuMask) (hok : NameOk b) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv ∗ osSharedInv R ∗
+        osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗ tmpSelected J γ N b i }}
+      (App (Val (@! os.Remove)) (Val #(child dir b)))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R dir dq J ∗
+        osCallPerm (callKey R dir) qc ∗ tmpIdle J γ N ∗
+        ⌜FsNoErrAt (child dir b) → err = interface.nil⌝ }} := by
+  let L := hG.goose_localGS
+  have hE : (↑osShN : CoPset) ⊆ ⊤ \ ↑N := by
+    intro x hx
+    exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun he => (LawfulSet.mem_diff.1 (hN x he)).2 hx⟩
+  unfold tmpSelected tmpIdle
+  iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hc, #Hi, %h, %hcur, Hn, Hg⟩ HΦ
+  let c := restrictN (.only [b]) (GMap.delete b h.cur)
+  let after := tmpGone h (rmFileEnt J b i) c
+  let Q := fun o => iprop(ghostVar γ (1 : Qp).half (some (b, after o)) ∗ emp : IProp GF)
+  have hc : c !! b = none := by
+    unfold c
+    rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), GMap.lookup_delete]
+  ihave Hau : osAUnc (osNames J (.only [b]) (.own (1 : Qp).half) h)
+      (rmFileOut J b i h (.own (1 : Qp).half)) Q $$ [Hg]
+  · iapply defragTmp_update L J γ N hN b h (rmFileOut J b i h (.own (1 : Qp).half))
+      (fun _ => iprop(emp)) after rfl ?_ ?_ $$ [$Hi $Hg]
+    · simp only [rmFileOut, Fs.logOut, Fs.claimOut]; iintro Hn; iframe Hn
+    · intro hb
+      iintro Hp
+      icases defragTmp_drop L J b hb _ h (rmFileEnt J b i) c hc $$ Hp with ⟨Hn, Hback⟩
+      iframe Hn
+      iintro %o Ho
+      iunfold rmFileOut at Ho
+      icases Ho with ⟨-, Ho⟩
+      ihave Hp := Hback $$ %o Ho
+      iframe Hp
+  iapply wp_fupd
+  wp_apply os.Remove.wp_proofFileSnc dir b J i R dq h (1 : Qp).half (1 : Qp).half qc Q
+    hok hcur (Qp.half_add_half 1)
+    $$ [$Hpkg $Hos $Hsi $Hp $Hc $Hn $Hau] as %err ⟨Hfmt, Hp, Hc, %o, %he, Hq, Ho⟩
+  isimp only [Q] at Hq
+  icases Hq with ⟨Hg, -⟩
+  iunfold rmFileOut at Ho
+  icases Ho with ⟨-, Hn⟩
+  ihave Hn' : osNames J (.only [b]) (.own (1 : Qp).half) (after o) $$ [Hn]
+  · rcases o with _ | ⟨x, s⟩ <;> iExactEq Hn <;> rfl
+  imod defragTmp_end L R J γ N b (after o) ⊤ CoPset.subseteq_top hE $$ [$Hsi $Hi $Hn' $Hg] with Hg
+  imodintro
+  iapply HΦ
+  iframe Hfmt Hp Hc Hi Hg
+  ipureintro; exact he.2
 
 end attempt
 end Perennial.EtcdGrove.etcd_dist.Skel
