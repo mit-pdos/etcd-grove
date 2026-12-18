@@ -113,6 +113,7 @@ private theorem bbolt.kvGlue_Open
     icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
     ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝) $$ [Hnh]
     · ileft; iexact Hnh
+    iapply wp_fupd
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
@@ -129,6 +130,7 @@ private theorem bbolt.kvGlue_Open
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
+    imodintro
     iapply HΦ
     iframe Hbo
     isplitr
@@ -184,7 +186,7 @@ theorem backend.newBackend.wp_core
     (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF)
-    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → DBNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → VDB → IProp GF)
     -- (backend-il item (i), ledger 2026-12-12) the lock's view-indexed resource and the hooks' certificate
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
@@ -194,8 +196,9 @@ theorem backend.newBackend.wp_core
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-          ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
-            tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
       kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗
       bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
@@ -294,9 +297,9 @@ theorem backend.newBackend.wp_core
     refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1, ?_⟩
     · simp only []; exact HP.2.2.2.1
     · simp only []; exact HP.2.2.2.2
-  icases Hres with ⟨%Herr, %γd, %i0, Hown, Hhalf, #Hti, Hwr, #Hdb, #Hdbfile, HY⟩
+  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
-  ihave %hnsd : ⌜γd.ns = dbNs cfg.Path'⌝ $$ []
+  ihave %hnsd : ⌜γv.ns = dbNs cfg.Path'⌝ $$ []
   · iunfold dbFile at Hdbfile; iexact Hdbfile
   ihave Hmk := Hmk $$ %i0
   wp_auto
@@ -328,11 +331,11 @@ theorem backend.newBackend.wp_core
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
   -- `b.mu`'s guard and a reader's slot
-  imod sync.init_RWMutex (fun q => bF go!"db" «$r0_ptr» ↦{DFrac.own q} db) (E := ⊤)
-    (bF go!"mu" «$r0_ptr») (HPfrac := ptOwn_fractional _ _) $$ [db] mu with Hmus
-  · inext; iexact db
+  imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
+    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [db Hgq] mu with Hmus
+  · inext; unfold bmGuard; iexists db; iframe db Hgq
   icases rep_guard _ actualMaxReaders_pos' _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
-  icases bm_slots_split «$r0_ptr» db $$ Hmus with ⟨Hmu1, Hbmus⟩
+  icases bm_slots_split «$r0_ptr» γv $$ Hmus with ⟨Hmu1, Hbmus⟩
   -- `b.safeRangeDeleteMu`: a reader's slot of it (`srSlot`, Q5-2)
   imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤)
     (bF go!"safeRangeDeleteMu" «$r0_ptr») $$ [] safeRangeDeleteMu with Hsrs
@@ -347,7 +350,7 @@ theorem backend.newBackend.wp_core
     iexists lg
     iframe #
   -- `b.batchTx = newBatchTxBuffered(b)`
-  wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
+  wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γv γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
     as %t ⟨%wtx, %rtx, Hmx, Htxf, Hpend, Hdel, Hwb, #Hbe, hooks, rtx, Hst, Hmu1, Hown, Hwtx, #Hwdb,
       Hlive, Hrdr, #Hrdb⟩
   · iframe
@@ -358,9 +361,9 @@ theorem backend.newBackend.wp_core
   ipersist batchTx
   ipersist hooks
   -- the backend's invariants
-  imod backend_initGIn P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_initGIn P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γv γd
     cfg.Path'
-    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk
+    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γv) Pr Hk
     (fun γ g hγ => by
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
@@ -412,21 +415,23 @@ private theorem bbolt.kvGlue_OpenP
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-      ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ dbHalf γ D ∗
-        tagIno γ ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ wrTok γ ∗
-        isDB db γ ∗ dbFile db γ cfg.Path' ∗ bPath γ cfg.Path' ∗
-        (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γ) }} := by
+      ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ dbHalf γv D ∗
+        tagIno γv ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗
+        wrTok γ ∗ isDB db γ ∗ dbFile db γv cfg.Path' ∗ (bPath γv cfg.Path' ∗
+        (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γv)) }} := by
   intro mode opts dq o hpm
   iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
   wp_apply (bbolt.kvGlue_Open h cfg.Path' mode opts dq o cfg.UnsafeNoFsync' D hpm) $$ [$Hpkg $Hf $Hbo $Hlog]
-    as %db %err ⟨Hbo, %He, %γ, Hsy, Hown, Hhalf, Hwr, #Hdb, #Hdbf, Hbp⟩
+    as %db %err ⟨Hbo, %He, %γv, %γ, Hsy, Hown, Hhalf, Hgq, Hwr, #Hdb, #Hdbf, Hbp⟩
   · ipureintro; exact Hok
   iapply HΦ
   iframe Hbo
   isplitr
   · ipureintro; exact He
-  iexists γ, 0
-  iframe Hown Hhalf Hwr Hdb Hdbf Hbp Hsy
+  iexists γv, γ, 0
+  iframe Hown Hgq Hwr Hdb Hdbf Hbp Hsy
+  isplitl [Hhalf]
+  · unfold dbHalf; iexists γ; iexact Hhalf
   unfold tagIno BModeF.at BMode.tagOf
   itrivial
 
@@ -478,11 +483,13 @@ private theorem bbolt.kvGlue_OpenC
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-      ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗
-        ((∃ gh : GName, recInv γ i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗ Z) ∗
-        tagIno γ (some i0) ∗ wrTok γ ∗
-        isDB db γ ∗ dbFile db γ path ∗ (∃ oc, Qo (oc, i0)) ∗
-        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) }} := by
+      ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗
+        ((∃ (nm : DBNames) (gd : Gen) (gh : GName), ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
+          (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
+          genCur γv (1 : Qp).half (some gd)) ∗ Z) ∗
+        tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗
+        isDB db γ ∗ dbFile db γv path ∗ ((∃ oc, Qo (oc, i0)) ∗
+        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b)) }} := by
   intro mode opts dq o hpm
   subst hu
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -546,15 +553,15 @@ private theorem bbolt.kvGlue_OpenC
         icases Hx with ⟨%hg, Hrec, Hnm⟩
         obtain ⟨hns, hci⟩ := hg
         icases Hcl with ⟨-, Hcommit⟩
-        imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i D D ∗ KB D D) ∨
+        imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeepR γ i D D ∗ KB D D) ∨
             (ghostVar gh 1 () ∗ ∃ (γ' : BNames) (Hk' : Data → IProp GF) (Pr' : GMap GoString BktData → IProp GF)
-              (Pkh : IProp GF), ⌜γ'.db = γ⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' i KB IC Out gic gout γt Hk') ∨
+              (Pkh : IProp GF), ⌜γ'.db.ns = γ.ns⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' i KB IC Out gic gout γt Hk') ∨
             (crashed ∗ token γt))
           $$ [Hrec HKB] with #Hri
         · inext
           ileft
           iframe HKB
-          isimp only [dbCrashKeep, onFs_some hfs]
+          isimp only [dbCrashKeepR, onFs_some hfs]
           iexact Hrec
         imod Hcommit $$ %(oc, i) [Hnm] with HQc
         · iframe Hnm
@@ -578,6 +585,7 @@ private theorem bbolt.kvGlue_OpenC
         dsimp only [bbolt.openPrem]
         exact ⟨hne, hNb, hnd, hsp⟩)
     dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
+    iapply wp_fupd
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hbo $Hlog' $Hown $Hau']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Ho, Hres⟩
@@ -589,26 +597,31 @@ private theorem bbolt.kvGlue_OpenC
     obtain ⟨hns, hl0, hci⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
+    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, -, #Ha⟩
+    · iframe Hdb Hst Hino Hcl
+      ipureintro; exact hl0
+    obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
+    imodintro
     iapply HΦ
     iframe Hbo
     isplitr
     · ipureintro; exact He
-    iexists γ, i
-    iframe Hdb Hst Hino
-    isplitl [Hcl]
-    · unfold dbRestF
-      iexists i
-      iframe Hino Hcl
-      ipureintro; exact hl0
-    isplitl [Hgh HZ]
+    iexists γv, γ, i
+    iframe Hown Hgq Hdb
+    isplitl [Hgh HZ Hc2]
     · iframe HZ
-      iexists gh
-      iframe Hri Hgh
+      iexists γ, gd, gh
+      iframe Hri Hgh Hc2
+      ipureintro; exact ⟨hv3, hv1.symm⟩
+    isplitr
+    · iexists 0, gd
+      iframe Ha
+      rw [hv3]; iexact Hino
     unfold wrTok dbFile
     isplitl [Hwr]
     · rw [onFs_some hfs]; iexact Hwr
     isplitr
-    · ipureintro; exact hns
+    · ipureintro; rw [hv1]; exact hns
     isplitl [HQo]
     · iexists oc; iexact HQo
     iexists j, b
@@ -637,7 +650,7 @@ theorem backend.newBackend.wp_proofIn
     iintro %Φ Hpre HΦ
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K .plain
       (fileHolds cfg.Path' D)
-      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
+      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
       (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ _ => by
         simp only [BModeF.at]
@@ -665,10 +678,10 @@ theorem backend.newBackend.wp_proofIn
         savedPredOwn gout DFrac.discard Out))
       (fun i0 γ g hns => by
         simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
-        iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
-        iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh (Pr γ) (Hk γ)
-        iframe Hri Hgh Hks' Hsy' Hsp' Hso' Hg Hgo
+        iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ)
+        iframe Hri Hgh Hgc Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr
@@ -737,7 +750,7 @@ theorem backend.newBackend.wp_coreGH
     (G : BNames → Data → IProp GF)
     (cfg : BackendConfig) (P : BParams)
     (D : Data) (W Pk Pkh K : BNames → IProp GF)
-    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → DBNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → VDB → IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ X ∗
@@ -746,8 +759,9 @@ theorem backend.newBackend.wp_coreGH
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-          ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
-            tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
       kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗
       bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
@@ -839,9 +853,9 @@ theorem backend.newBackend.wp_coreGH
     refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1, ?_⟩
     · simp only []; exact HP.2.2.2.1
     · simp only []; exact HP.2.2.2.2
-  icases Hres with ⟨%Herr, %γd, %i0, Hown, Hhalf, #Hti, Hwr, #Hdb, #Hdbfile, HY⟩
+  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
-  ihave %hnsd : ⌜γd.ns = dbNs cfg.Path'⌝ $$ []
+  ihave %hnsd : ⌜γv.ns = dbNs cfg.Path'⌝ $$ []
   · iunfold dbFile at Hdbfile; iexact Hdbfile
   ihave Hmk := Hmk $$ %i0
   wp_auto
@@ -870,11 +884,11 @@ theorem backend.newBackend.wp_coreGH
     iframe
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
-  imod sync.init_RWMutex (fun q => bF go!"db" «$r0_ptr» ↦{DFrac.own q} db) (E := ⊤)
-    (bF go!"mu" «$r0_ptr») (HPfrac := ptOwn_fractional _ _) $$ [db] mu with Hmus
-  · inext; iexact db
+  imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
+    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [db Hgq] mu with Hmus
+  · inext; unfold bmGuard; iexists db; iframe db Hgq
   icases rep_guard _ actualMaxReaders_pos' _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
-  icases bm_slots_split «$r0_ptr» db $$ Hmus with ⟨Hmu1, Hbmus⟩
+  icases bm_slots_split «$r0_ptr» γv $$ Hmus with ⟨Hmu1, Hbmus⟩
   imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤)
     (bF go!"safeRangeDeleteMu" «$r0_ptr») $$ [] safeRangeDeleteMu with Hsrs
   · inext; itrivial
@@ -886,7 +900,7 @@ theorem backend.newBackend.wp_coreGH
   · unfold beginCtx
     iexists lg
     iframe #
-  wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
+  wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γv γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
     as %t ⟨%wtx, %rtx, Hmx, Htxf, Hpend, Hdel, Hwb, #Hbe, hooks, rtx, Hst, Hmu1, Hown, Hwtx, #Hwdb,
       Hlive, Hrdr, #Hrdb⟩
   · iframe
@@ -896,9 +910,9 @@ theorem backend.newBackend.wp_coreGH
   try wp_auto
   ipersist batchTx
   ipersist hooks
-  imod backend_initGuardedInH G P W Pk Pkh K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_initGuardedInH G P W Pk Pkh K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γv γd
     cfg.Path'
-    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk hrel
+    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γv) Pr Hk hrel
     (fun γ g hγ => by
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
@@ -949,7 +963,7 @@ theorem backend.newBackend.wp_coreG
     (G : BNames → Data → IProp GF)
     (cfg : BackendConfig) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF)
-    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → DBNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → VDB → IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ X ∗
@@ -958,8 +972,9 @@ theorem backend.newBackend.wp_coreG
         (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-          ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
-            tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
       kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗
       bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
@@ -1000,7 +1015,7 @@ theorem backend.newBackend.wp_proofInGH
     iintro %Φ Hpre HΦ
     iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K .plain
       (fileHolds cfg.Path' D)
-      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
+      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
       (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ _ => by
         simp only [BModeF.at]
@@ -1030,10 +1045,10 @@ theorem backend.newBackend.wp_proofInGH
         savedPredOwn gout DFrac.discard Out))
       (fun i0 γ g hns => by
         simp only [kbIcMRH, kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
-        iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
-        iapply cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt hKBt gh (Pr γ) (Hk γ)
-        iframe Hri Hgh Hks' Hsy' Hsp' Hso' Hg Hgo
+        iapply cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ)
+        iframe Hri Hgh Hgc Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr
