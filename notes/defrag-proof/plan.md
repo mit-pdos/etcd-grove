@@ -1367,3 +1367,62 @@ estimate 1200–1900 plus the ripple 250–600).
   and `MemberBackendF0I` refute or route the `init` leftover as their record arms already did).
 - `defragBlocking`/`defragNonBlocking` call `finishDefrag` at `.plain` (`dfPlainPre`); `Defrag`/`defrag*` stay
   plain-only (3b).
+
+### Stage 3b estimate (2026-12-19, before building; STOPPED at a design point; branch `defrag-crash4/2026-12-19`, at `690216f0e87`)
+
+Read before estimating: `DefragMark.lean`, `DefragHook.lean`, `SwapLawsK.lean` (`swap_enter_invM`, `swpHeld`),
+`BeginGlue.lean` (`beginGlue_DBBeginK`), `backend__defragBlocking.lean`, `backend__defragNonBlocking.lean`, the four
+`defrag*` specs, `isBackendS`/`defragFldOk` (`InvBackend`), `newBackend.lean` (`kvGlue_Open`/`kvGlue_OpenC`, `wp_core*`),
+`BboltOptions.lean`. Nothing edited.
+
+**Spec shape (the approved one, as it would be built).** `defrag*`/`Defrag` quantify the mode `md` and take
+`cmtInvMH γ P W Pk Pkh Pr md Hk` (persistent, at `isBackendS`'s `Pkh`/`Hk`, as `batchTx.commit.spec` takes it) and
+`dfPath γ md path J` in place of `bPath γ.db path ∗ bModeTag γ none`, giving back `dfPathOut γ md path J`. The plain
+instance is the old spec (from `isBackendS ∗ bModeTag γ none`, `bModeTag_agree` gives `cmtInvMH … .plain` at the same
+`Pkh`/`Hk`; `bPath_bPathQ` gives `J`). The proofs use the given `md` only.
+
+**Finding 1 (design point; not in the approved scope): crash mode has no syncing options to give `finishDefrag`.**
+- `finishDefrag.spec` (3a) takes `optsAtNoErrS bo dqo o md.tagOf.isSome`: in crash mode the options of `b.bopts` must
+  sync (bbolt's crash `Open`, `optsAtSyncs`).
+- `defrag*` get the options only from `isBackendS`'s `defragFldOk`, which records `optsAtNoErr bo DFrac.discard o` (no
+  sync bit), mode-free.
+- The bit is lost in our glue, not in bbolt: `Open.spec` gives `openOpts hd opts dqo o` back unchanged, but
+  `kvGlue_Open`/`kvGlue_OpenC` and `newBackend.wp_core*`'s `hOpen` post (6 sites, `newBackend.lean`) return
+  `optsAt opts dq {o with initialMmapSize := x}`, which forgets `NoSync`/`NoGrowSync` (`BboltOptions.lean` ~343), and
+  `optsAt_keep` keeps `optsAtNoErr`.
+- Options (none built; no trusted text in any):
+  - **(C) the backend records it** (recommended): `defragFldOk` holds `optsAtNoErrS bo DFrac.discard o sy ∗
+    (⌜sy = true⌝ ∨ bModeTag γ none)`; `kvGlue_Open`/`OpenC` and `hOpen`'s post keep `optsAtS … u u`, `optsAt_keep`
+    keeps `optsAtNoErrS … (!u)` (from `optsAtS_boltS`), and `wp_core*` take the mode's sync fact (crash ⇒
+    `cfg.UnsafeNoFsync' = false`, which the crash callers have, `hu`). The `defrag*` specs then also take
+    `bModeTag γ md.tagOf` (persistent; refutes the plain disjunct in crash mode). Untrusted: `isBackendS`'s content
+    changes (no axiom mentions it, to be checked with `axtext`). Estimate +200–400 lines (`newBackend.lean` 4 `wp_core*`
+    and their callers, `InvBackend`, `NewAlloc` 2, `BboltOptions`).
+  - **(E) a crash-mode premise**: `dfPath`'s crash arm (or a `defrag*`-only predicate) adds
+    `∃ bo o, bF "bopts" b ↦□ bo ∗ optsAtNoErrS bo DFrac.discard o true` (true of every crash-mode backend, since crash
+    mode needs `UnsafeNoFsync` off). +40 lines now; row 6 must then get it from `newBackend`'s crash post, which needs
+    (C)'s glue change anyway.
+
+**Finding 2 (unpriced, no design question): the copy's read `Begin` during the swap in crash mode.** After the swap
+entry, `defragdb`'s `Begin` (blocking) and `catchUpDefrag`'s `Begin` (non-blocking) are given bbolt's whole state
+(`HBT`/`HBT2`): plain `swpHeld` holds the commit invariant's half. In crash mode bbolt's other half stays in the
+swapping case's record (`dbSwapRec`), so the read update must open the commit invariant (under `notCrashed`, `ncAUd
+true`) and lend a quarter of the record's half, as `beginGlue_DBBeginK` does in the live case. One mode-generic
+triple `swap_readBeginM` (pre `cmtInvMH md ∗ swpHeld γ md gd D ∗ boltState gd.names ½ D ∗ levelTok`; on error the
+state back under `|NC={⊤}=>`) serves both. +200–250 (about 80 of the two proofs' `HBT`s go).
+
+**Estimate.**
+
+| Part | Lines |
+|---|---|
+| The mark's laws in either mode: `dmark_armObs` (crash form under `batchSyncObs`'s `notCrashed`, `dbCrashKeep_take`/`_putSame` for the data), `dmark_begin` (crash `Begin` through the record, error post under `|NC=>`), `dmark_clear` (live, swapping and stopped arms, `crashed` refuted), `dmark_swapFacts` (over `swpHeld`, `swpGen` agreement), mode wrappers | 450–600 |
+| `swap_readBeginM` (finding 2) | 200–250 |
+| `defragBlocking`/`defragNonBlocking`: `md` from the pre, `swap_enter_invM`/`swap_back_ownM` (NC elimination), `finishDefrag` at `md`, `dfPath` split for `db_name_ne` (generalized to a fraction) and the error paths | 200–300 |
+| Specs (4), `defrag`/`Defrag` proofs, `DefragHook` helpers (`dfPath_name`, `dfPath_drop`) | 80–120 |
+| Notes, ledger | 120–150 |
+| **Subtotal without the options** | **1050–1420** |
+| Finding 1, option (C) | 200–400 |
+| **Total with (C)** | **1250–1820, about 1500** |
+
+At or above the ~1,500 rule with (C), and (C) widens the scope to `newBackend` and `isBackendS`; so 3b is reported
+before building. Awaiting coordinator-E: (C) or (E), and the bound.
