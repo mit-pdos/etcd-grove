@@ -92,6 +92,86 @@ theorem bktOf_delete_ne (S : Data) (n n' : GoString) (h : n ≠ n') :
   unfold bktOf
   rw [GMap.lookup_delete_ne _ h]
 
+theorem bktOf_insert_self (S : Data) (n : GoString) (m : BktData) : bktOf (S.insert n m) n = m := by
+  unfold bktOf
+  simp [GMap.lookup_insert]
+
+/-- (#92 landing 2a) A put keeps `sbKeep`, its key above the committed keys of a safe-range bucket. -/
+theorem sbKeep_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoString} {seq : Bool}
+    (hs : sbKeep P st)
+    (hSB : P.SB bi.name = true → ∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) :
+    sbKeep P (st.put bi kb vb seq) := by
+  intro n hsb
+  obtain ⟨h1, h2⟩ := hs n hsb
+  have hS : ∀ kk, (bktOf (st.put bi kb vb seq).S n).lookup kk =
+      if bi.name = n ∧ kb = kk then some vb else (bktOf st.S n).lookup kk :=
+    fun kk => bktOf_put_lookup _ _ _ _ _ _
+  refine ⟨fun k v hc => ?_, fun k v hv hc kc vc hkc => ?_⟩
+  · rw [hS]
+    by_cases he : bi.name = n ∧ kb = k
+    · obtain ⟨rfl, rfl⟩ := he
+      exact absurd (hSB hsb kb v hc) (go.goStringLt_irrefl kb)
+    · simp only [he, ↓reduceIte]; exact h1 k v hc
+  · rw [hS] at hv
+    by_cases he : bi.name = n ∧ kb = k
+    · obtain ⟨rfl, rfl⟩ := he
+      exact hSB hsb kc vc hkc
+    · simp only [he, ↓reduceIte] at hv; exact h2 k v hv hc kc vc hkc
+
+/-- (#92 landing 2a) A change of the writer's contents off the safe-range buckets keeps `sbKeep`. -/
+theorem sbKeep_S_nonSB {P : BParams} {st st' : BSess} {name : GoString}
+    (hs : sbKeep P st) (hsb : P.SB name = false) (hC : st'.C = st.C) (hD : st'.dl = st.dl)
+    (hS : ∀ n, n ≠ name → bktOf st'.S n = bktOf st.S n) : sbKeep P st' := by
+  intro n hsbn
+  have hn : n ≠ name := fun h => by rw [h, hsb] at hsbn; cases hsbn
+  rw [hC, hD, hS n hn]
+  exact hs n hsbn
+
+/-- (#92 landing 2a) A delete keeps `sbKeep`: a committed entry it removes is recorded deleted. -/
+theorem sbKeep_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString} {cl : Bool}
+    (hs : sbKeep P st) : sbKeep P (st.del bi kb cl) := by
+  intro n hsb
+  obtain ⟨h1, h2⟩ := hs n hsb
+  have hdl : ∀ x, st.dl.lookup x ≠ none → (st.del bi kb cl).dl.lookup x ≠ none := by
+    intro x hx
+    show (match (bktOf st.S bi.name).lookup kb with
+      | some v => st.dl.insert (bi.name, kb) v
+      | none => st.dl).lookup x ≠ none
+    cases (bktOf st.S bi.name).lookup kb with
+    | none => exact hx
+    | some v =>
+      by_cases hxe : (bi.name, kb) = x
+      · rw [← hxe]; simp [GMap.lookup_insert]
+      · rw [GMap.lookup_insert_ne _ _ hxe]; exact hx
+  have hS : ∀ kk, (bktOf (st.del bi kb cl).S n).lookup kk =
+      if bi.name = n ∧ kb = kk then none else (bktOf st.S n).lookup kk := by
+    intro kk
+    show (bktOf (st.S.insert bi.name ((bktOf st.S bi.name).delete kb)) n).lookup kk = _
+    by_cases hn : bi.name = n
+    · rw [← hn, bktOf_insert_self]
+      by_cases hk : kb = kk
+      · rw [← hk]; simp [GMap.lookup_delete]
+      · simp only [hk, and_false, ↓reduceIte]; rw [GMap.lookup_delete_ne _ hk]
+    · rw [bktOf_insert_ne _ _ _ _ hn]; simp [hn]
+  refine ⟨fun k v hc => ?_, fun k v hv hc kc vc hkc => ?_⟩
+  · by_cases he : bi.name = n ∧ kb = k
+    · obtain ⟨rfl, rfl⟩ := he
+      right
+      rcases h1 kb v hc with hv | hv
+      · show (match (bktOf st.S bi.name).lookup kb with
+          | some v => st.dl.insert (bi.name, kb) v
+          | none => st.dl).lookup (bi.name, kb) ≠ none
+        rw [hv]; simp [GMap.lookup_insert]
+      · exact hdl _ hv
+    · rw [hS]; simp only [he, ↓reduceIte]
+      rcases h1 k v hc with hv | hv
+      · exact Or.inl hv
+      · exact Or.inr (hdl _ hv)
+  · rw [hS] at hv
+    by_cases he : bi.name = n ∧ kb = k
+    · simp only [he, ↓reduceIte] at hv; cases hv
+    · simp only [he, ↓reduceIte] at hv; exact h2 k v hv hc kc vc hkc
+
 /-- A put keeps the safe-range discipline, its key above the committed keys of a safe-range
 bucket. -/
 theorem safeSt_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoString} {seq : Bool}
@@ -100,7 +180,7 @@ theorem safeSt_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoStrin
     safeSt P (st.put bi kb vb seq) := by
   have hWbks : (st.put bi kb vb seq).W.bks = wbAdd st.W.bks bi.id (kb, vb) := by
     unfold BSess.put; cases seq <;> rfl
-  refine ⟨hs.1, fun n i hn hsb => ?_⟩
+  refine ⟨hs.1, fun n i hn hsb => ?_, sbKeep_put hs.2.2 hSB⟩
   intro kc vc e hc he
   show strLt kc e.1
   rw [hWbks, bkOf_wbAdd] at he
@@ -110,11 +190,11 @@ theorem safeSt_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoStrin
     have hnm : bi.name = n := hP.1 _ _ _ hb hn
     subst hnm
     rcases List.mem_append.1 he with he | he
-    · exact hs.2 _ _ hn hsb kc vc e hc he
+    · exact hs.2.1 _ _ hn hsb kc vc e hc he
     · rw [List.mem_singleton] at he
       subst he
       exact hSB hsb kc vc hc
-  · exact hs.2 _ _ hn hsb kc vc e hc he
+  · exact hs.2.1 _ _ hn hsb kc vc e hc he
 
 /-- **A committed key of a bucket off the hook's is in the writer's contents** while the session
 has deleted nothing (`ndel = 0`): the buffers hold only puts, so the view keeps every committed key,
@@ -141,10 +221,11 @@ theorem sessWf_C_in_S {P : BParams} {st : BSess} {n kc vc : GoString} (hst : ses
 keeps the discipline. -/
 theorem safeSt_S_nonSB {P : BParams} {st st' : BSess} {name : GoString}
     (hs : safeSt P st) (hsb : P.SB name = false) (hC : st'.C = st.C) (hR : st'.R = st.R)
-    (hW : st'.W = st.W) (hS : ∀ n, n ≠ name → bktOf st'.S n = bktOf st.S n) :
+    (hW : st'.W = st.W) (hS : ∀ n, n ≠ name → bktOf st'.S n = bktOf st.S n)
+    (hD : st'.dl = st.dl := by rfl) :
     safeSt P st' := by
-  refine ⟨by rw [hC, hR]; exact hs.1, fun n i hn hsbn => ?_⟩
-  rw [hC, hW]; exact hs.2 n i hn hsbn
+  refine ⟨by rw [hC, hR]; exact hs.1, fun n i hn hsbn => ?_, sbKeep_S_nonSB hs.2.2 hsb hC hD hS⟩
+  rw [hC, hW]; exact hs.2.1 n i hn hsbn
 
 /-! ## The hook's own keys (`hkData`) across a session's operations -/
 
@@ -307,7 +388,7 @@ theorem sessWf_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString}
   have hS : ∀ n k, P.hk n k = true → dget (st.del bi kb).S n k = dget st.S n k :=
     fun _ _ hk => dget_of_hkData (hkData_del st bi kb hhk) hk
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, ?_, ?_, ?_, ?_,
-    ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩, fun h => absurd h (pend_add_one_ne hp0 hp1),
+    ⟨hsf.1, fun n i hn hsbn => hsf.2.1 n i hn hsbn, sbKeep_del hsf.2.2⟩, fun h => absurd h (pend_add_one_ne hp0 hp1),
     fun n k hk i hi v hv => (hS n k hk).trans (hws n k hk i hi v hv),
     fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
@@ -355,7 +436,11 @@ theorem sessWf_create {P : BParams} {st : BSess} {bi : BucketInfo}
     sessWf P (st.create bi) := by
   obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
-  have hsf' : safeSt P (st.create bi) := ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩
+  have hsf' : safeSt P (st.create bi) := ⟨hsf.1, fun n i hn hsbn => hsf.2.1 n i hn hsbn, by
+    intro n hsbn
+    have hb : bktOf (st.create bi).S n = bktOf st.S n := bktOf_create st.S bi.name n
+    rw [show (st.create bi).C = st.C from rfl, show (st.create bi).dl = st.dl from rfl, hb]
+    exact hsf.2.2 n hsbn⟩
   -- (I-L) a create changes no key's value (`dget_create`)
   have hS : ∀ n k, dget (st.create bi).S n k = dget st.S n k := fun n k =>
     congrFun (congrFun (dget_create st.S bi.name) n) k

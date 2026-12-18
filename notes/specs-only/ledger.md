@@ -60206,3 +60206,41 @@ Decision: new untrusted spec (proved, linked).
 - **Axioms.** None: no axiom states or reaches it.
 
 Decision: new untrusted spec (proved, linked); the closed case left for `finishDefrag`'s step.
+### 2026-12-18, #92 landing 2a, defrag-proof lead: the safe-range delete right in Lean (`srdRight`, `dmark`, `dpd`); `srSlot` gains `γ` (branch `defrag-2a-srd/2026-12-18`; refines the approved entry of 2026-12-17, "the backend's safe-range delete right and append premise")
+
+- **Specs.** `backend.backend.LockForSafeRangeDelete.spec`, `backend.backend.UnlockForSafeRangeDelete.spec`,
+  `backend.batchTxBuffered.UnsafeDelete.spec` (and `specCell`, `batchTx.UnsafeDelete.spec`); the definitions
+  `srSlot`/`srHeld` (`DelKeys.lean`), `bmGuard`, `cmtBody` (plain only), `fkHalf`, `safeSt`, `BNames`; mvcc's
+  `kbSR`/`kbSRh` and every statement naming `srSlot b`.
+- **Defect.** (1) The read side's resource is fixed when `sync.init_RWMutex` runs (`newBackend.lean`), before the
+  backend's ghost names exist, and `srSlot b` names only the location: two `ownRWMutex` of one location do not agree
+  on their names (`RWMutexGuard.lean`), so no client could relate the right to the backend's `γ`. (2) The approved
+  design's "no safe-range delete pending while the mark is set" has nothing to stand on: `BSess.dl` is cumulative
+  (every safe-range delete since the open), the batch state is not visible from the commit invariant where `Begin`
+  sets the mark, and `isBackend` covers both modes, so a delete's proof cannot rely on the plain commit invariant
+  alone. (3) Nothing in the batch state says the writer's contents keep the committed safe-range entries and only
+  append above them: the append premise of `UnsafePut`/`UnsafeSeqPut` is used for the write buffer (`safeSt`) only.
+- **Change.** (1) `srSlot γ b`, `srHeld γ b` (the extra argument threaded through every statement naming them,
+  crash files included, text only; list below); the `init_RWMutex` of `safeRangeDeleteMu` moves into
+  `backend_initGIn`, after `γ` exists. Resource `srdRight γ b q := ∃ db, ghostVar γ.dmark (q/2) (db, none) ∗
+  bF "db" b ↦{q/4} db` (`dmark : ghostVar (Loc × Option Data)`); `bmGuard γv b q` keeps its signature with
+  `bF "db" b ↦{q·¾} db`. `LockForSafeRangeDelete`'s post gains `∃ q, srdRight γ b q`, `UnlockForSafeRangeDelete`
+  takes it back; `UnsafeDelete` on a safe-range bucket takes and returns `srdRight γ b q`. (2) A new ghost variable
+  `dpd : ghostVar (Option (GMap (GoString × GoString) GoString))`, "no safe-range delete since the last commit, whose
+  deleted entries were `X`": the batch lock's half in `fkHalf` with `o = some X → dlR P st.dl = X` (in crash mode
+  the batch lock holds both halves, keyed by the mode tag); in plain mode the other half in the commit invariant.
+  A commit sets it to `some (dlR P st.dl)`; a safe-range delete sets it to `none`, which in plain mode needs the
+  invariant's half, so it opens the commit invariant with its `srdRight` share and finds the mark unset. (3) The
+  commit invariant's open case gains `dmarkOk γ P Dc := ∃ db m o, ghostVar γ.dmark ½ (db, m) ∗ ghostVar γ.dpd ½ o ∗
+  ⌜m ≠ none → o ≠ none⌝ ∗ ⌜∀ X, o = some X → X's entries are absent from Dc⌝ ∗ ⌜∀ D0, m = some D0 → markFacts P.SB
+  D0 Dc⌝` (a separate definition, for the `swapping` case too). (4) `safeSt` gains `sbKeep`: on each safe-range
+  bucket, a committed entry is in the writer's contents with its value or was deleted (`dl`), and an entry of the
+  writer's contents not committed is above every committed key (from the append premise; a commit makes it
+  trivial). (5) `markFacts` takes the safe-range predicate.
+- **Crash files** (text only, `srSlot b` → `srSlot γ b`): `dist/crash/m1/{RestartBootWiredDefsLinked,
+  RestartBootPoolLinked, WriterFreshBackendLinked, WriterFreshWalkRowsLinked, WriterStorageOpenLinked,
+  WriterFreshOuterLinked, FreshLawGuardedLinked, NewServerFreshGuardedLinked}.lean`, `dist/crash/skel/
+  {NewServerFreshCore, NewServerFreshCoreLinked}.lean` (approved, coordinator-E via the 2a lead, #92, 2026-12-18).
+- **Axioms.** None; all untrusted (proved specs, `Proof/` definitions). No crash definition changes.
+- **Decision:** (1) and the resource approved (coordinator-E, #92, 2026-12-18); (2)-(5) the lead's refinement,
+  untrusted, reported for review.

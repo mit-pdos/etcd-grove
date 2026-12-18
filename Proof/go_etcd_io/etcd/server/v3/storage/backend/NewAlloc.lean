@@ -66,9 +66,14 @@ theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (nm : DBNames) (hP : P.Wf
   · intro _ n _ k
     show dget D n k = ovB P.BT ∅ (viewOf P (st0 D tx nm)) n k
     rw [ovB_empty _ _ _ (fun i => bkOf_empty i), hview]
-  · refine ⟨rv0_safe P D, ?_⟩
-    intro n i _ _
-    intro kc vc e _ he; simp [st0, bkOf_empty] at he
+  · refine ⟨rv0_safe P D, ?_, ?_⟩
+    · intro n i _ _
+      intro kc vc e _ he; simp [st0, bkOf_empty] at he
+    · -- (#92 landing 2a) the writer's contents are the committed data
+      intro n _
+      exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => by
+        change (bktOf D n).lookup k = none at hn; change (bktOf D n).lookup k = some v at hv
+        rw [hv] at hn; cases hn⟩
   · intro n k _ i _ v hv
     rw [show bkOf (st0 D tx nm).W.bks i = [] from bkOf_empty i] at hv
     simp [lastVal] at hv
@@ -1036,9 +1041,13 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   -- half beside it (`rtBL`)
   imod ghostVar_alloc (γd : DBNames) with ⟨%ginm, Hinm⟩
   icases gv_halves ginm _ $$ Hinm with ⟨Hinm1, Hinm2⟩
+  -- (#92 landing 2a) the defragmentation mark, unset, at the database; the delete variable, nothing deleted
+  imod ghostVar_alloc ((db, none) : Loc × Option Data) with ⟨%gdmark, Hdmark⟩
+  imod ghostVar_alloc (some (dlR P (∅ : GMap (GoString × GoString) GoString)) :
+    Option (GMap (GoString × GoString) GoString)) with ⟨%gdpd, Hdpd⟩
   let γ : BNames := ⟨γv, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm, gdmark, gdpd⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
