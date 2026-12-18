@@ -61801,3 +61801,33 @@ axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used
     callers already establish.
 
 Decision: approved, coordinator-E, #92 (option (C); the 15 fingerprints; `dfPathC`).
+
+### 2026-12-19, #92 row 6: the server's `Defragment` (PROPOSED, NOT BUILT; branch `defrag-row6/2026-12-19`)
+
+Design in `notes/defrag-proof/plan.md`, "Row 6 design (server `Defragment`), for approval".
+- **Spec:** `backend.Defrag`/`defrag`, `defragNonBlocking` (proved, untrusted).
+- **Defects:**
+  - `Defrag.spec` takes the path claim `dfPathC` and the temporary names `dfgDir` up front. Only one thread can hold
+    them, but two `Defragment` RPCs run at once under `bemu.RLock` and are serialized only by `defragMu` inside
+    `defrag` (`backend.go:504`). So no server proof can meet the spec.
+  - `rdTok` and `levelTok 0` both cost the caller's level-0 token: `rdPool` is a level-0 pool.
+- **Evidence:** `server.go:997` (`RLock`); `backend.go:501-505`; `RdPool.lean:127`. In
+  `backend__defragNonBlocking.lean`, `rdTok` is used only for `b.mu.RLock` around `odb := b.db` (line 312), before the
+  bulk copy's `Begin`.
+- **Proposed change:**
+  - `BNames` gains `dfk`.
+  - `defragMuOk`'s mutex guards `defragRes ∗ dfKey γ` (`token γ.dfk`, allocated by `New`).
+  - `defrag`/`Defrag` take the caller's lend `dfLend γ md path L ∗ L` in place of `dfPathC ∗ dfgDir`. The lend is
+    applied after `defragMu.Lock` and returned before the deferred `Unlock`.
+  - `defragNonBlocking`/`defrag`/`Defrag` take `rdPool γ P b` in place of `rdTok`. The slot is borrowed with the level-0
+    token around `b.db`'s read and given back before the bulk copy's `Begin`.
+  - Server side (untrusted): the lend cell `srvDfCell`; `bemuP` holds `γbe` at `q/4` (was `q/2`) and the cell the
+    other quarter; the path claim moves from `srvSnapResM` to the cell.
+- **Trusted text:**
+  - No axiom's text changes.
+  - `Serve_dist`'s meaning changes only at stage 6e (new `etcdSvc` Maintenance entries), which needs coordinator-E's
+    and Upamanyu's approval.
+  - Fingerprints move for the bootstrap axioms (`defragMuOk`, `BNames`), `Serve_dist`, `leaseTimeToLive`/
+    `rangeStream.implOk` (`isBackend`) and `monitorStorageVersion.implOk` (`bemuP`, mixed).
+
+Decision: pending (coordinator-E).
