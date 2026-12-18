@@ -6,7 +6,7 @@ public import Proof.os.OpenFileExclS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapNames
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
 
 @[expose] public section
 
