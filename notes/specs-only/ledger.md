@@ -61517,3 +61517,27 @@ Decision: pending (coordinator-E): the form above, and phase 2's size (estimate 
   - The born store's `backendB` (`DataBornFreshUI`) holds the parked quarter beside its commit invariant
     (`inoPark γB.db x.2.1 x.1`), which `Finalize` hands to `runHBAt` (until then from `newPostKM_tag`).
 Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.
+
+### 2026-12-18, #92 landing 2b-2 stage 1: deviation 1 withdrawn: the m1 crash directory's opens get their own token name (RECORD, before the edit)
+
+- **Question (coordinator-E).** Stage 1 as built parks the m1 crash directory's own opens against their crashed-side
+  token (`gq := γt`). Those opens are DataU's `mfU`, DataBorn's `openSeedMd` and `dataOpenUpdC`. 2b-3's plan rejects
+  `γt` as the exchange token, so a backend parked this way cannot be swapped. Can 2b-3 swap one of them?
+- **Answer: yes, every one of them.** They are the crash-dev v2 representations of the server's own backend file
+  `member/snap/db`:
+  - DataU's `mfU` is the first start's `OpenBackend` (`bootstrap.go`'s `bootstrapBackend`,
+    `be := serverstorage.OpenBackend(cfg, beHooks)`).
+  - DataBorn's opens are the restart's `OpenBackend`, and the reopen after `RecoverSnapshotBackend`'s rename
+    (`storage/backend.go`'s `OpenSnapshotBackend`). `openSeedMd` is the call `wp_openSeed` makes at
+    `bootstrapBackend`'s open, and `dataOpenUpdC` is the first open's update.
+  - That backend is the server's: `NewServer` sets `srv.be = b.storage.backend.be` (`server.go`), and
+    `EtcdServer.Defragment` runs `s.be.Defrag()` (`server.go`). `bootstrap.go` itself may call `be.Defrag()` on it
+    before serving (`maybeDefragBackend`). Line numbers are from etcd server v3.8.0-alpha `14eeb37c0bb9` in the module
+    cache; the pinned fork has the same calls.
+- **Change (proof choice; untrusted).** Each of these opens gets a token name of its own, which the opener allocates
+  (`token gq`) beside `γt` and keeps.
+  - `DataGU` (m1's `DataUBase`) and DataBorn's generation structure gain the name.
+  - The handles (`bkHandleU`, `recHandleU`, `runHB`, `runHBAt`, `runCrashB`, `backendB`) park at it.
+  - The single-token crash laws (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`) become the two-token forms.
+  - This threads the name through DataGU's and DataGB's registries' tuples (the 88 + 66 sites the as-built note
+    avoided), so that 2b-3 does not redo the m1 structures.
