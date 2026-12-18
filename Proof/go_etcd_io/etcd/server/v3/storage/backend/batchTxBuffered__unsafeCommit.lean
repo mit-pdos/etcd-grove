@@ -76,13 +76,13 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
           bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
-          sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+          sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
           (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
           cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
           ⌜st.pend = W64 0 → st.S = st.C⌝ }}
         (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
-      {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+      {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
           ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
               dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
            (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗

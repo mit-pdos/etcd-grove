@@ -56,7 +56,7 @@ local macro "bu_free" S:term:max hb:term:max hf:term:max : tactic => `(tactic| (
       unfold batchFreeG batchPhys batchGhostAt
       ileft
       iexists $S, db
-      try simp only [wbSt_C, wbSt_S, wbSt_R, wbSt_W, wbSt_pend, wbSt_ndel, wbSt_tx]
+      try simp only [wbSt_C, wbSt_S, wbSt_R, wbSt_W, wbSt_pend, wbSt_ndel, wbSt_tx, wbSt_nm]
       isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
       · iexists hk
         iframe
@@ -139,7 +139,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
       unfold batchLockedW batchGhostW batchPhys
       isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh]
       · iexists t, db
-        try simp only [wbSt_C, wbSt_S, wbSt_R, wbSt_W, wbSt_pend, wbSt_ndel, wbSt_tx]
+        try simp only [wbSt_C, wbSt_S, wbSt_R, wbSt_W, wbSt_pend, wbSt_ndel, wbSt_tx, wbSt_nm]
         iframe Ht Hown
         isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
         · iexists hk
@@ -361,7 +361,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
       imod (rtRes_wb_close_same γ P rt st.W st.C st.R (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsame
         hsafe (rbClean_writeback Hnw)) $$ [$Hci $Hwb $HRB $Hrvs $Hfkr $Hupd]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, HB⟩
-      ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+      ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
           rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
       · unfold rtBL rtHeldBL
         icases HB with ⟨%x, HB⟩
@@ -462,7 +462,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
         · simp only [↓reduceIte]; itrivial
-        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
             rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
         · unfold rtBL rtHeldBL
           icases HB with ⟨%x, HB⟩
@@ -484,7 +484,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         wp_if_destruct
         · ihave HWc : iprop(bView γ 1 (relog P vd st) -∗ W ∗ Q) $$ [HQw]
           · iexact HQw
-          have hbrW2 : bufRc (GF := GF) (wbSt P st) ⊢ bufRc { C := st.C, S := st.S, R := writebackR st.W st.R, W := writebackW st.W st.R, pend := st.pend, ndel := st.ndel, tx := st.tx, cnt := (wbSt P st).cnt, dl := (wbSt P st).dl, win := true, tk := (wbSt P st).tk, cw := (wbSt P st).cw } :=
+          have hbrW2 : bufRc (GF := GF) (wbSt P st) ⊢ bufRc { C := st.C, S := st.S, R := writebackR st.W st.R, W := writebackW st.W st.R, pend := st.pend, ndel := st.ndel, tx := st.tx, cnt := (wbSt P st).cnt, dl := (wbSt P st).dl, win := true, tk := (wbSt P st).tk, cw := (wbSt P st).cw, nm := st.nm } :=
             bufRc_congr rfl rfl
           ihave #HbrW2 := hbrW2 $$ Hbrw
           bu_commit ({ wbSt P st with win := true }) true (relog P vd st)
@@ -493,7 +493,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         wp_if_destruct
         · ihave HWc : iprop(bView γ 1 (relog P vd st) -∗ W ∗ Q) $$ [HQw]
           · iexact HQw
-          have hbrW2 : bufRc (GF := GF) (wbSt P st) ⊢ bufRc { C := st.C, S := st.S, R := writebackR st.W st.R, W := writebackW st.W st.R, pend := st.pend, ndel := st.ndel, tx := st.tx, cnt := (wbSt P st).cnt, dl := (wbSt P st).dl, win := true, tk := (wbSt P st).tk, cw := (wbSt P st).cw } :=
+          have hbrW2 : bufRc (GF := GF) (wbSt P st) ⊢ bufRc { C := st.C, S := st.S, R := writebackR st.W st.R, W := writebackW st.W st.R, pend := st.pend, ndel := st.ndel, tx := st.tx, cnt := (wbSt P st).cnt, dl := (wbSt P st).dl, win := true, tk := (wbSt P st).tk, cw := (wbSt P st).cw, nm := st.nm } :=
             bufRc_congr rfl rfl
           ihave #HbrW2 := hbrW2 $$ Hbrw
           bu_commit ({ wbSt P st with win := true }) true (relog P vd st)
@@ -517,7 +517,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
         · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hvf]; iexact Hrel
-        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
             rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
         · unfold rtBL rtHeldBL
           icases HB with ⟨%x, HB⟩

@@ -98,7 +98,7 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proofG
   iframe
   iexists Gg
   iframe
-  rw [show (st.create bi).tx = st.tx from rfl]; iexact Hwr
+  rw [show (st.create bi).tx = st.tx from rfl, show (st.create bi).nm = st.nm from rfl]; iexact Hwr
 
 theorem backend.batchTx.UnsafeCreateBucket.wp_proof
     (hCreate : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]

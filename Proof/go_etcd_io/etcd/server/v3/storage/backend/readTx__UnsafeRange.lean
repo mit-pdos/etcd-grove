@@ -82,7 +82,7 @@ theorem backend.readTx.UnsafeRange.wp_proofG
   rw [hl]
   simp only [↓reduceIte]
   iframe; iframe #
-  ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn⟩
+  ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn, by trivial⟩
 
 theorem backend.readTx.UnsafeRange.wp_proof
     (hbase : backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG)) :

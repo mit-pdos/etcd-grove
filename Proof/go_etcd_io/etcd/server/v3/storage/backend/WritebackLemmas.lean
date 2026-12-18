@@ -35,6 +35,7 @@ theorem wbSt_W : (wbSt P st).W = writebackW st.W st.R := rfl
 theorem wbSt_pend : (wbSt P st).pend = st.pend := rfl
 theorem wbSt_ndel : (wbSt P st).ndel = st.ndel := rfl
 theorem wbSt_tx : (wbSt P st).tx = st.tx := rfl
+theorem wbSt_nm : (wbSt P st).nm = st.nm := rfl
 theorem wbSt_cw (n : GoString) :
     (wbSt P st).cw n = (st.cw n && decide (tkWb st.tk n ≠ .idle)) := rfl
 end wbSt_proj
