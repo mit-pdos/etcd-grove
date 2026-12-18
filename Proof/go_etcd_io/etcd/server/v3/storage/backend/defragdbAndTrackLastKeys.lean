@@ -405,7 +405,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
     (hClone : bytes.Clone.spec (GF := GF) (hG := hG))
     (hSync : bbolt.DB.Sync.spec (GF := GF) (hG := hG)) :
     backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr hfits
+  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q hfits
   have hRbF := fun tx γ T => hRollback tx γ T false
   have hRbT := fun tx γ T => hRollback tx γ T true
   simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
@@ -451,7 +451,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
   have hD0 : D0 = ∅ := Hb0 rfl
   subst D0
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed: the deferred rollback of the live writer
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -499,8 +499,9 @@ theorem defragdbAndTrackLastKeys.wp_proof
         (∀ n, lks.lookup n ≠ none → n ∈ ((rootCurEnts D).take j).map Prod.fst)⌝ ∗
       "Hpool" ∷ bkPool tx γo (TxView.ro D) ttx ∗
       "Hlkm" ∷ lkm ↦$ lks ∗
-      "Hlks" ∷ ([∗map] n ↦ sl ∈ lks, ∃ b : GoString, ⌜lk.lookup n = some b⌝ ∗ sl ↦*□ b) : IProp GF)
-      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool Hlkm Hlks0]
+      "Hlks" ∷ ([∗map] n ↦ sl ∈ lks, ∃ b : GoString, ⌜lk.lookup n = some b⌝ ∗ sl ↦*□ b) ∗
+      "HQm" ∷ Q D : IProp GF)
+      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool Hlkm Hlks0 HQm]
   · iexists 0, 0, next_ptr, k0, v0, tmptx, W64 0, TxView.wr ∅, ∅, ∅, ∅
     iframe
     iframe #
@@ -549,13 +550,13 @@ theorem defragdbAndTrackLastKeys.wp_proof
         iapply HΦ
         iframe Hcl
         isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        · ileft; iframe Hlvl; ileft; ipureintro; rfl
         ileft
         isplitr
         · ipureintro; rfl
         icases (bbolt.boltState_eq_V γt 1 Tt.cur).1 $$ HQ with ⟨%ν, HQ⟩
         iexists D, Tt.cur, lks, lk, ν, true
-        iframe HQ Hwr Hlkm Hlks
+        iframe HQ Hwr Hlkm Hlks HQm
         ipureintro
         exact ⟨HPd, hok, hdom⟩
       · obtain ⟨ei, rfl⟩ : ∃ ei, serr = GoInterface.ok ei := by
@@ -571,8 +572,8 @@ theorem defragdbAndTrackLastKeys.wp_proof
         try wp_auto
         iapply HΦ
         iframe Hcl
-        isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
         iright
         isplitr
         · ipureintro; exact Hse
@@ -592,8 +593,8 @@ theorem defragdbAndTrackLastKeys.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      isplitl [Hlvl HQm]
+      · ileft; iframe Hlvl; iright; iexists D; iexact HQm
       iright
       isplitr
       · ipureintro; exact He
@@ -906,8 +907,8 @@ theorem defragdbAndTrackLastKeys.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      isplitl [Hlvl HQm]
+      · ileft; iframe Hlvl; iright; iexists D; iexact HQm
       iright
       isplitr
       · ipureintro; exact Hfe

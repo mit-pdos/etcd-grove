@@ -41,24 +41,24 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 abbrev backend.defragdbAndTrackLastKeys.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (odb tmpdb : Loc) (γo γt : BoltName) (limit : w64) (νt : Nat) (st : Bool) (Pd : bbolt.Data → Prop)
-    (R Rerr : IProp GF),
+    (R Rerr : IProp GF) (Q : bbolt.Data → IProp GF),
   (∀ D, Pd D → bulkFits D) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBolt tmpdb γt ∗ boltWr γt 1 st ∗ boltCloser γt ∗ boltStateV γt 1 ∅ νt ∗
       R ∗
       ({{ R }} (App (Val (odb @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
         {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝) ∨
+            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝ ∗ Q D) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ Rerr) }}) }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys))
       (Val #odb)) (Val #tmpdb)) (Val #limit))
   {{ (lkm : Loc) (err : GoInterface), RET (PairV #lkm #err);
-      (levelTok γo.lvl ∨ Rerr ∨ R) ∗ boltCloser γt ∗
+      ((levelTok γo.lvl ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ D : bbolt.Data, Q D)) ∨ Rerr ∨ R) ∗ boltCloser γt ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (D Dt : bbolt.Data) (lks : GMap GoString GoSlice)
           (lk : GMap GoString GoString) (ν : Nat) (s : Bool),
           ⌜Pd D ∧ bulkOk D Dt lk ∧ ∀ n, lk.lookup n ≠ none → lks.lookup n ≠ none⌝ ∗
           lkm ↦$ lks ∗ ([∗map] n ↦ sl ∈ lks, ∃ b : GoString, ⌜lk.lookup n = some b⌝ ∗ sl ↦*□ b) ∗
-          boltStateV γt 1 Dt ν ∗ boltWr γt 1 s) ∨
+          boltStateV γt 1 Dt ν ∗ boltWr γt 1 s ∗ Q D) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
           boltStateV γt 1 D' ν ∗ boltWr γt 1 s)) }}
 
