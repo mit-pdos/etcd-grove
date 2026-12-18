@@ -291,7 +291,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk', %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-    isimp only [runPinB] at Hpin
+    isimp only [runFileB] at Hpin
     icases Hpin with ⟨Hlive, HpinR⟩
     imod backend.cmtK_sync_updateWH γB P W Pk Pkh i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk Pr tx db nm D D q
@@ -335,7 +335,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
       iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
       isplitr
       · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
-      isimp only [runPinB]; iframe Hlive HpinR
+      isimp only [runFileB]; iframe Hlive HpinR
     imodintro
     iframe Hv Ho Hnc Hdb Htx Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]

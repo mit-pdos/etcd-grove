@@ -362,7 +362,7 @@ theorem dataOpenB_pin_rawN (c : DataNU) (img : GooseLocalGS GF → w64 → backe
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName × Ino × backend.Data × GName × Option Nat × GName) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
-    (V := GName × Ino × Option Nat × GName) with ⟨%γK, HK⟩
+    (V := RunKeyB) with ⟨%γK, HK⟩
   -- (ledger 303b2db0e62; I-S) the generation's snapshot directory's names, registered at the first `run`
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × GName × GName) with ⟨%γS, HS⟩
   -- (ledger 87151a29347; I-S) the store's receipt map, recording the held images, its receipts persistent
@@ -404,7 +404,7 @@ theorem dataOpenB_pin_rawN (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     ipureintro; exact .inr hj
   ihave HI := dataReg_emptyB γI (imgHB img L) $$ HI
   ihave HO := dataReg_emptyB γO (recSlotB c L γf γb) $$ HO
-  ihave HK := dataReg_emptyB γK (runHB c L γf γb) $$ HK
+  ihave HK := dataReg_emptyB γK (runSlotB c L γf γb) $$ HK
   ihave HS := dataReg_emptyB γS (dirHB c img L γf (W γf)) $$ HS
   imod inv_alloc dataHNB E (dataHBB c img L γf (W γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩) $$ [HI HO HK HS] with #Hreg
   · inext

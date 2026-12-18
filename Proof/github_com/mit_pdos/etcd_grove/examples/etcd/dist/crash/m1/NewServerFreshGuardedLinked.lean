@@ -648,7 +648,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   iunfold freshWalkRows at Hwalk
   isimp only [↓reduceIte] at Hwalk
   icases Hwalk with ⟨%γt, %g, %γo, %i0, %rF, %γcD, %ρw, %γA, %gBoot, %bk, %cil, %d,
-    %D0, %gic, %gout, %Hk, #Hpin, %hgn, #Hstore, Hph, HcloseG, Hlwh, #Hseal, #Hbk,
+    %D0, %gic, %gout, %Hk, #Hpin, %hgn, #Hstore, Hph, HcloseG, #HmoveCell, Hlwh, #Hseal, #Hbk,
     %hpF, Hrows, Hck, HrDirs, %HHk, Hticket, #HBSg, #HSCg, Hleft, Hreserve, Hhook,
     HrboF, HrdF, HdlF, #Hhv0, HsrF, HclaimF, HnOk0, #Hrel⟩
   obtain ⟨HnullF, HdataF⟩ := hpF

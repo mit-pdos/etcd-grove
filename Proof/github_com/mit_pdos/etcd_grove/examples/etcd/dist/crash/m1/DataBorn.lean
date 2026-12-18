@@ -193,6 +193,50 @@ theorem dataBN_dataHNB : (↑dataBN : CoPset) ## ↑dataHNB := by
 
 /-! ## The payload -/
 
+section inodeId
+variable {GF : BundledGFunctors} [AllG GF]
+
+/-- The permanent identity of the ghost variable tracking the current
+file. The commit token names the exchange token, which in turn names
+this agreement. Neither name changes when the physical file changes. -/
+def runInoIdB (γt γi : GName) : IProp GF :=
+  dghostVar (gqOf (gqOf γt)) DFrac.discard (some γi : Option GName)
+
+instance runInoIdB_persistent (γt γi : GName) : Persistent (runInoIdB (GF := GF) γt γi) := by
+  unfold runInoIdB; infer_instance
+
+instance runInoIdB_timeless (γt γi : GName) : Timeless (runInoIdB (GF := GF) γt γi) := by
+  unfold runInoIdB; infer_instance
+
+theorem runInoIdB_agree (γt γi γj : GName) :
+    runInoIdB (GF := GF) γt γi ∗ runInoIdB γt γj ⊢ ⌜γi = γj⌝ := by
+  unfold runInoIdB
+  iintro ⟨#Hi, #Hj⟩
+  ihave %he := dghostVar_agree (gqOf (gqOf γt)) _ _ _ _ $$ Hi Hj
+  ipureintro; exact Option.some.inj he
+
+/-- Reserve the binding before opening the database. The ordinary open
+receives its usual pair of tokens. The caller keeps the one-shot setter
+until New returns the backend's actual ghost name. -/
+theorem tokQ_alloc_for_move : ⊢ |==> ∃ γt : GName, tokQ (GF := GF) γt ∗
+    (∀ γi : GName, |==> runInoIdB γt γi) := by
+  iintro
+  imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γp, Hp⟩
+  imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc γp k) (gnEnc_infinite γp) with ⟨%gq, %hq, Hq⟩
+  imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc gq k) (gnEnc_infinite gq) with ⟨%γt, %ht, Ht⟩
+  obtain ⟨k, rfl⟩ := ht
+  obtain ⟨j, rfl⟩ := hq
+  imodintro
+  iexists gnEnc (gnEnc γp j) k
+  unfold tokQ runInoIdB
+  rw [gqOf_gnEnc, gqOf_gnEnc]
+  iframe Ht Hq
+  iintro %γi
+  imod dghostVar_update (some γi : Option GName) γp _ $$ Hp with Hp
+  iapply dghostVar_persist γp 1 (some γi : Option GName) $$ Hp
+
+end inodeId
+
 section payload
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -524,12 +568,58 @@ instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (
     Persistent (runHB c L γf γs x) := by
   unfold runHB; infer_instance
 
+/-- The original handle and the selected writer share one append-only registry.
+The latter's key includes the retirement name and the name of the current
+inode share. The inode *value* changes on each swap and stays out of the key. -/
+abbrev RunKeyB := (GName × Ino × Option Nat × GName) × Option (GName × GName)
+
+def runOpenKeyB (r : GName × Ino × Option Nat × GName) : RunKeyB := (r, none)
+
+def runSlotB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : RunKeyB) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  match x.2 with
+  | none => runHB c L γf γs x.1
+  | some (ρ, γi) =>
+    let r := x.1
+    iprop(□ (∀ cur : Ino, ghostVar γi (1 : Qp).half.half cur -∗ srvLive ρ -∗
+      runCrashB L cur (kbStageB c r.2.2.2 γs r.2.2.1) r.1))
+
+instance runSlotB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : RunKeyB) :
+    Persistent (runSlotB c L γf γs x) := by
+  rcases x with ⟨r, _ | ⟨ρ, γi⟩⟩ <;> simp only [runSlotB] <;> infer_instance
+
+/-- The running row after the exchange. Only the actual quarter moves.
+The crash token for the commit invariant is independent of the exchange. -/
+def runMovedPinB [HeapGS .hasLC GF] (g : DataGB) (r : GName × Ino × Option Nat × GName)
+    (ρ γi : GName) (cur : Ino) : IProp GF :=
+  iprop(Robust.dataPinK g.γK (r, some (ρ, γi)) ∗ ghostVar γi (1 : Qp).half.half cur ∗
+    srvLive ρ ∗ token r.1)
+
+instance runMovedPinB_timeless [HeapGS .hasLC GF] (g : DataGB) (r : GName × Ino × Option Nat × GName)
+    (ρ γi : GName) (cur : Ino) : Timeless (runMovedPinB (GF := GF) g r ρ γi cur) := by
+  unfold runMovedPinB; infer_instance
+
+theorem runMovedPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (ρ γi : GName) (cur : Ino) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗ runMovedPinB g r ρ γi cur ⊢
+    Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
+      runCrashB L cur (kbStageB c r.2.2.2 g.γb r.2.2.1) r.1 ∗ token r.1 := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  unfold runMovedPinB
+  iintro ⟨Hk, #Hp, Hi, Hl, Ht⟩
+  ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runSlotB c L γf g.γb) (r, some (ρ, γi)) $$ [Hk]
+  · iframe Hk Hp
+  iframe Hk Ht
+  isimp only [runSlotB] at Hrun
+  iapply Hrun $$ %cur Hi Hl
+
 /-- I-B. The running directory retains the open record until the commit
 handle is available. Only the open record needs a second crash credit. -/
 def runPinB [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino) (p : Option Nat) (γc : GName)
     (owner : Option GName := none) : IProp GF :=
   match owner with
-  | none => iprop(Robust.dataPinK g.γK (γt, i, p, γc) ∨
+  | none => iprop(Robust.dataPinK g.γK (runOpenKeyB (γt, i, p, γc)) ∨
       ∃ D : backend.Data, Robust.dataPinK g.γO ((none : Option GName), i, D, γt, p, γc) ∗ £ 1)
   | some ρ => iprop(srvLive ρ ∗
       ∃ D : backend.Data, Robust.dataPinK g.γO (some ρ, i, D, γt, p, γc) ∗ £ 1)
@@ -565,9 +655,9 @@ theorem runPinB_live [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino) (p 
 theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
     (γt : GName) (i : Ino) (p : Option Nat) (γc : GName) (owner : Option GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
+    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
       runPinB g γt i p γc owner ∗ tokQ γt ⊢
-    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
+    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
       runCrashB L i (kbStageB c γc g.γb p) γt ∗ token γt := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Ho, Hk, Hpin, Htok⟩
@@ -597,11 +687,11 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
     iapply hS Dl Dn $$ HK
   isimp only [runPinB] at Hpin
   icases Hpin with (#Hkpin | ⟨%D, #Hopin, Hlc⟩)
-  · ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c L γf g.γb) (γt, i, p, γc) $$ [Hk]
+  · ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runSlotB c L γf g.γb) (runOpenKeyB (γt, i, p, γc)) $$ [Hk]
     · iframe Hk Hkpin
     iframe Ho Hk
     ileft
-    iunfold runHB at Hrun
+    isimp only [runSlotB, runOpenKeyB, runHB] at Hrun
     icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, %Hk', %Pr, #Hci⟩
     icases Hci with ⟨#Hci, #Hpark⟩
     iexists γb, i, P, W, Pk, Pk, kbStageIC c g.γb,
@@ -620,6 +710,71 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
   iexists D, kbStageIC c g.γb, Out, gic, gout, P, W, Pk, kbStageB c γc g.γb p
   iframe Hq Hlc Hci
   iintro %Dl %Dn HK; iexact HK
+
+/-- Only selected writers can exchange the opening inode. The snapshot
+ticket keeps the opening identity even when the directory has moved on. -/
+def runOpenedB (owner : Option GName) (opened cur : Ino) : Ino :=
+  match owner with
+  | none => cur
+  | some _ => opened
+
+/-- The selected writer's commit token is needed by normal operations
+and install. Its exchange token belongs only to the unexchanged case. -/
+def runTokenB (γt : GName) (owner : Option GName) : IProp GF :=
+  match owner with
+  | none => tokQ γt
+  | some _ => token γt
+
+instance runTokenB_timeless (γt : GName) (owner : Option GName) :
+    Timeless (runTokenB (GF := GF) γt owner) := by
+  cases owner <;> simp only [runTokenB] <;> infer_instance
+
+def runFileB [HeapGS .hasLC GF] (g : DataGB) (opened : Ino) (γt : GName) (cur : Ino)
+    (p : Option Nat) (γc : GName) (owner : Option GName) : IProp GF :=
+  match owner with
+  | none => runPinB g γt cur p γc none
+  | some ρ => iprop(srvLive ρ ∗
+      ((⌜opened = cur⌝ ∗ token (gqOf γt) ∗
+        ∃ D : backend.Data, Robust.dataPinK g.γO (some ρ, cur, D, γt, p, γc) ∗ £ 1) ∨
+       ∃ γi : GName, runInoIdB γt γi ∗ Robust.dataPinK g.γK ((γt, opened, p, γc), some (ρ, γi)) ∗
+         ghostVar γi (1 : Qp).half.half cur))
+
+instance runFileB_timeless [HeapGS .hasLC GF] (g : DataGB) (opened : Ino) (γt : GName)
+    (cur : Ino) (p : Option Nat) (γc : GName) (owner : Option GName) :
+    Timeless (runFileB (GF := GF) g opened γt cur p γc owner) := by
+  cases owner <;> simp only [runFileB] <;> infer_instance
+
+theorem runFileB_init [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino)
+    (p : Option Nat) (γc ρ : GName) :
+    runPinB (GF := GF) g γt i p γc (some ρ) ∗ tokQ γt ⊢
+      runFileB g i γt i p γc (some ρ) ∗ runTokenB γt (some ρ) := by
+  simp only [runFileB, runTokenB, runPinB, tokQ]
+  iintro ⟨⟨Hl, Hpin⟩, Ht, Hq⟩
+  iframe Hl Ht
+  ileft
+  iframe Hq Hpin
+
+theorem runFileB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (opened : Ino) (γt : GName) (cur : Ino) (p : Option Nat) (γc : GName) (owner : Option GName) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
+      runFileB g opened γt cur p γc owner ∗ runTokenB γt owner ⊢
+    Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
+      runCrashB L cur (kbStageB c γc g.γb p) γt ∗ token γt := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  cases owner with
+  | none => exact runPinB_read c L γf g γt cur p γc none
+  | some ρ =>
+    simp only [runFileB, runTokenB]
+    iintro ⟨Ho, Hk, ⟨Hl, Hpin⟩, Ht⟩
+    icases Hpin with (⟨-, Hq, Hp⟩ | ⟨%γi, -, #Hp, Hi⟩)
+    · iapply runPinB_read c L γf g γt cur p γc (some ρ)
+      isimp only [runPinB, tokQ]
+      iframe Ho Hk Hl Hp Hq Ht
+    iframe Ho
+    iapply runMovedPinB_read c L γf g (γt, opened, p, γc) ρ γi cur
+    iunfold runMovedPinB
+    iframe Hk Hp Hi Hl Ht
 
 /-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
 names `γb`**: the same commit invariant, its names given, as code's ticket holds it (`bornRunCode`), so that the server's
@@ -762,7 +917,7 @@ def dataHBB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
     (WLb : Nat → IProp GF) (g : DataGB) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(Robust.dataReg g.γI (imgHB img L) ∗ Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗
-    Robust.dataReg g.γK (runHB c L γf g.γb) ∗ Robust.dataReg g.γS (dirHB c img L γf WLb))
+    Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗ Robust.dataReg g.γS (dirHB c img L γf WLb))
 
 /-- (β) **The handles fixed at the open** (persistent): the file system's invariant and its dispenser above the roots,
 the request-id prefix's invariant, and, at the roots `R` pinned at `γR` and the snapshot files `M0` pinned at `γM`
@@ -1046,7 +1201,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           (∀ j : w64, x = some j → u < uint.nat j) ∧ logged = d.ren.isSome⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt γk γl γh γc : GName) (nl : Nat),
           ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ CrashLeaves hs js go!"db" (durNamed i0) nl ∧
-            hs.cur !! go!"db" = some (.file i0) ∧ r = (γt, i0, d.prov, γc) ∧ n ≠ 1⌝ ∗
+            hs.cur !! go!"db" = some (.file i0) ∧ r = (γt, runOpenedB owner r.2.1 i0, d.prov, γc) ∧ n ≠ 1⌝ ∗
           Robust.dataPin g.γR R ∗
           linkCopy L jd go!"member" (some go!"snap") (jm, hm) ∗
           osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
@@ -1054,7 +1209,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ runMemberRest L jm hm p ∗
           snapCallCB L (c.toN R) ∗
           runDbB c L g R WLb js i0 hs x d.ren (renImageB d.ren d.snaps) ∗ commitLbOr L nl ∗
-          runPinB g γt i0 d.prov γc owner ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ tokQ γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
+          runFileB g r.2.1 γt i0 d.prov γc owner ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ runTokenB γt owner ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
           runLendB c L g R x d.ren ∗ floorCeilB γf γc u ∗ dataRootCB c L R ∗
           -- I-B. The second half from open stays here until durable replacement.
           (∃ pv : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half pv)) ∗
@@ -1789,7 +1944,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  icases runPinB_read c L γf g γt i0 d.prov γc owner $$ [HrO HrK Hpk Htok] with ⟨HrO, HrK, Hci, Htok⟩
+  icases runFileB_read c L γf g r.2.1 γt i0 d.prov γc owner $$ [HrO HrK Hpk Htok] with ⟨HrO, HrK, Hci, Htok⟩
   · iframe HrO HrK Hpk Htok
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
