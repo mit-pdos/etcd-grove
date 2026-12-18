@@ -60652,3 +60652,41 @@ Decision: plan of record for 2a-bis (coordinator-E's delegate, #92, 2026-12-18);
   `underlyingErrorIs`, `underlyingError` and trusts `runtime_rand`.
 
 Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; runtime_rand a primitive model)
+### 2026-12-18, #94 prober: `probing.proberOk` carries the round tripper's contract; `NewProber` takes it (branch `p2-prober/2026-12-18`)
+
+- **Specs.** `probing.NewProber.spec` (`Spec/github_com/xiang90/probing/NewProber.lean`) and its axiom
+  `probing.NewProber.implOk` (`implSpec`, `Proof/github_com/xiang90/probing/NewProber.lean`); the definitions
+  `probing.proberOk`, `probing.newProberRet` (now of the prober and its round tripper) and the new
+  `probing.rtProbeOk`; through `proberOk`, `rafthttp.addPeerToProber.spec`/`implOk`
+  (`Proof/.../rafthttp/ImplOk.lean`, text unchanged); `rafthttp.newStreamRoundTripper.spec`.
+- **Defect.** `NewProber.spec` gave `proberOk p` of `NewProber(rt)` at every `rt`, and
+  `rafthttp.addPeerToProber.implOk` takes `proberOk p` to claim that the prober's goroutines never panic. But
+  `p.AddHTTP` (etcd `probing_status.go:47`) starts a goroutine that runs `p.tr.RoundTrip(req)` and then reads
+  `resp.StatusCode` and `resp.Body` (xiang90/probing `prober.go:62-75`): it panics for
+  `rt = (*http.Transport)(nil)` (go1.27.3 `net/http/roundtrip.go:30-31`, "transport is nil"), for a round tripper
+  returning `(nil, nil)`, or for a response with a nil `Body`. The pair of axioms is false (a spec defect, not an
+  etcd bug: `Transport.Start` builds the probers over `NewRoundTripper(...)`/`newStreamRoundTripper(...)`,
+  `transport.go:136-147`).
+- **Evidence.** A Go reproduction (`NewProber((*http.Transport)(nil))`, `AddHTTP`, the goroutine panics), the
+  scratch program of the prober session; `notes/axiom-review/prober-roundtripper.md`.
+- **Change.**
+  - `probing.rtProbeOk rt := ∃ tr, ⌜rt = interface.mkOk (ptr http.Transport) #tr⌝ ∗ http.transportOk tr`: an
+    `*http.Transport` etcd built (`transportOk`, produced only by `NewTimeoutTransport`'s spec, through
+    `roundTripperOk`), whose `RoundTrip` returns an error or a non-nil response with a non-nil `Body` (net/http's
+    `RoundTripper` contract and `Response.Body`'s guarantee). Stated over the existing `transportOk`, no new opaque
+    (`roundTripperOk` alone does not imply it: it holds vacuously of any value at a network with no sendable
+    request).
+  - `probing.newProberRet (p rt)`: the prober `NewProber(rt)` returned, its `p.tr` being `rt` (the `prober` struct
+    is names-only, so no points-to names the field).
+  - `probing.proberOk p` gains `∃ rt, ⌜newProberRet p rt⌝ ∗ rtProbeOk rt` (in place of `⌜newProberRet p⌝`).
+  - `NewProber.spec`/`implSpec` take `probing.rtProbeOk rt`.
+  - `rafthttp.newStreamRoundTripper.spec`'s post: `transport.peerRtOk rt` (as `NewRoundTripper`'s), in place of
+    `http.roundTripperOk H rt` at a network `H` the caller chose (its `∀ H` binder dropped); proved from
+    `NewTimeoutTransport`'s post as `NewRoundTripper`'s. Stronger post; the one caller is `Transport.Start`.
+  - `Transport.Start` (`TransportStart.lean`) discharges `rtProbeOk` of both round trippers from `peerRtOk`
+    (`rafthttp.rtProbeOk_of_peerRtOk`).
+- **Axioms.** Statements moved: `probing.NewProber.implOk` (premise `rtProbeOk`; post `proberOk` with the round
+  tripper) and every axiom whose statement reaches `proberOk` (`notes/axiom-review/prober-roundtripper.md`, the
+  list with polarity). No axiom, `sorry` or trusted entry added.
+
+Decision: approved coordinator-E #94 7844330556

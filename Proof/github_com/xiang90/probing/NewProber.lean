@@ -30,7 +30,7 @@ variable [sem : go.Semantics]
 table entry. -/
 abbrev probing.NewProber.implSpec (impl : val) : Prop :=
   ∀ (rt : GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk rt }}
     (App (Val impl) (Val #rt))
   {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l);
       probing.proberOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l) }}
@@ -46,7 +46,10 @@ the round tripper kept for the probes) and returns it as a `Prober`, without a g
 and empties the map: it returns, touching nothing the proofs track. (D43 M5a, 2026-10-26, the
 user's decision: restated with `Remove(id)`, which takes the mutex and, for a known target, closes
 its stop channel and deletes it, else returns `ErrNotFound`: it returns some error, touching
-nothing the proofs track.) -/
+nothing the proofs track.) (etcd-grove#94 prober, 2026-12-18, coordinator-E 7844330556) Of a round tripper
+`probing.rtProbeOk` admits (an `*http.Transport` etcd built), which the prober keeps as its `p.tr` (`prober.go:36`):
+the post's `probing.newProberRet p rt`, the round tripper's contract inside `proberOk`
+(`notes/axiom-review/prober-roundtripper.md`). -/
 axiom probing.NewProber.implOk [_root_.Perennial.github_com.xiang90.probing.Assumptions] :
     probing.NewProber.implSpec (GF := GF) (hG := hG) _root_.Perennial.github_com.xiang90.probing.NewProber.impl
 

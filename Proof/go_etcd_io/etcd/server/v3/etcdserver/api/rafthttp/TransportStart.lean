@@ -28,6 +28,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
+/-- **A round tripper `NewTimeoutTransport` made is one the prober may probe on** (etcd-grove#94 prober,
+2026-12-18): `transport.peerRtOk rt` (what `NewRoundTripper` and `newStreamRoundTripper` return) gives
+`probing.rtProbeOk rt` (what `probing.NewProber` takes): its `roundTripperOk`, at any network `H`, holds the
+transport's `transportOk` for its dynamic type `*http.Transport`. -/
+theorem rafthttp.rtProbeOk_of_peerRtOk (H : http.HttpNet GF) (rt : GoInterface) :
+    transport.peerRtOk rt ⊢ probing.rtProbeOk (GF := GF) rt := by
+  iintro #Hp
+  iunfold transport.peerRtOk at Hp
+  icases Hp with ⟨%t, %Ht, #Hall⟩
+  ihave #Hrt := Hall $$ %H
+  iunfold http.roundTripperOk at Hrt
+  icases Hrt with ⟨%ti, %Hti, #Hty, -⟩
+  injection Hti with Hti
+  subst Hti
+  ihave ⟨%tr, %Htv, #Htok⟩ := Hty $$ %rfl
+  iunfold probing.rtProbeOk
+  iexists tr
+  isplitr
+  · ipureintro; simp only at Htv; rw [Ht, Htv]
+  · iexact Htok
+
 /-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
 `DialTimeout`) and writes, for the network `H`: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
 empty, the two probers and a dial-retry rate. -/
@@ -72,7 +93,7 @@ theorem rafthttp.Transport.Start_core
   wp_start as ⟨Htls, Hdt, Hsrt, Hprt, Hpm, Hrm, Hpp, Hsp, Hdrf⟩
   wp_alloc_auto
   wp_auto
-  wp_apply hNSRT H tls dt Htls as %srt %err1 Hsrtok
+  wp_apply hNSRT tls dt Htls as %srt %err1 Hsrtok
   (try wp_auto)
   icases Hsrtok with (%Hne1 | ⟨%Heq1, #Hsrtok⟩)
   · cases err1 with
@@ -85,6 +106,12 @@ theorem rafthttp.Transport.Start_core
       iframe
       ipureintro; simp
   subst Heq1
+  ihave #HsrtH : http.roundTripperOk H srt $$ []
+  · iunfold transport.peerRtOk at Hsrtok
+    icases Hsrtok with ⟨%_, %Ht, #Hall⟩
+    rw [Ht]
+    iexact Hall
+  ihave #Hsrtp := rafthttp.rtProbeOk_of_peerRtOk H srt $$ Hsrtok
   wp_auto
   wp_apply hNRT tls dt Htls as %prt %err2 Hprtok
   (try wp_auto)
@@ -104,14 +131,23 @@ theorem rafthttp.Transport.Start_core
     icases Hprtok with ⟨%_, %Ht, #Hall⟩
     rw [Ht]
     iexact Hall
+  ihave #Hprtp := rafthttp.rtProbeOk_of_peerRtOk H prt $$ Hprtok
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Loc) _ _) as %rm Hrmm
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := GoInterface) _ _) as %pm Hpmm
   (try wp_auto)
-  wp_apply hNewProber prt as %pp #Hppok
+  ihave #Hpip : isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk prt $$ []
+  · isplitl
+    · iPkgInit
+    · iexact Hprtp
+  wp_apply hNewProber prt $$ Hpip as %pp #Hppok
   (try wp_auto)
-  wp_apply hNewProber srt as %sp #Hspok
+  ihave #Hpis : isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk srt $$ []
+  · isplitl
+    · iPkgInit
+    · iexact Hsrtp
+  wp_apply hNewProber srt $$ Hpis as %sp #Hspok
   (try wp_auto)
   -- `DialRetryFrequency == 0` on a float64: the uninterpreted `float64Eq` (Perennial `08d191151`)
   cases float64Eq drf0 (W64 0)
