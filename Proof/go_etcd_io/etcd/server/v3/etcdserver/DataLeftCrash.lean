@@ -128,7 +128,7 @@ file `i` (so `i` is the record's inode, by `pendNamed`), leaves `dbLeftK i false
 the law (O4) with the row's pending `γc` the leftover. -/
 theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
-    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (Dx : List Ino) (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (γc γo : GName)
+    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (Dx : List Ino) (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (γc γo γoq : GName)
     (K : Nat → Prop) (i : Ino) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
     (hent : V'.now.entry js go!"db" = some (.file i)) (hf : hs.valAfter js K go!"db" = some (.file i))
     (hi : i ∉ Dx) :
@@ -145,7 +145,7 @@ theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st 
     · cases h
     · cases h; rfl
   subst hii
-  imod backend.bkRecTok_crash (hG := ⟨G, L⟩) i0 D KB γo $$ [Hrec Hlc1 Hlc2] with Hb
+  imod backend.bkRecTok_crash (hG := ⟨G, L⟩) i0 D KB γo γoq $$ [Hrec Hlc1 Hlc2] with ⟨-, Hb⟩
   · iframe Hrec Hcr Hlc1 Hlc2
   icases Hb with (⟨%γd, %Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
   · imod backend.dbCrash Q L L' γd i0 Dl Dn hQ Dx hi V' ⟨js, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
@@ -615,7 +615,7 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st s
     unfold dbLeftAt
     iright; iexists i; iframe Hdbl; ipureintro; exact hent
   · subst hb
-    imod dbOpenF_crash Q hQ L L' (Dt ++ D) V' js hs n γc γo K i hK hent hdi (fun hm' => hnot i hm' hent)
+    imod dbOpenF_crash Q hQ L L' (Dt ++ D) V' js hs n γc γo γoq K i hK hent hdi (fun hm' => hnot i hm' hent)
       $$ Hr Hdb Hcr with ⟨Hdbl, Hr⟩
     imodintro
     iexists [i]

@@ -627,15 +627,6 @@ private theorem syncFramesSel [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.As
   iframe HA
   iapply Hw $$ Hc
 
-private theorem bornTagSel (L : GooseLocalGS GF) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end helpersSel
 
 section callerSel
@@ -957,7 +948,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   iunfold bootBackendRowsQ at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   -- Unpack `bootQoS bk.beExist' Qo0Out Qs0Out`
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
@@ -982,7 +973,6 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   icases splitOpenSel L _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKM at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSel L d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
@@ -1353,16 +1343,6 @@ private theorem splitOpenSelG (L : GooseLocalGS GF) (Gg : BNames → Data → IP
   iunfold bootLeftW
   iexact Hw
 
-private theorem bornTagSelG (L : GooseLocalGS GF) (Gg : Data → IProp GF)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isStopChansMG (GF := GF) Gg γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  unfold isStopChansMG isStopChansAtMG bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 /-- I-B, I-F, I-L. **Guarded selected-owner fresh `bootstrapBackend` triple on `DataBorn`** (`threshold := 2`):
 takes the ungated link's boot part `(writerLink (srvLink γr.raft.raft lw) γr k0 γl).B` (definitionally equal to
 `Lk_gated.B`) and `openCertBSelG` (requiring `liveStageR` only at `1 ≤ n`), opens through `bootstrapBackend.specFirstExistSelG`
@@ -1657,7 +1637,7 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   iunfold bootBackendRowsQG at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -1680,7 +1660,6 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   icases splitOpenSelG L _ _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKMG at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
@@ -2571,7 +2550,7 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   iunfold bootBackendRowsQGTM at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -2594,7 +2573,6 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   icases splitOpenSelG L _ _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKMG at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl

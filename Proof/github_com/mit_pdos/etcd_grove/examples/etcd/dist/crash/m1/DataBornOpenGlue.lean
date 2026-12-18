@@ -200,7 +200,7 @@ theorem bornOpen_record (c : DataNU)
     (P : BParams) (W Pk : BNames → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗
-      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
+      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo γo P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       Robust.dataPinK g.γO ((none : Option GName), i, D, γo, p, γc) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -222,7 +222,7 @@ theorem bornOpen_runPin (c : DataNU)
     (P : BParams) (W Pk : BNames → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
-      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
+      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo γo P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       runPinB g γo i p γc := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -248,7 +248,7 @@ theorem bornOpen_livePin (c : DataNU)
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
       srvLive ρ -∗
       bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb p Dl Dn))
-        IC Out gic gout γo P W Pk
+        IC Out gic gout γo γo P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       runPinB g γo i p γc (some ρ) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩

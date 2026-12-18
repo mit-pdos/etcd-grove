@@ -103,8 +103,8 @@ payload `srvKBF` (the commit invariant opened with `crashed` and closed on its c
 theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop)
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗
+        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt gq : GName),
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ inoHold γ.db k.i0 gq k.i0 ∗
             token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
@@ -113,7 +113,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
         (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %gq, %hγ, #Hinv, Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -122,7 +122,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -135,7 +135,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyLast at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -143,7 +143,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -151,7 +151,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -198,8 +198,8 @@ second arm. -/
 theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗
+      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt gq : GName),
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ inoHold γ.db k.i0 gq k.i0 ∗
           token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr

@@ -327,20 +327,97 @@ theorem inoMN_sub_cmt : (↑inoMN : CoPset) ⊆ (⊤ \ ↑cmtN : CoPset) := by
   rw [Iris.Std.LawfulSet.mem_diff]
   exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint bN (show ("inom" : String) ≠ "cmt" by decide) x ⟨hx, h'⟩⟩
 
+omit package_sem in
+/-- (#92 landing 2b-2 stage 1) The parked quarter's namespace inside a mask with the commit invariant opened. -/
+theorem inoMN_sub_diff_cmt (E : CoPset) (hR : (↑inoMN : CoPset) ⊆ E) : (↑inoMN : CoPset) ⊆ E \ ↑cmtN := by
+  intro x hx
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨hR hx, fun h' => ndot_ne_disjoint bN (show ("inom" : String) ≠ "cmt" by decide) x ⟨hx, h'⟩⟩
+
 /-- (B4-R route R, 2026-12-05) **The crash law of the open's record**: at a crash (`crashed`), the record's
 handoff and the crashed side's token give bbolt's crash record with the payload (the handoff not yet moved, or the
 backend running or stopped before `Close`), or, after the crash-mode `Close`, the durable file with the payload
 (`memberBackend_law_KeepB`'s first phase, from the handoff instead of the commit invariant). Both invariants are
 closed on their crashed sides (the commit invariant's with the token, the handoff's on its forward link).
 (#92 landing 2b-1; 2b-2 stage 1) The record in the commit invariant is at the generation's current file, which the
-forward link's parked quarter agrees with `i0`, the opener's token `gq` held (`inoPark_agree`; consumed with `γt`'s). -/
+forward link's parked quarter agrees with `i0`, the opener's token `gq` held (`inoPark_agree`), given back. -/
 theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt gq : GName) (P : BParams) (W Pk : BNames → IProp GF) :
     bkRecAt i0 D KB IC Out gic gout γt gq P W Pk ∗ token γt ∗ token gq ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
-      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
+      |={⊤}=> token gq ∗ ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecAt
   iintro ⟨⟨%γd, %gh, #Hri⟩, Htok, Hq, #Hcr, Hlc1, Hlc2⟩
+  iunfold recInv at Hri
+  iinv Hri with Hb Hclose
+  imod lc_fupd_elim_later $$ Hlc1 Hb with Hb
+  icases Hb with (⟨Hrec, HK⟩ | ⟨Hgh, %γ, %Hkx, %Prx, %Pkh, %hγ, #Hinv, #Htag⟩ | ⟨-, Ht⟩)
+  · imod Hclose $$ [Htok] with -
+    · inext; iright; iright; iframe Hcr Htok
+    imodintro
+    iframe Hq
+    ileft
+    iexists γd, D, D
+    iframe Hrec HK
+  · imod Hclose $$ [Hgh] with -
+    · inext; iright; ileft; iframe Hgh; iexists γ, Hkx, Prx, Pkh; iframe Hinv Htag; ipureintro; exact hγ
+    iunfold cmtInvKcH at Hinv
+    icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
+    iinv Hci with Hb Hclose2
+    imod lc_fupd_elim_later $$ Hlc2 Hb with Hb
+    icases Hb with (Hb | ⟨-, Ht⟩)
+    rotate_left
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+    iunfold cmtBodyLast at Hb
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ |
+      ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
+      subst i
+      imod Hclose2 $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iframe Hq
+      ileft
+      icases dbCrashKeep_R γ.db i0 Dl Dc $$ Hrec with ⟨%γr, Hrec, -⟩
+      iexists γr, Dl, Dc
+      iframe Hrec HK
+    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
+      subst i
+      imod Hclose2 $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iframe Hq
+      ileft
+      icases dbCrashKeep_R γ.db i0 Dl Dn $$ Hrec with ⟨%γr, Hrec, -⟩
+      iexists γr, Dl, Dn
+      iframe Hrec HK
+    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
+      subst i
+      imod Hclose2 $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iframe Hq
+      iright
+      iexists Dl, Dn
+      iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+  · iexfalso
+    iapply token_exclusive γt $$ Htok Ht
+
+/-- (#92 landing 2b-2 stage 1) **`bkRecAt_crash` for a mode whose exchange token is its crashed-side token**
+(`gq = γt`: the born store's opens, m1's `openSeedMd`, which no swap reaches in stage 1): the one token agrees the moved
+record's file (`inoPark_agree`) before it closes the crashed side. -/
+theorem bkRecAt_crash_self (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF)
+    (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
+    bkRecAt i0 D KB IC Out gic gout γt γt P W Pk ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
+      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
+        (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
+  unfold bkRecAt
+  iintro ⟨⟨%γd, %gh, #Hri⟩, Htok, #Hcr, Hlc1, Hlc2⟩
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hb with Hb
@@ -366,7 +443,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     iunfold cmtBodyLast at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ |
       ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod inoPark_agree γ.db i0 γt _ i _ inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst i
       imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -375,7 +452,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       icases dbCrashKeep_R γ.db i0 Dl Dc $$ Hrec with ⟨%γr, Hrec, -⟩
       iexists γr, Dl, Dc
       iframe Hrec HK
-    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod inoPark_agree γ.db i0 γt _ i _ inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst i
       imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -384,7 +461,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       icases dbCrashKeep_R γ.db i0 Dl Dn $$ Hrec with ⟨%γr, Hrec, -⟩
       iexists γr, Dl, Dn
       iframe Hrec HK
-    · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod inoPark_agree γ.db i0 γt _ i _ inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst i
       imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -408,7 +485,7 @@ def bkRecTok (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt gq 
 the durable file the crash-mode `Close` left with the payload. -/
 theorem bkRecTok_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt gq : GName) :
     bkRecTok i0 D KB γt gq ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
-      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
+      |={⊤}=> token gq ∗ ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecTok
   iintro ⟨⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hr, Htok, Hq⟩, #Hcr, Hlc1, Hlc2⟩

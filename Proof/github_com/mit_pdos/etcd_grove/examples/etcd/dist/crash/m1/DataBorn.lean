@@ -325,7 +325,7 @@ def recHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : Ino × backe
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-    bkRecAt x.1 x.2.1 (kbStageB c x.2.2.2.2 γs x.2.2.2.1) (kbStageIC c γs) Out gic gout x.2.2.1 P W Pk)
+    bkRecAt x.1 x.2.1 (kbStageB c x.2.2.2.2 γs x.2.2.2.1) (kbStageIC c γs) Out gic gout x.2.2.1 x.2.2.1 P W Pk)
 
 instance recHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
     (x : Ino × backend.Data × GName × Option Nat × GName) : Persistent (recHB c L γf γs x) := by
@@ -346,7 +346,7 @@ def recSlotB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
       (S : backend.Data → backend.Data → IProp GF),
       ⌜∀ Dl Dn, S Dl Dn ⊢ kbStageB c γc γs p Dl Dn⌝ ∗
       bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ S Dl Dn))
-        IC Out gic gout γt P W Pk)
+        IC Out gic gout γt γt P W Pk)
 
 instance recSlotB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
     (x : Option GName × Ino × backend.Data × GName × Option Nat × GName) :
@@ -516,8 +516,8 @@ def runHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
-    -- (#92 landing 2b-1) the backend's tag at the record's file (the opener's quarter parked there)
-    backend.tagIno γb.db (some x.2.1))
+    -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the record's file, against the crashed-side token
+    backend.inoPark γb.db x.2.1 x.1)
 
 instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) :
     Persistent (runHB c L γf γs x) := by
@@ -623,8 +623,8 @@ def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × I
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
-    -- (#92 landing 2b-1) the backend's tag at the record's file (the opener's quarter parked there)
-    backend.tagIno γb.db (some x.2.1))
+    -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the record's file, against the crashed-side token
+    backend.inoPark γb.db x.2.1 x.1)
 
 instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)
     (γb : BNames) : Persistent (runHBAt c L γf γs x γb) := by
@@ -1346,7 +1346,7 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-      bkRecAt i0 D KB IC Out gic gout γo P W Pk ∗
+      bkRecAt i0 D KB IC Out gic gout γo γo P W Pk ∗
       (∀ Dl Dn, KB Dl Dn -∗ kbStageB c γc γs d.prov Dl Dn) ∗ token γo ∗ £ 1 ∗ £ 1 ∗
       □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γc (uint.nat (metaIdx D0))) ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB γf WLb) M E ∗

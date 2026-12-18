@@ -120,7 +120,7 @@ def bootPathLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Qc : Opti
     (i : Fs.Ino) (md : BModeF HasLC.hasLC GF) (Qk : IProp GF) : IProp GF :=
   iprop(□ ∀ (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF),
     openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qc i md -∗
-    tagIno γB.db (md.at i).tagOf -∗ |={⊤}=> bootPathRow cfg γB.db (md.at i).tagOf ∗ Qk)
+    |={⊤}=> bootPathRow cfg γB.db (md.at i).tagOf ∗ Qk)
 
 instance bootPathLaw_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Qc : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i : Fs.Ino) (md : BModeF HasLC.hasLC GF) (Qk : IProp GF) :
@@ -258,14 +258,6 @@ def bootRestartG.tornTail.law {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF)
 
 
 /-! ### Helpers: the plain branch's leaf lemmas at the open's tag and over the lens -/
-
-/-- (copy of `isStopChansM_tagIno`, `bootstrapBackend.lean`, a proof module) **The open's stop channels hold its inode
-tag.** -/
-theorem bootRestartG.isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
-    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
 
 /-- **`bootBackendRowsRX` with the raft-term mirror at `t`** (`bootBackendRowsRAt` with the path row `Hp`). -/
 def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
@@ -417,23 +409,6 @@ theorem walAreaHeld_parts (a : WalA GF) (qp : Qp) :
   iintro !> ⟨Hcp, Hpath, Hres⟩
   iframe Hao Hcp Hpath Hres
   ipureintro; exact h
-
-/-- **The constructor's post at a tag holds the tag** (its stop channels', `bootRestartG.isStopChansM_tagIno`). -/
-theorem bootBackendNewM_tagIno (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
-    bootBackendNewM (GF := GF) cl N γA d D tg Ir Q ⊢ bootBackendNewM cl N γA d D tg Ir Q ∗ tagIno d.γB.db tg := by
-  iintro Hn
-  iunfold bootBackendNewM at Hn
-  icases Hn with ⟨Hn, Hck⟩
-  iunfold backend.newPostKM at Hn
-  icases Hn with ⟨#HB, #HSC, Hn⟩
-  isplitl
-  · iunfold bootBackendNewM
-    iframe Hck
-    iunfold backend.newPostKM
-    iframe Hn HB HSC
-  · iapply bootRestartG.isStopChansM_tagIno $$ HSC
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
 /-- **The restart's WAL from the backend's snapshot, over the lens** (`bootRestart.walFromSnap_wp` with
@@ -979,8 +954,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
               ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
               ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-                Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-                  openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+                Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
                 bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))) ∗
         Rk ∗ threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -990,11 +964,11 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
               (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
           Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }} := by
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
-  obtain ⟨KB0, IC0, Out0, gic0, gout0, γt0, hlc0, hKB0, rfl⟩ : ∃ KB IC Out gic gout γt h hK,
-      md0 = BModeF.crash KB IC Out gic gout γt h hK := by
+  obtain ⟨KB0, IC0, Out0, gic0, gout0, γt0, gq0, hlc0, hKB0, rfl⟩ : ∃ KB IC Out gic gout γt gq h hK,
+      md0 = BModeF.crash KB IC Out gic gout γt gq h hK := by
     cases md0 with
     | plain => simp [BModeF.at, BMode.tagOf] at hmd0
-    | crash KB IC Out gic gout γt gq h hK => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
+    | crash KB IC Out gic gout γt gq h hK => exact ⟨_, _, _, _, _, _, _, _, _, rfl⟩
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair
@@ -1163,10 +1137,10 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hbi
     word
-  ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
+  ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 gq0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   -- (d6 4a′) `specRestartAtM`'s laws at the trivial row `Q := True`
-  ihave #HicL0q : iprop(□ ∀ k : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0).at k)
+  ihave #HicL0q : iprop(□ ∀ k : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 gq0 hlc0 hKB0).at k)
       (if uint.Z (i, metaTermOf D).1 < uint.Z σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)))) $$ []
   · rw [ite_self]; iexact HicL0
   ihave #HicLJq : iprop(□ ∀ (j : w64) (Dj : Data) (is k : Fs.Ino), bootIcLaw γ.cl (bootP (storage.openLimit cfg))
@@ -1181,7 +1155,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   · iintro %_; itrivial
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
       (fun _ _ => iprop(True))
-      Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp
+      Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 gq0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp
       1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) c2 s2 bmJ QuJ QcJ QrJ
       Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) rfl hfr bootQMono_true hExFx)
       $$ [Hfg Hvoff HFx HnewF HKp HFw Harea HRk Htake HLB HIr HQt] as %bkl %berr Hb
@@ -1281,16 +1255,13 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     · rfl
   try simp only [BModeF.at, BMode.tagOf]
   -- the record's path row from the kept open's output (`bootPathLaw`), with the open's tag
-  icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
   iunfold bootBackendRowsRX at Hrows
   iNamed Hrows
   iunfold bootPathLaw at HpathL
   ihave Hpp := HpathL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
-    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath]
   · try simp only [BModeF.at, BMode.tagOf]
     iexact Hpath
-  · try simp only [BModeF.at, BMode.tagOf]
-    iexact Htag
   imod Hpp with ⟨Hpath, HQk⟩
   try simp only [BModeF.at, BMode.tagOf]
   ihave Hrows : bootBackendRowsRX cfg bk γA cil d γ.cl (bootPathRow cfg d.γB.db (some i0)) Lk
@@ -1612,8 +1583,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
         □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
         -- the recovery law at the WAL snapshot's pair (`specRestartAtM`'s, its index premise discharged)
         □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-            openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
             bkRecParts cfg j Ds γo (md0.at i0).tagOf c2 s2 (bmJ j Ds) (QuJ j) (QcJ j) (QrJ j Ds) P W Pk) ∗
         -- the path law at the recovered open
         (∀ (is i1 : Fs.Ino), bootPathLaw cfg (QcJ j) i1 (bmJ j Ds is) Qk) ∗
@@ -1626,8 +1596,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
               ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') c1R js FR Rj ∗
               ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-                Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-                  openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+                Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
                 bkRecPartsQ cfg j' Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j' Dj) (QuJ j') (QcJ j') (QrJ j' Dj) P W Pk))) ∗
         Rk ∗ threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -1837,8 +1806,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     · ipureintro
       exact ⟨Hadir', Hdne, Hia, Hca, Hpf, fun _ => Hso, Hmeta, rfl, fun _ => Hms⟩
     isplitr
-    · iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %js %_ Hkp Htag Ho
-      ihave Hb := HrecL $$ Hkp Htag Ho
+    · iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %js %_ Hkp Ho
+      ihave Hb := HrecL $$ Hkp Ho
       ispecialize Hb $$ %js
       iexact Hb
     isplitr
@@ -1933,15 +1902,13 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   ihave Hnew : bootBackendNewM γ.cl N γA d Ds (some i1) Ir $$ [Hnew]
   · rw [← ht]; iexact Hnew
   -- the record's path row from the kept open's output (`bootPathLaw`), with the open's tag
-  icases bootBackendNewM_tagIno γ.cl N γA d Ds (some i1) Ir $$ Hnew with ⟨Hnew, #Htag⟩
   iunfold bootBackendRowsRX at Hrows
   iNamed Hrows
   ihave HpathL1 := HpathL $$ %is %i1
   iunfold bootPathLaw at HpathL1
   ihave Hpp := HpathL1 $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
-    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath]
   · iexact Hpath
-  · rw [ht]; iexact Htag
   imod Hpp with ⟨Hpath, HQk⟩
   ihave Hpath : bootPathRow cfg d.γB.db (some i1) $$ [Hpath]
   · rw [← ht]; iexact Hpath

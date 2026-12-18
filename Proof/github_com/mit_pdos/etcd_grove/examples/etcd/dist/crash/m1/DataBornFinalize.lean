@@ -192,7 +192,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- unpack `backendB … false` and `preFinB_U`, equate `(γf, g)`
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
-    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
+    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, #Htg, HC, Hr⟩
   iunfold preFinB_U at Hpf
   icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -305,7 +305,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   iintro ⟨HO, HU, HF⟩
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %γB, %be0, %P, %W, %Pk, %gic, %gout, %Hk, %Pr,
-    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
+    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, #Htg, HC, Hr⟩
   iunfold finB at HF
   icases HF with ⟨HS, %bk0, #Hbk0, %hbe⟩
   iunfold finShotB_U at HS
@@ -334,7 +334,6 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   · iframe Hnew Htoks
   ihave Hnk := newPostKM_bootLeft_joinB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
   · iframe Hnk Hopen
-  icases backend.newPostKM_tag _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, #Htg⟩
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, ⟨#Hcmt, Hp⟩, H17⟩
   iexists bk, γA, cil, d, D, γf, g, x, Hk1, gic1, gout1, γt1

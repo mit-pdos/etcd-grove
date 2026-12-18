@@ -322,14 +322,6 @@ theorem bornRestart_syncFrames [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go
   iframe HA
   iapply Hw $$ Hc
 
-/-- A crash-mode backend's stop channels hold its inode tag (`isStopChansM_tagIno`). -/
-theorem isStopChansM_tagInoR (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end imgFacts
 
 /-! ### Part 2: Born store entry, `Tk` resolution, and recovery take -/
@@ -561,7 +553,7 @@ private theorem bornRec_openMasks (p : GoString) :
   · intro q hq
     exact ins q (fun h => hd q ⟨hq, h⟩) (fun h => hmO q ⟨hq, h⟩) (fun h => hmS q ⟨hq, h⟩) (fun h => hm q ⟨hq, h⟩)
 
-/-- (#92 landing 2b-1) The parked quarter's namespace (`tagIno`) at the restart's open mask. -/
+/-- (#92 landing 2b-1) The parked quarter's namespace (`inoPark`) at the restart's open mask. -/
 private theorem bornRec_inoMask (p : GoString) :
     (↑inoMN : CoPset) ⊆ ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN := by
   have h1 : (↑bN : CoPset) ## ↑(dbNs p) := by
@@ -680,7 +672,7 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E)
     (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ tagIno γ.db (some i0) ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ inoPark γ.db i0 γt ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hinv, #Htag, #Hra, Htok, Hnc⟩
@@ -704,9 +696,10 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   · iexfalso; iapply token_exclusive γt $$ Htok Ht
   haveI := hKBt Dl Dn
   icases HK with >HK
+  -- (#92 landing 2b-2 stage 1) the crashed-side token agrees the file (the mode's `gq := γt`) before it is deposited
+  imod inoPark_agree γ.db i0 γt _ i _ (inoMN_sub_diff_cmt E hR) $$ [$Htag $Htok $Hq] with ⟨Htok, Hq, %hi⟩
   imod Hclose $$ [Htok] with -
   · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
-  imod tagIno_agree γ.db i0 i _ E hR $$ [$Htag $Hq] with ⟨Hq, %hi⟩
   subst hi
   imodintro; iframe Hnc Hst Hq; iexists Dl; iframe Hfd HK
 

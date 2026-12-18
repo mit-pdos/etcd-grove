@@ -280,6 +280,8 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     Robust.dataPinK g.γK x ∗
     cmtInvKc γB P W Pk (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
+    -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the open's file against its crashed-side token
+    backend.inoPark γB.db x.2.1 x.1 ∗
     bkCloseB bkl γB ∗
     backendRowsB c p cfg Lk γr k0 Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be fin)
 

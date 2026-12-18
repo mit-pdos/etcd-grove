@@ -235,7 +235,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 /-- **The crash-mode open of a first start's backend** (`bootstrap.go:325` `OpenBackend`, I-B): the boot-stage payload,
 its certificate and output, at the generation's names. -/
 def mfU (g : DataGU) : BModeF HasLC.hasLC GF :=
-  .crash (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct rfl (fun Dl Dc => KBp_timeless g.γpf Dl Dc)
+  .crash (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γct rfl (fun Dl Dc => KBp_timeless g.γpf Dl Dc)
 
 /-- **The open's certificate premise** (row D5; `bootstrapBackend.spec`'s `□ ∀ i0, bootIcLaw …`, at the boot-stage
 mode): every commit of the backend the first start opens is a boot stage, certified at the server's batch-lock resource.

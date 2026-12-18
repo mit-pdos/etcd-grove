@@ -118,13 +118,6 @@ private theorem splitOpen (γ : BNames) (P : BParams) (W Pk : BNames → IProp G
   iunfold bootLeftW
   iexact Hw
 
-/-- A crash-mode backend's stop channels hold its inode tag (`bootstrapBackend.lean`'s `isStopChansM_tagIno`). -/
-private theorem bornTag (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino) (Pr : GMap GoString BktData → IProp GF) :
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end facts
 
 section lemmas
@@ -439,7 +432,7 @@ theorem dataU.bootstrapBackend_holdsB
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, md, openSeedMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   icases takeFrame cfg js A bk.beExist' odb hprior (oc, i0) $$ Hq with ⟨⟨Hv, Hpc, HQ⟩, Hname⟩
   isimp only [BQ, Out] at Hci
   let Pk := batchLockInv γA (metaTMR c.cl γA.ph d.γB d.P (Ir d.γB))
@@ -452,7 +445,6 @@ theorem dataU.bootstrapBackend_holdsB
   icases splitOpen _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKM at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTag d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
   · iunfold runHBAt
     iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr

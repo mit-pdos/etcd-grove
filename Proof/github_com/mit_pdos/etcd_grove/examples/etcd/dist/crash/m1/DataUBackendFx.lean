@@ -420,13 +420,6 @@ theorem newPostKM_bootLeft_splitU (γ : BNames) (P : BParams) (W Pk : BNames →
   iunfold bootLeftW
   iexact Hw
 
-/-- A crash-mode backend's stop channels hold its inode tag (`bootstrapBackend.lean`'s `isStopChansM_tagIno`). -/
-theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino) :
-    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 /-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
 theorem dataBPathQU (γd : VDB) (path : GoString) (i0 J : Ino) :
     inoCur (GF := GF) γd (1 : Qp).half.half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢
@@ -509,15 +502,6 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
   ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
   · rw [claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
   icases newPostKM_bootLeft_splitU _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
-  ihave Hnk : iprop(newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D (some i0) ∗
-      tagIno d.γB.db (some i0)) $$ [Hnk]
-  · iunfold newPostKM at Hnk
-    icases Hnk with ⟨#HB, #HSC, Hnk⟩
-    isplitl [Hnk]
-    · iunfold newPostKM; iframe HB HSC Hnk
-    · iapply isStopChansM_tagInoU $$ HSC
-  icases Hnk with ⟨Hnk, #Htag⟩
   ihave #HB : iprop(isBackendS d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
       (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) iprop(True) d.be ∗

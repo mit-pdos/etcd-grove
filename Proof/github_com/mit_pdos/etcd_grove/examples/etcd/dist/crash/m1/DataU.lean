@@ -69,6 +69,7 @@ abbrev DataGU.toG (g : DataGU) : Robust.DataG where
   γdt := 0
   γrt := 0
   γlt := 0
+  γq := 0
 
 /-- The abstract state's backend part (the old `DataAbs`, which the old ties read). -/
 abbrev DA.toAbs [GooseExts] (d : DA) : Robust.DataAbs := ⟨d.db, d.pend⟩
@@ -97,7 +98,7 @@ I-F; D3-16: `Finalize`'s one-shot `γpf`). -/
 def recHandleU (γpf : GName) (x : Ino × backend.Data × GName × DataO) : IProp GF :=
   iprop(∃ (KB : backend.Data → backend.Data → IProp GF) (IC : backend.Data → backend.Data → IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      ⌜KB = KBp γpf⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 P W Pk)
+      ⌜KB = KBp γpf⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 x.2.2.1 P W Pk)
 
 instance recHandleU_persistent (γpf : GName) (x : Ino × backend.Data × GName × DataO) :
     Persistent (recHandleU (GF := GF) γpf x) := by
@@ -108,8 +109,9 @@ D3-16). -/
 def bkHandleU (γpf : GName) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk (KBp γpf) IC Out gic gout x.1 ∗
-      -- (#92 landing 2b-1) the backend's tag at the record's file (the opener's quarter parked there)
-      backend.tagIno γb.db (some x.2.1))
+      -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the record's file, against the open's
+      -- crashed-side token itself (`mfU`'s `gq := γct`)
+      backend.inoPark γb.db x.2.1 x.1)
 
 instance bkHandleU_persistent (γpf : GName) (x : GName × Ino × DataO) : Persistent (bkHandleU (GF := GF) γpf x) := by
   unfold bkHandleU; infer_instance

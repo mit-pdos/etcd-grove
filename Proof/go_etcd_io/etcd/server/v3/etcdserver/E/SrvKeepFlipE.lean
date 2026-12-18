@@ -400,8 +400,8 @@ theorem snapDirOf_joinPath {dd : GoString} (hcl : cleanAbsPath dd) :
   simp [Fs.child, joinPath, List.append_assoc]
 
 instance srvOpenKbLaw_persistent (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF)
-    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName) :
-    Persistent (srvOpenKbLaw Kb kp KB IC Out gic gout γt) := by
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt gq : GName) :
+    Persistent (srvOpenKbLaw Kb kp KB IC Out gic gout γt gq) := by
   unfold srvOpenKbLaw; infer_instance
 
 /-- (hNS H7, N4 T4 rev. 3, 2026-12-09; composition-draft §2, §6; the `e` flip) **The backend's move**,
@@ -425,14 +425,14 @@ WAL area's roots by `Fs.wp_osSharedAgree` (`GooseLang/Ext/Fs/TreeSharedRoots.lea
 `wp_proofFirstK` (for `srvKNOk`'s snapshot paths, `snap.pathFits_snapDBPath`). -/
 theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt0 : GName) (kp : SrvKN GF) (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
-    (gic gout γt : GName) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (i0 : Ino) (js jd : Ino) (hs : NamesH)
-    (dq : DFrac) (hkr : ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) (hγt : γt = kp.γo)
+    (gic gout γt gq : GName) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (i0 : Ino) (js jd : Ino) (hs : NamesH)
+    (dq : DFrac) (hkr : ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) (hγt : γt = kp.γo) (hγq : gq = kp.γoq)
     (hfits : Fs.DirFits dd) (x0 : Ino × DirCl × DataSub × bbolt.Data) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt0
         hG.goose_localGS -∗
       srvKeepPh γph (1 : Qp).half (.first false false false) -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      srvOpenKbLaw Kb kp KB IC Out gic gout γt -∗
-      backend.cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ backend.tagIno γB.db (some i0) -∗
+      srvOpenKbLaw Kb kp KB IC Out gic gout γt gq -∗
+      backend.cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ backend.inoPark γB.db i0 gq -∗
       osPathS kp.h.R dd dq jd -∗
       osNames js (.except []) (DFrac.own (1 : Qp).half) hs -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
       backend.nameCrash hs js go!"db" (backend.durNamed i0) -∗
@@ -473,6 +473,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc0, Hlc1⟩
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γoq1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γk1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γdr1, >%Hpin, Hdk⟩
   icombine Hwk Hdk as Hwd
@@ -480,7 +481,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
     (P := iprop(srvWalKeep hL ∗ dataKeepF hL dd blank false γc1 γo1 γoq1 γk1 γdr1)) $$ Hlc1 Hwd with ⟨Hwk, Hdk⟩
   iunfold srvWalKeep at Hwk
   icases Hwk with ⟨Hwi, Hct, #Hsh⟩
-  obtain ⟨hpc, hpo, hpk, hpdr⟩ := Hpin kp _ (hkp (.first false false false))
+  obtain ⟨hpc, hpo, hpoq, hpk, hpdr⟩ := Hpin kp _ (hkp (.first false false false))
   -- code's data directory is the row's root
   ihave ⟨%hroot, Hdk⟩ := dataKeepF_root hL dd blank false γc1 γo1 γoq1 γk1 γdr1 $$ Hdk
   obtain ⟨jd', hjd', hne, hcl⟩ := hroot
@@ -501,7 +502,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   unfold dbOpenF
   icases Hop with ⟨%i0', %D, %KB', ⟨%hfs, -⟩, Hrec, Hlc2, Hlc3, Hc, -⟩
   unfold backend.bkRecTok
-  icases Hrec with ⟨%IC', %Out', %gic', %gout', %P', %W', %Pk', -, Htok⟩
+  icases Hrec with ⟨%IC', %Out', %gic', %gout', %P', %W', %Pk', -, Htok, Htq⟩
   -- the witness
   let k : SrvKN GF := { kp with h := h', i0 := i0, γb := γB.db, J := js, jd := jd }
   have hpay : srvKPayEq k kp :=
@@ -523,6 +524,11 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   -- `Kb k` by (O1)
   ihave Htok' : token γt $$ [Htok]
   · rw [hγt, hpo]; iexact Htok
+  -- (#92 landing 2b-2 stage 1) the opener's share, from the open's parked quarter and the row's token
+  ihave Hhold : backend.inoHold γB.db k.i0 gq k.i0 $$ [Htq]
+  · iapply backend.inoHold_init
+    iframe Htag
+    rw [hγq, hpoq]; iexact Htq
   ihave ⟨Hon1, Hon2⟩ := (osNames_join js (.only [go!"db"]) (1 : Qp).half (1 : Qp).half _ (Qp.half_add_half 1)).2 $$ Hon
   ihave Hdbn : bkImage.srvDbName k $$ [Hon1]
   · iunfold bkImage.srvDbName
@@ -539,7 +545,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
     ipureintro; exact crashLeaves_restrictIn _ (by simp [NameSet.Mem]) hcr
   have hpb : srvKPayEq k kp ∧ γB.db = k.γb := ⟨hpay, rfl⟩
   iunfold srvOpenKbLaw at HO1
-  ihave HKb := HO1 $$ %k %γB %P %W %Pk %hpb Hcmt Htag Htok' Hlc2 Hdbn
+  ihave HKb := HO1 $$ %k %γB %P %W %Pk %hpb Hcmt Hhold Htok' Hlc2 Hdbn
   -- the slot's `e` arm
   ihave Hc' : dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) $$ [Hc]
   · rw [hpc]; iexact Hc

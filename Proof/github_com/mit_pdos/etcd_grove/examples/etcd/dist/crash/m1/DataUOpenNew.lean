@@ -327,7 +327,7 @@ def dataOpenUpdC (path : GoString) (J : Fs.Ino) (h : Fs.NamesH) (D : backend.Dat
     Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ bbolt.openFileC h go!"db" D ∗
         KB D D)
       (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
-        bkRecAt x.2 D KB IC Out gic gout γo P W Pk ∗
+        bkRecAt x.2 D KB IC Out gic gout γo γo P W Pk ∗
         crOut J (.only [go!"db"]) go!"db" h (DFrac.own (1 : Qp).half) x.1))
       Qu ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN))
 
@@ -353,7 +353,7 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
       savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdC (dataBkPath cfg) J h D KB IC Out gic gout γo Qu Pn ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
-      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo rfl hKBt) := by
+      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo γo rfl hKBt) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
     iintro ⟨Hf, -⟩

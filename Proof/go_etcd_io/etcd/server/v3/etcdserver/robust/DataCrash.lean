@@ -1225,13 +1225,15 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hc #Hcr #HH Hbo Hγ Hlive Hr
+  iunfold dataLive at Hlive
+  icases Hlive with ⟨Hlv, Hq⟩
   iunfold dataBkOpen at Hbo
   icases Hbo with ⟨%γt, #Hpin, Htok, Hlc⟩
   imod dataHB_bk c cl g (γt, i0, o) $$ Hc HH Hpin with #Hbk
   iunfold bkHandle at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB o cl Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB o cl Dl Dn))) $$ [Htok Hlc]
+  ihave Hbody : iprop(|={⊤}=> token o.γq ∗ ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB o cl Dl Dn) ∨
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB o cl Dl Dn))) $$ [Htok Hlc Hq]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -1245,33 +1247,38 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
+      iframe Hq
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
+      iframe Hq
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
+      iframe Hq
       iright
       iexists Dl, Dn
       iframe Hfd HK
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-  imod Hbody with Hbody
+  imod Hbody with ⟨Hq, Hbody⟩
+  ihave Hlive : iprop(dataLive o) $$ [Hlv Hq]
+  · iunfold dataLive; iframe Hlv Hq
   icases Hbody with (⟨%Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
@@ -1325,11 +1332,15 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iunfold recHandle at Hrh
   icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
   subst hKB
-  imod backend.bkRecTok_crash i0 Dd (dataKB o cl) γo $$ [Htok Hl1 Hl2] with Hbody
+  iunfold dataLive at Hlive
+  icases Hlive with ⟨Hlv, Hq⟩
+  imod backend.bkRecTok_crash i0 Dd (dataKB o cl) γo o.γq $$ [Htok Hq Hl1 Hl2] with ⟨Hq, Hbody⟩
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
-    iframe Hra Htok
+    iframe Hra Htok Hq
+  ihave Hlive : iprop(dataLive o) $$ [Hlv Hq]
+  · iunfold dataLive; iframe Hlv Hq
   icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
@@ -1385,11 +1396,15 @@ theorem dataRec_crashKB (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : 
   iunfold recHandle at Hrh
   icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
   subst hKB
-  imod backend.bkRecTok_crash i0 Dd (dataKB o cl) γo $$ [Htok Hl1 Hl2] with Hbody
+  iunfold dataLive at Hlive
+  icases Hlive with ⟨Hlv, Hq⟩
+  imod backend.bkRecTok_crash i0 Dd (dataKB o cl) γo o.γq $$ [Htok Hq Hl1 Hl2] with ⟨Hq, Hbody⟩
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
-    iframe Hra Htok
+    iframe Hra Htok Hq
+  ihave Hlive : iprop(dataLive o) $$ [Hlv Hq]
+  · iunfold dataLive; iframe Hlv Hq
   -- (T1 × hKBnone) the open's payload is live (`dataLive o`), so not retired: `dataKB_live` gives `KBc`
   icases Hbody with (⟨%γd, %Dl', %Dn', -, HK⟩ | ⟨%Dl', %Dn', -, HK⟩)
   · ihave ⟨-, -, HKc, -⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]

@@ -1454,7 +1454,7 @@ theorem bkRec_crashF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo P W Pk -∗ token (GF := GF) γo -∗
+      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo γo P W Pk -∗ token (GF := GF) γo -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
@@ -1462,7 +1462,7 @@ theorem bkRec_crashF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hl1 Hl2 #Hcr Hrec Htok Hr
-  imod (bkRecAt_crash i0 D KB IC Out gic gout γo P W Pk) $$ [Hrec Htok Hl1 Hl2] with Hbody
+  imod (bkRecAt_crash_self i0 D KB IC Out gic gout γo P W Pk) $$ [Hrec Htok Hl1 Hl2] with Hbody
   · iframe Hrec Htok Hcr Hl1 Hl2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γd i0 Dl' Dn' hQ Dx hi V'
@@ -1533,7 +1533,7 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   -- the directory with the open's record in place of the file
   ihave HX : RestDBX c img eqD L d (DFrac.own (1 : Qp).half) (o = 0) False (rmLiveB γf WLb) (some i0)
       (fun i => iprop(⌜i = i0⌝ ∗
-      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo P W Pk ∗
+      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo γo P W Pk ∗
       (∀ Dl Dn, KB Dl Dn -∗ kbStageB c γc g.γb d.prov Dl Dn) ∗ token (GF := GF) γo ∗
       £ 1 ∗ £ 1)) $$ [H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec HkbW Htok Hl1 Hl2 Hraw Hroot]
   · iunfold RestDBX
@@ -1553,7 +1553,7 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       $$ Himg HX Hin Hic [] with ⟨%oi, %hoi, HX⟩
   · iintro %i %Dx %J %hiD %hent Hr ⟨%e, Hrec, HkbW, Htok, Hl1, Hl2⟩
     subst e
-    imod bkRec_crashF Q L L' Dx true V' i J D KB IC Out gic gout γo P W Pk hQ nec hent hiD
+    imod bkRec_crashF Q L L' Dx true V' i J D KB IC Out gic gout γo γo P W Pk hQ nec hent hiD
       $$ Hl1 Hl2 Hcr Hrec Htok Hr with ⟨%Dl, %Dn, %D', %hD', HK, Hf, Hr⟩
     ihave HK := HkbW $$ %Dl %Dn HK
     imodintro

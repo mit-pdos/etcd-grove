@@ -460,7 +460,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -468,7 +468,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -476,7 +476,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -539,11 +539,8 @@ theorem dataRecU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   iunfold recHandleU at Hrh
   icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
   subst hKB
-  imod backend.bkRecTok_crash i0 Dd (KBp γpf) γo $$ [Htok Hl1 Hl2] with Hbody
-  · iframe Hcr Hl1 Hl2
-    iunfold backend.bkRecTok
-    iexists IC, Out, gic, gout, P, W, Pk
-    iframe Hra Htok
+  imod backend.bkRecAt_crash_self i0 Dd (KBp γpf) IC Out gic gout γo P W Pk $$ [Htok Hl1 Hl2] with Hbody
+  · iframe Hra Htok Hcr Hl1 Hl2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · iunfold KBp at HK
     icases HK with ⟨%hK, Hpf⟩

@@ -70,14 +70,16 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
   have hw' : kp.γw = γw' := Hγw' kp _ (hkp (.first false false false))
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γoq1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γk1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γdr1, Hdk⟩
   icases Hdk with ⟨>%Hγc1, Hdk⟩
   have hc1 : kp.γc = γc1 := (Hγc1 kp _ (hkp (.first false false false))).1
   have ho1 : kp.γo = γo1 := (Hγc1 kp _ (hkp (.first false false false))).2.1
-  have hk1 : kp.γk = γk1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.1
-  have hdr1 : kp.γdr = γdr1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.2
-  subst hw' hc1 ho1 hk1 hdr1
+  have hk1 : kp.γk = γk1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.2.1
+  have hoq1 : kp.γoq = γoq1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.1
+  have hdr1 : kp.γdr = γdr1 := (Hγc1 kp _ (hkp (.first false false false))).2.2.2.2
+  subst hw' hc1 ho1 hoq1 hk1 hdr1
   imodintro
   iframe Hnc Hph
   iexists h, blank

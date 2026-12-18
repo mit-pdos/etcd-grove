@@ -397,8 +397,8 @@ and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate i
 mode's sync output is the payload's, `srvOutK k` (until then existential): what `bSynced` of this backend gives. -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗ token γt ∗ £ 1 ∗
+  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt gq : GName), ⌜γ.db = k.γb⌝ ∗
+    cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ inoHold γ.db k.i0 gq k.i0 ∗ token γt ∗ £ 1 ∗
     srvDbName k)
 
 end keeps
@@ -568,7 +568,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hγi #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %gq, %hγ, #Hinv, Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -577,7 +577,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -592,7 +592,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
       ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -600,7 +600,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -608,7 +608,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -691,14 +691,14 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %gq, %hγ, #Hinv, Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -713,7 +713,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
       ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -721,7 +721,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -729,7 +729,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+    · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok

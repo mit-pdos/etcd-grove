@@ -432,11 +432,15 @@ theorem dataLive_allocO (cl : DataCl GF) (x : Nat) (Ds : backend.Data) (hx : x �
   imod ghostVar_alloc (GF := GF) ((Ds, Ds) : backend.Data × backend.Data) with ⟨%γdb', Hdb⟩
   imod ghostVar_alloc (GF := GF) ((x, Ds) : Nat × backend.Data) with ⟨%γdt', Hdt⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt', Hrt⟩
+  -- (#92 landing 2b-2 stage 1) the open's exchange token, held with its live one-shot (`dataLive`)
+  imod token_alloc (GF := GF) with ⟨%γq', Hq⟩
+  ihave Hrt : iprop(dghostVar γrt' (DFrac.own 1) false ∗ token γq') $$ [Hrt Hq]
+  · iframe Hrt Hq
   icases ghostVar_split_half γdt' (1 : Qp) ((x, Ds) : Nat × backend.Data) $$ Hdt with ⟨Hd1, Hd2⟩
   imodintro
-  iexists (⟨γdb', γdt', γrt'⟩ : DataO)
+  iexists (⟨γdb', γdt', γrt', γq'⟩ : DataO)
   isplitl [Hdb HK Hd2]
-  · iapply dataKB_intro (⟨γdb', γdt', γrt'⟩ : DataO) cl x Ds hx
+  · iapply dataKB_intro (⟨γdb', γdt', γrt', γq'⟩ : DataO) cl x Ds hx
     isplitl [Hdb]; · iexact Hdb
     isplitl [HK]; · iexact HK
     iexact Hd2
