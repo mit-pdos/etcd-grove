@@ -61414,3 +61414,40 @@ Decision: approved in substance (coordinator-E, 2026-12-18); the placement of `g
   `bModeTag`/`tagIno`, `isBackend*`, `newPostKM`, `newOutM`, `recInv`.
 
 Decision: proof choice (untrusted), recorded for coordinator-E with the deviation above.
+
+### 2026-12-18, #92 landing 2b-2: the takeable quarter (phase 1; RECORD, before any spec edit; branch `defrag-crash2/2026-12-18`)
+
+- **Defect carried from 2b-1.** The opener's quarter of `inoCur` is parked for the backend's life
+  (`tagIno γv (some i0) := inv inoMN (inoCur γv ¼ i0)`), so no swap can move `inoCur` whole (Amendment 3 (b)).
+- **Proposed (proof choice; untrusted).** Park the quarter against an exchange token that the opener chooses and keeps:
+  - `inoPark γv i0 gq := inv inoMN (inoCur γv ¼ i0 ∨ token gq)`;
+  - the opener's share: `inoHold γv i0 gq i := inoPark γv i0 gq ∗ ((token gq ∗ ⌜i = i0⌝) ∨ inoCur γv ¼ i)`.
+
+  Proved standalone in `Proof/go_etcd_io/etcd/server/v3/storage/backend/InoHold.lean`, which nothing imports yet:
+  - `inoPark_alloc`, `inoHold_init`;
+  - `inoPark_agree`, `inoHold_agree`;
+  - `inoHold_take`, `inoHold_of_cur`;
+  - `inoHold_swap`, the swap's exchange: the holder's lent share, code's `bPathQ` quarter, `dbRestF`'s quarter and the
+    commit invariant's quarter move to the renamed file, and the holder's share is given back there.
+
+  There is no separate take at `ropen → run true`: the swap is the only exchange.
+- **Text changes it implies for phase 2 (not made).**
+  - `BModeF.crash`/`BMode.crash`: `+` the token's name `gq` (the opener chooses it, as it chooses `γt`).
+  - `bModeTag`: without `tagIno`.
+  - `recInv`'s moved side: `inoPark γ.db i0 gq` in place of `tagIno γ.db (some i0)`.
+  - `newOutM`'s crash arm: `+ inoPark γ.db i0 gq`.
+  - `bkRecAt_crash`/`bkRecTok_crash`: `+ token gq` (kept).
+  - `cmtKc_take(At)`/`cmtKc_untake`: `inoHold` in place of the tag.
+  - m1: `dataBkOpen` holds `inoHold`; its openers allocate `token gq`; `SrvRowsB` records `gq`.
+- **Polarity.** All of these are proof definitions and proved specs. The bootstrap axioms reach `recInv` in a positive
+  position, through `newFileM`'s update post:
+  - against `e325483a892`, the change weakens it (`inv (A)` becomes `inv (A ∨ token gq)`);
+  - against `origin/lean`, it is part of what 2b-1 added (pending approval).
+
+  To be re-checked on the built text in phase 2.
+- **Alternatives rejected** (plan, "Landing 2b-2"):
+  - a name allocated by `New`: it cannot be tied between the update's post and `New`'s post without a moved witness;
+  - reusing `γt`: the crashed side consumes it, and so does the closed file's take;
+  - a view variable: the opener cannot allocate it at `i0` before the open.
+
+Decision: pending (coordinator-E): the form above, and phase 2's size (estimate 1800–2900 lines, at or above the bound).

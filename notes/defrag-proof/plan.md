@@ -941,3 +941,91 @@ the record's handoff could not give (its moved generation is existential and `Ne
 - **Deviation** from the approved "the tag's `some i0` vestigial": the mode's `i0` is vestigial, the tag's names the
   opened file (where the quarter is parked). Cleanup task: remove `BMode.crash`'s `i0` once 2b-2's take replaces the
   parked quarter.
+
+## Landing 2b-2 (branch `defrag-crash2/2026-12-18`, 2026-12-18): the crash swap
+
+**Phase 1 (coordinator-E's order, #92): the takeable quarter. Design settled; the exchange proved standalone**
+(`backend/InoHold.lean`, defs tier, imported by nothing yet; ledger 2026-12-18 "landing 2b-2: the takeable quarter").
+
+2b-1 parks the opener's quarter of `inoCur` for the backend's life (`tagIno γv (some i0) := inv inoMN (inoCur γv ¼ i0)`
+in `bModeTag`). The crash swap must move `inoCur` whole, so the quarter must become takeable. The two takers of 2b-1
+must still learn that the closed or crashed file is the one the name `db` names:
+- `bkRecAt_crash`, through the record's handoff;
+- `cmtKc_take(At)`, at the stale open's rename in `robust/DataRestartOpen` and at the server rows' `.recover` rename
+  in `KBStep`.
+
+**The form.** The quarter is parked against an exchange token. The **opener chooses its name** (as it chooses `γt`,
+K-10) and keeps the token:
+- `inoPark γv i0 gq := inv inoMN (inoCur γv ¼ i0 ∨ token gq)` (persistent);
+- `inoHold γv i0 gq i := inoPark γv i0 gq ∗ ((token gq ∗ ⌜i = i0⌝) ∨ inoCur γv ¼ i)`: the opener's exclusive share
+  of the current file `i`. It is either the token (the quarter still parked, so `i` is the opened file) or the quarter
+  itself.
+
+**Laws (proved, `InoHold.lean`).**
+- `inoPark_alloc`: `New`, after `vdb_alloc`, parks the path side's quarter at the mode's token name. `New` needs only
+  the name, not the token.
+- `inoHold_init`: the opener's share from the parked invariant and the token.
+- `inoPark_agree`: the token alone agrees any share with `i0`. This is the record's crash law before `New` returns,
+  when the opener holds only the token.
+- `inoHold_agree`: the holder agrees any share with its `i`.
+- `inoHold_take` / `inoHold_of_cur`: the quarter out, and back at any file.
+- **`inoHold_swap`**: the swap's exchange. The holder's lent share and the other three quarters (code's `bPathQ` ¼,
+  `dbRestF`'s ¼ under the batch lock, the commit invariant's crash case ¼) agree on the old file. They move to the
+  renamed file `i1`, and each goes back at `i1`, the holder's share included.
+
+After a first swap the token stays in the parked invariant. No token holder exists any more, and every share is a
+plain fraction of `inoCur`, so they agree by `ghostVar`.
+
+**Why this form, against the alternatives tried on paper.**
+- *No take at `ropen → run true` / `opened → moved` (2b-1's plan).* With the opener's token there is no separate take.
+  The opener holds `inoHold` from the open on, and only the swap exchanges the token for the quarter. The token is
+  allocated before the open, so the window between bbolt's commit and `New`'s return (2b-1's first entry) does not
+  arise: the opener's crash law there uses `inoPark_agree` through `recInv`'s moved case.
+- *The opener chooses the name.* A name allocated by `New` (at the commit, or with the tag) reaches the opener only
+  through the update's post (`bkRecAt`) or `New`'s post. Those share no binder (the defect of 2b-1's flag design), so
+  the opener cannot tie the two. A name in the mode is known to the opener, to `recInv` (it takes the mode's names) and
+  to `New`'s post (`newOutM` matches on the mode). So nothing needs a "moved" witness.
+- *Not `γt`.* The crashed side consumes `token γt` (`crashed ∗ token γt`), and the closed file's take deposits it.
+  After a swap the holder has the quarter at `i1` and could not get `token γt` back from an invariant that holds the
+  quarter at `i0`.
+- *Not a view variable* (`∃ i, inoCur ¼ i ∗ ghostVar gv ½ i` parked, the opener holding `gv ½`). It is equivalent, but
+  the opener cannot allocate `gv ½ i0` before the open knows `i0`.
+
+**What phase 2 changes for it (not built).**
+- `BModeF.crash`/`BMode.crash` gain the opener's token name `gq` (15 constructions, ~86 matches). Every crash-mode
+  opener allocates `token gq` beside `token γt`: m1's restart and first start, `DataBorn*`, the server's crash-image
+  slot, `DataLeftCrash`, and the rows of `KBStep` (`SrvRowsB` gains the name).
+- `tagIno` leaves `bModeTag`: the tag goes back to the crash flag and its names, as Amendment 3 (a) intended.
+  `recInv`'s moved side holds `inoPark γ.db i0 gq` (its `gq` the mode's). `newOutM`'s crash arm gives
+  `inoPark γ.db i0 gq`, from which the opener forms `inoHold γ.db i0 gq i0` with its token.
+- `bkRecAt_crash`/`bkRecTok_crash` take `token gq` (kept) and agree by `inoPark_agree`.
+- m1's open phases after `New` returns (`dataBkOpen`) hold `inoHold γb.db i0 gq i`. They reach the record by the
+  handle (`bkHandle`, `New`'s `γ`, as `dataBk_crash` does today) and agree by `inoHold_agree`.
+- `cmtKc_take(At)` takes `inoHold` in place of the tag.
+- The swap (design (b)+(c)). `Defrag`'s crash spec takes the caller's `renStep`-style hook, through which row 6 lends
+  m1's `osNames ½` of `db` and its `inoHold`. At the rename's commit point `finishDefrag` opens the commit invariant and
+  applies `inoHold_swap`. The crash swapping case keeps the old record until `Close`, then `dbFileDurC i Dc`; the
+  synced temporary file holds `Dc`.
+
+**Polarity (for coordinator-E).** Everything is untrusted (proof definitions, proved specs).
+- The bootstrap axioms reach `recInv` through `newFileM`'s update post, a positive position.
+  - Relative to 2b-1 (`e325483a892`), the moved side's `inv (inoCur ¼ i0)` becomes `inv (inoCur ¼ i0 ∨ token gq)`, a
+    weaker claim.
+  - Relative to `origin/lean`, it is a conjunct 2b-1 added (2b-1's approval pending).
+- `bModeTag` loses `tagIno` (weaker).
+- `BModeF` gains a name field; the axioms quantify over the mode.
+
+Phase 2 re-checks all of this on the built text before landing: `axdiff`, the fingerprints, and the post-side
+reachability check.
+
+**Phase 2 estimate (before building, as ordered).**
+
+| Part | Lines |
+|---|---|
+| The quarter's rewiring: the mode's field, ~170 `tagIno` uses, the openers' tokens, the takers, m1's `dataBkOpen` | 700–1100 |
+| The crash swapping case and the crash path of `finishDefrag` (plain `finishDefrag` is 521 lines; the crash path adds the hook's commit, the swapping case and the crash-mode `Close`/`Open`) | 700–1200 |
+| (c): the crash specs of `finishDefrag`/`defrag`/`defragNonBlocking`/`Defrag`, and the hook's threading | 300–500 |
+| Notes | 100 |
+| **Total** | **1800–2900, about 2400–2800** |
+
+This is at or above the 2,500-line bound, so it is reported before building.
