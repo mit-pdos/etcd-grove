@@ -60206,3 +60206,35 @@ Decision: new untrusted spec (proved, linked).
 - **Axioms.** None: no axiom states or reaches it.
 
 Decision: new untrusted spec (proved, linked); the closed case left for `finishDefrag`'s step.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead, `createDefragTmpDB`'s spec (new) and the claim on the temporary names `tmpNames` (new) (branch `defrag-2a-bbolt/2026-12-18`)
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (new, statement only:
+  `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__createDefragTmpDB.lean`); its vocabulary
+  `backend.defragOptsOk` (same file), `backend.defragTmpName`, `backend.defragTmpList`, `backend.tmpNames`
+  (new, `Proof/go_etcd_io/etcd/server/v3/storage/backend/DefragTmp.lean`).
+- **Defect.** None (a new spec, unproved: `os.CreateTemp` is names-only and its trust is decided elsewhere;
+  the closure needs bbolt's `Open` with a caller's `OpenFile`, item 4).
+- **The new predicate.** `tmpNames j E q h := osNames j ((.only defragTmpList).diff E) (own q) h`: the claim
+  on every name `os.CreateTemp(dir, "db.tmp.*")` can choose (`db.tmp.` and a `uint32` in decimal,
+  `os/tempfile.go`'s `nextRandom`: `2 ^ 32` names, a finite `NameSet`; a prefix set would be neither finite
+  nor cofinite, which `NameSet` does not admit) but those of `E`. An honest, untrusted claim the caller
+  provides; row 6 discharges it from `snap.snapDirOwn` (`osNames_split` at `defragTmpList`: none of its names
+  is `db` or a `%016x.snap.db` name, `snapDirNames`, so the split's `inter` is `.only defragTmpList` up to
+  `Same`, and the snapshotter keeps `.except (snapDirNames ++ defragTmpList)`; the snapshotter's own
+  temporary names, `tmp` and a decimal, stay its). Not a fraction of the cofinite claim: creating a name
+  needs the whole claim on it, and `osNames` splits only whole claims.
+- **The spec.** Pre: `b.db ↦{q} db` and a parameter triple for `db.Path()` returning `child d bn0` under the
+  caller's `Rp` (decoupled from bbolt's `DB.Path.spec`, which the caller applies); `b.bopts ↦□ bo` (no
+  points-to of it in `isBackend` yet: the caller provides it) with `optsAtNoErr bo dqo o`,
+  `defragOptsOk o` (`OptsM.ok` but the `OpenFile` condition) and a logger bbolt may call; `b.lg` and
+  `zapLoggerOk`; `osPathS R d qd j`, `osCallPerm (callKey R d) 1`; `tmpNames j E 1 h`. Post on `nil`:
+  `isBolt tmpdb γt ∗ boltIno γt i ∗ boltCloser γt ∗ boltWr γt 1 false ∗ boltStateV γt 1 ∅ ν`, `γt` at the
+  caller's `Nt`/`lt`, `tdbp = child d bn` with `defragTmpName bn`, `bn ∉ E`, `NameOk bn`, the whole claim
+  `osNames j (.only [bn]) 1 hb` with `hb.cur !! bn = some (.file i)` (what `cleanupTmpDB.spec` and
+  `os.Rename.specFileS` take), and `tmpNames j (bn :: E) 1 (h.restrict j ((.only defragTmpList).diff (bn ::
+  E)))`; on an error `∃ h', tmpNames j E 1 h'`; the other inputs back either way.
+- **Axioms.** None: no axiom states or reaches them.
+
+Decision: new untrusted spec and predicate (statement only; the proof follows `os.CreateTemp`'s trust
+decision and item 4).

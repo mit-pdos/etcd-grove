@@ -1,0 +1,74 @@
+/-
+**The defragmentation's temporary names** (#92 landing 2a, 2026-12-18; `notes/defrag-proof/plan.md`):
+the names `os.CreateTemp(dir, "db.tmp.*")` can give the temporary database (`createDefragTmpDB`,
+`backend.go:520`), and the claim on them its caller provides (`tmpNames`). Untrusted: an honest claim the
+caller holds, which the backend's top-level proof (row 6) carves out of the snapshot directory's claim
+(`snap.snapDirOwn`: every name of `member/snap` but `db` and the canonical `%016x.snap.db` names), the
+temporary names being none of those. Lean-first (no Rocq counterpart).
+
+`NameSet` admits only finite sets and their complements, and a prefix set (`db.tmp.` and anything) is
+neither; but `os.CreateTemp`'s names are finitely many: `db.tmp.` and the random part, a `uint32` in
+decimal (Go's `os/tempfile.go`, `nextRandom`: `itoa.Uitoa(uint(uint32(runtime_rand())))`), so `2 ^ 32`
+names, which `defragTmpList` lists (chosen, as `snap.allW64`: the kernel then never unfolds the list).
+-/
+module
+
+public import GooseLang.Ext.Fs.TreeShared
+public import Perennial.Proof.ProofPrelude
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace backend
+
+open Iris Iris.BI Fs
+
+/-- `n` in decimal, without leading zeros (Go's `itoa.Uitoa`): ASCII digits. -/
+def decStr (n : Nat) : GoString := (Nat.toDigits 10 n).map (fun c => BitVec.ofNat 8 c.toNat)
+
+/-- **`bn` is a name `os.CreateTemp(dir, "db.tmp.*")` can choose**: `db.tmp.` and a `uint32` in decimal
+(`os/tempfile.go`: `prefix + nextRandom() + suffix`, the pattern's `*` replaced). -/
+def defragTmpName (bn : GoString) : Prop :=
+  ∃ n : Nat, n < 2 ^ 32 ∧ bn = go!"db.tmp." ++ decStr n
+
+/-- A list of exactly the temporary names exists (`(List.range (2 ^ 32)).map _`). -/
+theorem defragTmpList_exists : ∃ l : List GoString, ∀ b, b ∈ l ↔ defragTmpName b := by
+  refine ⟨(List.range (2 ^ 32)).map (fun n => go!"db.tmp." ++ decStr n), fun b => ?_⟩
+  constructor
+  · intro hb
+    obtain ⟨n, hn, rfl⟩ := List.mem_map.1 hb
+    exact ⟨n, List.mem_range.1 hn, rfl⟩
+  · rintro ⟨n, hn, rfl⟩
+    exact List.mem_map.2 ⟨n, List.mem_range.2 hn, rfl⟩
+
+/-- **Every temporary name** (`defragTmpName`), listed: chosen, so that the kernel never unfolds the
+`2 ^ 32`-element list (as `snap.allW64`, claim #34). -/
+def defragTmpList : List GoString := Classical.choose defragTmpList_exists
+
+theorem mem_defragTmpList (b : GoString) : b ∈ defragTmpList ↔ defragTmpName b :=
+  Classical.choose_spec defragTmpList_exists b
+
+section claim
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+
+/-- **The claim on the free temporary names of the directory `j`**, at the share `q`, as the history `h`
+has them: the claim (`osNames`) on every temporary name (`defragTmpList`) but those of `E` (the ones
+already taken out, each with a claim of its own). `createDefragTmpDB` takes it whole (`q = 1`), takes one
+name `bn ∉ E` out of it for its file and gives the rest back, `tmpNames j (bn :: E) 1 _`; the name's claim
+merges back once the file is gone or renamed away (`osNames_merge`). The caller provides it; row 6 carves
+it out of `snap.snapDirOwn`'s claim (`osNames_split` at `defragTmpList`, none of whose names is in
+`snap.snapDirNames`). -/
+def tmpNames [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (j : Ino) (E : List GoString) (q : Qp)
+    (h : NamesH) : IProp GF :=
+  osNames j ((NameSet.only defragTmpList).diff E) (DFrac.own q) h
+
+end claim
+
+end backend
+end EtcdGrove
+end Perennial
