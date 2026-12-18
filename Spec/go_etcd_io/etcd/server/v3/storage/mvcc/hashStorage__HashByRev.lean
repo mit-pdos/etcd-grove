@@ -1,5 +1,5 @@
 /-
-`(*hashStorage).HashByRev(rev)` (`hash.go:140-155`): a hash stored for `rev` (with the store's current
+`(*hashStorage).HashByRev(rev)` (`hash.go:140-156`): for `rev ≠ 0`, a hash stored for `rev` (with the store's current
 revision, read under `s.store.revMu`), else `s.store.hashByRev(rev)`. Lean-first (no Rocq
 counterpart); #85 (2026-12-04), for the peer handler `/members/hashkv`.
 -/

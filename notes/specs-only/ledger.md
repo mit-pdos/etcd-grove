@@ -61747,3 +61747,23 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
     crash `Open` (`OpenHold.inv {b} (some ¼) ¾`), which takes the name without changing it (the name holds a file).
 - `Defrag`/`defrag`/`defragBlocking`/`defragNonBlocking` stay plain-only in 3a (they call `finishDefrag` at
   `.plain`); 3b makes them mode-generic.
+
+### 2026-12-19, #92 O1, etcd pin 9e431751e: `HashByRev(0)` never returns a stored hash (RECORD; branch `etcd-pin-hash0/2026-12-19`)
+
+- **Specs**: `mvcc.hashStorage.HashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/hashStorage__HashByRev.lean`);
+  the corruption checker's future specs (`notes/defrag-proof/plan.md` §4 row 7: `PeriodicCheck`, "no CORRUPT ever
+  committed").
+- **Defect (Go, not a spec's)**: `issues/etcd-mvcc-hashbyrev-zero-stored.md`. After a client's `Compact(0)` on a
+  never-compacted store, `HashByRev(0)` (the latest revision) returned the hash that compaction stored, of the empty
+  revision 0, with compaction revision -1. Row 7's invariant is false with it: the leader's `PeriodicCheck` compares
+  that hash with a follower that has not applied the compaction (compaction revision -1 too, the hash of its current
+  keys) and proposes `CORRUPT` (`TestPeriodicCheckNoFalseAlarmAfterCompactZero`: fails on etcd main 83327da60 and at
+  the fork's a49521940).
+- **Change**: the fork fix approved by coordinator-E (#92): `hashStorage.HashByRev` skips the stored hashes when
+  `rev == 0` (9e431751e, branch `fix-hashbyrev-zero-stored/2026-12-19`, on codex-1's a49521940, which `monitorKVHash`
+  now runs under `bemu`'s read lock). The spec's statement is unchanged (it states no value); its docstring says
+  `rev ≠ 0`. The proof splits on `rev = 0` (the loop goes on without reading the stored hash). `monitorKVHash`'s spec
+  (check off) and proof are unchanged. When row 7 states `HashByRev`'s values, `rev = 0` is the store's current
+  revision, never a stored hash.
+- **Axioms**: none added or changed; no `sorry`, no trusted text.
+- **Decision**: approved fix (coordinator-E, #92, O1), stacked on codex-1's monitor race fix (relayed by coordinator-E).
