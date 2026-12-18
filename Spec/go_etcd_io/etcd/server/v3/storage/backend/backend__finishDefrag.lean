@@ -10,8 +10,8 @@ fits: `nameAtFQ`'s `PathFits`); the directory sync's error ends in `lg.Fatal` (a
 
 Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the backend's):
 - the backend (`isBackend`), its plain commit invariant (`cmtInv`), the fields `batchTx`, `readTx`, `bopts` and
-  the options `bolt.Open` takes (`optsAtNoErr`, `o.ok`, a logger bbolt may call), the histogram `defragSec`
-  (`defragHist`);
+  the options `bolt.Open` takes (`optsAtNoErr`, `o.ok`, a logger bbolt may call) (the histogram `defragSec`: since
+  2a-bis B4 a package fact, `backendInit`);
 - the swap state `swap_enter_inv` leaves (the old generation `gd`: its history entry, bbolt's state whole at
   `Dc`, `dbRestS`; the batch lock's and `b.mu`'s quarters of `genCur` at `none`, the swapper's half of `swpTok`
   at `Dc`; the batch lock's quarter of the open flag);
@@ -59,8 +59,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The defragmentation's histogram** (`defragSec`, `metrics.go`; persistent): a fixed interface value whose
-`Observe` returns. Not yet in the backend's package facts (`backendInit`), whose initializer allocates and
-initializes it (`InitLinked.lean`): a premise until it is (ledger 2026-12-18, "`finishDefrag`"). -/
+`Observe` returns. Since 2a-bis B4 one of the backend's package facts (`backendInit`); `defragOk` still names it
+until B4's (b). -/
 def defragHist : IProp GF :=
   iprop(∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h)
 
@@ -78,7 +78,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF),
   o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗ defragHist ∗
+      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗
       bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo dqo o ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ bbolt.boltLogger o.logger) ∗

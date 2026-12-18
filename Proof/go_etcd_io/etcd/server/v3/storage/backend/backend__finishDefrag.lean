@@ -264,7 +264,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hInfo := fd_DBInfo hInfo
   intro S ok has ne hT hR γ P W Pk Pr b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1 sizeInUse1
     R cm wg Q hok hpar hsd
-  wp_start as ⟨#Hb, #Hcmt, #Hdh, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hdb1, Hdb2,
+  wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hdb1, Hdb2,
     Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
   have hfne : FsNoErr := fsNoErr_of Sio hino hpS
@@ -429,8 +429,10 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   wp_apply (hSince _) $$ [$Hmclk] as %dur -
   try wp_auto
   wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
-  iunfold defragHist at Hdh
-  icases Hdh with ⟨%hd, #Hdg, #Hds⟩
+  -- (2a-bis B4) `defragSec`: a package fact
+  ihave Hi : (backendInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
   unfold histSpec
   try wp_auto
   wp_apply Hds

@@ -4677,6 +4677,15 @@ _more_metrics(SPECIAL['go_etcd_io.etcd.server.v3.storage.backend'],
 # (backend-snapshot B4, 2026-11-21) `snapshotTransferSec`'s histogram is a fact too: `Snapshot`'s
 # goroutine observes it.
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['alloc_types']['snapshotTransferSec'] = 'GoInterface'
+# (#92 2a-bis B4, 2026-12-18) the defragmentation's metrics are facts too (`finishDefrag`, `defragBlocking`,
+# `defragNonBlocking` observe and set them): converted to the package's `histSpec`/`gaugeSetSpec`, persisted
+for _x, _k, _t in [('defragSec', 'hist', 'histSpec'), ('defragBlockingSec', 'hist', 'histSpec'),
+                   ('isDefragActive', 'gauge', 'gaugeSetSpec')]:
+    SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['before'][_x] = metric_steps_to(
+        _x, _k, f'go_etcd_io.etcd.server.v3.storage.backend.{_t}')
+SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['finish'] = (
+    ['ipersist HdefragSec', 'ipersist HdefragBlockingSec', 'ipersist HisDefragActive'] +
+    SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['finish'])
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['before']['snapshotTransferSec'] = metric_steps_to(
     'snapshotTransferSec', 'hist', 'go_etcd_io.etcd.server.v3.storage.backend.histSpec')
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['doc'] = SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['doc'].replace(
