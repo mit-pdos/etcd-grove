@@ -1194,3 +1194,44 @@ pass. No `sorry` or `axiom` added. `axdiff` (`19ec78b4f3d` → HEAD): no axiom t
 `runHB(At)`, `runCrashB`, `recHB`, `recSlotB`, `dataBodyB`, `bornROpenF`, `backendB`, `runPinB`, `ropenPinB`) or the new
 `gqOf`/`tokQ`. **Fingerprints: none changed** (tcb: matches `etc/tcb-baseline.txt`, 310 axioms; no CHANGED/NEW/GONE),
 so nothing to re-record.
+
+### Stage 2's design point: what the crash swap entry holds for `Close` (2026-12-19; RECORD, before building)
+
+Approved by coordinator-E (#92, 2026-12-19) at 1,100–2,300 lines (stop and report past ~2,500), the design first.
+
+**The point.** Plain `swap_enter_inv` takes `ownDBN db γ.db nm D` (bbolt's `boltState` and `dbRestS`) and moves the
+plain commit invariant from `dbHalfAt` to its swap case. In crash mode the database's durable state is bbolt's crash
+record `dbCrashKeep γ.db i Dl Dc` inside the commit invariant's live case. `finishDefrag` must close that database
+with bbolt's crash-mode `Close` at `.inv`.
+
+**The design (as crash `backend.Close` does today, `bbolt.kvGlue_DB__CloseK`).** Crash `Close` already takes
+`ownDBN db γ.db nm C` from the batch lock's side (bbolt's live state and `dbRestF`). It reaches the record through the
+commit invariant (`cmtInvKcH`'s stopped case, `recTok γ`) by the `.inv` atomic update on
+`bbolt.boltCrashRec gd.names i Dl Dn`. The update turns the record into the closed file `fileHoldsMDurC i C` and
+`recClosedAt γ C`.
+- **Entering the swap** (crash `swap_enter_inv`, inside `unsafeCommit(true)`'s keep-open stop): the swapper takes, as
+  in plain mode, `ownDBN`, `b.mu`'s writer quarter of `genCur`, `dfGen` and the batch lock's open flag. The commit
+  invariant's crash body moves from its live case to a new **`swapping` case**:
+  - the record kept: `inoCur γ.db ¼ i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc`;
+  - the swap's pins: `genCur γ.db ½ none ∗ swpTok γ.db ½ Dc`;
+  - the registrations and the readers' bound as in the live case: `fkRd γ P (Dc, ∅)`, `cmtRegs γ P W Pk Dc`;
+  - the mark `dmarkOk γ P Dc`;
+  - `recTok γ` (the stop's token: `recTokF` is traded as the stop does), so no commit sees a live record.
+- **Closing the old database during the swap**: a swap-case variant of `kvGlue_DB__CloseK`. It is the same bbolt
+  `DB.Close.spec` at `.inv` (no spec changed). Its atomic update reads `boltCrashRec gd.names i Dl Dc` from the swapping
+  case and leaves `inoCur ¼ i ∗ dbFileDurC i Dc ∗ KB Dl Dc` in its place (Amendment 3 (b): the old file closed and
+  durable at `Dc`, the swap's pins and the registrations kept).
+- **Leaving the swap** (crash `swap_back_own`, an aborted defragmentation, and `swap_advance`, the rename's commit and
+  the reopen; stage 3 uses them):
+  - `swap_back_own`: before `Close`, back to the live case.
+  - `swap_advance`: at the rename's commit point, with the caller's hook (stage 3), the four quarters exchanged by
+    `inoHold_swap` from the closed `i` to the renamed temporary file `i1`, which the synced temporary database holds at
+    `Dc`.
+  - After the reopen, bbolt's crash-mode `Open` gives the new record at `i1`, and the case returns to live.
+- **A crash during the swap**: the crashed side's handler (`token γt`) takes the swapping case's content. That is the
+  record at `i` (before `Close`) or the durable file at `i` (after it), both with `KB Dl Dc`, as the stopped cases give
+  today. So `bkKc_crash`/`cmtKc_take*` gain one arm each, read like the stopped arms.
+
+**Spec impact.** No proved spec is weakened. `cmtBodyK`/`cmtBodyLast` gain a disjunct (proof definitions inside
+`isBackend`'s commit invariant, so fingerprints move: reported to coordinator-E before the landing, no `--update`).
+`bbolt.DB.Close.spec`'s `.inv` mode is used as is. A finding that contradicts this stops the stage and is reported.
