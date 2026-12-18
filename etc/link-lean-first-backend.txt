@@ -221,4 +221,9 @@ backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.
 zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
 time_Duration__Seconds_ptr:
 os_Rename:
+# (#92 landing 2a-bis, 2026-12-18) the defragmentation's temporary database (`createDefragTmpDB`): `filepath.Dir`,
+# `os.CreateTemp` (its linked proof, a term: its spec binds the file extension's instances), `os.File.Name`, bbolt's
+# `Open` (the holder `file`)
+os_File__Name:
+backend__createDefragTmpDB: filepath_Dir =_root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os_File__Name bbolt_Open
 backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since time_Duration__Seconds_ptr zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes

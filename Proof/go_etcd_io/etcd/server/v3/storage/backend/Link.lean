@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__UnlockForSafeRangeDelete
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__cleanupTmpDB
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__run
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
@@ -102,6 +103,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBucketBuffer
 public import Proof.os.Exit
+public import Proof.os.File__Name
 public import Proof.os.Getenv
 public import Proof.os.Rename
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
@@ -176,6 +178,7 @@ public import Proof.os.RemoveAllSub
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
+public import Proof.os.CreateTempLinked
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -535,10 +538,6 @@ theorem backend.wp_cleanupTmpDB :
     EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
-theorem os.wp_Rename :
-    EtcdGrove.os.Rename.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.os.Rename.wp_proof
-
 theorem filepathlite.wp_volumeNameLen :
     EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
   EtcdGrove.filepathlite.volumeNameLen.wp_proof
@@ -582,6 +581,18 @@ theorem filepathlite.wp_Dir :
 theorem filepath.wp_Dir :
     EtcdGrove.filepath.Dir.spec (GF := GF) (hG := hG) :=
   EtcdGrove.filepath.Dir.wp_proof filepathlite.wp_Dir
+
+theorem os.File.wp_Name :
+    EtcdGrove.os.File.Name.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.os.File.Name.wp_proof
+
+theorem backend.wp_createDefragTmpDB [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.backend.createDefragTmpDB.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.createDefragTmpDB.wp_proof filepath.wp_Dir _root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os.File.wp_Name bbolt.wp_Open
+
+theorem os.wp_Rename :
+    EtcdGrove.os.Rename.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.os.Rename.wp_proof
 
 theorem wp_syncParentDir :
     EtcdGrove.backend.syncParentDir.spec (GF := GF) (hG := hG) :=
