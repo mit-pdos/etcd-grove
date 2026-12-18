@@ -65,6 +65,21 @@ private theorem bbolt.kvGlue_Tx__Rollback_kv (h : ∀ [ExtSemantics Fs.fsExt] [F
     · iexact Ht
     · iexact Hrs
 
+/-- (#92 landing 1) The batch lock's database is bbolt's database at the generation's names (its history
+entry's `isBolt`). -/
+theorem ownDBN_isDB (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
+    ownDBN (GF := GF) db γv nm D ⊢ ownDBN db γv nm D ∗ isDB db nm := by
+  unfold ownDBN
+  iintro ⟨%gd, Hc, #Ha, %h, Hr⟩
+  isplitl [Hc Hr]
+  · iexists gd; iframe Hc Ha Hr; ipureintro; exact h
+  iunfold genAt at Ha
+  icases Ha with ⟨-, -, H⟩
+  unfold isDB
+  obtain ⟨h1, h2⟩ := h
+  rw [← h1, ← h2]
+  iexact H
+
 private theorem unsafeCommit_coreG (G : Data → IProp GF)
     (hRollback : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Rollback.spec (GF := GF) (hG := hG))
@@ -141,13 +156,13 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     #Hbr0, %Hbg0⟩, %Hwf⟩
   icombine Ht Ht1 gives %Heq1
   subst Heq1
-  imod (rtRes_cm_open γ P rt st.C st.R win) $$ [$Hrr $Hrvs] with
+  imod (rtRes_cm_open γ P rt st.C st.R win st.nm) $$ [$Hrr $Hrvs] with
     ⟨%rtx, %cm, %wg, %mR, %PbR, Hrtx, Hcm, Hwg, HRB, Hrb, HrtCm, Hrvs, Hhkc⟩
   -- (I-B; D67 step 1b) the client's law of the committed hook keys, for the commit point
   ihave #Hhkl := isBackendSG_hkcLaw G γ P W Pk Pkh Sv b Pr $$ HbS
   iunfold hkcLaw at Hhkl
-  icases rtCm_rvs γ P st.C st.R win $$ HrtCm with ⟨Hrvs2, HrtCmBack⟩
-  imod ghostVar_update_halves (((st.C, st.R) : RView), false) γ.rvs _ _ $$ Hrvs Hrvs2 with
+  icases rtCm_rvs γ P st.C st.R win st.nm $$ HrtCm with ⟨Hrvs2, HrtCmBack⟩
+  imod ghostVar_update_halves (((st.C, st.R) : RView), false, st.nm) γ.rvs _ _ $$ Hrvs Hrvs2 with
     ⟨Hrvs, Hrvs2⟩
   -- the commit opens the hook's window (`BSess.setHw`): the hook may re-put its keys
   have Hwin := hookWin_of Hbg0 Hp0
@@ -265,9 +280,11 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     exact bktOf_rb Hs.2.2.2.1 hn
   have Hs0 := Hs
   obtain ⟨hC, hR, hSs, hWs, hp1, hp2, hn, htx, hcnt⟩ := Hs0
-  imod ghostVar_update_halves (((st'.C, st'.R) : RView), win) γ.rvs _ _ $$ Hrvs Hrvs2 with
+  icombine Hrvs Hrvs2 gives %Hnmc
+  have hnm' : st'.nm = st.nm := (Prod.mk.inj (Prod.mk.inj Hnmc.2).2).2
+  imod ghostVar_update_halves (((st'.C, st'.R) : RView), win, st.nm) γ.rvs _ _ $$ Hrvs Hrvs2 with
     ⟨Hrvs, Hrvs2⟩
-  ihave HrtCm : rtCm γ P st'.C st'.R win $$ [HrtCmBack Hrvs2]
+  ihave HrtCm : rtCm γ P st'.C st'.R win st.nm $$ [HrtCmBack Hrvs2]
   · rw [hC, hR, setHw_C, setHw_R]
     iapply HrtCmBack $$ Hrvs2
   unfold batchPhys
@@ -278,10 +295,10 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
   icombine Hrt HrtB gives %HeqB
   subst HeqB
-  ihave HphB : rtPhB γ P rt rtxB nm (st.C, st.R) $$ [HphB]
-  · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R]]
+  ihave HphB : rtPhB γ P rt rtxB st.nm (st.C, st.R) $$ [HphB]
+  · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R], ← hnm']
     iexact HphB
-  icases rtRes_cm_join γ P rt st.C st.R rtx rtxB cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $Hhkc $HphB]
+  icases rtRes_cm_join γ P rt st.C st.R rtx rtxB (nm := st.nm) cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $Hhkc $HphB]
     with ⟨Hrtx, Hcm, HRB, Hrb, Hhkc⟩
   ihave HRB : ownRB (rbufOf (backend.baseOf rt)) st'.R $$ [HRB]
   · rw [hR, setHw_R]
@@ -302,8 +319,8 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   -- transaction (or the post, at the stop); the rollback goroutine exits with the old one's
   wp_apply wp_fork_tok_self $$ [Hrb] as Htok
   · wp_auto
-    wp_apply (wp_rollback_Wait γ rtx wg) $$ [$Hrb] as ⟨%D, Hl1, Hrs⟩
-    wp_apply (hRollback rtx γ.db D) $$ [$Hl1 $Hrs] as ⟨-, Htok⟩
+    wp_apply (wp_rollback_Wait γ rtx wg (nm := st.nm)) $$ [$Hrb] as ⟨%D, Hl1, Hrs⟩
+    wp_apply (hRollback rtx st.nm D) $$ [$Hl1 $Hrs] as ⟨-, Htok⟩
     iframe Htok
     itrivial
   wp_apply (hReset rt st'.R cm rtx wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
@@ -405,11 +422,12 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       icases Hw with ⟨Htxf, Hpend, Hwtx⟩
       rw [HA.1]
       try wp_auto
-      wp_apply (hBegin γ.db b db st'.C false) $$ [$Hmu $Hdb Htok] as %txr ⟨Hmu, Hdb, #Htxdbr, Hrd⟩
+      wp_apply (hBegin γ.db st'.nm b db st'.C false) $$ [$Hmu $Hdb Htok] as %txr ⟨Hmu, Hdb, #Htxdbr, Hrd⟩
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
-      ihave Hrd2 : iprop(txLive txr nm 1 (bbolt.TxView.ro st'.C) ∗ rdRest nm) $$ [Hrd]
+      icases ownDBN_isDB db γ.db st'.nm _ $$ Hdb with ⟨Hdb, #Hisdb⟩
+      ihave Hrd2 : iprop(txLive txr st'.nm 1 (bbolt.TxView.ro st'.C) ∗ rdRest st'.nm) $$ [Hrd]
       · iexact Hrd
       icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.C, st'.R.reset)) L'
@@ -427,14 +445,14 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inr ⟨HA.1, rfl⟩) n hn hRB)
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.C st'.R win false txr cm' wg' Lb L'
-        iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+        iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr) st.nm st'.nm) $$
         [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, HB⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
+        iframe Hrd Hrs; isplitr; · iexists db; iexact Hisdb
         iframe #
       -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
-      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm (st'.C, st'.R.reset)) $$ [HB]
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx st'.nm (st'.C, st'.R.reset)) $$ [HB]
       · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.C st'.tx m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
@@ -451,7 +469,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       iexists (commitSt st' st'.C st'.tx cnt'), db
       iframe Hown Hg
       try unfold batchPhys
-      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx]
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]
       isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
       · iexists hk
         iframe
@@ -481,11 +499,12 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
       try wp_auto
-      wp_apply (hBegin γ.db b db st'.S false) $$ [$Hmu $Hdb Htok] as %txr ⟨Hmu, Hdb, #Htxdbr, Hrd⟩
+      wp_apply (hBegin γ.db st'.nm b db st'.S false) $$ [$Hmu $Hdb Htok] as %txr ⟨Hmu, Hdb, #Htxdbr, Hrd⟩
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
-      ihave Hrd2 : iprop(txLive txr nm 1 (bbolt.TxView.ro st'.S) ∗ rdRest nm) $$ [Hrd]
+      icases ownDBN_isDB db γ.db st'.nm _ $$ Hdb with ⟨Hdb, #Hisdb⟩
+      ihave Hrd2 : iprop(txLive txr st'.nm 1 (bbolt.TxView.ro st'.S) ∗ rdRest st'.nm) $$ [Hrd]
       · iexact Hrd
       icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
@@ -503,14 +522,14 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
-        iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+        iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr) st.nm st'.nm) $$
         [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, HB⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
+        iframe Hrd Hrs; isplitr; · iexists db; iexact Hisdb
         iframe #
       -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
-      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm (st'.S, st'.R.reset)) $$ [HB]
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx st'.nm (st'.S, st'.R.reset)) $$ [HB]
       · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.S tx' m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
@@ -527,7 +546,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       iexists (commitSt st' st'.S tx' cnt'), db
       iframe Hown Hg
       try unfold batchPhys
-      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx]
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]
       isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
       · iexists hk
         iframe
@@ -589,7 +608,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
       $$ [$Hhkd $HRr $Hacc]
     imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win true Loc.null cm' wg' Lb L'
-      iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+      iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr) st.nm st'.nm) $$
       [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc] with ⟨Hrr, -, ⟨Hhkd, HRr⟩, Hvq, -⟩
     · simp only [↓reduceIte]
       iframe Hbs Hfkr
@@ -608,7 +627,9 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     iunfold bDBOutGM
     iunfold bDBOutGX
     iexists db, st'.S
-    iframe Hbdb Hdb Hhalf
+    iframe Hbdb Hhalf
+    isplitl [Hdb]
+    · unfold ownDB; iexists st'.nm; iexact Hdb
     unfold bStopG fkHalf fkHalfF
     icases Hfkh with ⟨⟨-, Hfkd, Hdls⟩, -⟩
     iunfold trkSide at Hhkd
