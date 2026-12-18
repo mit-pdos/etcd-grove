@@ -317,7 +317,7 @@ macro "open_tx_exit" : tactic => `(tactic| (
   · open_args
   try wp_auto
   wp_apply hClose CloseHold.tok dbl ⟨mkGs B, N, B.lvl⟩ p.ino D $$ [Hclo]
-  · simp only [closeHold]; unfold isBolt boltIno boltCloser; rw [bnsOf_mkGs]; iframe Hclo
+  · simp only [closeTok, closeHold]; unfold isBolt boltIno boltCloser; rw [bnsOf_mkGs]; iframe Hclo
     isplitr
     · iexact Hbolt
     iexists _; iapply isBoltCoreP_t0At $$ Hcore

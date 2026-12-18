@@ -117,6 +117,15 @@ S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder kn
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
   ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
 
+/-- **The database `γ` was closed** (exclusive, timeless; 2026-12-18, #92 landing 2a, SpecPlan's
+`dbClosed`): `DB.Close` gives it, on success and on an error (the database is closed either way:
+`close` runs under the locks whatever the sync's outcome), and a `Close` holding it returns `nil`, the
+token back (`DB.Close.spec` at `CloseHold.closed`: Go's `db.close()` of a closed database returns
+`nil`). The construction: half of the writer token, whose other half the closed writer slot keeps
+(`wrClosed`), so the open state of `rwlock`'s resource (the whole token) is refuted. -/
+@[no_expose] def dbClosed [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
+  ghostVar (bnsOf γ.gs γ.lvl).wtk (1 : Qp).half ()
+
 /-- **A share `q` of the writer right of `γ`, synced or not** (timeless; R4-A, #88 7467599688 and 7467886194):
 `DB.Begin` at `w = true` takes a share and holds it while the writer is live, so the whole right (`q = 1`) means no
 writable transaction is live; at `q = 1`, `s = true` means none began since a successful `DB.Sync` (every byte of the
@@ -395,6 +404,9 @@ later gets it back at once). -/
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
   unfold boltCloser; infer_instance
+@[instance] theorem dbClosed_timeless (γ : BoltName) :
+    Timeless (dbClosed (GF := GF) γ) := by
+  unfold dbClosed; infer_instance
 @[instance] theorem boltWr_timeless (γ : BoltName) (q : Qp) (s : Bool) :
     Timeless (boltWr (GF := GF) γ q s) := by
   unfold boltWr; infer_instance

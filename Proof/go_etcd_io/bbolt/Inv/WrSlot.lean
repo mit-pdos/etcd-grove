@@ -94,9 +94,11 @@ def wrHeld (B : BNs) (db : Loc) : IProp GF :=
     ⌜r.rw = true ∧ r.wq = q ∧ 1 ≤ k⌝)
 
 /-- The slot's state once the database is closed (a quarter of the closer token: `Close` gives
-`closedR` half and the store's closed `slotsOs` a quarter). -/
+`closedR` half and the store's closed `slotsOs` a quarter), with half of the writer token (2026-12-18,
+landing 2a: `Close` gives the other half to its caller, `dbClosed`, with which a later `Close` refutes
+`rwR`'s open state, which holds the whole token). -/
 def wrClosed (B : BNs) (db : Loc) : IProp GF :=
-  iprop(ghostVar B.wtk 1 () ∗ ghostVar B.clo (1 : Qp).half.half () ∗
+  iprop(ghostVar B.wtk (1 : Qp).half () ∗ ghostVar B.clo (1 : Qp).half.half () ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
     (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x))
 
@@ -183,6 +185,18 @@ theorem wr_w64_whole_half (l : Loc) (v w : w64) :
   have h := Hc.1
   exfalso; revert h
   rw [DFrac.op_own]
+  show ¬ ((1 : Qp) + (1 : Qp).half).val ≤ 1
+  simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
+
+omit hos in
+/-- A whole writer token and a half are too many. -/
+theorem wr_tok_excl_half (B : BNs) :
+    ghostVar (GF := GF) B.wtk 1 () ∗ ghostVar B.wtk (1 : Qp).half () ⊢ False := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %h
+  exfalso
+  have := h.1
+  revert this
   show ¬ ((1 : Qp) + (1 : Qp).half).val ≤ 1
   simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
 
@@ -307,7 +321,9 @@ theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s m : Bool) :
     iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
   · unfold wrClosed
     icases Hcl with ⟨Htk', -⟩
-    iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+    iexfalso; iapply wr_tok_excl_half B; isplitl [Htk]
+    · iexact Htk
+    · iexact Htk'
   · unfold wrSync
     icases Hsy with ⟨%k', Hf', -⟩
     iexfalso; iapply wr_frag_excl B.wr q k' k $$ [Hf' Hf]; iframe
@@ -614,7 +630,8 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗
       ghostVar B.clo 1 () ∗ (⌜s = false⌝ ∨ boltWrDef B 1 s) ⊢
     |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ghostVar B.clo (1 : Qp).half () ∗
-      ghostVar B.clo (1 : Qp).half.half () ∗ ⌜wdbOK w ∧ (s = true → p.cs = none → FsNoErr → wSynced w)⌝ := by
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.wtk (1 : Qp).half () ∗
+      ⌜wdbOK w ∧ (s = true → p.cs = none → FsNoErr → wSynced w)⌝ := by
   iintro ⟨#Hinv, Htk, Hclo, Hor⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
@@ -633,6 +650,7 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
         ipureintro; intro h1; exact Hok.2 (by rw [hnk]; exact hk h1)
     ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half B.clo 1 ()).1 $$ Hclo
     ihave ⟨Hc2, Hc3⟩ := (ghostVar_split_half B.clo (1 : Qp).half ()).1 $$ Hc2
+    ihave ⟨Htk, Htk2⟩ := (ghostVar_split_half B.wtk 1 ()).1 $$ Htk
     imod Hclose $$ [Ha HaM Htk Hc3 Hrw Hq] with -
     · inext; iexists n, L; iframe Ha HaM; iright; iright; iright; ileft
       unfold wrClosed; iframe
@@ -644,6 +662,8 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
     · iexact Hc1
     isplitl [Hc2]
     · iexact Hc2
+    isplitl [Htk2]
+    · iexact Htk2
     ipureintro; exact ⟨Hok.1, hsy⟩
   · unfold wrPend
     icases Hpd with ⟨%q', %k', -, -, Htk', -⟩
@@ -653,7 +673,9 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
     iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
   · unfold wrClosed
     icases Hcl with ⟨Htk', -⟩
-    iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+    iexfalso; iapply wr_tok_excl_half B; isplitl [Htk]
+    · iexact Htk
+    · iexact Htk'
   · unfold wrSync
     icases Hsy with ⟨%k', -, Hc', -⟩
     iexfalso; iapply wr_clo_excl_q B _ $$ [Hc' Hclo]; iframe

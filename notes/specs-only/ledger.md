@@ -60238,3 +60238,38 @@ Decision: new untrusted spec (proved, linked); the closed case left for `finishD
 
 Decision: new untrusted spec and predicate (statement only; the proof follows `os.CreateTemp`'s trust
 decision and item 4).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead, bbolt `DB.Close.spec`: a closed database closes again (`CloseHold.closed`, `dbClosed`); `cleanupTmpDB.spec` accepts it (branch `defrag-2a-bbolt/2026-12-18`)
+
+- **Specs.** `bbolt.DB.Close.spec` (`Spec/go_etcd_io/bbolt/DB__Close.lean`), its vocabulary `bbolt.CloseHold`,
+  `bbolt.closeHold`/`closeGot`/`closeErr` (a new case each) and `bbolt.closeTok` (new), `ApiClose.lean`;
+  `bbolt.dbClosed` (new, `Spec/go_etcd_io/bbolt/Api.lean`); `backend.backend.cleanupTmpDB.spec`.
+- **Defect.** `DB.Close.spec` needs the closer token, which the first `Close` consumes, so a database closed
+  once cannot be closed again, though Go's `db.close()` of a closed database returns `nil` (`db.go:797-800`;
+  `Close` takes the three locks and calls it). `finishDefrag` does exactly this: `cleanupTmpDB(tmpdb, tdbp)`
+  after a failed `tmpdb.Close()` and after a failed `os.Rename` (`backend.go:587,593`), with `tmpdb` closed.
+  SpecPlan's `DB.Close.spec` has the case (`dbClosed db`). Recorded as open by the entry "`cleanupTmpDB`'s spec
+  (new; the closed case open)" above.
+- **Change.**
+  - `CloseHold` gains `closed`; `closeTok hd γ` is `boltCloser γ` for the three old holders and `dbClosed γ`
+    for `closed`; `closeHold .closed = emp`, `closeGot .closed = True`, `closeErr .closed = False` (a closed
+    database's `Close` returns `nil`).
+  - The pre's `boltCloser γ` becomes `closeTok hd γ` (the same for every old holder: existing callers'
+    obligations unchanged; `closeTok` is an `abbrev`).
+  - The post gains `dbClosed γ ∗` in front, on both outcomes (`close` runs whatever the sync's outcome).
+  - `dbClosed γ` (exclusive, timeless; sealed) is half of bbolt's writer token `wtk`: the closed writer slot
+    (`wrClosed`, `Inv/WrSlot.lean`) now keeps half of it (until now all), `wr_close` gives the other half
+    to the closer; a later `Close` refutes `rwR`'s open state (the whole token) with it. Not persistent
+    (SpecPlan's is): a persistent witness would need a monotone ghost name of its own, and the uses so far
+    (`cleanupTmpDB`) need it once; the closed `Close` gives it back.
+  - `cleanupTmpDB.spec`'s pre takes `boltCloser γt ∨ dbClosed γt` in place of `boltCloser γt` (a
+    weakening of the pre; the post unchanged).
+- **Axioms.** No axiom's statement text changes, and none states `DB.Close.spec`, `closeTok` or `dbClosed`.
+  The definition change inside `isBolt` (`wrClosed`'s token share) reaches every axiom whose statement holds
+  `isBolt` (through the backend's predicates: the bootstrap axioms and those `etc/tcb-baseline.txt` records
+  with the backend's vocabulary): their fingerprints change, their text and polarity do not (`isBolt`'s
+  invariants with the closed slot keeping half the token are as true of bbolt as with the whole: it is ghost
+  bookkeeping of a state no axiom names). To re-record at landing, with approval (not done here).
+
+Decision: proposed with the proof (bbolt's proof and its callers updated); the fingerprint re-record is
+the coordinator's.

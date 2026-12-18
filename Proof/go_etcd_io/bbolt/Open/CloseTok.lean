@@ -224,7 +224,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; ⌜Q err ∨ ¬ FsNoErr⌝ }} := by
+    {{ (err : GoInterface), RET #err; dbClosed γ ∗ ⌜Q err ∨ ¬ FsNoErr⌝ }} := by
   wp_start as ⟨#Hdb, Hclo⟩
   iunfold boltCloser at Hclo
   unfold isBolt isBoltDef isBoltP
@@ -252,7 +252,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
   imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false $$ [Hslot Htk Hclo]
-    with ⟨%w, Hwo, Hclo, Hclo4, %Hwok⟩
+    with ⟨%w, Hwo, Hclo, Hclo4, Hdc, %Hwok⟩
   · iframe; iframe #; ileft; ipureintro; rfl
   obtain ⟨Hwok, -⟩ := Hwok
   try wp_auto
@@ -401,6 +401,8 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     iframe
   try wp_auto
   iapply HΦ
+  isplitl [Hdc]
+  · iunfold dbClosed; iexact Hdc
   ipureintro; exact hv
 
 /-- **`db.Close()` by the closer token's holder, nothing about the file**: `DB.Close.spec`'s case
@@ -411,13 +413,68 @@ theorem DB.Close.wp_tok
     (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; True }} := by
+    {{ (err : GoInterface), RET #err; dbClosed γ }} := by
   iintro %Φ Hpre HΦ
   iapply DB.Close.wp_proofQ (fun _ => True) trivial (DB.close.spec_ownedQ_of hOwned) hSyncR db γ $$ Hpre
   inext
-  iintro %err -
+  iintro %err ⟨Hdc, -⟩
   iapply HΦ
-  itrivial
+  iexact Hdc
+
+/-- **`db.Close()` of a closed database** (2026-12-18, #92 landing 2a: `DB.Close.spec`'s case `closed`):
+`rwlock`'s resource is `closedR` (its open state holds the whole writer token, which the caller's
+`dbClosed`, half of it, refutes); `close` sees `opened` false (`closedR`'s half, `DB.close.spec_closed`)
+and returns `nil`; the locks' resources go back unchanged. -/
+theorem DB.Close.wp_closed
+    (hClosed : DB.close.spec_closed (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
+    {{ isBolt (GF := GF) db γ ∗ dbClosed γ }}
+      (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
+    {{ (err : GoInterface), RET #err; ⌜err = interface.nil⌝ ∗ dbClosed γ }} := by
+  wp_start as ⟨#Hdb, Hdc⟩
+  iunfold dbClosed at Hdc
+  unfold isBolt isBoltDef isBoltP
+  icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, -⟩
+  unfold isBoltCoreP
+  icases Hcore with ⟨-, -, -, #Hpkg, -, -, ⟨%γHml, #Hml⟩, #Hmm, -, -, -⟩
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  wp_auto
+  wp_bind (App (Val wrapDefer) _)
+  wp_apply wp_with_defer as %defer defer
+  try wp_auto
+  wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hrw] as ⟨Hrwl, HW⟩
+  iunfold rwR at HW
+  icases HW with (⟨Htk, -⟩ | Hcl)
+  · iexfalso; iapply wr_tok_excl_half (bnsOf γ.gs γ.lvl); isplitl [Htk]
+    · iexact Htk
+    · iexact Hdc
+  try wp_auto
+  wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
+  try wp_auto
+  wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hsync $Hmm] as ⟨Hmml, >HP⟩
+  try wp_auto
+  iunfold closedR at Hcl
+  icases Hcl with ⟨Hcls, Hclo, %C, %fl, %ms, Hcur, Hst, Hgfl, Hgmap, Hmf, Hgout, Hgwv, Hop, Hfli, Hwa⟩
+  try wp_auto
+  wp_apply hClosed db (DFrac.own (1 : Qp).half) $$ [Hop] as Hop
+  try wp_auto
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml HP]
+  try wp_auto
+  wp_apply sync.Mutex.wp_Unlock _ _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk HR]
+  try wp_auto
+  rw [show (⟨γ.gs.getD 28 default, γ.gs.getD 29 default, γ.gs.getD 30 default,
+    γ.gs.getD 31 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
+  wp_apply sync.Mutex.wp_Unlock (bnsOf γ.gs γ.lvl).rwl _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hclo
+    Hcur Hst Hgfl Hgmap Hmf Hgout Hgwv Hop Hfli Hwa]
+  · iunfold rwR; iright; iunfold closedR
+    iframe Hcls Hclo
+    iexists C, fl, ms
+    iframe
+  try wp_auto
+  iapply HΦ
+  isplitr
+  · ipureintro; rfl
+  iunfold dbClosed; iexact Hdc
 
 end proof
 

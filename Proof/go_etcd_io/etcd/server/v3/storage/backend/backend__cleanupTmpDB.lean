@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__cleanupTmpDB.lean` (landing 2a). `tmpdb.Close()`
-at bbolt's holder `tok` (the closer token alone), then `os.RemoveAll(d/bn)` (`specSubS`, no claims below: the
+at bbolt's holder `tok` (the closer token alone) or `closed` (the database closed already), then `os.RemoveAll(d/bn)` (`specSubS`, no claims below: the
 name holds no directory), each error logged. Lean-first (no Rocq counterpart).
 -/
 module
@@ -51,9 +51,22 @@ theorem backend.backend.cleanupTmpDB.wp_proof
   · iPkgInit
   ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
+  -- the holder: the closer token (`tok`), or the database closed already (`closed`)
+  ihave Hhd : (∃ hd : bbolt.CloseHold GF, bbolt.closeTok hd γt ∗ bbolt.closeHold hd γt i ∅) $$ [Hcl]
+  · icases Hcl with (Hcl | Hcl)
+    · iexists bbolt.CloseHold.tok
+      simp only [bbolt.closeTok, bbolt.closeHold]
+      isplitl [Hcl]
+      · iexact Hcl
+      · iempintro
+    · iexists bbolt.CloseHold.closed
+      simp only [bbolt.closeTok, bbolt.closeHold]
+      isplitl [Hcl]
+      · iexact Hcl
+      · iempintro
+  icases Hhd with ⟨%hd, Hcl, Hch⟩
   wp_auto
-  wp_apply (hClose (.tok) tmpdb γt i ∅) $$ [$Hit $Hino $Hcl] as %cerr -
-  · iunfold bbolt.closeHold; iempintro
+  wp_apply (hClose hd tmpdb γt i ∅) $$ [$Hit $Hino $Hcl $Hch] as %cerr -
   ihave Hcl0 : osClaimsW (GF := GF) [] $$ []
   · iunfold osClaimsW; iapply BigSepL.bigSepL_nil.2; iempintro
   try wp_auto

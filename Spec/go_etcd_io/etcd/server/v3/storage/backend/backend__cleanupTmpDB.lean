@@ -4,15 +4,14 @@ defragmentation's temporary database and removes its file, logging (zap's `Logge
 either. Called on every failed or aborted defragmentation (`defragBlocking`, `defragNonBlocking`,
 `finishDefrag`).
 
-The temporary database open: its handle, its inode and the closer token (`DB.Close.spec` at the holder
-`tok`, which says nothing of the file: it is removed next). Its file at `tdbp = d/bn`: the directory `d`'s
+The temporary database open, with the closer token (`DB.Close.spec` at the holder `tok`, which says
+nothing of the file: it is removed next), or closed already (`dbClosed`, from an earlier `Close`:
+`DB.Close.spec` at `closed`, 2026-12-18); its handle and its inode either way. Its file at `tdbp = d/bn`: the directory `d`'s
 shared path, the whole claim on the name `bn` (holding no directory: `createDefragTmpDB`'s file, or nothing)
 and the whole call permission (`os.RemoveAll.specSubS` with no claims below). The logger: the backend's
 `lg` field and its logger. Post: the path and the call permission back, the claim on `bn` with some of the
-entries it held (the file still there or gone). Not covered: a temporary database already closed
-(`finishDefrag`'s calls after `tmpdb.Close()`, `backend.go:587,593`), which needs bbolt's `DB.Close` on a
-closed database (SpecPlan's `dbClosed`; not in the main tree's `DB.Close.spec`). Lean-first (no Rocq
-counterpart).
+entries it held (the file still there or gone). The closed case covers `finishDefrag`'s calls after
+`tmpdb.Close()` (`backend.go:587,593`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -44,7 +43,7 @@ abbrev backend.backend.cleanupTmpDB.spec : Prop :=
   NameOk bn → (∀ J, h.cur !! bn ≠ some (.dir J)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
-      bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt i ∗ bbolt.boltCloser γt ∗
+      bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt i ∗ (bbolt.boltCloser γt ∨ bbolt.dbClosed γt) ∗
       osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗
       osNames j (.only [bn]) (DFrac.own 1) h ∗ osCallPerm (callKey R d) 1 }}
     (App (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"cleanupTmpDB")) (Val #tmpdb))
