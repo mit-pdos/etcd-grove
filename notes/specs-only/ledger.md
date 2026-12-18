@@ -60173,3 +60173,17 @@ Decision: approved, coordinator-E, #92 (both changes).
 - **Axioms.** None of these is an axiom or in an axiom's statement text; the definitions changed are `Proof/`'s.
 
 Decision: applied with the landing-1 port (untrusted; coordinator-E approved the inoCur design, #92).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: `defragdb`'s spec (new) and `defragFits` (branch `defrag-2a-tmpdb/2026-12-18`)
+
+- **Specs.** `backend.defragdb.spec` (new, `Spec/go_etcd_io/etcd/server/v3/storage/backend/defragdb.lean`); the
+  premise `defragFits` (new, `backend/DefragDefs.lean`).
+- **Defect.** None (a new spec). The shape is `defragdbAndTrackLastKeys.spec`'s (a parameter triple for the one
+  `odb.Begin(false)`, the temporary database owned and empty), without the registry and the recorded keys.
+- **Change.** The post on `nil`: the temporary database's committed data is the live read's `D` (`Pd D`), its
+  writer right unsynced (`boltWr γt 1 false`). Premise `defragFits` (every bucket name accepted by
+  `CreateBucketIfNotExists`, every entry by `Put`: `bulkFits` for every bucket, needed for `bulkFits`'s reason,
+  the defer order). Discharge from the live data: every committed bucket and entry passed those checks.
+- **Axioms.** None: no axiom states or reaches it.
+
+Decision: new untrusted spec (proved, linked).
