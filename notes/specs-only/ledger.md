@@ -60652,3 +60652,92 @@ Decision: plan of record for 2a-bis (coordinator-E's delegate, #92, 2026-12-18);
   `underlyingErrorIs`, `underlyingError` and trusts `runtime_rand`.
 
 Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; runtime_rand a primitive model)
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B1 `b.db`'s fourth quarter and the generation pin are `defragMu`'s resource (`defragRes`, `defragMuOk` in `isBackend`); B2 the mark back to `Option Data` (branch `defrag-2abis/2026-12-18`; items B1, B2 of "what 2a leaves open")
+
+- **Specs.** The definitions `defragRes` (moved from `DefragOk.lean` to `InvBackend.lean`, `True` before), `defragMuOk`
+  (new), `bmGuard`, `srdRight`, `dmarkOk` (in place of `dmarkOkAt`), `dmarkStop`, `cmtBody` (plain), `isBackendX`,
+  `isBackendXH` (so `isBackend`), `isBackendS`, `isBackendSG` (`HooksLaws.lean`), `isBackendNH` (`HooksLoeb.lean`),
+  `defragOk` (`DefragOk.lean`), `dmarkFresh` (`NewAlloc.lean`); the specs `backend.backend.finishDefrag.spec` (post) and,
+  through `defragRes`/`defragOk`, `defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec` (text
+  unchanged); the swap laws `swap_back`, `swap_back_own`, `swap_enter_inv`, `swap_advance` (statements: no mark).
+- **Defect.** (B1) `b.db`'s fourth quarter was the safe-range delete right's (`srdRight`, `safeRangeDeleteMu`'s
+  resource): `defragBlocking` takes no `safeRangeDeleteMu` (`backend.go:635-697`) and a compaction holds a reader's
+  share of the right for its whole job, so the blocking swap could not hold `b.db` whole. (B2) The mark recorded the
+  generation (`Gen × Option Data`) and pinned the plain commit invariant's open case to it, and `swap_enter_inv` took
+  the mark's writer half: the blocking swap holds no share of the mark, and deleters' shares may be out during it.
+- **Change.**
+  - `defragRes γ P b := ∃ db, b.db ↦{¼} db ∗ genCurAt γ.db ⅛ db` (`b.defragMu`'s resource: every defragmentation holds
+    `defragMu` for the whole call, `backend.go:501-511`); `bmGuard γv b q := ∃ db, b.db ↦{bmQ q} db ∗ genCurAt γv (q/8)
+    db` (the guard's quarter of `genCur` split: an eighth `b.mu`'s, an eighth `defragMu`'s; `eighth_add_eighth`).
+    `genCur`'s holders: the commit invariant ½, the batch lock ¼, `b.mu`'s guard ⅛, `defragRes` ⅛. With `b.mu`'s write
+    lock the defragmenter holds `b.db` whole and the ¼ the swap laws take; without it, `defragRes` names the current
+    generation (`defragRes_gen`: its `genAt`, the bulk read's names) and its eighth at `some _` refutes the swap case
+    (`dmark_begin`).
+  - `defragMuOk γ P b := ∃ γm, sync.isMutex γm (bF "defragMu" b) (defragRes γ P b)`, a named sub-predicate of
+    `isBackend*`'s file conjunct: `(∃ path, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b)` (not a new top-level
+    conjunct: m1's `WriterFreshRestBridgeLinked` destructures `isBackendS` positionally and reframes the conjunct whole,
+    `#H20`). `New` initializes `defragMu` (`sync.init_Mutex`) beside `safeRangeDeleteMu`, in `backend_initGuardedInH`
+    (its premise gains `b.defragMu ↦ zero` and the eighth `genCurAt γv ⅛ db`, which `newBackend` splits off the guard's
+    quarter). `isBackendS_defragMuOk`, `isBackend_defragMuOk` read it. `defragOk` loses its `isMutex` (now
+    `isBackend`'s).
+  - `srdRight γ b q := ghostVar γ.dmark (q/2) none` (`dmark : ghostVar (Option Data)`): the approved delete-right shape.
+    It still names `γ`, so `srSlot γ b` and the six text-only m1 edits of 2a stay (nothing reverted).
+  - `dmarkOk γ P Dc := ∃ m o, ghostVar γ.dmark ½ m ∗ ghostVar γ.dpd ½ o ∗ ⌜dmFacts P m o Dc⌝`; `dmarkStop γ := ∃ m o, …`;
+    `cmtBody` (plain): `(∃ Dc gd, (dbHalfAt γ.db gd Dc ∨ (genCur γ.db ½ none ∗ swpTok γ.db ½ Dc)) ∗ fkRd … ∗ cmtRegs … ∗
+    dmarkOk γ P Dc) ∨ (bStopped γ ∗ dmarkStop γ)` (the swap case loses `dmarkSw`; the open case keeps naming its
+    generation for the openers' agreement, as before 2a's mark).
+  - `swap_enter_inv` takes no mark and gives no mark facts (`dmark_swapFacts`, new, reads them during the swap from the
+    swapper's `swpTok` half); `swap_back`, `swap_back_own`, `swap_advance` give no mark half.
+  - `finishDefrag.spec`'s post: `bmGuard γ.db b 1 ∗ defragRes γ P b` in place of `∃ db', b.db ↦{bmQ 1} db' ∗
+    genCurAt γ.db ¼ db' ∗ b.db ↦{¼} db' ∗ ∃ gd' m, ⌜gd'.db = db'⌝ ∗ ghostVar γ.dmark ½ (gd', m)`; its pre's `b.db ↦{¼}`
+    is `defragRes`'s quarter (documentation).
+  - `DefragMark.lean` restated: `dmarkOk_raise`, `dmarkOk_clear`, `defragRes_gen` (in place of `dmark_gen`), `dmark_arm`,
+    `dmark_clear`, `dmark_facts`, `dmark_swapFacts` (new), `dmark_armObs`, `dmark_begin` (takes and gives back a share
+    `genCur γ.db q (some gd)`, `defragRes`'s eighth, instead of refuting the swap case through the mark).
+- **Crash and m1 files.** None touched. `cmtBodyK`/`cmtBodyLast`, `BMode.crash`, `bModeTag`, `tagIno` unchanged; in
+  crash mode `defragRes`'s eighth of `genCur` is allocated as in plain mode (it splits `b.mu`'s guard's quarter, which is
+  mode-independent). `srSlot γ b` kept (the six m1 edits of 2a stay: `srdRight` still names `γ`).
+- **Axioms.** No statement text. Meaning: `isBackend`/`isBackendS` gain `defragMuOk` (POS in the bootstrap axioms'
+  posts, `Serve_dist`, `leaseTimeToLive.implOk`; neg in their pres): its producer is the proved `New` (the only
+  allocation of `defragMu`'s mutex, `NewAlloc.lean`), as for every conjunct of `isBackend`. `bmGuard`'s and `cmtBody`'s
+  meanings change inside the backend's own invariants (only the proved backend produces or opens them).
+
+Decision: approved (B1, B2: coordinator-E's delegate, #92, 2026-12-18, "what 2a leaves open"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B3 `kpOut` and the `readTx` fields: NOT built (a finding)
+
+- **Specs.** `backend.kpOut` (`KeepOpen.lean`), through it `batchTxBuffered.unsafeCommit.spec`; `finishDefrag.spec`'s pre.
+- **Defect.** `kpOut` gives out `rtxOf ↦ null` and keeps the shared read transaction's buffer (`ownRB … R.reset`), buckets
+  map and `WaitGroup` inside its resume; `finishDefrag` writes them (`b.readTx.reset()`, `backend.go:613`), so a caller
+  of the keep-open stop cannot pass them to `finishDefrag.spec`.
+- **Finding (why the approved fix is not a spec edit only).** Giving the fields out is easy; taking them back is not. The
+  two continuations leave different buffers: the catch-up's error path (`backend.go:777-779`) begins the transactions
+  again without a reset, so the buffer is `R0 := st.R.reset` (the stop's own reset, `batch_tx.go`'s `unsafeCommit`), while
+  `finishDefrag` resets once more: `R0.reset`. `RBuf.reset` is not idempotent (`bksReset` keeps the used buckets at `[]`;
+  a second reset drops them: `R0.reset.bks = ∅`, as Go's `txBuffer.reset` deletes the buckets with `used == 0`), and the
+  buffer's ownership is physical (`ownBks`: the Go map's keys). The resume's proof closes the readers' interval with
+  `rtRes_cm_closeX`/`rtRes_cm_close(V)`, `commit_ghost` and `commitSt`, which fix the new buffer at `R.reset`; a resume that
+  takes the fields at `R0.reset` needs those lemmas generalized to a target buffer `R2` with the facts their proofs use
+  of `R.reset` (`RBuf.Wf`, `idsOk`, `rbClean`, `safeRv`, the same `ver`; all hold of `R.reset.reset`), and `commitSt`/
+  `commit_ghost`'s session at `R2`.
+- **Proposed change** (for approval, not built): `kpOut` gives `ownRB (rbufOf (baseOf rt)) (st'.R.reset) ∗
+  rbktOf (baseOf rt) ↦ cm' ∗ cm' ↦$ ∅ ∗ rwgOf (baseOf rt) ↦ wg' ∗ wg' ↦ zero` (with `∃ cm' wg'`); its resume takes
+  `∀ R2 cm'' wg'', ⌜R2 = R0 ∨ R2 = R0.reset⌝ → ownRB … R2 -∗ rbktOf ↦ cm'' -∗ cm'' ↦$ ∅ -∗ rwgOf ↦ wg'' -∗ wg'' ↦ zero -∗ …`;
+  the read side's closing lemmas generalized as above (`ReadSide.lean`, `CommitLemmas.lean`: internal, untrusted).
+- **Axioms.** None.
+
+Decision: open (finding; the generalization is a read-side refactor in `ReadSide.lean`'s cone, reported to coordinator-E).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `createDefragTmpDB` over `os.CreateTemp`: NOT proved (blocked)
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (statement unchanged).
+- **Finding.** Besides B5 (the call permission's share and `PathFits`, proposals below), the proof needs bbolt's `Open`
+  with a caller's `OpenFile`: `createDefragTmpDB` opens the temporary database with `options.OpenFile` returning the
+  file `os.CreateTemp` made (`backend.go:525-531`), while bbolt's proved `Open.spec` takes options with `OptsM.ok`, whose
+  `o.openFile = func.nil` (`Spec/go_etcd_io/bbolt/Options.lean`: "a later proof of [defrag] needs `OptsM.ok` to admit a
+  custom `OpenFile` with a contract over OsFs, the user's decision then"). That is a new variant of a proved bbolt spec
+  (untrusted) and its proof over bbolt's `Open` (`Proof/go_etcd_io/bbolt/Open.lean`), beyond this landing.
+- **Axioms.** None.
+
+Decision: open (needs B5's approval and the decision on bbolt's `Open` with a caller's `OpenFile`).
