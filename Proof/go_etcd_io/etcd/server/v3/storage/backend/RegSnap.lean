@@ -155,7 +155,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
   rotate_left
   · -- (#92 landing 2b-3 stage 2) the swapping case: the registration goes into its registrations
     iunfold cmtSwapL at Hsw
-    icases Hsw with ⟨Hgn, Hrt, %Dc, %Dl, %io, %gd, Hsg, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hdm⟩
+    icases Hsw with ⟨Hgn, Hrt, %Dc, %Dl, %io, %gd, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hdm⟩
     iunfold cmtRegs at Hregs
     icases Hregs with ⟨%gm, %gc, %c, %M, >#Hn, >Hc, >Hm, Hes⟩
     obtain ⟨i, hi⟩ := nat_key_fresh M
@@ -166,7 +166,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
     icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
     imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
     ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
-    imod Hclose $$ [Hgn Hrt Hsg Hq Hh HK Hlast Hdm Hc Hm Hes HR HsR2 HsQ2] with -
+    imod Hclose $$ [Hgn Hrt Hq Hh HK Hlast Hdm Hc Hm Hes HR HsR2 HsQ2] with -
     · inext
       ileft
       iunfold cmtBodyLast
@@ -174,7 +174,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
       iunfold cmtSwapL
       iframe Hgn Hrt
       iexists Dc, Dl, io, gd
-      iframe Hsg Hq Hh HK Hlast Hfk0 Hdm
+      iframe Hq Hh HK Hlast Hfk0 Hdm
       iunfold cmtRegs
       iexists gm, gc, c, M.insert i (γR, γΨ, c)
       iframe Hn Hc Hm

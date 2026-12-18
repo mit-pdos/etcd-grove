@@ -607,9 +607,9 @@ theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
       iframe Hnc Hs
       iapply Hpost $$ Hd1
     · iunfold cmtSwapL at Hsw
-      icases Hsw with ⟨Hg, Hr, %Dc, %Dl, %i, %gd, Hsg, Hi, Hrec, HK, Hlast, Hfk0, Hregs, >Hdm⟩
+      icases Hsw with ⟨Hg, Hr, %Dc, %Dl, %i, %gd, Hi, Hrec, HK, Hlast, Hfk0, Hregs, >Hdm⟩
       imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
-      imod Hclose $$ [Hg Hr Hsg Hi Hrec HK Hlast Hfk0 Hregs Hdm] with -
+      imod Hclose $$ [Hg Hr Hi Hrec HK Hlast Hfk0 Hregs Hdm] with -
       · inext
         ileft
         iunfold cmtBodyLast
@@ -617,7 +617,7 @@ theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         iunfold cmtSwapL
         iframe Hg Hr
         iexists Dc, Dl, i, gd
-        iframe Hsg Hi Hrec HK Hlast Hfk0 Hregs Hdm
+        iframe Hi Hrec HK Hlast Hfk0 Hregs Hdm
       imodintro
       iframe Hnc Hs
       iapply Hpost $$ Hd1
