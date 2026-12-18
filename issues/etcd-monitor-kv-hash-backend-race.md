@@ -59,3 +59,10 @@ zero-interval proof does not execute the load. The same test on the project
 pin `3677461a6303` reports the write at `server.go:1142` and read at
 `server.go:2332`. A local control with the read lock around the call
 passed five consecutive runs on both versions.
+
+## Fix
+
+The [fork change](https://github.com/upamanyus/etcd/commit/a495219401b07b42ab3b6c76d08e424bfe5a8636)
+on `upamanyus/etcd` branch `fix/monitor-kv-hash-bemu-codex1` adds the regression
+test and holds `bemu.RLock` across verification. It is based on `3677461a6303`.
+The monitor-enabled snapshot test passed five runs under `-race` on this commit.
