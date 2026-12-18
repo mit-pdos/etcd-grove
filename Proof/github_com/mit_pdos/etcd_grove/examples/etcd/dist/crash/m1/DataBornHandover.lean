@@ -534,7 +534,7 @@ theorem dataBorn_handoverN (c : DataNU) (img : GooseLocalGS GF → w64 → backe
               (fun w' d' => RestDBwFN c img eqD (NR' L') w' L' d')⌝ ∗
         DS ∗ tokD ∗
         codeDFB c img eqD L γd γf (walLbN NR L γf) bk ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro _ Hho Hpre
   iunfold backendHoB at Hho

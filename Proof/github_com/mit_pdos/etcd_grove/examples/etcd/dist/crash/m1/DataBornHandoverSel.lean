@@ -551,7 +551,7 @@ theorem dataBorn_handoverAt_runCode_sel (c : DataNU) (img : GooseLocalGS GF → 
         DS ∗ tokD ∗
         selectedRunCode c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) γA ∗
         (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
@@ -623,7 +623,7 @@ theorem dataBorn_handoverAt_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
         DS ∗ tokD ∗
         selectedActive c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) γA ∗
         (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin #Hmem HO Hho Hpre

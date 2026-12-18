@@ -429,7 +429,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     iunfold preFinB_U at Hpf
     icases Hpf with ⟨%γf1, %g1, #Hbd1, %hgn1, Hpf⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -483,7 +483,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -532,7 +532,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -697,7 +697,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       (fun γf => by iintro ⟨#HB, #Hn⟩; iunfold nrBOf; iexists w; iframe HB Hn)
       $$ Hj Hrd [Hcl] Hda'
-      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
+      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend, -⟩
   · iExactEq Hcl; simp only [memberDataNU]
   ihave #Hclosed : bootClosed (hG := ⟨G, Robust.atCtxD L⟩) g.γb $$ []
   · iapply Hclb; ipureintro; exact hnr

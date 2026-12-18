@@ -2,7 +2,6 @@
 module
 
 public import Proof.os.CreateTempAttempt
-public import Proof.os.OpenFileExclS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapNames
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
@@ -524,7 +523,7 @@ open Iris.ProgramLogic Iris.Std
 /-- One attempt in CreateTemp's loop. Keep the chosen claim split on
 success for the copy and rename. On error the idle ticket is reusable
 immediately, including for another attempt at the same name. -/
-theorem wp_defragTmp_attempt
+theorem wp_defragTmp_attempt (hOpen : os.OpenFile.specCreateExclSnc (GF := GF) (hG := hG))
     (R : Roots) (dir b : GoString) (J : Ino) (dq : DFrac) (qc : Qp)
     (γ : GName) (N : Namespace) (hN : ↑N ⊆ osAuMask) (hb : b ∈ defragTmpList)
     (flag : w64) (perm : w32) (hx : OpenExclOk (flag ||| W64 0x80000).toNat)
@@ -554,7 +553,7 @@ theorem wp_defragTmp_attempt
   ihave Hau := defragTmp_au L J γ N hN b h $$ [$Hi $Hg]
   imodintro
   iapply wp_fupd
-  wp_apply os.OpenFile.wp_proofCreateExclSnc dir b flag perm R J dq h (1 : Qp).half (1 : Qp).half qc
+  wp_apply hOpen dir b flag perm R J dq h (1 : Qp).half (1 : Qp).half qc
       (fun o => iprop(ghostVar γ (1 : Qp).half (some (b, tmpAfter J b h o)) ∗ crMeta o))
       hx hok (Qp.half_add_half 1) hpm
     $$ [$Hpkg $Hos $Hsi $Hp $Hc $Hn $Hau] as %f %err ⟨Hp, Hc, %o, ⟨Hg, Hm⟩, Ho, -, Hres⟩
