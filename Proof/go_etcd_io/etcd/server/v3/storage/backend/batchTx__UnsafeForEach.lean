@@ -34,7 +34,7 @@ theorem backend.batchTx.UnsafeForEach.wp_proof
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   iunfold ownWTxG at Hwtx
   wp_auto
-  wp_apply (hfe st.tx γ.db 1 (wView st.C st.S G) bk bi fn I E (fun _ => rfl)) $$ [Hwtx HI]
+  wp_apply (hfe st.tx st.nm 1 (wView st.C st.S G) bk bi fn I E (fun _ => rfl)) $$ [Hwtx HI]
     as %err ⟨Hwtx, Hres⟩
   · iframe Hwtx HI; iframe #
     iintro !> %i %e %k %v %He

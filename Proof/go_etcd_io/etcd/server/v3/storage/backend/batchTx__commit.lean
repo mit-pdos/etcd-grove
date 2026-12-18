@@ -501,7 +501,7 @@ theorem backend.batchTx.commit.wp_proofG
   unfold histSpec
   unfold btW
   icases Hw with ⟨Htxf, Hpend, Hwtx⟩
-  icases ownWTx_live st.tx γ.db st.C st.S $$ Hwtx with ⟨%Tw, Hlive, Hback⟩
+  icases ownWTx_live st.tx st.nm st.C st.S $$ Hwtx with ⟨%Tw, Hlive, Hback⟩
   icases persistent_entails_right (txLive_nonnull st.tx st.nm 1 Tw) $$ Hlive with ⟨%Hnn, Hlive⟩
   ihave Hwtx := Hback $$ Hlive
   wp_auto

@@ -34,7 +34,7 @@ set_option maxHeartbeats 0 in
 theorem backend.newBatchTxBuffered.wp_proof
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
     backend.newBatchTxBuffered.spec (GF := GF) (hG := hG) := by
-  intro b rt db lim γrw γd D
+  intro b rt db lim γrw γv γd D
   wp_start as ⟨#Hbc, #Hrt, #Hlim, %Hlimp, Hhk, Hrtx, #Hrw, Hst, Hmu, Hown, Hwr, Htok⟩
   wp_auto
   wp_apply wp_map_make1 (K := w64) (V := Loc) as %m0 Hm0

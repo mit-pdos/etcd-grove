@@ -425,7 +425,7 @@ theorem batchFree_initG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W P
     monoNatAuthOwn γ.wbc 1 0 ∗ ghostVar γ.used (1 : Qp).half 0 ∗
     dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
     trkSide γ P (st0 D wtx) ∗ fkHalf γ P (st0 D wtx) ∗ W ∗ Pk ∗ bDB γ db ∗ bufRc (st0 D wtx) ∗
-    rtBL γ P b nm ((st0 D wtx).C, (st0 D wtx).R) ∗
+    rtBL γ P b (st0 D wtx).nm ((st0 D wtx).C, (st0 D wtx).R) ∗
     -- (backend-il item (i); I-B, I-L) the lock's view-indexed resource at the first state's view
     Pr (rbData P (st0 D wtx).S) ∗ G (st0 D wtx).S ⊢
     batchFreeG (GF := GF) G γ P W Pk b t Pr := by
@@ -1179,7 +1179,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · inext; unfold tmTok; iframe
   -- (I-B; D67 step 1c) the batch lock's slot of `txMu`: the one the readers' tokens leave
   icases rep_le1 _ rdSlotsN (by have := rdSlotsN_add_one; omega) _ $$ Htms with ⟨Htms, Htm1⟩
-  ihave HrB : rtBL γ P b nm ((st0 D wtx).C, (st0 D wtx).R) $$ [HphB Htm1]
+  ihave HrB : rtBL γ P b (st0 D wtx).nm ((st0 D wtx).C, (st0 D wtx).R) $$ [HphB Htm1]
   · unfold rtBL rtHeldBL
     iexists rtx, rt, tm
     rw [show (((st0 D wtx).C, (st0 D wtx).R) : RView) = rv0 D from rfl]

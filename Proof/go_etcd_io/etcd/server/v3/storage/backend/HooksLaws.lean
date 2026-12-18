@@ -58,9 +58,9 @@ def isBackendSG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk Pkh Sv
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+    bDB γ db ∗ ⌜P.Wf⌝ ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     hkcLaw γ P W Pk ∗
     (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf))

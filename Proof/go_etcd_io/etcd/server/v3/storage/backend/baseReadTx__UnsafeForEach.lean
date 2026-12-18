@@ -79,7 +79,7 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
     (hFE : backend.txReadBuffer.ForEach.spec (GF := GF) (hG := hG))
     (hfe : backend.unsafeForEach.spec (GF := GF) (hG := hG)) :
     backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  intro γ P base dq rtx rv q bk bi fn I E
+  intro γ P base dq rtx nm rv q bk bi fn I E
   wp_start as ⟨Hrd, #Hbk, HI, #Hf⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

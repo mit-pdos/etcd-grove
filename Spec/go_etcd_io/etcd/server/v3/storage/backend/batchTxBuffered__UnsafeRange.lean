@@ -43,7 +43,7 @@ abbrev backend.batchTxBuffered.UnsafeRange.spec : Prop :=
       key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗
       kvsOutRd st.nm st.tx keys vals (cursorRange (bktEnts (bktOf st.S bi.name)) kb eb limit) ∗
       □ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB st.nm st.tx s v -∗ batchLocked γ P b st' c -∗
-          ⌜st'.tx = st.tx⌝ -∗
+          ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ -∗
           ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ batchLocked γ P b st' c)) }}
 
 end spec

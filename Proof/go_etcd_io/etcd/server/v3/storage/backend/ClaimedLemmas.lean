@@ -648,12 +648,12 @@ theorem batchGhostAt_clr (γ : BNames) (P : BParams) (st : BSess) (fr c : Bool)
   iintro ⟨Hv, %n, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk, Hfk, #Hbr, %Hok⟩
   ihave Hk := trkSide_clr γ P st c hT $$ Hk
   iapply (show iprop(batchViewQ (GF := GF) γ P st ∗
-      ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false) ∗
+      ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false, st.nm) ∗
         ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         trkSide γ P st.clrCw ∗ fkHalf γ P st ∗ bufRc st ∗ ⌜bgOk P st fr n w u⌝) ⊢
     iprop(batchViewQ (GF := GF) γ P st.clrCw ∗
-      ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.clrCw.C, st.clrCw.R) : RView), false) ∗
+      ∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.clrCw.C, st.clrCw.R) : RView), false, st.clrCw.nm) ∗
         ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         trkSide γ P st.clrCw ∗ fkHalf γ P st.clrCw ∗ bufRc st.clrCw ∗ ⌜bgOk P st.clrCw fr n w u⌝) from .rfl)

@@ -122,7 +122,7 @@ theorem backend.batchTx.unsafePut.wp_proof
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hBucket st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
+  wp_apply (hBucket st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
@@ -146,7 +146,7 @@ theorem backend.batchTx.unsafePut.wp_proof
     wp_auto
     ispecialize Hback $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf
     wp_join_done
-  wp_apply (hPut st.tx γ.db st.C st.S G bkt bi.name (G bi.name) m key value kb vb dk rfl Hm Hk0 Hk1)
+  wp_apply (hPut st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m key value kb vb dk rfl Hm Hk0 Hk1)
     $$ [$Hwtx $Hwb $Hkey $Hval] as %err ⟨Hkey, Hres⟩
   icases Hres with (⟨%Hok, Hwtx⟩ | ⟨%Hbig, -⟩)
   rotate_left

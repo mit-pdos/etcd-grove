@@ -32,7 +32,7 @@ theorem backend.batchTxBuffered.UnsafeRange.wp_proof
   intro γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit Hend c
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, HendKey⟩
   ihave #Hacc : (□ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB st.nm st.tx s v -∗
-      batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx⌝ -∗
+      batchLocked γ P b st' c -∗ ⌜st'.tx = st.tx ∧ st'.nm = st.nm⌝ -∗
       ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ batchLocked γ P b st' c)) : IProp GF) $$ []
   · iintro !> %s %v %st' Hr Hl %Htx
     iapply batchLocked_rdB γ P b st st' s v c $$ [$Hr $Hl]

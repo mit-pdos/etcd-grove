@@ -35,23 +35,24 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 `_kv` spec `DB.Begin_kv`). -/
 private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) :
-  ∀ (db : Loc) (γ : DBNames) (D : backend.Data) (w : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ D ∗ (if w then wrTok γ else threadTok) }}
+  ∀ (db : Loc) (γv : VDB) (γ : DBNames) (D : backend.Data) (w : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γv γ D ∗ (if w then wrTok γ else threadTok) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #w))
-  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); ownDB db γ D ∗ isDB db γ ∗
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); ownDBN db γv γ D ∗ isDB db γ ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ (if w then wrTok γ else threadTok)) ∨
        (⌜err = GoInterface.nil⌝ ∗ backend.txDB tx γ db ∗
         (if w then ownWTx tx γ D D else txLive tx γ 1 (bbolt.TxView.ro D) ∗ rdRest γ))) }} := by
-  intro db γ D w
+  intro db γv γ D w
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.ownDB, onFs_none hfs]
-    iintro %Φ ⟨-, H, -⟩ HΦ
+  · simp only [backend.ownDBN, onFs_none hfs]
+    iintro %Φ ⟨-, ⟨%gd, -, -, -, H⟩, -⟩ HΦ
     iexfalso; iexact H
-  · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.ownWTx, backend.ownWTxG,
+  · simp only [backend.isDB, backend.txLive, backend.ownWTx, backend.ownWTxG,
       backend.txDB, onFs_some hfs]
     cases w <;> simp only [Bool.false_eq_true, ↓reduceIte]
-    · iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
-      icases dbRestF_lvl γ $$ Hrest with ⟨Hrest, %hl0⟩
+    · iintro %Φ ⟨-, Hown, Htok⟩ HΦ
+      icases ownDBN_acc db γv γ D $$ Hown with ⟨#Hdb, %hl, Hs, Hrest⟩
+      have hl0 := hl.1
       icases rdRest_split γ hl0 $$ Htok with ⟨Htok, Hrr⟩
       ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
       ihave Hau := bbolt.readAU_of_unversioned γ _ $$ Hau
@@ -62,16 +63,19 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
       icases Hr with (⟨%He, #Htd, %D', Htx, %ν, ⟨Hs, %HD⟩, -⟩ | ⟨%He, -, Htok, Hau⟩)
       · subst HD
         imodintro
-        iapply HΦ; iframe Hs Hdb Hrest
+        ihave Hown := Hrest $$ %_ Hs
+        iapply HΦ; iframe Hown Hdb
         iright; isplitr; · ipureintro; exact He
         iframe Htd Htx Hrr
       · imod (backend.boltStateV_au_back_q γ (1 : Qp).half D) $$ Hau with Hs
         ihave Htok := rdRest_join γ $$ [$Htok $Hrr]
         imodintro
-        iapply HΦ; iframe Hs Hdb Hrest
+        ihave Hown := Hrest $$ %_ Hs
+        iapply HΦ; iframe Hown Hdb
         ileft; iframe Htok; ipureintro; exact He.1
     · simp only [backend.wrTok, backend.wTxWr, onFs_some hfs]
-      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Hwr⟩ HΦ
+      iintro %Φ ⟨-, Hown, Hwr⟩ HΦ
+      icases ownDBN_acc db γv γ D $$ Hown with ⟨#Hdb, %hl, Hs, Hrest⟩
       have h' := h false db γ true (fun _ => iprop(emp)) 1 false false false
       simp only [↓reduceIte, Bool.false_eq_true] at h'
       rw [← bbolt.boltWr_eq_M] at h'
@@ -82,13 +86,15 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         · iframe Htx Hs
         have HD : D' = D := Hb rfl
         subst HD
-        iapply HΦ; iframe Hs Hdb Hrest
+        ihave Hown := Hrest $$ %_ Hs
+        iapply HΦ; iframe Hown Hdb
         iright; isplitr; · ipureintro; exact He
         iframe Htd
         iexists (fun _ => 0)
         rw [← wView_wr]
         iframe Htx Hw
-      · iapply HΦ; iframe Hs Hdb Hrest
+      · ihave Hown := Hrest $$ %_ Hs
+        iapply HΦ; iframe Hown Hdb
         ileft; iframe Hwr; ipureintro; exact He.1
 
 theorem backend.backend.unsafeBegin.wp_proof
@@ -98,12 +104,12 @@ theorem backend.backend.unsafeBegin.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     backend.backend.unsafeBegin.spec (GF := GF) (hG := hG) := by
   replace hBegin := bbolt.kvGlue_DB__Begin_kv hBegin
-  intro γd b db q D w
+  intro γv γd b db q D w
   wp_start as ⟨#Hb, Hdb, Hown, Hwr⟩
   unfold beginCtx
   icases Hb with ⟨%lg, #Hlg, #Hlgn, #-⟩
   wp_auto
-  wp_apply (hBegin db γd D w) $$ [$Hown $Hwr] as %tx %err ⟨Hown, #Hisdb, Hr⟩
+  wp_apply (hBegin db γv γd D w) $$ [$Hown $Hwr] as %tx %err ⟨Hown, #Hisdb, Hr⟩
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, #Htxdb, Htx⟩)
   · rcases err with ei | _
     · wp_auto

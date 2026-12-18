@@ -116,7 +116,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hBucket st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
+  wp_apply (hBucket st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
@@ -136,7 +136,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   wp_if_destruct
   · exact absurd rfl Hnn
   -- the key, the caller's own slice or one of the session's transaction (`Delete_kv`'s `own`)
-  have hDel := hDelete st.tx γ.db st.C st.S G bkt bi.name (G bi.name) m key kb dk own rfl Hm
+  have hDel := hDelete st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m key kb dk own rfl Hm
   wp_apply hDel $$ [$Hwtx $Hwb $Hkey] as ⟨Hwtx, Hkey⟩
   iapply HΦ
   unfold BSess.del bktOf

@@ -114,7 +114,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hBucket st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
+  wp_apply (hBucket st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns] as %bkt ⟨Hwtx, -, Hbr⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
@@ -133,7 +133,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
   obtain ⟨m, Hm⟩ : ∃ m, st.S.lookup bi.name = some m := Option.ne_none_iff_exists'.mp Hn
   wp_if_destruct
   · exact absurd rfl Hnn
-  wp_apply (hCursor st.tx γ.db st.C st.S G bkt bi.name (G bi.name) m rfl Hm) $$ [$Hwtx $Hwb]
+  wp_apply (hCursor st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m rfl Hm) $$ [$Hwtx $Hwb]
     as %c ⟨Hcur, Hwtx⟩
   iunfold ownWTxG at Hwtx
   wp_apply (hRange st.tx c γ.db (wView st.C st.S G) (bktEnts m) none 1 key endKey kb eb dk de limit)

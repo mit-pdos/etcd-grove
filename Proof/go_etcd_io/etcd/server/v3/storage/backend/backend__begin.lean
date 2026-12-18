@@ -144,7 +144,7 @@ theorem backend.backend.begin.wp_proof
   replace hDB := bbolt.kvGlue_Tx__DB_kv hDB
   replace hStats := bbolt.kvGlue_DB__Stats_kv hStats
   replace hInfo := bbolt.kvGlue_DB__Info_kv hInfo
-  intro γd b db D w
+  intro γv γd b db D w
   wp_start as ⟨#Hb, Hmu, Hown, Hwr⟩
   ihave #Hc : beginCtx b $$ [Hb]
   · iexact Hb

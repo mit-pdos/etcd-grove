@@ -154,7 +154,7 @@ theorem isBackendG_bt (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk 
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecHG G γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
-        sync.isMutex γ.mu (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+        sync.isMutex γ.mu (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗ bDB γ db ∗ ⌜P.Wf⌝ := by
   unfold isBackendG
   iintro ⟨⟨%Pkh, %Sv, %HkC, #Hb⟩, #Ht⟩
   iunfold isBackendSG at Hb
@@ -173,8 +173,8 @@ theorem isBackendG_b (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk :
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
         sync.isMutex γ.mu (muOf t) (batchFreeG G γ P W Pk b t Pr) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-        sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-        isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
+        sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+        bDB γ db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
   iunfold isBackendSG at Hb
@@ -188,8 +188,8 @@ theorem isBackendG_dbFile (G : Data → IProp GF) (γ : BNames) (P : BParams) (W
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢
       ∃ (db : Loc) (path : GoString),
-        sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-        isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
+        sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
+        bDB γ db ∗ bFile γ path ∗ dbFile db γ.db path := by
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
   iunfold isBackendSG at Hb
@@ -839,13 +839,13 @@ abbrev backend.batchTx.commit.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
       bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
-      sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+      sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
       cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
       ⌜st.pend = W64 0 → st.S = st.C⌝ }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
-  {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+  {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
       ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
        (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗

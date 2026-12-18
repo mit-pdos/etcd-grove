@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 theorem backend.readTx.RUnlock.wp_proofG : backend.readTx.RUnlock.specG (GF := GF) (hG := hG) := by
-  intro G γ P W Pk Pr b rt rtx rv
+  intro G γ P W Pk Pr b rt rtx nm rv
   wp_start as ⟨#Hb, #Hrt, Hh⟩
   unfold rtHeld
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HP, %Hrtx, Hcr⟩
@@ -41,7 +41,7 @@ theorem backend.readTx.RUnlock.wp_proofG : backend.readTx.RUnlock.specG (GF := G
   iframe; iframe #
 
 theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b rt rtx rv
+  intro γ P W Pk Pr b rt rtx nm rv
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh⟩ HΦ
   iapply (backend.readTx.RUnlock.wp_proofG (fun _ => iprop(True)) γ P W Pk Pr b rt rtx rv) $$ [Hh] HΦ
   iframe Hpkg Hrt Hh

@@ -90,7 +90,7 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proofG
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hCreate st.tx γ.db st.C st.S Gg ns bi.name DFrac.discard Hn0 Hn1) $$ [$Hwtx $Hns]
+  wp_apply (hCreate st.tx st.nm st.C st.S Gg ns bi.name DFrac.discard Hn0 Hn1) $$ [$Hwtx $Hns]
     as %bkt %err ⟨%Herr, Hwtx, -, -⟩
   subst Herr
   wp_auto

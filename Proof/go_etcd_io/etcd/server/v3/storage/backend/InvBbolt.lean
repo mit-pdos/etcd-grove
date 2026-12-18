@@ -738,6 +738,30 @@ theorem dbRestF_lvl [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (g
     try (ipureintro; exact h)
   · ipureintro; exact h
 
+/-- **The batch lock's database, opened** (#92 landing 1), at the instances: bbolt's database `db` at the
+names `nm` (`isBolt`, persistent; opened at level `0`, in the virtual name's namespace and level), the half of
+the committed data's `boltState`, and the rest, which takes the half back at any data. -/
+theorem ownDBN_acc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
+    (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
+    ownDBN (GF := GF) db γv nm D ⊢ bbolt.isBolt db nm ∗ ⌜nm.lvl = 0 ∧ nm.ns = γv.ns ∧ nm.lvl = γv.lvl⌝ ∗
+      bbolt.boltState nm (1 : Qp).half D ∗
+      (∀ D' : Data, bbolt.boltState nm (1 : Qp).half D' -∗ ownDBN db γv nm D') := by
+  unfold ownDBN genAt
+  simp only [onFs_eq]
+  iintro ⟨%gd, Hc, ⟨#He, %hk, #Hb⟩, %hg, Hs, Hr⟩
+  obtain ⟨hg1, hg2⟩ := hg
+  subst hg1 hg2
+  icases dbRestF_lvl γv gd $$ Hr with ⟨Hr, %hl⟩
+  iframe Hb Hs
+  isplitr
+  · ipureintro; exact ⟨hl, hk.2.1, hk.2.2⟩
+  iintro %D' Hs'
+  iexists gd
+  iframe Hc He Hb Hs' Hr
+  isplitr
+  · ipureintro; exact hk
+  ipureintro; exact ⟨rfl, rfl⟩
+
 /-- **The rest of a read transaction's thread token** (B10, #88, 2026-12-06): bbolt's read
 transaction holds a reader slot at its database's level (`levelTok γ.lvl`, `bbolt.DB.Begin.spec`), and
 the backend opens its database at level `0` (`dbRestF`), so of the caller's `threadTok`

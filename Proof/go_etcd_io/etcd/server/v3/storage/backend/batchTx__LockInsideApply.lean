@@ -79,7 +79,7 @@ theorem backend.batchTx.LockInsideApply.wp_proof
     icases Hmu with ⟨Hmu, Hbdb, HrB⟩
     iunfold rtBL at HrB
     icases HrB with ⟨%rtx, HrB⟩
-    iapply Hwp $$ %rtx %(st.C, st.R) [HPk Hpre HrB]
+    iapply Hwp $$ %rtx %st.nm %(st.C, st.R) [HPk Hpre HrB]
     · iframe
     inext
     iintro ⟨HQ, HrB⟩
@@ -93,7 +93,7 @@ theorem backend.batchTx.LockInsideApply.wp_proof
       · iexists _
         iframe
         iframe #
-        try (iunfold rtBL; iexists rtx; nm iexact HrB)
+        try (iunfold rtBL; iexists rtx; iexact HrB)
       · ipureintro
         exact Hwf
     iframe

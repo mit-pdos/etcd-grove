@@ -95,7 +95,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
-  wp_apply (hDelBkt st.tx γ.db st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns]
+  wp_apply (hDelBkt st.tx st.nm st.C st.S G ns bi.name DFrac.discard) $$ [$Hwtx $Hns]
     as %err ⟨-, Hr⟩
   icases Hr with (⟨%Hn, Hwtx, #Herr⟩ | ⟨%Hn, -, -⟩ | ⟨%Hn, Hwtx⟩)
   rotate_left

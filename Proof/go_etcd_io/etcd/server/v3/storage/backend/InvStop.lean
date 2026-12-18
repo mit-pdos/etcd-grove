@@ -184,7 +184,7 @@ point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`,
 The witness at the data `D` (`recClosedAt γ D`): the file `Close` left in the invariant holds `D` (`cmtKc_takeAt`). -/
 def bClosedM (γ : BNames) : Option Fs.Ino → Data → IProp GF
   | none, D => bClosed γ.db D
-  | some i0, D => iprop(onFs iprop(bbolt.boltIno γ.db i0) ∗ recClosedAt γ D)
+  | some i0, D => iprop(tagIno γ.db (some i0) ∗ recClosedAt γ D)
 
 /-- (T1, 2026-12-05) **`Close`'s commit witness at the mode tag `t`** (persistent): nothing for a plain backend,
 `recClosed γ` in crash mode. -/
