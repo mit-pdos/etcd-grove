@@ -61,6 +61,28 @@ def dfgDir (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
 
 end defs
 
+section lend
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- (#92 row 6a, ledger 2026-12-19 "row 6 stage 6a") **The caller's lend of the defragmentation's exclusive pieces**
+(persistent), at the backend's key (`dfKey`, `defragMu`'s): given the key and the caller's resource `L`, the path claim
+by the mode (`dfPathC`) and the file's directory with the free temporary names (`dfgDir`), and the way back (the key, the
+claim as `finishDefrag` gives it back, the names at some history, for `L`). Two `Defragment` callers may run at once
+(`bemu.RLock`); `defrag` applies the lend only after `defragMu.Lock`, the one place that serializes them. -/
+def dfLend (γ : BNames) (md : BMode hlc GF) (path : GoString) (L : IProp GF) : IProp GF :=
+  iprop(□ (dfKey γ -∗ L ={⊤}=∗ dfKey γ ∗ ∃ (J j : Ino) (h : NamesH),
+    dfPathC γ md path J ∗ dfgDir path j h ∗
+    (dfKey γ -∗ dfPathOut γ md path J -∗ (∃ h' : NamesH, dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L)))
+
+instance dfLend_persistent (γ : BNames) (md : BMode hlc GF) (path : GoString) (L : IProp GF) :
+    Persistent (dfLend (GF := GF) γ md path L) := by
+  unfold dfLend; infer_instance
+
+end lend
+
 end backend
 end EtcdGrove
 end Perennial

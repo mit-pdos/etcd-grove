@@ -15,13 +15,15 @@ the database's file by the mode (`dfPathC`: plain, the whole claim `bPathQ γ.db
 crash, code's half and the caller's hook `dfHookK`, `DefragHook.lean`; the rename moves it to the new file), given back
 as `dfPathOut` (plain the whole claim, crash code's half), and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
 back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
-readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
+readers', committed, durable) unchanged: the frame says it (the views are the invariant's). (#92 row 6a) The reader slot from the backend's pool (`rdPool`), borrowed with the level-0 token only around
+`b.db`'s read (`backend.go:720`), so the bulk copy's `Begin` has the level-0 token. Lean-first (no Rocq
 counterpart).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 
 @[expose] public section
 
@@ -47,10 +49,10 @@ abbrev backend.backend.defragNonBlocking.spec : Prop :=
     (h : NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
-      bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗ defragRes γ P b ∗
+      bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗ defragRes γ P b ∗
       dfPathC γ md path J ∗ bFile γ path ∗ dfgDir path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragNonBlocking")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ defragRes γ P b ∗ dfPathOut γ md path J ∗
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ defragRes γ P b ∗ dfPathOut γ md path J ∗
       ∃ h' : NamesH, dfgDir path j h' }}
 
 end spec
