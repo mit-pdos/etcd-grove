@@ -186,7 +186,7 @@ structure BNames where
   half beside it in `batchPhys` (`rtBL`): so the view a post-lock hook gives back (`rtHeldBL`, the names
   existential) is at the session's names -/
   inm : GName
-  /-- (#92 landing 2a, ledger 2026-12-18) `ghostVar (Loc × Option Data)`: **the defragmentation mark** with the
+  /-- (#92 landing 2a, ledger 2026-12-18) `ghostVar (Gen × Option Data)`: **the defragmentation mark** with the generation
   database pointer it was set at. Half the safe-range delete right's (`srdRight`, the resource of
   `safeRangeDeleteMu`: each reader holds a share at `none`, the writer the whole half), half the plain commit
   invariant's (`dmarkOk`), so only the writer can set it, and a deleter's share proves it unset. -/
@@ -327,8 +327,8 @@ instance bmGuard_fractional (γv : VDB) (b : Loc) : Fractional (bmGuard (GF := G
 `none`, beside the database pointer it records, and a quarter of `q` of `b.db` (the field's other three quarters
 are `b.mu`'s guard's, so the whole right reads `b.db` without `b.mu`, and the swap, holding both, writes it). -/
 def srdRight (γ : BNames) (b : Loc) (q : Qp) : IProp GF :=
-  iprop(∃ db : Loc, ghostVar γ.dmark q.half ((db, none) : Loc × Option Data) ∗
-    bF go!"db" b ↦{DFrac.own q.half.half} db)
+  iprop(∃ gd : Gen, ghostVar γ.dmark q.half ((gd, none) : Gen × Option Data) ∗
+    bF go!"db" b ↦{DFrac.own q.half.half} gd.db)
 
 /-- The delete right splits and joins. -/
 theorem srdRight_split (γ : BNames) (b : Loc) (q1 q2 : Qp) :
@@ -336,19 +336,21 @@ theorem srdRight_split (γ : BNames) (b : Loc) (q1 q2 : Qp) :
   unfold srdRight
   rw [Qp_half_add, Qp_half_add]
   constructor
-  · iintro ⟨%db, G, H⟩
-    icases (typedPointsto_frac_add _ db q1.half.half q2.half.half).1 $$ H with ⟨H1, H2⟩
-    icases ghostVar_split γ.dmark ((db, none) : Loc × Option Data) q1.half q2.half $$ G with ⟨G1, G2⟩
+  · iintro ⟨%gd, G, H⟩
+    icases (typedPointsto_frac_add _ gd.db q1.half.half q2.half.half).1 $$ H with ⟨H1, H2⟩
+    icases ghostVar_split γ.dmark ((gd, none) : Gen × Option Data) q1.half q2.half $$ G with ⟨G1, G2⟩
     isplitl [H1 G1]
-    · iexists db; iframe H1 G1
-    · iexists db; iframe H2 G2
-  · iintro ⟨⟨%db, G1, H1⟩, ⟨%db', G2, H2⟩⟩
-    ihave %he := typedPointsto_agree_wand _ _ _ db db' $$ H1 H2
-    subst he
-    iexists db
+    · iexists gd; iframe H1 G1
+    · iexists gd; iframe H2 G2
+  · iintro ⟨⟨%gd, G1, H1⟩, ⟨%gd', G2, H2⟩⟩
+    icombine G1 G2 gives %hg
+    have hg2 := hg.2
+    simp only [Prod.mk.injEq, and_true] at hg2
+    subst hg2
+    iexists gd
     isplitl [G1 G2]
     · iframe G1 G2
-    · iapply (typedPointsto_frac_add _ db q1.half.half q2.half.half).2; iframe H1 H2
+    · iapply (typedPointsto_frac_add _ gd.db q1.half.half q2.half.half).2; iframe H1 H2
 
 instance srdRight_fractional (γ : BNames) (b : Loc) : Fractional (srdRight (GF := GF) γ b) where
   fractional q1 q2 := srdRight_split γ b q1 q2
@@ -2729,18 +2731,18 @@ data holds it): the mark's half `(db, m)` (the other half is the safe-range dele
 set, the defragmentation's), the half of the "no safe-range delete since the last commit" variable `o` (the other
 half the batch lock's, `dpdHalf`), and their facts (`dmFacts`). In the open case `db` is the current generation's
 pointer (`dbHalfAt`). -/
-def dmarkOkAt (γ : BNames) (P : BParams) (db : Loc) (Dc : Data) : IProp GF :=
+def dmarkOkAt (γ : BNames) (P : BParams) (db : Gen) (Dc : Data) : IProp GF :=
   iprop(∃ (m : Option Data) (o : Option (GMap (GoString × GoString) GoString)),
-    ghostVar γ.dmark (1 : Qp).half ((db, m) : Loc × Option Data) ∗ ghostVar γ.dpd (1 : Qp).half o ∗
+    ghostVar γ.dmark (1 : Qp).half ((db, m) : Gen × Option Data) ∗ ghostVar γ.dpd (1 : Qp).half o ∗
     ⌜dmFacts P m o Dc⌝)
 
-instance dmarkOkAt_timeless (γ : BNames) (P : BParams) (db : Loc) (Dc : Data) :
+instance dmarkOkAt_timeless (γ : BNames) (P : BParams) (db : Gen) (Dc : Data) :
     Timeless (dmarkOkAt (GF := GF) γ P db Dc) := by
   unfold dmarkOkAt; infer_instance
 
 /-- The mark at the committed data `Dc`, at some pointer. -/
 def dmarkOk (γ : BNames) (P : BParams) (Dc : Data) : IProp GF :=
-  iprop(∃ db : Loc, dmarkOkAt γ P db Dc)
+  iprop(∃ db : Gen, dmarkOkAt γ P db Dc)
 
 instance dmarkOk_timeless (γ : BNames) (P : BParams) (Dc : Data) : Timeless (dmarkOk (GF := GF) γ P Dc) := by
   unfold dmarkOk; infer_instance
@@ -2748,14 +2750,14 @@ instance dmarkOk_timeless (γ : BNames) (P : BParams) (Dc : Data) : Timeless (dm
 /-- (#92 landing 2a) **The stopped backend's halves of the mark and the delete variable** (no facts: no commit
 follows, and a defragmentation does not run on a closed backend). -/
 def dmarkStop (γ : BNames) : IProp GF :=
-  iprop(∃ (db : Loc) (m : Option Data) (o : Option (GMap (GoString × GoString) GoString)),
-    ghostVar γ.dmark (1 : Qp).half ((db, m) : Loc × Option Data) ∗ ghostVar γ.dpd (1 : Qp).half o)
+  iprop(∃ (db : Gen) (m : Option Data) (o : Option (GMap (GoString × GoString) GoString)),
+    ghostVar γ.dmark (1 : Qp).half ((db, m) : Gen × Option Data) ∗ ghostVar γ.dpd (1 : Qp).half o)
 
 instance dmarkStop_timeless (γ : BNames) : Timeless (dmarkStop (GF := GF) γ) := by
   unfold dmarkStop; infer_instance
 
 /-- A mark's facts give a stopped backend's halves. -/
-theorem dmarkOkAt_stop (γ : BNames) (P : BParams) (db : Loc) (Dc : Data) :
+theorem dmarkOkAt_stop (γ : BNames) (P : BParams) (db : Gen) (Dc : Data) :
     dmarkOkAt (GF := GF) γ P db Dc ⊢ dmarkStop γ := by
   unfold dmarkOkAt dmarkStop
   iintro ⟨%m, %o, H1, H2, -⟩
@@ -2771,7 +2773,7 @@ theorem dmarkOk_stop (γ : BNames) (P : BParams) (Dc : Data) : dmarkOk (GF := GF
 /-- (#92 landing 2a) **A safe-range delete in plain mode**: the delete right's share proves the mark unset (the
 invariant's half `(db, m)` and the share at `none` agree), so the delete may set the "no delete since the last
 commit" variable to `none`, with the batch lock's half. -/
-theorem dmarkOkAt_del (γ : BNames) (P : BParams) (db0 : Loc) (Dc : Data) (b : Loc) (q : Qp)
+theorem dmarkOkAt_del (γ : BNames) (P : BParams) (db0 : Gen) (Dc : Data) (b : Loc) (q : Qp)
     (o' : Option (GMap (GoString × GoString) GoString)) :
     ⊢ dmarkOkAt (GF := GF) γ P db0 Dc -∗ srdRight γ b q -∗ ghostVar γ.dpd (1 : Qp).half o' ==∗
       dmarkOkAt γ P db0 Dc ∗ srdRight γ b q ∗
@@ -2838,7 +2840,7 @@ theorem dmarkStop_set (γ : BNames) (o' v : Option (GMap (GoString × GoString) 
 
 /-- (#92 landing 2a) **A commit's step of the mark**: from the committed data `D` to `S`, the batch lock's half of
 the delete variable at `o'` (`some X` only at the session's deleted entries `X'`) set to `some X'`. -/
-theorem dmarkOkAt_commit (γ : BNames) (P : BParams) (db : Loc) (D S : Data)
+theorem dmarkOkAt_commit (γ : BNames) (P : BParams) (db : Gen) (D S : Data)
     (X' : GMap (GoString × GoString) GoString) (o' : Option (GMap (GoString × GoString) GoString))
     (hs : mkStep P D S X') (hb : ∀ X, o' = some X → X = X') :
     ⊢ dmarkOkAt (GF := GF) γ P db D -∗ ghostVar γ.dpd (1 : Qp).half o' ==∗
@@ -2861,7 +2863,7 @@ theorem dmarkOkAt_commit (γ : BNames) (P : BParams) (db : Loc) (D S : Data)
 swapper's, deposited at the swap stop and taken back at `swap_back`/`swap_advance`; with the invariant's half it is
 the whole mark, which refutes the case for a holder of any share of it (the bulk read's). -/
 def dmarkSw (γ : BNames) : IProp GF :=
-  iprop(∃ v : Loc × Option Data, ghostVar γ.dmark (1 : Qp).half v)
+  iprop(∃ v : Gen × Option Data, ghostVar γ.dmark (1 : Qp).half v)
 
 instance dmarkSw_timeless (γ : BNames) : Timeless (dmarkSw (GF := GF) γ) := by
   unfold dmarkSw; infer_instance
@@ -2883,9 +2885,9 @@ theorem gv_three_halves {A : Type} [Pos.Countable A] (γg : GName) (a b c : A) :
 
 /-- (#92 landing 2a) **A share of the mark beside the invariant's**: the pointers agree, and a set mark's facts hold
 at the committed data. -/
-theorem dmarkOkAt_facts (γ : BNames) (P : BParams) (db : Loc) (D : Data) (db0 : Loc) (m0 : Option Data) :
-    dmarkOkAt (GF := GF) γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Loc × Option Data) ⊢
-      dmarkOkAt γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Loc × Option Data) ∗
+theorem dmarkOkAt_facts (γ : BNames) (P : BParams) (db : Gen) (D : Data) (db0 : Gen) (m0 : Option Data) :
+    dmarkOkAt (GF := GF) γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Gen × Option Data) ⊢
+      dmarkOkAt γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Gen × Option Data) ∗
         ⌜db0 = db ∧ ∀ D0, m0 = some D0 → markFacts P.SB D0 D⌝ := by
   unfold dmarkOkAt
   iintro ⟨⟨%m, %o, H1, H2, %hf⟩, Hm⟩
@@ -2903,15 +2905,15 @@ theorem dmarkOkAt_facts (γ : BNames) (P : BParams) (db : Loc) (D : Data) (db0 :
 
 /-- (#92 landing 2a) **The mark moved to the pointer `db'`** (the swap's way back, holding both halves): the swapper's
 half back at `db'`. -/
-theorem dmarkOkAt_move (γ : BNames) (P : BParams) (db : Loc) (D : Data) (db' : Loc) :
+theorem dmarkOkAt_move (γ : BNames) (P : BParams) (db : Gen) (D : Data) (db' : Gen) :
     dmarkOkAt (GF := GF) γ P db D ∗ dmarkSw γ ⊢
-      |==> (dmarkOkAt γ P db' D ∗ ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((db', m) : Loc × Option Data)) := by
+      |==> (dmarkOkAt γ P db' D ∗ ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((db', m) : Gen × Option Data)) := by
   unfold dmarkOkAt dmarkSw
   iintro ⟨⟨%m, %o, H1, H2, %hf⟩, %v, Hs⟩
   icombine H1 Hs gives %he
   have he2 := he.2
   subst he2
-  imod ghostVar_update_halves ((db', m) : Loc × Option Data) γ.dmark _ _ $$ H1 Hs with ⟨H1, Hs⟩
+  imod ghostVar_update_halves ((db', m) : Gen × Option Data) γ.dmark _ _ $$ H1 Hs with ⟨H1, Hs⟩
   imodintro
   isplitl [H1 H2]
   · iexists m, o
@@ -2933,7 +2935,7 @@ opener holds a share of the current generation at `some _` (the batch lock's, `b
 (#92 landing 2a) **The mark** (`dmarkOkAt`) in both cases, at the pointer `db`: in the open case the current
 generation's (`dbHalfAt`). In the stopped case, the mark's and the delete variable's halves (`dmarkStop`). -/
 def cmtBody (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
-  iprop((∃ (Dc : Data) (db : Loc), (dbHalfAt γ.db db Dc ∨
+  iprop((∃ (Dc : Data) (db : Gen), (dbHalfAt γ.db db Dc ∨
       (genCur γ.db (1 : Qp).half none ∗ swpTok γ.db (1 : Qp).half Dc ∗ dmarkSw γ)) ∗
     fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ dmarkOkAt γ P db Dc) ∨ (bStopped γ ∗ dmarkStop γ))
 

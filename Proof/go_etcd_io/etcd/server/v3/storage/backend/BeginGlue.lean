@@ -104,13 +104,10 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
         exact absurd Hag (Option.some_ne_none gd)
       iunfold dbHalfAt at Hh
-      icases Hh with ⟨%gd', Hc', %hgd', Hh⟩
+      icases Hh with ⟨Hc', %hgd', Hh⟩
       icases genCur_agree' γ.db _ _ _ _ $$ [$Hgc $Hc'] with ⟨Hgc, Hc', %Hag⟩
-      have hge : gd' = gd := (Option.some.inj Hag).symm
-      rw [hge] at hgd'
+      have hge : dbm = gd := (Option.some.inj Hag).symm
       rw [hge]
-      obtain ⟨hn1, -⟩ := hgd'
-      subst hn1
       isimp only [onFs_some hfs] at Hh
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
@@ -124,14 +121,13 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
         · inext
           iunfold cmtBody
           ileft
-          iexists Dc, gd.db
+          iexists Dc, gd
           iframe Hregs Hfk Hdm
           ileft
           unfold dbHalfAt
-          iexists gd
           iframe Hc'
           isplitr
-          · ipureintro; exact ⟨rfl, hnsg⟩
+          · ipureintro; exact hnsg
           rw [onFs_some hfs]; iexact Hh
         imodintro
         iframe Hgc Hopen Hrg Hlc1 Hlc2
@@ -144,14 +140,13 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
         · inext
           iunfold cmtBody
           ileft
-          iexists Dc, gd.db
+          iexists Dc, gd
           iframe Hregs Hfk Hdm
           ileft
           unfold dbHalfAt
-          iexists gd
           iframe Hc'
           isplitr
-          · ipureintro; exact ⟨rfl, hnsg⟩
+          · ipureintro; exact hnsg
           rw [onFs_some hfs]; iexact Hh
         imodintro
         iframe Hgc Hopen HR Hfk HB

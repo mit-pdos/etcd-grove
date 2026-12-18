@@ -135,7 +135,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         rotate_left
         · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
           exact absurd Hag (Option.some_ne_none gd)
-        icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, -, Hh, Hhb⟩
+        icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, %hgdm, Hh, Hhb⟩
+        rw [hgdm]
         ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
         subst HD
@@ -154,7 +155,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
           · inext
             iunfold cmtBody
             ileft
-            iexists D, dbm
+            iexists D, gd
             isplitl [Hh Hhb]
             · ileft; iapply Hhb $$ Hh
             iframe Hregs Hdm
@@ -166,12 +167,12 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
           icases Hsp with ⟨Hi, #Hlb⟩
           imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
           icases (backend.boltState_halves gd.names S).1 $$ Hw with ⟨Hs, Hh⟩
-          imod dmarkOkAt_commit γ P dbm D S X' o' hs hb $$ Hdm Hdp with ⟨Hdm, Hdp⟩
+          imod dmarkOkAt_commit γ P gd D S X' o' hs hb $$ Hdm Hdp with ⟨Hdm, Hdp⟩
           imod Hclose $$ [Hh Hhb Hregs Hdm] with -
           · inext
             iunfold cmtBody
             ileft
-            iexists S, dbm
+            iexists S, gd
             isplitl [Hh Hhb]
             · ileft; iapply Hhb $$ Hh
             iframe Hregs Hdm
@@ -217,7 +218,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         rotate_left
         · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
           exact absurd Hag (Option.some_ne_none gd)
-        icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, -, Hh, Hhb⟩
+        icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, %hgdm, Hh, Hhb⟩
+        rw [hgdm]
         ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
         subst HD
@@ -236,7 +238,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
           · inext
             iunfold cmtBody
             ileft
-            iexists D, dbm
+            iexists D, gd
             isplitl [Hh Hhb]
             · ileft; iapply Hhb $$ Hh
             iframe Hregs Hdm
@@ -246,7 +248,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         · iintro ⟨-, Hw⟩
           imod Hcl with -
           imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
-          ihave Hds := dmarkOkAt_stop γ P dbm D $$ Hdm
+          ihave Hds := dmarkOkAt_stop γ P gd D $$ Hdm
           imod dmarkStop_set γ o' (some X') $$ Hds Hdp with ⟨Hds, Hdp⟩
           imod Hclose $$ [Hds] with -
           · inext
@@ -336,7 +338,8 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
     rotate_left
     · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
       exact absurd Hag (Option.some_ne_none gd)
-    icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, -, Hh, Hhb⟩
+    icases dbHalfAt_agree γ.db gd _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, %hgdm, Hh, Hhb⟩
+    rw [hgdm]
     ihave %HD := bbolt.boltState_agree gd.names _ _ C Dc $$ [Hs Hh]
     · iframe Hs Hh
     subst HD
@@ -349,7 +352,7 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
     · inext
       iunfold cmtBody
       ileft
-      iexists C, dbm
+      iexists C, gd
       isplitl [Hh Hhb]
       · ileft; iapply Hhb $$ Hh
       iframe Hregs Hdm

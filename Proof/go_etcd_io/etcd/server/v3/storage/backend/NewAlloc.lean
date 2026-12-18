@@ -613,37 +613,34 @@ theorem fupd_alloc_frame {A B C : IProp GF} (h : A ⊢ |={⊤}=> B) : A ∗ C �
   iframe HB HC
 
 /-- (#92 landing 2a) **The plain commit invariant's halves of the mark and the delete variable**, fresh: the mark
-unset at the database `db`, the delete variable at no deleted entry. -/
-def dmarkFresh (γ : BNames) (db : Loc) : IProp GF :=
-  iprop(ghostVar γ.dmark (1 : Qp).half ((db, none) : Loc × Option Data) ∗
+unset at the generation `gd`, the delete variable at no deleted entry. -/
+def dmarkFresh (γ : BNames) (gd : Gen) : IProp GF :=
+  iprop(ghostVar γ.dmark (1 : Qp).half ((gd, none) : Gen × Option Data) ∗
     ∃ X : GMap (GoString × GoString) GoString, ghostVar γ.dpd (1 : Qp).half (some X) ∗ ⌜∀ nk, X.lookup nk = none⌝)
 
-/-- (#92 landing 2a) **What the constructor lends the commit invariant's allocation**: the batch lock's database (its
-share of the current generation pins the invariant's half at `db`, `dbHalfAt`), given back; in plain mode the mark's
-and the delete variable's halves (`dmarkFresh`). -/
-def dmFresh (γ : BNames) (md : BMode HasLC.hasLC GF) (db : Loc) (nm : DBNames) (D : Data) : IProp GF :=
-  iprop(ownDBN db γ.db nm D ∗ (if md.tagOf.isNone then dmarkFresh γ db else iprop(True)))
+/-- (#92 landing 2a) **What the constructor lends the commit invariant's allocation**: the batch lock's share of the
+current generation `gd` (which pins the invariant's half at `gd`, `dbHalfAt`), given back; in plain mode the mark's and
+the delete variable's halves (`dmarkFresh`). -/
+def dmFresh (γ : BNames) (md : BMode HasLC.hasLC GF) (gd : Gen) : IProp GF :=
+  iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ (if md.tagOf.isNone then dmarkFresh γ gd else iprop(True)))
 
 /-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts; (#92 landing 2a)
-with the batch lock's database (pinning the half at its generation's pointer `db`, given back) and the mark's fresh
+with the batch lock's share of the current generation `gd` (pinning the half at it, given back) and the mark's fresh
 halves. -/
-theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (db : Loc) (nm : DBNames)
+theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (gd : Gen)
     (Hk : Data → IProp GF := fun _ => iprop(True)) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    dbHalf γ.db D ∗ cmtFresh γ P D ∗ ownDBN db γ.db nm D ∗ dmarkFresh γ db ⊢
-      |={⊤}=> (cmtInvM γ P W Pk (BMode.plain : BMode HasLC.hasLC GF) Hk Pr ∗ ownDBN db γ.db nm D) := by
+    dbHalf γ.db D ∗ cmtFresh γ P D ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dmarkFresh γ gd ⊢
+      |={⊤}=> (cmtInvM γ P W Pk (BMode.plain : BMode HasLC.hasLC GF) Hk Pr ∗ genCur γ.db (1 : Qp).half.half (some gd)) := by
   unfold dmarkFresh
-  iintro ⟨Hhalf, Hf, Hown, Hdm, %X, Hdp, %hX⟩
+  iintro ⟨Hhalf, Hf, Hgc, Hdm, %X, Hdp, %hX⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, -⟩
-  iunfold ownDBN at Hown
-  icases Hown with ⟨%gd, Hgc, #Hga, %hgd, Hrest⟩
   icases dbHalf_dbHalfAt γ.db gd _ D $$ [$Hgc $Hhalf] with ⟨Hgc, Hhalf⟩
-  rw [hgd.1]
   imod (inv_alloc cmtN ⊤ (cmtBody γ P W Pk)) $$ [Hhalf Hregm Hregc Hdm Hdp] with #Hinv
   · inext
     unfold cmtBody cmtRegs
     ileft
-    iexists D, db
+    iexists D, gd
     isplitl [Hhalf]
     · ileft; iexact Hhalf
     isplitr
@@ -664,12 +661,8 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
     cases hX'
     exact absurd (hX (n, k)) hnk
   imodintro
-  isplitr
-  · unfold cmtInvM cmtInv; iexact Hinv
-  unfold ownDBN
-  iexists gd
-  iframe Hgc Hga Hrest
-  ipureintro; exact hgd
+  iframe Hgc
+  unfold cmtInvM cmtInv; iexact Hinv
 
 -- `recInv`, `bkRecAt` and `bkRecAt_crash`: in `InvNew.lean` (B4-R route R, 2026-12-05: `newFileM`'s update names them).
 
@@ -966,9 +959,9 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hrel : ∀ γ, Pkh γ ⊢ Pk γ)
     -- (K-16) with the client law of the certificate (crash mode) and the certificate predicate's name
-    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γv →
-      Cs ∗ cmtFresh γ P D ∗ kbIcMRH P W Pk Pkh md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md db γd D ⊢
-        |={⊤}=> (cmtInvMH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) md (Hk γ) ∗ ownDBN db γ.db γd D)) :
+    (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
+      Cs ∗ cmtFresh γ P D ∗ kbIcMRH P W Pk Pkh md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md gd ⊢
+        |={⊤}=> (cmtInvMH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) md (Hk γ) ∗ genCur γ.db (1 : Qp).half.half (some gd))) :
     tagIno γv md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOkGH G P W Pk Pkh h Pr Hk ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
       kbIcMRH P W Pk Pkh md γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
@@ -1073,6 +1066,9 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod dghostVar_persist gdbf 1 (path : GoString) $$ Hdbf with #Hdbf
   icases ownDBN_names db γv γd D $$ Hown with ⟨Hown, %hnl⟩
   icases ownDBN_genAt db γv γd D $$ Hown with ⟨Hown, %k0, %gd0, #Hga0, %hgd0⟩
+  -- (#92 landing 2a) the batch lock's database taken apart: its generation `gdc`, the mark's
+  iunfold ownDBN at Hown
+  icases Hown with ⟨%gdc, Hgcb, #Hgac, %hgdc, Hrestb⟩
   ihave %hns0 : ⌜γv.ns = dbNs path⌝ $$ []
   · iunfold dbFile at Hdbfile; iexact Hdbfile
   -- (2026-11-04, R2b-3d stage 3) the stop's request's result, `True` until `Close`
@@ -1084,7 +1080,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod ghostVar_alloc (γd : DBNames) with ⟨%ginm, Hinm⟩
   icases gv_halves ginm _ $$ Hinm with ⟨Hinm1, Hinm2⟩
   -- (#92 landing 2a) the defragmentation mark, unset, at the database; the delete variable, nothing deleted
-  imod ghostVar_alloc ((db, none) : Loc × Option Data) with ⟨%gdmark, Hdmark⟩
+  imod ghostVar_alloc ((gdc, none) : Gen × Option Data) with ⟨%gdmark, Hdmark⟩
   imod ghostVar_alloc (some (dlR P (∅ : GMap (GoString × GoString) GoString)) :
     Option (GMap (GoString × GoString) GoString)) with ⟨%gdpd, Hdpd⟩
   let γ : BNames := ⟨γv, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
@@ -1099,7 +1095,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   icases gv_halves gdpd _ $$ Hdpd with ⟨Hdpd1, Hdpd2⟩
   imod sync.init_RWMutex (srdRight γ b) (E := ⊤) (bF go!"safeRangeDeleteMu" b)
     (HPfrac := srdRight_fractional γ b) $$ [Hdmark1 Hsrdb] Hsrz with Hsrs
-  · inext; unfold srdRight; iexists db; iframe Hdmark1 Hsrdb
+  · inext; unfold srdRight; iexists gdc; iframe Hdmark1; rw [hgdc.1]; iexact Hsrdb
   ihave Hsr : srSlot γ b $$ [Hsrs]
   · unfold srSlot; iapply rep_one _ actualMaxReaders_pos' _ $$ Hsrs
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -1108,7 +1104,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     iframe Hgtxb Hgtag Hti
   -- (#92 landing 2a) the delete variable: the batch lock's half (in crash mode both, with the crash marker); in plain
   -- mode the other half, with the mark's, for the commit invariant (`dmFresh`)
-  ihave Hdpdx : dpdHalf γ P (st0 D wtx γd) ∗ (if md.tagOf.isNone then dmarkFresh γ db else iprop(True)) $$
+  ihave Hdpdx : dpdHalf γ P (st0 D wtx γd) ∗ (if md.tagOf.isNone then dmarkFresh γ gdc else iprop(True)) $$
       [Hdpd1 Hdpd2 Hdmark2]
   · rcases hmt : md.tagOf with _ | i0'
     · ihave #Hpl := bModeTag_dpdPlain γ $$ HbT
@@ -1329,7 +1325,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod Hmk with ⟨HW, HPk, HK, HIc, HPr0, HG, #Hhkcl⟩
   -- (backend-snapshot B1; G1 (β)) the commit invariant in the mode `md`, from `Cs` and the fresh parts; (#92 landing
   -- 2a) the batch lock's database lent (it pins the plain invariant's half at `db`), with the mark's halves
-  imod (hmk γ gkt rfl) $$ [Hcs Hregm Hregc Hgkt HIc Hown Hdmf] with ⟨#Hcmt, Hown⟩
+  imod (hmk γ gkt gdc rfl) $$ [Hcs Hregm Hregc Hgkt HIc Hgcb Hdmf] with ⟨#Hcmt, Hgcb⟩
   · iframe Hcs HIc HbG HbGo
     isplitl [Hregm Hregc Hgkt]
     · unfold cmtFresh
@@ -1343,7 +1339,12 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
       iexists gregm, gregc, gtag, md.tagOf, gkt, md.gicOr gkt, md.goutOr gkt
       iframe Hgtxb Hgtag Hgkt
     unfold dmFresh
-    iframe Hown Hdmf
+    iframe Hgcb Hdmf
+  ihave Hown : ownDBN db γv γd D $$ [Hgcb Hrestb]
+  · unfold ownDBN
+    iexists gdc
+    iframe Hgcb Hgac Hrestb
+    ipureintro; exact hgdc
   imod sync.init_Mutex_at γ.mu (batchFreeG (G γ) γ P (W γ) (Pk γ) b t (Pr γ)) ⊤ (muOf t) $$ [Hmx] Hmuf
     [Htxf Hpend Hdel Hwb Hphk Hhookb Hown Hwtx Hmus Hviewb Hrvsb Hwba Hwbc Husedb Hopnb Hhkdb Hrbkb
       Hrbra Hrbrb Hfkb HW HPk HrB HPr0 HG]
@@ -1458,9 +1459,9 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's view-indexed resource and the hook's certificate
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     -- (K-16) with the client law of the certificate (crash mode) and the certificate predicate's name
-    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γv →
-      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md db γd D ⊢
-        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ ownDBN db γ.db γd D)) :
+    (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
+      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md gd ⊢
+        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ genCur γ.db (1 : Qp).half.half (some gd))) :
     tagIno γv md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOkG G P W Pk h Pr Hk ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
       kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
@@ -1505,9 +1506,9 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
-    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γv →
-      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md db γd D ⊢
-        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ ownDBN db γ.db γd D)) :
+    (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
+      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md gd ⊢
+        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ genCur γ.db (1 : Qp).half.half (some gd))) :
     tagIno γv md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOkG G P W Pk h Pr Hk ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
       kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
@@ -1554,9 +1555,9 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
-    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γv →
-      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md db γd D ⊢
-        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ ownDBN db γ.db γd D)) :
+    (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
+      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md gd ⊢
+        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ genCur γ.db (1 : Qp).half.half (some gd))) :
     tagIno γv md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h Pr Hk ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
       kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
@@ -1621,9 +1622,9 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's view-indexed resource and the hook's certificate
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     -- (K-16) with the client law of the certificate (crash mode) and the certificate predicate's name
-    (hmk : ∀ (γ : BNames) (g : GName), γ.db = γv →
-      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md db γd D ⊢
-        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ ownDBN db γ.db γd D)) :
+    (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
+      Cs ∗ cmtFresh γ P D ∗ kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ bModeGic γ (md.gicOr g) ∗ bModeGout γ (md.goutOr g) ∗ dmFresh γ md gd ⊢
+        |={⊤}=> (cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) ∗ genCur γ.db (1 : Qp).half.half (some gd))) :
     tagIno γv md.tagOf ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗ hooksOk P W Pk h Pr Hk ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
       kbIcMR P W Pk md γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗

@@ -131,7 +131,7 @@ theorem swap_back [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs
       bbolt.boltState gd.names (1 : Qp).half Dc ⊢
     |={⊤}=> (dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       genCur γ.db (1 : Qp).half.half (some gd) ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ swpTok γ.db 1 Dc ∗
-      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((gd.db, m) : Loc × Option Data)) := by
+      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((gd, m) : Gen × Option Data)) := by
   iintro ⟨#Hinv, Hopn, Hb, Hm, Hs, Hst⟩
   iunfold cmtInv at Hinv
   iinv Hinv with Hbody Hclose
@@ -144,26 +144,25 @@ theorem swap_back [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs
   icases Hh with (Hh | ⟨Hc, Hs', Hsw⟩)
   · -- open: its half of the current generation is at `some _`, the swapper's at `none`
     unfold dbHalfAt
-    icases Hh with ⟨%gd', Hc, -, -⟩
+    icases Hh with ⟨Hc, -, -⟩
     ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hb $Hc]
-    exact absurd Hag.symm (Option.some_ne_none gd')
+    exact absurd Hag.symm (Option.some_ne_none dbm)
   ihave %HD := swpTok_agree γ.db _ _ _ _ $$ [$Hs $Hs']
   subst HD
   imod genCur_set3 γ.db none none none (some gd) $$ [$Hc $Hb $Hm] with ⟨Hc, Hb, Hm⟩
   ihave Hsw' := swpTok_join γ.db Dc $$ [$Hs $Hs']
-  imod dmarkOkAt_move γ P dbm Dc gd.db $$ [$Hdm $Hsw] with ⟨Hdm, Hmk⟩
+  imod dmarkOkAt_move γ P dbm Dc gd $$ [$Hdm $Hsw] with ⟨Hdm, Hmk⟩
   imod Hclose $$ [Hc Hst Hregs Hdm] with -
   · inext
     iunfold cmtBody
     ileft
-    iexists Dc, gd.db
+    iexists Dc, gd
     iframe Hfk Hregs Hdm
     ileft
     unfold dbHalfAt
-    iexists gd
     iframe Hc
     isplitr
-    · ipureintro; exact ⟨rfl, hns⟩
+    · ipureintro; exact hns
     rw [onFs_eq]; iexact Hst
   imodintro
   iframe Hopn Hb Hm Hsw' Hmk
@@ -230,10 +229,10 @@ case): the commit invariant goes to its swap case at `D` (its half of the curren
 data), and the swapper gets the generation `gd` whole (both halves of bbolt's state at `D`, `dbRestS`), its two quarters
 at `none` and its half of the swap's data. -/
 theorem swap_enter_inv [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [FsNoErrAll]
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (db db' : Loc) (nm : DBNames) (D : Data) (db0 : Loc)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (db db' : Loc) (nm : DBNames) (D : Data) (db0 : Gen)
     (m0 : Option Data) :
     cmtInv γ P W Pk ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownDBN db γ.db nm D ∗
-      genCurAt γ.db (1 : Qp).half.half db' ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Loc × Option Data) ⊢
+      genCurAt γ.db (1 : Qp).half.half db' ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Gen × Option Data) ⊢
     |={⊤}=> ∃ gd : Gen, ⌜gd.db = db ∧ gd.names = nm ∧ db' = db⌝ ∗
       ⌜∀ D0, m0 = some D0 → markFacts P.SB D0 D⌝ ∗ genAt γ.db gd.k gd ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
@@ -298,7 +297,7 @@ theorem swap_back_own [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasEx
       bbolt.boltState gd.names 1 Dc ∗ dbRestS γ.db gd ⊢
     |={⊤}=> (dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownDBN gd.db γ.db gd.names Dc ∗
       genCurAt γ.db (1 : Qp).half.half gd.db ∗
-      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((gd.db, m) : Loc × Option Data)) := by
+      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((gd, m) : Gen × Option Data)) := by
   iintro ⟨#Hinv, Hopn, #Ha, Hb, Hm, Hs, Hst, Hr⟩
   icases genAt_facts γ.db gd.k gd $$ Ha with %hf
   icases (backend.boltState_halves gd.names Dc).1 $$ Hst with ⟨Hst1, Hst2⟩
@@ -327,7 +326,7 @@ theorem swap_advance [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt
     |={⊤}=> ∃ gd' : Gen, ⌜gd'.db = db' ∧ gd'.names = nm'⌝ ∗ genAt γ.db gd'.k gd' ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownDBN db' γ.db nm' Dc ∗
       genCurAt γ.db (1 : Qp).half.half db' ∗
-      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((db', m) : Loc × Option Data) := by
+      ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((gd', m) : Gen × Option Data) := by
   iintro ⟨#Hinv, Hopn, Hb, Hm, Hs, Hh, #Hdb, Hst, Hi, #Hino, Hcl⟩
   unfold genHist
   icases Hh with ⟨%m, Hh⟩
