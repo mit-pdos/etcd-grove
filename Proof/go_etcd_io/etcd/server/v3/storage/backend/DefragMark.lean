@@ -29,6 +29,7 @@ module
 public import Spec.go_etcd_io.bbolt.DB__Begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
 
 @[expose] public section
 
@@ -56,6 +57,37 @@ theorem markFacts_empty (sb : GoString → Bool) (D : bbolt.Data) : markFacts sb
   refine ⟨fun kk v hv => ?_, fun kk v _ _ k hk => ?_⟩
   · simp at hv
   · simp at hk
+
+instance fkRd_timeless_dm (γ : BNames) (P : BParams) (rv : RView) :
+    Timeless (fkRd (GF := GF) γ P rv) := by
+  unfold fkRd fkRdF fkVR okRd okOpen; infer_instance
+
+/-- **The committed safe-range keys are well formed** (`P.KV`, under the bit `fkV` of the compaction keys' ghost
+value, `g.1.1`): a reader's lower bound at a readers' state gives its committed data's entries `fkEnt`. -/
+theorem fkRd_wf (γ : BNames) (P : BParams) (g : FkG) (Dc : Data) (h1 : g.1.1 = true) :
+    fkVR (GF := GF) γ g ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ⊢ ⌜entWfD (fkEnt P) Dc⌝ := by
+  unfold fkRd fkRdF
+  iintro ⟨#Hv, ⟨%f, %g', -, #Hv', %hok⟩, -, -⟩
+  unfold fkVR
+  icombine Hv Hv' gives %he
+  have he2 := he.2
+  subst he2
+  ipureintro
+  exact (hok.1.2.1 h1).1
+
+/-- **The bulk copy's premise** (`bulkFits`) of the bulk read's data: bbolt's entry bounds (`boltTx_fit`), the
+safe-range keys well formed (`P.KV`, `fkRd_wf`) and well-formed keys within `MaxKeySize` (mvcc's revision keys,
+`bucketKeyOk`: 17 or 18 bytes). -/
+theorem bulkFits_of (P : BParams) (D : Data)
+    (hfit : ∀ (n : GoString) (m : BktData) (k x : GoString), D.lookup n = some m → m.lookup k = some x →
+      0 < k.length ∧ k.length + x.length ≤ bbolt.bboltEntryMax)
+    (hwf : entWfD (fkEnt P) D) (hsb : P.SB go!"key" = true)
+    (hkv : ∀ k, P.KV k → k.length ≤ bbolt.maxKeySize) : bulkFits D := by
+  intro md hmd k v hv
+  have h1 := hfit _ md k v hmd hv
+  have hd : dget D go!"key" k = some v := by rw [dget_bktOf]; simp [bktOf, hmd, hv]
+  have hk := (hwf go!"key" k v hd).2 hsb
+  exact ⟨by omega, hkv k hk, h1.2⟩
 
 /-- **The mark raised to the committed data** (a set mark keeps the delete variable set). -/
 theorem dmarkOkAt_raise (γ : BNames) (P : BParams) (gd : Gen) (Dc D0 : Data) :
@@ -285,6 +317,116 @@ theorem dmark_facts [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt 
   · iapply Hback $$ Hgc Hs
   ipureintro; exact hmf.2 D0 rfl
 
+/-- The batch lock's ghost share, opened at its delete variable (with its deleted entries missing from the
+writer's contents, `dlsS`). -/
+theorem batchGhostAt_dpd (γ : BNames) (P : BParams) (st : BSess) (free c : Bool) :
+    batchGhostAt (GF := GF) γ P st free c ⊢
+      ⌜dlsS P st⌝ ∗ dpdHalf γ P st ∗ (dpdHalf γ P st -∗ batchGhostAt γ P st free c) := by
+  unfold batchGhostAt batchViewQ fkHalf
+  iintro ⟨⟨%L, Hv, %Hdl⟩, %n, %w, %u, Hr, Ha, Hm, Hu, Ho, Ht, ⟨Hf1, Hf2, Hd⟩, #Hbr, %Hbg⟩
+  isplitr
+  · ipureintro; exact Hdl.1
+  iframe Hd
+  iintro Hd
+  isplitl [Hv]
+  · iexists L; iframe Hv; ipureintro; exact Hdl
+  iexists n, w, u
+  iframe Hr Ha Hm Hu Ho Ht Hf1 Hf2 Hd Hbr
+  ipureintro; exact Hbg
+
+/-- The batch lock's physical share, opened at its database. -/
+theorem batchPhys_db (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) :
+    batchPhys (GF := GF) γ P b t db st ⊢
+      ownDBN db γ.db st.nm st.C ∗ (ownDBN db γ.db st.nm st.C -∗ batchPhys γ P b t db st) := by
+  unfold batchPhys
+  iintro ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, HrB⟩
+  iframe Hdb
+  iintro Hdb
+  iexists hk
+  iframe Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Htxdb Hmu Hbdb HrB
+
+/-- **`dmark_armObs`, the arm inside `ForceCommit`** (`ForceCommit.specObs`'s observation, run under the batch lock
+after its commit, at a state with nothing pending, `st.S = st.C`): in plain mode, with the commit invariant and the
+whole right's half of the mark at `none`, the delete variable is set to the session's deleted entries (missing from
+the committed data, `dlsS`) and the mark armed at `some ∅` (`dmark_arm`'s step). -/
+theorem dmark_armObs (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (b : Loc) (qo : Qp) (gd : Gen) :
+    cmtInv γ P W Pk ∗ bModeTag γ none ∗ ghostVar γ.dmark (1 : Qp).half ((gd, none) : Gen × Option Data) ⊢
+      batchSyncObs γ P W Pk Pr b qo (ghostVar γ.dmark (1 : Qp).half ((gd, some ∅) : Gen × Option Data)) := by
+  iintro ⟨#Hinv, #Htag, Hmk⟩
+  iunfold batchSyncObs
+  iintro %st %t %db %hst Hph Hg HW HPk HPr Hopen Hnc
+  obtain ⟨-, hSC⟩ := hst
+  icases batchGhostAt_dpd γ P st true false $$ Hg with ⟨%hdl, Hd, Hgb⟩
+  icases batchPhys_db γ P b t db st $$ Hph with ⟨Hown, Hphb⟩
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · iunfold ownDBN at Hown
+    icases Hown with ⟨%g, -, -, -, H⟩
+    isimp only [onFs_none hfs] at H
+    iexfalso; iexact H
+  icases ownDBN_open db γ.db st.nm st.C $$ Hown with ⟨%g, %hg, Hgc, Hs, Hback⟩
+  obtain ⟨hgn, -, -⟩ := hg
+  rw [← hgn]
+  unfold dpdHalf
+  icases Hd with ⟨%o, H1, -, H2⟩
+  icases H2 with (#Hpl | ⟨#Hcr, -⟩)
+  rotate_left
+  · ihave %hc := dpdCrash_tag γ none $$ [$Hcr $Htag]
+    simp at hc
+  iunfold cmtInv at Hinv
+  iinv Hinv with Hb Hclose
+  iunfold cmtBody at Hb
+  icases Hb with (⟨%Dc, %dbm, >Hh, #Hfk, Hregs, >Hdm⟩ | ⟨>#Hst, -⟩)
+  rotate_left
+  · iexfalso
+    iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
+  icases Hh with (Hh | ⟨Hsw, -, -⟩)
+  rotate_left
+  · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+    exact absurd Hag (Option.some_ne_none g)
+  icases dbHalfAt_agree γ.db g _ dbm Dc $$ [$Hgc $Hh] with ⟨Hgc, %hgd, Hh, Hhb⟩
+  ihave %HD := bbolt.boltState_agree g.names _ _ st.C Dc $$ [Hs Hh]
+  · iframe Hs Hh
+  subst HD
+  rw [hgd]
+  iunfold dmarkOkAt at Hdm
+  icases Hdm with ⟨%m, %o', G1, G2, %hf⟩
+  icombine G1 Hmk gives %he
+  have he2 := he.2
+  simp only [Prod.mk.injEq] at he2
+  obtain ⟨rfl, rfl⟩ := he2
+  imod ghostVar_update_halves (some (dlR P st.dl) : Option (GMap (GoString × GoString) GoString)) γ.dpd _ _
+    $$ G2 H1 with ⟨G2, H1⟩
+  imod ghostVar_update_halves ((g, some ∅) : Gen × Option Data) γ.dmark _ _ $$ G1 Hmk with ⟨G1, Hmk⟩
+  have hab : dlAbsent (dlR P st.dl) st.C := by rw [← hSC]; exact dlAbsent_of_dlsS hdl
+  imod Hclose $$ [Hh Hhb Hregs G1 G2] with -
+  · inext
+    iunfold cmtBody
+    ileft
+    iexists st.C, g
+    iframe Hfk Hregs
+    isplitl [Hh Hhb]
+    · ileft; iapply Hhb $$ Hh
+    unfold dmarkOkAt
+    iexists some ∅, some (dlR P st.dl)
+    iframe G1 G2
+    ipureintro
+    unfold dmFacts
+    refine ⟨(fun _ h => by cases h), fun X hX => ?_, fun D0 h => ?_⟩
+    · cases hX; exact hab
+    · cases h; exact markFacts_empty P.SB st.C
+  imodintro
+  iframe HW HPk HPr Hopen Hnc Hmk
+  isplitl [Hphb Hback Hgc Hs]
+  · iapply Hphb
+    iapply Hback $$ Hgc Hs
+  iapply Hgb
+  iexists some (dlR P st.dl)
+  iframe H1
+  isplitr
+  · ipureintro; intro X hX; cases hX; rfl
+  ileft; iexact Hpl
+
 /-- A read update fired at whatever data: the update's commit gives the state back unchanged. -/
 theorem readAU_fire_any [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] (γb : bbolt.BoltName)
     (Q : bbolt.Data × Nat → IProp GF) :
@@ -315,16 +457,16 @@ raised too, at some data (the update, given back, is fired). -/
 theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
     (h : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (gd : Gen) (D0 : Data)
-    (hns : γ.db.ns = dbNs path) :
-  {{ cmtInv γ P W Pk ∗ bOpen γ qo ∗ genAt γ.db gd.k gd ∗ levelTok gd.names.lvl ∗
+    (g : FkG) (hg1 : g.1.1 = true) (hns : γ.db.ns = dbNs path) :
+  {{ cmtInv γ P W Pk ∗ bOpen γ qo ∗ genAt γ.db gd.k gd ∗ levelTok gd.names.lvl ∗ fkVR γ g ∗
       ghostVar γ.dmark (1 : Qp).half ((gd, some D0) : Gen × Option Data) }}
     (App (Val (gd.db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ D : Data, bbolt.boltTx tx gd.names 1 (bbolt.TxView.ro D) ∗ bOpen γ qo ∗
-        ghostVar γ.dmark (1 : Qp).half ((gd, some D) : Gen × Option Data)) ∨
+        ghostVar γ.dmark (1 : Qp).half ((gd, some D) : Gen × Option Data) ∗ ⌜entWfD (fkEnt P) D⌝) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ levelTok gd.names.lvl ∗ |={⊤}=> ∃ D : Data, bOpen γ qo ∗
         ghostVar γ.dmark (1 : Qp).half ((gd, some D) : Gen × Option Data)) }} := by
-  iintro %Φ ⟨#Hinv, Hopen, #Hga, Hlt, Hmk⟩ HΦ
+  iintro %Φ ⟨#Hinv, Hopen, #Hga, Hlt, #Hfv, Hmk⟩ HΦ
   icases genAt_facts γ.db gd.k gd $$ Hga with %hf
   have hnsg : gd.names.ns = γ.db.ns := hf.2.1
   ihave #Hdb : bbolt.isBolt gd.db gd.names $$ []
@@ -335,17 +477,19 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns := by rw [hnsg, hns]; exact cmtN_dbNs path
   ihave Hau : AU <{ ∃∃ (q : Qp) (D : Data), bbolt.boltState gd.names q D }> @ ⊤ \ ↑gd.names.ns, ∅
       <{ bbolt.boltState gd.names q D,
-         COMM bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half ((gd, some D) : Gen × Option Data) }> $$ [Hopen Hmk]
+         COMM bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half ((gd, some D) : Gen × Option Data) ∗
+           ⌜entWfD (fkEnt P) D⌝ }> $$ [Hopen Hmk]
   · iauintro
     unfold atomic_acc
     iunfold cmtInv at Hinv
     iinv Hinv with Hb Hclose
     try exact hE
     iunfold cmtBody at Hb
-    icases Hb with (⟨%Dc, %dbm, >Hh, #Hfk, Hregs, >Hdm⟩ | ⟨>#Hst, -⟩)
+    icases Hb with (⟨%Dc, %dbm, >Hh, >#Hfk, Hregs, >Hdm⟩ | ⟨>#Hst, -⟩)
     rotate_left
     · iexfalso
       iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
+    ihave %hwf := fkRd_wf γ P g Dc hg1 $$ [$Hfv $Hfk]
     icases Hh with (Hh | ⟨Hc, Hs, Hsw⟩)
     rotate_left
     · iunfold dmarkSw at Hsw
@@ -398,25 +542,28 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
         rw [onFs_eq]; iexact Hh
       imodintro
       iframe Hopen Hmk
+      ipureintro; exact hwf
   ihave Hau := bbolt.readAU_of_unversioned gd.names _ $$ Hau
   have h' := h false gd.db gd.names false (fun p => iprop(bOpen γ qo ∗
-    ghostVar γ.dmark (1 : Qp).half ((gd, some p.1) : Gen × Option Data))) 1 false false false
+    ghostVar γ.dmark (1 : Qp).half ((gd, some p.1) : Gen × Option Data) ∗ ⌜entWfD (fkEnt P) p.1⌝)) 1 false false false
   simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
   wp_apply h' $$ [$Hdb $Hlt $Hau] as %tx %err Hr
-  icases Hr with (⟨%He, -, %D, Htx, %ν, ⟨Hopen, Hmk⟩, -⟩ | ⟨%He, -, Hlt, Hau⟩)
+  icases Hr with (⟨%He, -, %D, Htx, %ν, ⟨Hopen, Hmk, %hwf⟩, -⟩ | ⟨%He, -, Hlt, Hau⟩)
   · iapply HΦ
     ileft
     isplitr
     · ipureintro; exact He
     iexists D
     iframe Htx Hopen Hmk
+    ipureintro; exact hwf
   · iapply HΦ
     iright
     isplitr
     · ipureintro; exact He.1
     iframe Hlt
     imod readAU_fire_any gd.names (fun p => iprop(bOpen γ qo ∗
-        ghostVar γ.dmark (1 : Qp).half ((gd, some p.1) : Gen × Option Data))) $$ Hau with ⟨%p, Hopen, Hmk⟩
+        ghostVar γ.dmark (1 : Qp).half ((gd, some p.1) : Gen × Option Data) ∗ ⌜entWfD (fkEnt P) p.1⌝)) $$ Hau
+      with ⟨%p, Hopen, Hmk, -⟩
     imodintro
     iexists p.1
     iframe Hopen Hmk

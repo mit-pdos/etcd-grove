@@ -60557,3 +60557,16 @@ Decision: applied (coordinator's decision on `os.CreateTemp`, relayed 2026-12-18
   `|k| + |v| ≤ bboltEntryMax`): an extension of `boltTx_fit` (bbolt's `Put` checks `MaxKeySize`) or an mvcc fact.
   (3) `defragBlocking` writes `b.db` without `safeRangeDeleteMu` (`backend.go:635-697`), while `b.db`'s fourth quarter
   is the delete right's: a blocking defragmentation needs the right too (step 4).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: `defragdbAndTrackLastKeys.spec` returns the bulk read's ghost output (`Q`) (branch `defrag-2a-mark/2026-12-18`)
+
+- **Specs.** `backend.defragdbAndTrackLastKeys.spec` (proved; its only planned caller is `defragNonBlocking`).
+- **Defect.** The parameter triple for `odb.Begin(false)` returns only `boltTx … ∗ ⌜Pd D⌝`, and the outer post on the
+  errors after it only `levelTok`: the defragmenter's half of the mark, raised to the bulk read's data `D` at the
+  `Begin` (`dmark_begin`), is lost, so `defragNonBlocking` could neither read the mark's facts at the catch-up nor clear
+  the mark before `safeRangeDeleteMu.Unlock()`.
+- **Change.** A parameter `Q : Data → IProp GF`: the parameter triple's success post gains `∗ Q D`; the outer post's
+  first conjunct `levelTok γo.lvl ∨ Rerr ∨ R` becomes `(levelTok γo.lvl ∗ (⌜err = nil⌝ ∨ ∃ D, Q D)) ∨ Rerr ∨ R` (an error
+  after the bulk read gives `Q` back at its data), and the success disjunct gains `Q D` at the bulk read's `D`.
+- **Axioms.** None: no axiom states or reaches it (untrusted).
+- **Decision:** approved, coordinator-E via the 2a lead, #92 (2026-12-18).
