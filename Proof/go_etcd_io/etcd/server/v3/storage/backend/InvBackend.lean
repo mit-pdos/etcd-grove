@@ -2380,6 +2380,20 @@ theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
   simp only [Prod.mk.injEq] at Hag'
   ipureintro; exact Hag'.2.1.symm
 
+/-- (#92 landing 2a) The plain tag gives the plain marker. -/
+theorem bModeTag_dpdPlain (γ : BNames) : bModeTag (GF := GF) γ none ⊢ dpdPlain γ := by
+  unfold bModeTag dpdPlain
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
+  iexists gm, gc, gt, gk, gic, gout
+  iframe Hn Ht
+
+/-- (#92 landing 2a) A crash tag gives the crash marker. -/
+theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (some i) ⊢ dpdCrash γ := by
+  unfold bModeTag dpdCrash
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
+  iexists gm, gc, gt, gk, gic, gout, i
+  iframe Hn Ht
+
 /-- (#92 landing 2a) The crash mode's marker agrees with the backend's mode tag. -/
 theorem dpdCrash_tag (γ : BNames) (t : Option Fs.Ino) :
     dpdCrash (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t.isSome⌝ := by
@@ -2851,6 +2865,60 @@ def dmarkSw (γ : BNames) : IProp GF :=
 
 instance dmarkSw_timeless (γ : BNames) : Timeless (dmarkSw (GF := GF) γ) := by
   unfold dmarkSw; infer_instance
+
+/-- Three halves of a ghost variable are contradictory. -/
+theorem gv_three_halves {A : Type} [Pos.Countable A] (γg : GName) (a b c : A) :
+    ghostVar (GF := GF) γg (1 : Qp).half a ∗ ghostVar γg (1 : Qp).half b ∗ ghostVar γg (1 : Qp).half c ⊢ False := by
+  iintro ⟨H1, H2, H3⟩
+  icombine H1 H2 gives %h12
+  obtain ⟨-, rfl⟩ := h12
+  ihave H := (ghostVar_split_half (GF := GF) γg 1 a).2 $$ [H1 H2]
+  · iframe H1 H2
+  ihave %hv := ghostVar_valid_2 γg a 1 c (1 : Qp).half $$ H H3
+  exfalso
+  have h := hv.1
+  rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h
+  have := ((1 : Qp).half).2
+  grind
+
+/-- (#92 landing 2a) **A share of the mark beside the invariant's**: the pointers agree, and a set mark's facts hold
+at the committed data. -/
+theorem dmarkOkAt_facts (γ : BNames) (P : BParams) (db : Loc) (D : Data) (db0 : Loc) (m0 : Option Data) :
+    dmarkOkAt (GF := GF) γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Loc × Option Data) ⊢
+      dmarkOkAt γ P db D ∗ ghostVar γ.dmark (1 : Qp).half ((db0, m0) : Loc × Option Data) ∗
+        ⌜db0 = db ∧ ∀ D0, m0 = some D0 → markFacts P.SB D0 D⌝ := by
+  unfold dmarkOkAt
+  iintro ⟨⟨%m, %o, H1, H2, %hf⟩, Hm⟩
+  icombine H1 Hm gives %he
+  have he2 := he.2
+  simp only [Prod.mk.injEq] at he2
+  obtain ⟨rfl, rfl⟩ := he2
+  isplitl [H1 H2]
+  · iexists m, o
+    iframe H1 H2
+    ipureintro; exact hf
+  iframe Hm
+  ipureintro
+  exact ⟨rfl, hf.2.2⟩
+
+/-- (#92 landing 2a) **The mark moved to the pointer `db'`** (the swap's way back, holding both halves): the swapper's
+half back at `db'`. -/
+theorem dmarkOkAt_move (γ : BNames) (P : BParams) (db : Loc) (D : Data) (db' : Loc) :
+    dmarkOkAt (GF := GF) γ P db D ∗ dmarkSw γ ⊢
+      |==> (dmarkOkAt γ P db' D ∗ ∃ m : Option Data, ghostVar γ.dmark (1 : Qp).half ((db', m) : Loc × Option Data)) := by
+  unfold dmarkOkAt dmarkSw
+  iintro ⟨⟨%m, %o, H1, H2, %hf⟩, %v, Hs⟩
+  icombine H1 Hs gives %he
+  have he2 := he.2
+  subst he2
+  imod ghostVar_update_halves ((db', m) : Loc × Option Data) γ.dmark _ _ $$ H1 Hs with ⟨H1, Hs⟩
+  imodintro
+  isplitl [H1 H2]
+  · iexists m, o
+    iframe H1 H2
+    ipureintro; exact hf
+  iexists m
+  iexact Hs
 
 /-- **The commit invariant's content**: the committed data's other half (`dbHalf`) with the
 registrations at it, or the backend stopped (`Close` has taken the half). (B4, 2026-11-21) With a
