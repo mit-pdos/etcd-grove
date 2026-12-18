@@ -61770,3 +61770,35 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
   `NewHashStorage`). SpecPlan to follow once agreed. Open: a stored hash at revision `0`
   (`issues/etcd-mvcc-hashbyrev-zero-stored.md`; fork fix recommended).
 - **Decision:** pending (posted for the checker's (codex-1) and `Maint`'s agreement; the fingerprint updates need approval).
+
+### 2026-12-19, #92 row 5, amendment 1: `HashByRev`'s post per request kind, the certificate against the API's authorities, the cut level for the stored hash (AGREED with codex-1 via coordinator-E, #92 7854115158; RECORD before building; branch `mvcc-hash-api/2026-12-19`; `notes/defrag-proof/row5-hash-api.md` §7, §8)
+
+- **Spec.** The row 5 entry above: `mvcc.hashAnswerAt`, `mvcc.hashCert`, `api.hashOk_state.law`, the posts of
+  `mvcc.store.hashByRev.spec`, `mvcc.hashStorage.HashByRev.spec`, `api.hashStoreOk`'s `HashByRev` clause;
+  `mvcc.store.scheduleCompaction.spec`'s nil arm (and `compact`/`updateCompactRev`'s queue level).
+- **Defect.** (1) The draft's `hashAnswerAt` allowed, at `rev = 0`, a stored hash at revision `0` (too weak:
+  `InitialCheck` would panic) and claimed `cur = |L| - 1` for every request (false for a stored hash during
+  `Restore`, which resets `currentRev`; the checker needs only an upper bound there). It also lacked `LogB L` and
+  `-1 ≤ c ≤ r`. (2) The draft's `hashCert` used `idxCert γ.idx`/`crevLb γ.idx`, but `hashOk_state.law` is read
+  against `mvccStateI`, which holds `γ.api`'s `crevAuth` and `nlAuth` (the notified log, possibly ahead of the
+  applied part). (3) §2d's `prevCutDone` (a complete previous cut) is not what the stored hash needs: by
+  `hashCut_holds'` any `entsCutAt L prev` cut hashes right; what fails is a bucket cut beyond `prev` (a resumed
+  compaction, etcd-io/etcd#15919).
+- **Evidence.** codex-1's review (relayed by coordinator-E, #92): `InitialCheck`'s `rev = 0` request; `PeriodicCheck`'s
+  `:227`/`:239`; `RestoreMoves.restore_takeover` returning `slotX γ 1 L' c'` and `api.nlLb γ.api L'` before `revMu`'s
+  release; `Api/StreamGhost.mvccStateI`'s authorities. (3) from `hashCut.law`'s statement (`HashModel.lean:112`) and
+  `restore()`'s resume (`CmpRecs.resumes`, `CutDefs.lean`).
+- **Proposed change.** (1) `hashAnswerAt L crev rev kh cur := LogB L ∧ (rev < 0 ∨ (-1 ≤ c ≤ r < |L| ∧ c ≤ crev ∧
+  kh.Hash = hashOfLog L c r ∧ if rev = 0 then r = cur ∧ 1 ≤ cur = |L| - 1 ∧ c = crev else r = rev ∧ cur < |L|))`,
+  and the posts gain `rev = 0 → err = nil` (the fork's O1 fix, `HashByRev` skipping stored hashes at `0`, branch
+  `etcd-pin-hash0/2026-12-19`, another agent's). Negative requests: no panic, `hashErrOk`, no claim. (2)
+  `hashCert γ kh := ∃ L, nlLb γ.api L ∗ crevAtLeast γ.api r ∗ ⌜LogB L ∧ -1 ≤ c < r < |L| ∧ kh.Hash = hashOfLog L c
+  r⌝`; `hashOk_state.law` by `nlAuth`/`crevAuth`/`MvccReachable` and `hashPrefix_holds`. The `Restore` producer: a
+  fraction of `HXn` in `revMuRest` with `currentRev ≤ |L'| - 1`, recombined by `absPart_agree`. (3) The stored hash's
+  premise becomes "the job's token level `c₀ ≤ prev`" (the cut level `jc.1` as a new conjunct of `snap.cmpOk`,
+  `entsCutAt L jc.1 ents`; `compact` hands the job the queue at `prev`); `compactHashOf`/`storedFresh` leave the path.
+  Obligations recorded for rows 6/7: the auth-off server's common `kvModel` names and initial model for cross-member
+  agreement; `noCorruptProp` preserved by `Alarm`'s restriction and replay and every proposal source (row 6's
+  Maintenance dispatch).
+- **Decision:** (1), (2) and the obligations agreed (codex-1, coordinator-E, #92). (3) the builder's, recorded before
+  building; trusted text unchanged (all untrusted specs; fingerprints as the row 5 entry says).

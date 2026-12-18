@@ -1,7 +1,7 @@
 # Row 5: mvcc's hash API, stated (interface draft, for agreement; NOT BUILT)
 
 Branch `mvcc-hash-api/2026-12-19` (off `lean` `690216f0e87`). Plan: `notes/defrag-proof/plan.md` §1, §2(d), §4
-rows 5 and 7. Ledger: "2026-12-19, #92 row 5" (end of `notes/specs-only/ledger.md`). Status: **proposed, not built**.
+rows 5 and 7. Ledger: "2026-12-19, #92 row 5" (end of `notes/specs-only/ledger.md`). Status: **agreed with amendments (§7), not built**; stages and 5a's design: §8.
 Two consumers agree on it before either writes against it: the `Maint` client/workload (row 9) and the corruption
 checker (`InitialCheck`, `PeriodicCheck`, `CompactHashCheck`, `checkPeerHashes`: row 7, codex-1).
 
@@ -33,33 +33,48 @@ Used as is: `hashOfLog L c r`, `compactHashOf L prev r`, and the proved laws `ha
 `storedFresh_holds`, `kiKeepAvail_holds`. New, the shape of one answer:
 
 ```lean
-/-- **`HashByRev(rev)`'s answer `(kh, cur)`, read at the committed log `L` and compaction revision `crev`**
-(the moment it reads `s.currentRev` under `s.revMu`): `cur` is `L`'s last revision; `kh`'s hash is the hash of
-`L` at `kh`'s revision and compaction revision; its revision is one of `L`'s, its compaction revision at most
-`crev`; and it is at the revision asked, or, asked `0`, at the current revision and compaction revision. (The
-first disjunct with `rev = 0` is a hash a compaction at revision `0` stored: `issues/etcd-mvcc-hashbyrev-zero-stored.md`,
-§5 O1.) -/
+-- AMENDED (§7, A1-A3; the first draft's text is in git, `f2e2bbb9bc5`)
+/-- **`HashByRev(rev)`'s successful answer `(kh, cur)`, read at the log `L` and compaction revision `crev`**
+(the moment it reads `s.currentRev` under `s.revMu`). A negative request is answered without a claim (Go hashes
+it, `err = nil`, a revision no member has: no checker sends one). Otherwise `kh`'s hash is the hash of `L` at
+`kh`'s revision `r` and compaction revision `c`, with `-1 ≤ c ≤ r < |L|` and `c ≤ crev`; asked `rev > 0`, the
+answer is at `rev` and `cur` is at most `L`'s last revision (an upper bound only: a stored hash's `cur` is read
+under `revMu` alone, and `Restore` resets `currentRev` before it restores it, §7 A5); asked `0`, the answer is
+the current one: `r = cur = |L| - 1 ≥ 1` and `c = crev` (the fork's O1 fix skips stored hashes at `0`, so this is
+always the fresh path, under `s.mu`). -/
 def hashAnswerAt (L : Log) (crev : Int) (rev : w64) (kh : KeyValueHash) (cur : w64) : Prop :=
-  cur = W64 ((L.length : Int) - 1) ∧
-  kh.Hash' = hashOfLog L (sint.Z kh.CompactRevision') (sint.Z kh.Revision') ∧
-  sint.Z kh.Revision' < L.length ∧ sint.Z kh.CompactRevision' ≤ crev ∧
-  (kh.Revision' = rev ∨ (rev = 0 ∧ kh.Revision' = cur ∧ sint.Z kh.CompactRevision' = crev))
+  LogB L ∧
+  (sint.Z rev < 0 ∨
+   (-1 ≤ sint.Z kh.CompactRevision' ∧ sint.Z kh.CompactRevision' ≤ sint.Z kh.Revision' ∧
+    sint.Z kh.Revision' < L.length ∧ sint.Z kh.CompactRevision' ≤ crev ∧
+    kh.Hash' = hashOfLog L (sint.Z kh.CompactRevision') (sint.Z kh.Revision') ∧
+    (if rev = 0 then kh.Revision' = cur ∧ 1 ≤ sint.Z cur ∧ sint.Z cur = L.length - 1 ∧
+        sint.Z kh.CompactRevision' = crev
+     else kh.Revision' = rev ∧ sint.Z cur < L.length)))
 ```
 
-(`r < 0` is allowed: `HashByRev(-5)` hashes nothing but the bucket's name, on every member; `hashOfLog` gives the
-same, by a small lemma, not by `hashCut.law`, whose premise `c ≤ r` it misses.)
+and the specs' posts add `⌜rev = 0 → err = GoInterface.nil⌝` (asked `0`, `hashByRev` has no error path). (The
+first draft's disjunct `kh.Revision' = rev` at `rev = 0`, a stored hash of a compaction at `0`, is gone: too weak,
+and the harness's `InitialCheck` would panic on it, §7 A1.)
 
 ### 1b. Internal (`Proof/.../mvcc/HashDefs.lean`, defs tier)
 
 ```lean
-/-- **A real hash of the store `γ`** (persistent): of a committed log `L` (its certificate), at `kh`'s revision and
-compaction revision, the compaction revision a lower bound of the store's, below the revision. -/
+-- AMENDED (§7, A8: the API's authorities, not `γ.idx`'s)
+/-- **A real hash of the store `γ`** (persistent): of a log `L` the store notified (`nlLb γ.api L`), at `kh`'s
+revision `r` and compaction revision `c`, with the store compacted at least to `r` (`crevAtLeast γ.api r`: the
+compaction at `r` that stored it happened), `-1 ≤ c < r < |L|`. -/
 def mvcc.hashCert (γ : StoreNames) (kh : KeyValueHash) : IProp GF :=
-  iprop(∃ L : Log, idxCert γ.idx L ∗ crevLb γ.idx (sint.Z kh.CompactRevision') ∗
-    ⌜-1 ≤ sint.Z kh.CompactRevision' ∧ sint.Z kh.CompactRevision' < sint.Z kh.Revision' ∧
+  iprop(∃ L : Log, api.nlLb γ.api L ∗ api.crevAtLeast γ.api (sint.Z kh.Revision') ∗
+    ⌜LogB L ∧ -1 ≤ sint.Z kh.CompactRevision' ∧ sint.Z kh.CompactRevision' < sint.Z kh.Revision' ∧
      sint.Z kh.Revision' < L.length ∧
      kh.Hash' = hashOfLog L (sint.Z kh.CompactRevision') (sint.Z kh.Revision')⌝)
 ```
+
+(The first draft's `idxCert γ.idx L ∗ crevLb γ.idx c` named the index's authorities; `hashOk_state.law` is read
+against `mvccStateI`, which holds `γ.api`'s `crevAuth` and `nlAuth`. `nlAuth` is the notified log, which may run
+ahead of the applied `σ.log`; `r ≤ σ.crev ≤ |σ.log| - 1` keeps the hash's prefix inside the applied part, so
+`hashPrefix_holds` applies to `L` and `σ.log`, both prefixes of `σ.notifiedLog`, at `r`.)
 
 `hashesR` and `hashStorageOk` take the store's names (side by side):
 
@@ -81,8 +96,8 @@ def mvcc.hashStorageOk (h : Loc) (γ : StoreNames) : IProp GF := … (mvcc.hashe
 ```
 
 and `isStore`'s conjunct `"#HhsOk" ∷ mvcc.hashStorageOk shs` becomes `mvcc.hashStorageOk shs γ` (the one change
-the axioms see, §3). `Restore` keeps the hash storage and the store's logical names (`isStore_withPhys`), and
-`idxCert`/`crevLb` name only those, so the certificates survive a restore (the restored log extends the old one:
+the axioms see, §3). `Restore` keeps the hash storage and the store's API names (`γ.api`, unchanged by `withPhys`), and
+`nlLb`/`crevAtLeast` name only those, so the certificates survive a restore (the restored log extends the old one:
 `KV.Restore.contract`'s `σ.log <+: σ'.log ∧ σ.crev ≤ σ'.crev`).
 
 ### 1c. API (`Spec/.../mvcc/Api.lean`, sealed, with laws)
@@ -104,8 +119,10 @@ abbrev hashOk_state.law : Prop :=
         sint.Z kh.Revision' < σ.log.length ∧ sint.Z kh.CompactRevision' ≤ σ.crev⌝
 ```
 
-`hashOk_state.law`'s proof: `idxCert` against the state's log authority (prefix), `crevLb` against its
-compaction revision, `hashPrefix_holds` (`LogB σ.log` from the state's reachability or the authority's bounds).
+`hashOk_state.law`'s proof (amended, §7 A8): `nlLb γ.api L` against `mvccStateI`'s `nlAuth` (`L <+:
+σ.notifiedLog`), `crevAtLeast γ.api r` against its `crevAuth` (`r ≤ σ.crev`), `MvccReachable σ` for `σ.log <+:
+σ.notifiedLog` and `σ.crev < |σ.log|`; then `L` and `σ.log` are comparable and both longer than `r`, and
+`hashPrefix_holds` (at the longer one's `LogB`) makes both hashes `hashOfLog` of the shorter.
 
 `HashModel` becomes importable vocabulary (`etc/api/mvcc.txt`: `importable`/`vocab
 Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashModel`): an API change. Its public import of `Api.SnapImage`
@@ -147,7 +164,7 @@ def hashStoreOk (γ : MvccName) (h : GoInterface) : IProp GF :=
         (App (Val #(methods ty go!"HashByRev" v)) (Val #rev))
       {{ (kh : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #kh #cur) #err);
           levelTok 0 ∗ mvccReaders γ 1 ∗ mvcc.hashErrOk err ∗
-          ∃ σ : MvccState, Q σ ∗ ⌜err = GoInterface.nil → hashAnswerAt σ.log σ.crev rev kh cur⌝ }})
+          ∃ σ : MvccState, Q σ ∗ ⌜(rev = 0 → err = GoInterface.nil) ∧ (err = GoInterface.nil → hashAnswerAt σ.log σ.crev rev kh cur)⌝ }})  -- AMENDED (A1)
 ```
 
 `hashByRev.law` stays `mvcc.store.hashByRev.spec` (sealed; its content changes with 2c); `hashes.law` is new, the
@@ -177,7 +194,7 @@ abbrev mvcc.hashStorage.HashByRev.spec : Prop :=
     (App (Val (hp @!! go.GoType.PointerType hashStorage.ty @!! go!"HashByRev")) (Val #rev))
   {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);
       levelTok 0 ∗ T ∗ mvcc.hashErrOk err ∗
-      ∃ (L : mvcc.Log) (crev : Int), F L crev ∗ ⌜err = GoInterface.nil → mvcc.hashAnswerAt L crev rev h cur⌝ }}
+      ∃ (L : mvcc.Log) (crev : Int), F L crev ∗ ⌜(rev = 0 → err = GoInterface.nil) ∧ (err = GoInterface.nil → mvcc.hashAnswerAt L crev rev h cur)⌝ }}  -- AMENDED (A1)
 ```
 
 Stored branch: `hashCert` from `hashesR`, then `hashPrefix_holds` from its `L` to the log read (`idxCert` prefix),
@@ -203,7 +220,7 @@ abbrev mvcc.store.hashByRev.spec : Prop :=
   {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);
       mvcc.storeReaderC s γ ∗ mvcc.hashErrOk err ∗
       ∃ (L : mvcc.Log) (crev : Int), F L crev ∗
-        ⌜err = GoInterface.nil → mvcc.hashAnswerAt L crev rev h cur ∧ sint.Z h.CompactRevision' = crev⌝ }}
+        ⌜(rev = 0 → err = GoInterface.nil) ∧ (err = GoInterface.nil → mvcc.hashAnswerAt L crev rev h cur ∧ sint.Z h.CompactRevision' = crev)⌝ }}  -- AMENDED (A1)
 ```
 
 The proof: the callback at the `revMu` read (as `store.Read`'s); the walk's entries are an `entsCutAt L' crev` cut
@@ -360,7 +377,7 @@ returns it. The workload's check (any two answers at the same revision and compa
 
 ## 5. Open points
 
-* **O1 (decide before row 7 builds): a stored hash at revision `0`.** `Compact(0)` on a never-compacted store is
+* **O1 (DECIDED: option (a), the fork fix, §7 A9; the text below is the draft's): a stored hash at revision `0`.** `Compact(0)` on a never-compacted store is
   accepted and stores `{Revision: 0, CompactRevision: -1}`; `HashByRev(0)` then returns it, not the current hash
   (`issues/etcd-mvcc-hashbyrev-zero-stored.md`, test fails upstream). `hashAnswerAt`'s first disjunct carries it.
   For row 7 it matters: the leader's `h2` may then not be at the current compaction revision (`:239`), and a
@@ -407,3 +424,126 @@ Lean lines of proof, ±50%, from the existing proofs' sizes (`store.hashByRev` 2
 `3677461a6` (pinned); the proved `hash/crc32` specs; `store.Read`'s read-callback mechanism (`readCbC`, `slotX`);
 an approval for the eight fingerprint updates (§3); O1's decision before row 7 relies on `:239`/`:250`. Nothing in
 it waits for rows 2-4 (defragmentation). Row 7 and row 9 can write against §2a, §1c and §4 once this is agreed.
+
+## 7. Amendments (agreed with the checker's owner, codex-1, via coordinator-E, #92; 2026-12-19)
+
+Applied above where the text says AMENDED; the ledger entry "2026-12-19, #92 row 5, amendment 1" records them.
+
+**`hashAnswerAt` / `HashByRev`'s post** (§1a):
+
+* **A1** At `rev = 0`: `err = nil`, and `r = cur ≥ 1`, `c = σ.crev`. The first draft's disjunct allowing
+  `r = rev` at `rev = 0` (a stored hash of a compaction at `0`) is dropped: too weak, and the harness's
+  `InitialCheck` would panic on it. This states the fork's O1 fix (A9).
+* **A2** At `rev > 0`: success means `r = rev`.
+* **A3** Both agreement arms carry `LogB L` (`mvcc.LogB`, `Compact.lean:51`), `-1 ≤ c ≤ r` and `r < |L|`.
+* **A4** Negative requests keep arbitrary-input safety: no panic, `hashErrOk err`, and no claim on the answer
+  (`hashAnswerAt`'s `sint.Z rev < 0` arm).
+
+**The checker's `:227`/`:239` need committed witnesses** (§4):
+
+* **A5** The success response keeps `header < |kvModel γk A|` and `c ≤ crevOf γk A` with a usable `srvRLogLb γ A`,
+  even though the basic `hashAnswerOk` omits the header. For positive requests an upper bound on the header is
+  enough, and only an upper bound is true: a stored hash's `cur` is read under `revMu` alone, and `Restore` resets
+  `currentRev` (`hashAnswerAt`'s `sint.Z cur < L.length`). Producer (codex-1's detail 1, #92 7854115158):
+  `RestoreMoves.restore_takeover` already returns `slotX γ 1 L' c'` and `api.nlLb γ.api L'` before it releases
+  `revMu`; split `HXn` at `store__Restore` (its lines 178 and 903), put a fraction in `revMuRest` with the upper
+  bound `sint.Z v ≤ L'.length - 1` (`readCbC` takes any fraction), and on reacquiring recover agreement by
+  `absPart_agree` and recombine. That covers a cached header sampled while `currentRev` is reset.
+* **A6** Cached `HashByRev` reads the header revision (`cur`, under `revMu`) separately from the requested
+  revision's evidence (the stored `hashCert`, from `hashMu`'s resource): the spec keeps the two distinct (the
+  certificate's `L` is any notified prefix; `cur`'s bound is against the log at the `revMu` read).
+* **A7** Server side, the compaction floor carries into the second fresh hash (`PeriodicCheck`'s `h2`):
+  `kvModel_prefix` (`etcdserver/InvRequest.lean:511`) and `crevOf_mono` (`:1946`), both proved. (codex-1's
+  `CorruptionHash.lean`, branch `codex1-hashprefix/2026-12-18`, already has `hash_eq_of_comparable`,
+  `hash_eq_of_committed` and `peer_bounds_*` over them.)
+
+**One `hashAnswerOk`, one persistent `hashStorage` fact** (§4):
+
+* **A8** `hashCert` and `hashOk_state.law` are stated against the API's authorities (codex-1's detail 2):
+  `Api/StreamGhost.mvccStateI` holds `γ.api`'s `crevAuth` and `nlAuth`, not `γ.idx`'s, and `nlAuth` (the notified
+  log) can run ahead of the applied part. So a stored compaction's certificate is `nlLb γ.api L` with
+  `crevAtLeast γ.api r` at the target revision; `r ≤ σ.crev ≤ currentRev` keeps the hash's prefix inside the
+  applied part, notifications pending or not (§1b, §1c).
+* **Obligation, the auth-off server (rows 6/7)**: cross-member agreement needs common log names and the same initial
+  model: every member's `kvModel γk_i` the one function of the committed prefix (the `KVNames` fields the fold reads
+  shared by the cluster's members, or equal), the same initial model (the empty store `[[], []]`, `NewStoreR`), and
+  `srvRLogLb`'s offset read alike. The auth-off server (`etcd_dist`'s members) must supply these with its
+  `hashAnswerOk`; the server-side proof is row 6's (the Maintenance dispatch) or row 7's (the checker). Recorded
+  here, not built in row 5.
+* **Obligation, row 6's Maintenance dispatch**: `Alarm`'s request restriction (what the workload sends: `GET`, and no
+  `ACTIVATE` of `CORRUPT`), its replay at apply, and every other proposal source (the monitors,
+  `TriggerCorruptAlarm`'s callers, the request path) must preserve `noCorruptProp` (no `Alarm{ACTIVATE, CORRUPT}` is
+  ever proposed). Row 6 proves it at the dispatch; row 7 relies on it.
+* **A9 (O1)** The fork fix (`HashByRev` skips stored hashes at `rev == 0`) is being made by another agent, with its
+  pin bump on `etcd-pin-hash0/2026-12-19`. The specs here state the fixed behaviour (A1). Not pushed yet at this
+  writing (`git fetch origin`, 2026-12-19); the proofs that read `HashByRev`'s stored branch (5b) build on it.
+
+## 8. Stages and 5a's design (2026-12-19, before building)
+
+Two landings, each on its own branch: **5a** the store's cut invariant and `scheduleCompaction`'s hash post; **5b**
+`hashCert`/`hashesR`/`hashStorageOk γ`, `Store`'s certificate premise, `Hashes` (translated), `HashByRev`
+linearized, `hashOk` and its laws, `hashStoreOk`.
+
+`etc/importers.py --count` (2026-12-19, on `f2e2bbb9bc5`): `InvStore.lean` has **63 direct importers** (25,861
+lines) and **8,083 modules** (1.51 M lines) in its cone (every server module above mvcc); `CutDefs.lean` (where
+`snap.cmpOk` is) 4 direct, 8,084 in its cone; `HashDefs.lean` 12 direct, 8,089. The modules that mention
+`compactRes`/`cmpTrack`/`cmpRest`: 9 (11,340 lines: `InvStore`, `RestoreMoves`, `NewStoreImage`, `Api/CmpTrack`,
+`Api/CmpSteps`, `Api/CmpJob`, `Api/SnapFreeze`, `Api/TxnSteps`, `Api/RestoreTimerViews`); `cmpOk`: `CutDefs`,
+`InvStore`, `Api/CmpTrack`, `Api/CmpJob`, `Api/CmpSteps`, `Api/SnapFreeze`, `store__RestoreLemmas`,
+`store__scheduleCompaction`. A definition change in either rebuilds the whole server cone; the edits are in those.
+
+### What the stored hash needs (a correction to §2d's `prevCutDone`)
+
+`hashCut_holds'` already says *any* `entsCutAt L c` cut hashes at `(c, r)` as the canonical entries, complete or
+not. So the job at `(rev, prev)` stores the real hash `hashOfLog L prev rev` exactly when the bucket it walks is an
+`entsCutAt L prev` cut (its walk sees each entry with main `≤ rev` once, before its own batch deletes it; writers
+add only above `rev`). A complete cut is not needed; what is needed is that **no deletion so far went beyond
+`prev`**. That fails only after a `restore()` that resumes an interrupted compaction at `sched > fin`: the resumed
+job runs at `(sched, fin)` over a bucket partly cut at `sched` (etcd-io/etcd#15919), and there
+`prevCompactionCompleted` is `false` (`fin < sched` when `compactLockfree` checks). So `compactHashOf` and
+`storedFresh_holds` (the complete cut) are not on the path; `hashCut_holds'` is.
+
+The invariant this needs is the **cut level**: the bucket is an `entsCutAt L ℓ` cut where `ℓ` is the revision of the
+last job that started deleting (`ℓ ≤ rc.crev`, so it implies `cmpOk`'s cut at `rc.crev`, `KeyDel` being monotone
+in `c`). The job holds `jobCur γ jc` (half of `γ.jc`, the other half in `cmpTrack`), handed job to job in
+`compactTok`, whose level bounds `jc.1`. Design:
+
+1. **The conjunct** (in `snap.cmpOk`, pure, `CutDefs.lean`): `entsCutAt L jc.1 ents`, the last job's revision as
+   the cut's level (the job sets `jc.1 := rev` before its first delete, as today). Maintained by: writes (append
+   above every job's revision: the existing `entsCutAt` append lemma at a fixed `c`), the job's batches (deletes of
+   `KeyDel L rev`: the existing job-step lemma at `c = rev = jc.1`), `updateCompactRev` (touches neither),
+   `NewStore`/`Restore`'s images (`jc` initialized at `(r.finRev, 0)` today, `NewStoreImage.lean:133`; the image's
+   cut is at `r.crev`, which is `finRev` unless the image resumes).
+2. **The resume**: when the image resumes (`rc.resumes`), its cut is at `schedRev > finRev`, so either `jc` starts at
+   `(rc.crev, 0)` there, or the conjunct reads `entsCutAt L (if resumed-not-yet-run then rc.crev else jc.1) ents`.
+   The first needs the restore's queue (`compactRightR` at `crevUB c`, `c = finRev` until `compactLockfree(sched)`
+   raises it) to carry `jc.1 ≤ c`: false at `c = finRev`. **5a's riskiest point**: the restore's queue level and
+   `jc` at a resuming image (`RestoreCmp.lean`, `store__Restore.lean`, `NewStoreR.lean`, `NewStoreImage.lean`).
+3. **The transport to the job**: the job learns `jc.1 ≤ prev` from its token's level if `compact` hands it the queue
+   at `prev` (`compactRightR`'s level is `compactMainRev`, which is `prev` before `updateCompactRev`), not at `rev`:
+   `updateCompactRev`'s success post returns the queue at its old level, `compact` raises it after taking the job's
+   token (`compactQueue_mono`), and `scheduleCompaction.spec` takes `compactTok γ c₀` with `c₀ ≤ rev`, its nil arm
+   giving the certificate when `c₀ ≤ prev`. For the resume path, `compactLockfree`'s `pcc` must be `false` whenever
+   its token is above `prev`: `checkPrevCompactionCompleted.spec` returns any `b` today, so it gains `b = true →`
+   the records' `fin = sched` (its read transaction's view of `Meta` against `metaCompact`'s record: cost unknown).
+4. **The hasher** (§2f; independent of `InvStore`, can land first): `kvHasherAt h bs`, `newKVHasher`,
+   `WriteKeyValue` (decode `k`, `v`; the keep map's lookup; `hashWrites`), `Hash`.
+5. **The walk** in `scheduleCompaction` (1,021 lines today): the batches' keys are the bucket's entries with main
+   `≤ rev` at the job's start, in order, each written before its delete; the hasher's bytes are `hashInput prev rev
+   K filt` of them (`K = hashKeep L prev rev` from `treeIndex.Keep`'s spec, `filt` likewise); `kvHashOf` of the walk
+   is `kvHashOf` of the whole cut (entries above `rev` are not written), then `hashCut_holds'`.
+6. **The nil arm** gives `∃ L, api.nlLb γ.api L ∗ api.crevAtLeast γ.api rev ∗ ⌜LogB L ∧ h.CompactRevision' = prev ∧
+   h.Revision' = rev ∧ sint.Z rev < L.length ∧ (c₀ ≤ sint.Z prev → h.Hash' = hashOfLog L (sint.Z prev) (sint.Z
+   rev))⌝` (the job's pre gains `crevAtLeast γ.api rev`, minted where `updateCompactRev` raises `crevAuth`), and
+   `compact` assembles `hashCert` for `Store` (5b) when `pcc`.
+
+**Estimate, 5a** (Lean lines, ±50%): hasher (4) 350-600; the walk and the nil arm (5, 6) 400-800; the conjunct and
+its maintenance (1) 250-500; the resume (2) 150-500; the transport and `checkPrevCompactionCompleted` (3) 250-600;
+total **1,400-3,000**. Its upper end passes the 2,500-line stop; (2) and (3)'s `checkPrevCompactionCompleted` are
+the unknowns. Proposed split: **5a-0** the hasher alone (350-600; `HashDefs` and the four hasher specs, all proved:
+no axiom, no `InvStore`), then **5a-1** the rest (1,050-2,400).
+
+**Estimate, 5b**: `hashesR`/`hashStorageOk γ` and their users 150-300; `Store` 80-150; `Hashes` (translation and
+proof) 100-150; `store.hashByRev` linearized (callback, walk = cut, `hashCut`) 300-600; `hashStorage.HashByRev`
+(the stored branch's certificate, A5's restore fraction) 150-350; API (`hashOk`, laws, `hashStoreOk`) 250-450; peer
+handler 50-150; `HashModel`'s `hashAnswerAt` lemmas 100-200; total **1,180-2,350**.
