@@ -133,20 +133,18 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   unfold rdTok
   icases Hrd with ⟨%rt2, #Hrt2, Hrmu, Hcr, Hbm⟩
   unfold bmSlot
-  icases Hbm with ⟨%db2, #HdbAt2, Hbmu⟩
-  iunfold bDB at HdbAt2
-  icases HdbAt2 with ⟨%p2, #HdbAt2⟩
-  ihave %Hg := bDBAt_agree γ db db2 path' p2 $$ [HdbAt HdbAt2]
-  · iframe HdbAt HdbAt2
-  obtain ⟨hdb, -⟩ := Hg
-  subst hdb
-  ihave %hl0 := bDBAt_lvl γ db path' $$ HdbAt
+  icases Hbm with ⟨%db2, #Hbdb2, Hbmu⟩
+  ihave %hl0 := bFile_lvl γ path' $$ HdbAt
   wp_apply (lc := 2) sync.RWMutex.wp_RLock $$ [$Hbmu] as ⟨Hrl, Hdbf⟩
+  -- (#92 landing 1) the reader's share of `b.mu`'s guard: `b.db` and its share of the current generation
+  iunfold bmGuard at Hdbf
+  icases Hdbf with ⟨%dbr, Hdbf, Hgq⟩
+  wp_auto
   -- (4) `b.db.Begin(false)`, its update fired from the commit invariant
-  wp_apply (hBegin db γ P W Pk Pkh' Pr path qo i n R Q hns hl0) $$
-    [$Hisdb $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2] as %tx %err Hr
+  wp_apply (hBegin dbr γ P W Pk Pkh' Pr path qo _ i n R Q hns hl0.2) $$
+    [$Hgq $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2] as %tx %err Hr
   · iintro !> %_; iapply fupd_intro; itrivial
-  icases Hr with (⟨%Herr, %D, Htx, Hrr, Hopen, HR, #Hfk, %HQ, -⟩ | %Herr)
+  icases Hr with (⟨%Herr, %nm, %D, %hnm, Htx, Hrr, #Htxdb, #Hisdb, Hgq, Hopen, HR, #Hfk, %HQ, -⟩ | %Herr)
   rotate_left
   · -- an error: `lg.Fatal`
     rcases err with ei | _
@@ -176,7 +174,7 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   ihave Hdpend := ownBroadcastChan_close dc γdc iprop(True) Broadcast.Pending γdb $$ [$Hdbi $Hdpend]
   try wp_auto
   -- (6) `tx.Size()`
-  wp_apply (hSize tx γ.db 1 D) $$ [$Htx] as %nb Htx
+  wp_apply (hSize tx nm 1 D) $$ [$Htx] as %nb Htx
   try wp_auto
   -- (7) the warning goroutine, its own fork's fuel
   ipersist b
@@ -264,9 +262,9 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     itrivial
   try wp_auto
   -- the snapshot's ghost variable, whole, and its invariant with `stopc`'s close right
-  imod (ghostVar_alloc (GF := GF) ((tx, γ.db) : Loc × DBNames)) with ⟨%γs, Hg⟩
+  imod (ghostVar_alloc (GF := GF) ((tx, nm) : Loc × DBNames)) with ⟨%γs, Hg⟩
   imod inv_alloc snapN ⊤ iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest nm) ∨
-      ghostVar γs 1 (tx, γ.db)) $$ [Hspend Hrr] with #Hinv
+      ghostVar γs 1 (tx, nm)) $$ [Hspend Hrr] with #Hinv
   · inext; ileft; iframe Hspend Hrr
   -- (8) the `*snapshot`, its fields read-only for good
   wp_alloc sp as Hsp
@@ -276,13 +274,15 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   ipersist donec
   try wp_auto
   -- the deferred `b.mu.RUnlock()`
+  ihave Hdbf : bmGuard γ.db b _ $$ [Hdbf Hgq]
+  · unfold bmGuard; iexists dbr; iframe Hdbf Hgq
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl $Hdbf] as Hbmu
   try wp_auto
   iapply HΦ
   iframe Hopen HR Hfk
   isplitl [Hg Htx]
   · unfold snapOpen snapOpenQ
-    iexists γs, tx, γ.db
+    iexists γs, tx, nm
     iframe Hg Htx
     unfold snapAt
     iexists sc, dc, γsc, γdc
@@ -290,11 +290,8 @@ theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
   isplitl [Hrmu Hcr Hbmu]
   · iexists rt2
     iframe Hrt2 Hrmu Hcr
-    iexists db
-    iframe Hbmu
-    unfold bDB
-    iexists path'
-    iexact HdbAt
+    iexists db2
+    iframe Hbmu Hbdb2
   ipureintro; exact HQ
 
 
