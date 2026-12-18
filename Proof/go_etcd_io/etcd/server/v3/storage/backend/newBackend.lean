@@ -594,7 +594,7 @@ private theorem bbolt.kvGlue_OpenC
     icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, ⟨#Hri, %oc', %hci', HQc⟩⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
-    obtain ⟨hns, hl0, hci⟩ := hg
+    obtain ⟨hns, hl0, hci, -⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
     imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩

@@ -59,6 +59,21 @@ theorem pt_split {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) (v : V) :
     (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)).1
   rw [DFrac.op_own, Qp.half_add_half]
 
+/-- (2026-12-18, #92 landing 2a) **The `path` field whole**: the writer side's half (`dbPathLk`) and the
+closer token's (`boltCloser`, at the database its `dblAt` names), which agree. -/
+theorem path_join (B : BNs) (db dbc : Loc) (s s' : GoString) :
+    dblAt (GF := GF) B db ∗ dblAt B dbc ∗ db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} s ∗
+      dbc.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} s' ⊢ db.[DB, go!"path"] ↦ s := by
+  unfold dblAt
+  iintro ⟨#H1, #H2, Hp, Hp'⟩
+  icombine H1 H2 gives %h
+  have hdb : db = dbc := h.2
+  subst hdb
+  icombine Hp Hp' gives %hs
+  subst hs
+  iapply pt_join
+  iframe Hp Hp'
+
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 
 /-- Two halves of the mapping fields, as the whole. -/
@@ -227,11 +242,12 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     {{ (err : GoInterface), RET #err; dbClosed γ ∗ ⌜Q err ∨ ¬ FsNoErr⌝ }} := by
   wp_start as ⟨#Hdb, Hclo⟩
   iunfold boltCloser at Hclo
+  icases Hclo with ⟨Hclo, %dbc, #Hdbc, Hph⟩
   unfold isBolt isBoltDef isBoltP
   icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, #Hslot⟩
   icases isBoltCoreP_bfile _ _ _ _ _ _ $$ Hcore with ⟨#Hci, %hnsp⟩
   unfold isBoltCoreP
-  icases Hcore with ⟨-, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
+  icases Hcore with ⟨#Hdbl, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hfix' := Hfix
@@ -345,6 +361,8 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   -- the `flock` token (`dbPathLk`), for `close`'s `funlock` and `File.Close`
   iunfold dbPathLk at Hpath
   icases Hpath with ⟨Hpath, Htok, -⟩
+  ihave Hpath := path_join (bnsOf γ.gs γ.lvl) db dbc p.path γ.path $$ [Hpath Hph]
+  · iframe Hpath Hph; iframe #
   wp_apply hOwned db lg DFrac.discard w.fli _ p.path w.ms p w.f Ht0.2.1 $$ [Hop Hfli Hwa Hpath Hmf Hdsz
     Hres Hfile Hfo Hfd Htok]
     as %cerr ⟨%hq, -, Hop, Hfli, Hwa, Hpath, Hmf, Hdsz, Hfile⟩

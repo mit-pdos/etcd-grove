@@ -80,7 +80,7 @@ locks and closes the database (every later `Begin` fails). Outcomes: `nil` and w
   the file or the error (`closeGot`, `closeErr` are `True`).
 - **`closed`** (2026-12-18, #92 landing 2a, SpecPlan's `dbClosed` case): in place of the closer token
   (`closeTok`), the database closed already (`dbClosed γ`): `Close` takes the three locks, finds
-  `opened` false and returns `nil` (Go's `db.close()` of a closed database, `db.go:797-800`).
+  `opened` false and returns `nil` (Go's `db.close()` of a closed database, `db.go:923`).
 Every `Close` gives `dbClosed γ`, on success and on an error alike (`close` runs whatever the sync's
 outcome, so the database is closed either way). -/
 abbrev DB.Close.spec : Prop :=

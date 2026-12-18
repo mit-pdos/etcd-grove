@@ -367,7 +367,7 @@ theorem server.defrag.wp_proof
     ipureintro; right; rfl
   subst hoe
   -- the path fits (`Open`'s success at the caller's holder), and so do its prefixes `dir/db` and `dir`
-  replace hfits : Fs.PathFits (Fs.child dir tmpName) := hfits
+  replace hfits : Fs.PathFits (Fs.child dir tmpName) := hfits.1
   try wp_auto
   ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false) $$ [Hgot]
   · simp only [bbolt.openGot]

@@ -166,12 +166,28 @@ theorem bSyncs_ns (db : Loc) (p : BFile) (b : Bool) :
     ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hns Hb
     ipureintro; exact fun _ => Heq.symm
 
-/-- The `path` field, with the token of the exclusive `flock` lock the database's descriptor `fd`
-holds (`Open`'s `flock`), which `close` gives back to `funlock` and `File.Close` (`lockToks`). The
-token rides with the field, which only `Open`, `close` and the remaps touch; so do the sync options
-of crash mode (`bSyncs`, W1), for the writer side's commits and `grow`. -/
+/-- Half of the `path` field (2026-12-18, #92 landing 2a: the closer token, `boltCloser`, holds the
+other half, so that `DB.Path` reads it with no lock; `close` joins them), with the token of the
+exclusive `flock` lock the database's descriptor `fd` holds (`Open`'s `flock`), which `close` gives
+back to `funlock` and `File.Close` (`lockToks`). The token rides with the field, which only `Open`,
+`close` and the remaps touch; so do the sync options of crash mode (`bSyncs`, W1), for the writer
+side's commits and `grow`. -/
 def dbPathLk (db : Loc) (p : BFile) (fd : w64) : IProp GF :=
+  iprop(db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path ∗ osLock .flock p.ino fd ∗ bSyncs db p)
+
+/-- (2026-12-18, #92 landing 2a) **`dbPathLk` with the whole `path` field**: what `Open` holds until it gives
+the closer token its half (`dbPathLkW_split`, before the core phase). -/
+def dbPathLkW (db : Loc) (p : BFile) (fd : w64) : IProp GF :=
   iprop(db.[DB, go!"path"] ↦ p.path ∗ osLock .flock p.ino fd ∗ bSyncs db p)
+
+/-- `dbPathLkW` as `dbPathLk` and the closer token's half of the field. -/
+theorem dbPathLkW_split (db : Loc) (p : BFile) (fd : w64) :
+    dbPathLkW (GF := GF) db p fd ⊢
+      dbPathLk db p fd ∗ db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path := by
+  unfold dbPathLkW dbPathLk
+  iintro ⟨Hp, Ht, #Hs⟩
+  ihave ⟨Hp1, Hp2⟩ := (typedPointsto_half_split _ p.path 1).1 $$ Hp
+  iframe Hp1 Hp2 Ht Hs
 
 /-- The sync options, from the writer side's `path` field. -/
 theorem dbPathLk_syncs (db : Loc) (p : BFile) (fd : w64) :

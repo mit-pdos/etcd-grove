@@ -292,6 +292,7 @@ private theorem DB.Close.wp_core
     {{ (err : GoInterface), RET #err; dbClosed γ ∗ ((⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜¬ FsNoErr⌝) }} := by
   wp_start as ⟨#Hdb, #Hino, Hst, Hclo, Hcc, Hwr⟩
   iunfold boltCloser at Hclo
+  icases Hclo with ⟨Hclo, %dbc, #Hdbc, Hph⟩
   unfold isBolt isBoltDef isBoltP
   icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, #Hslot⟩
   -- the inode
@@ -307,7 +308,7 @@ private theorem DB.Close.wp_core
   ihave #Hmode := isBoltCoreP_mode _ _ _ _ _ _ $$ Hcore
   ihave #Hsy := bMode_bSyncs _ _ _ _ _ $$ Hmode
   unfold isBoltCoreP
-  icases Hcore with ⟨-, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
+  icases Hcore with ⟨#Hdbl, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hfix' := Hfix
@@ -465,6 +466,8 @@ private theorem DB.Close.wp_core
   · iframe Hcls Hcls'; iframe; iframe #
   iunfold dbPathLk at Hpath
   icases Hpath with ⟨Hpath, Htok, -⟩
+  ihave Hpath := path_join (bnsOf γ.gs γ.lvl) db dbc p.path γ.path $$ [Hpath Hph]
+  · iframe Hpath Hph; iframe #
   iunfold fileOwn at Hfo
   icases Hfo with ⟨%inner, #Hfi, Hfdf, #Hfnm, #Hfnmb, #Hapf, #Hsysf⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hfi with ⟨-, %hfnn⟩

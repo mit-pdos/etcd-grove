@@ -29,6 +29,7 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Begin
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Close
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Info
+#print axioms Perennial.EtcdGrove.bbolt.DB.wp_Path
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Stats
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Sync
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_View

@@ -60245,7 +60245,7 @@ decision and item 4).
   `bbolt.closeHold`/`closeGot`/`closeErr` (a new case each) and `bbolt.closeTok` (new), `ApiClose.lean`;
   `bbolt.dbClosed` (new, `Spec/go_etcd_io/bbolt/Api.lean`); `backend.backend.cleanupTmpDB.spec`.
 - **Defect.** `DB.Close.spec` needs the closer token, which the first `Close` consumes, so a database closed
-  once cannot be closed again, though Go's `db.close()` of a closed database returns `nil` (`db.go:797-800`;
+  once cannot be closed again, though Go's `db.close()` of a closed database returns `nil` (`db.go:923`;
   `Close` takes the three locks and calls it). `finishDefrag` does exactly this: `cleanupTmpDB(tmpdb, tdbp)`
   after a failed `tmpdb.Close()` and after a failed `os.Rename` (`backend.go:587,593`), with `tmpdb` closed.
   SpecPlan's `DB.Close.spec` has the case (`dbClosed db`). Recorded as open by the entry "`cleanupTmpDB`'s spec
@@ -60273,3 +60273,36 @@ decision and item 4).
 
 Decision: proposed with the proof (bbolt's proof and its callers updated); the fingerprint re-record is
 the coordinator's.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead, bbolt `DB.Path.spec` (new): the database's name records its path (`BoltName.path`), the closer token half of the `path` field (branch `defrag-2a-bbolt/2026-12-18`)
+
+- **Specs.** `bbolt.DB.Path.spec` (new, `Spec/go_etcd_io/bbolt/DB__Path.lean`, proved, linked); `bbolt.Open.spec`'s
+  success post; the API's `bbolt.BoltName` (a field) and `bbolt.boltCloser` (its definition, sealed); internally
+  `dbPathLk` (`Inv/Locks.lean`).
+- **Defect.** No spec of `DB.Path`, which the defragmentation calls on the live database (`filepath.Dir(b.db.Path())`,
+  `createDefragTmpDB`; `dbp := b.db.Path()`, `defragBlocking`/`defragNonBlocking`), and nothing in `Open.spec`'s post
+  says at which path the database was opened, so a caller could not conclude `b.db.Path() = path`. bbolt's `Path()`
+  reads `db.path` with no lock (`db.go:164`); the field was whole in the writer side's resources (`dbPathLk`), which a
+  live writer holds, so no lock-free read was provable.
+- **Change.**
+  - `BoltName` gains `path : GoString`: the path `Open` opened the database at (`db.path = db.file.Name()`, the path
+    given in `Open`). `Open.spec`'s success post's pure conjunct gains `∧ γ.path = child d b` (appended last:
+    callers that ignore the fourth conjunct are unchanged).
+  - `boltCloser γ` is the closer ghost and half of `db.path` at `γ.path`, at the database `dblAt` names
+    (`ghostVar clo 1 () ∗ ∃ db, dblAt B db ∗ db.path ↦{½} γ.path`); the writer side's `dbPathLk` keeps the other
+    half (until now the whole field). `Open` splits the field when it makes `dbPathLk` and puts the half in the
+    closer token it returns; `close` (in `DB.Close`) joins the halves (`path_join`). `boltCloser` stays exclusive
+    and timeless; its clients see no change.
+  - `DB.Path.spec`: `{{ isBolt db γ ∗ boltCloser γ }} db.Path() {{ RET #γ.path; boltCloser γ }}`. A caller holding
+    the closer token (the backend: the batch lock's `ownDB`; the non-blocking defragmentation's call outside the batch
+    lock needs a share of it from landing 2b's design) reads the path `Open` was given.
+  - For the backend (landing 2b): a generation's `genAt` entry records `gd.names`; with `Open.spec`'s
+    `gd.names.path = path` recorded in the open glue beside `vdb_alloc` (`newBackend`'s, `finishDefrag`'s), the
+    caller concludes `b.db.Path() = path`.
+- **Axioms.** No axiom's statement text changes. `BoltName` and `boltCloser` are reached by the axioms whose
+  statements hold the backend's bbolt names or closer token (the bootstrap axioms and the dist axioms recorded with
+  the backend's vocabulary): their fingerprints change, their polarity does not (a name with one more field, which
+  only `Open` sets; a closer token that also owns half a field bbolt writes only under it).
+
+Decision: proposed with the proof (bbolt's proof and the callers updated); the fingerprint re-record is the
+coordinator's.

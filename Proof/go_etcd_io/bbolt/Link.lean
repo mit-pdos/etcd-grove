@@ -72,6 +72,7 @@ public import Proof.go_etcd_io.bbolt.DB__Begin
 public import Proof.go_etcd_io.bbolt.DB__Begin_err
 public import Proof.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.DB__Info
+public import Proof.go_etcd_io.bbolt.DB__Path
 public import Proof.go_etcd_io.bbolt.DB__Stats
 public import Proof.go_etcd_io.bbolt.DB__Sync
 public import Proof.go_etcd_io.bbolt.DB__View
@@ -1157,6 +1158,10 @@ theorem DB.wp_Close :
 theorem DB.wp_Info :
     _root_.Perennial.EtcdGrove.bbolt.DB.Info.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Info.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
+
+theorem DB.wp_Path :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Path.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Path.wp_proof
 
 theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=

@@ -206,9 +206,9 @@ share `q` of the client's `boltState γ q` (all of it, `q = 1`; in the crash-mod
 half: W6) lent to the protocol, which gives back the cell's other half around one step of `Open`'s
 (`open_step`). -/
 theorem open_lock [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace) (γs : GName)
-    (q : Qp) (D : Data) (dp db : Loc) :
+    (q : Qp) (D : Data) (dp db : Loc) (pth : GoString) :
     dpProt (GF := GF) N γs B.bq q dp db ∗ ghostVar γs (1 : Qp).half 0 ∗
-      boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ q D ⊢
+      boltState (GF := GF) ⟨mkGs B, N, B.lvl, pth⟩ q D ⊢
     (∃ ν : Nat, ghostVar B.st q.half (D, ν) ∗ crashPart B q D ν) ∗
       (|={⊤, ⊤ \ ↑(dpN N)}=> ▷ |NC={⊤ \ ↑(dpN N), ⊤}=>
       ghostVar γs (1 : Qp).half 1 ∗ dp ↦{DFrac.own (1 : Qp).half} db) := by
@@ -223,10 +223,10 @@ theorem open_lock [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : N
 
 /-- **`Open`'s last write of `db` done, on success**: the token's share back, `db` persistent. -/
 theorem open_unlock [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace) (γs : GName)
-    (q : Qp) (D : Data) (dp db : Loc) :
+    (q : Qp) (D : Data) (dp db : Loc) (pth : GoString) :
     dpProt (GF := GF) N γs B.bq q dp db ∗ ghostVar γs (1 : Qp).half 1 ∗ dp ↦ db ∗
       (∃ ν : Nat, ghostVar B.st q.half (D, ν) ∗ crashPart B q D ν) ⊢
-    |={⊤}=> dp ↦□ db ∗ boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ q D := by
+    |={⊤}=> dp ↦□ db ∗ boltState (GF := GF) ⟨mkGs B, N, B.lvl, pth⟩ q D := by
   iintro ⟨#Hinv, Hs, Hdp, ⟨%ν, Hst, Hcp⟩⟩
   imod dp_unlock N γs B.bq q dp db $$ [Hinv Hs Hdp] with ⟨Hbq, #Hdp⟩
   · iframe; iframe #
@@ -256,7 +256,7 @@ set_option hygiene false in
 the page pool's protocol (`open_lock`, `open_unlock`), the deferred log (`Hdef`), and the
 database. -/
 macro "open_ret" : tactic => `(tactic| (
-  ihave ⟨Hstq, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl $$ [Hdpi Hs Hst']
+  ihave ⟨Hstq, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl p.path $$ [Hdpi Hs Hst']
   · iframe; iframe #
   open_step
   try wp_auto
@@ -265,7 +265,7 @@ macro "open_ret" : tactic => `(tactic| (
   · iexact err
   · iexact Herrok
   iintro err
-  imod open_unlock B N γs 1 _ db_ptr dbl $$ [Hdpi Hs db Hstq] with ⟨#db, Hst'⟩
+  imod open_unlock B N γs 1 _ db_ptr dbl p.path $$ [Hdpi Hs db Hstq] with ⟨#db, Hst'⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -275,13 +275,15 @@ macro "open_ret" : tactic => `(tactic| (
   ileft
   isplitr
   · ipureintro; rfl
-  iexists ⟨mkGs B, N, B.lvl⟩, p.ino
+  ihave Hclo := open_closer B N dbl { p with cs := cs } sp C.txid $$ [Hcore Hclo pathC]
+  · iframe; iframe #
+  iexists ⟨mkGs B, N, B.lvl, p.path⟩, p.ino
   isplitr
-  · ipureintro; exact ⟨rfl, hBl, hl⟩
-  iframe Hst'
-  unfold isBolt boltIno boltCloser boltWr
+  · ipureintro; exact ⟨rfl, hBl, hl, rfl⟩
+  iframe Hst' Hclo
+  unfold isBolt boltIno boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo Hbwr
+  iframe Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -297,7 +299,7 @@ macro "open_ret" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `Open`'s success exit from the core phase's state `Hstate`. -/
 macro "open_ok" : tactic => `(tactic| (
-  ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ 1 D $$ [Hstate]
+  ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl, p.path⟩ 1 D $$ [Hstate]
   · unfold boltState; rw [bnsOf_mkGs, ← hCD]; iexact Hstate
   open_ret))
 
@@ -316,13 +318,15 @@ macro "open_tx_exit" : tactic => `(tactic| (
   · iexact Hsl
   · open_args
   try wp_auto
-  wp_apply hClose CloseHold.tok dbl ⟨mkGs B, N, B.lvl⟩ p.ino D $$ [Hclo]
-  · simp only [closeTok, closeHold]; unfold isBolt boltIno boltCloser; rw [bnsOf_mkGs]; iframe Hclo
+  ihave Hclo := open_closer B N dbl { p with cs := cs } sp C.txid $$ [Hcore Hclo pathC]
+  · iframe; iframe #
+  wp_apply hClose CloseHold.tok dbl ⟨mkGs B, N, B.lvl, p.path⟩ p.ino D $$ [Hclo]
+  · simp only [closeTok, closeHold]; unfold isBolt boltIno; rw [bnsOf_mkGs]; iframe Hclo
     isplitr
     · iexact Hbolt
     iexists _; iapply isBoltCoreP_t0At $$ Hcore
   iintro %cerr -
-  ihave ⟨-, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl $$ [Hdpi Hs Hst']
+  ihave ⟨-, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl p.path $$ [Hdpi Hs Hst']
   · iframe; iframe #
   open_step
   try wp_auto
@@ -365,11 +369,25 @@ theorem openOK_synced [ExtSemantics fsExt] [FsSemOk] (C : CommitSt) (D : Data) (
   rw [e]
   exact h
 
+/-- (2026-12-18, #92 landing 2a) **The closer token** (`boltCloser`): the closer ghost, and half of the
+`path` field (the writer side's `dbPathLk` holds the other half) at the database's path, which the
+core's `dblAt` names. -/
+private theorem open_closer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace)
+    (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
+    isBoltCoreP (GF := GF) B N db p sp t0 ∗ ghostVar B.clo 1 () ∗
+      db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path ⊢ boltCloser ⟨mkGs B, N, B.lvl, p.path⟩ := by
+  unfold boltCloser isBoltCoreP
+  rw [bnsOf_mkGs]
+  iintro ⟨⟨#Hd, -⟩, Hc, Hp⟩
+  iframe Hc
+  iexists db
+  iframe Hd Hp
+
 /-- (KC-15) **The database syncs** (`boltSyncs`) from its core (`dblAt`) and the two fields stored off. -/
 private theorem open_boltSyncs [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace)
-    (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
+    (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (pth : GoString) :
     isBoltCoreP (GF := GF) B N db p sp t0 ∗ db.[DB, go!"NoSync"] ↦□ false ∗
-      db.[DB, go!"NoGrowSync"] ↦□ false ⊢ boltSyncs ⟨mkGs B, N, B.lvl⟩ := by
+      db.[DB, go!"NoGrowSync"] ↦□ false ⊢ boltSyncs ⟨mkGs B, N, B.lvl, pth⟩ := by
   unfold boltSyncs isBoltCoreP
   rw [bnsOf_mkGs]
   iintro ⟨⟨Hd, -⟩, #H1, #H2⟩
@@ -419,7 +437,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
-              ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
+              ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i ∧ γ.path = path⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
               boltCloser γ ∗ boltWr γ 1 false ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
@@ -688,8 +706,8 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   · rw [← hsl]; iexact Htok
   ihave Htok : osLock .flock p.ino fd $$ [Htok]
   · iapply (lockTok_some .flock fd (dbFd p.ino) rfl).1 $$ Htok
-  ihave path : dbPathLk dbl p fd $$ [path Htok]
-  · unfold dbPathLk; iframe; iapply bSyncs_none hpcs
+  ihave path : dbPathLkW dbl p fd $$ [path Htok]
+  · unfold dbPathLkW; iframe; iapply bSyncs_none hpcs
   try wp_auto
   -- the page size
   icases (optsAt_pageSize_rd opts dq o) $$ Hopts with ⟨%dqx, Hx, Hback⟩
@@ -716,7 +734,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     | nil => exact absurd rfl Herr
     | ok ei =>
     try wp_auto
-    iunfold dbPathLk at path
+    iunfold dbPathLkW at path
     icases path with ⟨path, Htok, -⟩
     wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
       [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -742,7 +760,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     | nil => exact absurd rfl Hzerr.1
     | ok ei =>
     try wp_auto
-    iunfold dbPathLk at path
+    iunfold dbPathLkW at path
     icases path with ⟨path, Htok, -⟩
     wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
       [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -765,7 +783,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
           methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #f ∗
         fileOwn f fd p.path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (dbFd p.ino) ∗
         dbl.[DB, go!"readOnly"] ↦ false ∗ dbl.[DB, go!"opened"] ↦ true ∗
-        dbl.[DB, go!"freelist"] ↦ GoInterface.nil ∗ dbPathLk dbl p fd ∗
+        dbl.[DB, go!"freelist"] ↦ GoInterface.nil ∗ dbPathLkW dbl p fd ∗
         mapFields dbl (DFrac.own 1) none ∗ dbl.[DB, go!"datasz"] ↦ W64 0 ∗
         err_ptr ↦ GoInterface.nil ∗ db_ptr ↦ dbl ∗ defer ↦ dv) ∨
     (∃ e : GoInterface, ⌜v = returnVal #() ∧ e ≠ GoInterface.nil ∧ Ek⌝ ∗ err_ptr ↦ e ∗
@@ -804,7 +822,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         | nil => exact absurd rfl Hge.1
         | ok ei =>
         try wp_auto
-        iunfold dbPathLk at path
+        iunfold dbPathLkW at path
         icases path with ⟨path, Htok, -⟩
         wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
           [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -851,7 +869,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         | nil => exact absurd rfl Hie2.1
         | ok ei =>
         try wp_auto
-        iunfold dbPathLk at path
+        iunfold dbPathLkW at path
         icases path with ⟨path, Htok, -⟩
         wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
           [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -898,7 +916,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
           methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #f ∗
         fileOwn f fd p.path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (dbFd p.ino) ∗
         dbl.[DB, go!"readOnly"] ↦ false ∗ dbl.[DB, go!"opened"] ↦ true ∗
-        dbl.[DB, go!"freelist"] ↦ GoInterface.nil ∗ dbPathLk dbl p fd ∗
+        dbl.[DB, go!"freelist"] ↦ GoInterface.nil ∗ dbPathLkW dbl p fd ∗
         mapFields dbl (DFrac.own 1) none ∗ dbl.[DB, go!"datasz"] ↦ W64 0 ∗
         err_ptr ↦ GoInterface.nil ∗ db_ptr ↦ dbl ∗ defer ↦ dv) ∨
     (∃ e : GoInterface, ⌜v = returnVal #() ∧ e ≠ GoInterface.nil ∧ Ek⌝ ∗ err_ptr ↦ e ∗
@@ -920,7 +938,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         | nil => exact absurd rfl Hpe.1
         | ok ei =>
         try wp_auto
-        iunfold dbPathLk at path
+        iunfold dbPathLkW at path
         icases path with ⟨path, Htok, -⟩
         wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
           [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -957,7 +975,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         | nil => exact absurd rfl Hse.1
         | ok ei =>
         try wp_auto
-        iunfold dbPathLk at path
+        iunfold dbPathLkW at path
         icases path with ⟨path, Htok, -⟩
         wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
           [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -1041,7 +1059,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     | nil => exact absurd rfl Hme.1
     | ok ei =>
     try wp_auto
-    iunfold dbPathLk at path
+    iunfold dbPathLkW at path
     icases path with ⟨path, Htok, -⟩
     wp_apply hclose dbl (.ok li) (DFrac.own 1) GoInterface.nil _ _ none p f Hdbnn $$
       [readOnly opened freelist writeAt path Hmf datasz file Hf Hfdo Htok] as %cerr ⟨readOnly, -⟩
@@ -1159,6 +1177,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   obtain ⟨hBbq, hBcn, hBl⟩ := HB
   rw [← hBbq, ← hBcn]
   -- the freelist, the core and the writer phase (`DB.loadFreelist.spec_open`)
+  icases dbPathLkW_split _ _ _ $$ path with ⟨path, pathC⟩
   wp_apply hLoad B N dbl sp f fd { p with cs := cs } C base L m'' xs'
     (lfOK_congr (openOK_lfOK N dbl C D m' xs' base L hC hxl' hsz' HL.2.1 HL.2.2.2.2 HN Hdbnn)
       Hm''.1 Hm''.2) hfd0 $$
@@ -1295,7 +1314,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
-          ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino), ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino), ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i ∧ γ.path = path⌝ ∗
               isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltWr γ 1 false ∗
               boltSyncs γ ∗ Q γ i) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
@@ -1561,7 +1580,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   ihave Hst : |={⊤}=> notCrashed (GF := GF) ∗ ∃ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
       ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62 ∧ B.lvl = lv⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
-      Q ⟨mkGs B, N, B.lvl⟩ i ∗ openStC D { path := path, ino := i, cs := some c } c B m xs $$ [Hop Hnc]
+      Q ⟨mkGs B, N, B.lvl, path⟩ i ∗ openStC D { path := path, ino := i, cs := some c } c B m xs $$ [Hop Hnc]
   · unfold openedC
     icases Hop with (⟨%P, %Xf, %E, %hE, %hP, Hau⟩ | Hcr)
     · ihave Hau := osAUnc_au _ _ _ E $$ [Hnc Hau]
@@ -1635,8 +1654,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   · rw [← hsl]; iexact Htok
   ihave Htok : osLock .flock p.ino fd $$ [Htok]
   · iapply (lockTok_some .flock fd (dbFd p.ino) rfl).1 $$ Htok
-  ihave path : dbPathLk dbl p fd $$ [path Htok]
-  · unfold dbPathLk; iframe; iframe #
+  ihave path : dbPathLkW dbl p fd $$ [path Htok]
+  · unfold dbPathLkW; iframe; iframe #
   try wp_auto
   -- the page size
   icases (optsAt_pageSize_rd opts dq o) $$ Hopts with ⟨%dqx, Hx, Hback⟩
@@ -1958,6 +1977,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   ihave #Hmode : bMode (GF := GF) B.bq B.cn N dbl p $$ []
   · iapply bMode_of_some B N dbl hpc hcgc hcN hfs; iframe #
   -- the freelist, the core and the writer phase (`DB.loadFreelist.spec_open`)
+  icases dbPathLkW_split _ _ _ $$ path with ⟨path, pathC⟩
   wp_apply hLoad B N dbl sp f fd p C2 base L { m2 with maps := GMap.singleton base L } xs2
     (openOK_lfOK N dbl C2 D m2 xs2 base L hok2 hxl2
       ⟨by omega, by rw [hsz2]; exact hal⟩ HL.2.1 HL.2.2.2.2 HN Hdbnn) hfd0 $$
@@ -1986,9 +2006,9 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
   · iframe; iframe #
   -- success: `db` written under the page pool's protocol, the client's half of the committed data
-  ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ (1 : Qp).half D $$ [Hcst]
+  ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl, p.path⟩ (1 : Qp).half D $$ [Hcst]
   · unfold boltState; rw [bnsOf_mkGs, ← hCD]; iexact Hcst
-  ihave ⟨Hstq, Hlk⟩ := open_lock B N γs (1 : Qp).half _ db_ptr dbl $$ [Hdpi Hs Hst']
+  ihave ⟨Hstq, Hlk⟩ := open_lock B N γs (1 : Qp).half _ db_ptr dbl p.path $$ [Hdpi Hs Hst']
   · iframe; iframe #
   open_step
   try wp_auto
@@ -1997,7 +2017,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   · iexact err
   · iexact Herrok
   iintro err
-  imod open_unlock B N γs (1 : Qp).half _ db_ptr dbl $$ [Hdpi Hs db Hstq] with ⟨#db, Hst'⟩
+  imod open_unlock B N γs (1 : Qp).half _ db_ptr dbl p.path $$ [Hdpi Hs db Hstq] with ⟨#db, Hst'⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -2007,13 +2027,15 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   ileft
   isplitr
   · ipureintro; rfl
-  iexists ⟨mkGs B, N, B.lvl⟩, p.ino
+  ihave Hclo := open_closer B N dbl _ _ _ $$ [Hcore Hclo pathC]
+  · iframe; iframe #
+  iexists ⟨mkGs B, N, B.lvl, p.path⟩, p.ino
   isplitr
-  · ipureintro; exact ⟨rfl, hBl, hgood⟩
-  iframe Hst' HQ
-  unfold isBolt boltIno boltCloser boltWr
+  · ipureintro; exact ⟨rfl, hBl, hgood, rfl⟩
+  iframe Hst' HQ Hclo
+  unfold isBolt boltIno boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo Hbwr
+  iframe Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -2593,7 +2615,7 @@ theorem Open.wp_proof [sync.Assumptions]
     · ipureintro; exact Hne
     iexists γ, i
     iframe Hb Hi Hs Hc Hw Hy
-    ipureintro; exact Hg
+    ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2.1.1, Hg.2.2.1.2, Hg.2.2.2⟩
   · iright; ipureintro; exact He
   | inv Nb qo r Q =>
   obtain ⟨hfs, hN, hnd, hsp⟩ := hprem
@@ -2655,7 +2677,7 @@ theorem Open.wp_proof [sync.Assumptions]
     · ipureintro; exact Hne
     iexists γ, i
     iframe Hb Hi Hs Hc Hw Hy HQ
-    ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2, trivial⟩
+    ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2.1, trivial, Hg.2.2.2⟩
   · iright; ipureintro; exact ⟨He.1, fun _ => Or.inr He.2⟩
 
 end canonC

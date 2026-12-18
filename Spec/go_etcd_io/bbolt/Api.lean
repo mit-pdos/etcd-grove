@@ -68,18 +68,22 @@ names mean is the implementation's, sealed: a client only stores and passes them
   `γ.ns = N`;
 - `lvl`: the readers' level the client chose at `Open` (B10, #88; `Open`'s post says `γ.lvl = l`):
   a read transaction's reader slot is lent for the caller's `levelTok γ.lvl` (`DB.Begin.spec`), so a
-  goroutine can hold read transactions of databases at different levels at once. -/
+  goroutine can hold read transactions of databases at different levels at once;
+- `path` (2026-12-18, #92 landing 2a): the path the database was opened at, its `db.path` while open
+  (`Open` stores `db.file.Name()`, the path it was given; `Open`'s post says `γ.path = d/b`): what
+  `DB.Path` returns (`DB.Path.spec`). -/
 structure BoltName where
   gs : List GName
   ns : Namespace
   lvl : Nat
+  path : GoString
   deriving Inhabited, DecidableEq
 
-/-- Countable through its fields (`List GName`, `Namespace = List Pos` and `Nat` all are), as mvcc's
-`dbNames_countable` does for the old `DBNames`. -/
+/-- Countable through its fields (`List GName`, `Namespace = List Pos`, `Nat` and `GoString` all are),
+as mvcc's `dbNames_countable` does for the old `DBNames`. -/
 instance boltName_countable : Pos.Countable BoltName :=
-  countableOfLeftInverse (fun x : BoltName => (x.gs, x.ns, x.lvl)) (fun p => ⟨p.1, p.2.1, p.2.2⟩)
-    (fun _ => rfl)
+  countableOfLeftInverse (fun x : BoltName => (x.gs, x.ns, x.lvl, x.path))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2⟩) (fun _ => rfl)
 
 section vocab
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -113,9 +117,13 @@ opened (`Open.spec` gives it), which a closer owning the data gets back
 
 /-- **The database `γ` is closed only by the holder of this token** (exclusive, timeless; session
 S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder knows the database open
-(no other thread can close it), which `DB.Close.spec` needs to give the file back. -/
+(no other thread can close it), which `DB.Close.spec` needs to give the file back. (2026-12-18, #92
+landing 2a) It also holds half of the database's `path` field, at `γ.path` (the writer side holds the
+other half, `dbPathLk`; only `Open` and `close` write the field), so that its holder reads the field
+with no lock (`DB.Path.spec`). -/
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
-  ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
+  iprop(ghostVar (bnsOf γ.gs γ.lvl).clo 1 () ∗
+    ∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} γ.path)
 
 /-- **The database `γ` was closed** (exclusive, timeless; 2026-12-18, #92 landing 2a, SpecPlan's
 `dbClosed`): `DB.Close` gives it, on success and on an error (the database is closed either way:
@@ -403,7 +411,7 @@ later gets it back at once). -/
   unfold boltIno t0At; infer_instance
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
-  unfold boltCloser; infer_instance
+  unfold boltCloser dblAt; infer_instance
 @[instance] theorem dbClosed_timeless (γ : BoltName) :
     Timeless (dbClosed (GF := GF) γ) := by
   unfold dbClosed; infer_instance
@@ -452,7 +460,7 @@ theorem txWr_agree (tx : Loc) (γ : BoltName) (q q' : Qp) :
 theorem boltCloser_excl (γ : BoltName) :
     boltCloser (GF := GF) γ ∗ boltCloser γ ⊢ False := by
   unfold boltCloser
-  iintro ⟨H1, H2⟩
+  iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
   icombine H1 H2 gives %h
   exfalso
   have h1 := h.1
