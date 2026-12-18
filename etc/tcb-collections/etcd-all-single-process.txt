@@ -90,7 +90,7 @@ axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom membership.RaftCluster.String.implOk 15609499420394181784
 axiom os.Getpagesize.implOk 7272034589610022841
 axiom probing.NewHandler.implOk 12577937698013809339
-axiom probing.NewProber.implOk 11785064470289415449
+axiom probing.NewProber.implOk 4917377101031939423
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
 axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
@@ -112,7 +112,7 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
-axiom rafthttp.addPeerToProber.implOk 481583207484019478
+axiom rafthttp.addPeerToProber.implOk 12268500161145061193
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057

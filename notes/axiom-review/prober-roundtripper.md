@@ -97,6 +97,14 @@ nil `*http.Transport`: like `http.srvHandedRaw` (`http-srvhanded.md`), the meani
 `addPeerToProber.implOk` over real code (`NewProber.implOk` no longer reaches `transportOk`) (not the present do-nothing model) would need a
 `transportOk` interpretation that excludes a nil transport. Not tried: a Lean counterexample (no gap found).
 
+## Open item: the meaning of `http.transportOk` (coordinator-E #94 7854209177)
+
+The pair's soundness rests on what `http.transportOk` means: `rtProbeOk` excludes a nil `*http.Transport` only
+through it. Its consistency interpretation (`Proof/net/http/Interp.lean`, `transportOkRaw.interp`) is `True`, under
+which `rtProbeOk` holds of a nil transport. For the net/http witness work (#24 phase 7 S5): a witness of
+`rafthttp.addPeerToProber.implOk` over the real code needs an interpretation of `transportOk` that excludes a nil
+transport (and gives `RoundTrip`'s error-or-response-with-body contract).
+
 ## Convergence
 
 `SpecPlan/Spec/github_com/xiang90/probing/NewProber.lean`/`Api.lean` have the same shape as the old spec:
