@@ -438,49 +438,84 @@ instance optsAtNoErr_discard_persistentB (l : Loc) (o : bbolt.OptsM) :
 instance boltLogger_persistentB (l : GoInterface) : Persistent (boltLogger (GF := GF) l) := by
   unfold boltLogger; split <;> infer_instance
 
+/-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
+(the crash flag: the inode is vestigial, see `BModeF.at`); read-only under the name `γ.txb` names, beside the name `gk`
+of the crash record's token
+(`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
+tags of one backend agree (`bModeTag_agree`). -/
+def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
+  iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
+
+instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
+  unfold bModeTag; infer_instance
+
+/-- Two tags of one backend agree. -/
+theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
+    bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
+  unfold bModeTag
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
+  icombine Hn Hn' gives %Hag
+  simp only [Prod.mk.injEq] at Hag
+  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
+  icombine Ht Ht' gives %Hag'
+  simp only [Prod.mk.injEq] at Hag'
+  ipureintro; exact Hag'.2.1
+
+instance optsAtNoErrS_discard_persistent (l : Loc) (o : bbolt.OptsM) (sy : Bool) :
+    Persistent (bbolt.optsAtNoErrS (GF := GF) l DFrac.discard o sy) := by
+  unfold bbolt.optsAtNoErrS; infer_instance
+
 /-- (#92 landing 2a-bis, B4 (b)) **The fields the defragmentation reads, before the backend's names** (persistent):
 `b.nonBlockingDefrag` (`backend.go:271`), `b.bopts` and the options `newBackend` opened bbolt with (`backend.go:219-236`),
 which no one writes after `newBackend`. What `New`'s initialization (`backend_initGuardedInH`) takes; with
-`safeRangeDeleteMu`'s guard, `defragFldOk`. -/
-def defragFldPre (b : Loc) : IProp GF :=
+`safeRangeDeleteMu`'s guard, `defragFldOk`. (#92 landing 2b-3 stage 3b) The options at the sync bit `sy` (the backend's
+mode's: crash mode's options sync, `newBackend.wp_core`'s `hsy`). -/
+def defragFldPre (b : Loc) (sy : Bool) : IProp GF :=
   iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
-    bF go!"nonBlockingDefrag" b ↦□ nb ∗ bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗
+    bF go!"nonBlockingDefrag" b ↦□ nb ∗ bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErrS bo DFrac.discard o sy ∗ ⌜o.ok⌝ ∗
     (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger))
 
-instance defragFldPre_persistent (b : Loc) : Persistent (defragFldPre (GF := GF) b) := by
-  unfold defragFldPre bbolt.optsAtNoErr; infer_instance
+instance defragFldPre_persistent (b : Loc) (sy : Bool) : Persistent (defragFldPre (GF := GF) b sy) := by
+  unfold defragFldPre bbolt.optsAtNoErrS; infer_instance
 
 /-- (#92 landing 2a-bis, B4 (b)) **The fields the defragmentation reads** (persistent; `isBackend`'s, a named
 sub-predicate of its file conjunct beside `defragMuOk`): `b.nonBlockingDefrag`, `safeRangeDeleteMu`'s guard (the
 safe-range delete right, `srdRight`), `b.bopts` and the options `newBackend` opened bbolt with (no one writes them
-after). Produced by the proved `New` only (`backend_initGuardedInH`). -/
+after). Produced by the proved `New` only (`backend_initGuardedInH`). (#92 landing 2b-3 stage 3b, ledger) The options
+at a sync bit `sy`, which is set unless the backend is plain (`bModeTag γ none`): crash mode's options sync, as the
+defragmentation's crash-mode reopen needs (`finishDefrag`'s `optsAtNoErrS … md.tagOf.isSome`, `defragFld_opts`). -/
 def defragFldOk (γ : BNames) (b : Loc) : IProp GF :=
-  iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
+  iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM) (sy : Bool),
     bF go!"nonBlockingDefrag" b ↦□ nb ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗
-    bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗
+    bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErrS bo DFrac.discard o sy ∗ (⌜sy = true⌝ ∨ bModeTag γ none) ∗ ⌜o.ok⌝ ∗
     (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger))
 
 instance defragFldOk_persistent (γ : BNames) (b : Loc) : Persistent (defragFldOk (GF := GF) γ b) := by
-  unfold defragFldOk bbolt.optsAtNoErr; infer_instance
+  unfold defragFldOk bbolt.optsAtNoErrS; infer_instance
 
 /-- `defragFldPre` from the fields and the options. -/
-theorem defragFldPre_intro (b bo : Loc) (nb : Bool) (o : bbolt.OptsM) (hok : o.ok) :
-    ⊢ bF go!"nonBlockingDefrag" b ↦□ nb -∗ bF go!"bopts" b ↦□ bo -∗ bbolt.optsAtNoErr bo DFrac.discard o -∗
-      (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) -∗ defragFldPre (GF := GF) b := by
+theorem defragFldPre_intro (b bo : Loc) (nb : Bool) (o : bbolt.OptsM) (sy : Bool) (hok : o.ok) :
+    ⊢ bF go!"nonBlockingDefrag" b ↦□ nb -∗ bF go!"bopts" b ↦□ bo -∗ bbolt.optsAtNoErrS bo DFrac.discard o sy -∗
+      (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) -∗ defragFldPre (GF := GF) b sy := by
   unfold defragFldPre
   iintro #H1 #H2 #H3 #H5
   iexists nb, bo, o
   iframe H1 H2 H3 H5
   ipureintro; exact hok
 
-/-- `defragFldOk` from its γ-free part and the guard. -/
-theorem defragFldOk_intro (γ : BNames) (b : Loc) :
-    defragFldPre (GF := GF) b ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ⊢
-      defragFldOk γ b := by
+/-- `defragFldOk` from its γ-free part (at the mode's sync bit), the guard and the mode's tag. -/
+theorem defragFldOk_intro (γ : BNames) (b : Loc) (t : Option Fs.Ino) :
+    defragFldPre (GF := GF) b t.isSome ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗
+      bModeTag γ t ⊢ defragFldOk γ b := by
   unfold defragFldPre defragFldOk
-  iintro ⟨⟨%nb, %bo, %o, #H1, #H2, #H3, %H4, #H5⟩, #Hg⟩
-  iexists nb, bo, o
+  iintro ⟨⟨%nb, %bo, %o, #H1, #H2, #H3, %H4, #H5⟩, #Hg, #Ht⟩
+  iexists nb, bo, o, t.isSome
   iframe H1 H2 H3 H5 Hg
+  isplitr
+  · cases t with
+    | none => iright; iexact Ht
+    | some _ => ileft; ipureintro; rfl
   ipureintro; exact H4
 
 /-- **A reader's share of `b.mu`'s guard, beside the batch lock's database** (#92 landing 1): they name one
@@ -2612,30 +2647,6 @@ theorem inoHold_swap (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i a b c i1 : Fs.Ino
   iframe Hh Ha Hb Hc
   ipureintro; exact ⟨rfl, rfl, rfl⟩
 
-/-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
-(the crash flag: the inode is vestigial, see `BModeF.at`); read-only under the name `γ.txb` names, beside the name `gk`
-of the crash record's token
-(`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
-tags of one backend agree (`bModeTag_agree`). -/
-def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
-  iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
-
-instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
-  unfold bModeTag; infer_instance
-
-/-- Two tags of one backend agree. -/
-theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
-    bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
-  unfold bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
-  icombine Hn Hn' gives %Hag
-  simp only [Prod.mk.injEq] at Hag
-  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
-  icombine Ht Ht' gives %Hag'
-  simp only [Prod.mk.injEq] at Hag'
-  ipureintro; exact Hag'.2.1
-
 /-- (K-15, 2026-12-03) **The name `gic` of the crash mode's saved certificate predicate** (persistent): the third
 component of the tag's value (`bModeTag`); in crash mode `cmtInvKc` holds it beside `savedPredOwn gic DFrac.discard IC`,
 so that two holders of the backend's certificate predicate agree (`bModeGic_agree`). -/
@@ -3602,13 +3613,15 @@ holds a share at `some _`, which refutes the case), the stop's half of the recor
 live record), and at the data `Dc` the current file's quarter, bbolt's record of the swapped generation `gd`
 (`dbSwapRec`) or, after the swap's `Close`, the old file durable at `Dc` (`dbFileDurC`), each with the swap's data at
 the generation and its closed bit (`swpGen`, amendment 2), the payload, the certificate, the readers' lower bound, the
-registrations and the mark. -/
+registrations and the mark. (#92 landing 2b-3 stage 3a, ledger) The closed arm's file in the form a crash leaves it
+(`dbFileDurCI`): the reopen lends it to bbolt's crash `Open`, whose aborts hand it back in that form; after the reopen's
+commit the record arm holds the new database's record (at a generation carrying its bbolt names). -/
 def cmtSwapL (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (Last : Data → IProp GF) : IProp GF :=
   iprop(genCur γ.db (1 : Qp).half none ∗ recTok γ ∗ ∃ (Dc Dl : Data) (i : Fs.Ino) (gd : Gen),
     inoCur γ.db (1 : Qp).half.half i ∗
     ((swpGen γ.db (1 : Qp).half Dc gd false ∗ dbSwapRec γ.db gd i Dl Dc) ∨
-      (swpGen γ.db (1 : Qp).half Dc gd true ∗ dbFileDurC i Dc)) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
+      (swpGen γ.db (1 : Qp).half Dc gd true ∗ dbFileDurCI i Dc)) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
     cmtRegs γ P W Pk Dc ∗ dmarkOk γ P Dc)
 
 /-- The swapping case without the certificate (`cmtBodyK`'s). -/
@@ -3676,7 +3689,7 @@ omit package_sem in
 bbolt's record at its names or the old file durable, with the payload (as the stopped cases do). -/
 theorem cmtSwapK_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF) :
     cmtSwapK (GF := GF) γ P W Pk KB ⊢ ∃ (Dl Dc : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗
-      ((∃ γr : DBNames, dbCrashKeepR γr i Dl Dc ∗ ⌜γr.ns = γ.db.ns⌝) ∨ dbFileDurC i Dc) ∗ KB Dl Dc := by
+      ((∃ γr : DBNames, dbCrashKeepR γr i Dl Dc ∗ ⌜γr.ns = γ.db.ns⌝) ∨ dbFileDurCI i Dc) ∗ KB Dl Dc := by
   unfold cmtSwapK cmtSwapL
   iintro ⟨-, -, %Dc, %Dl, %i, %gd, Hi, Hrec, HK, -⟩
   iexists Dl, Dc, i

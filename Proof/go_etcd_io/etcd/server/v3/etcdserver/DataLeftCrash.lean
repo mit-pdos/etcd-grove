@@ -156,13 +156,12 @@ theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st 
     have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
     subst hSc
     have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-    isimp only [backend.dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q L L' Dx true V' i0 hi ⟨js, go!"db", hent⟩ Dn $$ Hr Hfd with ⟨Hf', Hr⟩
+    isimp only [backend.dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q L L' Dx true V' i0 hi ⟨js, go!"db", hent⟩ Dn $$ Hr Hfd with ⟨Hf', Hr⟩
     imodintro
     iframe Hr
     iapply Hlaw $$ %L' %i0 %Dl %Dn %Dn %(Or.inr rfl) HK Hc
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    iexact Hf'
 
 end openCrash
 

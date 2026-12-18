@@ -146,12 +146,66 @@ private theorem fd_inoCur_upd3 (γv : VDB) (i a1 a2 : Ino) :
   imodintro
   iframe H1 H2
 
+/-- (#92 landing 2b-3 stage 3a) `fd_bPathQ_split` at any fraction of the claim. -/
+private theorem fd_bPathQ_splitQ (γv : VDB) (p : GoString) (q : Qp) (J : Ino) :
+    bPathQ (GF := GF) γv p q J ⊢ ∃ i : Ino, inoCur γv q.half i ∗ nameAtFQJ p q i J := by
+  unfold bPathQ
+  rw [onFs_eq]
+
+/-- `fd_bPathQ_mk` at any fraction of the claim. -/
+private theorem fd_bPathQ_mkQ (γv : VDB) (p : GoString) (q : Qp) (i J : Ino) :
+    inoCur (GF := GF) γv q.half i ∗ nameAtFQJ p q i J ⊢ bPathQ γv p q J := by
+  unfold bPathQ
+  rw [onFs_eq]
+  iintro ⟨H1, H2⟩
+  iexists i
+  iframe H1 H2
+
+/-- `fileAtQ` at the whole claim, over any file predicate. -/
+private theorem fd_fileAtQF (p : GoString) (i : Ino) (F : Ino → IProp GF) :
+    nameAtFQ (GF := GF) p 1 i ∗ F i ⊢ fileAtQ p 1 F := by
+  unfold fileAtQ
+  rw [onFs_eq]
+  iintro ⟨H1, H2⟩
+  iexists i
+  iframe H1 H2
+
+/-- `fileAtI` taken apart, at any fraction and file predicate. -/
+private theorem fd_fileAtIQ (p : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) :
+    fileAtI (GF := GF) p q i J F ⊢ nameAtFQJ p q i J ∗ F i := by
+  unfold fileAtI
+  rw [onFs_eq]
+
 private theorem fd_inoCur_of (γv : VDB) (γi : GName) (q : Qp) (i : Ino) :
     ghostVar (GF := GF) γi q i ⊢ inoCur { γv with ino := γi } q i := by
   unfold inoCur
   exact .rfl
 
 end inst
+
+/-! ### The crash path's moved file (#92 landing 2b-3 stage 3a) -/
+
+/-- The name `b` is in the claim's names `{b}`. -/
+private theorem fd_mem_only (b : GoString) : (Fs.NameSet.only [b]).Mem b := by
+  simp [Fs.NameSet.Mem]
+
+/-- Code's quarter of the claim kept by `Open`, the update's `¼ + ½` (code's lent quarter and the caller's half). -/
+private theorem fd_split_quarter : (1 : Qp).half.half + ((1 : Qp).half.half + (1 : Qp).half) = 1 := by
+  apply Subtype.ext
+  simp only [Qp.val_add, Qp.val_half, Qp.val_one]
+  grind
+
+/-- **Code's moved file at the rename** (`renStep`'s `F`, through the caller's hook): the temporary file durable at `Dc`
+and code's part of the swap's exchange (`swap_renameK`): the open flag's share, the swapper's quarter of the generation
+at `none`, its half of the swap's data closed, and the path claim's and `dbRestS`'s quarters of the current file. -/
+private def fdMovF (γ : BNames) (qn : Qp) (gd : Gen) (Dc : Data) (a c is : Ino) : IProp GF :=
+  iprop(dbFileDurC is Dc ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
+    swpGen γ.db (1 : Qp).half Dc gd true ∗ inoCur γ.db (1 : Qp).half.half a ∗ inoCur γ.db (1 : Qp).half.half c)
+
+/-- **What code gets back at the rename** (`renStep`'s `Qr`): the same, both quarters at the renamed file. -/
+private def fdMovQ (γ : BNames) (qn : Qp) (gd : Gen) (Dc : Data) (is : Ino) : IProp GF :=
+  iprop(dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
+    swpGen γ.db (1 : Qp).half Dc gd true ∗ inoCur γ.db (1 : Qp).half.half is ∗ inoCur γ.db (1 : Qp).half.half is)
 
 open Fs in
 /-- **The claim after `Open`'s create names the file it opened** (`newBackend.lean`'s, private there). -/
@@ -277,243 +331,542 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hDB := fd_TxDB hDB
   replace hStats := fd_DBStats hStats
   replace hInfo := fd_DBInfo hInfo
-  intro S ok has ne hT hR γ P W Pk Pr b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1 sizeInUse1
+  intro S ok has ne hT hR γ P W Pk Pkh Pr Hk md b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1
+    sizeInUse1
     R cm wg Q qn ql hok hpar hsd hdgp
-  wp_start as ⟨#Hb, #Hcmt, #HinoI, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
-    Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
-  obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
-  have hfne : FsNoErr := fsNoErr_of Sio hino hpS
-  ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
-  ihave #Hbc' := Hbc
-  iunfold beginCtx at Hbc'
-  icases Hbc' with ⟨%lg, #Hlg, #Hlgok, #Hmi⟩
-  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨-, %path0, %hns0⟩
-  ihave #Hbbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
-  · iPkgInit
-  ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
-  · iPkgInit
-  ihave #Hatpkg : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
-  · iPkgInit
-  ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
-  · iPkgInit
-  imod machineClockLb_min with #Hmclk
-  icases genAt_facts γ.db gd.k gd $$ Hga with %hgf
-  icases genAt_path γ.db gd.k gd $$ Hga with %hgp
-  ihave #Hisb := fd_genAt_isBolt γ.db gd.k gd $$ Hga
-  icases fd_dbRestS γ.db gd $$ Hrest with ⟨%i0, Hino0, #Hbino0, Hcl0, %hl0, Hhist⟩
-  -- (gap 6) the closer whole: the batch lock's half and the lent half
-  ihave Hcl0 := (bbolt.boltCloser_halves gd.names).2 $$ [$Hcl0 $Hclo]
-  -- the path claim: `dbp = d/b`, its directory `J`
-  icases fd_bPathQ_split γ.db dbp J $$ Hpath with ⟨%ip, Hinop, Hnp⟩
-  iunfold nameAtFQJ at Hnp
-  icases Hnp with ⟨%Rr, %d, %bnm, %dq, %qc, %hh, %hp, #Hosinv, #Hsh, Hpp, Hcp, Hnm⟩
-  obtain ⟨hdbp, hbnm, hip, hfit⟩ := hp
-  try wp_auto
-  -- (3) `b.db.Close()`, bbolt's holder `caller`: all of its state
-  have hC := hClose (bbolt.CloseHold.caller false) gd.db gd.names i0 Dc
-  simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at hC
-  wp_apply hC $$ [$Hisb $Hbino0 $Hcl0 Hst] as %err ⟨-, Hcres⟩
-  · iframe Hst
-  icases Hcres with (⟨%He, -⟩ | %Hbad)
-  rotate_left
-  · exact absurd hfne Hbad
-  subst He
-  try wp_auto
-  -- (4) `tmpdb.Sync()`, `tmpdb.Close()`: its file `it` holds `Dc`
-  wp_apply (hSync tmpdb γt st) $$ [$Htdb $Htcl $Htwr] as %err ⟨Htcl, Hsres⟩
-  icases Hsres with (⟨%He, -⟩ | ⟨%Hbad, -⟩)
-  rotate_left
-  · exact absurd hfne Hbad.2
-  subst He
-  try wp_auto
-  have hC2 := hClose (bbolt.CloseHold.caller false) tmpdb γt it Dc
-  simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at hC2
-  ihave HtSt := (bbolt.boltState_eq_V γt 1 Dc).2 $$ [HtSt]
-  · iexists νt; iexact HtSt
-  wp_apply hC2 $$ [$Htdb $Htino $Htcl HtSt] as %err ⟨-, Htres⟩
-  · iframe HtSt
-  icases Htres with (⟨%He, Hfh⟩ | %Hbad)
-  rotate_left
-  · exact absurd hfne Hbad
-  subst He
-  try wp_auto
-  -- (5) `os.Rename(tdbp, dbp)`: the path claim lent at a fresh `inoCur` (the backend's halves stay here)
-  imod ghostVar_alloc (GF := GF) ip with ⟨%γi, Hgi⟩
-  icases (ghostVar_split_half (GF := GF) γi 1 ip).1 $$ Hgi with ⟨Hgi, -⟩
-  ihave Hfa := fd_fileAtQ tdbp it Dc $$ [$Htn $Hfh]
-  ihave Hbp := fd_bPathQ_mk { γ.db with ino := γi } dbp ip J $$ [Hgi Hpp Hcp Hnm]
-  · isplitl [Hgi]
-    · iapply fd_inoCur_of γ.db γi _ ip $$ Hgi
-    iunfold nameAtFQJ
-    iexists Rr, d, bnm, dq, qc, hh
-    iframe Hosinv Hsh Hpp Hcp Hnm
-    ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
-  ihave Hrs := renStep_plain (GF := GF) tdbp dbp { γ.db with ino := γi } J (fun i => onFs (bbolt.fileHoldsM i Dc))
-  wp_apply (hRename tdbp dbp (fun i => onFs (bbolt.fileHoldsM i Dc)) { γ.db with ino := γi } 1 1 none none J
-    (fun i => onFs (bbolt.fileHoldsM i Dc)) hpar hsd rfl rfl) $$ [$Hfa $Hbp $Hrs] as %err ⟨%He, %is, Hfi, Hfree, Hren⟩
-  subst He
-  icases fd_renamed tdbp dbp $$ Hren with ⟨%nlb, #Hlb⟩
-  icases fd_fileAtI dbp is J Dc $$ Hfi with ⟨Hnp, Hfh⟩
-  iunfold nameAtFQJ at Hnp
-  icases Hnp with ⟨%Rr', %d', %bnm', %dq', %qc', %hh', %hp', #Hosinv', #Hsh', Hpp, Hcp, Hnm⟩
-  obtain ⟨hdbp', hbnm', hip', hfit'⟩ := hp'
-  subst hdbp'
-  try wp_auto
-  -- (5') `syncParentDir(dbp)`: an error is `lg.Fatal`
-  wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨-, Hpp, Hcp, -⟩
-  rcases err with ei | _
-  · wp_auto
-    wp_apply hZErr as %f -
+  cases md with
+  | plain =>
+    wp_start as ⟨#Hb, #Hcmt0, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsh, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
+      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
+    isimp only [dfPathOut, BMode.tagOf, Option.isSome_none] at HΦ
+    isimp only [BMode.tagOf, Option.isSome_none] at Hopts
+    icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hcmt0 with ⟨#Hcmt, #HinoI⟩
+    isimp only [swpHeld] at Hsh
+    icases Hsh with ⟨Hsw, Hst2⟩
+    isimp only [onFs_eq] at Hst2
+    ihave Hst := (backend.boltState_halves gd.names Dc).2 $$ [$Hst $Hst2]
+    isimp only [dfPath] at Hpath
+    obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
+    have hfne : FsNoErr := fsNoErr_of Sio hino hpS
+    ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
+    ihave #Hbc' := Hbc
+    iunfold beginCtx at Hbc'
+    icases Hbc' with ⟨%lg, #Hlg, #Hlgok, #Hmi⟩
+    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨-, %path0, %hns0⟩
+    ihave #Hbbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
+    · iPkgInit
+    ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+    · iPkgInit
+    ihave #Hatpkg : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+    · iPkgInit
+    imod machineClockLb_min with #Hmclk
+    icases genAt_facts γ.db gd.k gd $$ Hga with %hgf
+    icases genAt_path γ.db gd.k gd $$ Hga with %hgp
+    ihave #Hisb := fd_genAt_isBolt γ.db gd.k gd $$ Hga
+    icases fd_dbRestS γ.db gd $$ Hrest with ⟨%i0, Hino0, #Hbino0, Hcl0, %hl0, Hhist⟩
+    -- (gap 6) the closer whole: the batch lock's half and the lent half
+    ihave Hcl0 := (bbolt.boltCloser_halves gd.names).2 $$ [$Hcl0 $Hclo]
+    -- the path claim: `dbp = d/b`, its directory `J`
+    icases fd_bPathQ_split γ.db dbp J $$ Hpath with ⟨%ip, Hinop, Hnp⟩
+    iunfold nameAtFQJ at Hnp
+    icases Hnp with ⟨%Rr, %d, %bnm, %dq, %qc, %hh, %hp, #Hosinv, #Hsh, Hpp, Hcp, Hnm⟩
+    obtain ⟨hdbp, hbnm, hip, hfit⟩ := hp
+    try wp_auto
+    -- (3) `b.db.Close()`, bbolt's holder `caller`: all of its state
+    have hC := hClose (bbolt.CloseHold.caller false) gd.db gd.names i0 Dc
+    simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at hC
+    wp_apply hC $$ [$Hisb $Hbino0 $Hcl0 Hst] as %err ⟨-, Hcres⟩
+    · iframe Hst
+    icases Hcres with (⟨%He, -⟩ | %Hbad)
+    rotate_left
+    · exact absurd hfne Hbad
+    subst He
+    try wp_auto
+    -- (4) `tmpdb.Sync()`, `tmpdb.Close()`: its file `it` holds `Dc`
+    wp_apply (hSync tmpdb γt st) $$ [$Htdb $Htcl $Htwr] as %err ⟨Htcl, Hsres⟩
+    icases Hsres with (⟨%He, -⟩ | ⟨%Hbad, -⟩)
+    rotate_left
+    · exact absurd hfne Hbad.2
+    subst He
+    try wp_auto
+    have hC2 := hClose (bbolt.CloseHold.caller false) tmpdb γt it Dc
+    simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at hC2
+    ihave HtSt := (bbolt.boltState_eq_V γt 1 Dc).2 $$ [HtSt]
+    · iexists νt; iexact HtSt
+    wp_apply hC2 $$ [$Htdb $Htino $Htcl HtSt] as %err ⟨-, Htres⟩
+    · iframe HtSt
+    icases Htres with (⟨%He, Hfh⟩ | %Hbad)
+    rotate_left
+    · exact absurd hfne Hbad
+    subst He
+    try wp_auto
+    -- (5) `os.Rename(tdbp, dbp)`: the path claim lent at a fresh `inoCur` (the backend's halves stay here)
+    imod ghostVar_alloc (GF := GF) ip with ⟨%γi, Hgi⟩
+    icases (ghostVar_split_half (GF := GF) γi 1 ip).1 $$ Hgi with ⟨Hgi, -⟩
+    ihave Hfa := fd_fileAtQ tdbp it Dc $$ [$Htn $Hfh]
+    ihave Hbp := fd_bPathQ_mk { γ.db with ino := γi } dbp ip J $$ [Hgi Hpp Hcp Hnm]
+    · isplitl [Hgi]
+      · iapply fd_inoCur_of γ.db γi _ ip $$ Hgi
+      iunfold nameAtFQJ
+      iexists Rr, d, bnm, dq, qc, hh
+      iframe Hosinv Hsh Hpp Hcp Hnm
+      ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
+    ihave Hrs := renStep_plain (GF := GF) tdbp dbp { γ.db with ino := γi } J (fun i => onFs (bbolt.fileHoldsM i Dc))
+    wp_apply (hRename tdbp dbp (fun i => onFs (bbolt.fileHoldsM i Dc)) { γ.db with ino := γi } 1 1 none none J
+      (fun i => onFs (bbolt.fileHoldsM i Dc)) hpar hsd rfl rfl) $$ [$Hfa $Hbp $Hrs] as %err ⟨%He, %is, Hfi, Hfree, Hren⟩
+    subst He
+    icases fd_renamed tdbp dbp $$ Hren with ⟨%nlb, #Hlb⟩
+    icases fd_fileAtI dbp is J Dc $$ Hfi with ⟨Hnp, Hfh⟩
+    iunfold nameAtFQJ at Hnp
+    icases Hnp with ⟨%Rr', %d', %bnm', %dq', %qc', %hh', %hp', #Hosinv', #Hsh', Hpp, Hcp, Hnm⟩
+    obtain ⟨hdbp', hbnm', hip', hfit'⟩ := hp'
+    subst hdbp'
+    try wp_auto
+    -- (5') `syncParentDir(dbp)`: an error is `lg.Fatal`
+    wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨-, Hpp, Hcp, -⟩
+    rcases err with ei | _
+    · wp_auto
+      wp_apply hZErr as %f -
+      wp_apply wp_slice_literal
+      try (isplitr; (ipureintro; rfl))
+      try iintro %_ ⟨_, -⟩
+      try wp_auto
+      wp_apply hFatal lg $$ [] as %v Hf
+      · iexact Hlgok
+      iexfalso
+      iexact Hf
+    try wp_auto
+    -- (6) `bolt.Open(dbp, 0o600, b.bopts)` at the backend's namespace and level: the file holds `Dc`
+    have hO := hOpen (bbolt.OpenHold.caller false) γ.db.ns γ.db.lvl Rr' d' bnm' dq' J qc' hh' (W32 384) bo dqo o Dc
+      hbnm' (by decide) trivial
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at hO
+    ihave Hnh : (bbolt.nameHolds hh' bnm' Dc ∨ ⌜∃ J', hh'.cur !! bnm' = some (.dir J')⌝ ∨
+        ⌜¬ PathFits (child d' bnm')⌝) $$ [Hfh]
+    · ileft
+      unfold bbolt.nameHolds
+      ileft
+      iexists is
+      iframe Hfh
+      ipureintro; exact hip'
+    wp_apply hO $$ [$Hbbolt $Hosinv' $Hsh' $Hpp $Hcp $Hnm $Hnh $Hopts $Hlog] as %db' %err
+        ⟨Hopts, Hpp, Hcp, %oc, Hcr, Hores⟩
+    · iframe %hok
+      ipureintro; rw [hns0]; exact dbNs_osN _
+    icases Hores with (⟨%He, %γn, %inew, %hnc, #Hdb', #Hinon, ⟨Hnst, Hncl, Hnwr, -⟩⟩ | %Hbad)
+    rotate_left
+    · exact (Hbad.2 (fun J' hJ => by rw [hip'] at hJ; cases hJ)).elim (absurd hfne) (absurd hfit')
+    subst He
+    obtain ⟨hnns, hnl, hci, -, hnpth⟩ := hnc
+    icases fd_crOut_file J bnm' hh' (DFrac.own 1) oc inew hci $$ Hcr with ⟨%hh'', Hnm, %hh''i⟩
+    -- the path claim on `dbp`, naming the reopened file `inew`; the current file's two halves moved to it
+    imod fd_inoCur_upd3 γ.db inew ip i0 $$ [$HinoI $Hinop $Hino0] with ⟨Hino2, Hino1⟩
+    ihave Hpath := fd_bPathQ_mk γ.db (child d' bnm') inew J $$ [Hino2 Hpp Hcp Hnm]
+    · iframe Hino2
+      iunfold nameAtFQJ
+      iexists Rr', d', bnm', dq', qc', hh''
+      iframe Hosinv' Hsh' Hpp Hcp Hnm
+      ipureintro; exact ⟨rfl, hbnm', hh''i, hfit'⟩
+    -- (7) the swap's advance: the new generation, the commit invariant open again
+    have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
+    have hnp : γn.ns = dbNs γn.path := by
+      rw [hnpth, hdgp, hnns, ← hgf.2.1]; exact hgp
+    icases (bbolt.boltCloser_halves γn).1 $$ Hncl with ⟨Hncl, Hncl2⟩
+    imod swap_advance γ P W Pk qn db' γn inew Dc hnns hnl hl0' hnp $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
+      Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
+    · iexact Hino1
+    obtain ⟨hgd1, hgd2⟩ := hgd'
+    -- `b.db`, whole, for the store
+    ihave Hdbw : bF go!"db" b ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} gd.db $$ [Hdb1 Hdb2]
+    · iapply (typedPointsto_frac_add _ gd.db (bmQ 1) (1 : Qp).half.half).2
+      iframe Hdb1 Hdb2
+    rw [bmQ_one_quarter]
+    try wp_auto
+    -- (8) the new transactions
+    ihave Hwt := fd_wrTok γn $$ Hnwr
+    wp_apply (hUB γ.db γn b db' 1 Dc true) $$ [$Hdbw $Hown Hwt] as %txw ⟨Hdbw, Hown, #Hisdb', #Htxdbw, Hwtx⟩
+    · iframe #
+      simp only [↓reduceIte]
+      iexact Hwt
+    try wp_auto
+    wp_apply (hReset rt R cm Loc.null wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
+    try wp_auto
+    wp_apply (hUB γ.db γn b db' 1 Dc false) $$ [$Hdbw $Hown Htok] as %txr ⟨Hdbw, Hown, -, #Htxdbr, Hrd⟩
+    · iframe #
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      iexact Htok
+    ihave Hrd2 : iprop(txLive txr γn 1 (bbolt.TxView.ro Dc) ∗ rdRest γn) $$ [Hrd]
+    · iexact Hrd
+    icases Hrd2 with ⟨Hrd, Hrs⟩
+    try wp_auto
+    -- the sizes
+    wp_apply (hSize txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd] as %sz Hrd
+    wp_apply (hDB txr db' γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd $Htxdbr] as Hrd
+    try wp_auto
+    wp_apply (wp_metricStore b go!"size" sz (by simp)) $$ [$Hmi]
+    wp_apply (hStats db' txr γn (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Hrd] as %stats Hrd
+    wp_apply (hInfo db' txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Htxdbr $Hrd] as %iv ⟨⟨%ivv, Hiv⟩, Hrd⟩
+    iStructNamed Hiv
+    try wp_auto
+    wp_apply (wp_metricStore b go!"sizeInUse" _ (by simp)) $$ [$Hmi]
+    -- the histogram, the log
+    wp_apply (hSince _) $$ [$Hmclk] as %dur -
+    try wp_auto
+    wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
+    -- (2a-bis B4) `defragSec`: a package fact
+    ihave Hi : (backendInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hpkg
+    icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
+    unfold histSpec
+    try wp_auto
+    wp_apply Hds
+    try wp_auto
+    wp_apply (hBSize b) $$ [$Hmi] as %sz2 -
+    wp_apply (hBSizeInUse γ P W Pk Pr b) $$ [$Hb] as %su2 -
+    try wp_auto
+    wp_apply hString as %f0 -
+    try wp_auto
+    wp_apply hInt64 as %f1 -
+    try wp_auto
+    wp_apply hInt64 as %f2 -
+    try wp_auto
+    wp_apply hBytes as %s3 -
+    try wp_auto
+    wp_apply hString as %f3 -
+    try wp_auto
+    wp_apply hInt64 as %f4 -
+    try wp_auto
+    wp_apply hInt64 as %f5 -
+    try wp_auto
+    wp_apply hBytes as %s6 -
+    try wp_auto
+    wp_apply hString as %f6 -
+    try wp_auto
+    wp_apply hDuration as %f7 -
+    try wp_auto
     wp_apply wp_slice_literal
     try (isplitr; (ipureintro; rfl))
     try iintro %_ ⟨_, -⟩
     try wp_auto
-    wp_apply hFatal lg $$ [] as %v Hf
+    iapply wp_fupd
+    wp_apply hLInfo lg $$ []
     · iexact Hlgok
-    iexfalso
-    iexact Hf
-  try wp_auto
-  -- (6) `bolt.Open(dbp, 0o600, b.bopts)` at the backend's namespace and level: the file holds `Dc`
-  have hO := hOpen (bbolt.OpenHold.caller false) γ.db.ns γ.db.lvl Rr' d' bnm' dq' J qc' hh' (W32 384) bo dqo o Dc
-    hbnm' (by decide) trivial
-  dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at hO
-  ihave Hnh : (bbolt.nameHolds hh' bnm' Dc ∨ ⌜∃ J', hh'.cur !! bnm' = some (.dir J')⌝ ∨
-      ⌜¬ PathFits (child d' bnm')⌝) $$ [Hfh]
-  · ileft
-    unfold bbolt.nameHolds
-    ileft
-    iexists is
-    iframe Hfh
-    ipureintro; exact hip'
-  ihave Hopts := bbolt.optsAtNoErr_S bo dqo o $$ Hopts
-  wp_apply hO $$ [$Hbbolt $Hosinv' $Hsh' $Hpp $Hcp $Hnm $Hnh $Hopts $Hlog] as %db' %err
-      ⟨Hopts, Hpp, Hcp, %oc, Hcr, Hores⟩
-  · iframe %hok
-    ipureintro; rw [hns0]; exact dbNs_osN _
-  ihave Hopts := bbolt.optsAtNoErrS_drop bo dqo o false $$ Hopts
-  icases Hores with (⟨%He, %γn, %inew, %hnc, #Hdb', #Hinon, ⟨Hnst, Hncl, Hnwr, -⟩⟩ | %Hbad)
-  rotate_left
-  · exact (Hbad.2 (fun J' hJ => by rw [hip'] at hJ; cases hJ)).elim (absurd hfne) (absurd hfit')
-  subst He
-  obtain ⟨hnns, hnl, hci, -, hnpth⟩ := hnc
-  icases fd_crOut_file J bnm' hh' (DFrac.own 1) oc inew hci $$ Hcr with ⟨%hh'', Hnm, %hh''i⟩
-  -- the path claim on `dbp`, naming the reopened file `inew`; the current file's two halves moved to it
-  imod fd_inoCur_upd3 γ.db inew ip i0 $$ [$HinoI $Hinop $Hino0] with ⟨Hino2, Hino1⟩
-  ihave Hpath := fd_bPathQ_mk γ.db (child d' bnm') inew J $$ [Hino2 Hpp Hcp Hnm]
-  · iframe Hino2
-    iunfold nameAtFQJ
-    iexists Rr', d', bnm', dq', qc', hh''
-    iframe Hosinv' Hsh' Hpp Hcp Hnm
-    ipureintro; exact ⟨rfl, hbnm', hh''i, hfit'⟩
-  -- (7) the swap's advance: the new generation, the commit invariant open again
-  have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
-  have hnp : γn.ns = dbNs γn.path := by
-    rw [hnpth, hdgp, hnns, ← hgf.2.1]; exact hgp
-  icases (bbolt.boltCloser_halves γn).1 $$ Hncl with ⟨Hncl, Hncl2⟩
-  imod swap_advance γ P W Pk qn db' γn inew Dc hnns hnl hl0' hnp $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
-    Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
-  · iexact Hino1
-  obtain ⟨hgd1, hgd2⟩ := hgd'
-  -- `b.db`, whole, for the store
-  ihave Hdbw : bF go!"db" b ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} gd.db $$ [Hdb1 Hdb2]
-  · iapply (typedPointsto_frac_add _ gd.db (bmQ 1) (1 : Qp).half.half).2
-    iframe Hdb1 Hdb2
-  rw [bmQ_one_quarter]
-  try wp_auto
-  -- (8) the new transactions
-  ihave Hwt := fd_wrTok γn $$ Hnwr
-  wp_apply (hUB γ.db γn b db' 1 Dc true) $$ [$Hdbw $Hown Hwt] as %txw ⟨Hdbw, Hown, #Hisdb', #Htxdbw, Hwtx⟩
-  · iframe #
-    simp only [↓reduceIte]
-    iexact Hwt
-  try wp_auto
-  wp_apply (hReset rt R cm Loc.null wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
-  try wp_auto
-  wp_apply (hUB γ.db γn b db' 1 Dc false) $$ [$Hdbw $Hown Htok] as %txr ⟨Hdbw, Hown, -, #Htxdbr, Hrd⟩
-  · iframe #
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    iexact Htok
-  ihave Hrd2 : iprop(txLive txr γn 1 (bbolt.TxView.ro Dc) ∗ rdRest γn) $$ [Hrd]
-  · iexact Hrd
-  icases Hrd2 with ⟨Hrd, Hrs⟩
-  try wp_auto
-  -- the sizes
-  wp_apply (hSize txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd] as %sz Hrd
-  wp_apply (hDB txr db' γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd $Htxdbr] as Hrd
-  try wp_auto
-  wp_apply (wp_metricStore b go!"size" sz (by simp)) $$ [$Hmi]
-  wp_apply (hStats db' txr γn (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Hrd] as %stats Hrd
-  wp_apply (hInfo db' txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Htxdbr $Hrd] as %iv ⟨⟨%ivv, Hiv⟩, Hrd⟩
-  iStructNamed Hiv
-  try wp_auto
-  wp_apply (wp_metricStore b go!"sizeInUse" _ (by simp)) $$ [$Hmi]
-  -- the histogram, the log
-  wp_apply (hSince _) $$ [$Hmclk] as %dur -
-  try wp_auto
-  wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
-  -- (2a-bis B4) `defragSec`: a package fact
-  ihave Hi : (backendInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
-  unfold histSpec
-  try wp_auto
-  wp_apply Hds
-  try wp_auto
-  wp_apply (hBSize b) $$ [$Hmi] as %sz2 -
-  wp_apply (hBSizeInUse γ P W Pk Pr b) $$ [$Hb] as %su2 -
-  try wp_auto
-  wp_apply hString as %f0 -
-  try wp_auto
-  wp_apply hInt64 as %f1 -
-  try wp_auto
-  wp_apply hInt64 as %f2 -
-  try wp_auto
-  wp_apply hBytes as %s3 -
-  try wp_auto
-  wp_apply hString as %f3 -
-  try wp_auto
-  wp_apply hInt64 as %f4 -
-  try wp_auto
-  wp_apply hInt64 as %f5 -
-  try wp_auto
-  wp_apply hBytes as %s6 -
-  try wp_auto
-  wp_apply hString as %f6 -
-  try wp_auto
-  wp_apply hDuration as %f7 -
-  try wp_auto
-  wp_apply wp_slice_literal
-  try (isplitr; (ipureintro; rfl))
-  try iintro %_ ⟨_, -⟩
-  try wp_auto
-  iapply wp_fupd
-  wp_apply hLInfo lg $$ []
-  · iexact Hlgok
-  -- the resume
-  imod Hres $$ %db' %γn %txw %txr %cm' %wg' Hown [] Htxf Hwtx Htxdbw Hrtx Hrd Hrs Hisdb' HRB Hcm Hcmm Hwg Hwgz
-    with HQ
-  · unfold bDB
-    iexists gd'.k, gd'
-    iframe Hga'
-    ipureintro; exact hgd1
-  -- (gap 6) the lend given back at the new generation, with the new closer's half
-  icases (genCur_quarter γ.db (some gd')).1 $$ Hgq with ⟨Hm8, Hm16, Hmi⟩
-  ihave Hncl2 : onFs (GF := GF) (bbolt.boltCloserQ gd'.names (1 : Qp).half) $$ [Hncl2]
-  · rw [onFs_eq, hgd2]; iexact Hncl2
-  imod df_return γ ql gd' $$ [$Hlt $Hmi $Hncl2] with ⟨Htok, Hql⟩
-  icases (typedPointsto_frac_add _ db' (bmQ 1) (1 : Qp).half.half).1 $$ [Hdbw] with ⟨Hdb1, Hdb2⟩
-  · rw [bmQ_one_quarter]; iexact Hdbw
-  imodintro
-  iapply HΦ
-  iframe HQ Hopts Hopn Hpath Hfree Hql
-  isplitr
-  · ipureintro; rfl
-  -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
-  -- at the new generation
-  isplitl [Hdb1 Hm8]
-  · unfold bmGuard; iexists db'; iframe Hdb1; rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm8 Hga'
-  unfold defragRes; iexists db'; iframe Hdb2; unfold dfGen; iframe Htok
-  rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm16 Hga'
+    -- the resume
+    imod Hres $$ %db' %γn %txw %txr %cm' %wg' Hown [] Htxf Hwtx Htxdbw Hrtx Hrd Hrs Hisdb' HRB Hcm Hcmm Hwg Hwgz
+      with HQ
+    · unfold bDB
+      iexists gd'.k, gd'
+      iframe Hga'
+      ipureintro; exact hgd1
+    -- (gap 6) the lend given back at the new generation, with the new closer's half
+    icases (genCur_quarter γ.db (some gd')).1 $$ Hgq with ⟨Hm8, Hm16, Hmi⟩
+    ihave Hncl2 : onFs (GF := GF) (bbolt.boltCloserQ gd'.names (1 : Qp).half) $$ [Hncl2]
+    · rw [onFs_eq, hgd2]; iexact Hncl2
+    imod df_return γ ql gd' $$ [$Hlt $Hmi $Hncl2] with ⟨Htok, Hql⟩
+    icases (typedPointsto_frac_add _ db' (bmQ 1) (1 : Qp).half.half).1 $$ [Hdbw] with ⟨Hdb1, Hdb2⟩
+    · rw [bmQ_one_quarter]; iexact Hdbw
+    imodintro
+    iapply HΦ
+    iframe HQ Hopts Hopn Hpath Hfree Hql
+    isplitr
+    · ipureintro; rfl
+    -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
+    -- at the new generation
+    isplitl [Hdb1 Hm8]
+    · unfold bmGuard; iexists db'; iframe Hdb1; rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm8 Hga'
+    unfold defragRes; iexists db'; iframe Hdb2; unfold dfGen; iframe Htok
+    rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm16 Hga'
+  | crash i0 KB IC Out gic gout γk gq hh hKBt =>
+    cases hh
+    wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsh, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
+      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
+    isimp only [dfPathOut, BMode.tagOf, Option.isSome_some] at HΦ
+    isimp only [BMode.tagOf, Option.isSome_some] at Hopts
+    isimp only [cmtInvMH] at Hcmt
+    isimp only [swpHeld] at Hsh
+    icases Hsh with ⟨Hsw, Hrtk⟩
+    isimp only [dfPath] at Hpath
+    icases Hpath with ⟨Hpath, Hhook⟩
+    isimp only [dfHookK] at Hhook
+    icases Hhook with ⟨Hren, Hostep⟩
+    obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
+    have hfne : FsNoErr := fsNoErr_of Sio hino hpS
+    ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
+    ihave #Hbc' := Hbc
+    iunfold beginCtx at Hbc'
+    icases Hbc' with ⟨%lg, #Hlg, #Hlgok, #Hmi⟩
+    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨-, %path0, %hns0⟩
+    ihave #Hbbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
+    · iPkgInit
+    ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+    · iPkgInit
+    ihave #Hatpkg : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+    · iPkgInit
+    imod machineClockLb_min with #Hmclk
+    icases genAt_facts γ.db gd.k gd $$ Hga with %hgf
+    icases genAt_path γ.db gd.k gd $$ Hga with %hgp
+    -- the swapped generation's level (`dbRestS`'s), kept for the new one
+    iunfold dbRestS at Hrest
+    icases Hrest with ⟨%ir, Hir, #Hbir, Hclr, %hl0, Hhr⟩
+    ihave Hrest : dbRestS γ.db gd $$ [Hir Hclr Hhr]
+    · iunfold dbRestS
+      iexists ir
+      iframe Hir Hbir Hclr Hhr
+      ipureintro; exact hl0
+    -- the path claim at code's half: `dbp = d/b`, its directory `J`
+    icases fd_bPathQ_splitQ γ.db dbp (1 : Qp).half J $$ Hpath with ⟨%ip, Hinop, Hnp⟩
+    iunfold nameAtFQJ at Hnp
+    icases Hnp with ⟨%Rr, %d, %bnm, %dq, %qc, %hh, %hp, #Hosinv, #Hsh, Hpp, Hcp, Hnm⟩
+    obtain ⟨hdbp, hbnm, hip, hfit⟩ := hp
+    try wp_auto
+    -- (3) `b.db.Close()`, through the commit invariant's swapping case (bbolt's `Close` at `.inv`)
+    wp_apply (swap_closeK hClose γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc) $$
+        [$Hcmt $Hopn $Hga $Hc1 $Hsw $Hst $Hrest $Hclo] as %err ⟨%He, Hopn, Hc1, Hsw, ⟨%i0', Hino0, -⟩, Hhist⟩
+    subst He
+    try wp_auto
+    -- (4) `tmpdb.Sync()`, `tmpdb.Close()` (synced: its file `it` durable at `Dc`)
+    wp_apply (hSync tmpdb γt st) $$ [$Htdb $Htcl $Htwr] as %err ⟨Htcl, Hsres⟩
+    icases Hsres with (⟨%He, Htwr⟩ | ⟨%Hbad, -⟩)
+    rotate_left
+    · exact absurd hfne Hbad.2
+    subst He
+    try wp_auto
+    have hC2 := hClose (bbolt.CloseHold.caller true) tmpdb γt it Dc
+    simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, ↓reduceIte] at hC2
+    ihave HtSt := (bbolt.boltState_eq_V γt 1 Dc).2 $$ [HtSt]
+    · iexists νt; iexact HtSt
+    wp_apply hC2 $$ [$Htdb $Htino $Htcl HtSt Htwr] as %err ⟨-, Htres⟩
+    · iframe HtSt Htwr
+    icases Htres with (⟨%He, Hfh⟩ | %Hbad)
+    rotate_left
+    · exact absurd hfne Hbad
+    subst He
+    try wp_auto
+    -- (5) `os.Rename(tdbp, dbp)`, through the caller's hook: code's moved file carries its part of the swap's exchange
+    -- (`swap_renameK`); the path claim lent at a fresh `inoCur` (code's quarter stays here, for the exchange)
+    imod ghostVar_alloc (GF := GF) ip with ⟨%γi, Hgi⟩
+    icases (ghostVar_split_half (GF := GF) γi 1 ip).1 $$ Hgi with ⟨Hgi, -⟩
+    icases (ghostVar_split_half (GF := GF) γi (1 : Qp).half ip).1 $$ Hgi with ⟨Hgi, -⟩
+    ihave Hbp := fd_bPathQ_mkQ { γ.db with ino := γi } dbp (1 : Qp).half ip J $$ [Hgi Hpp Hcp Hnm]
+    · isplitl [Hgi]
+      · iapply fd_inoCur_of γ.db γi _ ip $$ Hgi
+      iunfold nameAtFQJ
+      iexists Rr, d, bnm, dq, qc, hh
+      iframe Hosinv Hsh Hpp Hcp Hnm
+      ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
+    ihave #Hlaw : dfMoveLaw γ i0 gq (fdMovF γ qn gd Dc ip i0') (fdMovQ γ qn gd Dc) $$ []
+    · iunfold dfMoveLaw
+      iintro !> %is %i %E %hE HF Hho Hnc
+      iunfold fdMovF at HF
+      icases HF with ⟨Hf, Hopn, Hb', Hs, Hqa, Hqb⟩
+      imod swap_renameK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc i0 gq i ip i0' is E hE $$
+          [$Hcmt $Hopn $Hb' $Hs $Hho $Hqa $Hqb $Hf] Hnc with ⟨Hnc, -, Hopn, Hb', Hs, Hho, Hqa, Hqb, Hold⟩
+      imodintro
+      iframe Hnc Hho
+      isplitl [Hold]
+      · iexists Dc; iexact Hold
+      iunfold fdMovQ
+      iframe Hopn Hb' Hs Hqa Hqb
+    ihave Hrs := Hren $$ %tdbp %(fdMovF γ qn gd Dc ip i0') %(fdMovQ γ qn gd Dc) Hlaw
+    ihave Hfa := fd_fileAtQF tdbp it (fdMovF γ qn gd Dc ip i0') $$ [Htn Hfh Hopn Hc1 Hsw Hinop Hino0]
+    · iframe Htn
+      iunfold fdMovF
+      iframe Hopn Hc1 Hsw Hinop Hino0
+      iunfold dbFileDurC
+      rw [onFs_eq]; iexact Hfh
+    ihave Hrs := renStep_vdb tdbp dbp γ.db { γ.db with ino := γi } none (some (1 : Qp).half) J
+      (fdMovF γ qn gd Dc ip i0') (fdMovQ γ qn gd Dc) $$ Hrs
+    wp_apply (hRename tdbp dbp (fdMovF γ qn gd Dc ip i0') { γ.db with ino := γi } 1 (1 : Qp).half none
+      (some (1 : Qp).half) J (fdMovQ γ qn gd Dc) hpar hsd rfl (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
+      ⟨%He, %is, Hfi, Hfree, Hren⟩
+    subst He
+    icases fd_renamed tdbp dbp $$ Hren with ⟨%nlb, #Hlb⟩
+    icases fd_fileAtIQ dbp (1 : Qp).half is J _ $$ Hfi with ⟨Hnp, HQm⟩
+    iunfold fdMovQ at HQm
+    icases HQm with ⟨Hopn, Hc1, Hsw, Hqp, Hqr⟩
+    iunfold nameAtFQJ at Hnp
+    icases Hnp with ⟨%Rr', %d', %bnm', %dq', %qc', %hh', %hp', #Hosinv', #Hsh', Hpp, Hcp, Hnm⟩
+    obtain ⟨hdbp', hbnm', hip', hfit'⟩ := hp'
+    subst hdbp'
+    try wp_auto
+    -- (5') `syncParentDir(dbp)`: an error is `lg.Fatal`
+    wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨-, Hpp, Hcp, -⟩
+    rcases err with ei | _
+    · wp_auto
+      wp_apply hZErr as %f -
+      wp_apply wp_slice_literal
+      try (isplitr; (ipureintro; rfl))
+      try iintro %_ ⟨_, -⟩
+      try wp_auto
+      wp_apply hFatal lg $$ [] as %v Hf
+      · iexact Hlgok
+      iexfalso
+      iexact Hf
+    try wp_auto
+    -- (6) `bolt.Open(dbp, 0o600, b.bopts)` in crash mode (`OpenHold.inv`): code's quarter of the claim kept, a quarter
+    -- lent to the caller's open step with the caller's half, the renamed file from the swapping case
+    ihave Hnm : Fs.osNames J (.only [bnm']) (DFrac.own ((1 : Qp).half.half + (1 : Qp).half.half)) hh' $$ [Hnm]
+    · rw [Qp.half_add_half]; iexact Hnm
+    icases (Fs.osNames_frac J (.only [bnm']) (1 : Qp).half.half (1 : Qp).half.half hh').1 $$ Hnm with ⟨Hn1, Hn2⟩
+    iunfold dfOpenStep at Hostep
+    ihave Hoau := Hostep $$ %d' %bnm' %hh' %((1 : Qp).half.half) [] Hn2
+    · ipureintro; rfl
+    ihave Hupd := swap_reopenK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc is J bnm' hh' path0 hns0 hip' hKBt $$
+      [$Hcmt $Hopn $Hc1 $Hsw $Hqp $Hoau]
+    ihave Hopts := dfOpts_syncs bo dqo o $$ Hopts
+    have hO := hOpen (bbolt.OpenHold.inv (.only [bnm']) (some (1 : Qp).half.half) ((1 : Qp).half.half + (1 : Qp).half)
+        (fun γn i => reopenQ γ qn gd Dc is J bnm' hh' γn i)) γ.db.ns γ.db.lvl Rr' d' bnm' dq' J qc' hh' (W32 384) bo dqo
+      o Dc hbnm' (by decide) ⟨hfne, fd_mem_only bnm', (fun J' hJ => by rw [hip'] at hJ; cases hJ), fd_split_quarter⟩
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at hO
+    wp_apply hO $$ [$Hbbolt $Hosinv' $Hsh' $Hpp $Hcp $Hn1 $Hupd $Hopts $Hlog] as %db' %err
+        ⟨Hopts, Hpp, Hcp, %oc, Hcr, Hores⟩
+    · iframe %hok
+      ipureintro; rw [hns0]; exact dbNs_osN _
+    ihave Hopts := dfOpts_ofSyncs bo dqo o $$ Hopts
+    icases Hores with (⟨%He, %γn, %inew, %hnc, #Hdb', #Hinon, ⟨Hnst, Hncl, Hnwr, -, HQ⟩⟩ | %Hbad)
+    rotate_left
+    · exact (Hbad.2 (fun J' hJ => by rw [hip'] at hJ; cases hJ)).elim (absurd hfne) (absurd hfit')
+    subst He
+    obtain ⟨hnns, hnl, hci, hnrest⟩ := hnc
+    have hnpth : γn.path = child d' bnm' := by first | exact hnrest.2 | exact hnrest
+    iunfold reopenQ at HQ
+    icases HQ with ⟨Hopn, Hc1, Hsw, Hqp, %hie, Hn2⟩
+    subst hie
+    -- the claim on `dbp` at code's half again (the name unchanged: no create), naming the reopened file
+    rcases oc with _ | ⟨x, s, i'⟩
+    rotate_left
+    · simp only [crOut]
+      icases Hcr with ⟨%hn, -⟩
+      rw [hip'] at hn
+      exact absurd hn.1 (by simp)
+    simp only [crOut]
+    have hq : (1 : Qp).half.half + (1 : Qp).half.half = (1 : Qp).half := Qp.half_add_half _
+    ihave Hnm : Fs.osNames J (.only [bnm']) (DFrac.own (1 : Qp).half) hh' $$ [Hcr Hn2]
+    · ihave H := (Fs.osNames_frac J (.only [bnm']) (1 : Qp).half.half (1 : Qp).half.half hh').2 $$ [$Hcr $Hn2]
+      isimp only [hq] at H
+      iexact H
+    ihave Hpath := fd_bPathQ_mkQ γ.db (child d' bnm') (1 : Qp).half inew J $$ [Hqp Hpp Hcp Hnm]
+    · iframe Hqp
+      iunfold nameAtFQJ
+      iexists Rr', d', bnm', dq', qc', hh'
+      iframe Hosinv' Hsh' Hpp Hcp Hnm
+      ipureintro; exact ⟨rfl, hbnm', hip', hfit'⟩
+    -- (7) the swap's advance in crash mode: the new generation, the commit invariant live again
+    have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
+    have hnp : γn.ns = dbNs γn.path := by
+      rw [hnpth, hdgp, hnns, ← hgf.2.1]; exact hgp
+    icases (bbolt.boltCloser_halves γn).1 $$ Hncl with ⟨Hncl, Hncl2⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod swap_liveK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn db' γn ⟨gd.k, gd.db, γn⟩ inew Dc rfl hnns hnl hl0' hnp
+      $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hrtk $Hhist $Hdb' $Hnst $Hqr $Hinon $Hncl] Hnc with
+      ⟨Hnc, %gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
+    imodintro
+    iframe Hnc
+    obtain ⟨hgd1, hgd2⟩ := hgd'
+    -- `b.db`, whole, for the store
+    ihave Hdbw : bF go!"db" b ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} gd.db $$ [Hdb1 Hdb2]
+    · iapply (typedPointsto_frac_add _ gd.db (bmQ 1) (1 : Qp).half.half).2
+      iframe Hdb1 Hdb2
+    rw [bmQ_one_quarter]
+    try wp_auto
+    -- (8) the new transactions
+    ihave Hwt := fd_wrTok γn $$ Hnwr
+    wp_apply (hUB γ.db γn b db' 1 Dc true) $$ [$Hdbw $Hown Hwt] as %txw ⟨Hdbw, Hown, #Hisdb', #Htxdbw, Hwtx⟩
+    · iframe #
+      simp only [↓reduceIte]
+      iexact Hwt
+    try wp_auto
+    wp_apply (hReset rt R cm Loc.null wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
+    try wp_auto
+    wp_apply (hUB γ.db γn b db' 1 Dc false) $$ [$Hdbw $Hown Htok] as %txr ⟨Hdbw, Hown, -, #Htxdbr, Hrd⟩
+    · iframe #
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      iexact Htok
+    ihave Hrd2 : iprop(txLive txr γn 1 (bbolt.TxView.ro Dc) ∗ rdRest γn) $$ [Hrd]
+    · iexact Hrd
+    icases Hrd2 with ⟨Hrd, Hrs⟩
+    try wp_auto
+    -- the sizes
+    wp_apply (hSize txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd] as %sz Hrd
+    wp_apply (hDB txr db' γn 1 (bbolt.TxView.ro Dc)) $$ [$Hrd $Htxdbr] as Hrd
+    try wp_auto
+    wp_apply (wp_metricStore b go!"size" sz (by simp)) $$ [$Hmi]
+    wp_apply (hStats db' txr γn (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Hrd] as %stats Hrd
+    wp_apply (hInfo db' txr γn 1 (bbolt.TxView.ro Dc)) $$ [$Hisdb' $Htxdbr $Hrd] as %iv ⟨⟨%ivv, Hiv⟩, Hrd⟩
+    iStructNamed Hiv
+    try wp_auto
+    wp_apply (wp_metricStore b go!"sizeInUse" _ (by simp)) $$ [$Hmi]
+    -- the histogram, the log
+    wp_apply (hSince _) $$ [$Hmclk] as %dur -
+    try wp_auto
+    wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
+    -- (2a-bis B4) `defragSec`: a package fact
+    ihave Hi : (backendInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hpkg
+    icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%hd, #Hdg, #Hds⟩, -⟩
+    unfold histSpec
+    try wp_auto
+    wp_apply Hds
+    try wp_auto
+    wp_apply (hBSize b) $$ [$Hmi] as %sz2 -
+    wp_apply (hBSizeInUse γ P W Pk Pr b) $$ [$Hb] as %su2 -
+    try wp_auto
+    wp_apply hString as %f0 -
+    try wp_auto
+    wp_apply hInt64 as %f1 -
+    try wp_auto
+    wp_apply hInt64 as %f2 -
+    try wp_auto
+    wp_apply hBytes as %s3 -
+    try wp_auto
+    wp_apply hString as %f3 -
+    try wp_auto
+    wp_apply hInt64 as %f4 -
+    try wp_auto
+    wp_apply hInt64 as %f5 -
+    try wp_auto
+    wp_apply hBytes as %s6 -
+    try wp_auto
+    wp_apply hString as %f6 -
+    try wp_auto
+    wp_apply hDuration as %f7 -
+    try wp_auto
+    wp_apply wp_slice_literal
+    try (isplitr; (ipureintro; rfl))
+    try iintro %_ ⟨_, -⟩
+    try wp_auto
+    iapply wp_fupd
+    wp_apply hLInfo lg $$ []
+    · iexact Hlgok
+    -- the resume
+    imod Hres $$ %db' %γn %txw %txr %cm' %wg' Hown [] Htxf Hwtx Htxdbw Hrtx Hrd Hrs Hisdb' HRB Hcm Hcmm Hwg Hwgz
+      with HQ
+    · unfold bDB
+      iexists gd'.k, gd'
+      iframe Hga'
+      ipureintro; exact hgd1
+    -- (gap 6) the lend given back at the new generation, with the new closer's half
+    icases (genCur_quarter γ.db (some gd')).1 $$ Hgq with ⟨Hm8, Hm16, Hmi⟩
+    ihave Hncl2 : onFs (GF := GF) (bbolt.boltCloserQ gd'.names (1 : Qp).half) $$ [Hncl2]
+    · rw [onFs_eq, hgd2]; iexact Hncl2
+    imod df_return γ ql gd' $$ [$Hlt $Hmi $Hncl2] with ⟨Htok, Hql⟩
+    icases (typedPointsto_frac_add _ db' (bmQ 1) (1 : Qp).half.half).1 $$ [Hdbw] with ⟨Hdb1, Hdb2⟩
+    · rw [bmQ_one_quarter]; iexact Hdbw
+    imodintro
+    iapply HΦ
+    iframe HQ Hopts Hopn Hpath Hfree Hql
+    isplitr
+    · ipureintro; rfl
+    -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
+    -- at the new generation
+    isplitl [Hdb1 Hm8]
+    · unfold bmGuard; iexists db'; iframe Hdb1; rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm8 Hga'
+    unfold defragRes; iexists db'; iframe Hdb2; unfold dfGen; iframe Htok
+    rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm16 Hga'
 
 end proof
 

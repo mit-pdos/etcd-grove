@@ -345,7 +345,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt gq : GName) (P : BParams) (W Pk : BNames → IProp GF) :
     bkRecAt i0 D KB IC Out gic gout γt gq P W Pk ∗ token γt ∗ token gq ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
       |={⊤}=> token gq ∗ ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
-        (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
+        (∃ Dl Dn : Data, dbFileDurCI i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecAt
   iintro ⟨⟨%γd, %gh, #Hri⟩, Htok, Hq, #Hcr, Hlc1, Hlc2⟩
   iunfold recInv at Hri
@@ -414,7 +414,8 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       iframe Hq
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply dbFileDurC_CI i0 Dn $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   · iexfalso
@@ -428,11 +429,12 @@ def bkRecTok (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt gq 
       (W Pk : BNames → IProp GF), bkRecAt i0 D KB IC Out gic gout γt gq P W Pk ∗ token γt ∗ token gq)
 
 /-- (hNS H7, N4 T4 rev. 2) **`bkRecTok`'s crash law** (`bkRecAt_crash`'s): bbolt's crash record with the payload, or
-the durable file the crash-mode `Close` left with the payload. -/
+the file the crash-mode `Close` left (in its crash-left form, `dbFileDurCI`: the swap's reopen, #92 2b-3 stage 3a) with
+the payload. -/
 theorem bkRecTok_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt gq : GName) :
     bkRecTok i0 D KB γt gq ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
       |={⊤}=> token gq ∗ ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
-        (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
+        (∃ Dl Dn : Data, dbFileDurCI i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecTok
   iintro ⟨⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hr, Htok, Hq⟩, #Hcr, Hlc1, Hlc2⟩
   iapply bkRecAt_crash i0 D KB IC Out gic gout γt gq P W Pk

@@ -236,7 +236,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hlc #Hcr #Hinv #Htag Htok Hq
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hq Hlc]
+      (∃ Dl Dn : backend.Data, dbFileDurCI i0 Dn ∗ KB Dl Dn))) $$ [Htok Hq Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -283,7 +283,8 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       imodintro
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
@@ -303,15 +304,14 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     iexists Dl', Dn'
     iframe HK
     iintro %Dx %hent %hi Hr
-    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dn'
     iframe Hr
     isplitr; · ipureintro; exact .inr rfl
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    iexact Hf'
 
 end crash
 

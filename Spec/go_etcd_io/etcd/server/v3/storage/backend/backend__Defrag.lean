@@ -4,10 +4,11 @@ the temporary names): `b.defrag()`. Proved over `defrag.spec`.
 
 Pre: the backend at its held resources (`isBackendS`), a share of the open flag (`bOpen`) and a write-back
 tokens (three `wbTok`s, spent: `ForceCommit`'s, the keep-open stop's payment and the `Unlock`'s; ledger 2026-12-18), the safe-range keys' facts
-the bulk copy needs (`defragKeysOk`, 2a-bis B4 (c); the defragmentation's fields are `isBackend`'s, `defragFldOk`), the
-path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
-plain mode's tag `bModeTag γ none` (**interim**, plain mode only: landing 2b removes it, the crash swap; ledger
-2026-12-18) and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
+the bulk copy needs (`defragKeysOk`, 2a-bis B4 (c); the defragmentation's fields are `isBackend`'s, `defragFldOk`), (#92 landing 2b-3 stage 3b, either mode; ledger 2026-12-19 "landing 2b-3 stage
+3b") the backend's mode `md`, its commit invariant (`cmtInvMH`, at `isBackendS`'s `Pkh`/`Hk`) and tag, the path claim on
+the database's file by the mode (`dfPathC`: plain, the whole claim `bPathQ γ.db path 1 J`, which `bPath` is at some `J`;
+crash, code's half and the caller's hook `dfHookK`, `DefragHook.lean`; the rename moves it to the new file), given back
+as `dfPathOut` (plain the whole claim, crash code's half), and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
 back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
 readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
 counterpart).
@@ -15,6 +16,7 @@ counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
 
 @[expose] public section
 
@@ -36,12 +38,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 abbrev backend.backend.Defrag.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
     (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (h : NamesH),
+    (Hk : Data → IProp GF) (md : BMode hlc GF) (b : Loc) (qo : Qp) (path : GoString) (J j : Ino)
+    (h : NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗
-      bPath γ.db path ∗ bFile γ path ∗ bModeTag γ none ∗ dfgDir path j h }}
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
+      bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗
+      dfPathC γ md path J ∗ bFile γ path ∗ dfgDir path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Defrag")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ bPath γ.db path ∗
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ dfPathOut γ md path J ∗
       ∃ h' : NamesH, dfgDir path j h' }}
 
 end spec
