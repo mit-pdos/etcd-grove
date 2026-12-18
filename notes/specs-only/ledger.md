@@ -61962,3 +61962,22 @@ Found while writing `srvDfCell_lend` (untrusted; proof definitions and proved sp
   needed by 6c's `Defragment` anyway (it calls `Defrag`, whose spec imports them).
 
 Decision: within 6b-1's approval (untrusted, `Defrag.spec` stronger); recorded for coordinator-E.
+
+### 2026-12-19, #92 row 6 stage 6b-1 as built (branch `defrag-6b/2026-12-19`)
+
+Built as recorded above and in amendment 1 (about +340/−40 lines of proof and spec; plan "Row 6b-1 as built"), over
+codex-1's `codex1-disk/2026-12-18` @ `f791be09956` and lean `e1cae2473be`. The cell's lend law needed no change to the
+four states. Full build green (79,097 jobs); no `sorry`, axiom or trusted text added; the carve is not applied.
+`axdiff` against lean: no change (590 axioms); no axiom's text or named `.spec` mentions `bemuP`, `srvDfIn`, `srvDfOff`,
+`srvDfCell`, `srvBeDf`, `dfLend` or `srvBemuReaderAt`. Fingerprints against lean's baseline: 16 CHANGED, none NEW or
+GONE, the same sixteen as 6a's (now through `BNames` and `bemuP`): `bootstrap.wp_proofOne`/`wp_proofRestart`/
+`wp_proofUnserved`/`wp_proof_dist`, `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,
+rangeStream}.implOk`, `etcd_dist.{RequestProgress_dist,Serve_dist,Watch_dist}.wp_proof`,
+`etcd_dist.authd.{Lease_GrantOn_dist,Lease_LeasesOn_dist,Lease_RevokeOn_dist,Lease_TimeToLiveOn_dist,WatchOn_dist}.wp_proof`
+(not re-recorded). Crash files touched: the six crash `NewServer*` (`m1/NewServerFreshGuardedLinked`,
+`m1/NewServerRestartGuardedLinked`, `m1/NewServerRestartCoreSelRt`, `restart/NewServerRestartCore`,
+`restart/NewServerRestartCoreSel`, `skel/NewServerFreshCore`), each +5/−1: `bemu`'s half of `γbe` split into ¼ + ¼, one
+quarter into the closed cell (`srvDfIn_alloc`), framed into `bemuP`. Codex-1's linear member permission for the free
+state (#92 7856054443) is deferred to 6b-2, as allowed.
+
+Decision: built as approved; the fingerprints await coordinator-E's re-record approval.

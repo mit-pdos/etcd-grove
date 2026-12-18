@@ -1875,3 +1875,43 @@ over `a960c942448` (estimate 300–500). No crash or m1 file is touched; no trus
   `swpGen_retired` (two halves and any further share of the swap's data are inconsistent: the caller's quarter is back
   before `swap_liveK`).
 - **Remaining: 6b** (the server cell `srvDfCell` in plain mode, `bemuP`'s quarter, the writers), 6c, 6d, 6e (§6.10).
+
+### Row 6b-1 as built (2026-12-19; ledger "row 6 stage 6b-1" and its amendment 1; branch `defrag-6b/2026-12-19`)
+
+Ordered by coordinator-E (6b split: 6b-1 the quarter, the cell, `dfLend` keeping the key, the lend law; 6b-2 the
+producers, the writers, the carve and `srvSnapRes` losing `bPath`). About +340/−40 lines of proof and spec (bound
+1,500). No trusted text; the carve is not applied.
+
+- **`bemuP`'s quarter** (`InvApplier`): `bemuP s γbe γlv q` holds `γbe` at `q.half.half`, and a persistent conjunct
+  `srvDfIn s γbe γlv`, the cell as `bemu` holds it. In 6b-1 `srvDfIn` is the closed cell `srvDfOff γbe := inv srvDfN
+  (∃ d, dghostVar γbe ¼ (bkKey d))`, allocated by every `NewServer*` at `bemu`'s `init_RWMutex` from `bemu`'s former
+  half (`srvDfIn_alloc`). `applySnapshot`'s swap (`srv_be_swapRead`) opens it inside the write budget's invariant
+  (`srvDfN_srvWTN`), gathers ¼ + ¼ + ¼ + ¼, and closes it at the new backend. Because the cell's fact is inside
+  `bemuP`, a reader after `RLock` and a writer after `Lock` have it with no carrier (6c's `Defragment` reads it there;
+  the walks' and `Cleanup`'s spec texts need not carry it in 6b-2).
+- **The cell** (`etcdserver/SrvDfCell.lean`, defs): `srvBeDf d path` (plain mode: `isBackendS`, `cmtInvMH … .plain`,
+  `bModeTag`, `defragKeysOk`, `bFile`); `srvDfCell s γbe γlv γs path Tn := inv srvDfN (∃ d, γbe¼ (bkKey d) ∗ (free ∨
+  lent ∨ writing ∨ closed))`: free `srvBeDf ∗ γs 1 false ∗ (∃ J, bPathQ d.γB.db path 1 J) ∗ Tn`; lent `srvBeDf ∗ γs ½
+  true ∗ dfKey d.γB ∗ s.be ↦{rfrac/2}`; writing `γs ½ false ∗ ∃ v, s.be ↦ v`; closed `γlv □ true`. `Tn` is the
+  `db.tmp.*` names' slot, a parameter (6b-2 fills it after the carve's audit).
+- **`srvDfCell_lend`**: `srvDfCell … ⊢ dfLend d.γB .plain path (s.be ↦{rfrac/2} srvBeIface d.be ∗ γbe{qg} (bkKey d) ∗
+  γlv{ql} false)`, given `Tn`'s laws (`Tn ⊢ ∃ j h, dfgDir path j h`, `dfgDir path j h ⊢ Tn`). The first step agrees the
+  backend through `γbe`, refutes lent (two keys), writing (`s.be` over 1, `typedPointsto_iface_valid`) and closed (the
+  live flag), and leaves lent; the return finds its own lend by `γs` (whole in free, `false` in writing) and the live
+  flag, and frees the cell with the returned pieces.
+- **`dfLend`** (`DefragOk`): the first step keeps the key, the return gives it back, and each step takes `£ 1`
+  (amendment 1: the cell's states are not timeless); `defrag` takes the credits from `Lock`'s step and the
+  defragmentation call's step. `Defrag.spec`'s text is unchanged and it is stronger.
+- **API**: `etc/api/backend.txt` lists `DefragOk`, `DefragHook` and their in-package public imports (`DefragTmp`,
+  `DefragClo`, `RegSnap`, `SwapLaws`, `SwapLawsK`, the `createDefragTmpDB`/`finishDefrag` specs).
+- **Crash files** (share arithmetic and the closed cell only): each crash `NewServer*` splits `bemu`'s half of `γbe`
+  into ¼ + ¼ and allocates the closed cell with one quarter (`srvDfIn_alloc`); no other crash or m1 edit.
+- **codex-1's handoff** (`codex1-disk/2026-12-18` @ `f791be09956`, merged): the persistent `runMoveCellB` the member
+  supplies at each install belongs to the crash-mode cell (6d); the plain cell needs no slot for it.
+- **Deferred to 6b-2 (approved, coordinator-E via the lead, #92 7856054443):** codex-1's linear member permission
+  (`codex1-disk` @ `d42578e6a1a`) joins the free state's pieces beside the path claim; the defragmentation deposits it
+  in the member for the rename-to-sync window and returns it with the rest; the writing state takes it for the
+  snapshot rename. 6b-1 was done without it; its ledger entry comes first in 6b-2.
+- **Remaining: 6b-2** (the plain cell's producers in `NewServer*`, widening `srvDfIn` to `srvDfOff ∨ srvDfCell`, the
+  writers `applySnapshot`/`Cleanup` through the writing state, `SrvStore`'s `takePinned`, the carve, `srvSnapRes`
+  losing `bPath`), 6c, 6d, 6e.
