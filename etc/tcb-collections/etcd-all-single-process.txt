@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 14611856343129142344
-axiom EtcdServer.monitorStorageVersion.implOk 17887389342150309490
+axiom EtcdServer.monitorClusterVersions.implOk 11660078671733071047
+axiom EtcdServer.monitorStorageVersion.implOk 10351300454194769605
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -48,9 +48,9 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 17457728065273387412
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 5378011668596791446
-axiom bootstrap.wp_proofRestart 5000883700477758971
-axiom bootstrap.wp_proofUnserved 14819185948284585568
+axiom bootstrap.wp_proofOne 15238038411525562844
+axiom bootstrap.wp_proofRestart 5370027017668736565
+axiom bootstrap.wp_proofUnserved 7921489696872698750
 axiom context.WithValue.wp_core 8582682164233571869
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
@@ -121,7 +121,7 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 1166412619020296433
+axiom storage.NewBackendQuota.wp_proof 15329378197675505101
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 12845634431082257971

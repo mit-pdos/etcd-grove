@@ -24,10 +24,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 10263632291077954032
-axiom EtcdServer.monitorClusterVersions.implOk 14611856343129142344
-axiom EtcdServer.monitorStorageVersion.implOk 17887389342150309490
-axiom EtcdServer.rangeStream.implOk 1519192964456953590
+axiom EtcdServer.leaseTimeToLive.implOk 4704149736385901469
+axiom EtcdServer.monitorClusterVersions.implOk 11660078671733071047
+axiom EtcdServer.monitorStorageVersion.implOk 10351300454194769605
+axiom EtcdServer.rangeStream.implOk 1133574657640932951
 axiom RangeRequest.String.implOk 6785211814919376463
 axiom auth.authStore.AuthInfoFromTLS.implOk 2621303944128607860
 axiom auth.newTokenProviderJWT.implOk 5352209619072746051
@@ -101,7 +101,7 @@ axiom snap.NewMessage.implOk 13035268563975083923
 axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
 axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 1166412619020296433
+axiom storage.NewBackendQuota.wp_proof 15329378197675505101
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 12845634431082257971
