@@ -60173,3 +60173,36 @@ Decision: approved, coordinator-E, #92 (both changes).
 - **Axioms.** None of these is an axiom or in an axiom's statement text; the definitions changed are `Proof/`'s.
 
 Decision: applied with the landing-1 port (untrusted; coordinator-E approved the inoCur design, #92).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: `defragdb`'s spec (new) and `defragFits` (branch `defrag-2a-tmpdb/2026-12-18`)
+
+- **Specs.** `backend.defragdb.spec` (new, `Spec/go_etcd_io/etcd/server/v3/storage/backend/defragdb.lean`); the
+  premise `defragFits` (new, `backend/DefragDefs.lean`).
+- **Defect.** None (a new spec). The shape is `defragdbAndTrackLastKeys.spec`'s (a parameter triple for the one
+  `odb.Begin(false)`, the temporary database owned and empty), without the registry and the recorded keys.
+- **Change.** The post on `nil`: the temporary database's committed data is the live read's `D` (`Pd D`), its
+  writer right unsynced (`boltWr γt 1 false`). Premise `defragFits` (every bucket name accepted by
+  `CreateBucketIfNotExists`, every entry by `Put`: `bulkFits` for every bucket, needed for `bulkFits`'s reason,
+  the defer order). Discharge from the live data: every committed bucket and entry passed those checks.
+- **Axioms.** None: no axiom states or reaches it.
+
+Decision: new untrusted spec (proved, linked).
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: `cleanupTmpDB`'s spec (new; the closed case open) (branch `defrag-2a-tmpdb/2026-12-18`)
+
+- **Specs.** `backend.backend.cleanupTmpDB.spec` (new, `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__cleanupTmpDB.lean`).
+- **Defect.** None (a new spec); one case is not covered: a temporary database already closed. `finishDefrag` calls
+  `cleanupTmpDB` after a failed `tmpdb.Close()` and after a failed `os.Rename` (`backend.go:587,593`), both with
+  `tmpdb` closed, and the main tree's `DB.Close.spec` needs the closer token, which the first `Close` consumed.
+  SpecPlan's `DB.Close.spec` has the case (`dbClosed db`: a closed database closes again with `nil`).
+- **Change.** Pre: the backend's `lg` field and logger; the temporary database open (`isBolt`, `boltIno`, the
+  closer token: `DB.Close.spec` at the holder `tok`); the file `d/bn`'s shared directory path, the whole claim on
+  `bn` (no directory there) and the whole call permission (`os.RemoveAll.specSubS` with no claims below). Post: the
+  path and the permission back, the claim on `bn` with some of its entries (`EntsSub`).
+- **Proposed (for `finishDefrag`).** Extend bbolt's `DB.Close.spec` (proved) with SpecPlan's closed case: a
+  persistent `dbClosed db` from every `Close`, and a `Close` holding only it returns `nil`; then `cleanupTmpDB`'s
+  pre takes `boltCloser γt ∨ dbClosed tmpdb`. A bbolt proof change (`DB__Close.lean`, the close's lock
+  invariant remembering `opened = false`), not done here.
+- **Axioms.** None: no axiom states or reaches it.
+
+Decision: new untrusted spec (proved, linked); the closed case left for `finishDefrag`'s step.

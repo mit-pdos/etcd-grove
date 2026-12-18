@@ -58,6 +58,16 @@ def bulkFits (D : bbolt.Data) : Prop :=
   ∀ md, D.lookup go!"key" = some md → ∀ k v, md.lookup k = some v →
     k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
 
+/-- **The blocking copy's precondition on the live data `D`** (`defragdb`, `backend.go:805`): every bucket
+name is one `CreateBucketIfNotExists` accepts (non-empty, within `MaxKeySize`) and every entry of every
+bucket one `Bucket.Put` accepts, as every bucket and entry bbolt committed is (`bulkFits` for all buckets).
+Needed for the reason `bulkFits` is: a `Put` error returns with the temporary writer holding loans of the
+live read transaction, whose deferred `Rollback` runs first. -/
+def defragFits (D : bbolt.Data) : Prop :=
+  ∀ n md, D.lookup n = some md → n.length ≠ 0 ∧ n.length ≤ bbolt.maxKeySize ∧
+    ∀ k v, md.lookup k = some v →
+      k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
+
 end backend
 
 end EtcdGrove

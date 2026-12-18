@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__SizeInUse
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__UnlockForSafeRangeDelete
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__cleanupTmpDB
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__run
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBackend
@@ -80,6 +81,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__RUnlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__Unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx__UnsafeRange
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.defragdb
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys
 public import Proof.path.filepath.Dir
 public import Proof.internal.filepathlite.Clean
@@ -148,6 +150,7 @@ public import Proof.go_uber_org.zap.AddCallerSkip
 public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Int64
+public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Fatal
 public import Proof.go_uber_org.zap.Logger__Named
 public import Proof.go_uber_org.zap.Logger__Panic
@@ -165,6 +168,7 @@ public import Proof.go_uber_org.zap.SugaredLogger__Infof
 public import Proof.go_uber_org.zap.SugaredLogger__Warnf
 public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.os.RemoveAllSub
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -519,6 +523,14 @@ theorem backend.wp_UnlockForSafeRangeDelete :
     EtcdGrove.backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.UnlockForSafeRangeDelete.wp_proof
 
+theorem zap.Logger.wp_Error :
+    EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem backend.wp_cleanupTmpDB :
+    EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap.wp_String zap.wp_Error zap.Logger.wp_Error
+
 theorem bucketBuffer.wp_ForEach :
     EtcdGrove.backend.bucketBuffer.ForEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.bucketBuffer.ForEach.wp_proof
@@ -686,6 +698,10 @@ theorem concurrentReadTx.wp_Unlock :
 theorem concurrentReadTx.wp_UnsafeRange :
     EtcdGrove.backend.concurrentReadTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.concurrentReadTx.UnsafeRange.wp_proof baseReadTx.wp_UnsafeRange
+
+theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback
 
 theorem filepathlite.wp_volumeNameLen :
     EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
