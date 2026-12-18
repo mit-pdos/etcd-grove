@@ -302,12 +302,32 @@ def NewServeMux_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
       (App (Val impl) (Val #()))
     {{ (m : Loc), RET #m; Q.muxOwn m [] }}
 
+/-- The descriptor shared with the context's Done method. Only that
+method's channel or the copied Cancel field can close the request. -/
+def cancelFromDone (ctx : GoInterfaceOk) (ch : GoChan) : IProp GF :=
+  iprop(∃ (cd : context.ContextDesc (IProp GF)) (γch : ChanNames),
+    (□ (∀ Φ : val → IProp GF, True -∗
+      ▷ (∀ (d : GoChan) (γd : ChanNames), context.isContextDone cd d γd -∗ Φ #d) -∗
+      WP (App (Val #(methods ctx.ty go!"Done" ctx.v)) (Val #())) {{ Φ }})) ∗
+    context.isContextDone cd ch γch)
+
+/-- Request.WithContext makes a fresh shallow copy (request.go:373-381).
+The old request is consumed. Hand out the copy's Cancel exactly once,
+before transfer to the transport, so the peer hash client can install
+its Done channel. The close keeps the header map separate for Set. -/
 def WithContext_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (r : Loc) (R : HReq) (K : Body) (ctx : GoInterfaceOk),
     ⊢ {{ reqOwnP Q r R ∗ reqStreamP Q r K }}
         (App (App (Val impl) (Val #r))
           (Val #(GoInterface.ok ctx)))
-      {{ (r' : Loc), RET #r'; reqOwnP Q r' R ∗ reqStreamP Q r' K ∗ reqCtxP Q r' ctx }}
+      {{ (r' : Loc), RET #r';
+          reqStreamP Q r' K ∗ reqCtxP Q r' ctx ∗
+          ∃ (hm : Loc) (old : GoChan),
+            reqF go!"Header" r' ↦□ hm ∗ hdrOwn hm R.hdr ∗ ⌜hdrsCanon R.hdr⌝ ∗
+            reqF go!"Cancel" r' ↦ old ∗
+            (∀ ch : GoChan, reqF go!"Cancel" r' ↦ ch -∗
+              (⌜ch = old⌝ ∨ cancelFromDone ctx ch) -∗
+              |==> reqRestP Q r' R) }}
 
 def ClientGet_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (tmo : w64) (cr : GoFunc) (a path : GoString),
@@ -1724,9 +1744,23 @@ theorem Serve_implOk_lit (H : HttpNet GF) : Serve_implSpec (GF := GF) _root_.Per
 theorem Error_implOk_lit (H : HttpNet GF) : Error_implSpec (GF := GF) _root_.Perennial.net.http.Error.impl H :=
   Error_implOk H
 
-/-- `WithContext_implOk`'s old statement, `WithContext_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
-theorem WithContext_implOk_lit : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl :=
-  WithContext_implOk
+/-- Recover the ordinary post by sealing the copy without changing Cancel. -/
+theorem WithContext_implOk_lit : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl := by
+  intro r R K ctx
+  iintro %Φ !> Hpre HΦ
+  iapply wp_fupd
+  wp_apply (WithContext_implOk r R K ctx) $$ [Hpre] as %r' ⟨Hs, Hctx, %hm, %old, #Hf, Hhdr, %hc, Hcan, Hclose⟩
+  · rw [reqOwnP_lit, reqStreamP_lit]; iexact Hpre
+  imod Hclose $$ %old Hcan [] with Hrest
+  · ileft; ipureintro; rfl
+  imodintro
+  iapply HΦ
+  rw [reqStreamP_lit, reqCtxP_lit, reqRestP_lit]
+  iframe Hs Hctx
+  iunfold reqOwn
+  iexists hm
+  iframe Hf Hhdr Hrest
+  ipureintro; exact hc
 
 /-- `NewRequest_implOk`'s old statement, `NewRequest_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem NewRequest_implOk_lit : NewRequest_implSpec (GF := GF) _root_.Perennial.net.http.NewRequest.impl :=

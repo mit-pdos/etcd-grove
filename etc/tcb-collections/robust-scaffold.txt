@@ -27,7 +27,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.implOk 8520184614700237474
 axiom EtcdServer.monitorClusterVersions.implOk 4282035544992159806
-axiom EtcdServer.monitorStorageVersion.implOk 5787785457851292276
+axiom EtcdServer.monitorStorageVersion.implOk 15870654477155808863
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -55,13 +55,13 @@ axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 10709629148647851451
-axiom etcd_dist.Watch_dist.wp_proof 15446715626206066635
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17338359705998170593
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 15507941326476915371
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 10214069553934840400
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 13081005605416059615
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1021500104434404315
+axiom etcd_dist.RequestProgress_dist.wp_proof 8642067789783257768
+axiom etcd_dist.Watch_dist.wp_proof 12388150752163747088
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 11355086619402801206
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 14233229863332131840
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 17086158984895782239
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 7590515764245933224
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 9301561662048004104
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
@@ -82,7 +82,7 @@ axiom http.RespHeader_implOk 14289704866760033129
 axiom http.Serve_implOk 2021944514093145388
 axiom http.URLStringAny_ok 12078489732977416786
 axiom http.URLString_okP 7909298067809791117
-axiom http.WithContext_implOk 2198757436242925147
+axiom http.WithContext_implOk 17595384652294205198
 axiom http.bodyRead_implOk 1344586469890663749
 axiom http.bodyStreamRead_implOk 8477904250594132287
 axiom http.mux_handlerOk_okP 5060134855397344217
