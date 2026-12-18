@@ -6,7 +6,7 @@ steps. Lean-first; untrusted.
 module
 
 public import Perennial.Proof.internal.gomodel.Link
-public import Proof.os.RemoveAllSub
+public import Proof.os.RemoveAllRec
 public import Spec.os.RemoveAllFileS
 
 @[expose] public section
