@@ -33,7 +33,7 @@ def runDefragB (L : GooseLocalGS GF) (g : DataGB)
     (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName)
     (old cur : Ino) (Dc : Data) (gd : Gen) (qo qg qs : Qp) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iprop(runMovedPinB g r ρ γB.db.ino cur ∗ dghostVar γB.opn (DFrac.own qo) false ∗
+  iprop(runSwapIdB r.1 (runNamesB γB) ∗ runMovedPinB g r ρ γB.db.ino cur ∗ dghostVar γB.opn (DFrac.own qo) false ∗
     genCur γB.db qg none ∗ swpGen γB.db qs Dc gd true ∗ dbFileDurCI old Dc)
 
 instance runDefragB_timeless (L : GooseLocalGS GF) (g : DataGB)
@@ -42,6 +42,63 @@ instance runDefragB_timeless (L : GooseLocalGS GF) (g : DataGB)
     Timeless (runDefragB L g r γB ρ old cur Dc gd qo qg qs) := by
   unfold runDefragB genCur
   infer_instance
+
+/-- After reading the registry, keep the exact writer together with its
+shares. This is consumed outside the registry invariant, as runCrashB is
+for the settled file. -/
+def runDefragCrashB (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (ρ : GName)
+    (old cur : Ino) (Dc : Data) (gd : Gen) (qo qg qs : Qp) : IProp GF :=
+  iprop(∃ B : BNames, runWriterB c L γf g.γb r B (some ρ) ∗ runDefragB L g r B ρ old cur Dc gd qo qg qs)
+
+/-- Read the writer registered when the opener first lent its share.
+The registry uses the opening ticket and the retirement name. Agreement
+on all four names transports the linear shares to that writer, without
+assuming that two backend records with one common field are equal. -/
+theorem runDefragB_lookup (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName)
+    (old cur : Ino) (Dc : Data) (gd : Gen) (qo qg qs : Qp) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗ runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
+      Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗
+      runDefragCrashB c L γf g r ρ old cur Dc gd qo qg qs := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold runDefragCrashB runDefragB runMovedPinB
+  iintro ⟨Hk, #Hid, ⟨#Hp, Hi, Hl, Ht⟩, Ho, Hg, Hs, Hold⟩
+  ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runSlotB c L γf g.γb) (r, some (ρ, γB.db.ino))
+    $$ [$Hk $Hp]
+  isimp only [runSlotB] at Hrun
+  icases Hrun with ⟨%B, %hi, #Hid', -, #Hw⟩
+  ihave %ha := runSwapIdB_agree r.1 (runNamesB γB) (runNamesB B) $$ [$Hid $Hid']
+  simp only [runNamesB, Prod.mk.injEq] at ha
+  iframe Hk
+  iexists B
+  iframe Hw Hid' Hl Ht Hold
+  unfold genCur swpGen
+  rw [← hi, ← ha.2.1, ← ha.2.2.1, ← ha.2.2.2]
+  iframe Hp Hi Ho Hg Hs
+
+/-- The registry read uses the same credit as the settled path. Close
+dataHNB before spending the separate commit credit in runDefragB_file. -/
+theorem runDefragB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName)
+    (old cur : Ino) (Dc : Data) (gd : Gen) (qo qg qs : Qp)
+    (img : GooseLocalGS GF → w64 → Data → IProp GF) (WLb : Nat → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    £ 1 ∗ dataHandB c img L γf WLb g ∗ runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
+      |={⊤}=> runDefragCrashB c L γf g r ρ old cur Dc gd qo qg qs := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold dataHandB
+  iintro ⟨Hlc, ⟨-, #Hinv⟩, Hrow⟩
+  iinv Hinv with Hreg Hclose
+  imod lc_fupd_elim_later $$ Hlc Hreg with Hreg
+  iunfold dataHBB at Hreg
+  icases Hreg with ⟨HI, HO, Hk, HS⟩
+  icases runDefragB_lookup c L γf g r γB ρ old cur Dc gd qo qg qs $$ [$Hk $Hrow]
+    with ⟨Hk, Hread⟩
+  imod Hclose $$ [HI HO Hk HS] with -
+  · inext; iunfold dataHBB; iframe HI HO Hk HS
+  imodintro; iexact Hread
 
 /-- On a crash during the rename, the writer still belongs to the same
 closed swap. The live generation and stopped cases are ruled out by
@@ -107,12 +164,12 @@ theorem runDefragB_crash (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : D
 survives. Only the surviving inode is consumed from crashRest. -/
 theorem runDefragB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
     (V' : Hist) (J old cur : Ino) (c : DataNU) (γf : GName) (g : DataGB)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName)
+    (r : GName × Ino × Option Nat × GName) (ρ : GName)
     (Dc : Data) (gd : Gen) (qo qg qs : Qp)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     £ 1 ∗ crashed (hC := (atCtxD L).goose_crashGS) ∗
-      runWriterB c L γf g.γb r γB (some ρ) ∗ runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
+      runDefragCrashB c L γf g r ρ old cur Dc gd qo qg qs ⊢
       |={⊤}=> ∃ Dl : Data, kbStageB c r.2.2.2 g.γb r.2.2.1 Dl Dc ∗
         ∀ (i : Ino) (Dx : List Ino), ⌜i = old ∨ i = cur⌝ -∗
           ⌜V'.now.entry J go!"db" = some (.file i)⌝ -∗ ⌜i ∉ Dx⌝ -∗
@@ -121,9 +178,11 @@ theorem runDefragB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i :: Dx) tt V' := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  unfold runDefragB
-  iintro ⟨Hlc, #Hcr, #Hw, Hpin, Ho, Hg, Hs, Hold⟩
-  imod runDefragB_crash c L γf g r γB ρ cur Dc gd qo qg qs
+  unfold runDefragCrashB
+  iintro ⟨Hlc, #Hcr, %B, #Hw, Hrow⟩
+  iunfold runDefragB at Hrow
+  icases Hrow with ⟨-, Hpin, Ho, Hg, Hs, Hold⟩
+  imod runDefragB_crash c L γf g r B ρ cur Dc gd qo qg qs
     $$ [$Hlc $Hcr $Hw $Hpin $Ho $Hg $Hs] with ⟨%Dl, HK, Hcur⟩
   imodintro
   iexists Dl
@@ -137,6 +196,42 @@ theorem runDefragB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   imodintro
   iapply bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i hi ⟨J, go!"db", he⟩ Dc $$ Hr Hfile
 
+/-- Resolve the member's directory claim against the actual crashed
+tree. The caller only needs the usual separation of previously consumed
+inodes from the database entry. The tree determines which file to read. -/
+theorem runDefragB_recover (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
+    (V' : Hist) (R : Roots) (J old cur : Ino) (x : Nat) (e : Fs.LogEntry)
+    (c : DataNU) (γf : GName) (g : DataGB) (r : GName × Ino × Option Nat × GName)
+    (ρ : GName) (Dc : Data) (gd : Gen) (qo qg qs : Qp)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
+    (Dx : List Ino) (hDx : ∀ i ∈ Dx, V'.now.entry J go!"db" ≠ some (.file i)) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    £ 1 ∗ crashed (hC := (atCtxD L).goose_crashGS) ∗ osSharedInv (L := atCtxD L) R ∗
+      Robust.dataRenName J old cur x e ∗ runDefragCrashB c L γf g r ρ old cur Dc gd qo qg qs ∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ⊢
+      |={⊤}=> ∃ (i : Ino) (Dl : Data),
+        ⌜V'.now.entry J go!"db" = some (.file i) ∧ (i = old ∨ i = cur)⌝ ∗
+        kbStageB c r.2.2.2 g.γb r.2.2.1 Dl Dc ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i Dc ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i :: Dx) tt V' := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold Robust.dataRenName
+  iintro ⟨Hlc, #Hcr, #Hsi, ⟨-, %h, Hn, #Hboth, -⟩, Hrow, Hr⟩
+  imod nameCrash_crash Q (atCtxD L) (atCtxD L') Dx tt V' R J go!"db" (DFrac.own (1 : Qp).half) h
+    (durOldNew old cur) ⊤ (by simp) $$ Hsi Hr Hn Hboth with ⟨%hv, Hr, -⟩
+  obtain ⟨i, he, hi⟩ : ∃ i, V'.now.entry J go!"db" = some (.file i) ∧ (i = old ∨ i = cur) := by
+    rcases hv with h | h
+    · exact ⟨old, h, .inl rfl⟩
+    · exact ⟨cur, h, .inr rfl⟩
+  have hfree : i ∉ Dx := fun hm => hDx i hm he
+  imod runDefragB_file Q L L' tt V' J old cur c γf g r ρ Dc gd qo qg qs hQ nec
+    $$ [$Hlc $Hcr $Hrow] with ⟨%Dl, HK, Hfile⟩
+  imod Hfile $$ %i %Dx %hi %he %hfree Hr with ⟨Hf, Hr⟩
+  imodintro
+  iexists i, Dl
+  iframe HK Hf Hr
+  ipureintro; exact ⟨he, hi⟩
+
 /-- At sync the claim lent by code and the member's half have the same
 history. Its durability proof retires the old alternative. The next
 defrag or snapshot receives the ordinary running row at the original r. -/
@@ -145,20 +240,21 @@ private theorem runDefragB_syncName (L : GooseLocalGS GF) (g : DataGB)
     (J old cur : Ino) (x : Nat) (e : Fs.LogEntry) (h : NamesH) (q : Qp) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     Robust.dataRenName J old cur x e ∗ osNames (L := atCtxD L) J (.only [go!"db"]) (DFrac.own q) h ∗
-      nameCrash h J go!"db" (durNamed cur) ∗ runMoveCellB L r.1 r.2.1 γB ∗
+      nameCrash h J go!"db" (durNamed cur) ∗ runSwapIdB r.1 (runNamesB γB) ∗
       runMovedPinB g r ρ γB.db.ino cur ⊢
       Robust.dataDbName J cur ∗ osNames (L := atCtxD L) J (.only [go!"db"]) (DFrac.own q) h ∗
       runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  unfold Robust.dataRenName Robust.dataDbName runMoveCellB
-  iintro ⟨⟨%hfs, %hn, Hn, -⟩, Hq, #Hdur, ⟨#Hid, -⟩, Hpin⟩
+  unfold Robust.dataRenName Robust.dataDbName
+  iintro ⟨⟨%hfs, %hn, Hn, -⟩, Hq, #Hdur, #Hid, Hpin⟩
   icases osNames_agree (L := atCtxD L) J (.only [go!"db"]) _ _ hn h $$ Hn Hq with %he
   subst hn
   iframe Hq
   isplitl [Hn]
   · isplitr; · ipureintro; exact hfs
     iexists h; iframe Hn Hdur
-  iapply runFileB_moved g r ρ γB.db.ino cur L $$ [$Hid $Hpin]
+  ihave #Hino := runSwapIdB_ino r.1 γB $$ Hid
+  iapply runFileB_moved g r ρ γB.db.ino cur L $$ [$Hino $Hpin]
 
 /-- The rename may start at any temporary name. Only the destination
 half belongs to the member. Keep the log result for code and the two
@@ -203,7 +299,7 @@ theorem runDefragB_sync (L : GooseLocalGS GF) (g : DataGB)
     (Dc : Data) (gd : Gen) (qo qg qs : Qp) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     nameAtFQJD (child d go!"db") q cur J ∗ Robust.dataRenName J old cur x e ∗
-      runMoveCellB L r.1 r.2.1 γB ∗ runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
+      runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
       nameAtFQJ (child d go!"db") q cur J ∗ dghostVar γB.opn (DFrac.own qo) false ∗
       genCur γB.db qg none ∗ swpGen γB.db qs Dc gd true ∗ Robust.dataDbName J cur ∗
       runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) := by

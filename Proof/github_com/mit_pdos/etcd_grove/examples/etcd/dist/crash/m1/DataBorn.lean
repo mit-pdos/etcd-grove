@@ -196,11 +196,35 @@ theorem dataBN_dataHNB : (↑dataBN : CoPset) ## ↑dataHNB := by
 section inodeId
 variable {GF : BundledGFunctors} [AllG GF]
 
-/-- The permanent identity of the ghost variable tracking the current
-file. The commit token names the exchange token, which in turn names
-this agreement. Neither name changes when the physical file changes. -/
+/-- The four names needed to interpret a crash in a closed swap.
+Their values may change on each defrag. The names stay fixed until
+the next backend installation. -/
+abbrev RunNamesB := GName × GName × GName × GName
+
+def runNamesB (γB : BNames) : RunNamesB :=
+  (γB.db.ino, γB.opn, γB.db.cur, γB.db.swp)
+
+def runSwapIdB (γt : GName) (ns : RunNamesB) : IProp GF :=
+  dghostVar (gqOf (gqOf γt)) DFrac.discard (some ns : Option RunNamesB)
+
+instance runSwapIdB_persistent (γt : GName) (ns : RunNamesB) :
+    Persistent (runSwapIdB (GF := GF) γt ns) := by
+  unfold runSwapIdB; infer_instance
+
+instance runSwapIdB_timeless (γt : GName) (ns : RunNamesB) :
+    Timeless (runSwapIdB (GF := GF) γt ns) := by
+  unfold runSwapIdB; infer_instance
+
+theorem runSwapIdB_agree (γt : GName) (ns ns' : RunNamesB) :
+    runSwapIdB (GF := GF) γt ns ∗ runSwapIdB γt ns' ⊢ ⌜ns = ns'⌝ := by
+  unfold runSwapIdB
+  iintro ⟨#Hi, #Hj⟩
+  ihave %he := dghostVar_agree (gqOf (gqOf γt)) _ _ _ _ $$ Hi Hj
+  ipureintro; exact Option.some.inj he
+
+/-- The settled row only needs the name of the inode share. -/
 def runInoIdB (γt γi : GName) : IProp GF :=
-  dghostVar (gqOf (gqOf γt)) DFrac.discard (some γi : Option GName)
+  iprop(∃ rest : GName × GName × GName, runSwapIdB γt (γi, rest))
 
 instance runInoIdB_persistent (γt γi : GName) : Persistent (runInoIdB (GF := GF) γt γi) := by
   unfold runInoIdB; infer_instance
@@ -208,32 +232,31 @@ instance runInoIdB_persistent (γt γi : GName) : Persistent (runInoIdB (GF := G
 instance runInoIdB_timeless (γt γi : GName) : Timeless (runInoIdB (GF := GF) γt γi) := by
   unfold runInoIdB; infer_instance
 
-theorem runInoIdB_agree (γt γi γj : GName) :
-    runInoIdB (GF := GF) γt γi ∗ runInoIdB γt γj ⊢ ⌜γi = γj⌝ := by
-  unfold runInoIdB
-  iintro ⟨#Hi, #Hj⟩
-  ihave %he := dghostVar_agree (gqOf (gqOf γt)) _ _ _ _ $$ Hi Hj
-  ipureintro; exact Option.some.inj he
+theorem runSwapIdB_ino (γt : GName) (γB : BNames) :
+    runSwapIdB (GF := GF) γt (runNamesB γB) ⊢ runInoIdB γt γB.db.ino := by
+  unfold runInoIdB runNamesB
+  iintro #H
+  iexists (γB.opn, γB.db.cur, γB.db.swp); iexact H
 
 /-- Reserve the binding before opening the database. The ordinary open
 receives its usual pair of tokens. The caller keeps the one-shot setter
 until New returns the backend's actual ghost name. -/
 theorem tokQ_alloc_for_move : ⊢ |==> ∃ γt : GName, tokQ (GF := GF) γt ∗
-    (∀ γi : GName, |==> runInoIdB γt γi) := by
+    (∀ ns : RunNamesB, |==> runSwapIdB γt ns) := by
   iintro
-  imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γp, Hp⟩
+  imod dghostVar_alloc (GF := GF) (none : Option RunNamesB) with ⟨%γp, Hp⟩
   imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc γp k) (gnEnc_infinite γp) with ⟨%gq, %hq, Hq⟩
   imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc gq k) (gnEnc_infinite gq) with ⟨%γt, %ht, Ht⟩
   obtain ⟨k, rfl⟩ := ht
   obtain ⟨j, rfl⟩ := hq
   imodintro
   iexists gnEnc (gnEnc γp j) k
-  unfold tokQ runInoIdB
+  unfold tokQ runSwapIdB
   rw [gqOf_gnEnc, gqOf_gnEnc]
   iframe Ht Hq
-  iintro %γi
-  imod dghostVar_update (some γi : Option GName) γp _ $$ Hp with Hp
-  iapply dghostVar_persist γp 1 (some γi : Option GName) $$ Hp
+  iintro %ns
+  imod dghostVar_update (some ns : Option RunNamesB) γp _ $$ Hp with Hp
+  iapply dghostVar_persist γp 1 (some ns : Option RunNamesB) $$ Hp
 
 end inodeId
 
@@ -568,6 +591,70 @@ instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (
     Persistent (runHB c L γf γs x) := by
   unfold runHB; infer_instance
 
+/-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
+names `γb`**: the same commit invariant, its names given, as code's ticket holds it (`bornRunCode`), so that the server's
+sync output at its backend `d.γB` (`bModeGout`) is this invariant's (`srvKVSyncedAt_cap`). -/
+def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) (γb : BNames) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(∃ (P : BParams) (W Pk : IProp GF) (gic gout : GName)
+      (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
+    cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
+    -- (#92 landing 2b-2 stage 1; 2b-3 step 0) the opener's quarter parked at the record's file, against the open's
+    -- exchange token `gqOf x.1`
+    backend.inoPark γb.db x.2.1 (gqOf x.1))
+
+instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)
+    (γb : BNames) : Persistent (runHBAt c L γf γs x γb) := by
+  unfold runHBAt; infer_instance
+
+/-- I-L. The take ticket keeps the installed handle at the same
+retirement name as the running view, including the actual writer guard. -/
+def runWriterB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  match owner with
+  | none => runHBAt c L γf γs r γB
+  | some ρ =>
+    iprop(∃ (P : BParams) (W Pk Pkh A : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+      (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
+      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr
+        (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
+        IC (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))) gic gout r.1 Hk)
+
+instance runWriterB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) :
+    Persistent (runWriterB c L γf γs r γB owner) := by
+  cases owner <;> simp only [runWriterB] <;> infer_instance
+
+/-- Once the first defrag has exchanged the token, the selected writer
+carries the live commit invariant directly. Both fresh and restart writers
+can forget their private guard here. The open record still names the
+original file, so we never ask it for the current inode. -/
+theorem runWriterB_crash (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName) (cur : Ino) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    runWriterB c L γf γs r γB (some ρ) ∗ srvLive ρ ∗
+      backend.inoHold γB.db r.2.1 (gqOf r.1) cur ⊢
+      runCrashB L cur (kbStageB c r.2.2.2 γs r.2.2.1) r.1 := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  simp only [runWriterB, runCrashB]
+  iintro ⟨⟨%P, %W, %Pk, %Pkh, %A, %Pr, %IC, %Hk, %gic, %gout, -, #Hci⟩, Hl, Hhold⟩
+  ileft
+  iexists γB, r.2.1, P, W, Pk, Pkh, IC,
+    (fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))),
+    gic, gout, Hk, Pr,
+    (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
+  iframe Hci Hhold
+  iintro %Dl %Dn HK
+  icases HK with (#Hr | ⟨-, HK⟩)
+  · iunfold srvLive at Hl
+    iunfold srvRetired at Hr
+    ihave %he := dghostVar_agree ρ false _ true _ $$ Hl Hr
+    exact absurd he (by decide)
+  iexact HK
+
 /-- The original handle and the selected writer share one append-only registry.
 The latter's key includes the retirement name and the name of the current
 inode share. The inode *value* changes on each swap and stays out of the key. -/
@@ -581,8 +668,8 @@ def runSlotB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : RunKeyB) 
   | none => runHB c L γf γs x.1
   | some (ρ, γi) =>
     let r := x.1
-    iprop(□ (∀ cur : Ino, ghostVar γi (1 : Qp).half.half cur -∗ srvLive ρ -∗
-      runCrashB L cur (kbStageB c r.2.2.2 γs r.2.2.1) r.1))
+    iprop(∃ γB : BNames, ⌜γi = γB.db.ino⌝ ∗ runSwapIdB r.1 (runNamesB γB) ∗
+      backend.inoPark γB.db r.2.1 (gqOf r.1) ∗ runWriterB c L γf γs r γB (some ρ))
 
 instance runSlotB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : RunKeyB) :
     Persistent (runSlotB c L γf γs x) := by
@@ -612,7 +699,12 @@ theorem runMovedPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : 
   · iframe Hk Hp
   iframe Hk Ht
   isimp only [runSlotB] at Hrun
-  iapply Hrun $$ %cur Hi Hl
+  icases Hrun with ⟨%γB, %he, -, #Hpark, #Hw⟩
+  subst γi
+  iapply runWriterB_crash c L γf g.γb r γB ρ cur $$ [Hl Hi]
+  iframe Hw Hl
+  iapply backend.inoHold_of_cur γB.db r.2.1 (gqOf r.1) cur $$ [Hi]
+  iframe Hpark; iunfold backend.inoCur; iexact Hi
 
 /-- I-B. The running directory retains the open record until the commit
 handle is available. Only the open record needs a second crash credit. -/
@@ -775,24 +867,6 @@ theorem runFileB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : Data
     iapply runMovedPinB_read c L γf g (γt, opened, p, γc) ρ γi cur
     iunfold runMovedPinB
     iframe Hk Hp Hi Hl Ht
-
-/-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
-names `γb`**: the same commit invariant, its names given, as code's ticket holds it (`bornRunCode`), so that the server's
-sync output at its backend `d.γB` (`bModeGout`) is this invariant's (`srvKVSyncedAt_cap`). -/
-def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) (γb : BNames) :
-    IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (P : BParams) (W Pk : IProp GF) (gic gout : GName)
-      (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-    cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
-      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
-    -- (#92 landing 2b-2 stage 1; 2b-3 step 0) the opener's quarter parked at the record's file, against the open's
-    -- exchange token `gqOf x.1`
-    backend.inoPark γb.db x.2.1 (gqOf x.1))
-
-instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)
-    (γb : BNames) : Persistent (runHBAt c L γf γs x γb) := by
-  unfold runHBAt; infer_instance
 
 /-- (I-S; ledger d5730d0312c) **An image taken by a live install** (the generation's taken-index map `g.γT`'s pin,
 persistent): the removal fact a live install's take stores in the snapshot directory's invariant (`snapDir_takeQ_mask`),

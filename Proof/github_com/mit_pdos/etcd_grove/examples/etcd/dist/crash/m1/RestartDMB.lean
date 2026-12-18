@@ -57,52 +57,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- I-L. The take ticket keeps the installed handle at the same
-retirement name as the running view, including the actual writer guard. -/
-def runWriterB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) : IProp GF :=
-  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-  match owner with
-  | none => runHBAt c L γf γs r γB
-  | some ρ =>
-    iprop(∃ (P : BParams) (W Pk Pkh A : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-      (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
-      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr
-        (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
-        IC (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))) gic gout r.1 Hk)
-
-instance runWriterB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) :
-    Persistent (runWriterB c L γf γs r γB owner) := by
-  cases owner <;> simp only [runWriterB] <;> infer_instance
-
-/-- Once the first defrag has exchanged the token, the selected writer
-carries the live commit invariant directly. Both fresh and restart writers
-can forget their private guard here. The open record still names the
-original file, so we never ask it for the current inode. -/
-theorem runWriterB_crash (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName) (cur : Ino) :
-    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-    runWriterB c L γf γs r γB (some ρ) ∗ srvLive ρ ∗
-      backend.inoHold γB.db r.2.1 (gqOf r.1) cur ⊢
-      runCrashB L cur (kbStageB c r.2.2.2 γs r.2.2.1) r.1 := by
-  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-  simp only [runWriterB, runCrashB]
-  iintro ⟨⟨%P, %W, %Pk, %Pkh, %A, %Pr, %IC, %Hk, %gic, %gout, -, #Hci⟩, Hl, Hhold⟩
-  ileft
-  iexists γB, r.2.1, P, W, Pk, Pkh, IC,
-    (fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))),
-    gic, gout, Hk, Pr,
-    (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
-  iframe Hci Hhold
-  iintro %Dl %Dn HK
-  icases HK with (#Hr | ⟨-, HK⟩)
-  · iunfold srvLive at Hl
-    iunfold srvRetired at Hr
-    ihave %he := dghostVar_agree ρ false _ true _ $$ Hl Hr
-    exact absurd he (by decide)
-  iexact HK
-
 /-- (I-B, I-L) **Code's side of the born store running a backend at the inode `i`** (`RestartDM.Qd`, `Tk`'s rows):
 the store's names `g` carried by `γf`, its invariant, code's half of the view at `run` (at a ceiling `u ≤ uint.nat a`, ledger
 "P2": code's bound on it is the server ticket's, step D) at the running backend's pin `r` at the inode `i` (ledger
