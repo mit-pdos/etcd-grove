@@ -3629,6 +3629,114 @@ def BModeF.at : BModeF hlc GF → Fs.Ino → BMode hlc GF
   | .plain, _ => .plain
   | .crash KB IC Out gic gout γt gq h hK, i0 => .crash i0 KB IC Out gic gout γt gq h hK
 
+/-- (#92 landing 2b-3 stage 2, amendment 1) **The swap's data with the swapped generation** (crash mode): the swap's
+ghost variable (`swpTok`'s, whole in `dbRestF`) retyped at the crash swap's entry to the pair of the data the commit
+invariant was left at and the generation whose record the swapping case keeps (`ghostVar_retype`), half in the case
+and half the swapper's; retyped back to `swpTok` when the swap ends. -/
+def swpGen (γv : VDB) (q : Qp) (D : Data) (gd : Gen) : IProp GF := ghostVar γv.swp q ((D, gd) : Data × Gen)
+
+instance swpGen_timeless (γv : VDB) (q : Qp) (D : Data) (gd : Gen) : Timeless (swpGen (GF := GF) γv q D gd) := by
+  unfold swpGen; infer_instance
+
+omit package_sem in
+open OFE ORA DFracAgree in
+/-- A whole `ghostVar` may change its value's type: both are stored as their encoding, and the full fraction is
+exclusive (`ghostVar_update`'s proof, at two types; `RecTokL2.lean`'s `dghostVar_retype` for `dghostVar`). -/
+theorem ghostVar_retype {A B : Type} [Pos.Countable A] [Pos.Countable B] (γg : GName) (a : A) (b : B) :
+    ⊢ ghostVar (GF := GF) γg 1 a ==∗ ghostVar γg 1 b := by
+  unfold ghostVar
+  haveI : Exclusive (Frac.mk (1 : Qp) (encodeO a)) := mk_exclusive
+  iapply own_update γg _ (Frac.mk 1 (encodeO b)) (.exclusive (mk_valid.mpr DFrac.valid_own_one))
+
+/-- (#92 landing 2b-3 stage 2, amendment 1) **The crash commit invariant's swapping case** (with the private row's
+certificate `Last`): the backend swapping its database (`finishDefrag`, between the keep-open stop's swap entry and
+`swap_back_own`/`swap_advance`). The commit invariant's half of the current generation is at `none` (every other opener
+holds a share at `some _`, which refutes the case), the stop's half of the record's token (`recTok`: no commit sees a
+live record), and at the data `Dc` the swap's data with the swapped generation `gd` (`swpGen`), the current file's
+quarter, bbolt's record of `gd` (`dbSwapRec`) or, after the swap's `Close`, the old file durable at `Dc`
+(`dbFileDurC`), the payload, the certificate, the readers' lower bound, the registrations and the mark. -/
+def cmtSwapL (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) : IProp GF :=
+  iprop(genCur γ.db (1 : Qp).half none ∗ recTok γ ∗ ∃ (Dc Dl : Data) (i : Fs.Ino) (gd : Gen),
+    swpGen γ.db (1 : Qp).half Dc gd ∗ inoCur γ.db (1 : Qp).half.half i ∗
+    (dbSwapRec γ.db gd i Dl Dc ∨ dbFileDurC i Dc) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
+    cmtRegs γ P W Pk Dc ∗ dmarkOk γ P Dc)
+
+/-- The swapping case without the certificate (`cmtBodyK`'s). -/
+def cmtSwapK (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF) : IProp GF :=
+  cmtSwapL γ P W Pk KB (fun _ => iprop(True))
+
+omit package_sem in
+/-- The swapping case forgets its certificate. -/
+theorem cmtSwapL_forget (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) : cmtSwapL (GF := GF) γ P W Pk KB Last ⊢ cmtSwapK γ P W Pk KB := by
+  unfold cmtSwapK cmtSwapL
+  iintro ⟨Hg, Hr, %Dc, %Dl, %i, %gd, Hs, Hi, Hrec, HK, -, Hrest⟩
+  iframe Hg Hr
+  iexists Dc, Dl, i, gd
+  iframe Hs Hi Hrec HK Hrest
+
+omit package_sem in
+/-- A share of the current generation at `some _` refutes the swapping case. -/
+theorem cmtSwapL_gen (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) (q : Qp) (gd : Gen) :
+    ▷ cmtSwapL (GF := GF) γ P W Pk KB Last ∗ genCur γ.db q (some gd) ⊢ ◇ False := by
+  unfold cmtSwapL
+  iintro ⟨⟨>Hn, -⟩, Hg⟩
+  ihave %h := genCur_agree γ.db _ _ _ _ $$ [$Hn $Hg]
+  exact absurd h (by simp)
+
+/-- The closed witness refutes the swapping case (its `recTok`). -/
+theorem cmtSwapL_closed (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) :
+    ▷ cmtSwapL (GF := GF) γ P W Pk KB Last ∗ recClosed γ ⊢ ◇ False := by
+  unfold cmtSwapL
+  iintro ⟨⟨-, >Hr, -⟩, Hc⟩
+  iexfalso
+  iapply recTok_recClosed γ
+  iframe Hr Hc
+
+/-- The whole token refutes the swapping case (its `recTok`). -/
+theorem cmtSwapL_tokF (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) :
+    ▷ cmtSwapL (GF := GF) γ P W Pk KB Last ∗ recTokF γ ⊢ ◇ False := by
+  unfold cmtSwapL
+  iintro ⟨⟨-, >Hr, -⟩, Hc⟩
+  iexfalso
+  iapply recTok_recTokF γ
+  iframe Hr Hc
+
+omit package_sem in
+/-- **The payload in the swapping case**, taken out and put back at the same data (the other payload accesses: a
+born store's `Finalize`, the writer's payload access). -/
+theorem cmtSwapL_kb (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Last : Data → IProp GF) :
+    cmtSwapL (GF := GF) γ P W Pk KB Last ⊢ ∃ Dl Dc : Data, KB Dl Dc ∗ ∀ KB' : Data → Data → IProp GF,
+      (KB' Dl Dc -∗ cmtSwapL γ P W Pk KB' Last) := by
+  unfold cmtSwapL
+  iintro ⟨Hg, Hr, %Dc, %Dl, %i, %gd, Hs, Hi, Hrec, HK, Hrest⟩
+  iexists Dl, Dc
+  iframe HK
+  iintro %KB' HK'
+  iframe Hg Hr
+  iexists Dc, Dl, i, gd
+  iframe Hs Hi Hrec HK' Hrest
+
+omit package_sem in
+/-- **A crash during the swap** (the crashed side's handler): the swapping case gives the current file's quarter, and
+bbolt's record at its names or the old file durable, with the payload (as the stopped cases do). -/
+theorem cmtSwapK_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF) :
+    cmtSwapK (GF := GF) γ P W Pk KB ⊢ ∃ (Dl Dc : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗
+      ((∃ γr : DBNames, dbCrashKeepR γr i Dl Dc ∗ ⌜γr.ns = γ.db.ns⌝) ∨ dbFileDurC i Dc) ∗ KB Dl Dc := by
+  unfold cmtSwapK cmtSwapL
+  iintro ⟨-, -, %Dc, %Dl, %i, %gd, -, Hi, Hrec, HK, -⟩
+  iexists Dl, Dc, i
+  iframe Hi HK
+  icases Hrec with (Hrec | Hf)
+  · ileft
+    iapply dbSwapRec_R γ.db gd i Dl Dc $$ Hrec
+  · iright; iexact Hf
+
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
 kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload and the durable
@@ -3638,7 +3746,7 @@ data `Dn` `Close` recorded (`recClosedAt γ Dn`): the file and payload left ther
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) : IProp GF :=
   iprop((∃ (Dc Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc ∗
-      fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨
+      fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨ cmtSwapK γ P W Pk KB ∨
     (bStopped γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
         KB Dl Dn ∗ recTok γ) ∨
       (∃ Dn : Data, recClosedAt γ Dn ∗
@@ -3725,7 +3833,7 @@ at the fallback. Stop is the last possible update. -/
 def cmtBodyLast (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) (Last : Data → IProp GF) : IProp GF :=
   iprop((∃ (Dc Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc ∗
-      Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨
+      Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨ cmtSwapL γ P W Pk KB Last ∨
     (bStopped γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
         KB Dl Dn ∗ recTok γ) ∨
       (∃ Dn : Data, recClosedAt γ Dn ∗
@@ -3768,9 +3876,10 @@ theorem cmtBodyLast_forget (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (KB : Data → Data → IProp GF) (γt : GName) (Last : Data → IProp GF) :
     cmtBodyLast γ P W Pk KB γt Last ⊢ cmtBodyK γ P W Pk KB γt := by
   unfold cmtBodyLast cmtBodyK
-  iintro (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, Hrd, Hregs, Hct⟩ | Hstop)
+  iintro (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, Hrd, Hregs, Hct⟩ | Hsw | Hstop)
   · ileft; iexists Dc, Dl, i; iframe
-  · iright; iexact Hstop
+  · iright; ileft; iapply cmtSwapL_forget γ P W Pk KB Last $$ Hsw
+  · iright; iright; iexact Hstop
 
 
 /-- **The commit invariant in crash mode** (K-10, 2026-12-03): the content, or the crashed side `crashed ∗ token γt`

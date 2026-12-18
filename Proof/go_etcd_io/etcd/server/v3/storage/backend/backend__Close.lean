@@ -144,15 +144,17 @@ private theorem bbolt.kvGlue_DB__CloseK
     iinv Hinv3 with Hb Hclose
     imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
     iunfold cmtBodyLast at Hb
-    icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | ⟨>#Hstp, Hb⟩)
+    icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨>#Hstp, Hb⟩)
     · iexfalso
       iapply recTok_recTokF γ
       iframe Htok Hct
+    · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+      iexfalso; iexact Hf
     imod Hclose $$ [Hb] with -
     · inext
       ileft
       iunfold cmtBodyLast
-      iright
+      iright; iright
       iframe Hstp Hb
     imod df_close γ γL _ gd X $$ [$Hdfi $Hstp $Hgc $Hsw] with ⟨Hgc, Hclo⟩
     isimp only [onFs_some hfs] at Hclo
@@ -173,10 +175,12 @@ private theorem bbolt.kvGlue_DB__CloseK
       iinv Hinv with Hb Hclose <;> try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyLast at Hb
-      icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
+      icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨#Hst, Hb⟩)
       · iexfalso
         iapply recTok_recTokF γ
         iframe Htok Hct
+      · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+        iexfalso; iexact Hf
       icases Hb with (⟨%Dl, %Dn, %i', Hq, Hrec, HK, >Htk2⟩ | ⟨%Dc, >#Hra, -⟩)
       rotate_left
       · iexfalso
@@ -208,7 +212,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         · inext
           ileft
           iunfold cmtBodyLast
-          iright
+          iright; iright
           iframe Hst
           ileft
           iexists Dl, Dn, i
@@ -232,7 +236,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         · inext
           ileft
           iunfold cmtBodyLast
-          iright
+          iright; iright
           iframe Hst
           iright
           iexists Dn

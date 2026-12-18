@@ -103,23 +103,31 @@ theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   imod inv_acc he $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hb⟩)
   · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
       iexists Dn, Dl, io
       iframe Hq Hdb HK Hlast Hfk Hregs Hct
     imodintro; iexact Ht
+  · -- (#92 landing 2b-3 stage 2) the swapping case
+    ihave Hsw := later_mono (cmtSwapL_kb γB P W Pk KB Last) $$ Hsw
+    icases Hsw with ⟨%Dl, %Dn, >HK, Hback⟩
+    imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
+    imod Hclose $$ [Hback HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; ileft
+      iapply Hback $$ %KB HK
+    imodintro; iexact Ht
   icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hst Hq Hdb HK Hct] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
       ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
     imodintro; iexact Ht
   icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
   · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hst Hra Hq Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
       iright; iexists Dn; iframe Hra
       ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iexact Ht

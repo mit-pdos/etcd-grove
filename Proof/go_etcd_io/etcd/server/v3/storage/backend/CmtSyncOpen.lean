@@ -49,8 +49,10 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · iunfold bOpen at Hopn
     icases Hopn with ⟨Hopn, -⟩
     iunfold bStopped at Hst

@@ -62,8 +62,10 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
@@ -180,8 +182,10 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
@@ -256,8 +260,10 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
@@ -343,8 +349,10 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
@@ -418,7 +426,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     · inext
       ileft
       iunfold cmtBodyLast
-      iright
+      iright; iright
       iframe Hbs
       ileft
       iexists (if S = D then Dl else D), S, i0

@@ -115,10 +115,18 @@ theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF)
 
 /-- **The body, T+B1 to l2, while the backend is open** (the converse). -/
 theorem cmtBodyK_new_to_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF)
-    (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK_l2 γ P W Pk KB γt := by
+    (KB : Data → Data → IProp GF) (γt : GName) (q qg : Qp) (gd : Gen) :
+    bOpen (GF := GF) γ q ∗ genCur γ.db qg (some gd) ∗ cmtBodyK γ P W Pk KB γt ==∗
+      bOpen γ q ∗ cmtBodyK_l2 γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
-  iintro ⟨Ho, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
+  iintro ⟨Ho, Hg, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | Hsw | ⟨#Hs, -⟩)⟩
+  rotate_left
+  · iunfold cmtSwapK at Hsw
+    iunfold cmtSwapL at Hsw
+    icases Hsw with ⟨Hn, -⟩
+    ihave %h := genCur_agree γ.db _ _ _ _ $$ [$Hn $Hg]
+    exact absurd h (by simp)
+  rotate_right
   · imod recTokF_new_to_l2 γ $$ Htk with Htk
     imodintro
     iframe Ho

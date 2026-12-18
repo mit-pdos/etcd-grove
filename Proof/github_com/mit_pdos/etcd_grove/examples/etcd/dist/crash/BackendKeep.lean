@@ -576,7 +576,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -590,7 +590,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw |
       ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
@@ -599,7 +599,17 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       imodintro
       ileft
       iexists Dl, Dc
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
+      icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
+      imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      icases Hrec with (Hrec | Hfd)
+      · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
+      · iright; iexists Dl, Dc; iframe Hfd HK
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -607,7 +617,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       imodintro
       ileft
       iexists Dl, Dn
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -629,7 +639,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
     icases Hbody with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
     · rw [hγ]
-      icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+      icases backend.dbCrashKeepA_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
       imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γr k.i0
           Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
       ihave HK := srvKBF_at k Dl Dn D' hD' $$ HK
@@ -697,7 +707,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -711,7 +721,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw |
       ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
@@ -720,7 +730,17 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       imodintro
       ileft
       iexists Dl, Dc
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
+      icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
+      imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      icases Hrec with (Hrec | Hfd)
+      · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
+      · iright; iexists Dl, Dc; iframe Hfd HK
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -728,7 +748,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       imodintro
       ileft
       iexists Dl, Dn
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
     · imod inoHold_agree γ.db k.i0 gq k.i0 _ i _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -746,7 +766,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   icases Hbody with (⟨%Dl, %Dn, Hrec, -⟩ | ⟨%Dl, %Dn, Hfd, -⟩)
   · rw [hγ]
-    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    icases backend.dbCrashKeepA_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
     imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γr k.i0
         Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', -, Hf', Hrest⟩
     imodintro

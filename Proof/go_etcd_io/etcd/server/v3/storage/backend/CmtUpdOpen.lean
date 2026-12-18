@@ -48,8 +48,20 @@ theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · -- (#92 landing 2b-3 stage 2) the swapping case: the payload updated in place
+    ihave Hsw := later_mono (cmtSwapL_kb γ P W Pk KB Last) $$ Hsw
+    icases Hsw with ⟨%Dl, %Dc, >HK, Hback⟩
+    imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
+    imod Hclose $$ [Hback HK] with -
+    · inext
+      ileft
+      iunfold cmtBodyLast
+      iright; ileft
+      iapply Hback $$ %KB HK
+    imodintro
+    iframe Ho Hnc HQ
   · iunfold bOpen at Ho
     icases Ho with ⟨Hopn, -⟩
     iunfold bStopped at Hst

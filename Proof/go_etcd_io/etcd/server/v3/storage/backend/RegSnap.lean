@@ -151,8 +151,52 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · -- (#92 landing 2b-3 stage 2) the swapping case: the registration goes into its registrations
+    iunfold cmtSwapL at Hsw
+    icases Hsw with ⟨Hgn, Hrt, %Dc, %Dl, %io, %gd, Hsg, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hdm⟩
+    iunfold cmtRegs at Hregs
+    icases Hregs with ⟨%gm, %gc, %c, %M, >#Hn, >Hc, >Hm, Hes⟩
+    obtain ⟨i, hi⟩ := nat_key_fresh M
+    imod saved_prop_alloc R (DFrac.own 1) DFrac.valid_own_one with ⟨%γR, HsR⟩
+    imod saved_pred_alloc (fun D : Data => iprop(⌜obsAt P Q D⌝ : IProp GF)) (DFrac.own 1)
+      DFrac.valid_own_one with ⟨%γΨ, HsQ⟩
+    icases savedProp_halves γR R $$ HsR with ⟨HsR1, HsR2⟩
+    icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
+    imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
+    ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
+    imod Hclose $$ [Hgn Hrt Hsg Hq Hh HK Hlast Hdm Hc Hm Hes HR HsR2 HsQ2] with -
+    · inext
+      ileft
+      iunfold cmtBodyLast
+      iright; ileft
+      iunfold cmtSwapL
+      iframe Hgn Hrt
+      iexists Dc, Dl, io, gd
+      iframe Hsg Hq Hh HK Hlast Hfk0 Hdm
+      iunfold cmtRegs
+      iexists gm, gc, c, M.insert i (γR, γΨ, c)
+      iframe Hn Hc Hm
+      iapply (BigSepM.bigSepM_insert hi).2
+      iframe Hes
+      iunfold regEntry
+      iexists R, Q
+      iframe HsR2 HsQ2 HR Hw
+      ipureintro
+      intro h
+      exact absurd h (Nat.lt_irrefl c)
+    imodintro
+    iframe Hnc Hopen
+    iexists i, c
+    isplitl [Hel HsR1 HsQ1]
+    · iunfold regTok
+      iexists gm, gc, γR, γΨ
+      iframe Hn Hel HsR1 HsQ1
+    iunfold cntLb
+    iright
+    iexists gm, gc
+    iframe Hn Hlb
   · iexfalso
     iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
   iunfold cmtRegs at Hregs

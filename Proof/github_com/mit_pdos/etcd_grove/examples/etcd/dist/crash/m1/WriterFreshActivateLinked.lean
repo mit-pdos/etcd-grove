@@ -431,10 +431,14 @@ private theorem fresh_body_transport (γ : BNames) (P : BParams) (W Pk : IProp G
     cmtBodyLast γ P W Pk KB γt Last -∗
     □ (∀ Dl Dn, KB Dl Dn -∗ KB' Dl Dn) -∗ cmtBodyLast γ P W Pk KB' γt Last := by
   unfold cmtBodyLast
-  iintro (⟨%Dc,%Dl,%i,Hq,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | ⟨Hstop,H⟩) #Hto
+  iintro (⟨%Dc,%Dl,%i,Hq,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | Hsw | ⟨Hstop,H⟩) #Hto
   · ileft; iexists Dc, Dl, i; iframe Hq Hkeep Hlast Hfk Hregs Hrec
     iapply Hto $$ %Dl %Dc HK
-  iright; iframe Hstop
+  · iright; ileft
+    icases cmtSwapL_kb γ P W Pk KB Last $$ Hsw with ⟨%Dl, %Dn, HK, Hback⟩
+    iapply Hback
+    iapply Hto $$ %Dl %Dn HK
+  iright; iright; iframe Hstop
   icases H with (⟨%Dl,%Dn,%i,Hq,Hkeep,HK,Hrec⟩ | ⟨%Dn,Hr,H⟩)
   · ileft; iexists Dl, Dn, i; iframe Hq Hkeep Hrec
     iapply Hto $$ %Dl %Dn HK

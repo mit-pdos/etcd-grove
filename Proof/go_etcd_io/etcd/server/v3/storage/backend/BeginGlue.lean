@@ -237,8 +237,10 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyLast at Hb
-      icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+      icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, >#Hfk, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
       rotate_left
+      · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+        iexfalso; iexact Hf
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
       ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk

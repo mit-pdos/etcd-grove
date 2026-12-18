@@ -685,8 +685,10 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i, -, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl, %i, -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨>#Hst, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
+  · imod cmtSwapL_closed _ _ _ _ _ _ $$ [$Hsw $Hrc] with Hf
+    iexfalso; iexact Hf
   icases Hb with (⟨%Dl, %Dn, %i, -, -, -, >Hct⟩ | ⟨%Dn, >#Hra', Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
   ihave %hDn := recClosedAt_agree γ Dn D $$ [Hra' Hra]
@@ -700,7 +702,7 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   -- (#92 landing 2b-3 step 0) the open's exchange token agrees the file before the crashed-side token is deposited
   imod inoPark_agree γ.db i0 gq _ i _ (inoMN_sub_diff_cmt E hR) $$ [$Htag $Hgq $Hq] with ⟨Hgq, Hq, %hi⟩
   imod Hclose $$ [Htok] with -
-  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
+  · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
   subst hi
   imodintro; iframe Hnc Hgq Hst Hq; iexists Dl; iframe Hfd HK
 
@@ -724,12 +726,14 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
   · imod Hclose $$ [Hq Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
       iframe Hq Hfd HK
     imodintro; iexact Ht
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨-, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
+  · imod cmtSwapL_closed _ _ _ _ _ _ $$ [$Hsw $Hrc] with Hf
+    iexfalso; iexact Hf
   icases Hb with (⟨%Dl', %Dn', %i', -, -, -, >Hct⟩ | ⟨%Dn', -, Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
   icases Hb with (⟨%Dl', %i', >Hq', >Hfd', -⟩ | >Ht)
@@ -739,7 +743,7 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     subst hi
     iapply dbFileDurC_excl i0 Dn Dn' hfs; iframe Hfd Hfd'
   imod Hclose $$ [Hq Hfd HK] with -
-  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+  · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
     iframe Hq Hfd HK
   imodintro; iexact Ht
 

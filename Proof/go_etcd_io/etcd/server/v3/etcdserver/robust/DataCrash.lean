@@ -1232,7 +1232,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod dataHB_bk c cl g (γt, i0, o) $$ Hc HH Hpin with #Hbk
   iunfold bkHandle at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
-  ihave Hbody : iprop(|={⊤}=> token o.γq ∗ ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ dataKB o cl Dl Dn) ∨
+  ihave Hbody : iprop(|={⊤}=> token o.γq ∗ ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ dataKB o cl Dl Dn) ∨
       (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB o cl Dl Dn))) $$ [Htok Hlc Hq]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -1246,7 +1246,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -1255,7 +1255,18 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       iframe Hq
       ileft
       iexists Dl, Dc
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
+      icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
+      imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iframe Hq
+      icases Hrec with (Hrec | Hfd)
+      · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
+      · iright; iexists Dl, Dc; iframe Hfd HK
     · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -1264,7 +1275,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       iframe Hq
       ileft
       iexists Dl, Dn
-      iframe Hrec HK
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
     · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
@@ -1283,7 +1294,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
     icases dataKBTie_agree o cl x D0 Dl' Dn' $$ Hγ HT with %hw
-    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    icases backend.dbCrashKeepA_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
     imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γr i0 Dl' Dn' hQ Dx hi V'
         ⟨J, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
     imodintro
