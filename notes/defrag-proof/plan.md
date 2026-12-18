@@ -818,3 +818,42 @@ coordinator-E: (a) B6's conjunct `⌜defragFits Dc⌝` in the plain commit invar
 `defragBlocking` blocked and drop `catchUpOk`'s name clause by proving `catchUpDefrag`'s `CreateBucketIfNotExists`
 error path (its defers run the writer's rollback first). `defragBlocking`, `defragNonBlocking` unproved; `defrag`,
 `Defrag` unlinked.
+
+## Gap 6: `b.db.Path()` outside the batch lock (2026-12-18, #92 2a-bis; coordinator-E's approval, placement (a))
+
+**The server's obligation (row 6).** The non-blocking defragmentation reads `b.db.Path()` (`backend.go:516`, inside
+`createDefragTmpDB`, and `:720`) holding neither `b.mu` nor the batch lock, and `backend.Close` (`backend.go:484-490`)
+does not take `defragMu`; bbolt's `close()` writes `db.path`. So the server must not run `backend.Close` concurrently
+with a `Defragment`: otherwise it is a data race on `db.path` (and on `b.db`, which `Close` reads under `b.mu` while a
+non-blocking defragmentation's `finishDefrag` writes it under `b.mu` too, so that one is ordered). Row 6 must check that
+every stop path of the server that closes the backend excludes an in-flight `Defragment`; only `applySnapshot`'s
+`bemu.Lock` is known to. If one does not, it is an `issues/` candidate, with a Go test then. In the proof the
+exclusion is the open token: a defragmentation holds `bOpen γ qo` and `Close` takes `bOpen γ 1`.
+
+**Step 1 (built, ledger "bbolt's fractional closer token").** `bbolt.boltCloserQ γ q` (`boltCloser = boltCloserQ γ 1`,
+shares split and join) and `DB.Path.spec` at any share.
+
+**Step 2 (not built: the approved accessor design is not provable; a revised design for coordinator-E).** The approved
+step put the backend's share of the closer token in an invariant (inside `defragMuOk`) and read it through an
+atomic-accessor `DB.Path` spec. The read is not atomic: Goose's load of `db.path` is Perennial's non-atomic read
+(`StartRead`, then `FinishRead`), so the share is held, in its reading state, across two steps, and no invariant can be
+open around the call. A reader must take the share out of the invariant and leave a marker, and every other opener must
+refute the marker:
+- the invariant `dfInv γ b γL` (in `defragMuOk`, for `Close`, and in `defragRes`, for the readers): **A**, the current
+  generation's sixteenth of `genCur` with its history entry, half of its closer (`boltCloserQ gd.names ½`; the batch
+  lock's `dbRestF`/`dbRestS` keep the other half) and half of a lend token `γL` at `none`; **L** (lent), half of `γL`
+  at `some f` and the lender's share `f` of the open flag (`dghostVar γ.opn (own f) false`); **C** (closed), `bStopped`,
+  the swap's data whole and `γL`'s half at `none`;
+- `defragRes` holds the other half of `γL` (at `none`), so one lender at a time: a lender at the start refutes L by
+  `γL`, C by the share of the open flag it deposits; at the return, A and C by `γL`;
+- `Close` refutes L by `bStopped` (it derives it from the commit invariant, plain or crash, holding the half the stop
+  took out), C by its swap data, and takes A's half of the closer (the `genCur` sixteenth names its generation);
+- the swap lends too, instead of moving the invariant through `none`: `swap_enter_inv` takes `b.mu`'s eighth and
+  `defragRes`'s parts, lends (the invariant's sixteenth and closer half come out, making the quarter the swap needs),
+  `finishDefrag` closes the old database with both closer halves, splits the new one's and returns the lend at the new
+  generation, `swap_back_own` returns it at the old one. The swap laws' `genCur` moves stay as they are;
+- the non-blocking `Path` law, for `createDefragTmpDB.spec`'s parameter triple: `{{ bOpen γ q ∗ dfGen γ b db }}
+  db.Path() {{ RET #path; bOpen γ q ∗ dfGen γ b db }}` at `bFile γ path`, `dfGen` being `defragRes` but its `b.db`
+  points-to (the callee takes that apart).
+This changes the in-flight provers' interface (`defragRes`'s shape, `swap_enter_inv`'s and `swap_back_own`'s inputs,
+`finishDefrag.spec`'s pre), so it waits for coordinator-E.
