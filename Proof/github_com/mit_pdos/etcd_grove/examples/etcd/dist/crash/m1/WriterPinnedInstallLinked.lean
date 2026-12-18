@@ -136,7 +136,7 @@ theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               ((applyRegd (γ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ T.Tk γB i J j) ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
@@ -161,9 +161,9 @@ theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   imodintro
   iframe Hnc Hret Hst Hwr
   iintro Hcur
-  imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
+  imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
   imodintro
-  iframe Hname Hrm
+  iframe Hname Hino Hrm
   iintro ⟨#Hreg', Hp⟩
   iunfold memberPinnedTk
   iexists futPhys π γB, ρ

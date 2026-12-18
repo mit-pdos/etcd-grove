@@ -2080,6 +2080,8 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     let md := pendingMd c γc g.γb ρ (some u) γ π (1 : Qp).half.half gic gout γt
     let R := fun i' => iprop(onFs (nameAtFQJ path srvRowShare i' J) ∗
       □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
+    let R' := fun i' => iprop(onFs (nameAtFQJ path srvRowShare i' J) ∗ backend.inoCur γB.db (1 : Qp).half i' ∗
+      □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
     let Qo := selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
       applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
@@ -2088,9 +2090,9 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
       |NC={⊤ ∖ ↑ciN, ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN}=>
         srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
         (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN, ⊤ ∖ ↑ciN}=∗
-          selectedActiveAt c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ρ ∗ R i) := by
+          selectedActiveAt c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ρ ∗ R' i) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro path u md R Qo
+  intro path u md R R' Qo
   iintro #Hs #Hmem #Hreg #Hi Hout Hst Hnc
   iunfold openOutMH at Hout
   isimp only [md, pendingMd] at Hout
@@ -2117,9 +2119,11 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   imod Hclose $$ Hcu with Hout
   iunfold openOutMH at Hout
   isimp only [pendingMd] at Hout
-  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -⟩
+  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino⟩
   imodintro
-  iframe HR
+  icases HR with ⟨HRn, #HRm⟩
+  dsimp only [R']
+  iframe HRn Hino HRm
   iunfold selectedActiveAt
   iframe Hmem
   iexists g, u, (γt, i, some u, γc)
@@ -2235,7 +2239,7 @@ theorem selectedStore_install [HasExt idIssueExt]
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               selectedActiveAt c img eqD L γd γf (WLb L γf) γB i j (γ.withPh (futPhys π γB)) ρ ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf (WLb L γf) k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path E

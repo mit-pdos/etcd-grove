@@ -463,7 +463,7 @@ theorem restartFirst_install [HasExt idIssueExt]
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               selectedActiveAt c img eqD L γd γf (WLb L γf) γB i j (γ.withPh (futPhys π γB)) ρ ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf (WLb L γf) k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path E
@@ -567,7 +567,7 @@ theorem memberRestartFirst_install (L : GooseLocalGS etcdDistGF) (γd γf : GNam
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
@@ -591,9 +591,9 @@ theorem memberRestartFirst_install (L : GooseLocalGS etcdDistGF) (γd γf : GNam
   imodintro
   iframe Hnc Hret Hst Hwr
   iintro Hcur
-  imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
+  imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
   imodintro
-  iframe Hact Hname Hrm
+  iframe Hact Hname Hino Hrm
   isplitr; · iexact Hrd
   iexists g
   iframe Hcl
@@ -636,7 +636,7 @@ theorem memberRestartPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GNa
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               ((applyRegd (γ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ T.Tk γB i J j) ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
@@ -657,9 +657,9 @@ theorem memberRestartPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GNa
     imodintro
     iframe Hnc Hret Hst Hwr
     iintro Hcur
-    imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
+    imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
     imodintro
-    iframe Hname Hrm
+    iframe Hname Hino Hrm
     iintro ⟨#Hreg', Hp⟩
     iunfold memberRestartPinnedTk
     iright
@@ -681,9 +681,9 @@ theorem memberRestartPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GNa
     imodintro
     iframe Hnc Hret Hst Hwr
     iintro Hcur
-    imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
+    imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
     imodintro
-    iframe Hname Hrm
+    iframe Hname Hino Hrm
     iintro Hreg
     iunfold memberRestartPinnedTk
     iright

@@ -62,7 +62,7 @@ private theorem firstGH_wp_syncBackendDir_outH (hSBD : syncBackendDir.spec (GF :
       icases Hout with ⟨Hf, -⟩; iexfalso; iexact Hf
     | crash KB IC Out gic gout γt hc1 hc2 =>
       isimp only [storage.openOutMH, onFs_none hfs] at Hout
-      icases Hout with ⟨-, -, Hf⟩; iexfalso; iexact Hf
+      icases Hout with ⟨-, -, Hf, -⟩; iexfalso; iexact Hf
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
   have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩
   imod osLogLb_0 with #Hlb
@@ -82,7 +82,7 @@ private theorem firstGH_wp_syncBackendDir_outH (hSBD : syncBackendDir.spec (GF :
     iframe Hinv Hsh Hp Hcp Hn; ipureintro; exact ⟨hpath, hb, hi, hfit⟩
   | crash KB IC Out gic gout γt hc1 hc2 =>
     isimp only [storage.openOutMH, onFs_some hfs, backend.nameDirF] at Hout
-    icases Hout with ⟨Hck, Hqo, %j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩
+    icases Hout with ⟨Hck, Hqo, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
     have hd := snap.backendPath_dir hb hpath; subst hd
     have hfd : Fs.PathFits (config.snapDirOf cfg.DataDir') :=
@@ -90,7 +90,7 @@ private theorem firstGH_wp_syncBackendDir_outH (hSBD : syncBackendDir.spec (GF :
     wp_apply (hSBD cfg R j dq qc 0 hdd hne hfd) $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, -⟩
     iapply HΦ
     isimp only [storage.openOutMH, onFs_some hfs, backend.nameDirF]
-    iframe Hck Hqo
+    iframe Hck Hqo Hino
     iexists j, b, R, config.snapDirOf cfg.DataDir', dq, qc
     iframe Hinv Hsh Hp Hcp; ipureintro; exact ⟨hpath, hb, hfit⟩
 
@@ -113,12 +113,12 @@ private theorem firstGH_wp_syncBackendDir_outLH (hSBD : syncBackendDir.spec (GF 
     iintro %Φ ⟨#Hpkg, Hout, Hlaw⟩ HΦ
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · isimp only [storage.openOutMH, onFs_none hfs] at Hout
-      icases Hout with ⟨-, -, Hf⟩; iexfalso; iexact Hf
+      icases Hout with ⟨-, -, Hf, -⟩; iexfalso; iexact Hf
     obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩
     isimp only [bootSyncLaw, hfs] at Hlaw
     isimp only [storage.openOutMH, onFs_some hfs, backend.nameDirF] at Hout
-    icases Hout with ⟨Hck, ⟨%oc, Hqo⟩, %j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩
+    icases Hout with ⟨Hck, ⟨%oc, Hqo⟩, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     imod Hlaw $$ Hqo with ⟨%n, #Hlb, Hw⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
     have hd := snap.backendPath_dir hb hpath; subst hd
@@ -127,7 +127,7 @@ private theorem firstGH_wp_syncBackendDir_outLH (hSBD : syncBackendDir.spec (GF 
     wp_apply (hSBD cfg R j dq qc n hdd hne hfd) $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
     iapply HΦ
     isimp only [storage.openOutMH, onFs_some hfs, backend.nameDirF]
-    iframe Hck
+    iframe Hck Hino
     isplitl [Hw]
     · iexists oc; iapply Hw $$ Hcm
     iexists j, b, R, config.snapDirOf cfg.DataDir', dq, qc

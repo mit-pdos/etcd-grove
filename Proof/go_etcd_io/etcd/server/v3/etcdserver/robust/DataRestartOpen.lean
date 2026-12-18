@@ -1048,8 +1048,9 @@ theorem dataBPathQ (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
     iexact H
   simp only [bPathQ, onFs_some hfs]
   iintro ⟨Hi, Hn⟩
-  ihave Hi : ghostVar γd.ino (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
-  · unfold inoCur at Hi; rw [Qp.half_add_half]; iexact Hi
+  ihave Hi : inoCur γd (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
+  · rw [Qp.half_add_half]; iexact Hi
+  iunfold inoCur at Hi
   icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
   iframe Hn

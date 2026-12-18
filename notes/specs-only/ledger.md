@@ -60151,3 +60151,25 @@ walk re-run against the final predicates before each landing).
   - For a POS read output: the names are the ones the proved begin glue records for that reader.
 
 Decision: approved, coordinator-E, #92 (both changes).
+
+### 2026-12-18, #92 landing 1 (generation re-keying), defrag-proof lead: the crash path claim's `inoCur` half (branch `defrag-gen-plain/2026-12-17`)
+
+- **Specs.** `backend.newOutM`/`newOutMH` and `storage.openOutM`/`openOutMH` (the crash mode's output; through them
+  `backend.newBackend.spec`/`specIn*`, `backend.New.spec`, `storage.OpenBackend.spec`, `OpenSnapshotBackend.spec`,
+  `RecoverSnapshotBackend.spec`); `bbolt.kvGlue_OpenC`'s post; the lemmas `Robust.dataBPathQ`,
+  `crashK.srvBPathQ_of_open0`, `Skel.dataBPathQU`; the store law `SrvStore.install.law`/`installTM.law` and the m1
+  install chain over it (`selectedStore_install`/`_swap`, `memberSelected_install`, `memberPin*_install`,
+  `memberRestart*_install`, `bornInstall_return`, `applySnapshot_walkCore`'s `hInstall`); m1's `backendRowsU`.
+- **Defect.** Since landing 1, `bPathQ γ path q J` holds the fractional ghost variable `inoCur γ q/2 i` (the path
+  side's share of the generation's current inode). The crash-mode path rows were rebuilt from the persistent inode tag
+  `tagIno γ (some i0)` and code's share of the name: a persistent tag cannot give a fractional ghost variable, so
+  `dataBPathQ` and its copies were unprovable. The crash-mode opener allocated the half (`vdb_alloc`) and dropped it.
+- **Change.** The crash-mode opener keeps the half: `kvGlue_OpenC`'s post, and the crash case of `newOutM`, `newOutMH`,
+  `openOutM`, `openOutMH`, end with `inoCur γ.db ½ i0` (the inode the tag names). `dataBPathQ`, `srvBPathQ_of_open0`,
+  `dataBPathQU` take `inoCur γd ½ i0` with code's share of the name in place of the tag, and give `bPathQ` at
+  `srvRowShare` (its quarter; the store's quarter is left unused in landing 1). The install law's output (and the m1
+  chain proving it) carries the new open's half beside code's name share. `backendRowsU`'s path row keeps code's name
+  share (`nameAtFQJ`) beside the open's output instead of `bPathQ`, which with the output would need ¾ of a ½.
+- **Axioms.** None of these is an axiom or in an axiom's statement text; the definitions changed are `Proof/`'s.
+
+Decision: applied with the landing-1 port (untrusted; coordinator-E approved the inoCur design, #92).
