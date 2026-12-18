@@ -2544,6 +2544,52 @@ def cmtRegs (γ : BNames) (P : BParams) (W Pk : IProp GF) (Dc : Data) : IProp GF
   iprop(∃ (gm gc : GName) (c : Nat) (M : GMap Nat (GName × GName × Nat)), cmtNames γ gm gc ∗
     monoNatAuthOwn gc 1 c ∗ ghostMapAuth gm 1 M ∗ [∗map] _i ↦ e ∈ M, regEntry γ P W Pk c Dc e)
 
+/-- (#92 landing 2a) **A commit keeps the mark's facts**: with no safe-range delete since the last commit (the
+session's safe-range deleted entries all absent from the committed data), the writer's contents keep the committed
+safe-range entries and only add keys above them (`sbKeep`). -/
+theorem markFacts_of_sbKeep {P : BParams} {st : BSess} (hP : P.Wf) (h : sbKeep P st)
+    (hX : ∀ n k, (dlR P st.dl).lookup (n, k) ≠ none → (bktOf st.C n).lookup k = none) :
+    markFacts P.SB st.C st.S := by
+  intro n hsb
+  obtain ⟨h1, h2⟩ := h n hsb
+  refine ⟨fun kk v hv => ?_, fun kk v hv hn k hk => ?_⟩
+  · rcases h1 kk v hv with h | h
+    · exact h
+    · exfalso
+      have hd : (dlR P st.dl).lookup (n, kk) ≠ none := by
+        rw [dlR_lookup]
+        simp only [hsb, hP.2.2.2.2 n hsb, and_self, ↓reduceIte]
+        exact h
+      have := hX n kk hd
+      change (bktOf st.C n).lookup kk = some v at hv
+      rw [this] at hv; cases hv
+  · cases hc : (bktOf st.C n).lookup k with
+    | none => exact absurd hc hk
+    | some vc => exact h2 kk v hv hn k vc hc
+
+/-- (#92 landing 2a) **The mark's facts across a commit** from the committed data `st.C` to the writer's contents
+`st.S`, the delete variable `some (dlR P st.dl)` at the last commit (`o = some X` with the batch lock's
+`dlR P st.dl = X`): the new commit invariant's facts, the delete variable set to `some (dlR P st.dl)` again. -/
+theorem dmarkFacts_commit {P : BParams} {st : BSess} (hP : P.Wf) (hk : sbKeep P st)
+    (hS : ∀ n k, (dlR P st.dl).lookup (n, k) ≠ none → (bktOf st.S n).lookup k = none)
+    {m : Option Data} {o : Option (GMap (GoString × GoString) GoString)}
+    (hmo : m ≠ none → o ≠ none)
+    (hX : ∀ X, o = some X → ∀ n k, X.lookup (n, k) ≠ none → (bktOf st.C n).lookup k = none)
+    (hm : ∀ D0, m = some D0 → markFacts P.SB D0 st.C)
+    (hb : ∀ X, o = some X → dlR P st.dl = X) :
+    (m ≠ none → some (dlR P st.dl) ≠ none) ∧
+    (∀ X, some (dlR P st.dl) = some X → ∀ n k, X.lookup (n, k) ≠ none → (bktOf st.S n).lookup k = none) ∧
+    (∀ D0, m = some D0 → markFacts P.SB D0 st.S) := by
+  refine ⟨fun _ h => (by cases h), fun X hX' n k hnk => ?_, fun D0 hD0 => ?_⟩
+  · cases hX'; exact hS n k hnk
+  · have ho : o ≠ none := hmo (by rw [hD0]; simp)
+    obtain ⟨X, rfl⟩ := Option.ne_none_iff_exists'.1 ho
+    have hXd := hb X rfl
+    refine markFacts_trans (hm D0 hD0) (markFacts_of_sbKeep hP hk ?_)
+    intro n k hnk
+    rw [hXd] at hnk
+    exact hX X rfl n k hnk
+
 /-- (#92 landing 2a, ledger 2026-12-18) **The defragmentation mark at the committed data `Dc`** (the plain commit
 invariant's; a separate definition, so that each case of the commit invariant with a committed data holds it): the
 mark's half `(db, m)` (the other half is the safe-range delete right's, `srdRight`), the half of the "no safe-range
