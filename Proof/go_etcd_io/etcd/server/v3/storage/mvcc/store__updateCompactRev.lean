@@ -359,7 +359,7 @@ theorem mvcc.store.updateCompactRev.wp_loan
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
-              (mvcc.kbBL γ.kb) hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
+              (mvcc.kbBL γ.kb) (mvcc.kbSRh γ.kb) hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
           · simp only [mvcc.lockArmLoan]
             iframe #
             iframe HPre HRTok Hwt1 Hsw
@@ -392,7 +392,7 @@ theorem mvcc.store.updateCompactRev.wp_loan
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
-              (mvcc.kbBL γ.kb) hrev0)
+              (mvcc.kbBL γ.kb) (mvcc.kbSRh γ.kb) hrev0)
               $$ [HPre Hupd HRTok Hwt1 Hnil HQ Hsw]
           · simp only [mvcc.lockArmLoan]
             iframe #

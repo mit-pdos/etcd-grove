@@ -259,7 +259,7 @@ theorem newPost_named (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (
         "HnRB" ∷ rbOwn γ (rbData P D) ∗
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdSlotsN (),
           rdTok γ P b) ∗
-        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot b) := by
+        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot γ b) := by
   unfold newPost; exact .rfl
 
 /-- **The constructor's post with the payment rights traded, by name** (`newPostK`): as
@@ -272,7 +272,7 @@ theorem newPostK_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF
         "HnRB" ∷ rbOwn γ (rbData P D) ∗
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdSlotsN (),
           rdTok γ P b) ∗
-        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ ("HnSr" ∷ srSlot b) ∗
+        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ ("HnSr" ∷ srSlot γ b) ∗
         "HnTok" ∷ rbClaimToks γ P (fun _ => True) ∗ "HnOk" ∷ okCl γ P D) := by
   unfold newPostK newPostKM; exact .rfl
 

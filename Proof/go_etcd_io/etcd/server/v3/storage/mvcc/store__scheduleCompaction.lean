@@ -588,10 +588,13 @@ theorem mvcc.store.scheduleCompaction.wp_proof
           mvcc.sessTrk γ ilog mC ⟨fin, sched⟩ X' (sint.Z rev, mvcc.snap.revSucc r) ∗
           ⌜∀ k, (X0.lookup (mvcc.keyName, k)).isSome → (X'.lookup (mvcc.keyName, k)).isSome⌝) ∗
         keys_ptr ↦ ks ∗ igo ↦ n ∗ tx_ptr ↦ GoInterface.ok bt ∗
+        -- (#92 landing 2a) the job's read-locked safe-range slot, with its share of the delete right,
+        -- which the delete borrows
+        mvcc.kbSRh γ.kb ∗
         ⌜sint.Z kc' = D'.length ∧ D'.Nodup ∧ (∀ k ∈ D', mvcc.sc_space log (sint.Z rev) k) ∧
           ∀ k ∈ D', k = e.1 ∨ k ∈ D⌝)
-      with [keyCompactions Hlocked HMW Hsess keys Higo tx]
-      as ⟨%kc', %D', keyCompactions, Hlocked, HMW, keys, Higo, tx, %HD'⟩
+      with [keyCompactions Hlocked HMW Hsess keys Higo tx HSRh]
+      as ⟨%kc', %D', keyCompactions, Hlocked, HMW, keys, Higo, tx, HSRh, %HD'⟩
     · iexists kc, D
       ihave Hlocked : iprop(∃ cc : Nat, U cc ∗ ⌜L.length + 1 ≤ cc + (sint.nat n + 1)⌝) $$ [Hlocked]
       · iexists c; iframe Hlocked; ipureintro; omega
@@ -622,11 +625,11 @@ theorem mvcc.store.scheduleCompaction.wp_proof
       -- (Draft round 2) the key slice `keys[i]` passed lent, as the range returned it; (R2-3) one
       -- of the range's budget spent (`c ≥ 2`: a key left to read, and the `Meta` put's)
       obtain ⟨c'', rfl⟩ : ∃ c'', c = c'' + 1 := ⟨c - 1, by omega⟩
-      iapply HDelC $$ %ksl %e.1 %c'' %(mvcc.recBytes fin, mvcc.recBytes sched) %X [Hlocked HMW]
-      · iframe Hlocked HMW; iframe #
+      iapply HDelC $$ %ksl %e.1 %c'' %(mvcc.recBytes fin, mvcc.recBytes sched) %X [Hlocked HMW HSRh]
+      · iframe Hlocked HMW HSRh; iframe #
         ipureintro; rw [(HLmem e (List.mem_of_getElem? He)).1]; rfl
       inext
-      iintro ⟨Hlocked, %X', HMW, %HdX⟩
+      iintro ⟨Hlocked, HSRh, %X', HMW, %HdX⟩
       -- the entry deleted, the backend recording it (`dlStep`): `cutAt_del`
       rw [Hk] at HdX hdelL
       ihave Hsess := mvcc.sess_mono γ ilog mC ⟨fin, sched⟩ X X' (sint.Z rev, pc')

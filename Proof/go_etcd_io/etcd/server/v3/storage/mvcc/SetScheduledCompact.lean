@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.SetScheduledCompact.wp_loan
     (h0 : mvcc.UnsafeSetScheduledCompact.spec (GF := GF) (hG := hG)) :
     mvcc.SetScheduledCompact.loan (GF := GF) (hG := hG) := by
-  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN hk value Pre Q Post Qi Ql BL Hv
+  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN hk value Pre Q Post Qi Ql BL SD Hv
   wp_start as ⟨#Hbt, Hsw, Hrt, Hwt, Hpre, Harm⟩
   iunfold mvcc.batchTxSpecG at Hbt
   icases Hbt with ⟨#HLock, -, -, -, -, -, -, #HMeta, -⟩
@@ -137,12 +137,12 @@ theorem mvcc.mwLend_frame (W : IProp GF) (MW : backend.FkVals → backend.VData 
 
 theorem mvcc.SetScheduledCompact.of_loan (loan : mvcc.SetScheduledCompact.loan (GF := GF) (hG := hG)) :
     mvcc.SetScheduledCompact.plain (GF := GF) (hG := hG) := by
-  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN hk value Pre Q Post Ql BL Hv
+  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN hk value Pre Q Post Ql BL SD Hv
   iintro %Φ ⟨#Hpkg,#Hbt,Hsw,Hrt,Hwt,Hpre,Harm⟩ HΦ
   cases hk with
   | some f =>
     iapply (loan bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN (some f) value
-      Pre Q Post iprop(Q ∗ Ql) Ql BL Hv) $$ [Hsw Hrt Hwt Hpre Harm] HΦ
+      Pre Q Post iprop(Q ∗ Ql) Ql BL SD Hv) $$ [Hsw Hrt Hwt Hpre Harm] HΦ
     iframe Hpkg Hbt Hrt Hwt Hpre
     isplitl [Hsw]
     · iapply mvcc.mwLend_frame $$ Hsw
@@ -154,7 +154,7 @@ theorem mvcc.SetScheduledCompact.of_loan (loan : mvcc.SetScheduledCompact.loan (
     imodintro; iframe HP HW Hpost Hql
   | none =>
     iapply (loan bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN none value
-      Pre iprop(True) Post Ql Ql BL Hv) $$ [Hsw Hrt Hwt Hpre Harm] HΦ
+      Pre iprop(True) Post Ql Ql BL SD Hv) $$ [Hsw Hrt Hwt Hpre Harm] HΦ
     iframe Hpkg Hbt Hrt Hwt Hpre
     isplitl [Hsw]
     · iintro -; iexact Hsw

@@ -848,7 +848,7 @@ def newPostKMG (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) (W
   iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansMG (G γ) γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag, at `0`,
     -- with the open's record
     okCl γ P D)
@@ -874,7 +874,7 @@ def newPostKMGInH (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams)
   iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansMG (G γ) γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     okCl γ P D)
 
 /-- (I-B, W06) `newPostKMG` preserving idle tracked-bucket ownership (`rbOwnIn`). -/
@@ -885,7 +885,7 @@ def newPostKMGIn (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) 
   iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansMG (G γ) γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     okCl γ P D)
 
 theorem newPostKMGIn_to_KMG (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams)
@@ -953,7 +953,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    srSlot b ⊢
+    bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGInH G γ P W Pk Pkh K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -962,7 +962,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive, Hrdr,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
-    #Hdcc, Hdco, Hsr⟩
+    #Hdcc, Hdco, Hsrz, Hsrdb⟩
   icases rdRest_lvl γd $$ Hrdr with ⟨Hrdr, %hl0⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
@@ -1050,6 +1050,15 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm, gdmark, gdpd⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
+  -- (#92 landing 2a, ledger 2026-12-18) `b.safeRangeDeleteMu`, its resource the safe-range delete right: the mark's
+  -- half and `b.db`'s quarter; a reader's slot of it (`srSlot`, Q5-2). (The mark's other half is the plain commit
+  -- invariant's, `dmarkOk`: dropped for now.)
+  icases gv_halves gdmark _ $$ Hdmark with ⟨Hdmark1, -⟩
+  imod sync.init_RWMutex (srdRight γ b) (E := ⊤) (bF go!"safeRangeDeleteMu" b)
+    (HPfrac := srdRight_fractional γ b) $$ [Hdmark1 Hsrdb] Hsrz with Hsrs
+  · inext; unfold srdRight; iexists db; iframe Hdmark1 Hsrdb
+  ihave Hsr : srSlot γ b $$ [Hsrs]
+  · unfold srSlot; iapply rep_one _ actualMaxReaders_pos' _ $$ Hsrs
   ihave #HbT : bModeTag γ md.tagOf $$ []
   · unfold bModeTag
     iexists gregm, gregc, gtag, gkt, md.gicOr gkt, md.goutOr gkt
@@ -1399,7 +1408,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    srSlot b ⊢
+    bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGIn G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1445,7 +1454,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    srSlot b ⊢
+    bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMG G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1494,7 +1503,7 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    srSlot b ⊢
+    bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMIn γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1562,7 +1571,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    srSlot b ⊢
+    bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKM γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗

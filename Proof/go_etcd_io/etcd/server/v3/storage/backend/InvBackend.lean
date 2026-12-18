@@ -353,6 +353,9 @@ theorem srdRight_split (γ : BNames) (b : Loc) (q1 q2 : Qp) :
 instance srdRight_fractional (γ : BNames) (b : Loc) : Fractional (srdRight (GF := GF) γ b) where
   fractional q1 q2 := srdRight_split γ b q1 q2
 
+instance srdRight_timeless (γ : BNames) (b : Loc) (q : Qp) : Timeless (srdRight (GF := GF) γ b q) := by
+  unfold srdRight; infer_instance
+
 /-- **A reader's share of `b.mu`'s guard, beside the batch lock's database** (#92 landing 1): they name one
 generation, so the guard's `b.db` is the batch lock's database `db`; the share back from the field. -/
 theorem bmGuard_ownDBN (γv : VDB) (b : Loc) (q : Qp) (db : Loc) (nm : DBNames) (D : Data) :
@@ -1121,6 +1124,22 @@ theorem dlPut_sb_intro (γ : BNames) (P : BParams) (n : GoString) (h : P.SB n = 
 theorem dlPut_other (γ : BNames) (P : BParams) (n : GoString) (h : P.SB n = false) :
     ⊢ dlPut (GF := GF) γ P n := by
   unfold dlPut; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; iintro; itrivial
+
+/-- (#92 landing 2a, ledger 2026-12-18) **What a delete from bucket `n` needs and gives back of the safe-range
+delete right** (`srdRight`, at any share `q`): in a safe-range bucket, a share of it (the compaction job's, from
+`LockForSafeRangeDelete`); else nothing. -/
+def srdPut (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) : IProp GF :=
+  if P.SB n then srdRight γ b q else iprop(True)
+
+/-- In a safe-range bucket, a share of the delete right. -/
+theorem srdPut_sb (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) (h : P.SB n = true) :
+    srdPut (GF := GF) γ P b n q = srdRight γ b q := by
+  unfold srdPut; rw [h]; rfl
+
+/-- A delete off the safe-range buckets needs nothing of the delete right. -/
+theorem srdPut_other (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) (h : P.SB n = false) :
+    ⊢ srdPut (GF := GF) γ P b n q := by
+  unfold srdPut; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; iintro; itrivial
 
 /-- A put of a key that is not a compaction key needs nothing of the flag. -/
 theorem fkPut_other (γ : BNames) (n k : GoString) (h : ¬ fkKey n k) : ⊢ fkPut (GF := GF) γ n k := by

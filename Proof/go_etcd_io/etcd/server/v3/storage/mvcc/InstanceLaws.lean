@@ -64,7 +64,7 @@ theorem nJobRd_some_on (d : KBReal) (h : d.cm = true) : nJobRd (some d) = 1 := b
 
 /-- **The safe-range slot by the mode, from the backend's** (Probe S3): what a creator holding
 `backend.New`'s `srSlot` gives `NewStore` (`kbSRM`), in either mode. -/
-theorem kbSRM_some (d : KBReal) : backend.srSlot (GF := GF) d.be ⊢ kbSRM (some d) := by
+theorem kbSRM_some (d : KBReal) : backend.srSlot (GF := GF) d.γB d.be ⊢ kbSRM (some d) := by
   unfold kbSRM kbSR
   split
   · exact .rfl

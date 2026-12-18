@@ -1032,7 +1032,7 @@ abbrev batchTxBuffered.UnsafePut.specCell (secured : Bool) : Prop :=
 /-- The tracked client may reserve half of its part for the physical update. -/
 abbrev batchTxBuffered.UnsafeDelete.specCell (secured : Bool) : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess)
-    (bk : GoInterface) (bi : BucketInfo) (key : GoSlice) (kb : GoString) (dk : DFrac) (own : Bool),
+    (bk : GoInterface) (bi : BucketInfo) (key : GoSlice) (kb : GoString) (dk : DFrac) (own : Bool) (q : Qp),
   P.has bi → sint.Z st.pend + 1 < 2 ^ 58 → P.hk bi.name kb = false → ¬ fkKey bi.name kb →
   (P.SB bi.name = true → (sData P st.S).lookup (bi.name, kb) ≠ none →
     (vData P (st.C, st.R)).lookup (bi.name, kb) ≠ none) →
@@ -1040,11 +1040,11 @@ abbrev batchTxBuffered.UnsafeDelete.specCell (secured : Bool) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗
       (if own then key ↦*{dk} kb else txBytes st.tx st.nm key kb) ∗
-      rbPutCell secured γ P bi.name st.S k ∗ dlPut γ P bi.name }}
+      rbPutCell secured γ P bi.name st.S k ∗ dlPut γ P bi.name ∗ srdPut γ P b bi.name q }}
     (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafeDelete")) (Val #bk)) (Val #key))
   {{ RET #(); batchLocked γ P b (st.del bi kb k) c ∗
       (if own then key ↦*{dk} kb else txBytes st.tx st.nm key kb) ∗ rbPutCell secured γ P bi.name (st.del bi kb k).S k ∗
-      dlPut γ P bi.name }}
+      dlPut γ P bi.name ∗ srdPut γ P b bi.name q }}
 
 end preds
 

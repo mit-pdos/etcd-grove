@@ -1471,12 +1471,13 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
   ihave Hrbp := (rbPut_true d.γB d.P bi.name bs.S).2 $$ [Hn]
   · iframe Hn; ipureintro; exact rb_auth d _ hbi
   ihave Hdl := dlPut_other (hG := hG) d.γB d.P bi.name (sb_auth d _ hbi)
+  ihave Hsrd := srdPut_other (hG := hG) d.γB d.P d.be bi.name 1 (sb_auth d _ hbi)
   ihave Hkey : (if true then key ↦*{DFrac.own 1} kb else txBytes bs.tx bs.nm key kb : IProp GF) $$ [Hkey]
   · simp only [↓reduceIte]; iexact Hkey
-  wp_apply (@hDel d.γB d.P W PkB PrB d.be t bs bk bi key kb (DFrac.own 1) true hhas hpend
+  wp_apply (@hDel d.γB d.P W PkB PrB d.be t bs bk bi key kb (DFrac.own 1) true 1 hhas hpend
       (hkb_auth d _ kb hbi) (fk_auth _ kb hbi) (fun h => absurd h (by rw [sb_auth d _ hbi]; decide))
       true true (by decide))
-    $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrbp $Hdl] as ⟨Hl, -, Hrbp, -⟩
+    $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrbp $Hdl $Hsrd] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.del bi kb true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).delete kb) := rfl
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
   ihave Hrest := rbPartR_congr d.γB _ (rbData d.P bs.S)

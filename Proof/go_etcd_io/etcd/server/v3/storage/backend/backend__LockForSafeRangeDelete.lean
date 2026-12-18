@@ -29,9 +29,10 @@ theorem backend.backend.LockForSafeRangeDelete.wp_proof :
   intro γ P W Pk Pr b
   wp_start as ⟨#Hb, Hmu⟩
   wp_auto
-  wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hl, -⟩
+  wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hl, Hs⟩
+  icases Hs with >Hs
   iapply HΦ
-  iexact Hl
+  iframe Hl Hs
 
 end proof
 

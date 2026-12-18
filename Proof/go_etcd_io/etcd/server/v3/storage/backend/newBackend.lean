@@ -331,17 +331,16 @@ theorem backend.newBackend.wp_core
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
   -- `b.mu`'s guard and a reader's slot
+  -- (#92 landing 2a) `b.db`: three quarters to `b.mu`'s guard, a quarter to `safeRangeDeleteMu`'s resource (the
+  -- safe-range delete right, initialized with the backend's names: `backend_initGuardedInH`)
+  ihave Hdb2 : bF go!"db" «$r0_ptr» ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} db $$ [db]
+  · rw [bmQ_one_quarter]; iexact db
+  icases (typedPointsto_frac_add _ db (bmQ 1) (1 : Qp).half.half).1 $$ Hdb2 with ⟨Hdbg, Hdbs⟩
   imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
-    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [db Hgq] mu with Hmus
-  · inext; unfold bmGuard; iexists db; iframe db Hgq
+    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [Hdbg Hgq] mu with Hmus
+  · inext; unfold bmGuard; iexists db; iframe Hdbg Hgq
   icases rep_guard _ actualMaxReaders_pos' _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
   icases bm_slots_split «$r0_ptr» γv $$ Hmus with ⟨Hmu1, Hbmus⟩
-  -- `b.safeRangeDeleteMu`: a reader's slot of it (`srSlot`, Q5-2)
-  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤)
-    (bF go!"safeRangeDeleteMu" «$r0_ptr») $$ [] safeRangeDeleteMu with Hsrs
-  · inext; itrivial
-  ihave Hsr1 : srSlot «$r0_ptr» $$ [Hsrs]
-  · unfold srSlot; iapply rep_one _ actualMaxReaders_pos' _ $$ Hsrs
   -- `readTx.mu`, at the protocol level
   imod sync.rwmutex.init_RWMutex (E := ⊤) (nroot.@"rw") (rmuOf (baseOf «$v5_ptr»)) $$ rmu
     with ⟨%γrw, #Hrw, Hst, Hrtoks⟩
@@ -368,7 +367,7 @@ theorem backend.newBackend.wp_core
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco Hsr1]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu Hdbs]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe
@@ -885,16 +884,16 @@ theorem backend.newBackend.wp_coreGH
     iframe
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
+  -- (#92 landing 2a) `b.db`: three quarters to `b.mu`'s guard, a quarter to `safeRangeDeleteMu`'s resource (the
+  -- safe-range delete right, initialized with the backend's names: `backend_initGuardedInH`)
+  ihave Hdb2 : bF go!"db" «$r0_ptr» ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} db $$ [db]
+  · rw [bmQ_one_quarter]; iexact db
+  icases (typedPointsto_frac_add _ db (bmQ 1) (1 : Qp).half.half).1 $$ Hdb2 with ⟨Hdbg, Hdbs⟩
   imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
-    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [db Hgq] mu with Hmus
-  · inext; unfold bmGuard; iexists db; iframe db Hgq
+    (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [Hdbg Hgq] mu with Hmus
+  · inext; unfold bmGuard; iexists db; iframe Hdbg Hgq
   icases rep_guard _ actualMaxReaders_pos' _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
   icases bm_slots_split «$r0_ptr» γv $$ Hmus with ⟨Hmu1, Hbmus⟩
-  imod sync.init_RWMutex (fun _ => iprop(True)) (E := ⊤)
-    (bF go!"safeRangeDeleteMu" «$r0_ptr») $$ [] safeRangeDeleteMu with Hsrs
-  · inext; itrivial
-  ihave Hsr1 : srSlot «$r0_ptr» $$ [Hsrs]
-  · unfold srSlot; iapply rep_one _ actualMaxReaders_pos' _ $$ Hsrs
   imod sync.rwmutex.init_RWMutex (E := ⊤) (nroot.@"rw") (rmuOf (baseOf «$v5_ptr»)) $$ rmu
     with ⟨%γrw, #Hrw, Hst, Hrtoks⟩
   ihave #Hbc : beginCtx «$r0_ptr» $$ []
@@ -918,7 +917,7 @@ theorem backend.newBackend.wp_coreGH
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco Hsr1]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu Hdbs]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe

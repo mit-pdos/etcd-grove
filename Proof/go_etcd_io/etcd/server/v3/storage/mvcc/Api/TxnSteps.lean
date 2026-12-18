@@ -68,7 +68,7 @@ abbrev storeTxnWriteCoreYDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNam
     "#Hs" ∷ isStore s γ ∗
     "#Hhook" ∷ hookP γ Pw ∗
     "#Hbt" ∷ batchTxSpecG bt (bucketView γ) (storeRT γ) (storeWT γ) (storePutOk γ) (delKey γ)
-      (storeW s γ) Dep (storeCmp γ) Locked Pw (hookFn γ) (storeRb γ) (kbMWv γ.kb γ.bucket) (BL := kbBL γ.kb) ∗
+      (storeW s γ) Dep (storeCmp γ) Locked Pw (hookFn γ) (storeRb γ) (kbMWv γ.kb γ.bucket) (BL := kbBL γ.kb) (SD := kbSRh γ.kb) ∗
     "#HbtB" ∷ storeBtWith γ bt Locked ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗

@@ -23,12 +23,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- `b.UnlockForSafeRangeDelete()`: `safeRangeDeleteMu` read-unlocked. -/
+/-- `b.UnlockForSafeRangeDelete()`: `safeRangeDeleteMu` read-unlocked, the reader's share of the safe-range delete
+right (`srdRight γ b sync.rfrac`, what `LockForSafeRangeDelete` gave) given back. (#92 landing 2a, ledger 2026-12-18.) -/
 abbrev backend.backend.UnlockForSafeRangeDelete.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True)) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ srdRight γ b sync.rfrac }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"UnlockForSafeRangeDelete")) (Val #()))
-  {{ RET #(); sync.ownRWMutex (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True)) }}
+  {{ RET #(); sync.ownRWMutex (bF go!"safeRangeDeleteMu" b) (srdRight γ b) }}
 
 end spec
 

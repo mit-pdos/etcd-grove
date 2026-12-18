@@ -101,12 +101,13 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
     iframe Hl Hrb
     iintro !> %key %Φ' !> ⟨#Hk, Hl, Hrb⟩ HΦ'
     ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.alarmBI.name hSB
+    ihave Hsrd := backend.srdPut_other (GF := GF) d.γB d.P d.be mvcc.alarmBI.name 1 hSB
     have hDel' := hDel d.γB d.P W P Pr d.be t st bka mvcc.alarmBI key (EtcdPb.alarmMemEnc c) DFrac.discard
-      true hhas (by omega) (schema.kb_hk d _ _ (by decide))
+      true 1 hhas (by omega) (schema.kb_hk d _ _ (by decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
       (fun h => absurd h (by rw [hSB]; decide)) false false (_hkc := by decide)
     simp only [↓reduceIte] at hDel'
-    wp_apply hDel' $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hrb $Hdlp] as ⟨Hl, -, Hrb, -⟩
+    wp_apply hDel' $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hrb $Hdlp $Hsrd] as ⟨Hl, -, Hrb, -⟩
     iapply HΦ'
     iframe Hl
     iExactEq Hrb

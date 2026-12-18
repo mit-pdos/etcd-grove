@@ -150,15 +150,72 @@ variable [sem : go.Semantics]
 
 /-- **The safe-range deletion's slot** (3.4; one definition after review round 1, F9): a reader's
 slot of the backend's `safeRangeDeleteMu`, which mvcc's compaction session holds (`kbSR`) and the
-bridge's `LockForSafeRangeDelete` read-locks. -/
-def srSlot (b : Loc) : IProp GF :=
-  sync.ownRWMutex (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True))
+bridge's `LockForSafeRangeDelete` read-locks. (#92 landing 2a, ledger 2026-12-18) The lock's resource is
+the safe-range delete right of the backend's names `γ` (`srdRight`), allocated with them
+(`backend_initGuardedInH`). -/
+def srSlot (γ : BNames) (b : Loc) : IProp GF :=
+  sync.ownRWMutex (bF go!"safeRangeDeleteMu" b) (srdRight γ b)
 
-/-- The slot read-locked (between `LockForSafeRangeDelete` and `UnlockForSafeRangeDelete`). -/
-def srHeld (b : Loc) : IProp GF :=
-  sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True))
+/-- The slot read-locked (between `LockForSafeRangeDelete` and `UnlockForSafeRangeDelete`), with the
+reader's share of the delete right the read lock gave (at `sync.rfrac`, what `RUnlock` takes back). -/
+def srHeld (γ : BNames) (b : Loc) : IProp GF :=
+  iprop(sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ srdRight γ b sync.rfrac)
+
+/-- A slot gives the lock's guard (persistent: what a writer holding no slot locks through). -/
+theorem srSlot_guard (γ : BNames) (b : Loc) :
+    srSlot (GF := GF) γ b ⊢ srSlot γ b ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) := by
+  unfold srSlot
+  exact sync.ownRWMutex_guard _ _
 
 end slot
+
+section slotW
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem_sync : sync.Assumptions]
+
+/-- (#92 landing 2a) **The writer's side of `safeRangeDeleteMu`** (`defragNonBlocking`'s
+`b.safeRangeDeleteMu.Lock()`): from the slot, `Lock` gives the whole delete right, `srdRight γ b 1` (no reader
+holds a share: the mark can be set). -/
+theorem srSlot_Lock (γ : BNames) (b : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ srSlot γ b }}
+      (App (Val ((bF go!"safeRangeDeleteMu" b) @!! go.GoType.PointerType sync.RWMutex.ty @!! go!"Lock"))
+        (Val #()))
+    {{ RET #(); sync.ownRWMutexLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ ▷ srdRight γ b 1 }} := by
+  unfold srSlot
+  exact sync.RWMutex.wp_Lock _ _
+
+/-- (#92 landing 2a) `b.safeRangeDeleteMu.Unlock()` by the writer: the whole delete right back, the slot back. -/
+theorem srSlot_Unlock (γ : BNames) (b : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
+        sync.ownRWMutexLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ ▷ srdRight γ b 1 }}
+      (App (Val ((bF go!"safeRangeDeleteMu" b) @!! go.GoType.PointerType sync.RWMutex.ty @!! go!"Unlock"))
+        (Val #()))
+    {{ RET #(); srSlot γ b }} := by
+  unfold srSlot
+  exact sync.RWMutex.wp_Unlock _ _
+
+/-- (#92 landing 2a) The writer's lock through the guard: `Lock` gives the whole delete right. -/
+theorem srGuard_Lock (γ : BNames) (b : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
+        sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) }}
+      (App (Val ((bF go!"safeRangeDeleteMu" b) @!! go.GoType.PointerType sync.RWMutex.ty @!! go!"Lock"))
+        (Val #()))
+    {{ RET #(); sync.ownRWMutexWLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ ▷ srdRight γ b 1 }} :=
+  sync.RWMutex.wp_Lock_guard _ _
+
+/-- (#92 landing 2a) The guard's `Unlock`: the whole delete right back. -/
+theorem srGuard_Unlock (γ : BNames) (b : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
+        sync.ownRWMutexWLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ ▷ srdRight γ b 1 }}
+      (App (Val ((bF go!"safeRangeDeleteMu" b) @!! go.GoType.PointerType sync.RWMutex.ty @!! go!"Unlock"))
+        (Val #()))
+    {{ RET #(); True }} :=
+  sync.RWMutex.wp_Unlock_guard _ _
+
+end slotW
 
 end backend
 end EtcdGrove
