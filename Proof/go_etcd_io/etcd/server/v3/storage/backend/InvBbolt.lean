@@ -285,6 +285,15 @@ theorem genCur_agree (γv : VDB) (q1 q2 : Qp) (a b : Option Gen) :
   icombine H1 H2 gives %H
   ipureintro; exact H.2
 
+/-- Two shares of the current generation agree, kept. -/
+theorem genCur_agree' (γv : VDB) (q1 q2 : Qp) (a b : Option Gen) :
+    genCur (GF := GF) γv q1 a ∗ genCur γv q2 b ⊢ genCur γv q1 a ∗ genCur γv q2 b ∗ ⌜a = b⌝ := by
+  unfold genCur
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  iframe H1 H2
+  ipureintro; exact H.2
+
 /-- Two shares of the current file agree. -/
 theorem inoCur_agree (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
     inoCur (GF := GF) γv q1 a ∗ inoCur γv q2 b ⊢ ⌜a = b⌝ := by

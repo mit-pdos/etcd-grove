@@ -814,7 +814,7 @@ theorem bOpen_stopped (γ : BNames) (q : Qp) : bOpen (GF := GF) γ q ∗ bStoppe
 /-! ## The buckets cache's facts and the transaction's statistics -/
 
 /-- What the cache holds for the bucket `bi` (of the table). -/
-def bktFact (γ : BNames) (rtx : Loc) (nm : DBNames) nm (D : Data) (n : GoString) (bk : Loc) : IProp GF :=
+def bktFact (γ : BNames) (rtx : Loc) (nm : DBNames) (D : Data) (n : GoString) (bk : Loc) : IProp GF :=
   iprop(⌜D.lookup n = none ∧ bk = Loc.null⌝ ∨
     ∃ m : BktData, ⌜D.lookup n = some m ∧ bk ≠ Loc.null⌝ ∗ wBkt rtx nm bk n 0)
 
@@ -1008,7 +1008,7 @@ theorem rtHeld_sizes (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (r
   unfold rtHeld rtResAt rtRest rtCore
   iintro ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
-  have hn : rd.rtx ≠ Loc.null := by rw [Hrtx.1]; exact Hrtx.2
+  have hn : rd.rtx ≠ Loc.null := by rw [Hrtx.1]; exact Hrtx.2.1
   ihave ⟨Hiv, %Hsz⟩ := rtIntv_size γ P sync.rfrac rd cm rv.1 _ hn $$ Hiv
   ihave ⟨Hrb, %Hbk⟩ := rbAt_bkOf_lt _ _ m Pb rv.2 Hok id $$ Hrb
   isplitl
@@ -1227,7 +1227,8 @@ theorem rtHeldF_lend' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (
   unfold rtHeldF rtResAt rtRest rtCore rtIntv
   icases Hh with ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
-  obtain ⟨Hrtx, Hnn⟩ := Hrtx
+  obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
+  subst Hnm
   cases hl : rd.live
   · simp only [Bool.false_eq_true, ↓reduceIte]
     icases Hiv with ⟨%Hnull, -⟩
@@ -1249,7 +1250,7 @@ theorem rtHeldF_lend' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (
     isplitr
     · ipureintro; exact Hok
     ipureintro; exact Hf
-  ipureintro; exact ⟨rfl, Hnn⟩
+  ipureintro; exact ⟨rfl, Hnn, rfl⟩
 
 /-- A held shared read transaction lends a share `p2` of bbolt's transaction (`rtHeldF_lend'`, the
 open share framed). -/
@@ -1268,7 +1269,8 @@ theorem rtHeldF_return (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} 
   unfold rtHeldF rtResAt rtRest rtCore rtIntv
   icases Hh with ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
-  obtain ⟨Hrtx, Hnn⟩ := Hrtx
+  obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
+  subst Hnm
   subst Hrtx
   iexists rt, rd, H, L
   iframe Hrt Hrl Hcr
@@ -1287,7 +1289,7 @@ theorem rtHeldF_return (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} 
       ihave Hl := ((txLive_fractional rd.rtx rd.nm (bbolt.TxView.ro rv.1)).fractional p1 p2).2 $$ [Hl1 Hl2]
       · iframe
       iframe; iframe #
-  ipureintro; exact ⟨rfl, Hnn⟩
+  ipureintro; exact ⟨rfl, Hnn, rfl⟩
 
 /-- **A slice a held shared read transaction returned, read, with any share of bbolt's
 transaction and no open share** (the interval live, `rtHeldF_lend'`; the restore plan's R5b, the
