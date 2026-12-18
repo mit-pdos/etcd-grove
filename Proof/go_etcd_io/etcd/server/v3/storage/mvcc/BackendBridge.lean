@@ -675,6 +675,18 @@ theorem keySized_all : ⊢ (□ ∀ (γ : BNames) (P : BParams) (b : Loc), keySi
   ipureintro
   omega
 
+/-- `keySized`'s bound at a held read at its names (#92 landing 1), from bbolt's and the read buffer's bounds
+(`rtHeldN_sizes`). -/
+theorem keySizedN (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗
+      ⌜(bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName).size + (bkOf rv.2.bks (W64 1)).length < 2 ^ 62⌝ := by
+  iintro Hh
+  ihave ⟨Hh, %Hs⟩ := rtHeldN_sizes γ P b rtx rv go_etcd_io.etcd.server.v3.storage.schema.keyName
+    (W64 1) $$ Hh
+  iframe Hh
+  ipureintro
+  omega
+
 /-- `keySized_all` at the parameters `P` (the form the server's and mvccrand's premises had). -/
 theorem keySized_at (P : BParams) :
     ⊢ (□ ∀ (γ : BNames) (b : Loc), keySized (GF := GF) γ P b) := by
@@ -683,16 +695,16 @@ theorem keySized_at (P : BParams) :
 
 /-- A concurrent read transaction's token: its state, the way back to the reader's slot, and
 the backend open. -/
-def crtTok (γ : BNames) (P : BParams) (b crt rtx : Loc) (rv : RView) (qo : Qp) : IProp GF :=
-  iprop(crtSnap γ P b crt rtx rv ∗ (crTok γ b -∗ rdTok γ P b) ∗ bOpen γ qo)
+def crtTok (γ : BNames) (P : BParams) (b crt rtx : Loc) (nm : DBNames) (rv : RView) (qo : Qp) : IProp GF :=
+  iprop(crtSnap γ P b crt rtx nm rv ∗ (crTok γ b -∗ rdTok γ P b) ∗ bOpen γ qo)
 
 /-- The shared read transaction's token: held, and the backend open. -/
-def rtTok (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (qo : Qp) : IProp GF :=
-  iprop(rtHeld γ P b rtx rv ∗ bOpen γ qo)
+def rtTok (γ : BNames) (P : BParams) (b rtx : Loc) (nm : DBNames) (rv : RView) (qo : Qp) : IProp GF :=
+  iprop(rtHeldN γ P b rtx nm rv ∗ bOpen γ qo)
 
 /-- A concurrent read transaction's state is well formed. -/
-theorem crtSnap_wf (γ : BNames) (P : BParams) (b crt rtx : Loc) (rv : RView) :
-    crtSnap (GF := GF) γ P b crt rtx rv ⊢ crtSnap γ P b crt rtx rv ∗ ⌜rv.2.Wf⌝ := by
+theorem crtSnap_wf (γ : BNames) (P : BParams) (b crt rtx : Loc) {nm : DBNames} (rv : RView) :
+    crtSnap (GF := GF) γ P b crt rtx nm rv ⊢ crtSnap γ P b crt rtx nm rv ∗ ⌜rv.2.Wf⌝ := by
   iintro Hc
   iunfold crtSnap at Hc
   icases Hc with ⟨%m, %Pb, %cm, %tm, %wg, %γw, %γo, %γt, %k, %q, %rt, #Hrt, #Htm, Hrb, #Hrtx,
@@ -710,12 +722,12 @@ theorem crt_keyRange (hUR : backend.concurrentReadTx.UnsafeRange.spec (GF := GF)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b crt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b crt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp) (m : Bucket) (hv : keyView (vData P rv) m) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ⊢
       keyRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx.ty, #crt⟩
-        m (rdB γ.db rtx) (crtTok γ P b crt rtx rv qo) := by
+        m (rdB nm rtx) (crtTok γ P b crt rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch⟩
   iunfold keyRangeSpec
   iintro %bk %key %k %dq !> %Φ ⟨#HK, Ht, Hkey⟩ HΦ
@@ -732,29 +744,29 @@ theorem crt_keyRange (hUR : backend.concurrentReadTx.UnsafeRange.spec (GF := GF)
   rw [rtRange_single P rv keyBI k (W64 0) hP.1 Hwf, show keyBI.name =
     go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, vOf_key hP hv]
   iintro Hout
-  imod kvsOutRd_keyVals γ.db rtx ks vs m k $$ Hout with #Hkv
+  imod kvsOutRd_keyVals nm rtx ks vs m k $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hkey Hkv
   iunfold crtTok
   iframe
 
-/-- `readTx.UnsafeRange` at `rtHeld` (its share of bbolt's transaction, `rtHeld_eq`). -/
+/-- `readTx.UnsafeRange` at `rtHeld` (its share of bbolt's transaction, `rtHeldN_eq`). -/
 theorem rtUR_held (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (bk : GoInterface) (bi : BucketInfo) (key endKey : GoSlice) (kb eb : GoString)
     (dk de : DFrac) (limit : w64) (h1 : endKey = slice.nil ↔ eb = [])
     (h2 : sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) (h3 : P.has bi)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldN γ P b rtx nm rv ∗ bOpen γ qo ∗
         isBucket bk bi ∗ key ↦*{dk} kb ∗ endKey ↦*{de} eb }}
       (App (App (App (App (Val (rt @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty @!! go!"UnsafeRange"))
         (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
-    {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeld γ P b rtx rv ∗ bOpen γ qo ∗
-        key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }} := by
-  have h := hUR γ P W Pk Pr b rt rtx rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
-  rw [← rtHeld_eq] at h
+    {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldN γ P b rtx nm rv ∗ bOpen γ qo ∗
+        key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd nm rtx keys vals (rtRange rv bi kb eb limit) }} := by
+  have h := hUR γ P W Pk Pr b rt rtx (nm := nm) rv sync.rfrac.half bk bi key endKey kb eb dk de limit h1 h2 h3
+  rw [← rtHeldN_eq] at h
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Ho, #Hbk, Hk, He⟩ HΦ
   iapply h $$ %Φ [Hh Hk He]
   · iframe Hh Hk He; iframe #
@@ -768,21 +780,21 @@ theorem rt_keyRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp) (m : Bucket) (hv : keyView (vData P rv) m)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       keyRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv qo) := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   iunfold keyRangeSpec
   iintro %bk %key %k %dq !> %Φ ⟨#HK, Ht, Hkey⟩ HΦ
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
-  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
+  icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
@@ -793,7 +805,7 @@ theorem rt_keyRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   rw [rtRange_single P rv keyBI k (W64 0) hP.1 Hwf, show keyBI.name =
     go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, vOf_key hP hv]
   iintro Hout
-  imod kvsOutRd_keyVals γ.db rtx ks vs m k $$ Hout with #Hkv
+  imod kvsOutRd_keyVals nm rtx ks vs m k $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hkey Hkv
@@ -826,7 +838,7 @@ theorem rt_metaNone (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -834,7 +846,7 @@ theorem rt_metaNone (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ fkRd γ P rv ∗ bkNoCmpF γ ⊢
       bkNoCmpF γ ∗
         metaReadSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-          true (rdB γ.db rtx) (rtTok γ P b rtx rv qo) := by
+          true (rdB nm rtx) (rtTok γ P b rtx nm rv qo) := by
   unfold bkNoCmpF
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hfk, Hnc⟩
   icases fkRd_absF γ P rv $$ [$Hnc $Hfk] with ⟨Hnc, %Habs⟩
@@ -853,7 +865,7 @@ theorem rt_metaNone (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   irevert Hout
   rw [rtRange_fkAbs (W64 0) Habs hP.2.1 (fkKey_meta Hkn)]
   iintro Hout
-  imod kvsOutRd_nil _ γ.db rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
+  imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
   imodintro
   iapply HΦ
   iframe Hkey
@@ -871,13 +883,13 @@ theorem rt_metaWf (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     {P : BParams} (hP : bridgeParams P) (hFV : ∀ v, P.FV v → metaRevVal v)
-    (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ fkRd γ P rv ∗ fkV γ true ⊢
       metaReadSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        false (rdB γ.db rtx) (rtTok γ P b rtx rv qo) := by
+        false (rdB nm rtx) (rtTok γ P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hfk, #Hfv⟩
   ihave %Hwfv := fkRd_wf γ P rv $$ [$Hfv $Hfk]
   iunfold metaReadSpec
@@ -891,14 +903,14 @@ theorem rt_metaWf (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
   wp_apply (rtUR_held hUR γ P W Pk b rt rtx rv qo bk metaBI key slice.nil kn [] dq DFrac.discard (W64 0)
       (by simp) (Or.inl (by simp [rangeLimit])) hP.2.1 (Pr := Pr)) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil]
       as %ks %vs ⟨Hh, Ho, Hkey, -, Hout⟩
-  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
   rw [rtRange_single P rv metaBI kn (W64 0) hP.2.1 HrW]
   cases hvo : vOf P rv metaBI.name kn with
   | none =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_nil _ γ.db rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
     imodintro
     iapply HΦ
     iframe Hkey
@@ -910,7 +922,7 @@ theorem rt_metaWf (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     have hv : metaRevVal v := hFV v (fkWfRv_vOf Hwfv hP.2.1 (fkKey_meta Hkn) hvo)
     dsimp only
     iintro Hout
-    imod kvsOutRd_single _ γ.db rtx ks vs kn v $$ Hout with ⟨%ksl, %vsl, #Hk, #Hrk1, #Hv, #Hrv1⟩
+    imod kvsOutRd_single _ nm rtx ks vs kn v $$ Hout with ⟨%ksl, %vsl, #Hk, #Hrk1, #Hv, #Hrv1⟩
     imodintro
     iapply HΦ
     iframe Hkey
@@ -967,16 +979,18 @@ theorem rt_keyWalk (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG
   iintro !> %bk %I %E %fn !> %Φ ⟨#HK, Hh, HI, #Hvis⟩ HΦ
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   rw [rtHeld_eq] at *
+  iunfold rtHeldF at Hh
+  icases Hh with ⟨%nm, Hh⟩
   wp_apply (hFE γ P W Pk Pr b rt rtx rv sync.rfrac.half bk keyBI fn I E) $$ [$Hpkg $Hb $Hrt $Hh $Hbk $HI]
     as %err ⟨Hh, Hr⟩
   · iintro !> %i %e %k %v %Hi
     iintro %Φ' !> ⟨HI, Hlive, Hk, Hv⟩ HΦ'
-    have hf := (txLive_fractional (GF := GF) rtx γ.db (bbolt.TxView.ro rv.1)).fractional
+    have hf := (txLive_fractional (GF := GF) rtx nm (bbolt.TxView.ro rv.1)).fractional
       sync.rfrac.half.half sync.rfrac.half.half
     rw [Qp.half_add_half] at hf
     icases hf.1 $$ Hlive with ⟨Hl1, Hl2⟩
-    icases rdB_acc γ.db rtx k e.1 _ _ $$ [$Hk $Hl1] with ⟨%dq1, Hs1, Hc1⟩
-    icases rdB_acc γ.db rtx v e.2 _ _ $$ [$Hv $Hl2] with ⟨%dq2, Hs2, Hc2⟩
+    icases rdB_acc nm rtx k e.1 _ _ $$ [$Hk $Hl1] with ⟨%dq1, Hs1, Hc1⟩
+    icases rdB_acc nm rtx v e.2 _ _ $$ [$Hv $Hl2] with ⟨%dq2, Hs2, Hc2⟩
     ihave Hvi := Hvis $$ %i %e.1 %e.2 %k %v %dq1 %dq2 %Hi
     wp_apply Hvi $$ [$HI $Hs1 $Hs2] as %err' ⟨Hs1, Hs2, Hr⟩
     ispecialize Hc1 $$ Hs1
@@ -986,6 +1000,9 @@ theorem rt_keyWalk (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG
     iframe
   iapply HΦ
   iframe
+  iunfold rtHeldF
+  iexists nm
+  iexact Hh
 
 /-- The entries of a key-sorted list with a key in `[klo, khi)`, as `Range` and the cursor
 loop take them (the first not below `klo`, while below `khi`). -/
@@ -1404,24 +1421,24 @@ theorem rt_rangeRead (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp) (m : Bucket) (hv : keyView (vData P rv) m)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ keySized γ P b ⊢
       keyRangeReadSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv qo) := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hsafe⟩
   iunfold keyRangeReadSpec
   iintro %bk %lo %hi %klo %khi %dqlo %dqhi !> %Φ ⟨#HK, Ht, Hlo, Hhi, %Hne⟩ HΦ
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
-  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
-  icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
+  icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
+  icases rtHeldN_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
   iunfold keySized at Hsafe
-  icases Hsafe $$ %rtx %rv Hh with ⟨Hh, %Hsz⟩
+  icases keySizedN γ P b rtx rv $$ Hh with ⟨Hh, %Hsz⟩
   have Hks := keySafe_of hP Hsf Hsz
   ihave %Hiff := endKey_nil_iff hi khi dqhi Hne $$ Hhi
   iapply wp_fupd
@@ -1430,7 +1447,7 @@ theorem rt_rangeRead (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
   irevert Hout
   rw [rtRange_safe hP Hwf Hks hv klo khi Hne]
   iintro Hout
-  imod kvsOutRd_pairVals γ.db rtx ks vs _ $$ Hout with #Hkv
+  imod kvsOutRd_pairVals nm rtx ks vs _ $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hlo Hhi
@@ -1444,7 +1461,7 @@ theorem rt_rangeLim (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp) (m : Bucket) (hv : keyView (vData P rv) m) (cl : Bool)
     (hcl : cl = true → rbClean P rv.2)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -1452,23 +1469,23 @@ theorem rt_rangeLim (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ keySized γ P b ⊢
       keyRangeLimSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv qo) cl := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv qo) cl := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hsafe⟩
   iunfold keyRangeLimSpec
   iintro %bk %lo %hi %klo %khi %dqlo %dqhi %lim !> %Φ ⟨#HK, Ht, Hlo, Hhi, %Hne⟩ HΦ
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
-  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
-  icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
+  icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
+  icases rtHeldN_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
   iunfold keySized at Hsafe
-  icases Hsafe $$ %rtx %rv Hh with ⟨Hh, %Hsz⟩
+  icases keySizedN γ P b rtx rv $$ Hh with ⟨Hh, %Hsz⟩
   have Hks := keySafe_of hP Hsf Hsz
   ihave %Hiff := endKey_nil_iff hi khi dqhi Hne $$ Hhi
   iapply wp_fupd
   wp_apply (rtUR_held (Pr := Pr) hUR γ P W Pk b rt rtx rv qo bk keyBI lo hi klo khi dqlo dqhi lim Hiff
       (Or.inr rfl) hP.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hlo $Hhi] as %ks %vs ⟨Hh, Ho, Hlo, Hhi, Hout⟩
-  imod kvsOutRd_pairVals γ.db rtx ks vs _ $$ Hout with #Hkv
+  imod kvsOutRd_pairVals nm rtx ks vs _ $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hlo Hhi
@@ -1481,19 +1498,19 @@ theorem rt_rangeLim (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     fun hc hl => rtRange_clean hP Hwf Hks hv (hcl hc) klo khi Hne lim hl⟩
 
 
-/-- `rtHeldF_lend` at a quarter of `readTx.mu`'s reader share. -/
-theorem rtHeld_lendQ (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (qo : Qp) :
-    rtHeld (GF := GF) γ P b rtx rv ∗ bOpen γ qo ⊢
-      rtHeldF γ P b rtx rv sync.rfrac.half.half ∗ bOpen γ qo ∗ txLive rtx γ.db sync.rfrac.half.half (bbolt.TxView.ro rv.1) := by
-  have h := rtHeldF_lend (GF := GF) γ P b rtx rv qo sync.rfrac.half.half sync.rfrac.half.half
+/-- `rtHeldFN_lend` at a quarter of `readTx.mu`'s reader share. -/
+theorem rtHeld_lendQ (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ bOpen γ qo ⊢
+      rtHeldFN γ P b rtx nm rv sync.rfrac.half.half ∗ bOpen γ qo ∗ txLive rtx nm sync.rfrac.half.half (bbolt.TxView.ro rv.1) := by
+  have h := rtHeldFN_lend (GF := GF) γ P b rtx (nm := nm) rv qo sync.rfrac.half.half sync.rfrac.half.half
   rw [Qp.half_add_half] at h
   exact h
 
-/-- `rtHeldF_return` at a quarter. -/
-theorem rtHeld_returnQ (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
-    rtHeldF (GF := GF) γ P b rtx rv sync.rfrac.half.half ∗ txLive rtx γ.db sync.rfrac.half.half (bbolt.TxView.ro rv.1) ⊢
-      rtHeld γ P b rtx rv := by
-  have h := rtHeldF_return (GF := GF) γ P b rtx rv sync.rfrac.half.half sync.rfrac.half.half
+/-- `rtHeldFN_return` at a quarter. -/
+theorem rtHeld_returnQ (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv sync.rfrac.half.half ∗ txLive rtx nm sync.rfrac.half.half (bbolt.TxView.ro rv.1) ⊢
+      rtHeldN γ P b rtx nm rv := by
+  have h := rtHeldFN_return (GF := GF) γ P b rtx (nm := nm) rv sync.rfrac.half.half sync.rfrac.half.half
   rw [Qp.half_add_half] at h
   exact h
 
@@ -1504,7 +1521,7 @@ theorem rt_rangeLimF (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (p qo : Qp) (m : Bucket) (hv : keyView (vData P rv) m) (cl : Bool)
     (hcl : cl = true → rbClean P rv.2) (Hwf : rv.2.Wf) (Hks : keySafe rv)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -1512,7 +1529,7 @@ theorem rt_rangeLimF (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       keyRangeLimSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) iprop(rtHeldF γ P b rtx rv p ∗ bOpen γ qo) cl := by
+        m (rdB nm rtx) iprop(rtHeldFN γ P b rtx nm rv p ∗ bOpen γ qo) cl := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   iunfold keyRangeLimSpec
   iintro %bk %lo %hi %klo %khi %dqlo %dqhi %lim !> %Φ ⟨#HK, ⟨Hh, Ho⟩, Hlo, Hhi, %Hne⟩ HΦ
@@ -1521,7 +1538,7 @@ theorem rt_rangeLimF (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
   iapply wp_fupd
   wp_apply (hUR γ P W Pk Pr b rt rtx rv p bk keyBI lo hi klo khi dqlo dqhi lim Hiff
       (Or.inr rfl) hP.1) $$ [$Hb $Hrt $Hh $Hbk $Hlo $Hhi] as %ks %vs ⟨Hh, Hlo, Hhi, Hout⟩
-  imod kvsOutRd_pairVals γ.db rtx ks vs _ $$ Hout with #Hkv
+  imod kvsOutRd_pairVals nm rtx ks vs _ $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hlo Hhi Hh Ho
@@ -1549,13 +1566,13 @@ theorem crt_locked (hRU : backend.concurrentReadTx.RUnlock.spec (GF := GF) (hG :
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b crt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b crt rtx : Loc) {nm : DBNames}
     (rv : RView) (m : Bucket) (hv : keyView (vData P rv) m) (NC : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ⊢
       keyReadLocked (bkRTx γ P b) NC false
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.concurrentReadTx.ty, #crt⟩
-        m (rdB γ.db rtx) (crtTok γ P b crt rtx rv rdOpen) := by
+        m (rdB nm rtx) (crtTok γ P b crt rtx nm rv rdOpen) := by
   iintro ⟨#Hpkg, #Hsch⟩
   iunfold keyReadLocked
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -1594,7 +1611,7 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (m : Bucket) (hv : keyView (vData P rv) m) (cl : Bool := false)
     (hcl : cl = true → rbClean P rv.2 := by simp)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -1603,11 +1620,11 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ keySized γ P b ∗ fkRd γ P rv ⊢
       keyReadLocked (bkRTx γ P b) (bkNoCmpF γ) true
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv rdOpen) cl := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv rdOpen) cl := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hsafe, #Hfk⟩
   ihave #HNC : □ (bkNoCmpF γ -∗ bkNoCmpF γ ∗ □ metaReadSpec
-      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ true (rdB γ.db rtx)
-      (rtTok γ P b rtx rv rdOpen)) $$ []
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ true (rdB nm rtx)
+      (rtTok γ P b rtx nm rv rdOpen)) $$ []
   · iintro !> Hnc
     icases rt_metaNone (Pr := Pr) hUR hID hName hSafe hP γ W Pk b rt rtx rv rdOpen
       $$ [$Hpkg $Hsch $Hb $Hrt $Hfk $Hnc] with ⟨Hnc, #Hm⟩
@@ -1620,6 +1637,7 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
   · iintro !> %Φ !> Ht HΦ
     iunfold rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
+    ihave Hh := rtHeld_intro γ P b rtx rv $$ Hh
     wp_apply (hRU γ P W Pk Pr b rt rtx rv) $$ [$Hb $Hrt $Hh] as Hrd
     iapply HΦ
     iapply bkRT_x γ P b
@@ -1643,19 +1661,19 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     iintro Ht
     iunfold rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
-    icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
-    icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
+    icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %Hwf⟩
+    icases rtHeldN_safe γ P b rtx rv $$ Hh with ⟨Hh, %Hsf⟩
     iunfold keySized at Hsafe
-    icases Hsafe $$ %rtx %rv Hh with ⟨Hh, %Hsz⟩
+    icases keySizedN γ P b rtx rv $$ Hh with ⟨Hh, %Hsz⟩
     have Hks := keySafe_of hP Hsf Hsz
     icases rtHeld_lendQ γ P b rtx rv rdOpen $$ [$Hh $Ho] with ⟨Hh, Ho, Hl⟩
-    iexists iprop(rtHeldF γ P b rtx rv sync.rfrac.half.half ∗ bOpen γ rdOpen),
-      iprop(txLive rtx γ.db sync.rfrac.half.half (bbolt.TxView.ro rv.1))
+    iexists iprop(rtHeldFN γ P b rtx nm rv sync.rfrac.half.half ∗ bOpen γ rdOpen),
+      iprop(txLive rtx nm sync.rfrac.half.half (bbolt.TxView.ro rv.1))
     iframe Hh Ho Hl
     isplitr
     · iunfold rdCap
       iintro !> %s %v #HRd ⟨Hh, Ho⟩
-      icases rtHeldF_read γ P b rtx rv _ rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
+      icases rtHeldFN_read γ P b rtx rv _ rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
       iexists dq
       iframe Hs
       iintro Hs
@@ -1669,7 +1687,7 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
         iframe #
         iintro _
         iexact Hl
-      icases txBytes_acc rtx γ.db s v _ (bbolt.TxView.ro rv.1) $$ [$Hs $Hl] with ⟨%dq, Hsl, Hback⟩
+      icases txBytes_acc rtx nm s v _ (bbolt.TxView.ro rv.1) $$ [$Hs $Hl] with ⟨%dq, Hsl, Hback⟩
       iexists dq
       iframe Hsl
       iexact Hback
@@ -1685,7 +1703,7 @@ theorem rt_locked (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
   iintro !> %s %v #HRd Ht
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  icases rtHeld_read γ P b rtx rv rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
+  icases rtHeldN_read γ P b rtx rv rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
   iexists dq
   iframe Hs
   iintro Hs
@@ -1719,7 +1737,7 @@ theorem bridge_crt (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG 
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   wp_apply (hCRT γ P W Pk Pr b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
-    as %crt %rtx %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
+    as %crt %rtx %nm %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
   -- a backend whose creator registered nothing as deletable (`dlNoDel`): the thin view is exact, with no
   -- later (O1's fallback, a discrete flag)
   ihave %Hrv := backend.thinV_exact γ (vData P rv) vd $$ [$Hnd $Hth]
@@ -1730,7 +1748,7 @@ theorem bridge_crt (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG 
     iexists (vData P rv)
     iframe Hv
     ipureintro; exact Hvd
-  iexists (crtTok γ P b crt rtx rv rdOpen)
+  iexists (crtTok γ P b crt rtx nm rv rdOpen)
   isplitl [Hsnap Hback Ho]
   · iunfold crtTok; iframe
   iunfold keyReadSnap
@@ -1738,7 +1756,7 @@ theorem bridge_crt (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG 
   wp_apply (hRL crt)
   iapply HΦ'
   iframe Hv'
-  iexists m, (rdB γ.db rtx), (crtTok γ P b crt rtx rv rdOpen)
+  iexists m, (rdB nm rtx), (crtTok γ P b crt rtx nm rv rdOpen)
   iframe HL
   isplitr
   · iapply crt_locked hRU hUR hID hName hSafe hP γ W Pk b crt rtx rv m Hvd _ $$ [$Hpkg $Hsch]
@@ -1790,7 +1808,9 @@ theorem bridge_rt (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iexists (vData P rv)
     iframe Hv'
     ipureintro; exact Hvd
-  iexists m, (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  iexists m, (rdB nm rtx), (rtTok γ P b rtx nm rv rdOpen)
   isplitl [Hh Ho]
   · iunfold rtTok; iframe
   isplitr
@@ -1844,7 +1864,9 @@ theorem bridge_rt_clean (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG)
     iexists (vData P rv)
     iframe Hv'
     ipureintro; exact Hvd
-  iexists (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  iexists (rdB nm rtx), (rtTok γ P b rtx nm rv rdOpen)
   isplitl [Hh Ho]
   · iunfold rtTok; iframe
   iapply rt_locked (Pr := Pr) hRU hUR hID hName hSafe hP γ W Pk b rt rtx rv m Hvd true (fun _ => Hcl)
@@ -2387,10 +2409,10 @@ theorem bt_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
   rw [cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
   erw [bktOf_of_sData hP hS]
   iintro Hout
-  imod kvsOutRd_keyVals γ.db st.tx ks vs _ k $$ Hout with #Hkv
+  imod kvsOutRd_keyVals _ st.tx ks vs _ k $$ Hout with #Hkv
   imodintro
   iapply HΦ
-  iexists (rdB γ.db st.tx), (bkLockedAt γ P b st l Pr)
+  iexists (rdB st.nm st.tx), (bkLockedAt γ P b st l Pr)
   iframe Hkey
   isplitl [Hl Hwb HPr]
   · iunfold bkLockedAt
@@ -2408,7 +2430,7 @@ theorem bt_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
     icases HT with ⟨Hl, Hwb, %Hs', HPr⟩
     ihave Hc := Hcap $$ %s %v %st HRd Hl
     ihave Hc2 := Hc $$ []
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, rfl⟩
     icases Hc2 with ⟨%dq', Hsl, Hcl⟩
     iexists dq'
     iframe Hsl
@@ -3042,7 +3064,7 @@ theorem bridge_crtC (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   wp_apply (hCRT γ P W Pk Pr b q rdOpen vd) $$ [$Hb $Hrd $Hv $Ho]
-    as %crt %rtx %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
+    as %crt %rtx %nm %rv ⟨Hsnap, #Hth, Hback, Hv, Ho⟩
   icases keyView_thin γ P rv vd m Hvd $$ Hth with ⟨%m', %Hv', #Hthin⟩
   iapply HΦ
   isplitl [Hv]
@@ -3050,7 +3072,7 @@ theorem bridge_crtC (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG
     iexists vd
     iframe Hv
     ipureintro; exact Hvd
-  iexists (crtTok γ P b crt rtx rv rdOpen)
+  iexists (crtTok γ P b crt rtx nm rv rdOpen)
   isplitl [Hsnap Hback Ho]
   · iunfold crtTok; iframe
   iunfold keyReadSnap
@@ -3058,7 +3080,7 @@ theorem bridge_crtC (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG
   wp_apply (hRL crt)
   iapply HΦ'
   iframe Hv''
-  iexists m', (rdB γ.db rtx), (crtTok γ P b crt rtx rv rdOpen)
+  iexists m', (rdB nm rtx), (crtTok γ P b crt rtx nm rv rdOpen)
   iframe HL
   isplitr
   · iapply crt_locked hRU hUR hID hName hSafe hP γ W Pk b crt rtx rv m' Hv' _ $$ [$Hpkg $Hsch]
@@ -3107,7 +3129,9 @@ theorem bridge_rtC (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iexists vd
     iframe Hv'
     ipureintro; exact Hvd
-  iexists m', (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  iexists m', (rdB nm rtx), (rtTok γ P b rtx nm rv rdOpen)
   isplitl [Hh Ho]
   · iunfold rtTok; iframe
   isplitr
@@ -3234,11 +3258,11 @@ contents off the hook's buckets are thin of the readers' view, and the write buf
 off the hook's buckets), out of the hook's window, with room for `n` more operations and a commit's
 hook, and a write-back's budget: what `Unlock`'s first branch (nothing the readers see changed
 but registered deletes) takes. -/
-def bkLockedC (γ : BNames) (P : BParams) (b : Loc) (tx : Loc) (m' : Bucket) (n : Nat)
+def bkLockedC (γ : BNames) (P : BParams) (b : Loc) (tx : Loc) (nm : DBNames) (m' : Bucket) (n : Nat)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ st : BSess, batchLocked γ P b st ∗ wbTok γ ∗
     thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
-    ⌜st.tx = tx ∧ st.cnt.hw = false ∧ sint.Z st.pend + n + P.hookMax < 2 ^ 58 ∧
+    ⌜st.tx = tx ∧ st.nm = nm ∧ st.cnt.hw = false ∧ sint.Z st.pend + n + P.hookMax < 2 ^ 58 ∧
       (∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []) ∧
       keysKept m' st⌝ ∗ Pr (rbData P st.S))
 
@@ -3333,7 +3357,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   irevert Hout
   rw [hB, cursorRange_bucket _ _ _ _ hne hl0]
   iintro Hout
-  imod kvsOutRd_pairVals γ.db st.tx ks vs _ $$ Hout with #Hkv
+  imod kvsOutRd_pairVals _ st.tx ks vs _ $$ Hout with #Hkv
   imodintro
   iapply HΦ
   iframe Hlo Hhi HMW
@@ -3343,7 +3367,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     iframe Hv
     ipureintro; exact Hvd
   iexists (GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m),
-    (rdB γ.db st.tx), (fun n => bkLockedC γ P b st.tx
+    (rdB st.nm st.tx), (fun n => bkLockedC γ P b st.tx st.nm
       (GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m) n Pr)
   have hroom0 := HPw.2.2.1
   have hhm := HPw.2.2.2.1
@@ -3358,7 +3382,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     ihave ⟨Hthin, %HW⟩ := viewSame_thin (GF := GF) γ P st (viewSame_noPuts hP Hwf Hs)
     iframe Hthin
     ipureintro
-    refine ⟨rfl, Hs.2.2.2.2, ?_, HW, fun k hk => Or.inl ?_⟩
+    refine ⟨rfl, rfl, Hs.2.2.2.2, ?_, HW, fun k hk => Or.inl ?_⟩
     rotate_left
     · have hB' := hB
       simp only [keyName] at hB' ⊢
@@ -3404,7 +3428,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     iunfold bkLockedC at HU
     icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc, HPr'⟩
     icases batchLocked_rdB γ P b st st' s v $$ [$HRd $Hl'] with ⟨%dq, Hsl, Hback⟩
-    · ipureintro; exact Hc.1
+    · ipureintro; exact ⟨Hc.1, Hc.2.1⟩
     iexists dq
     iframe Hsl
     iintro Hsl
@@ -3421,7 +3445,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc, HPr'⟩
     icases batchLocked_rdB2 γ P b st st' s1 s2 v1 v2 $$ [$HR1 $HR2 $Hl'] with
       ⟨%dq1, %dq2, Hs1, Hs2, Hback⟩
-    · ipureintro; exact Hc.1
+    · ipureintro; exact ⟨Hc.1, Hc.2.1⟩
     iexists dq1, dq2
     iframe Hs1 Hs2
     iintro Hs1 Hs2
@@ -3444,20 +3468,20 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     obtain ⟨rfl, rfl⟩ := Hwx
     ihave Hmw := bkMW_fkOwn γ _ _ $$ Hmw
     ihave Hdlp := dlPut_sb_intro (GF := GF) γ P keyBI.name hsbK $$ Hmw
-    obtain ⟨htx, hhw, hroom, hW, hK⟩ := Hc
+    obtain ⟨htx, hnm, hhw, hroom, hW, hK⟩ := Hc
     icases batchLocked_wf γ P b st' $$ Hl' with ⟨Hl', %Hwf'⟩
     have hp0' : 0 ≤ sint.Z st'.pend := Hwf'.2.2.2.2.1
     have hpend : sint.Z st'.pend + 1 < 2 ^ 58 := by push_cast at hroom; omega
     ihave Hrb := rbPut_other (GF := GF) γ P keyBI.name st'.S hP.2.2.2.2.1
     ihave Harg : iprop(∃ own : Bool,
-        if own then key ↦*{DFrac.discard} k else txBytes st'.tx γ.db key k) $$ [HRd]
+        if own then key ↦*{DFrac.discard} k else txBytes st'.tx st'.nm key k) $$ [HRd]
     · icases (rdB_iff _ _ _ _).1 $$ HRd with (#Hks | #Hks)
       · iexists true
         simp only [↓reduceIte]
         iexact Hks
       · iexists false
         simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [htx]
+        rw [htx, hnm]
         iexact Hks
     icases Harg with ⟨%own, Harg⟩
     wp_apply (hDel γ P W Pk Pr b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
@@ -3494,7 +3518,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
       rw [← hkn]
       iexact Hd
     · ipureintro
-      refine ⟨htx, hhw, ?_, hW, keysKept_del k hK⟩
+      refine ⟨htx, hnm, hhw, ?_, hW, keysKept_del k hK⟩
       show sint.Z (st'.pend + W64 1) + n + P.hookMax < _
       have : sint.Z (st'.pend + W64 1) = sint.Z st'.pend + 1 := by word
       push_cast at hroom
@@ -3507,7 +3531,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     obtain ⟨hk, hv⟩ := Hkv
     iunfold bkLockedC at HU
     icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc, HPr'⟩
-    obtain ⟨htx, hhw, hroom, hW, hK⟩ := Hc
+    obtain ⟨htx, hnm, hhw, hroom, hW, hK⟩ := Hc
     icases batchLocked_wf γ P b st' $$ Hl' with ⟨Hl', %Hwf'⟩
     icases batchLocked_bkMW γ P b st' w X $$ [$Hl' $Hfk] with ⟨Hl', Hfk, %Hwx⟩
     obtain ⟨rfl, rfl⟩ := Hwx
@@ -3567,7 +3591,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
       rw [hsd, hC', hR']
       iexact Hth'
     · ipureintro
-      refine ⟨htx, hhw, ?_, wbNoKey_putHB HPw hHB hP.2.1 hW, keysKept_putMeta k v hK⟩
+      refine ⟨htx, hnm, hhw, ?_, wbNoKey_putHB HPw hHB hP.2.1 hW, keysKept_putMeta k v hK⟩
       show sint.Z (st'.pend + W64 1) + n + P.hookMax < _
       have : sint.Z (st'.pend + W64 1) = sint.Z st'.pend + 1 := by word
       push_cast at hroom
@@ -3576,7 +3600,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   iintro !> %n %Φ' !> ⟨HU, HW, HPk⟩ HΦ'
   iunfold bkLockedC at HU
   icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc, HPr'⟩
-  obtain ⟨htx, hhw, hroom, hW, -⟩ := Hc
+  obtain ⟨htx, hnm, hhw, hroom, hW, -⟩ := Hc
   have hr : sint.Z st'.pend + P.hookMax < 2 ^ 58 := by omega
   wp_apply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t st' iprop(True) hhw hr) $$ [$Hb $Ht $Hl' $Hwb' HW HPk HPr']
   · ileft
@@ -3839,7 +3863,9 @@ theorem isKeyBackendG_of_backendCI
   wp_apply (hrRL γ P W Pk Pr b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   iapply HΦ'
-  iexists (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  iexists (rdB nm rtx), (rtTok γ P b rtx nm rv rdOpen)
   isplitl [Hh Ho]
   · iunfold rtTok; iframe
   isplitr
@@ -3847,7 +3873,7 @@ theorem isKeyBackendG_of_backendCI
     iintro !> %s %v #HRd Ht
     iunfold rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
-    icases rtHeld_read γ P b rtx rv rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
+    icases rtHeldN_read γ P b rtx rv rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
     iexists dq
     iframe Hs
     iintro Hs
@@ -3861,6 +3887,7 @@ theorem isKeyBackendG_of_backendCI
   iintro !> %Φ'' !> Ht HΦ''
   iunfold rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
+  ihave Hh := rtHeld_intro γ P b rtx rv $$ Hh
   wp_apply (hrRU γ P W Pk Pr b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iapply bkRT_x γ P b

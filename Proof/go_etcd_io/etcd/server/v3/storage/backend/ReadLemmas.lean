@@ -1546,6 +1546,28 @@ A client holds `rtHeld`/`rtHeldF`/`rtHeldBL`, the names existential (`readTx.mu`
 lock's half of `γ.inm`, pins them); the lemmas above are at the names (`rtHeldN`, ...). A read of the bytes of a
 slice the held transaction returned is at its names: a client opens the existential (`rtHeldFN_read`). -/
 
+/-- A held read at its names is one at some names. -/
+theorem rtHeld_intro (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx rv := by
+  unfold rtHeld
+  iintro H
+  iexists nm
+  iexact H
+
+theorem rtHeldF_intro (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv p ⊢ rtHeldF γ P b rtx rv p := by
+  unfold rtHeldF
+  iintro H
+  iexists nm
+  iexact H
+
+theorem rtHeldBL_intro (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldBLN (GF := GF) γ P b rtx nm rv ⊢ rtHeldBL γ P b rtx rv := by
+  unfold rtHeldBL
+  iintro H
+  iexists nm
+  iexact H
+
 theorem rtHeld_lift (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) {X Y : IProp GF}
     (h : ∀ nm, rtHeldN (GF := GF) γ P b rtx nm rv ∗ X ⊢ rtHeldN γ P b rtx nm rv ∗ Y) :
     rtHeld (GF := GF) γ P b rtx rv ∗ X ⊢ rtHeld γ P b rtx rv ∗ Y := by
