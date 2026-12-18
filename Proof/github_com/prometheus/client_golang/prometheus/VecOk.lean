@@ -39,7 +39,7 @@ open github_com.prometheus.client_golang.prometheus
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **The counter vector `cv`, of the label names `ls`**: `cv.WithLabelValues(lvs...)`, with one
@@ -83,6 +83,14 @@ def prometheus.histVecOk (hv : Loc) (ls : List GoString) : Prop :=
   {{ (o : GoInterface), RET #o; ∃ oi : GoInterfaceOk, ⌜o = GoInterface.ok oi⌝ ∗
       prometheus.observerSpec oi ∗ lvs ↦*{dq} vs }}
 
+end defs
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
 /-- `counterVecOk` from the vector's label names and `WithLabelValues`' spec. -/
 theorem prometheus.counterVecOk_of
     (hs : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
@@ -123,7 +131,7 @@ theorem prometheus.histVecOk_of
   · iframe Hpkg Hs; ipureintro; exact ⟨h, Hv⟩
   iexact HΦ
 
-end defs
+end laws
 
 end EtcdGrove
 end Perennial

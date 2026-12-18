@@ -60685,9 +60685,11 @@ where they called the spec with `vecLabels`. `addPeerToProber`'s premise `vecLab
 (spec, implSpec, witness; `Transport.AddPeer_core` passes the fact's). Polarity: the facts are implied by the old ones under the
 methods' specs (the laws), and occur in preconditions, so every axiom taking them claims at most what it claimed (more, where
 the premise is weaker): true of Go, the facts being what client_golang's vectors do (the methods' specs, `vec.go`, `counter.go:283`,
-`gauge.go:237,249`, `histogram.go:1263`); `addPeerToProber` only calls `rttSecProm.WithLabelValues(id).Observe(...)` (etcd
-`rafthttp/probing_status.go`, `monitorProbingStatus`). No axiom, `sorry` or top-level statement added or changed (the axioms'
+`gauge.go:237,249`, `histogram.go:1263`); `addPeerToProber` (etcd `server/etcdserver/api/rafthttp/probing_status.go:41-58`) hands `rttSecProm` only to the
+`monitorProbingStatus` goroutine (`:57`), which only calls `rttSecProm.WithLabelValues(id).Observe(s.SRTT().Seconds())`
+(`:92`): one value for the one label, then `Observe`, what `histVecOk h ["To"]` gives. No axiom, `sorry` or top-level statement added or changed (the axioms'
 statements change only through the facts). The 4 grpc rows (`Invoke`/`Serve` × `grpc{Req,Rep}ModelOf`) are not addressed: see
 #94 7843968665.
 
-Decision: pending, coordinator-E on #94 (design 7843968665).
+Decision: design approved, coordinator-E on #94 7844001254 (with: the `axiom` skill's check of the new
+`addPeerToProber` text; the review lists the CHANGED fingerprints and the walk of the positive `*VecOk` occurrences).
