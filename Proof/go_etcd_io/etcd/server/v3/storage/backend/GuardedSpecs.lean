@@ -198,6 +198,19 @@ theorem isBackendG_dbFile (G : Data → IProp GF) (γ : BNames) (P : BParams) (W
   iexists db, path
   iframe #
 
+/-- (gap 6) `dfInv`, from `defragMuOk`: what `Close` takes the closer's other half from. -/
+theorem isBackendG_dfInv (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢ ∃ γL : GName, dfInv γ γL := by
+  unfold isBackendG
+  iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
+  iunfold isBackendSG at Hb
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, -, #Hm, -⟩, -⟩
+  iunfold defragMuOk at Hm
+  icases Hm with ⟨%γm, -, %γL, #Hi⟩
+  iexists γL
+  iexact Hi
+
 theorem metricsInv_of_isBackendG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (b : Loc) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢ metricsInv b := by

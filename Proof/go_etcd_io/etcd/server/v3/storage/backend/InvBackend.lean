@@ -347,20 +347,82 @@ instance srdRight_fractional (γ : BNames) (b : Loc) : Fractional (srdRight (GF 
 instance srdRight_timeless (γ : BNames) (b : Loc) (q : Qp) : Timeless (srdRight (GF := GF) γ b q) := by
   unfold srdRight; infer_instance
 
+/-! ### The closer token's lent half (gap 6, #92 2a-bis; ledger 2026-12-18, "`dfInv`") -/
+
+/-- The namespace of `dfInv`. -/
+abbrev dfN : Namespace := bN.@"dfclo"
+
+/-- **`dfInv`'s open case's generation** (timeless): a sixteenth of the current generation `gd` and half of its closer
+token (the batch lock's `dbRestF` keeps the other half). -/
+def dfAt (γv : VDB) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv (1 : Qp).half.half.half.half (some gd) ∗
+    onFs (bbolt.boltCloserQ gd.names (1 : Qp).half))
+
+instance dfAt_timeless (γv : VDB) : Timeless (dfAt (GF := GF) γv) := by
+  unfold dfAt
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]; infer_instance
+  · simp only [onFs_some hfs]; infer_instance
+
+/-- `dfAt` from a sixteenth of the current generation and the closer's half at the batch lock's generation's names. -/
+theorem dfAt_mk (γv : VDB) (db db' : Loc) (nm : DBNames) (D : Data) :
+    genCurAt (GF := GF) γv (1 : Qp).half.half.half.half db ∗ ownDBN db' γv nm D ∗
+      onFs (bbolt.boltCloserQ nm (1 : Qp).half) ⊢ dfAt γv ∗ ownDBN db' γv nm D := by
+  unfold genCurAt ownDBN genCur
+  iintro ⟨⟨%gd, Hc, #Ha, -⟩, ⟨%gd', Hc', #Ha', %h', Hr⟩, Hcl⟩
+  icombine Hc Hc' gives %he
+  have he := he.2
+  injection he with he
+  subst he
+  obtain ⟨h1, h2⟩ := h'
+  subst h2
+  isplitl [Hc Hcl]
+  · unfold dfAt genCur; iexists gd; iframe Hc Hcl
+  iexists gd; iframe Hc' Ha Hr; ipureintro; exact ⟨h1, rfl⟩
+
+/-- **The closer token's half, lent one at a time** (gap 6): open (`dfAt`, the lend token `γL`'s half at `none`), lent
+(`γL`'s half at `some f`, with the lender's share `f` of the open flag, which `bStopped` refutes) or closed (`Close`
+took the half: `bStopped`, the swap's data whole, `γL`'s half at `none`). `defragRes` holds `γL`'s other half
+(`dfTok`), so a lender knows its own lend; `Close` refutes a lend by `bStopped`, a second close by the swap's data. -/
+def dfBody (γ : BNames) (γL : GName) : IProp GF :=
+  iprop((dfAt γ.db ∗ ghostVar γL (1 : Qp).half (none : Option Qp)) ∨
+    (∃ f : Qp, ghostVar γL (1 : Qp).half (some f) ∗ dghostVar γ.opn (DFrac.own f) false) ∨
+    (dghostVar γ.opn DFrac.discard true ∗ (∃ X : Data, swpTok γ.db 1 X) ∗
+      ghostVar γL (1 : Qp).half (none : Option Qp)))
+
+def dfInv (γ : BNames) (γL : GName) : IProp GF := inv dfN (dfBody γ γL)
+
+instance dfInv_persistent (γ : BNames) (γL : GName) : Persistent (dfInv (GF := GF) γ γL) := by
+  unfold dfInv; infer_instance
+
+/-- **The lend token, not lent** (`defragRes`'s): `γL`'s half at `none`, with its invariant. -/
+def dfTok (γ : BNames) : IProp GF :=
+  iprop(∃ γL : GName, dfInv γ γL ∗ ghostVar γL (1 : Qp).half (none : Option Qp))
+
+/-- **The lend token, lent at the open flag's share `f`**: what a lender holds until it gives the half back. -/
+def dfLentTok (γ : BNames) (f : Qp) : IProp GF :=
+  iprop(∃ γL : GName, dfInv γ γL ∗ ghostVar γL (1 : Qp).half (some f))
+
+/-- **`defragRes` but `b.db`'s quarter**: a sixteenth of the current generation at `db`, and the lend token. -/
+def dfGen (γ : BNames) (db : Loc) : IProp GF :=
+  iprop(genCurAt γ.db (1 : Qp).half.half.half.half db ∗ dfTok γ)
+
 /-- (#92 landing 2a-bis, B1; ledger 2026-12-18, "what 2a leaves open") **`b.defragMu`'s resource** (`backend.go:140`;
 every defragmentation, blocking or not, holds `defragMu` for its whole call, `backend.go:501-511`): `b.db`'s fourth
-quarter (the other three are `b.mu`'s guard's, `bmQ`) and an eighth of the current generation, whose pointer it is
-(`genCurAt`, with its history entry: the generation's bbolt names). With `b.mu`'s write lock the defragmenter holds the
+quarter (the other three are `b.mu`'s guard's, `bmQ`) and a sixteenth of the current generation, whose pointer it is
+(`genCurAt`, with its history entry: the generation's bbolt names), and the closer's lend token (`dfGen`; gap 6: the
+other sixteenth is `dfInv`'s). With `b.mu`'s write lock the defragmenter holds the
 whole field and the `b.mu` writer's quarter of `genCur` (the swap laws'); without it, it reads `b.db` (`b.db.Path()`,
 `backend.go:516,720`) and knows the current generation's names (the bulk read's `odb.Begin(false)`), and its eighth
 at `some _` refutes the commit invariant's swap case (the swap's other holders being its own). -/
 def defragRes (γ : BNames) (_P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γ.db (1 : Qp).half.half.half db)
+  iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ dfGen γ db)
 
 /-- (#92 landing 2a-bis, B1) **`b.defragMu` is a mutex guarding `defragRes`** (persistent; `isBackend`'s, a named
 sub-predicate of its file conjunct): initialized by `New` beside `safeRangeDeleteMu`. -/
 def defragMuOk (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ γm : internal.sync.LockNames, sync.isMutex γm (bF go!"defragMu" b) (defragRes γ P b))
+  iprop(∃ γm : internal.sync.LockNames, sync.isMutex γm (bF go!"defragMu" b) (defragRes γ P b) ∗
+    ∃ γL : GName, dfInv γ γL)
 
 instance defragMuOk_persistent (γ : BNames) (P : BParams) (b : Loc) : Persistent (defragMuOk (GF := GF) γ P b) := by
   unfold defragMuOk; infer_instance

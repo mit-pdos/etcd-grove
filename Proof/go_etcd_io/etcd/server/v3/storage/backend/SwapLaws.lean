@@ -12,6 +12,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegSnap
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragClo
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **What an open database keeps of its file, but the swap's data** (`dbRestF` without its `swpTok`): what the swap
 stop gives the swapper of the batch lock's database beside bbolt's state. -/
 def dbRestS [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γv : VDB) (gd : Gen) : IProp GF :=
-  iprop(∃ i : Fs.Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloser gd.names ∗
+  iprop(∃ i : Fs.Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
     ⌜gd.names.lvl = 0⌝ ∗ genHist γv)
 
 /-- `dbRestF` is `dbRestS` and the swap's data, whole. -/
@@ -227,18 +228,27 @@ case): the commit invariant goes to its swap case at `D` (its half of the curren
 data), and the swapper gets the generation `gd` whole (both halves of bbolt's state at `D`, `dbRestS`), its two quarters
 at `none` and its half of the swap's data. -/
 theorem swap_enter_inv [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [FsNoErrAll]
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (qn : Qp) (db db' : Loc) (nm : DBNames) (D : Data) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (qn ql : Qp) (db db' : Loc) (nm : DBNames) (D : Data) :
     cmtInv γ P W Pk ∗ dghostVar γ.opn (DFrac.own qn) false ∗ ownDBN db γ.db nm D ∗
-      genCurAt γ.db (1 : Qp).half.half db' ⊢
+      genCurAt γ.db (1 : Qp).half.half.half db' ∗ dfGen γ db' ∗ dghostVar γ.opn (DFrac.own ql) false ⊢
     |={⊤}=> ∃ gd : Gen, ⌜gd.db = db ∧ gd.names = nm ∧ db' = db⌝ ∗ genAt γ.db gd.k gd ∗
       dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half D ∗
-      bbolt.boltState nm 1 D ∗ dbRestS γ.db gd := by
-  iintro ⟨#Hinv, Hopn, Hown, Hg⟩
+      bbolt.boltState nm 1 D ∗ dbRestS γ.db gd ∗ dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names (1 : Qp).half := by
+  iintro ⟨#Hinv, Hopn, Hown, Hg8, Hdg, Hql⟩
   icases ownDBN_split db γ.db nm D $$ Hown with ⟨%gd, %hgd, Hc, #Ha, Hst, Hr, %X, Hs⟩
   obtain ⟨hdb, hnm⟩ := hgd
   subst hnm
-  icases genCurAt_split' γ.db _ db' $$ Hg with ⟨%gd2, Hm, -, %hdb2⟩
+  -- (gap 6) the writer's quarter: `b.mu`'s eighth, `defragRes`'s sixteenth and `dfInv`'s, lent with the closer's half
+  icases genCurAt_split' γ.db _ db' $$ Hg8 with ⟨%gd2, Hm8, -, %hdb2⟩
+  iunfold dfGen at Hdg
+  icases Hdg with ⟨Hg16, Htok⟩
+  icases genCurAt_split' γ.db _ db' $$ Hg16 with ⟨%gd3, Hm16, -, -⟩
+  icases genCur_agree' γ.db _ _ _ _ $$ [$Hm8 $Hm16] with ⟨Hm8, Hm16, %Hag3⟩
+  obtain rfl := Option.some.inj Hag3
+  imod df_lend γ _ ql gd2 $$ [$Htok $Hm16 $Hql] with ⟨Hlt, Hm16, Hmi, Hcl⟩
+  isimp only [onFs_eq] at Hcl
+  ihave Hm := (genCur_quarter γ.db (some gd2)).2 $$ [$Hm8 $Hm16 $Hmi]
   icases genCur_agree' γ.db _ _ _ _ $$ [$Hc $Hm] with ⟨Hc, Hm, %Hag⟩
   have hg2 : gd = gd2 := Option.some.inj Hag
   subst hg2
@@ -271,7 +281,7 @@ theorem swap_enter_inv [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasE
     iexact Hdm
   imodintro
   iexists gd
-  iframe Ha Hopn Hc Hm Hs Hr
+  iframe Ha Hopn Hc Hm Hs Hr Hlt Hcl
   isplitr
   · ipureintro; exact ⟨hdb, rfl, hdb2.symm.trans hdb⟩
   iapply (backend.boltState_halves gd.names D).2
@@ -282,23 +292,33 @@ generation `gd` whole: both halves of bbolt's state at `Dc`, `dbRestS`, the two 
 half), the batch lock's database at `gd` again (`ownDBN`, bbolt's other half back in the commit invariant) and
 `b.mu`'s guard's quarter at `gd.db` (`genCurAt`). -/
 theorem swap_back_own [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [FsNoErrAll]
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (qn : Qp) (gd : Gen) (Dc : Data) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (qn ql : Qp) (gd : Gen) (Dc : Data) :
     cmtInv γ P W Pk ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genAt γ.db gd.k gd ∗
       genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half Dc ∗
-      bbolt.boltState gd.names 1 Dc ∗ dbRestS γ.db gd ⊢
+      bbolt.boltState gd.names 1 Dc ∗ dbRestS γ.db gd ∗ dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ⊢
     |={⊤}=> (dghostVar γ.opn (DFrac.own qn) false ∗ ownDBN gd.db γ.db gd.names Dc ∗
-      genCurAt γ.db (1 : Qp).half.half gd.db) := by
-  iintro ⟨#Hinv, Hopn, #Ha, Hb, Hm, Hs, Hst, Hr⟩
+      genCurAt γ.db (1 : Qp).half.half.half gd.db ∗ dfGen γ gd.db ∗ dghostVar γ.opn (DFrac.own ql) false) := by
+  iintro ⟨#Hinv, Hopn, #Ha, Hb, Hm, Hs, Hst, Hr, Hlt, Hcl⟩
   icases genAt_facts γ.db gd.k gd $$ Ha with %hf
   icases (backend.boltState_halves gd.names Dc).1 $$ Hst with ⟨Hst1, Hst2⟩
   imod swap_back γ P W Pk qn gd Dc hf.2.1 $$ [$Hinv $Hopn $Hb $Hm $Hs $Hst2] with ⟨Hopn, Hb, Hm, Hsw⟩
+  -- (gap 6) the lend given back at `gd`
+  icases (genCur_quarter γ.db (some gd)).1 $$ Hm with ⟨Hm8, Hm16, Hmi⟩
+  ihave Hcl : onFs (GF := GF) (bbolt.boltCloserQ gd.names (1 : Qp).half) $$ [Hcl]
+  · rw [onFs_eq]; iexact Hcl
+  imod df_return γ ql gd $$ [$Hlt $Hmi $Hcl] with ⟨Htok, Hql⟩
   imodintro
-  iframe Hopn
+  iframe Hopn Hql
   isplitl [Hb Hst1 Hr Hsw]
   · iapply ownDBN_mk gd.db γ.db gd Dc Dc rfl
     iframe Hb Ha Hst1 Hr Hsw
+  isplitl [Hm8]
+  · iapply genCurAt_mk γ.db _ gd
+    iframe Hm8 Ha
+  iunfold dfGen
+  iframe Htok
   iapply genCurAt_mk γ.db _ gd
-  iframe Hm Ha
+  iframe Hm16 Ha
 
 /-- **Forward from the swap, at a new generation** (`swap_advance`; `finishDefrag`, `backend.go`: after
 `bolt.Open(dbp, …)`, the database `db'` at the new names `nm'`, which the file holds at `Dc`): the history gets the
@@ -313,10 +333,10 @@ theorem swap_advance [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt
     cmtInv γ P W Pk ∗ dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half Dc ∗
       genHist γ.db ∗ bbolt.isBolt db' nm' ∗ bbolt.boltState nm' 1 Dc ∗ inoCur γ.db (1 : Qp).half i' ∗
-      bbolt.boltIno nm' i' ∗ bbolt.boltCloser nm' ⊢
+      bbolt.boltIno nm' i' ∗ bbolt.boltCloserQ nm' (1 : Qp).half ⊢
     |={⊤}=> ∃ gd' : Gen, ⌜gd'.db = db' ∧ gd'.names = nm'⌝ ∗ genAt γ.db gd'.k gd' ∗
       dghostVar γ.opn (DFrac.own qn) false ∗ ownDBN db' γ.db nm' Dc ∗
-      genCurAt γ.db (1 : Qp).half.half db' := by
+      genCur γ.db (1 : Qp).half.half (some gd') := by
   iintro ⟨#Hinv, Hopn, Hb, Hm, Hs, Hh, #Hdb, Hst, Hi, #Hino, Hcl⟩
   unfold genHist
   icases Hh with ⟨%m, Hh⟩
@@ -345,8 +365,7 @@ theorem swap_advance [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt
     unfold genHist
     iexists _
     iexact Hh
-  iapply genCurAt_mk γ.db _ ⟨k, db', nm'⟩
-  iframe Hm Ha
+  iexact Hm
 
 end swap
 

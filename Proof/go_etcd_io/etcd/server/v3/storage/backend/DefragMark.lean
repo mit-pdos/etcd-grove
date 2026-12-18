@@ -130,21 +130,21 @@ theorem dmarkOk_clear (γ : BNames) (P : BParams) (Dc : Data) (m0 : Option Data)
   iexact Hm
 
 /-- **`defragRes_gen`** (2a-bis B1, in place of 2a's `dmark_gen`): `defragMu`'s resource names the current generation
-`gd` (its eighth of `genCur`, its history entry: `gd.db`'s bbolt names, `isBolt`) and holds `b.db`'s quarter at `gd.db`
+`gd` (its sixteenth of `genCur` (gap 6: `dfInv` holds the other), its history entry: `gd.db`'s bbolt names, `isBolt`) and holds `b.db`'s quarter at `gd.db`
 (so `odb := b.db` under `b.mu.RLock()` reads `gd.db`, by the field's agreement). -/
 theorem defragRes_gen (γ : BNames) (P : BParams) (b : Loc) :
     defragRes (GF := GF) γ P b ⊢ ∃ gd : Gen, bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db ∗
-      genCur γ.db (1 : Qp).half.half.half (some gd) ∗ genAt γ.db gd.k gd ∗
-      (bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db -∗ genCur γ.db (1 : Qp).half.half.half (some gd) -∗
+      genCur γ.db (1 : Qp).half.half.half.half (some gd) ∗ genAt γ.db gd.k gd ∗
+      (bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db -∗ genCur γ.db (1 : Qp).half.half.half.half (some gd) -∗
         defragRes γ P b) := by
-  unfold defragRes genCurAt
-  iintro ⟨%db, Hdb, %gd, Hc, #Ha, %h⟩
+  unfold defragRes dfGen genCurAt
+  iintro ⟨%db, Hdb, ⟨%gd, Hc, #Ha, %h⟩, Htok⟩
   subst h
   iexists gd
   iframe Hdb Hc Ha
   iintro Hdb Hc
   iexists gd.db
-  iframe Hdb
+  iframe Hdb Htok
   iexists gd
   iframe Hc Ha
   ipureintro; rfl

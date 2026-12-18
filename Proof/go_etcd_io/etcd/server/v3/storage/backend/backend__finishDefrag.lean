@@ -114,7 +114,7 @@ private theorem fd_renamed (src dst : GoString) :
 
 private theorem fd_dbRestS (γv : VDB) (gd : Gen) :
     dbRestS (GF := GF) γv gd ⊢ ∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗
-      bbolt.boltCloser gd.names ∗ ⌜gd.names.lvl = 0⌝ ∗ genHist γv := by
+      bbolt.boltCloserQ gd.names (1 : Qp).half ∗ ⌜gd.names.lvl = 0⌝ ∗ genHist γv := by
   unfold dbRestS
   iintro H
   iexact H
@@ -263,8 +263,8 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hStats := fd_DBStats hStats
   replace hInfo := fd_DBInfo hInfo
   intro S ok has ne hT hR γ P W Pk Pr b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1 sizeInUse1
-    R cm wg Q qn hok hpar hsd hdgp
-  wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hdb1, Hdb2,
+    R cm wg Q qn ql hok hpar hsd hdgp
+  wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
     Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
   have hfne : FsNoErr := fsNoErr_of Sio hino hpS
@@ -286,6 +286,8 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   icases genAt_path γ.db gd.k gd $$ Hga with %hgp
   ihave #Hisb := fd_genAt_isBolt γ.db gd.k gd $$ Hga
   icases fd_dbRestS γ.db gd $$ Hrest with ⟨%i0, Hino0, #Hbino0, Hcl0, %hl0, Hhist⟩
+  -- (gap 6) the closer whole: the batch lock's half and the lent half
+  ihave Hcl0 := (bbolt.boltCloser_halves gd.names).2 $$ [$Hcl0 $Hclo]
   -- the path claim: `dbp = d/b`, its directory `J`
   icases fd_bPathQ_split γ.db dbp J $$ Hpath with ⟨%ip, Hinop, Hnp⟩
   iunfold nameAtFQJ at Hnp
@@ -392,9 +394,11 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
   have hnp : γn.ns = dbNs γn.path := by
     rw [hnpth, hdgp, hnns, ← hgf.2.1]; exact hgp
+  icases (bbolt.boltCloser_halves γn).1 $$ Hncl with ⟨Hncl, Hncl2⟩
   imod swap_advance γ P W Pk qn db' γn inew Dc hnns hnl hl0' hnp $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
     Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
   · iexact Hino1
+  obtain ⟨hgd1, hgd2⟩ := hgd'
   -- `b.db`, whole, for the store
   ihave Hdbw : bF go!"db" b ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} gd.db $$ [Hdb1 Hdb2]
   · iapply (typedPointsto_frac_add _ gd.db (bmQ 1) (1 : Qp).half.half).2
@@ -476,21 +480,25 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   · unfold bDB
     iexists gd'.k, gd'
     iframe Hga'
-    ipureintro; exact hgd'.1
+    ipureintro; exact hgd1
+  -- (gap 6) the lend given back at the new generation, with the new closer's half
+  icases (genCur_quarter γ.db (some gd')).1 $$ Hgq with ⟨Hm8, Hm16, Hmi⟩
+  ihave Hncl2 : onFs (GF := GF) (bbolt.boltCloserQ gd'.names (1 : Qp).half) $$ [Hncl2]
+  · rw [onFs_eq, hgd2]; iexact Hncl2
+  imod df_return γ ql gd' $$ [$Hlt $Hmi $Hncl2] with ⟨Htok, Hql⟩
   icases (typedPointsto_frac_add _ db' (bmQ 1) (1 : Qp).half.half).1 $$ [Hdbw] with ⟨Hdb1, Hdb2⟩
   · rw [bmQ_one_quarter]; iexact Hdbw
   imodintro
   iapply HΦ
-  iframe HQ Hopts Hopn Hpath Hfree
+  iframe HQ Hopts Hopn Hpath Hfree Hql
   isplitr
   · ipureintro; rfl
-  -- (2a-bis B1) `b.mu`'s guard and `defragMu`'s resource at the new generation, an eighth of `genCur` each
-  ihave Hgq2 : genCurAt γ.db ((1 : Qp).half.half.half + (1 : Qp).half.half.half) db' $$ [Hgq]
-  · rw [eighth_add_eighth]; iexact Hgq
-  icases (genCurAt_split γ.db (1 : Qp).half.half.half (1 : Qp).half.half.half db').1 $$ Hgq2 with ⟨Hg1, Hg2⟩
-  isplitl [Hdb1 Hg1]
-  · unfold bmGuard; iexists db'; iframe Hdb1 Hg1
-  unfold defragRes; iexists db'; iframe Hdb2 Hg2
+  -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
+  -- at the new generation
+  isplitl [Hdb1 Hm8]
+  · unfold bmGuard; iexists db'; iframe Hdb1; rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm8 Hga'
+  unfold defragRes; iexists db'; iframe Hdb2; unfold dfGen; iframe Htok
+  rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm16 Hga'
 
 end proof
 

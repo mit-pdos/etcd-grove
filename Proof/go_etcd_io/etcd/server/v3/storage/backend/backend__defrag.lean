@@ -43,7 +43,7 @@ theorem backend.backend.defrag.wp_proof
   -- (#92 landing 2a-bis, B1) `defragMu`'s mutex is `isBackend`'s
   ihave #Hdm := isBackendS_defragMuOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
   iunfold defragMuOk at Hdm
-  icases Hdm with ⟨%γm, #Hmx⟩
+  icases Hdm with ⟨%γm, #Hmx, -⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto

@@ -510,6 +510,13 @@ theorem boltCloserQ_split (γ : BoltName) (q1 q2 : Qp) :
     iapply (typedPointsto_frac_add _ γ.path q1.half q2.half).2
     iframe Hp1 Hp2
 
+/-- (gap 6) The closer token is two half shares. -/
+theorem boltCloser_halves (γ : BoltName) :
+    boltCloser (GF := GF) γ ⊣⊢ boltCloserQ γ (1 : Qp).half ∗ boltCloserQ γ (1 : Qp).half := by
+  rw [boltCloser_eq]
+  conv => lhs; rw [← Qp.half_add_half 1]
+  exact boltCloserQ_split γ _ _
+
 @[instance] theorem boltImageRcpt_persistent (bs : List w8) :
     Persistent (boltImageRcpt (GF := GF) bs) := by
   unfold boltImageRcpt; infer_instance

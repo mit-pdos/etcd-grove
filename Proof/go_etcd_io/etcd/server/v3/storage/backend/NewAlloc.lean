@@ -990,7 +990,8 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
     defragFldPre b ∗
-    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
+    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ∗
+    onFs (bbolt.boltCloserQ γd (1 : Qp).half) ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGInH G γ P W Pk Pkh K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -999,8 +1000,14 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive, Hrdr,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
-    #Hdcc, Hdco, Hsrz, Hdfz, #Hdfp, Hsrdb, Hdfg⟩
+    #Hdcc, Hdco, Hsrz, Hdfz, #Hdfp, Hsrdb, Hdfg, Hclh⟩
   icases rdRest_lvl γd $$ Hrdr with ⟨Hrdr, %hl0⟩
+  -- (gap 6) `defragRes`'s eighth of the current generation: a sixteenth for it, a sixteenth with the closer's other
+  -- half for `dfInv`'s open case (`dfAt`, at the batch lock's generation)
+  ihave Hdfg2 : genCurAt γv ((1 : Qp).half.half.half.half + (1 : Qp).half.half.half.half) db $$ [Hdfg]
+  · rw [Qp.half_add_half]; iexact Hdfg
+  icases (genCurAt_split γv _ _ db).1 $$ Hdfg2 with ⟨Hdfg, Hdfa⟩
+  icases dfAt_mk γv db db γd D $$ [$Hdfa $Hown $Hclh] with ⟨Hdfa, Hown⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
   imod ghost_map_alloc_empty (K := Nat) (V := Qp) with ⟨%go, Hgo⟩
@@ -1152,15 +1159,23 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · unfold bDBAt; iframe Hbdb Hbfile0
   -- (#92 landing 2a-bis, B1) `b.defragMu`, its resource `b.db`'s fourth quarter and an eighth of the current
   -- generation (`defragRes`), in `isBackend`'s file conjunct (`defragMuOk`)
-  imod sync.init_Mutex (defragRes γ P b) ⊤ (bF go!"defragMu" b) $$ [Hdfz] [Hsrdb Hdfg] with #Hdfmx
+  -- (gap 6) the closer's lend token and `dfInv`, open
+  imod ghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γL, HL⟩
+  icases (ghostVar_split_half (GF := GF) γL 1 (none : Option Qp)).1 $$ HL with ⟨HL1, HL2⟩
+  imod inv_alloc dfN ⊤ (dfBody γ γL) $$ [Hdfa HL2] with #Hdfi
+  · inext; iunfold dfBody; ileft; iframe Hdfa HL2
+  ihave #Hdfi' : dfInv γ γL $$ []
+  · unfold dfInv; iexact Hdfi
+  imod sync.init_Mutex (defragRes γ P b) ⊤ (bF go!"defragMu" b) $$ [Hdfz] [Hsrdb Hdfg HL1] with #Hdfmx
   · iexact Hdfz
-  · inext; unfold defragRes; iexists db; iframe Hsrdb Hdfg
+  · inext; unfold defragRes; iexists db; iframe Hsrdb; unfold dfGen; iframe Hdfg; unfold dfTok
+    iexists γL; iframe Hdfi' HL1
   ihave #Hpathc : (∃ path' : GoString, bFile γ path' ∗ dbFile db γ.db path' ∗ defragMuOk γ P b ∗
       defragFldOk γ b) $$ []
   · iexists path
     iframe Hbfile0 Hdbfile
     isplitr
-    · unfold defragMuOk; iexact Hdfmx
+    · unfold defragMuOk; icases Hdfmx with ⟨%γm, #Hmx⟩; iexists γm; iframe Hmx; iexists γL; iexact Hdfi'
     iapply defragFldOk_intro γ b $$ [Hdfp Hsrg]
     iframe Hdfp Hsrg
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
@@ -1507,7 +1522,8 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
     defragFldPre b ∗
-    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
+    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ∗
+    onFs (bbolt.boltCloserQ γd (1 : Qp).half) ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMGIn G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1555,7 +1571,8 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
     defragFldPre b ∗
-    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
+    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ∗
+    onFs (bbolt.boltCloserQ γd (1 : Qp).half) ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMG G γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1606,7 +1623,8 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
     defragFldPre b ∗
-    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
+    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ∗
+    onFs (bbolt.boltCloserQ γd (1 : Qp).half) ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKMIn γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
@@ -1676,7 +1694,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     bF go!"safeRangeDeleteMu" b ↦ (zero_val sync.RWMutex) ∗ bF go!"defragMu" b ↦ (zero_val sync.Mutex) ∗
     defragFldPre b ∗
-    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ⊢
+    bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ genCurAt γv (1 : Qp).half.half.half db ∗
+    onFs (bbolt.boltCloserQ γd (1 : Qp).half) ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γv⌝ ∗ bFile γ path ∗ newPostKM γ P W Pk K b D md.tagOf Pr Hk ∗
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗

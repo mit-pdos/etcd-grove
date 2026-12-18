@@ -82,7 +82,7 @@ private theorem bbolt.kvGlue_Open
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames), (⌜u = false⌝ -∗ dbOptsV γv) ∗
-          ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+          ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
           dbFile db γv path ∗ bPath γv path }} := by
   intro hT hR path mode opts dq o u D hpm
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -126,7 +126,7 @@ private theorem bbolt.kvGlue_Open
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
     icases (backend.boltState_halves γ D).1 $$ Hst with ⟨Hst, Hsh⟩
-    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha, Hclh⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
@@ -148,7 +148,7 @@ private theorem bbolt.kvGlue_Open
       rw [hv3, onFs_some hfs]
       imodintro
       iexact Hs
-    iframe Hown Hgq Hdb
+    iframe Hown Hgq Hclh Hdb
     isplitl [Hc2 Hsh]
     · unfold dbHalfN
       iexists gd
@@ -197,7 +197,7 @@ theorem backend.newBackend.wp_core
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
-            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName) (gd : Gen), γ.db.ns = dbNs cfg.Path' →
       Cs i0 γ.db ∗ cmtFresh γ P D ∗
@@ -298,7 +298,7 @@ theorem backend.newBackend.wp_core
     refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1, ?_⟩
     · simp only []; exact HP.2.2.2.1
     · simp only []; exact HP.2.2.2.2
-  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
+  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hclh, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
   -- (#92 landing 2a-bis, B4 (b)) the options `Open` gave back, kept for the defragmentation (`defragFldPre`)
   icases Hboc with ⟨%xo, %hxo, Hboc⟩
@@ -387,7 +387,7 @@ theorem backend.newBackend.wp_core
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g gd hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg Hclh]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe
@@ -435,20 +435,20 @@ private theorem bbolt.kvGlue_OpenP
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ dbHalf γv D ∗
-        tagIno γv ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗
+        tagIno γv ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗
         wrTok γ ∗ isDB db γ ∗ dbFile db γv cfg.Path' ∗ (bPath γv cfg.Path' ∗
         (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γv)) }} := by
   intro mode opts dq o hpm
   iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
   wp_apply (bbolt.kvGlue_Open h cfg.Path' mode opts dq o cfg.UnsafeNoFsync' D hpm) $$ [$Hpkg $Hf $Hbo $Hlog]
-    as %db %err ⟨Hbo, %He, %γv, %γ, Hsy, Hown, Hhalf, Hgq, Hwr, #Hdb, #Hdbf, Hbp⟩
+    as %db %err ⟨Hbo, %He, %γv, %γ, Hsy, Hown, Hhalf, Hgq, Hclh, Hwr, #Hdb, #Hdbf, Hbp⟩
   · ipureintro; exact Hok
   iapply HΦ
   iframe Hbo
   isplitr
   · ipureintro; exact He
   iexists γv, γ, 0
-  iframe Hown Hgq Hwr Hdb Hdbf Hbp Hsy
+  iframe Hown Hgq Hclh Hwr Hdb Hdbf Hbp Hsy
   isplitl [Hhalf]
   · unfold dbHalf; iexists γ; iexact Hhalf
   unfold tagIno BModeF.at BMode.tagOf
@@ -506,7 +506,7 @@ private theorem bbolt.kvGlue_OpenC
         ((∃ (nm : DBNames) (gd : Gen) (gh : GName), ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
           (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
           genCur γv (1 : Qp).half (some gd) ∗ onFs iprop(bbolt.boltIno nm i0)) ∗ Z) ∗
-        tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗
+        tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γv path ∗ ((∃ oc, Qo (oc, i0)) ∗
         onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗ inoCur γv (1 : Qp).half i0) }} := by
   intro mode opts dq o hpm
@@ -616,7 +616,7 @@ private theorem bbolt.kvGlue_OpenC
     obtain ⟨hns, hl0, hci, hpth⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
-    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha, Hclh⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
@@ -626,7 +626,7 @@ private theorem bbolt.kvGlue_OpenC
     isplitr
     · ipureintro; exact He
     iexists γv, γ, i
-    iframe Hown Hgq Hdb
+    iframe Hown Hgq Hclh Hdb
     isplitl [Hgh HZ Hc2]
     · iframe HZ
       iexists γ, gd, gh
@@ -784,7 +784,7 @@ theorem backend.newBackend.wp_coreGH
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
-            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName) (gd : Gen), γ.db.ns = dbNs cfg.Path' →
       Cs i0 γ.db ∗ cmtFresh γ P D ∗
@@ -878,7 +878,7 @@ theorem backend.newBackend.wp_coreGH
     refine ⟨OptsM.ok_withLogger o _ Hok.1 ⟨_, lc, rfl, rfl⟩, ?_, Hok.2.1, ?_⟩
     · simp only []; exact HP.2.2.2.1
     · simp only []; exact HP.2.2.2.2
-  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hwr, #Hdb, #Hdbfile, HY⟩
+  icases Hres with ⟨%Herr, %γv, %γd, %i0, Hown, Hhalf, #Hti, Hgq, Hclh, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
   -- (#92 landing 2a-bis, B4 (b)) the options `Open` gave back, kept for the defragmentation (`defragFldPre`)
   icases Hboc with ⟨%xo, %hxo, Hboc⟩
@@ -961,7 +961,7 @@ theorem backend.newBackend.wp_coreGH
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g gd hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg Hclh]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe
@@ -1017,7 +1017,7 @@ theorem backend.newBackend.wp_coreG
       {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
           (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ Cs i0 γv ∗
-            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+            tagIno γv (md.at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
             dbFile db γv cfg.Path' ∗ Y i0 γv }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName) (gd : Gen), γ.db.ns = dbNs cfg.Path' →
       Cs i0 γ.db ∗ cmtFresh γ P D ∗

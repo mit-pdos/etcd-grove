@@ -74,7 +74,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (b t rt bo tmpdb tx0 : Loc) (dqo : DFrac) (o : bbolt.OptsM)
     (gd : Gen) (Dc : Data) (J it : Ino) (γt : bbolt.BoltName) (νt : Nat) (st : Bool)
     (tdbp dbp : GoString) (now : _root_.Perennial.time.Time) (size1 sizeInUse1 : w64)
-    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn : Qp),
+    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp),
   o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp → dbp = gd.names.path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗
@@ -85,6 +85,8 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
       genAt γ.db gd.k gd ∗ dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗
       swpTok γ.db (1 : Qp).half Dc ∗ bbolt.boltState gd.names 1 Dc ∗ dbRestS γ.db gd ∗
+      -- (gap 6) the closer's half lent at the swap stop (`swap_enter_inv`), and its lend token
+      dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
       -- `b.db`, whole
       bF go!"db" b ↦{DFrac.own (bmQ 1)} gd.db ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db ∗
       -- the path claim
@@ -105,7 +107,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
       (Val #tmpdb)) (Val #tdbp)) (Val #dbp)) (Val #now)) (Val #size1)) (Val #sizeInUse1))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErr bo dqo o ∗
       dghostVar γ.opn (DFrac.own qn) false ∗ bPathQ γ.db dbp 1 J ∗ fileFreeQ tdbp 1 ∗
-      bmGuard γ.db b 1 ∗ defragRes γ P b }}
+      bmGuard γ.db b 1 ∗ defragRes γ P b ∗ dghostVar γ.opn (DFrac.own ql) false }}
 
 end spec
 

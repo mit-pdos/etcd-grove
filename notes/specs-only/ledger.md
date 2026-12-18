@@ -61217,3 +61217,32 @@ Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: gap 9).
 
 Decision: approved (coordinator-E, #92, 2026-12-18, gap 6); applied, untrusted. The accessor form replaced by the
 plain triple at any share, for the reason above.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the closer token's lent half, `dfInv` (gap 6, step 2; branch `defrag-2abis/2026-12-18`)
+
+- **Definitions** (`InvBackend.lean`, untrusted): `dfInv γ γL`, an invariant (`bN.@"dfclo"`) in three states: open (`dfAt
+  γ.db`: the current generation's sixteenth of `genCur`, its history entry and half of its closer token,
+  `bbolt.boltCloserQ gd.names ½`; and half of a lend token `γL` at `none`), lent (`γL`'s half at `some f` and the
+  lender's share `f` of the open flag) and closed (`bStopped`, the swap's data whole, `γL`'s half at `none`).
+  `dfTok γ` (`γL`'s other half at `none`, with its invariant), `dfLentTok γ f` (at `some f`), `dfGen γ db` (`defragRes`
+  but `b.db`'s quarter: a sixteenth of `genCur` at `db`, `dfTok`). **Changed:** `defragRes` holds `genCurAt ⅟16` and
+  `dfTok` (was `genCurAt ⅛`); `defragMuOk` adds `∃ γL, dfInv γ γL` (for `Close`); `dbRestF`/`dbRestS` hold
+  `boltCloserQ gd.names ½` (was `boltCloser`).
+- **Laws** (`DefragClo.lean`, new, defs tier): `df_lend`, `df_return`, `df_close`, `cmtInv_stopped`, `genCur_quarter`,
+  and the non-blocking `Path` law `dfGen_path`.
+- **Specs.** `finishDefrag.spec`: a new parameter `ql : Qp`; pre adds `dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names ½`
+  (the swap's lent token and the old generation's lent closer half, from `swap_enter_inv`); post adds
+  `dghostVar γ.opn (DFrac.own ql) false` (the lend returned at the new generation). Laws: `swap_enter_inv` takes
+  `b.mu`'s `genCurAt ⅛ db'`, `dfGen γ db'` and `dghostVar γ.opn (own ql) false` in place of `genCurAt ¼ db'`, and also
+  gives `dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names ½`; `swap_back_own` takes those two and gives `genCurAt ⅛ gd.db ∗
+  dfGen γ gd.db ∗ dghostVar γ.opn (own ql) false` in place of `genCurAt ¼ gd.db`; `swap_advance` takes `boltCloserQ nm' ½`
+  (was `boltCloser nm'`) and gives `genCur γ.db ¼ (some gd')` (was `genCurAt ¼ db'`); `defragRes_gen` at a sixteenth.
+- **Defect.** The non-blocking defragmentation's `b.db.Path()` needs a share of the closer token outside the batch
+  lock, and the read is not atomic (step 1's entry): a reader lends the invariant's half for the call.
+- **Polarity.** Untrusted definitions and proved laws/specs; no axiom states or reaches them (`etc/tcb-baseline.txt`
+  names none of `defragRes`, `defragMuOk`, `dbRestF`, `finishDefrag`). No crash-only definition changes: crash-mode
+  `Close` (`kvGlue_DB__CloseK`) derives `bStopped` from `cmtInvLastR` before the call (`wp_ncfupd` for the crash token;
+  a proof-only edit), as plain `Close` does from `cmtInv` (`cmtInv_stopped`).
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 6, revised step 2); applied, untrusted.

@@ -833,7 +833,8 @@ exclusion is the open token: a defragmentation holds `bOpen γ qo` and `Close` t
 **Step 1 (built, ledger "bbolt's fractional closer token").** `bbolt.boltCloserQ γ q` (`boltCloser = boltCloserQ γ 1`,
 shares split and join) and `DB.Path.spec` at any share.
 
-**Step 2 (not built: the approved accessor design is not provable; a revised design for coordinator-E).** The approved
+**Step 2 (built 2026-12-18 as revised below, approved by coordinator-E; ledger "the closer token's lent half,
+`dfInv`"; laws in `backend/DefragClo.lean`).** The approved
 step put the backend's share of the closer token in an invariant (inside `defragMuOk`) and read it through an
 atomic-accessor `DB.Path` spec. The read is not atomic: Goose's load of `db.path` is Perennial's non-atomic read
 (`StartRead`, then `FinishRead`), so the share is held, in its reading state, across two steps, and no invariant can be
@@ -855,5 +856,8 @@ refute the marker:
 - the non-blocking `Path` law, for `createDefragTmpDB.spec`'s parameter triple: `{{ bOpen γ q ∗ dfGen γ b db }}
   db.Path() {{ RET #path; bOpen γ q ∗ dfGen γ b db }}` at `bFile γ path`, `dfGen` being `defragRes` but its `b.db`
   points-to (the callee takes that apart).
-This changes the in-flight provers' interface (`defragRes`'s shape, `swap_enter_inv`'s and `swap_back_own`'s inputs,
-`finishDefrag.spec`'s pre), so it waits for coordinator-E.
+As built: the lend's mark is a share `f` of the open flag (`dghostVar γ.opn (own f) false`); `swap_enter_inv` takes
+`b.mu`'s `genCurAt ⅛ db'`, `dfGen γ db'` and that share and gives `dfLentTok γ ql ∗ boltCloserQ gd.names ½`;
+`swap_back_own` and `finishDefrag.spec` take those and give back `dfGen` (in `defragRes`) and the share. `Close`
+derives `bStopped` from the commit invariant (`cmtInv_stopped`; in crash mode in `kvGlue_DB__CloseK`, under the crash
+token, from `cmtInvLastR`'s stopped case, with no crash definition changed).

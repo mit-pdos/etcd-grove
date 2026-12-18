@@ -14,7 +14,8 @@ bbolt's `Open.spec` at the holder `file`). At the file extension's instances wit
 Pre:
 - `b.db` at a share `q` (the defragmentation's: `safeRangeDeleteMu`'s write side, or `b.mu`'s guard),
   given back; the live database's path through a **parameter triple** for the one `db.Path()`, which
-  returns `child d bn0` under the caller's `Rp` (the caller discharges it with bbolt's `DB.Path.spec`);
+  returns `child d bn0` under the caller's `Rp` (the caller discharges it with bbolt's `DB.Path.spec`, or, outside
+  the batch lock, with `dfGen_path`, `DefragClo.lean`: gap 6);
 - the options: `b.bopts`'s field, persistent (the backend never writes it after `newBackend`; `isBackend`
   holds no points-to of it yet: the caller provides it), and the options themselves at `dqo`
   (`optsAtNoErr`: what `Open` asks, the copy changing only `OpenFile`, `Mlock`, `NoSync`), given back,
