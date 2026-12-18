@@ -1036,9 +1036,13 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   -- half beside it (`rtBL`)
   imod ghostVar_alloc (γd : DBNames) with ⟨%ginm, Hinm⟩
   icases gv_halves ginm _ $$ Hinm with ⟨Hinm1, Hinm2⟩
+  -- (#92 landing 2a) the defragmentation mark, unset, at the database; the delete variable, nothing deleted
+  imod ghostVar_alloc ((db, none) : Loc × Option Data) with ⟨%gdmark, Hdmark⟩
+  imod ghostVar_alloc (some (dlR P (∅ : GMap (GoString × GoString) GoString)) :
+    Option (GMap (GoString × GoString) GoString)) with ⟨%gdpd, Hdpd⟩
   let γ : BNames := ⟨γv, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm, gdmark, gdpd⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
