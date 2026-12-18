@@ -95,7 +95,7 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
-    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γo : DBNames)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γo : VDB)
     (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
     (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF)

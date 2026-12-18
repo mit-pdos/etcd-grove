@@ -89,7 +89,7 @@ then the supply outright, which at `rt = 0` no caller could give), and a frame `
 def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (Ir : BNames → IProp GF := fun _ => iprop(True))
     (Qm : BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
@@ -119,7 +119,7 @@ caller's tie law (`recoverSnapshot.specAtM`). -/
 def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF) (Ir : BNames → IProp GF := fun _ => iprop(True))
@@ -222,7 +222,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
     (CP : w64 → w64 → w64 → IProp GF) (γA : ApplyNames) (s : ApplyState) (rt : w64)
     (γo : BNames) (Po : BParams)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
+    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : VDB)
     (R' Kr Rh : IProp GF) (Lk : TLink GF) (Ir : BNames → IProp GF) (Qm : BNames → w64 → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
@@ -250,7 +250,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
       (∀ (p : w64 × w64) (md : SnapshotMetadataM),
         ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1⌝ -∗
         Tk p.1 -∗ Rh -∗ £ 1 -∗
-        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
           (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗
           ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
             recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1)) }}
@@ -294,7 +294,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
-              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
                 (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗ Y ∗ K1 ∗
               (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗
               ∃ (b : Loc) (γB : BNames), ⌜be = rsbBe b⌝ ∗
@@ -337,7 +337,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
     (CP : w64 → w64 → w64 → IProp GF) (γA : ApplyNames) (s : ApplyState) (rt : w64)
     (γo : BNames) (Po : BParams)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
+    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : VDB)
     (R' Kr Rh : IProp GF) (Lk : TLink GF) (Ir : BNames → IProp GF) (Qm : BNames → w64 → IProp GF)
     -- (R14, G-R13a) the frame the files are read through, lent by `Rh`
     (Q : IProp GF)
@@ -383,7 +383,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
       (∀ (p : w64 × w64) (md : SnapshotMetadataM),
         ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1⌝ -∗
         Tk p.1 -∗ Rh -∗ £ 1 -∗
-        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
           (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF), ⌜π1.m0.1 = p.1 ∧ fracRest c1R s1R⌝ ∗
           ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
             recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1R s1R FR c2 s2 (bmR p D1) (QcR p)
@@ -436,7 +436,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
-              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
                 (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗ Y ∗ K1 ∗
               (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗
               ∃ (is : Fs.Ino) (b : Loc) (γB : BNames) (i0 : Fs.Ino), ⌜be = rsbBe b⌝ ∗
@@ -503,7 +503,7 @@ abbrev wal.ValidSnapshotEntries.specFilesAtB (nt : Bool)
 def recSnapPreMPr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -523,7 +523,7 @@ open Iris.ProofMode in
 theorem recSnapPreM_Pr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -568,7 +568,7 @@ abbrev recoverSnapshot.specAtMPr (nt : Bool)
     (CP : w64 → w64 → w64 → IProp GF) (γA : ApplyNames) (s : ApplyState) (rt : w64)
     (γo : BNames) (Po : BParams)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
+    (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : VDB)
     (R' Kr Rh : IProp GF) (Lk : TLink GF) (Ir : BNames → IProp GF) (Qm : BNames → w64 → IProp GF)
     (Q : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
@@ -608,7 +608,7 @@ abbrev recoverSnapshot.specAtMPr (nt : Bool)
       (∀ (p : w64 × w64) (md : SnapshotMetadataM),
         ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1⌝ -∗
         Tk p.1 -∗ Rh -∗ £ 1 -∗
-        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
           (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF)
           (PrRev : BNames → GMap GoString BktData → IProp GF) (HkRev : BNames → Data → IProp GF),
           ⌜π1.m0.1 = p.1 ∧ fracRest c1R s1R ∧ RevOk PrRev HkRev⌝ ∗
@@ -662,7 +662,7 @@ abbrev recoverSnapshot.specAtMPr (nt : Bool)
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
-              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
                 (R1 K1 : IProp GF) (PrRev : BNames → GMap GoString BktData → IProp GF) (HkRev : BNames → Data → IProp GF),
                 ⌜π1.m0.1 = p.1 ∧ RevOk PrRev HkRev⌝ ∗ Y ∗ K1 ∗
               (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
-    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : VDB)
     (R' : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   (o.map SnapMetaC.model).getD metaZero = md →

@@ -60,7 +60,7 @@ private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)

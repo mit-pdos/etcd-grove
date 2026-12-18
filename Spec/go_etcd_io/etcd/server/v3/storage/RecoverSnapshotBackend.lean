@@ -61,7 +61,7 @@ backend path's name (`bPath γd`, the old backend's file) and `openPre` for the 
 file's data `D`, with the hooks `hk`. -/
 def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) : IProp GF :=
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
   -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
   iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
@@ -91,7 +91,7 @@ the renamed name at `J`. ((O2′), 2026-12-05, provisional OK coordinator-E #50 
 BMode`), `openPre` at every mode of it, the continuation's file input at `bm is`. -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
@@ -121,7 +121,7 @@ of `D0` (`backend.go`: the read at `:109`, the comparison at `:111`, `Close` at 
 `rsbRecPreM`'s update ignores both (`rsbRecPreM_Q`, at every `Tie`). -/
 def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
@@ -145,7 +145,7 @@ def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
 /-- (M′) **The plain bundle at the whole token** (`snapHeldQ_one`). -/
 theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
     rsbRecPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c2 s2 bm Qc Qo Qr ⊢
@@ -168,7 +168,7 @@ theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
 /-- The plain caller's bundle is the plain mode's, at the plain update and continuation. -/
 theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) :
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF) :
     rsbRecPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' ⊢
       rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
@@ -231,7 +231,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop),
@@ -280,7 +280,7 @@ opener `(Pr, Hk)`**: `isBackendS`, `isStopChansM`, and `commitReq` at `Pr0`, and
 gives it at the trivial ones (`rsbRecPreMQ_Pr`, via `openPreR_of_openPre`). -/
 def rsbRecPreMQPr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
@@ -304,7 +304,7 @@ def rsbRecPreMQPr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk :
 /-- (I-B, I-L, Track (ii)) **`rsbRecPreMQ` gives `rsbRecPreMQPr` at the trivial `Pr0`, `Pr`, `Hk`** (`openPreR_of_openPre`). -/
 theorem rsbRecPreMQ_Pr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
@@ -334,7 +334,7 @@ abbrev storage.RecoverSnapshotBackend.specPr : Prop :=
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
@@ -402,7 +402,7 @@ abbrev storage.RecoverSnapshotBackend.specPrIn : Prop :=
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)

@@ -31,7 +31,7 @@ theorem storage.RecoverSnapshotBackend.spec_plain
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
-    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF),
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' Kr Rh : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
