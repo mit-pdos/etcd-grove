@@ -66,7 +66,7 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     simp only [backend.fileAtQ, backend.bPathQ, backend.fileFreeQ, backend.renamed, backend.fileAtI,
       backend.renStep, onFs_some hfs, backend.nameAtFQ, backend.nameAtFQJ, backend.fileFreeFQ, backend.renameEntF]
     obtain ⟨Sio, hino, hpS, h1, h2⟩ := nex.ok
-    iintro %Φ ⟨Hs, ⟨%i', #Hino, Hd⟩, Hst⟩ HΦ
+    iintro %Φ ⟨Hs, ⟨%i', -, Hd⟩, Hst⟩ HΦ
     icases Hst with (%hn | Hst)
     · rw [hfs] at hn; cases hn
     icases Hs with ⟨%i, ⟨%R, %d, %bs, %dq, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hf⟩
@@ -111,7 +111,7 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     icases (hj1 h).1 $$ Hn with ⟨Hn1, Hr1⟩
     icases (hj2 hh).1 $$ Hn' with ⟨Hn2, Hr2⟩
     -- ((a)) the file part passed to the caller's update
-    ihave Hau := Hst $$ %R %d %bs %bt %i %i' %h %hh %(c1.half) %(c2.half) [] Hino Hr1 Hr2 Hf
+    ihave Hau := Hst $$ %R %d %bs %bt %i %i' %h %hh %(c1.half) %(c2.half) [] Hr1 Hr2 Hf
     · ipureintro; exact ⟨rfl, rfl, hbs, hbt, hi, hi'⟩
     have hne : Fs.FsNoErrOn (· = Fs.child d bt) := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
     wp_apply (hcore d bs d bt j j i (.only [bs]) (.only [bt]) R DFrac.discard DFrac.discard h hh c1.half (backend.fracPlus c1.half s1)

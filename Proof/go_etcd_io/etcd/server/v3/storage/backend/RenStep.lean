@@ -87,11 +87,11 @@ with it a caller knowing `dst = child d' b'` learns `bt = b'` (`child`'s injecti
 2026-12-09, #92 H7-lend, ledger "`renStep`'s source directory") The source's directory is the destination's `j'` too
 (`os.Rename.spec`'s two names are in one directory, `parentOf src = parentOf dst`): until then the update's own binder, so
 a caller holding a share of the source's claim could not join it to code's. -/
-def renStep (src dst : GoString) (γ : DBNames) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF) : IProp GF :=
+def renStep (src dst : GoString) (γ : VDB) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF) : IProp GF :=
   iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
     ⌜src = child d bs ∧ dst = child d bt ∧ NameOk bs ∧ NameOk bt ∧ h.cur !! bs = some (.file is) ∧
       h'.cur !! bt = some (.file i0)⌝ -∗
-    bbolt.boltIno γ i0 -∗ osNames j' (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
+    osNames j' (.only [bs]) (DFrac.own l1) h -∗ osNames j' (.only [bt]) (DFrac.own l2) h' -∗
     F is -∗ osAUnc iprop(osNames j' (.only [bs]) (DFrac.own (fracPlus l1 s1)) h ∗
         osNames j' (.only [bt]) (DFrac.own (fracPlus l2 s2)) h')
       (renFileOut j' j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
@@ -137,8 +137,8 @@ def fileAtQ (path : GoString) (q : Qp) (F : Ino → IProp GF) : IProp GF :=
 /-- `bPath` at code's fraction `q` of the claim ((F)), in the directory `J` ((J1), 2026-12-05, etcd-grove-03 #50
 7442029890: generalized in place with the directory named, for `renStep`'s update to join a caller's share of the claim
 at a known directory; until then the directory was existential, `nameAtFQ`'s). -/
-def bPathQ (γ : DBNames) (path : GoString) (q : Qp) (J : Ino) : IProp GF :=
-  onFs iprop(∃ i : Ino, bbolt.boltIno γ i ∗ nameAtFQJ path q i J)
+def bPathQ (γ : VDB) (path : GoString) (q : Qp) (J : Ino) : IProp GF :=
+  onFs iprop(∃ i : Ino, inoCur γ q.half i ∗ nameAtFQJ path q i J)
 
 /-- `fileFree` at code's fraction `q` of the claim ((F)). -/
 def fileFreeQ (path : GoString) (q : Qp) : IProp GF := onFs (fileFreeFQ path q)
@@ -146,7 +146,7 @@ def fileFreeQ (path : GoString) (q : Qp) : IProp GF := onFs (fileFreeFQ path q)
 theorem nameAtFQ_one [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (i : Ino) :
     nameAtFQ (GF := GF) path 1 i = nameAtF path i := rfl
 /-- ((J1)) The whole claim is `bPath`, in some directory. -/
-theorem bPath_bPathQ (γ : DBNames) (path : GoString) : bPath (GF := GF) γ path ⊣⊢ ∃ J : Ino, bPathQ γ path 1 J := by
+theorem bPath_bPathQ (γ : VDB) (path : GoString) : bPath (GF := GF) γ path ⊣⊢ ∃ J : Ino, bPathQ γ path 1 J := by
   unfold bPath bPathQ
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
@@ -156,11 +156,11 @@ theorem bPath_bPathQ (γ : DBNames) (path : GoString) : bPath (GF := GF) γ path
   · letI := S; letI := ok; letI := has
     simp only [onFs_some hfs, ← nameAtFQ_one]
     constructor
-    · iintro ⟨%i, #Hb, Hn⟩
+    · iintro ⟨%i, Hb, Hn⟩
       icases (nameAtFQ_J path 1 i).1 $$ Hn with ⟨%J, Hn⟩
       iexists J, i
       iframe Hb Hn
-    · iintro ⟨%J, %i, #Hb, Hn⟩
+    · iintro ⟨%J, %i, Hb, Hn⟩
       iexists i
       iframe Hb
       iapply (nameAtFQ_J path 1 i).2
@@ -195,7 +195,7 @@ theorem fileAtI_fileAt (path : GoString) (i J : Ino) (D : Data) :
 
 /-- **The plain caller's update** (see the file header): it keeps the fractions it is given, and commits unchanged,
 the file passed through. -/
-theorem renStep_plain (src dst : GoString) (γ : DBNames) (J : Ino) (F : Ino → IProp GF) :
+theorem renStep_plain (src dst : GoString) (γ : VDB) (J : Ino) (F : Ino → IProp GF) :
     ⊢ renStep (GF := GF) src dst γ none none J F F := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · unfold renStep
@@ -203,7 +203,7 @@ theorem renStep_plain (src dst : GoString) (γ : DBNames) (J : Ino) (F : Ino →
   · unfold renStep
     iright
     simp only [onFs_some hfs]
-    iintro %R %d %bs %bt %is %i0 %h %h' %r1 %r2 %_ #_ H1 H2 HF
+    iintro %R %d %bs %bt %is %i0 %h %h' %r1 %r2 %_ H1 H2 HF
     simp only [fracPlus]
     iapply osAUnc_coiter _ _ _ iprop((osNames J (.only [bs]) (DFrac.own r1) h ∗
         osNames J (.only [bt]) (DFrac.own r2) h') ∗ F is) $$ [] [$H1 $H2 $HF]

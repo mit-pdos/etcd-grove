@@ -272,9 +272,9 @@ theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF :=
   iapply (hRL γ P W Pk Pr b rt qo) $$ %Φ [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
-  iintro ⟨%rtx, %rv, Hh, Ho⟩
+  iintro ⟨%rtx, %nm, %rv, Hh, Ho⟩
   iapply HΦ
-  iexists rtx, rv
+  iexists rtx, nm, rv
   iframe Hh Hl Ho
 
 /-- **The reader ends its read** (glue): `RUnlock` gives the slot back, the pool the thread token. -/

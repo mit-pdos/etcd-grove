@@ -59,7 +59,7 @@ claim on `dst` is in the directory `J` (`bPathQ γ dst c2 J`), the caller's upda
 (`renStep … J F Qr`) and the renamed name comes back at `J` (`fileAtI dst c2 is J Qr`), so that a caller whose row keeps
 a share of the claim in a directory it knows can join the two; a plain caller takes `J` from `bPath_bPathQ`. -/
 abbrev os.Rename.spec : Prop :=
-  ∀ (src dst : GoString) (F : Fs.Ino → IProp GF) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (J : Fs.Ino)
+  ∀ (src dst : GoString) (F : Fs.Ino → IProp GF) (γ : VDB) (c1 c2 : Qp) (s1 s2 : Option Qp) (J : Fs.Ino)
     (Qr : Fs.Ino → IProp GF),
   parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
   {{ fileAtQ (GF := GF) src c1 F ∗ bPathQ γ dst c2 J ∗ renStep src dst γ s1 s2 J F Qr }}

@@ -310,11 +310,11 @@ theorem backend.guarded_RLock (hRL : backend.readTx.RLock.spec (GF := GF) (hG :=
   iapply (hRL γ P W Pk (fun _ => iprop(True)) b rt (f q)) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
-  iintro ⟨%rtx, %rv, Hh, Ho⟩
+  iintro ⟨%rtx, %nm, %rv, Hh, Ho⟩
   imod Hback $$ Ho with Hg
   imodintro
   iapply HΦ
-  iexists rtx, rv
+  iexists rtx, nm, rv
   iframe Hh Hg
 
 end guarded
