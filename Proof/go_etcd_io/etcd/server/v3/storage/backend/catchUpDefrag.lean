@@ -145,7 +145,7 @@ private theorem cuMix_end (D Dt : Data) (lk : GMap GoString GoString) (C : Data)
     cases ht : Dt.lookup x with
     | none => rfl
     | some m =>
-      obtain ⟨md, hmd, -⟩ := hok.2.2 x m ht
+      obtain ⟨md, hmd, -⟩ := hok.2 x m ht
       rw [hD] at hmd; cases hmd
 
 /-- A bucket's copy `bk` of the live bucket `md` after the `i`-th entry: its entries are `md`'s, every
@@ -450,6 +450,7 @@ theorem catchUpDefrag.wp_proof
   · iframe Htt Ht
   have hD0 : D0 = Dt := Hb0 rfl
   subst D0
+  icases persistent_entails_right (bbolt.boltTx_names tx γo 1 D) $$ Htx with ⟨%hnames, Htx⟩
   icases (cu_tx_split tx γo (TxView.ro D)).1 $$ Htx with ⟨Htx, Hpl⟩
   ihave Hpool := cuPool_new tx γo (TxView.ro D) tmptx $$ Hpl
   wp_apply hCursor $$ [$Htx] as %c ⟨Htx, Hcur⟩
@@ -596,7 +597,7 @@ theorem catchUpDefrag.wp_proof
       try wp_auto
       icases bbolt.txBytes_acc tx γo _ _ ck e.1 $$ [Hek Htx] with ⟨%dq, Hck, Hckw⟩
       · iframe Hek Htx
-      have hfn : e.1.length ≤ bbolt.maxKeySize := (hok D HPd).1 e.1 md hmd
+      have hfn : e.1.length ≤ bbolt.maxKeySize := (hnames e.1 md hmd).2
       wp_apply hCreate ttx γt Tt ck e.1 dq $$ [$Htt $Hck] as %tb %cerr ⟨Hck, Hc⟩
       · ipureintro; exact ⟨hrw, hfn⟩
       ihave Htx := Hckw $$ Hck
@@ -641,7 +642,7 @@ theorem catchUpDefrag.wp_proof
         | none => rw [hdt] at hk; cases hk
         | some m =>
           rw [hdt] at hk
-          obtain ⟨md', hmd', hsub', -⟩ := (hok D HPd).2.2 e.1 m hdt
+          obtain ⟨md', hmd', hsub', -⟩ := (hok D HPd).2 e.1 m hdt
           rw [hmd] at hmd'; cases hmd'
           exact hsub' kk v hk
       icases bbolt.boltTx_fill ttx tb γt (Tt.setBkt e.1 ((Tt.cur.lookup e.1).getD ∅)) e.1 _ hrw
@@ -775,8 +776,8 @@ theorem catchUpDefrag.wp_proof
       icases Hlk with ⟨%kb, %hkb, #Hkb⟩
       isimp only [hsl, Option.getD_some] at lastKey
       try wp_auto
-      obtain ⟨mt, hmt⟩ : ∃ mt, Dt.lookup e.1 = some mt := Option.ne_none_iff_exists'.1 ((hok D HPd).2.1 e.1 kb hkb)
-      obtain ⟨md', hmd', -, hupto⟩ := (hok D HPd).2.2 e.1 mt hmt
+      obtain ⟨mt, hmt⟩ : ∃ mt, Dt.lookup e.1 = some mt := Option.ne_none_iff_exists'.1 ((hok D HPd).1 e.1 kb hkb)
+      obtain ⟨md', hmd', -, hupto⟩ := (hok D HPd).2 e.1 mt hmt
       rw [hmd] at hmd'
       cases hmd'
       have hupto := hupto kb hkb

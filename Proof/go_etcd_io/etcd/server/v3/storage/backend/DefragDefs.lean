@@ -23,7 +23,6 @@ def bktUpTo (md : bbolt.BktData) (k : GoString) (m : bbolt.BktData) : Prop :=
 
 /-- **The catch-up's precondition** on the live data `D`, the temporary database's committed data `Dt`
 and the recorded last keys `lk` (bucket name to its last copied key):
-* every bucket name of `D` fits a bbolt key (`CreateBucketIfNotExists`'s bound);
 * every bucket with a recorded last key has its bucket in `Dt` (the bulk copy creates it before it records
   the key), so the catch-up's "missing defragmented bucket" error cannot occur;
 * every bucket of `Dt` is a bucket of `D` holding some of its entries (the bulk copy read them at an
@@ -31,9 +30,9 @@ and the recorded last keys `lk` (bucket name to its last copied key):
 * a bucket with a recorded last key `k` holds exactly the live entries at or below `k` (nothing at or
   below `k` was added since: every safe-range put appends).
 The catch-up then makes `Dt` equal to `D`: it copies the entries above `k` of a bucket with a last key,
-and every entry of the others. -/
+and every entry of the others. (2026-12-18: the bucket-name bound `CreateBucketIfNotExists` asks is no longer
+a clause: it comes from bbolt's `boltTx_names` of the live read transaction.) -/
 def catchUpOk (D Dt : bbolt.Data) (lk : GMap GoString GoString) : Prop :=
-  (∀ n md, D.lookup n = some md → n.length ≤ bbolt.maxKeySize) ∧
   (∀ n k, lk.lookup n = some k → Dt.lookup n ≠ none) ∧
   ∀ n m, Dt.lookup n = some m → ∃ md, D.lookup n = some md ∧
     (∀ kk v, m.lookup kk = some v → md.lookup kk = some v) ∧
@@ -53,20 +52,12 @@ is one `Bucket.Put` accepts (a non-empty key within `MaxKeySize`, key and value 
 as every entry bbolt committed was. Needed because a `Put` error inside the copy returns with the
 temporary writer still holding values lent from the live read transaction, and the deferred
 `tx.Rollback()` of the live transaction runs before the temporary writer's (`backend.go:879-898`'s
-defer order), so that error path cannot give the read transaction back whole. -/
+defer order). (2026-12-18: bbolt's loan law, `boltTx_rb` and `putLoan_rb`, now gives the read transaction
+back whole on that path, and `defragdb` lost its premise of this kind, `defragFits`, deleted;
+`defragdbAndTrackLastKeys` keeps this one, not yet re-proved without it.) -/
 def bulkFits (D : bbolt.Data) : Prop :=
   ∀ md, D.lookup go!"key" = some md → ∀ k v, md.lookup k = some v →
     k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
-
-/-- **The blocking copy's precondition on the live data `D`** (`defragdb`, `backend.go:805`): every bucket
-name is one `CreateBucketIfNotExists` accepts (non-empty, within `MaxKeySize`) and every entry of every
-bucket one `Bucket.Put` accepts, as every bucket and entry bbolt committed is (`bulkFits` for all buckets).
-Needed for the reason `bulkFits` is: a `Put` error returns with the temporary writer holding loans of the
-live read transaction, whose deferred `Rollback` runs first. -/
-def defragFits (D : bbolt.Data) : Prop :=
-  ∀ n md, D.lookup n = some md → n.length ≠ 0 ∧ n.length ≤ bbolt.maxKeySize ∧
-    ∀ k v, md.lookup k = some v →
-      k.length ≠ 0 ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
 
 /-- **The defragmentation mark's facts** (ledger 2026-12-17, "the backend's safe-range delete right and append
 premise", and 2026-12-18; landing 2a): what the backend's commit invariant keeps, while the mark is set at the bulk
@@ -107,13 +98,12 @@ theorem markFacts_trans {sb : GoString → Bool} {A B C : bbolt.Data}
 
 /-- **The catch-up's premise from the mark**: the bulk copy's result over the bulk read's data `D0`, with the
 mark's facts at the committed data `Dc`, gives the catch-up's premise at `Dc`, `key` being safe-range and still a
-bucket of `Dc` (the bucket-name bound, a fact of `Dc` alone, is the caller's). -/
+bucket of `Dc`. -/
 theorem catchUpOk_of_mark {sb : GoString → Bool} {D0 Dc Dt : bbolt.Data} {lk : GMap GoString GoString}
     (hm : markFacts sb D0 Dc) (hb : bulkOk D0 Dt lk) (hkey : sb go!"key" = true)
-    (hpres : D0.lookup go!"key" ≠ none → Dc.lookup go!"key" ≠ none)
-    (hn : ∀ n md, Dc.lookup n = some md → n.length ≤ bbolt.maxKeySize) :
+    (hpres : D0.lookup go!"key" ≠ none → Dc.lookup go!"key" ≠ none) :
     catchUpOk Dc Dt lk := by
-  refine ⟨hn, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · intro n k hk
     obtain ⟨m, hm', _, _⟩ := hb.2 n k hk
     rw [hm']; simp

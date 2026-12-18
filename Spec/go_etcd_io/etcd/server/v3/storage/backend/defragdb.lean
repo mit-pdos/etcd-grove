@@ -10,9 +10,10 @@ through one `odb.Begin(false)`, a parameter spec whose result `D` satisfies the 
 temporary database is owned (empty, its whole writer right, its closer token lent to each `Begin(true)`
 and given back). A `nil` error gives the temporary database's committed data equal to `D`; on an error
 it is unspecified. Either way the live read transaction is rolled back (its level token, or `Rerr`), or
-was never begun (`R` back: the temporary `Begin(true)` comes first and its error returns at once). The
-caller vouches that the live data's names and entries fit bbolt's limits (`defragFits`). Lean-first (no
-Rocq counterpart).
+was never begun (`R` back: the temporary `Begin(true)` comes first and its error returns at once). No
+premise on the live data (2026-12-18: its bucket names fit `CreateBucketIfNotExists` by bbolt's
+`boltTx_names`; a `Put` error is a returned error, the loans given back by bbolt's loan law). Lean-first
+(no Rocq counterpart).
 -/
 module
 
@@ -41,7 +42,6 @@ abbrev backend.defragdb.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (odb tmpdb : Loc) (γo γt : BoltName) (limit : w64) (νt : Nat) (st : Bool) (Pd : bbolt.Data → Prop)
     (R Rerr : IProp GF),
-  (∀ D, Pd D → defragFits D) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBolt tmpdb γt ∗ boltWr γt 1 st ∗ boltCloser γt ∗ boltStateV γt 1 ∅ νt ∗
       R ∗

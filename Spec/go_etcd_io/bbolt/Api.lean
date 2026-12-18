@@ -264,7 +264,8 @@ either
   probes past page 1 only after successful reads with a bad checksum, i.e. both metas invalid),
   nothing about user values is assumed. Its tree holding `D`:
   - the root holds top-level buckets only (no nested bucket, no plain value), their names of
-    `1..MaxKeySize` bytes (`CreateBucket` refuses others); every key non-empty; leaf entries fit the single-element address window
+    `1..MaxKeySize` bytes (D12: a restriction of the model, at `Open`; Go's `CreateBucket` checks only for an
+    empty name, `nonissues/bbolt-bucket-name-length-unchecked.md`); every key non-empty; leaf entries fit the single-element address window
     (`bboltEntryMax` for key and value together), and a key fits the share available for a
     branch separator (`branchKeyMax`). These bounds hold for a successful `Put` and cover
     every file admitted by the former 256 MiB entry bound (`entryBytesFit_legacy`);
@@ -590,6 +591,18 @@ theorem boltTx_fit (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
       ⌜∀ (n : GoString) (m : BktData) (k x : GoString), D.lookup n = some m →
         m.lookup k = some x → 0 < k.length ∧ k.length + x.length ≤ bboltEntryMax⌝ := by
   unfold boltTx; exact boltTxDef_fit_ro _ _ _ _ _
+
+/-- **A read transaction's bucket names fit a bbolt key** (2026-12-18, #92; ledger "bbolt's
+`boltTx_names`"): every bucket name `n` of the snapshot is non-empty and at most `MaxKeySize` bytes
+(what `CreateBucketIfNotExists.spec` asks, so a client may create the snapshot's buckets in another
+database: `defrag`). `fileHolds`' tree clauses (`rootShape`, kept by every commit) record of every
+element of the root's leaves a name of `1..MaxKeySize` bytes (the model's restriction at `Open`, D12:
+Go's `CreateBucket` checks only for an empty name). For a read transaction only, as `boltTx_fit`. -/
+theorem boltTx_names (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      ⌜∀ (n : GoString) (m : BktData), D.lookup n = some m →
+        0 < n.length ∧ n.length ≤ maxKeySize⌝ := by
+  unfold boltTx; exact boltTxDef_names_ro _ _ _ _ _
 
 @[instance] theorem txDB_persistent (tx : Loc) (γ : BoltName) (db : Loc) :
     Persistent (txDB (GF := GF) tx γ db) := by
