@@ -77,6 +77,43 @@ theorem peer_bounds_join (γ : ServerRaftNames) (γk : KVNames)
     ipureintro
     exact ⟨hr, Int.le_trans hc (crevOf_mono γk B A hp)⟩
 
+/-- Compare the first local hash with a peer's answer and obtain one
+prefix for the subsequent read barrier. The hash, header and compaction
+observations can come from different committed prefixes. The members
+share the starting index, chain and history, not local ghost names. -/
+theorem peer_comparison (γ : ServerRaftNames) (localK peerK : KVNames)
+    (L A B C : List EntryModel) (header compact localCompact rev : Int) (x y : w32)
+    (hi : peerK.c0 = localK.c0) (hc : peerK.ch0 = localK.ch0)
+    (hl : peerK.log0 = localK.log0)
+    (hb : mvcc.LogB (kvModel localK L)) (hb' : mvcc.LogB (kvModel peerK A))
+    (hlo : -1 ≤ compact) (hcr : compact ≤ rev)
+    (hr : rev < (kvModel localK L).length) (hr' : rev < (kvModel peerK A).length)
+    (hx : x = mvcc.hashOfLog (kvModel localK L) localCompact rev)
+    (hy : y = mvcc.hashOfLog (kvModel peerK A) compact rev)
+    (hheader : header < (kvModel peerK B).length)
+    (hcompact : compact ≤ crevOf peerK C) :
+    srvRLogLb (GF := GF) γ L ∗ srvRLogLb γ A ∗ srvRLogLb γ B ∗ srvRLogLb γ C ⊢
+      ⌜compact = localCompact → y = x⌝ ∗
+      ∃ P, srvRLogLb γ P ∗
+        ⌜header < (kvModel localK P).length ∧ compact ≤ crevOf localK P⌝ := by
+  have he (D : List EntryModel) : kvModel peerK D = kvModel localK D := by
+    unfold kvModel kvFold
+    rw [hi, hc, hl]
+  rw [he] at hb' hr' hy hheader
+  unfold crevOf at hcompact
+  rw [hi, hc] at hcompact
+  iintro ⟨#HL, #HA, #HB, #HC⟩
+  isplitr
+  · by_cases h : compact = localCompact
+    · subst localCompact
+      icases hash_eq_of_committed γ localK A L compact rev y x hb' hb hlo hcr hr' hr hy hx $$
+        [HA HL] with %heq
+      · iframe HA HL
+      ipureintro; exact fun _ => heq
+    · ipureintro; exact fun h' => (h h').elim
+  · iapply peer_bounds_join γ localK B C header compact hheader hcompact
+    iframe HB HC
+
 /-- A successful read barrier covers each observed prefix. A committed
 prefix whose applied index has been reached is a prefix of the applied
 log. The order is on Raft entries, since compaction can leave the KV log
