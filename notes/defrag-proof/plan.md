@@ -919,3 +919,25 @@ inside a crash-mode `New` and its return, the record is in `recInv`'s moved case
 code's, and the body (`ropen`/`opened`) reaches the record through `bkRecAt_crash` with no share to agree the inode.
 Proposed: a flag `gq` from the commit point, and m1's quarter deposited in `recInv`'s moved case until the body's
 `ropen → run true` (`opened → moved`) step takes it. Nothing is built until it is decided.
+
+**As built (2026-12-18, ledger "landing 2b-1: the parked quarter in the tag, no flag").** The flag design above was
+replaced while building: the closed file's takers (`cmtKc_take` at the stale open's rename, `robust/DataRestartOpen`,
+and the server rows' `.recover` rename, `KBStep`) need the closed file's inode agreed with the name's, which the flag in
+the record's handoff could not give (its moved generation is existential and `New`'s post cannot name it). Instead:
+- `tagIno γv (some i0) := inv inoMN (inoCur γv ¼ i0)` (`InvBackend.lean`): the opener's quarter (Amendment 3 (d)),
+  parked at the opened file for the backend's life in 2b-1, in an invariant of its own, back in `bModeTag` (so the
+  restart laws, `isStopChansM` and the rows keep their text). `tagIno_agree`: any other share agrees with `i0`.
+  `New` allocates it after `vdb_alloc` (after bbolt's commit; nothing inside the commit), from the path side's half.
+- `recInv`'s moved side carries `tagIno γ.db (some i0)`: `bkRecAt_crash` agrees the moved record's file with `i0`.
+- `cmtKc_take`/`cmtKc_takeAt` take `tagIno γ.db (some i0)` (and the parked quarter's namespace in the mask) and also
+  give the commit invariant's quarter, which `cmtKc_untake` takes back.
+- `inoCur`'s quarters: crash mode: path claim ½ (code's `bPathQ` ¼ from `newOutM`, the opener's ¼ parked in
+  `tagIno`), `dbRestF` ¼, the commit invariant's crash cases ¼; plain mode: path ½, `dbRestS` ¼, `inoInvP` ¼
+  (`finishDefrag` moves all three; its spec's pre gains `inoInvP`).
+- No flag `gq`, no `recFlag`, no m1 record-pin change: nothing takes the quarter in 2b-1. **2b-2** must make it
+  takeable (the swap moves `inoCur` whole): the take at `ropen → run true` / `opened → moved` with a flag in the
+  record's handoff, as in the ledger's "the open window's fix as built" entry, and the takers' agreement then from m1's
+  taken quarter.
+- **Deviation** from the approved "the tag's `some i0` vestigial": the mode's `i0` is vestigial, the tag's names the
+  opened file (where the quarter is parked). Cleanup task: remove `BMode.crash`'s `i0` once 2b-2's take replaces the
+  parked quarter.

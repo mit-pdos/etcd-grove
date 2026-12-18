@@ -70,12 +70,14 @@ def recTokF_l2 (γ : BNames) : IProp GF := recTokD_l2 γ (DFrac.own 1) false
 def recClosed_l2 (γ : BNames) : IProp GF := recTokD_l2 γ DFrac.discard true
 
 /-- (verbatim l2, `2d77ecfa7c`, the names `_l2` where l2's text names the four above) `cmtBodyK`. -/
-def cmtBodyK_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+def cmtBodyK_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) : IProp GF :=
-  iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
-      cmtRegs γ P W Pk Dc ∗ recTokF_l2 γ) ∨
-    (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok_l2 γ) ∨
-      (recClosed_l2 γ ∗ ((∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn) ∨ token γt)))))
+  iprop((∃ (Dc Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc ∗
+      fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF_l2 γ) ∨
+    (bStopped γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
+        KB Dl Dn ∗ recTok_l2 γ) ∨
+      (recClosed_l2 γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbFileDurC i Dn ∗
+        KB Dl Dn) ∨ token γt)))))
 
 /-- The whole token, l2 to T+B1: `false` becomes `none`, at the same names. -/
 theorem recTokF_l2_to_new (γ : BNames) : recTokF_l2 (GF := GF) γ ==∗ recTokF γ := by
@@ -97,32 +99,32 @@ theorem recTokF_new_to_l2 (γ : BNames) : recTokF (GF := GF) γ ==∗ recTokF_l2
 
 /-- **The body, l2 to T+B1, while the backend is open**: a client's `bOpen γ q` excludes the stopped and closed
 sides (both hold `bStopped γ`), so the l2 body is on its running side, and its whole token retypes. -/
-theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
+theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt ==∗ bOpen γ q ∗ cmtBodyK γ P W Pk KB γt := by
+    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
-  iintro ⟨Ho, (⟨%Dc, %Dl, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
+  iintro ⟨Ho, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
   · imod recTokF_l2_to_new γ $$ Htk with Htk
     imodintro
     iframe Ho
     ileft
-    iexists Dc, Dl
-    iframe Hk HK Hf Hr Htk
+    iexists Dc, Dl, i
+    iframe Hq Hk HK Hf Hr Htk
   · iexfalso
     iapply bOpen_stopped γ q $$ [$Ho $Hs]
 
 /-- **The body, T+B1 to l2, while the backend is open** (the converse). -/
-theorem cmtBodyK_new_to_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
+theorem cmtBodyK_new_to_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt := by
+    bOpen (GF := GF) γ q ∗ cmtBodyK γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK_l2 γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
-  iintro ⟨Ho, (⟨%Dc, %Dl, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
+  iintro ⟨Ho, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
   · imod recTokF_new_to_l2 γ $$ Htk with Htk
     imodintro
     iframe Ho
     ileft
-    iexists Dc, Dl
-    iframe Hk HK Hf Hr Htk
+    iexists Dc, Dl, i
+    iframe Hq Hk HK Hf Hr Htk
   · iexfalso
     iapply bOpen_stopped γ q $$ [$Ho $Hs]
 

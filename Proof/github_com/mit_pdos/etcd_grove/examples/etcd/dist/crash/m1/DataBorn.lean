@@ -515,7 +515,9 @@ def runHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
-      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
+    -- (#92 landing 2b-1) the backend's tag at the record's file (the opener's quarter parked there)
+    backend.tagIno γb.db (some x.2.1))
 
 instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) :
     Persistent (runHB c L γf γs x) := by
@@ -620,7 +622,9 @@ def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × I
   iprop(∃ (P : BParams) (W Pk : IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
-      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
+    -- (#92 landing 2b-1) the backend's tag at the record's file (the opener's quarter parked there)
+    backend.tagIno γb.db (some x.2.1))
 
 instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)
     (γb : BNames) : Persistent (runHBAt c L γf γs x γb) := by

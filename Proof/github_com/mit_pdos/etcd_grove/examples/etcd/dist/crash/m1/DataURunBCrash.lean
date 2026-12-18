@@ -92,7 +92,7 @@ def runCrashB (L : GooseLocalGS GF) (i : Ino) (KB : backend.Data → backend.Dat
   iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF)
       (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-      cmtInvKc γb P W Pk KB IC Out gic gout γt Hk Pr) ∨
+      cmtInvKc γb P W Pk KB IC Out gic gout γt Hk Pr ∗ backend.tagIno γb.db (some i)) ∨
     ∃ (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
       (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
       ∃ K : backend.Data → backend.Data → IProp GF,
@@ -115,9 +115,9 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hlc #Hcr Hpin Htok
   iunfold runCrashB at Hpin
-  icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv⟩ |
+  icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv, #Htag⟩ |
     ⟨%D, %IC, %Out, %gic, %gout, %P, %W, %Pk, %K, Hlc2, #Hrec, Hstage⟩)
-  · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt Hk Pr hQ nec $$ Hlc Hcr Hinv Htok
+  · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt Hk Pr hQ nec $$ Hlc Hcr Hinv Htag Htok
   imod bkRecAt_crash i0 D K IC Out gic gout γt P W Pk $$ [Htok Hlc Hlc2] with Hbody
   · iframe Hrec Htok Hcr Hlc Hlc2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hdb, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)

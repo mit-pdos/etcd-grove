@@ -432,7 +432,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
         hG.goose_localGS -∗
       srvKeepPh γph (1 : Qp).half (.first false false false) -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       srvOpenKbLaw Kb kp KB IC Out gic gout γt -∗
-      backend.cmtInvKc γB P W Pk i0 KB IC Out gic gout γt -∗
+      backend.cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ backend.tagIno γB.db (some i0) -∗
       osPathS kp.h.R dd dq jd -∗
       osNames js (.except []) (DFrac.own (1 : Qp).half) hs -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
       backend.nameCrash hs js go!"db" (backend.durNamed i0) -∗
@@ -445,7 +445,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
           kr (.first false false true) k⌝ ∗
         osNames js (.except [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.except [go!"db"])) ∗
         osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by
-  iintro #Hinv Hph Hnc #HO1 #Hcmt Hpath Hsc #Hsp #Hnm #Hk Hx0
+  iintro #Hinv Hph Hnc #HO1 #Hcmt #Htag Hpath Hsc #Hsp #Hnm #Hk Hx0
   imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc kr γph γt0 hG.goose_localGS ⊤ (fun _ _ => CoPset.mem_full)
     $$ Hinv Hnc with ⟨Hnc, Hb, Hcl⟩
   iunfold srvKeepBody at Hb
@@ -539,7 +539,7 @@ theorem srvKeepFirst_flipE (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
     ipureintro; exact crashLeaves_restrictIn _ (by simp [NameSet.Mem]) hcr
   have hpb : srvKPayEq k kp ∧ γB.db = k.γb := ⟨hpay, rfl⟩
   iunfold srvOpenKbLaw at HO1
-  ihave HKb := HO1 $$ %k %γB %P %W %Pk %hpb Hcmt Htok' Hlc2 Hdbn
+  ihave HKb := HO1 $$ %k %γB %P %W %Pk %hpb Hcmt Htag Htok' Hlc2 Hdbn
   -- the slot's `e` arm
   ihave Hc' : dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) $$ [Hc]
   · rw [hpc]; iexact Hc

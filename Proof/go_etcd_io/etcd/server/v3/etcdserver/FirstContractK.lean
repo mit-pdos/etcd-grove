@@ -101,12 +101,15 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- (O1) **The slot's backend keep at the open**: at a witness agreeing with the caller's `kp`, the open's crash-mode
 commit invariant over the file `k.i0` at the caller's mode, the token of its crashed side, a later credit and the name
 `db` of the snapshot directory `k.J` (`bkImage.srvDbName`) are the slot's open backend keep `Kb k`. (dist/crash: `Kb :=
-bkImage.KeepB L`, whose body this is, once its payload is `srvKBF`, whose fields `srvKPayEq` fixes.) -/
+bkImage.KeepB L`, whose body this is, once its payload is `srvKBF`, whose fields `srvKPayEq` fixes.) (#92 landing 2b-1)
+With the backend's tag at `k.i0` (`tagIno`: the opener's quarter of the current file parked there), which agrees the
+commit invariant's file with the name's at a crash. -/
 def srvOpenKbLaw (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   iprop(□ ∀ (k : SrvKN GF) (γB : BNames) (P : BParams) (W Pk : IProp GF),
     ⌜srvKPayEq k kp ∧ γB.db = k.γb⌝ -∗
-    cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ token γt -∗ £ 1 -∗ bkImage.srvDbName k -∗ Kb k)
+    cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ tagIno γB.db (some k.i0) -∗ token γt -∗ £ 1 -∗
+      bkImage.srvDbName k -∗ Kb k)
 
 /-- (O2) **The keep across `wal.Create`'s handle**: the witness's WAL handle replaced by the created WAL's, over the
 same area (`h.toWalA = k.h.toWalA`), with its cluster id, keeps the keep. (dist/crash: `KeepB` reads `k.h` only through

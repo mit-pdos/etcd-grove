@@ -253,7 +253,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     iapply HΦ
     isplitr
     · ipureintro; exact He
-    iframe Hrc
+    iframe Hti Hrc
 
 theorem backend.backend.Close.wp_proofG
     (hClose :

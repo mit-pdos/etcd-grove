@@ -646,7 +646,7 @@ theorem bornInstall_return (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
       ∀ (i : Ino) (γB : BNames), storage.openOutM path γB P W Pk false Qo i bm Pr Hk -∗
       £ 2 -∗ notCrashed ={⊤}=∗ notCrashed ∗ bornActive c img eqD L γd γf WLb γB i j ∗
-        onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+        onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
         □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path K Out bm Qo

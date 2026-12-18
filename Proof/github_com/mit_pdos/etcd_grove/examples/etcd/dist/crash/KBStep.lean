@@ -341,14 +341,14 @@ old-or-new promise (`nameCrash_rename`), steps the row (`srvBkRow_renameStepS`: 
 snapshot's certificate (`bkImgAny γ B.ρo Ds`) and index (`metaIdxOf B.Dn ≤ metaIdxOf Ds`, item 3) are code's, and
 (d6 (C)) the stored index's lower bound at `Ds`'s index (`monoNatLbOwn B.γq`). -/
 theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
-    (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
+    (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk) (hino : (↑inoMN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
     (w : WalPh) (j : w64) (γo : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γd : VDB) (src dst dsn : GoString) (Ds : Data) (hdst : dst = child dsn go!"db") :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
-      cmtInvKc γo P W Pk (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt ∗ recClosed γo ∗
-      □ bkImgAny γ B.ρo Ds ∗ ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
+      cmtInvKc γo P W Pk (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt ∗
+      tagIno γo.db (some B.i0) ∗ recClosed γo ∗ □ bkImgAny γ B.ρo Ds ∗ ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
       monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ Wt ⟨w, .stopped⟩ ⊢
     renStep src dst γd none (some srvRowShare) B.J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
       (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)) := by
@@ -361,7 +361,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   have hdb : NameOk go!"db" := by unfold NameOk; decide
   unfold renStep
   simp only [onFs_some hfs, fracPlus]
-  iintro ⟨#Hlent, #Hinv, #Hrc, #HI, %hI, #HqS, HW⟩
+  iintro ⟨#Hlent, #Hinv, #Htag, #Hrc, #HI, %hI, #HqS, HW⟩
   iunfold srvFilesLent at Hlent
   iright
   iintro %R %d %bs %bt %is %i0 %h %h' %l1 %l2 %hp H1 H2 HF
@@ -382,7 +382,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   icases HT with ⟨HWal, -, ⟨%h0, Hn0, #Hc0⟩, Hl1, Hl2, Htok, Hv, Hv1, Hpend⟩
   -- the old backend's file and payload taken (code's `recClosed`, the row's token)
   imod cmtKc_take γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk)
-      (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK, #Hra⟩
+      (fun _ _ => inferInstance) hcmt hino $$ [$Hinv $Htag $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, Hq, %Dl, %Dn, Hfd, HK, #Hra⟩
   -- the row's half of `db`'s claim joins code's lent one ((J1): the same directory)
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
   subst hh
@@ -399,7 +399,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     imod Hmcl with -
     icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
     imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-      hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
+      hcmt hfs' $$ [$Hinv $Hst $Hra $Hq $Hfd $HK] with Htok
     imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
       iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
@@ -422,7 +422,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       icases Hβ with ⟨-, H1, H2⟩
       icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
       imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-        hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
+        hcmt hfs' $$ [$Hinv $Hst $Hra $Hq $Hfd $HK] with Htok
       imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] []
         with -
       · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
@@ -971,7 +971,7 @@ the snapshot's index, which the rename takes), with the index premise discharged
   (srvICF …) gic B.γt1 …` ((M1), coordinator-E #50 7447471832: the three specs take `bm : Fs.Ino → BMode`, since code
   learns `is` only inside the call, `snapHeld` hiding it). -/
 theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
-    (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
+    (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk) (hino : (↑inoMN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
     (w : WalPh) (j : w64) (γo : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (IC0 : Data → Data → IProp GF)
     (Out0 : Data → IProp GF) (gic0 gout0 : GName)
@@ -983,6 +983,7 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
       cmtInvKc γo P0 W0 Pk0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt ∗
+      tagIno γo.db (some B.i0) ∗
       □ bkImgAny γ B.ρo Ds ∗ monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ Wt ⟨w, .stopped⟩ ∗ token B.γt1 ∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.γq B.Dn p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ⊢
@@ -996,11 +997,11 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
           (fun D => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) gic gout B.γt1 rfl (fun _ _ => inferInstance))) := by
   subst hnf
   have hI := srvRecIdx B.Dn Ds c jx hc hj hlt
-  iintro ⟨#Hlent, #Hinv, #HI, #HqS, HW, Htok, #Hsv, #Hso⟩
+  iintro ⟨#Hlent, #Hinv, #Htag, #HI, #HqS, HW, Htok, #Hsv, #Hso⟩
   isplitl [HW]
   · iintro #Hrc
-    iapply srvRenStepLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 Out0 gic0 gout0 γd src dst dsn Ds hdst
-    iframe Hlent Hinv Hrc HI HqS HW
+    iapply srvRenStepLent Nk hNk hcmt hino Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 Out0 gic0 gout0 γd src dst dsn Ds hdst
+    iframe Hlent Hinv Htag Hrc HI HqS HW
     ipureintro; exact hI
   iintro %is Hf -
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩

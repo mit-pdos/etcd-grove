@@ -1041,20 +1041,17 @@ theorem dataStop (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Data
 claim give the record's path row (`crashK.srvBPathQ_of_open0`; the other quarter of the inode, the store's share's, is
 left). -/
 theorem dataBPathQ (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
-    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half.half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢
+      bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [bPathQ, onFs_none hfs]
     iintro ⟨-, H⟩
     iexact H
   simp only [bPathQ, onFs_some hfs]
   iintro ⟨Hi, Hn⟩
-  ihave Hi : inoCur γd (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
-  · rw [Qp.half_add_half, show srvRowShare = (1 : Qp).half from rfl]; iexact Hi
-  iunfold inoCur at Hi
-  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
   iframe Hn
-  unfold inoCur
+  rw [show srvRowShare = (1 : Qp).half from rfl]
   iexact Hi
 
 /-! ## The recovery (`ropen → ren j → run false → ropen`) -/
@@ -1072,6 +1069,18 @@ private theorem cmtN_sub_auData : (↑cmtN : CoPset) ⊆ Fs.osAuMask \ ↑dataN 
   have h2 : (↑Fs.osShN : CoPset) ## ↑cmtN := by
     unfold Fs.osShN cmtN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
   have h3 := dataN_cmtN
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1 q ⟨hn, hq⟩⟩, fun hn => h2 q ⟨hn, hq⟩⟩, fun hn => h3 q ⟨hn, hq⟩⟩
+
+/-- (#92 landing 2b-1) The parked quarter's namespace (`tagIno`) at the recovery's rename mask. -/
+private theorem inoMN_sub_auData : (↑inoMN : CoPset) ⊆ Fs.osAuMask \ ↑dataN := by
+  have h1 : (↑Fs.osN : CoPset) ## ↑inoMN := by
+    unfold Fs.osN inoMN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h2 : (↑Fs.osShN : CoPset) ## ↑inoMN := by
+    unfold Fs.osShN inoMN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h3 : (↑dataN : CoPset) ## ↑inoMN := by
+    unfold dataN inoMN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
   intro q hq
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
     ⟨CoPset.mem_full, fun hn => h1 q ⟨hn, hq⟩⟩, fun hn => h2 q ⟨hn, hq⟩⟩, fun hn => h3 q ⟨hn, hq⟩⟩
@@ -1281,7 +1290,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
     dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
-      recClosedAt γB D0 ∗ dataKBRen cl Ds ⊢
+      tagIno γB.db (some i0) ∗ recClosedAt γB D0 ∗ dataKBRen cl Ds ⊢
     renStep src (dataBkPath cfg) γB.db none (some srvRowShare) J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
       (dataQrJ c cl g γt d J j Ds) := by
   rcases hfs : theFs GF with _ | cf
@@ -1294,7 +1303,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   have hsr : srvRowShare = (1 : Qp).half := rfl
   unfold renStep
   simp only [onFs_eq, fracPlus, srvRowShare]
-  iintro ⟨HW, #Hci, #HrcA, #Hmv⟩
+  iintro ⟨HW, #Hci, #Htag, #HrcA, #Hmv⟩
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
   iunfold dataROpenW at HW
@@ -1360,8 +1369,8 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   · iframe H2 Hn0
   -- the stale open's file and payload taken
   imod cmtKc_take γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN)
-      (fun Dl Dn => dataKB_timeless g.o cl Dl Dn) cmtN_sub_auData $$ [$Hci $Hrc $Ht $Hnc]
-    with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK, #Hra⟩
+      (fun Dl Dn => dataKB_timeless g.o cl Dl Dn) cmtN_sub_auData inoMN_sub_auData $$ [$Hci $Htag $Hrc $Ht $Hnc]
+    with ⟨Hnc, #Hst, Hq, %Dl', %Dn', Hfd, HK, #Hra⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [H1 H2]
@@ -1373,7 +1382,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
     imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
+      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hq $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
@@ -1403,7 +1412,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
       imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
+        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hq $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
@@ -1522,7 +1531,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
     dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
-      recClosedAt γB D0 ∗ dataKBRen cl Ds ∗ dataTakeMark g j J Ds ⊢
+      tagIno γB.db (some i0) ∗ recClosedAt γB D0 ∗ dataKBRen cl Ds ∗ dataTakeMark g j J Ds ⊢
     renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γB.db (some (1 : Qp).half)
       (some srvRowShare) J F (dataQrJ c cl g γt d J j Ds) := by
   rcases hfs : theFs GF with _ | cf
@@ -1535,7 +1544,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   have hsr : srvRowShare = (1 : Qp).half := rfl
   unfold renStep
   simp only [onFs_eq, fracPlus, srvRowShare]
-  iintro ⟨HW, #Hci, #HrcA, #Hmv, #Hmk⟩
+  iintro ⟨HW, #Hci, #Htag, #HrcA, #Hmv, #Hmk⟩
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
   iunfold dataROpenW at HW
@@ -1619,8 +1628,8 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   · iframe H2 Hn0
   -- the stale open's file and payload taken
   imod cmtKc_take γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN)
-      (fun Dl Dn => dataKB_timeless g.o cl Dl Dn) cmtN_sub_auData $$ [$Hci $Hrc $Ht $Hnc]
-    with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK, #Hra⟩
+      (fun Dl Dn => dataKB_timeless g.o cl Dl Dn) cmtN_sub_auData inoMN_sub_auData $$ [$Hci $Htag $Hrc $Ht $Hnc]
+    with ⟨Hnc, #Hst, Hq, %Dl', %Dn', Hfd, HK, #Hra⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [H1 H2]
@@ -1640,7 +1649,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iframe Hpth Hsn1 Hcb Hfb Himg
       ipureintro; exact hpb
     imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
+      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hq $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
@@ -1678,7 +1687,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         iframe Hpth Hsn1 Hcb Hfb Himg
         ipureintro; exact hpb
       imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
+        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hq $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
@@ -1914,7 +1923,7 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
   · iintro %D0 #Hrc %hD0 %_
     iapply dataRen_step cfg c cl g γt d J i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn _ hdst hdb
       hDs hidx hIM D0 hD0
-    iframe HW Hci Hrc Hmv
+    iframe HW Hci Htag Hrc Hmv
   iintro %is Hf -
   have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
   simp only [dataMd, dataMdO] at hR
@@ -1960,7 +1969,7 @@ theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     rw [hsd]
     iapply dataRen_stepL cfg c cl g γt d js i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn F hdst hdb
       hDs hjD hDj hIM D0 hD0
-    iframe HW Hci Hrc Hmv Hmk
+    iframe HW Hci Htag Hrc Hmv Hmk
   iintro %is Hf -
   have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
   simp only [dataMd, dataMdO] at hR
@@ -2005,7 +2014,7 @@ theorem dataPathLaw0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iframe Hw
   iunfold bkHandle
   iexists γB, P, W γB, Pk γB, dataICw g.o IC, dataOutw g.o Out, gic, gout
-  iexact Hci
+  iframe Hci Ht
 
 /-- **The path law at the recovered open** (CORE's `∀ is i1, bootPathLaw cfg (QcJ j) i1 (bmJ j Ds is) Qk` at
 `Qk := dataRecK`). -/
@@ -2031,7 +2040,7 @@ theorem dataPathLawJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iframe Hw
   iunfold bkHandle
   iexists γB, P, W γB, Pk γB, dataICw g.o IC1, dataOutw g.o Out1, gic1, gout1
-  iexact Hci
+  iframe Hci Ht
 
 /-- **The post: the store to `run true`** (both arms): the kept open's witness and commit invariant, a credit and
 `notCrashed` register the commit invariant (`dataPin_addPk`) and move the body `ropen → run true` (the store opened at

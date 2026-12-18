@@ -398,7 +398,8 @@ mode's sync output is the payload's, `srvOutK k` (until then existential): what 
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
+    cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗ token γt ∗ £ 1 ∗
+    srvDbName k)
 
 end keeps
 
@@ -567,7 +568,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hγi #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -589,20 +590,27 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
+      ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright
@@ -683,7 +691,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
@@ -703,20 +711,27 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ |
+      ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod tagIno_agree γ.db k.i0 i _ _ inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright

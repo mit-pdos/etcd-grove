@@ -104,7 +104,8 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
         iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗
+            token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
@@ -112,7 +113,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
         (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, #Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -133,20 +134,26 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyLast at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod backend.tagIno_agree γ.db k.i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright

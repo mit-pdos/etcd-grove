@@ -561,6 +561,25 @@ private theorem bornRec_openMasks (p : GoString) :
   · intro q hq
     exact ins q (fun h => hd q ⟨hq, h⟩) (fun h => hmO q ⟨hq, h⟩) (fun h => hmS q ⟨hq, h⟩) (fun h => hm q ⟨hq, h⟩)
 
+/-- (#92 landing 2b-1) The parked quarter's namespace (`tagIno`) at the restart's open mask. -/
+private theorem bornRec_inoMask (p : GoString) :
+    (↑inoMN : CoPset) ⊆ ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN := by
+  have h1 : (↑bN : CoPset) ## ↑(dbNs p) := by
+    unfold bN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h2 : (↑(dbNs p) : CoPset) ## ↑bN := fun q h => h1 q ⟨h.2, h.1⟩
+  have hc : (↑(dbNs p) : CoPset) ## ↑inoMN := by
+    unfold inoMN; exact ndot_preserve_disjoint_r _ h2
+  have hcD : (↑inoMN : CoPset) ## ↑dataBN := by
+    unfold inoMN bN dataBN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  have hcO : (↑inoMN : CoPset) ## ↑osN := by
+    unfold inoMN bN osN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  have hcS : (↑inoMN : CoPset) ## ↑osShN := by
+    unfold inoMN bN osShN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+      ⟨LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun h => hc q ⟨h, hq⟩⟩, fun h => hcO q ⟨hq, h⟩⟩,
+      fun h => hcS q ⟨hq, h⟩⟩, fun h => hcD q ⟨hq, h⟩⟩
+
 private theorem quarter_add_quarter : Qp.quarter + Qp.quarter = (1 : Qp).half :=
   Subtype.ext (by simp only [Qp.val_add, Qp.val_quarter, Qp.val_half, Qp.val_one]; grind)
 
@@ -658,12 +677,13 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
 private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (D : Data)
-    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (L : GooseLocalGS GF) :
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E)
+    (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
-      |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ tagIno γ.db (some i0) ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
+  iintro ⟨#Hinv, #Htag, #Hra, Htok, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -672,21 +692,23 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl, %i, -, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl, %Dn, -, -, >Hct⟩ | ⟨%Dn, >#Hra', Hb⟩)
+  icases Hb with (⟨%Dl, %Dn, %i, -, -, -, >Hct⟩ | ⟨%Dn, >#Hra', Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
   ihave %hDn := recClosedAt_agree γ Dn D $$ [Hra' Hra]
   · iframe Hra' Hra
   subst hDn
-  icases Hb with (⟨%Dl, >Hfd, HK⟩ | >Ht)
+  icases Hb with (⟨%Dl, %i, >Hq, >Hfd, HK⟩ | >Ht)
   rotate_left
   · iexfalso; iapply token_exclusive γt $$ Htok Ht
   haveI := hKBt Dl Dn
   icases HK with >HK
   imod Hclose $$ [Htok] with -
   · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
-  imodintro; iframe Hnc Hst; iexists Dl; iframe Hfd HK
+  imod tagIno_agree γ.db i0 i _ E hR $$ [$Htag $Hq] with ⟨Hq, %hi⟩
+  subst hi
+  imodintro; iframe Hnc Hst Hq; iexists Dl; iframe Hfd HK
 
 /-- `cmtKc_untake` for arbitrary `Hk` and `Pr` on `cmtInvKc` (only `cmtInvLastR` is used). -/
 private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
@@ -694,10 +716,11 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (Dl Dn : Data)
     (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ inoCur γ.db (1 : Qp).half.half i0 ∗
+      dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
       |={E}=> token γt := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩
+  iintro ⟨#Hinv, #Hst, #Hra, Hq, Hfd, HK⟩
   ihave #Hrc := recClosed_of_at γ Dn $$ Hra
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -706,18 +729,24 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   iinv Hinv with Hb Hclose <;> try exact hE
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
-  · imod Hclose $$ [Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl; iframe Hfd HK
+  · imod Hclose $$ [Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+      iframe Hq Hfd HK
     imodintro; iexact Ht
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl', -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl', %Dn', -, -, >Hct⟩ | ⟨%Dn', -, Hb⟩)
+  icases Hb with (⟨%Dl', %Dn', %i', -, -, -, >Hct⟩ | ⟨%Dn', -, Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl', >Hfd', -⟩ | >Ht)
-  · iexfalso; iapply dbFileDurC_excl i0 Dn Dn' hfs; iframe Hfd Hfd'
-  imod Hclose $$ [Hfd HK] with -
-  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl; iframe Hfd HK
+  icases Hb with (⟨%Dl', %i', >Hq', >Hfd', -⟩ | >Ht)
+  · iexfalso
+    ihave %hi := inoCur_agree γ.db _ _ i0 i' $$ [Hq Hq']
+    · iframe Hq Hq'
+    subst hi
+    iapply dbFileDurC_excl i0 Dn Dn' hfs; iframe Hfd Hfd'
+  imod Hclose $$ [Hq Hfd HK] with -
+  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+    iframe Hq Hfd HK
   imodintro; iexact Ht
 
 set_option maxHeartbeats 3200000 in
@@ -896,13 +925,13 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   subst js2
   -- Reclaim old `kbStageB` via `cmtKc_takeAt`
   iunfold runHBAt at Hrun0
-  icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0⟩
+  icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0, #Htag0⟩
   isimp only at Hci0
   have hmasks := bornRec_openMasks (config.backendPathOf cfg.DataDir')
   imod cmtKc_takeAt_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ D0'
-      (fun _ _ => inferInstance) hmasks.1 L $$ [$Hci0 $Hrc0 $Htok0 $Hnc]
-    with ⟨Hnc, #Hst0, %Dl0, Hfd0, HK0⟩
+      (fun _ _ => inferInstance) hmasks.1 (bornRec_inoMask _) L $$ [$Hci0 $Htag0 $Hrc0 $Htok0 $Hnc]
+    with ⟨Hnc, #Hst0, Hq0, %Dl0, Hfd0, HK0⟩
   iunfold kbStageB at HK0
   icases HK0 with ⟨%n0, Hn0, Hds0, %hpre0, Hcap0⟩
   iunfold bootClosed at HclB
@@ -947,7 +976,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     · iunfold kbStageB; iexists n; iframe Hn1 Hds0 Hcap0; ipureintro; exact hpre0
     imod cmtKc_untake_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ Dl0 D0'
-        hmasks.1 hsto.2.1 L $$ [$Hci0 $Hst0 $Hrc0 $Hfd0 $HK0'] with Htok0
+        hmasks.1 hsto.2.1 L $$ [$Hci0 $Hst0 $Hrc0 $Hq0 $Hfd0 $HK0'] with Htok0
     imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok0 Htk
         Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
     · inext; ileft

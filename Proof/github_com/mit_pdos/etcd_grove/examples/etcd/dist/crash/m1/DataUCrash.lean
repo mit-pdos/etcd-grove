@@ -444,7 +444,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hlc #Hcr #Hbk Htok Hr
   iunfold bkHandleU at Hbk
-  icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv⟩
+  icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KBp (GF := GF) γpf Dl Dn) ∨
       (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
@@ -459,20 +459,26 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+    · imod backend.tagIno_agree γb.db i0 i _ _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright

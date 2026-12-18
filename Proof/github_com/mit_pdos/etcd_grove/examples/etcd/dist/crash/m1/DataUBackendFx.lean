@@ -429,20 +429,17 @@ theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : 
 
 /-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
 theorem dataBPathQU (γd : VDB) (path : GoString) (i0 J : Ino) :
-    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half.half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢
+      bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [bPathQ, onFs_none hfs]
     iintro ⟨-, H⟩
     iexact H
   simp only [bPathQ, onFs_some hfs]
   iintro ⟨Hi, Hn⟩
-  ihave Hi : inoCur γd (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
-  · rw [Qp.half_add_half, show srvRowShare = (1 : Qp).half from rfl]; iexact Hi
-  iunfold inoCur at Hi
-  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
   iframe Hn
-  unfold inoCur
+  rw [show srvRowShare = (1 : Qp).half from rfl]
   iexact Hi
 
 theorem mfU_tagOf (g : DataGU) (i0 : Ino) : ((mfU (GF := GF) g).at i0).tagOf = some i0 := by

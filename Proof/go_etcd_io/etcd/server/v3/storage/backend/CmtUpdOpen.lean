@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 `Pkh`, lock resource `Pr`, certificate `Hk`): the update `hupd` runs at the running record's `(Dl, Dc)`; `Last Dc` is
 framed, so the private row seeded at the open survives. -/
 theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (i0 : Fs.Ino) (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
+    (_i0 : Fs.Ino) (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Hk : Data → IProp GF)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ∀ Dl Dn : Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
@@ -48,7 +48,7 @@ theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · iunfold bOpen at Ho
     icases Ho with ⟨Hopn, -⟩
@@ -56,12 +56,13 @@ theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (
     icombine Hopn Hst gives %hcb
     exact absurd hcb.2 (by decide)
   imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
-  imod Hclose $$ [Hk HK Hlast Hfk Hregs Hct] with -
+  imod Hclose $$ [Hq Hk HK Hlast Hfk Hregs Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists Dc, Dl
+    iexists Dc, Dl, io
+    iframe Hq
     iframe Hk HK Hlast Hfk Hregs Hct
   imodintro
   iframe Ho Hnc HQ

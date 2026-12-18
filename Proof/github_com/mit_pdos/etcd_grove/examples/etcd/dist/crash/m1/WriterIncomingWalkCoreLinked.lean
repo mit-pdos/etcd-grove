@@ -415,7 +415,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (δ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar δ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               ((applyRegd (δ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ S.Tk γB i J j) ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k)))),
     walkPinnedGoal L fresh cn dep bl i γf p γil gBoot δ S := by
   letI : GooseLocalGS etcdDistGF := atCtx L
