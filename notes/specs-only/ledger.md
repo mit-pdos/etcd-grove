@@ -60478,3 +60478,29 @@ coordinator's.
 
 Decision: proposed (defrag-proof lead, landing 2a): `finishDefrag` proved and linked; the four specs and the items
 B1-B6 for review.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead, `createDefragTmpDB.spec` takes every temporary name (`tmpNames j [] 1 h`); `decStr` is `fmtUint`; the defragmentation's specs return the whole set (branch `defrag-2a-fin/2026-12-18`)
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (statement only); `backend.decStr` (`DefragTmp.lean`); `backend.dfgDir`
+  (`DefragOk.lean`) and through it `defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec` (entry
+  above, same day).
+- **Defect.** Coordinator decision (2026-12-18): `os.CreateTemp` is translated as real Go in a separate landing, and
+  `createDefragTmpDB` is to be proved over its spec (`scripts/createtemp-proposal.md` §4), which needs the caller's claim
+  `osNames j N (own 1) h` to cover every name `pfx ++ fmtUint k 10 ++ sfx`, `k < 2^32`. The spec's pre took `tmpNames j E
+  1 h`, the set less the names `E` already taken, which does not cover them all; and `decStr` (`Nat.toDigits`) was not
+  syntactically `fmtUint`, CreateTemp's name form.
+- **Change.**
+  - `createDefragTmpDB.spec`: the parameter `E` is dropped; pre `tmpNames j [] 1 h` (every temporary name); success post
+    the created name's claim `osNames j (.only [bn]) 1 hb` and the rest `tmpNames j [bn] 1 (h.restrict j
+    ((NameSet.only defragTmpList).diff [bn]))` (the conjunct `bn ∉ E` gone); error post `∃ h', tmpNames j [] 1 h'`.
+  - `decStr n := fmtUint (W64 n) (W64 10)` (Perennial's `internal.strconv.fmtUint`, the `FormatUint` post): the same
+    digits for `n < 2 ^ 32`, where `defragTmpName` uses it.
+  - `dfgDir path j h` (the parameter `E` dropped) holds `tmpNames j [] 1 h`; the four defragmentation specs lose their
+    `E` and return `∃ h', dfgDir path j h'`: the whole set back, so a later defragmentation can call `createDefragTmpDB`
+    again. `finishDefrag.spec` and `cleanupTmpDB.spec` keep returning the created name's claim alone (`fileFreeQ tdbp 1`,
+    `osNames j (.only [bn]) 1 h'`): their caller (`defragBlocking`/`defragNonBlocking`, holding `tmpNames j [bn] 1 _`)
+    merges it back (`osNames_merge`), with the history existential.
+- **Axioms.** None; untrusted statements (`createDefragTmpDB` unproved, statement only). `Code/os.toml`,
+  `TrustedCode/os.lean`, `Spec/os/OpenFileExclS.lean` untouched.
+
+Decision: applied (coordinator's decision on `os.CreateTemp`, relayed 2026-12-18).

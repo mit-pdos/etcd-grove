@@ -15,6 +15,7 @@ module
 
 public import GooseLang.Ext.Fs.TreeShared
 public import Perennial.Proof.ProofPrelude
+public import Perennial.Proof.internal.strconv.FormatBasics
 
 @[expose] public section
 
@@ -26,8 +27,9 @@ namespace backend
 
 open Iris Iris.BI Fs
 
-/-- `n` in decimal, without leading zeros (Go's `itoa.Uitoa`): ASCII digits. -/
-def decStr (n : Nat) : GoString := (Nat.toDigits 10 n).map (fun c => BitVec.ofNat 8 c.toNat)
+/-- `n` in decimal, without leading zeros (Go's `itoa.Uitoa`): Perennial's `FormatUint(n, 10)` (`fmtUint`, the name
+form `os.CreateTemp`'s spec states; ledger 2026-12-18), for the `uint32`s `defragTmpName` uses. -/
+def decStr (n : Nat) : GoString := internal.strconv.fmtUint (W64 n) (W64 10)
 
 /-- **`bn` is a name `os.CreateTemp(dir, "db.tmp.*")` can choose**: `db.tmp.` and a `uint32` in decimal
 (`os/tempfile.go`: `prefix + nextRandom() + suffix`, the pattern's `*` replaced). -/

@@ -11,8 +11,8 @@
   safe-range delete right), `b.nonBlockingDefrag`'s value, `b.bopts` and the options `createDefragTmpDB` copies and
   `finishDefrag` reopens with, the histogram `defragSec`. Nothing writes those fields after `newBackend`; `New`'s post
   is to give it (not yet: the ledger's open item B4).
-- `dfgDir path j E h`: the directory of the database's file `path`, `d` (its shared path and a share of its call
-  permission) and the claim on the free temporary names `tmpNames j E 1 h` (`createDefragTmpDB`'s), at the file
+- `dfgDir path j h`: the directory of the database's file `path`, `d` (its shared path and a share of its call
+  permission) and the claim on every temporary name `tmpNames j [] 1 h` (`createDefragTmpDB`'s), at the file
   extension's instances.
 Lean-first (no Rocq counterpart).
 -/
@@ -57,9 +57,9 @@ instance defragOk_persistent (γ : BNames) (P : BParams) (b : Loc) : Persistent 
   unfold defragOk; infer_instance
 
 /-- **The database file's directory and the free temporary names** (see the file header). -/
-def dfgDir (path : GoString) (j : Ino) (E : List GoString) (h : NamesH) : IProp GF :=
+def dfgDir (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
   onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn⌝ ∗ osInv ∗ osSharedInv R ∗
-    osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qr ∗ tmpNames j E 1 h)
+    osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qr ∗ tmpNames j [] 1 h)
 
 end defs
 

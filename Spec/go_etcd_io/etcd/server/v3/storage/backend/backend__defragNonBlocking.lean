@@ -12,7 +12,7 @@ token (`wbTok`: the keep-open stop's payment, back after the defragmentation's `
 facts (`defragOk`), the path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
 plain mode's tag `bModeTag γ none` (**interim**, plain mode only: landing 2b removes it, the crash swap; ledger
 2026-12-18) and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
-back, the temporary names at some history (a failed defragmentation's file removed or left). Every view (batch,
+back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
 readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
 counterpart).
 -/
@@ -40,13 +40,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 abbrev backend.backend.defragNonBlocking.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
     (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (E : List GoString) (h : NamesH),
+    (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (h : NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ defragOk γ P b ∗ defragRes γ P b ∗
-      bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j E h }}
+      bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragNonBlocking")) (Val #()))
   {{ (err : GoInterface), RET #err; bOpen γ qo ∗ wbTok γ ∗ defragRes γ P b ∗ bPath γ.db path ∗
-      ∃ (E' : List GoString) (h' : NamesH), dfgDir path j E' h' }}
+      ∃ h' : NamesH, dfgDir path j h' }}
 
 end spec
 

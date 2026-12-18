@@ -22,13 +22,14 @@ Pre:
 - the backend's logger (`lg`'s field and `zapLoggerOk`);
 - the directory `d`'s shared path and the whole call permission (`os.CreateTemp`'s and `os.Remove`'s
   calls), given back;
-- **the claim on the directory's free temporary names** `tmpNames j E 1 h` (`DefragTmp.lean`; untrusted:
+- **the claim on the directory's free temporary names** `tmpNames j [] 1 h` (`DefragTmp.lean`; untrusted:
   an honest claim the caller provides, which row 6 carves out of the snapshot directory's claim).
 Post, on `nil`: the temporary database open, plain (no crash record), empty, at the caller's namespace
 `Nt` and level `lt`: `isBolt tmpdb γt`, its inode `i` (`boltIno`), the closer token, the whole writer
 right, unsynced, and all of the committed data, empty; its path `tdbp = child d bn`, `bn` a temporary name
-not in `E` (and a valid name), with the whole claim on `bn` naming the file `i`; the claim on the other
-free names given back (`tmpNames j (bn :: E) 1 _`, at the restriction of `h`: nothing else was written).
+(and a valid name), with the whole claim on `bn` naming the file `i`; the claim on the other
+free names given back (`tmpNames j [bn] 1 _`, at the restriction of `h`: nothing else was written). The claim covers every temporary
+name (`os.CreateTemp`'s spec needs it; ledger 2026-12-18): a caller merges `bn`'s back once the file is gone.
 On an error: the claim on the free names back, at some history (a file created and its removal failed
 stays). Lean-first (no Rocq counterpart).
 -/
@@ -69,7 +70,7 @@ abbrev backend.backend.createDefragTmpDB.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
     [ReceiptBoundLe GF (2 ^ 63)]
     (b db lg bo : Loc) (q : Qp) (Rp : IProp GF) (dqo : DFrac) (o : bbolt.OptsM)
-    (d bn0 : GoString) (j : Ino) (R : Roots) (qd : Qp) (E : List GoString) (h : NamesH)
+    (d bn0 : GoString) (j : Ino) (R : Roots) (qd : Qp) (h : NamesH)
     (Nt : Namespace) (lt : Nat),
   NameOk bn0 → defragOptsOk o → (↑Nt : CoPset) ## ↑osN →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -80,19 +81,19 @@ abbrev backend.backend.createDefragTmpDB.spec : Prop :=
       (⌜o.logger = GoInterface.nil⌝ ∨ bbolt.boltLogger o.logger) ∗
       bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
       osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
-      tmpNames j E 1 h }}
+      tmpNames j [] 1 h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"createDefragTmpDB")) (Val #()))
   {{ (tmpdb : Loc) (tdbp : GoString) (err : GoInterface), RET (PairV (PairV #tmpdb #tdbp) #err);
       bF go!"db" b ↦{DFrac.own q} db ∗ Rp ∗ bbolt.optsAtNoErr bo dqo o ∗
       osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (bn : GoString) (γt : bbolt.BoltName) (i : Ino) (ν : Nat) (hb : NamesH),
-          ⌜tdbp = child d bn ∧ defragTmpName bn ∧ bn ∉ E ∧ NameOk bn ∧ hb.cur !! bn = some (.file i) ∧
+          ⌜tdbp = child d bn ∧ defragTmpName bn ∧ NameOk bn ∧ hb.cur !! bn = some (.file i) ∧
             γt.ns = Nt ∧ γt.lvl = lt⌝ ∗
           bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt i ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false ∗
           bbolt.boltStateV γt 1 ∅ ν ∗
           osNames j (.only [bn]) (DFrac.own 1) hb ∗
-          tmpNames j (bn :: E) 1 (h.restrict j ((NameSet.only defragTmpList).diff (bn :: E)))) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ h' : NamesH, tmpNames j E 1 h')) }}
+          tmpNames j [bn] 1 (h.restrict j ((NameSet.only defragTmpList).diff [bn]))) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ h' : NamesH, tmpNames j [] 1 h')) }}
 
 end spec
 
