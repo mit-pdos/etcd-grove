@@ -233,11 +233,11 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
   ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
   icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt0, #Htag0⟩, %path0, %hns0⟩
   ihave %htg := bModeTag_agree γ md.tagOf none $$ [$Htag0 $Htag]
-  ihave #Hcmt : cmtInv γ P W Pk $$ []
+  ihave #Hcmt2 : iprop(cmtInv γ P W Pk ∗ inoInvP γ.db) $$ []
   · cases md with
-    | plain =>
-      iapply (show cmtInvMH (GF := GF) γ P W Pk Pkh' Pr .plain Hk' ⊢ cmtInv γ P W Pk from .rfl) $$ Hcmt0
+    | plain => iapply cmtInvMH_plain γ P W Pk Pkh' Pr Hk' $$ Hcmt0
     | crash => simp [BMode.tagOf] at htg
+  icases Hcmt2 with ⟨#Hcmt, #HinoI⟩
   ihave #Hbbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
   · iPkgInit
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -594,7 +594,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
         qo.half.half qo.half.half hok
         (by rw [parentOf_child' _ _ hbnok, parentOf_child' _ _ hbn0])
         (fun h => hne (child_eq hbnok hbn0 h).2) hgpk.symm)
-      $$ [$Hcmt $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $Hpq $Htdb $Htino $Htcl $HtWr $HtSt
+      $$ [$Hcmt $HinoI $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $Hpq $Htdb $Htino $Htcl $HtWr $HtSt
           $Hnat $Htxf $HRB $Hcm $Hrtx $Hwg $Htok Hresume]
       as %errf ⟨%hef, HQ, -, Hopn, Hpq, Hff, Hbm, Hres, Hql⟩
     · iframe #

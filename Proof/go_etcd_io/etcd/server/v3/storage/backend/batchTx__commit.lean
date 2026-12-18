@@ -389,7 +389,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   | plain =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR, Option.isNone_none, ↓reduceIte]
     intro db tx γ P W Pk Pkh Pr Hk path stop nm D S n F hA hns o' X' hb hs
-    iintro %Φ ⟨Hpkg, Hown, Htxdb, Hwtx, Hinv, Hfk, Hopn, Hsp, -, -, Hdp⟩ HΦ
+    iintro %Φ ⟨Hpkg, Hown, Htxdb, Hwtx, ⟨Hinv, -⟩, Hfk, Hopn, Hsp, -, -, Hdp⟩ HΦ
     cases stop
     · simp only [Bool.false_eq_true, ↓reduceIte]
       have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path false nm D S n F hA hns o' X' hb hs
@@ -504,8 +504,10 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       F ∗ cntLb γ (n + 1) := by
   cases md with
   | plain =>
-    simp only [cmtInvMH]
-    exact (cmt_arm_noop γ P W Pk db path nm C n F hA hns).trans ncfupd_of_fupd
+    refine (sep_mono_left (cmtInvMH_plain γ P W Pk Pkh Pr Hk)).trans ?_
+    iintro ⟨⟨#Hc, -⟩, Ho, Hd, HF, Hl⟩
+    iapply (cmt_arm_noop γ P W Pk db path nm C n F hA hns).trans ncfupd_of_fupd
+    iframe Hc Ho Hd HF Hl
   | crash i0 KB IC Out gic gout γt hh hKBt =>
     simp only [cmtInvMH]
     subst hh

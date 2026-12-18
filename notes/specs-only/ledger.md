@@ -61372,3 +61372,45 @@ Decision: pending (coordinator-E): the window fix above.
   - *Closed files.* `cmtKc_take`/`cmtKc_takeAt`/`cmtKc_untake` give and take `∃ i, inoCur γ.db ¼ i ∗ dbFileDurC i D`.
 
 Decision: approved in substance (coordinator-E, 2026-12-18); the placement of `gq` in the mode is a proof choice.
+
+### 2026-12-18, #92 landing 2b-1: the parked quarter in the tag, no flag (RECORD, before the edits; supersedes the previous entry's "as built" refinement where they differ)
+
+- **Defect in the previous design (found while building).** The closed file's take (`cmtKc_take`, at the stale open's
+  rename in `robust/DataRestartOpen.lean` and the server rows' `.recover` rename in `KBStep.lean`) needs the closed
+  file's inode to be the one the name `db` names, which the rows tie to the inode the open opened (`B.i0`, the mode's
+  `i0`). After (a) the commit invariant's closed case holds `∃ i, inoCur γ.db ¼ i ∗ dbFileDurC i …`, and nothing the
+  takers hold agrees `i` with `i0`: the flag `gq` of the previous entry lives in the record's handoff (`recInv`), whose
+  moved side names its generation only existentially, and `New`'s post cannot tie that generation to its own `γ`
+  (the opener's update post and `New`'s post meet only in the caller's `Qc`/`Qo`). Two designs were tried on paper: a
+  "moved" witness in `New`'s post keyed by the move's ghost name (works, but every taker and the restart laws would
+  need it threaded from `New`'s post), and the one below.
+- **Proposed and built (proof choice; untrusted).** The opener's quarter (Amendment 3 (d), m1's) is parked, for the
+  backend's life in 2b-1, in an invariant of its own keyed by the database: `tagIno γv (some i0) := inv inoMN
+  (inoCur γv ¼ i0)` (`InvBackend.lean`; `tagIno γv none := True`). `tagIno` is back in `bModeTag` (so every holder of
+  the backend's tag, `isStopChansM`, the restart laws and the rows, keeps its text), with this new meaning: no longer
+  "the generation's bbolt file is `i0`" (`boltIno`, now inside the commit invariant's record) but "the opener's quarter
+  of the current file is parked at `i0`", from which any other share agrees (`tagIno_agree`). `New` allocates it after
+  `vdb_alloc` (after bbolt's commit, before `New` returns: no allocation inside the commit), from the path side's half
+  (code's quarter stays in `newOutM`'s crash arm, `inoCur ¼`, for `bPathQ`). `recInv`'s moved side carries
+  `tagIno γ.db (some i0)`, so `bkRecAt_crash` agrees the moved record's file with `i0` (the commit invariant opened
+  inside the record's handoff's forward link, the parked quarter's invariant inside it). No flag `gq`, no `recFlag`,
+  no record pin change in m1: nothing takes the quarter in 2b-1 (the previous entry's "best effort" take), so nothing
+  needs to know whether it was taken. 2b-2's crash swap must make the quarter takeable (the take at `ropen → run true`
+  and `opened → moved`, with a flag as in the previous entry) since the swap moves `inoCur` whole.
+- **Deviation from the approved constraint "the tag's `some i0` vestigial".** The mode's `i0` (`BMode.crash`) stays
+  vestigial (nothing in the mode or the commit invariant reads it); the tag's `some i0` keeps a meaning, through
+  `tagIno`: the opened file, at which the opener's quarter is parked. The takers need it (above). Docstrings
+  (`BModeF.at`, `bModeTag`, `tagIno`) say so.
+- **Text changes (untrusted).**
+  - `backend.backend.finishDefrag.spec` (proved; no axiom names it): its pre gains `inoInvP γ.db` (the plain mode's
+    quarter's invariant, which `isBackend`'s plain `cmtInvMH` holds beside `cmtInv`), so that the rename moves all of
+    `inoCur` (path ½, `dbRestS` ¼, the invariant's ¼).
+  - `cmtKc_take`/`cmtKc_takeAt` (proof lemmas): `+ tagIno γ.db (some i0)` and the parked quarter's namespace in the
+    mask; output `+ inoCur γ.db ¼ i0` (the commit invariant's quarter, which `cmtKc_untake` takes back).
+  - `tagIno`'s body (above): the restart spec's laws (`bootstrapBackendRestartAt.lean`, proved; no axiom states
+    them) keep their text `tagIno γo.db (md0.at i0).tagOf -∗`, with the new meaning.
+  - `recInv`'s moved side `+ tagIno γ.db (some i0)`; `newOutM`'s crash arm `inoCur ¼` (as the previous entry).
+- **Polarity.** All proof definitions and proved specs; no axiom's text changes. Fingerprints move through
+  `bModeTag`/`tagIno`, `isBackend*`, `newPostKM`, `newOutM`, `recInv`.
+
+Decision: proof choice (untrusted), recorded for coordinator-E with the deviation above.

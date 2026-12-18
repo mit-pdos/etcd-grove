@@ -189,11 +189,11 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
   icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt0, #Htag0⟩, %path0, %hns0⟩
   ihave %htg := bModeTag_agree γ md.tagOf none $$ [$Htag0 $Htag]
-  ihave #Hcmt : cmtInv γ P W Pk $$ []
+  ihave #Hcmt2 : iprop(cmtInv γ P W Pk ∗ inoInvP γ.db) $$ []
   · cases md with
-    | plain =>
-      iapply (show cmtInvMH (GF := GF) γ P W Pk Pkh' Pr .plain Hk' ⊢ cmtInv γ P W Pk from .rfl) $$ Hcmt0
+    | plain => iapply cmtInvMH_plain γ P W Pk Pkh' Pr Hk' $$ Hcmt0
     | crash => simp [BMode.tagOf] at htg
+  icases Hcmt2 with ⟨#Hcmt, #HinoI⟩
   iunfold defragKeysOk at Hko
   icases Hko with ⟨%g, #Hfv, %hko⟩
   obtain ⟨hg1, hsb, hkv⟩ := hko
@@ -692,7 +692,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
       now sz1 su1 R0 cm wg iprop(rtRes γ P rt 1 ∗ ∃ (db' : Loc) (st' : BSess), sync.ownMutex γ.mu (muOf t) ∗
         batchPhys γ P b t db' st' ∗ batchGhostAt γ P st' true ∗ ⌜freeOk P st' ∧ rbData P st'.S = rbData P st.S⌝)
       qo.half.half qo.half.half hok hpar hne hdbp)
-    $$ [$Hb $Hcmt $Ht $Hrt $Hbo $Hopts $Hlog2 $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $HpQ
+    $$ [$Hb $Hcmt $HinoI $Ht $Hrt $Hbo $Hopts $Hlog2 $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $HpQ
       $Htdb $Htino $Htcl $HtWr $HtSt $HnQ $Htxf $HRB $Hcm $Hrtx $Hwg $Htok $HresQ]
     as %errf ⟨%Hef, ⟨Hrr, %db', %st', Hown, Hph, Hg, %Hst'⟩, -, Hopn, HpQ, Hff, Hbm, Hres, Hql⟩
   subst Hef

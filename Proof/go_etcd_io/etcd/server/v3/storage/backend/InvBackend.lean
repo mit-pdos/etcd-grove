@@ -2483,6 +2483,11 @@ theorem inoCur_agree' (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
   iframe H1 H2
   ipureintro; exact H.2
 
+/-- A share of the current file as two halves of it. -/
+theorem inoCur_split_half (γv : VDB) (q : Qp) (i : Fs.Ino) :
+    inoCur (GF := GF) γv q i ⊣⊢ inoCur γv q.half i ∗ inoCur γv q.half i := by
+  unfold inoCur; exact ghostVar_split_half _ _ _
+
 /-- (#92 landing 2b-1) **The parked quarter agrees**: with the tag at `i0`, any share of the current file is at `i0`. -/
 theorem tagIno_agree (γd : VDB) (i0 i : Fs.Ino) (q : Qp) (E : CoPset) (hE : (↑inoMN : CoPset) ⊆ E) :
     tagIno (GF := GF) γd (some i0) ∗ inoCur γd q i ⊢ |={E}=> inoCur γd q i ∗ ⌜i = i0⌝ := by
@@ -3721,6 +3726,18 @@ instance cmtInvMH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (md : BMode hlc GF) (Hk : Data → IProp GF) :
     Persistent (cmtInvMH γ P W Pk Pkh Pr md Hk) := by
   cases md <;> unfold cmtInvMH <;> infer_instance
+
+/-- (#92 landing 2b-1) The plain mode's commit invariant: `cmtInv` and the plain quarter's invariant (`inoInvP`). -/
+theorem cmtInvMH_plain (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (Hk : Data → IProp GF) :
+    cmtInvMH (hlc := hlc) (GF := GF) γ P W Pk Pkh Pr .plain Hk ⊢ cmtInv γ P W Pk ∗ inoInvP γ.db := by
+  unfold cmtInvMH; exact .rfl
+
+/-- (#92 landing 2b-1) `cmtInvM`'s plain case (`cmtInvMH_plain`'s). -/
+theorem cmtInvM_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (Hk : Data → IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) :
+    cmtInvM (hlc := hlc) (GF := GF) γ P W Pk .plain Hk Pr ⊢ cmtInv γ P W Pk ∗ inoInvP γ.db := by
+  unfold cmtInvM; exact .rfl
 
 theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (md : BMode hlc GF) {Hk : Data → IProp GF} :

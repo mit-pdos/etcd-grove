@@ -555,7 +555,7 @@ theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     cases md with
     | crash i0 KB IC Out gic gout γt hh hK => simp [BMode.tagOf] at htag
     | plain =>
-      iunfold cmtInvMH at Hc
+      icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hc with ⟨#Hc, -⟩
       iunfold cmtInv at Hc
       iinv Hc with Hbody Hclose
       iunfold cmtBody at Hbody

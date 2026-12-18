@@ -144,7 +144,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     iinv Hinv3 with Hb Hclose
     imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
     iunfold cmtBodyLast at Hb
-    icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hstp, Hb⟩)
+    icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | ⟨>#Hstp, Hb⟩)
     · iexfalso
       iapply recTok_recTokF γ
       iframe Htok Hct
@@ -173,11 +173,11 @@ private theorem bbolt.kvGlue_DB__CloseK
       iinv Hinv with Hb Hclose <;> try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyLast at Hb
-      icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
+      icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
       · iexfalso
         iapply recTok_recTokF γ
         iframe Htok Hct
-      icases Hb with (⟨%Dl, %Dn, Hrec, HK, >Htk2⟩ | ⟨%Dc, >#Hra, -⟩)
+      icases Hb with (⟨%Dl, %Dn, %i', Hq, Hrec, HK, >Htk2⟩ | ⟨%Dc, >#Hra, -⟩)
       rotate_left
       · iexfalso
         iapply recTok_recClosed γ
@@ -192,9 +192,9 @@ private theorem bbolt.kvGlue_DB__CloseK
       have hge : gd' = gd := (Option.some.inj Hag).symm
       rw [hge] at hns'
       rw [hge]
-      ihave %hi := bbolt.boltIno_agree gd.names i i0 $$ [Hino Hi0]
+      ihave %hi := bbolt.boltIno_agree gd.names i i' $$ [Hino Hi0]
       · iframe Hino Hi0
-      rw [← hi]
+      subst i'
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -204,15 +204,15 @@ private theorem bbolt.kvGlue_DB__CloseK
       · -- abort: the record back
         iintro Hrec
         imod Hcl with -
-        imod Hclose $$ [Hrec HK Htk2 Hc'] with -
+        imod Hclose $$ [Hq Hrec HK Htk2 Hc'] with -
         · inext
           ileft
           iunfold cmtBodyLast
           iright
           iframe Hst
           ileft
-          iexists Dl, Dn
-          iframe HK Htk2
+          iexists Dl, Dn, i
+          iframe Hq HK Htk2
           iunfold dbCrashKeep
           iexists gd
           iframe Hc'
@@ -228,7 +228,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         subst hD
         imod Hcl with -
         imod recTok_closeAt γ Dn $$ [$Htok $Htk2] with #Hrc
-        imod Hclose $$ [HK Hf] with -
+        imod Hclose $$ [Hq HK Hf] with -
         · inext
           ileft
           iunfold cmtBodyLast
@@ -238,7 +238,8 @@ private theorem bbolt.kvGlue_DB__CloseK
           iexists Dn
           iframe Hrc
           ileft
-          iexists Dl
+          iexists Dl, i
+          iframe Hq
           isimp only [dbFileDurC, onFs_some hfs]
           iframe Hf HK
         imodintro
@@ -252,7 +253,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     iapply HΦ
     isplitr
     · ipureintro; exact He
-    iframe Hti Hrc
+    iframe Hrc
 
 theorem backend.backend.Close.wp_proofG
     (hClose :
@@ -316,7 +317,7 @@ theorem backend.backend.Close.wp_proofG
     cases md with
     | crash i0' KB IC Out gic gout γt hh hKBt => simp [BMode.tagOf] at Htg
     | plain =>
-    iunfold cmtInvMH at Hcmt
+    icases cmtInvMH_plain γ P W Pk Pkh' Pr Hk' $$ Hcmt with ⟨#Hcmt, -⟩
     imod cmtInv_stopped γ P W Pk C _ _ $$ [$Hcmt $Hhalf $Hgq] with ⟨#Hstp, Hhalf, Hgq⟩
     wp_auto
     wp_apply (hClose db' γ γL nm C) $$ [$Hown $Hhalf $Hdfi $Hstp] as %err ⟨%He, Hf⟩

@@ -626,13 +626,16 @@ def dmFresh (γ : BNames) (md : BMode HasLC.hasLC GF) (gd : Gen) : IProp GF :=
 
 /-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts; (#92 landing 2a)
 with the batch lock's share of the current generation `gd` (pinning the half at it, given back) and the mark's fresh
-halves. -/
-theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (gd : Gen)
+halves. (#92 landing 2b-1) And the plain mode's quarter of the current file, in its invariant (`inoInvP`). -/
+theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (gd : Gen) (i : Fs.Ino)
     (Hk : Data → IProp GF := fun _ => iprop(True)) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    dbHalf γ.db D ∗ cmtFresh γ P D ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dmarkFresh γ gd ⊢
+    dbHalf γ.db D ∗ cmtFresh γ P D ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dmarkFresh γ gd ∗
+      inoCur γ.db (1 : Qp).half.half i ⊢
       |={⊤}=> (cmtInvM γ P W Pk (BMode.plain : BMode HasLC.hasLC GF) Hk Pr ∗ genCur γ.db (1 : Qp).half.half (some gd)) := by
   unfold dmarkFresh
-  iintro ⟨Hhalf, Hf, Hgc, Hdm, %X, Hdp, %hX⟩
+  iintro ⟨Hhalf, Hf, Hgc, ⟨Hdm, %X, Hdp, %hX⟩, Hq⟩
+  imod (inv_alloc inoN ⊤ iprop(∃ i : Fs.Ino, inoCur γ.db (1 : Qp).half.half i)) $$ [Hq] with #HinoI
+  · inext; iexists i; iexact Hq
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, -⟩
   icases dbHalf_dbHalfAt γ.db gd _ D $$ [$Hgc $Hhalf] with ⟨Hgc, Hhalf⟩
@@ -662,7 +665,7 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
     exact absurd (hX (n, k)) hnk
   imodintro
   iframe Hgc
-  unfold cmtInvM cmtInv; iexact Hinv
+  simp only [cmtInvM, cmtInv, inoInvP]; iframe Hinv HinoI
 
 -- `recInv`, `bkRecAt` and `bkRecAt_crash`: in `InvNew.lean` (B4-R route R, 2026-12-05: `newFileM`'s update names them).
 
@@ -673,7 +676,8 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data) :
     (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
-    cmtFresh γ P D ∗ (▷ (dbCrashKeep γ.db i0 D D ∗ KB D D) ∨ ▷ (crashed ∗ token γt)) ⊢
+    cmtFresh γ P D ∗ (▷ (inoCur γ.db (1 : Qp).half.half i0 ∗ dbCrashKeep γ.db i0 D D ∗ KB D D) ∨
+      ▷ (crashed ∗ token γt)) ⊢
       |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk := by
   iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
   iunfold cmtFresh at Hf
@@ -690,12 +694,12 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   rotate_left
   · inext; iright; iexact Hcr
   inext
-  icases Hb with ⟨Hrec, HK⟩
+  icases Hb with ⟨Hq, Hrec, HK⟩
   ileft
   unfold cmtBodyLast
   ileft
-  iexists D, D
-  iframe Hrec HK HL
+  iexists D, D, i0
+  iframe Hq Hrec HK HL
   isplitr
   · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
     iexact Hfkr
@@ -718,14 +722,14 @@ theorem cmt_alloc_crash_lastH (γ : BNames) (P : BParams) (W Pk Pkh : BNames →
     (hns : nm.ns = γ.db.ns)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) (Hk : Data → IProp GF := fun _ => iprop(True)) :
     (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗ genCur γ.db (1 : Qp).half (some gd) ∗
-      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗
+      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ tagIno γ.db (some i0) ∗
       (kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out) ∗
       (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
         cmtLastLawRLC γ P (W γ) (Pkh γ) Pr KB Hk Last) ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
       |={⊤}=> cmtInvMH γ P (W γ) (Pk γ) (Pkh γ) Pr
         (BMode.crash i0 KB IC Out gic gout γt rfl hKBt : BMode HasLC.hasLC GF) Hk := by
-  iintro ⟨⟨#Hri, Htok⟩, Hgc, Hino, ⟨#Hks, #Hsy, #Hsp, #Hso⟩, Hl, #Hg, #Hgo, Hf⟩
+  iintro ⟨⟨#Hri, Htok⟩, Hgc, Hino, Hq, #Htag, ⟨#Hks, #Hsy, #Hsp, #Hso⟩, Hl, #Hg, #Hgo, Hf⟩
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
   icases Hb with (Hb | ⟨>Htok', -⟩ | ⟨Hcr, Htk⟩)
@@ -742,19 +746,19 @@ theorem cmt_alloc_crash_lastH (γ : BNames) (P : BParams) (W Pk Pkh : BNames →
     imod Hclose $$ [Htok] with -
     · inext; iright; ileft; iframe Htok; iexists γ, Hk, Pr, Pkh γ
       unfold cmtInvKcH
-      iframe Hks Hsy Hg Hsp Hgo Hso Hinv
+      iframe Hks Hsy Hg Hsp Hgo Hso Hinv Htag
       ipureintro; exact hns.symm
     unfold cmtInvMH cmtInvKcH
     dsimp only
     imodintro
     iframe Hks Hsy Hg Hsp Hgo Hso Hinv
   imod cmtInvLastR_alloc γ P (W γ) (Pk γ) (Pkh γ) Pr i0 KB γt Hk D
-    $$ [Hl Hf Hb Hgc Hino] with #Hinv
+    $$ [Hl Hf Hb Hgc Hino Hq] with #Hinv
   · iframe Hl Hf
     ileft
     inext
     icases Hb with ⟨Hr, HK⟩
-    iframe HK
+    iframe HK Hq
     subst hgd
     iapply dbCrashKeep_of_R γ.db gd i0 D D
     iframe Hgc Hr Hino
@@ -762,7 +766,7 @@ theorem cmt_alloc_crash_lastH (γ : BNames) (P : BParams) (W Pk Pkh : BNames →
   imod Hclose $$ [Htok] with -
   · inext; iright; ileft; iframe Htok; iexists γ, Hk, Pr, Pkh γ
     unfold cmtInvKcH
-    iframe Hks Hsy Hg Hsp Hgo Hso Hinv
+    iframe Hks Hsy Hg Hsp Hgo Hso Hinv Htag
     ipureintro; exact hns.symm
   unfold cmtInvMH cmtInvKcH
   dsimp only
@@ -778,7 +782,7 @@ theorem cmt_alloc_crash_last (γ : BNames) (P : BParams) (W Pk : BNames → IPro
     (hns : nm.ns = γ.db.ns)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) (Hk : Data → IProp GF := fun _ => iprop(True)) :
     (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗ genCur γ.db (1 : Qp).half (some gd) ∗
-      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗
+      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ tagIno γ.db (some i0) ∗
       (kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out) ∗
       (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
@@ -797,15 +801,15 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (gh : GName) (nm : DBNames) (gd : Gen) (hgd : gd.names = nm)
     (hns : nm.ns = γ.db.ns) :
     (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗ genCur γ.db (1 : Qp).half (some gd) ∗
-      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗
+      onFs (GF := GF) iprop(bbolt.boltIno nm i0) ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ tagIno γ.db (some i0) ∗
       (kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out) ∗
       kbCmtLaw γ P (W γ) (Pk γ) KB ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
       |={⊤}=> cmtInvM γ P (W γ) (Pk γ)
         (BMode.crash i0 KB IC Out gic gout γt rfl hKBt : BMode HasLC.hasLC GF) := by
-  iintro ⟨Hr, Hgc, Hino, Hs, #Hl, #Hg, #Hgo, Hf⟩
+  iintro ⟨Hr, Hgc, Hino, Hq, #Htag, Hs, #Hl, #Hg, #Hgo, Hf⟩
   iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh nm gd hgd hns
-  iframe Hr Hgc Hino Hs
+  iframe Hr Hgc Hino Hq Htag Hs
   isplitr [Hf]
   rotate_left
   · iframe Hg Hgo Hf

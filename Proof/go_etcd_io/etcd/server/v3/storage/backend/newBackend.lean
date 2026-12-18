@@ -82,7 +82,8 @@ private theorem bbolt.kvGlue_Open
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames), (⌜u = false⌝ -∗ dbOptsV γv) ∗
-          ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
+          ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ (∃ i : Fs.Ino, inoCur γv (1 : Qp).half.half i) ∗
+          genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗ isDB db γ ∗
           dbFile db γv path ∗ bPath γv path }} := by
   intro hT hR path mode opts dq o u D hpm
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -126,7 +127,7 @@ private theorem bbolt.kvGlue_Open
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
     icases (backend.boltState_halves γ D).1 $$ Hst with ⟨Hst, Hsh⟩
-    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha, Hclh⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, Hi4, #Ha, Hclh⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
@@ -156,6 +157,8 @@ private theorem bbolt.kvGlue_Open
       isplitr
       · ipureintro; exact ⟨hv3, hv1.symm⟩
       rw [onFs_some hfs]; iexact Hsh
+    isplitl [Hi4]
+    · iexists i; iexact Hi4
     unfold wrTok dbFile
     isplitl [Hwr]
     · rw [onFs_some hfs]; iexact Hwr
@@ -434,14 +437,15 @@ private theorem bbolt.kvGlue_OpenP
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-      ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗ dbHalf γv D ∗
+      ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗
+        (dbHalf γv D ∗ ∃ i : Fs.Ino, inoCur γv (1 : Qp).half.half i) ∗
         tagIno γv ((BModeF.plain : BModeF HasLC.hasLC GF).at i0).tagOf ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗
         wrTok γ ∗ isDB db γ ∗ dbFile db γv cfg.Path' ∗ (bPath γv cfg.Path' ∗
         (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γv)) }} := by
   intro mode opts dq o hpm
   iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
   wp_apply (bbolt.kvGlue_Open h cfg.Path' mode opts dq o cfg.UnsafeNoFsync' D hpm) $$ [$Hpkg $Hf $Hbo $Hlog]
-    as %db %err ⟨Hbo, %He, %γv, %γ, Hsy, Hown, Hhalf, Hgq, Hclh, Hwr, #Hdb, #Hdbf, Hbp⟩
+    as %db %err ⟨Hbo, %He, %γv, %γ, Hsy, Hown, Hhalf, Hiq, Hgq, Hclh, Hwr, #Hdb, #Hdbf, Hbp⟩
   · ipureintro; exact Hok
   iapply HΦ
   iframe Hbo
@@ -449,8 +453,9 @@ private theorem bbolt.kvGlue_OpenP
   · ipureintro; exact He
   iexists γv, γ, 0
   iframe Hown Hgq Hclh Hwr Hdb Hdbf Hbp Hsy
-  isplitl [Hhalf]
-  · unfold dbHalf; iexists γ; iexact Hhalf
+  isplitl [Hhalf Hiq]
+  · iframe Hiq
+    unfold dbHalf; iexists γ; iexact Hhalf
   unfold tagIno BModeF.at BMode.tagOf
   itrivial
 
@@ -505,10 +510,11 @@ private theorem bbolt.kvGlue_OpenC
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗
         ((∃ (nm : DBNames) (gd : Gen) (gh : GName), ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
           (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
-          genCur γv (1 : Qp).half (some gd) ∗ onFs iprop(bbolt.boltIno nm i0)) ∗ Z) ∗
+          genCur γv (1 : Qp).half (some gd) ∗ onFs iprop(bbolt.boltIno nm i0) ∗ inoCur γv (1 : Qp).half.half i0 ∗
+          tagIno γv (some i0)) ∗ Z) ∗
         tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ onFs (bbolt.boltCloserQ γ (1 : Qp).half) ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γv path ∗ ((∃ oc, Qo (oc, i0)) ∗
-        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗ inoCur γv (1 : Qp).half i0) }} := by
+        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗ inoCur γv (1 : Qp).half.half i0) }} := by
   intro mode opts dq o hpm
   subst hu
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -574,7 +580,8 @@ private theorem bbolt.kvGlue_OpenC
         icases Hcl with ⟨-, Hcommit⟩
         imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeepR γ i D D ∗ KB D D) ∨
             (ghostVar gh 1 () ∗ ∃ (γ' : BNames) (Hk' : Data → IProp GF) (Pr' : GMap GoString BktData → IProp GF)
-              (Pkh : IProp GF), ⌜γ'.db.ns = γ.ns⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' KB IC Out gic gout γt Hk') ∨
+              (Pkh : IProp GF), ⌜γ'.db.ns = γ.ns⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' KB IC Out gic gout γt Hk' ∗
+              tagIno γ'.db (some i)) ∨
             (crashed ∗ token γt))
           $$ [Hrec HKB] with #Hri
         · inext
@@ -616,10 +623,14 @@ private theorem bbolt.kvGlue_OpenC
     obtain ⟨hns, hl0, hci, hpth⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
-    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha, Hclh⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, Hi4, #Ha, Hclh⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
+    -- (#92 landing 2b-1) the opener's quarter parked at `i` (`tagIno`), code's for `newOutM`, the commit invariant's
+    icases (inoCur_split_half γv (1 : Qp).half i).1 $$ Hi2 with ⟨Hi2, HiP⟩
+    imod (inv_alloc inoMN ⊤ iprop(inoCur γv (1 : Qp).half.half i)) $$ [HiP] with #Htg
+    · inext; iexact HiP
     imodintro
     iapply HΦ
     iframe Hbo
@@ -627,15 +638,13 @@ private theorem bbolt.kvGlue_OpenC
     · ipureintro; exact He
     iexists γv, γ, i
     iframe Hown Hgq Hclh Hdb
-    isplitl [Hgh HZ Hc2]
+    isplitl [Hgh HZ Hc2 Hi4]
     · iframe HZ
       iexists γ, gd, gh
-      iframe Hri Hgh Hc2 Hino
+      iframe Hri Hgh Hc2 Hino Hi4 Htg
       ipureintro; exact ⟨hv3, hv1.symm⟩
     isplitr
-    · iexists 0, gd
-      iframe Ha
-      rw [hv3]; iexact Hino
+    · iexact Htg
     unfold wrTok dbFile
     isplitl [Hwr]
     · rw [onFs_some hfs]; iexact Hwr
@@ -671,12 +680,13 @@ theorem backend.newBackend.wp_proofIn
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K .plain
       (fileHolds cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
-      (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
+      (fun _ γd => iprop(dbHalf γd D ∗ ∃ i : Fs.Ino, inoCur γd (1 : Qp).half.half i)) Pr Hk
+      (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ gd0 _ => by
         simp only [BModeF.at, dmFresh, BMode.tagOf, Option.isNone_none, ↓reduceIte]
-        iintro ⟨Hh, Hf, -, -, -, Hown, Hdm⟩
-        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 (Hk γ) (Pr γ)
-        iframe Hh Hf Hown Hdm)) $$ Hpre
+        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown, Hdm⟩
+        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 i (Hk γ) (Pr γ)
+        iframe Hh Hf Hown Hdm Hq)) $$ Hpre
     inext
     iintro %r Hr
     iapply HΦ
@@ -699,13 +709,13 @@ theorem backend.newBackend.wp_proofIn
       (fun i0 γ g gd0 hns => by
         simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr, dmFresh, BMode.tagOf, Option.isNone_some,
           Bool.false_eq_true, ↓reduceIte]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply fupd_alloc_frame (cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ))
         isplitr [Hown]
         rotate_left
         · iexact Hown
-        iframe Hri Hgh Hgc Hino Hks' Hsy' Hsp' Hso' Hg Hgo
+        iframe Hri Hgh Hgc Hino Hiq Htg Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr
@@ -1061,14 +1071,15 @@ theorem backend.newBackend.wp_proofInGH
     iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K .plain
       (fileHolds cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
-      (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
+      (fun _ γd => iprop(dbHalf γd D ∗ ∃ i : Fs.Ino, inoCur γd (1 : Qp).half.half i)) Pr Hk
+      (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ gd0 _ => by
         simp only [BModeF.at, dmFresh, BMode.tagOf, Option.isNone_none, ↓reduceIte]
-        iintro ⟨Hh, Hf, -, -, -, Hown, Hdm⟩
+        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown, Hdm⟩
         rw [show cmtInvMH (GF := GF) γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) .plain (Hk γ) =
           cmtInvM γ P (W γ) (Pk γ) .plain (Hk γ) (Pr γ) from rfl]
-        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 (Hk γ) (Pr γ)
-        iframe Hh Hf Hown Hdm) hrel) $$ Hpre
+        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 i (Hk γ) (Pr γ)
+        iframe Hh Hf Hown Hdm Hq) hrel) $$ Hpre
     inext
     iintro %r Hr
     iapply HΦ
@@ -1091,13 +1102,13 @@ theorem backend.newBackend.wp_proofInGH
       (fun i0 γ g gd0 hns => by
         simp only [kbIcMRH, kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr, dmFresh, BMode.tagOf, Option.isNone_some,
           Bool.false_eq_true, ↓reduceIte]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply fupd_alloc_frame (cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ))
         isplitr [Hown]
         rotate_left
         · iexact Hown
-        iframe Hri Hgh Hgc Hino Hks' Hsy' Hsp' Hso' Hg Hgo
+        iframe Hri Hgh Hgc Hino Hiq Htg Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr

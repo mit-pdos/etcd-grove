@@ -113,7 +113,7 @@ private theorem fd_renamed (src dst : GoString) :
   iexact Hlb
 
 private theorem fd_dbRestS (γv : VDB) (gd : Gen) :
-    dbRestS (GF := GF) γv gd ⊢ ∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗
+    dbRestS (GF := GF) γv gd ⊢ ∃ i : Ino, inoCur γv (1 : Qp).half.half i ∗ bbolt.boltIno gd.names i ∗
       bbolt.boltCloserQ gd.names (1 : Qp).half ∗ ⌜gd.names.lvl = 0⌝ ∗ genHist γv := by
   unfold dbRestS
   iintro H
@@ -124,12 +124,27 @@ private theorem fd_wrTok (nm : DBNames) :
   unfold wrTok
   rw [onFs_eq]
 
-private theorem fd_inoCur_upd (γv : VDB) (i a1 a2 : Ino) :
-    inoCur (GF := GF) γv (1 : Qp).half a1 ∗ inoCur γv (1 : Qp).half a2 ⊢
-      |==> (inoCur γv (1 : Qp).half i ∗ inoCur γv (1 : Qp).half i) := by
+/-- (#92 landing 2b-1) **The current file moved whole**: the path claim's half, `dbRestS`'s quarter and the plain
+mode's invariant's quarter (`inoInvP`), set to the renamed file `i`. -/
+private theorem fd_inoCur_upd3 (γv : VDB) (i a1 a2 : Ino) :
+    inoInvP (GF := GF) γv ∗ inoCur γv (1 : Qp).half a1 ∗ inoCur γv (1 : Qp).half.half a2 ⊢
+      |={⊤}=> inoCur γv (1 : Qp).half i ∗ inoCur γv (1 : Qp).half.half i := by
+  unfold inoInvP
+  iintro ⟨#Hinv, H1, H2⟩
+  iinv Hinv with Hb Hclose
+  icases Hb with >Hb
+  icases Hb with ⟨%a3, H3⟩
   unfold inoCur
-  iintro ⟨H1, H2⟩
-  iapply (ghostVar_update_halves (GF := GF) i γv.ino a1 a2) $$ H1 H2
+  icombine H2 H3 gives %h23
+  obtain ⟨-, rfl⟩ := h23
+  ihave H23 := (ghostVar_split_half γv.ino (1 : Qp).half a2).2 $$ [H2 H3]
+  · iframe H2 H3
+  imod ghostVar_update_halves (GF := GF) i γv.ino a1 a2 $$ H1 H23 with ⟨H1, H23⟩
+  icases (ghostVar_split_half γv.ino (1 : Qp).half i).1 $$ H23 with ⟨H2, H3⟩
+  imod Hclose $$ [H3] with -
+  · inext; iexists i; iexact H3
+  imodintro
+  iframe H1 H2
 
 private theorem fd_inoCur_of (γv : VDB) (γi : GName) (q : Qp) (i : Ino) :
     ghostVar (GF := GF) γi q i ⊢ inoCur { γv with ino := γi } q i := by
@@ -264,7 +279,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hInfo := fd_DBInfo hInfo
   intro S ok has ne hT hR γ P W Pk Pr b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1 sizeInUse1
     R cm wg Q qn ql hok hpar hsd hdgp
-  wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
+  wp_start as ⟨#Hb, #Hcmt, #HinoI, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
     Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
   have hfne : FsNoErr := fsNoErr_of Sio hino hpS
@@ -383,7 +398,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   obtain ⟨hnns, hnl, hci, -, hnpth⟩ := hnc
   icases fd_crOut_file J bnm' hh' (DFrac.own 1) oc inew hci $$ Hcr with ⟨%hh'', Hnm, %hh''i⟩
   -- the path claim on `dbp`, naming the reopened file `inew`; the current file's two halves moved to it
-  imod fd_inoCur_upd γ.db inew i0 ip $$ [$Hino0 $Hinop] with ⟨Hino1, Hino2⟩
+  imod fd_inoCur_upd3 γ.db inew ip i0 $$ [$HinoI $Hinop $Hino0] with ⟨Hino2, Hino1⟩
   ihave Hpath := fd_bPathQ_mk γ.db (child d' bnm') inew J $$ [Hino2 Hpp Hcp Hnm]
   · iframe Hino2
     iunfold nameAtFQJ

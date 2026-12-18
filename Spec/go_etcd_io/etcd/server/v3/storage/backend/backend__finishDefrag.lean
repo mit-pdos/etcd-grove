@@ -9,7 +9,8 @@ logs. Every error of the file system's calls but the directory's sync is refuted
 fits: `nameAtFQ`'s `PathFits`); the directory sync's error ends in `lg.Fatal` (an exit).
 
 Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the backend's):
-- the backend (`isBackend`), its plain commit invariant (`cmtInv`), the fields `batchTx`, `readTx`, `bopts` and
+- the backend (`isBackend`), its plain commit invariant (`cmtInv`) and (#92 landing 2b-1) the plain quarter's
+  invariant (`inoInvP`: the rename moves all of `inoCur`), the fields `batchTx`, `readTx`, `bopts` and
   the options `bolt.Open` takes (`optsAtNoErr`, `o.ok`, a logger bbolt may call) (the histogram `defragSec`: since
   2a-bis B4 a package fact, `backendInit`);
 - the swap state `swap_enter_inv` leaves (the old generation `gd`: its history entry, bbolt's state whole at
@@ -77,7 +78,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp),
   o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp → dbp = gd.names.path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗
+      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗ inoInvP γ.db ∗
       bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo dqo o ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ bbolt.boltLogger o.logger) ∗
