@@ -58,7 +58,7 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (qo : Qp) (r : CmpRecs) (n : Nat)
     (hpos : ∀ kn x, metaCompactKey kn → r.at kn = some x → 0 ≤ sint.Z x)
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
@@ -68,7 +68,7 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
       fkOpen γ n (recsVals r) ⊢
       fkFlag γ n ∗
         metaReadSpecR ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-          (some r) (rdB γ.db rtx) (rtTok γ P b rtx rv qo) := by
+          (some r) (rdB nm rtx) (rtTok γ P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hfk, Ho, #Hop⟩
   icases fkRd_openF γ P rv n (recsVals r) $$ [$Ho $Hop $Hfk] with ⟨Ho, %Hval⟩
   iframe Ho
@@ -87,13 +87,13 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     wp_apply (rtUR_held (Pr := Pr) hUR γ P W Pk b rt rtx rv qo bk metaBI key slice.nil kn [] dq DFrac.discard
         (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hP.2.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil]
         as %ks %vs ⟨Hh, Ho, Hkey, -, Hout⟩
-    icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+    icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
     irevert Hout
     rw [rtRange_single P rv metaBI kn (W64 0) hP.2.1 HrW,
       vOf_fkVal Hval hP.2.1 (fkKey_meta Hkn), fkAt_recsVals _ Hkn]
     simp only [CmpRecs.at, CmpRecs.empty, ite_self, Option.map_none]
     iintro Hout
-    imod kvsOutRd_nil _ γ.db rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
     imodintro
     iapply HΦ
     iframe Hkey
@@ -113,7 +113,7 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     wp_apply (rtUR_held (Pr := Pr) hUR γ P W Pk b rt rtx rv qo bk metaBI key slice.nil kn [] dq DFrac.discard
         (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hP.2.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil]
         as %ks %vs ⟨Hh, Ho, Hkey, -, Hout⟩
-    icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+    icases rtHeldN_wf γ P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
     irevert Hout
     rw [rtRange_single P rv metaBI kn (W64 0) hP.2.1 HrW,
       vOf_fkVal Hval hP.2.1 (fkKey_meta Hkn), fkAt_recsVals _ Hkn]
@@ -121,7 +121,7 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     | none =>
       simp only [Option.map_none]
       iintro Hout
-      imod kvsOutRd_nil _ γ.db rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
+      imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
       imodintro
       iapply HΦ
       iframe Hkey
@@ -132,7 +132,7 @@ theorem rt_metaRecs (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     | some x =>
       simp only [Option.map_some]
       iintro Hout
-      imod kvsOutRd_single _ γ.db rtx ks vs kn _ $$ Hout with ⟨%ksl, %vsl, #Hk, #Hrk1, #Hv, #Hrv1⟩
+      imod kvsOutRd_single _ nm rtx ks vs kn _ $$ Hout with ⟨%ksl, %vsl, #Hk, #Hrk1, #Hv, #Hrv1⟩
       imodintro
       iapply HΦ
       iframe Hkey
@@ -156,7 +156,7 @@ theorem rt_lockedR (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (m : Bucket) (hv : keyView (vData P rv) m) (hcl : rbClean P rv.2)
     (r : CmpRecs) (hpos : recsSign r)
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
@@ -165,7 +165,7 @@ theorem rt_lockedR (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ keySized γ P b ∗ fkRd γ P rv ⊢
       keyReadLockedR (bkRTx γ P b) (bkRecs γ r) r true
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv rdOpen) true := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv rdOpen) true := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hsafe, #Hfk⟩
   ihave #Hl := rt_locked (Pr := Pr) hRU hUR hID hName hSafe hP γ W Pk b rt rtx rv m hv true (fun _ => hcl)
     $$ [$Hpkg $Hsch $Hb $Hrt $Hsafe $Hfk]
@@ -224,10 +224,12 @@ theorem bridge_rt_cleanR (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
   wp_apply (hRL γ P W Pk Pr b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
   iunfold bkViewC at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
-  icases rtHeld_clean γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', %Hcl, #Hth⟩
-  icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  icases rtHeldN_clean γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', %Hcl, #Hth⟩
+  icases rtHeldN_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   -- nothing made deletable yet (`dlInit`, lent): the thin view is exact
   icases backend.thinV_exact_init γ (vData P rv) vd $$ [$Hdl $Hth] with ⟨Hdl, %Hrv⟩
   subst Hrv
@@ -237,7 +239,7 @@ theorem bridge_rt_cleanR (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG
     iexists (vData P rv)
     iframe Hv'
     ipureintro; exact Hvd
-  iexists (rdB γ.db rtx), iprop(rtTok γ P b rtx rv rdOpen ∗ dlInit γ)
+  iexists (rdB nm rtx), iprop(rtTok γ P b rtx nm rv rdOpen ∗ dlInit γ)
   isplitl [Hh Ho Hdl]
   · iframe Hdl; iunfold rtTok; iframe
   iapply keyReadLockedR_frame

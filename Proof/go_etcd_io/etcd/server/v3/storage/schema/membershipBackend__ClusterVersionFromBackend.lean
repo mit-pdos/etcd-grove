@@ -64,9 +64,11 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
   wp_apply +noauto (hRT γ P W Pk Pr be) $$ [$Hbpkg $HB] as %rt #Hrt
   (try wp_auto)
   wp_apply (hRL γ P W Pk Pr be rt qo) $$ [$Hbpkg $HB $Hrt $Htok $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  iunfold backend.rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
   -- the readers' `cluster` bucket: the idle part's
   iapply fupd_wp
-  imod (backend.rtHeld_rbOwnIn_idle γ P be rtx rv go!"cluster" r ⟨_, hhas⟩ hRB ⊤
+  imod (backend.rtHeldN_rbOwnIn_idle γ P be rtx rv go!"cluster" r ⟨_, hhas⟩ hRB ⊤
       (fun _ _ => CoPset.mem_full)) $$ [$Hh $Hin $Hct] with ⟨Hh, Hin, Hct, %Hrv⟩
   imodintro
   (try wp_auto)
@@ -74,7 +76,7 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
       go!"clusterVersion" [] DFrac.discard DFrac.discard (W64 0) (by simp)
       (Or.inl (by simp [backend.rangeLimit])) hhas) $$ [$Hbpkg $HB $Hrt $Hh $Ho $Hbk $Hkeyb $Hnil]
     as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases backend.rtHeld_wf γ P be rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases backend.rtHeldN_wf γ P be rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
   rw [backend.rtRange_single P rv mvcc.clusterBI go!"clusterVersion" (W64 0) hhas HrW]
   have hv : backend.vOf P rv mvcc.clusterBI.name go!"clusterVersion" =
@@ -87,13 +89,14 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
     dsimp only
     iintro Hout
     iapply fupd_wp
-    imod backend.kvsOutRd_nil _ γ.db rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
+    imod backend.kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨#Hk, #Hv⟩
     imodintro
     ihave %Hlen := ownSlice_len _ _ _ $$ Hk
     have hl0 : ks.len = W64 0 := by simp only [List.length_nil] at Hlen; word
     (try wp_auto)
     wp_if_destruct
     · (try wp_auto)
+      ihave Hh := backend.rtHeld_intro γ P be rtx rv $$ Hh
       wp_apply (hRU γ P W Pk Pr be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
       (try wp_auto)
       iapply HΦ
@@ -105,7 +108,7 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
     dsimp only
     iintro Hout
     iapply fupd_wp
-    imod backend.kvsOutRd_single _ γ.db rtx ks vs go!"clusterVersion" s $$ Hout
+    imod backend.kvsOutRd_single _ nm rtx ks vs go!"clusterVersion" s $$ Hout
       with ⟨%ksl, %vsl, #Hk, -, #Hv, #Hrv1⟩
     imodintro
     ihave %Hlen := ownSlice_len _ _ _ $$ Hk
@@ -124,7 +127,7 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
     (try simp only [h0, hlt, and_self, ↓reduceIte, decide_true])
     wp_apply wp_load_slice_index vs (sint.Z (W64 0)) [vsl] DFrac.discard vsl h0 $$ [Hv] as _
     · iframe Hv; ipureintro; rfl
-    icases backend.rtHeld_read γ P be rtx rv qo vsl s $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
+    icases backend.rtHeldN_read γ P be rtx rv qo vsl s $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
     wp_apply wp_bytes_to_string vsl s dq $$ [$Hs] as Hs
     ihave Hh := Hback $$ Hs
     icases Hh with ⟨Hh, Ho⟩
@@ -132,6 +135,7 @@ theorem schema.membershipBackend.ClusterVersionFromBackend.wp_proof
     icases Hr with (⟨%v, %x', ⟨%Hrv', %Hvnn⟩, #Hx, %Hx'⟩ | ⟨%Hbad, -⟩)
     · subst Hrv'
       (try wp_auto)
+      ihave Hh := backend.rtHeld_intro γ P be rtx rv $$ Hh
       wp_apply (hRU γ P W Pk Pr be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Htok
       (try wp_auto)
       iapply HΦ

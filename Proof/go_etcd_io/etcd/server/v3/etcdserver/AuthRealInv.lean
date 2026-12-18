@@ -317,6 +317,29 @@ theorem bkCommon_rv (γ : RNames) (d : mvcc.KBReal) (cs : GoString → BktData) 
     go_etcd_io.etcd.server.v3.storage.schema.authRolesName]
   rw [h1, h2, h3]
 
+/-- The readers' contents of the auth buckets are the buckets' common part's (the read lock held), at the held read's names (#92 landing 1). -/
+theorem bkCommon_rvN (γ : RNames) (d : mvcc.KBReal) (cs : GoString → BktData) (sa su sr : auth.AuthState)
+    (ja ju jr p : Nat) (x : Loc) {nm : DBNames} (rv : RView) :
+    bkCommon (GF := GF) γ d cs sa su sr ja ju jr p ∗ rtHeldN d.γB d.P d.be x nm rv ⊢
+      bkCommon γ d cs sa su sr ja ju jr p ∗ rtHeldN d.γB d.P d.be x nm rv ∗
+      ⌜schema.rvAuth d.P rv = ⟨cs go!"auth", cs go!"authUsers", cs go!"authRoles"⟩⌝ := by
+  iintro ⟨Hc, Hh⟩
+  iunfold bkCommon at Hc
+  icases Hc with ⟨Ha, Hu, Hr, #Hsa, #Hsu, #Hsr, %Hv⟩
+  rw [rtHeldN_eq]
+  icases rtHeldFN_rbRd d.γB d.P d.be x rv _ go!"auth" _ _ $$ [$Hh $Ha] with ⟨Hh, Ha, %h1⟩
+  icases rtHeldFN_rbRd d.γB d.P d.be x rv _ go!"authUsers" _ _ $$ [$Hh $Hu] with ⟨Hh, Hu, %h2⟩
+  icases rtHeldFN_rbRd d.γB d.P d.be x rv _ go!"authRoles" _ _ $$ [$Hh $Hr] with ⟨Hh, Hr, %h3⟩
+  iframe Hh
+  isplitl [Ha Hu Hr]
+  · iunfold bkCommon; iframe Ha Hu Hr; iframe #; ipureintro; exact Hv
+  ipureintro
+  unfold schema.rvAuth
+  simp only [mvcc.authBI, mvcc.authUsersBI, mvcc.authRolesBI,
+    go_etcd_io.etcd.server.v3.storage.schema.authName, go_etcd_io.etcd.server.v3.storage.schema.authUsersName,
+    go_etcd_io.etcd.server.v3.storage.schema.authRolesName]
+  rw [h1, h2, h3]
+
 /-- **`Robs`**: with the read lock held, the receipt and the slot's share back for the deposit and a held
 slot's receipt; the buckets read are well formed. -/
 theorem real_obs (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (o : Option Qp) (x : Loc) (rv : RView) (qo : Qp) :
@@ -435,7 +458,7 @@ theorem real_rel (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) :
 /-- **The view of a held read**: the buckets read hold a view of recorded states, each no older than any
 published lower bound `i`, the `auth` bucket's the latest. The reader's lent share of the currency (`depT γ (some q)`)
 refutes the released branch, which holds no quarter of the published index (V-pub). -/
-theorem real_view (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IProp GF) (x : Loc)
+theorem real_view (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IProp GF) (x : schema.Sess)
     (D : schema.AuthData) (i : Nat) (q : Qp) :
     realInv (GF := GF) γ d s0 q0 ∗ schema.heldR d.γB d.P d.be Y x D ∗ auth.authPubLb γ.γa i ∗ depT γ (some q) ∗
       £ 1 ⊢
@@ -449,7 +472,7 @@ theorem real_view (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IP
   imod lc_fupd_elim_later (E := ⊤ ∖ ↑authRealN) (P := realSt γ d s0 q0) $$ Hlc Hi with Hi
   iunfold realSt at Hi
   icases Hi with ⟨%cs, %sa, %su, %sr, %ja, %ju, %jr, %p, Hc, Hl⟩
-  icases bkCommon_rv γ d cs sa su sr ja ju jr p x rv $$ [$Hc $Hh] with ⟨Hc, Hh, %Hcs⟩
+  icases bkCommon_rvN γ d cs sa su sr ja ju jr p x.1 rv $$ [$Hc $Hh] with ⟨Hc, Hh, %Hcs⟩
   iunfold bkCommon at Hc
   icases Hc with ⟨Ha, Hu, Hr, #Hsa, #Hsu, #Hsr, %Hv⟩
   iunfold auth.authPubLb at Hlb
@@ -494,7 +517,7 @@ theorem real_view (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IP
 
 /-- **The view of a held read with the write token and the history's half**: no batch is open, so every
 bucket is at the history's last state. -/
-theorem real_viewIdle (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IProp GF) (x : Loc)
+theorem real_viewIdle (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView → IProp GF) (x : schema.Sess)
     (D : schema.AuthData) (hs : List auth.AuthState) :
     realInv (GF := GF) γ d s0 q0 ∗ schema.heldR d.γB d.P d.be Y x D ∗ auth.authWTok γ.γc ∗
       auth.authHistHalf γ.γa hs ∗ £ 1 ⊢
@@ -509,7 +532,7 @@ theorem real_viewIdle (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (Y : RView �
   imod lc_fupd_elim_later (E := ⊤ ∖ ↑authRealN) (P := realSt γ d s0 q0) $$ Hlc Hi with Hi
   iunfold realSt at Hi
   icases Hi with ⟨%cs, %sa, %su, %sr, %ja, %ju, %jr, %p, Hc, Hl⟩
-  icases bkCommon_rv γ d cs sa su sr ja ju jr p x rv $$ [$Hc $Hh] with ⟨Hc, Hh, %Hcs⟩
+  icases bkCommon_rvN γ d cs sa su sr ja ju jr p x.1 rv $$ [$Hc $Hh] with ⟨Hc, Hh, %Hcs⟩
   icases Hl with (⟨Hs, Hr, Hp, Hb⟩ | ⟨Hpt, Hp, Hq, HT', Hbt⟩ | ⟨Hcur, Hr, Hpr, HT', Hbt⟩)
   · icases Hb with (Hid | Hbb)
     · iunfold bkIdle at Hid

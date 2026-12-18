@@ -43,12 +43,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- The token of a held read of the ticket pool. -/
-abbrev heldT (γ : RNames) (d : mvcc.KBReal) : Loc → schema.AuthData → IProp GF :=
+abbrev heldT (γ : RNames) (d : mvcc.KBReal) : schema.Sess → schema.AuthData → IProp GF :=
   schema.heldR d.γB d.P d.be (fun _ => ownToks γ.γh 1)
 
 /-- **The read transaction's token of a view** `v`: a held read whose buckets hold `v`. -/
 def hsT (γ : RNames) (d : mvcc.KBReal) (rt : GoInterfaceOk) (v : auth.BkView) : IProp GF :=
-  iprop(∃ (x : Loc) (D : schema.AuthData), heldT γ d x D ∗ schema.authReader rt (heldT γ d x D) D ∗
+  iprop(∃ (x : schema.Sess) (D : schema.AuthData), heldT γ d x D ∗ schema.authReader rt (heldT γ d x D) D ∗
     ⌜viewAt v D⌝)
 
 /-- **The real backend is schema's `authBE` for the ticket pool.** -/

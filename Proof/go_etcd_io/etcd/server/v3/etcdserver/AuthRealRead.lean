@@ -245,43 +245,43 @@ variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 /-- **The token of a held read in the session of bbolt's transaction `x`, of the auth buckets
 `D`**: the shared read transaction held at a readers' state `rv` whose auth buckets are `D`, and the
 caller's `Y rv` (what a realization keeps beside the read lock). -/
-def heldR (γ : BNames) (P : BParams) (b : Loc) (Y : RView → IProp GF) (x : Loc) (D : AuthData) :
+def heldR (γ : BNames) (P : BParams) (b : Loc) (Y : RView → IProp GF) (x : Sess) (D : AuthData) :
     IProp GF :=
-  iprop(∃ rv : RView, ⌜rvAuth P rv = D ∧ rv.2.Wf⌝ ∗ rtHeld γ P b x rv ∗ Y rv)
+  iprop(∃ rv : RView, ⌜rvAuth P rv = D ∧ rv.2.Wf⌝ ∗ rtHeldN γ P b x.1 x.2 rv ∗ Y rv)
 
 /-- A held read lends a quarter of bbolt's transaction. -/
-theorem rtHeld_lendQ (γ : BNames) (P : BParams) (b x : Loc) (rv : RView) :
-    rtHeld (GF := GF) γ P b x rv ⊢
-      rtHeldF γ P b x rv sync.rfrac.half.half ∗ txLive x γ.db sync.rfrac.half.half (bbolt.TxView.ro rv.1) := by
-  rw [rtHeld_eq]
+theorem rtHeld_lendQ (γ : BNames) (P : BParams) (b x : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b x nm rv ⊢
+      rtHeldFN γ P b x nm rv sync.rfrac.half.half ∗ txLive x nm sync.rfrac.half.half (bbolt.TxView.ro rv.1) := by
+  rw [rtHeldN_eq]
   conv => lhs; rw [← Qp.half_add_half sync.rfrac.half]
-  exact rtHeldF_lend' γ P b x rv _ _
+  exact rtHeldFN_lend' γ P b x rv _ _
 
 /-- The lent quarter back. -/
-theorem rtHeld_returnQ (γ : BNames) (P : BParams) (b x : Loc) (rv : RView) :
-    rtHeldF (GF := GF) γ P b x rv sync.rfrac.half.half ∗ txLive x γ.db sync.rfrac.half.half (bbolt.TxView.ro rv.1) ⊢
-      rtHeld γ P b x rv := by
-  rw [rtHeld_eq]
+theorem rtHeld_returnQ (γ : BNames) (P : BParams) (b x : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldFN (GF := GF) γ P b x nm rv sync.rfrac.half.half ∗ txLive x nm sync.rfrac.half.half (bbolt.TxView.ro rv.1) ⊢
+      rtHeldN γ P b x nm rv := by
+  rw [rtHeldN_eq]
   conv => rhs; rw [← Qp.half_add_half sync.rfrac.half]
-  exact rtHeldF_return γ P b x rv _ _
+  exact rtHeldFN_return γ P b x rv _ _
 
 /-- **A slice a read in the session `x` returned is readable under the token of any held read in
 that session** (`rdCap`): the token lends a quarter of bbolt's transaction (`rdB_acc`). -/
-theorem heldR_rdCap (γ : BNames) (P : BParams) (b : Loc) (Y : RView → IProp GF) (x : Loc)
+theorem heldR_rdCap (γ : BNames) (P : BParams) (b : Loc) (Y : RView → IProp GF) (x : Sess)
     (D : AuthData) (s : GoSlice) (v : GoString) :
-    rdB γ.db x s v ⊢ rdCap (heldR γ P b Y x D) s v := by
+    rdB x.2 x.1 s v ⊢ rdCap (heldR γ P b Y x D) s v := by
   iintro #Hr
   iunfold rdCap
   iintro !> Hh
   iunfold heldR at Hh
   icases Hh with ⟨%rv, %Hrv, Hh, HY⟩
-  icases rtHeld_lendQ γ P b x rv $$ Hh with ⟨Hh, Hl⟩
-  icases rdB_acc γ.db x s v _ _ $$ [$Hr $Hl] with ⟨%dq, Hs, Hcl⟩
+  icases rtHeld_lendQ γ P b x.1 rv $$ Hh with ⟨Hh, Hl⟩
+  icases rdB_acc x.2 x.1 s v _ _ $$ [$Hr $Hl] with ⟨%dq, Hs, Hcl⟩
   iexists dq
   iframe Hs
   iintro Hs
   ihave Hl := Hcl $$ Hs
-  ihave Hh := rtHeld_returnQ γ P b x rv $$ [$Hh $Hl]
+  ihave Hh := rtHeld_returnQ γ P b x.1 rv $$ [$Hh $Hl]
   iunfold heldR
   iexists rv
   iframe Hh HY
@@ -291,7 +291,7 @@ theorem heldR_rdCap (γ : BNames) (P : BParams) (b : Loc) (Y : RView → IProp G
 of the auth bucket `bi` (in the table, at the global `bv`), the key's entry of the readers' contents
 `sel D`. -/
 theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Loc)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Sess)
     (D : AuthData) (bv : GoString) (bi : BucketInfo) (sel : AuthData → BktData)
     (hb : P.has bi) (hsel : ∀ rv, sel (rvAuth P rv) = rvBkt P rv bi.name)
     (hbk : ∀ bk : GoInterface,
@@ -311,9 +311,9 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
-  have h := hUR γ P W Pk Pr b rt x rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
+  have h := hUR γ P W Pk Pr b rt x.1 (nm := x.2) rv sync.rfrac.half bk bi key slice.nil kb [] dq DFrac.discard
     (W64 0) (by simp) (Or.inl (by rw [show rangeLimit [] (W64 0) = W64 1 from rfl]; decide)) hb
-  rw [← rtHeld_eq] at h
+  rw [← rtHeldN_eq] at h
   iapply wp_fupd
   iapply h $$ %_ [Hh Hkey]
   · iframe Hh Hkey; iframe #
@@ -327,7 +327,7 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   cases hv : vOf P rv bi.name kb with
   | none =>
     iintro Hout
-    imod kvsOutRd_nil _ γ.db x ks vs $$ Hout with ⟨#Hks, #Hvs⟩
+    imod kvsOutRd_nil _ x.2 x.1 ks vs $$ Hout with ⟨#Hks, #Hvs⟩
     imodintro
     iapply HΦ
     iframe Hkey
@@ -340,7 +340,7 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     iexact Hvs
   | some v =>
     iintro Hout
-    imod kvsOutRd_single _ γ.db x ks vs kb v $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv⟩
+    imod kvsOutRd_single _ x.2 x.1 ks vs kb v $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv⟩
     imodintro
     iapply HΦ
     iframe Hkey
@@ -360,7 +360,7 @@ theorem heldR_point (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
 visits `rtForEach`, a permutation of the readers' contents (`rtForEach_perm`); the visitor's state
 after the `i`-th entry is the caller's at the first `i` entries. -/
 theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Loc)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Sess)
     (D : AuthData) (hb : P.has mvcc.authUsersBI)
     (hbk : ∀ bk : GoInterface,
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -379,9 +379,9 @@ theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG :=
   icases Hh with ⟨%rv, %Hrv, Hh, HY⟩
   obtain ⟨HD, Hwf⟩ := Hrv
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
-  have h := hFE γ P W Pk Pr b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
+  have h := hFE γ P W Pk Pr b rt x.1 (nm := x.2) rv sync.rfrac.half bk mvcc.authUsersBI fn
     (fun i => I ((rtForEach rv mvcc.authUsersBI).take i)) (fun _ _ => iprop(False))
-  rw [← rtHeld_eq] at h
+  rw [← rtHeldN_eq] at h
   iapply h $$ %_ [Hh HI] [HY HΦ]
   · iframe Hh; iframe #
     isplitl [HI]
@@ -427,7 +427,7 @@ theorem heldR_reader (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Loc)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (Y : RView → IProp GF) (x : Sess)
     (D : AuthData) (hP : authHas P)
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -492,10 +492,12 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iapply wp_fupd
     wp_apply (hRL γ P W Pk Pr b rt qo) $$ [$Hb $Hrt $Htok $Ho] as ⟨%x, %rv, Hh, Ho⟩
     imod Hobs $$ %i %x %rv %qo [$Hh $Ho $HC $Hlc1] with ⟨Hh, HL, HY, %Hawf⟩
-    icases rtHeld_wf γ P b x rv $$ Hh with ⟨Hh, %Hwf⟩
+    iunfold rtHeld at Hh
+    icases Hh with ⟨%nm, Hh⟩
+    icases rtHeldN_wf γ P b x rv $$ Hh with ⟨Hh, %Hwf⟩
     imodintro
     iapply HΨ
-    iexists x, rvAuth P rv
+    iexists (x, nm), rvAuth P rv
     isplitr
     · ipureintro; exact Hawf
     isplitl [Hh HY]
@@ -504,13 +506,14 @@ theorem authBE_real (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
       iframe Hh HY
       ipureintro; exact ⟨rfl, Hwf⟩
     iframe HL
-    iapply heldR_reader hUR hFE hID hName hSafe γ P W Pk b rt Y x (rvAuth P rv) hP (Pr := Pr) $$
+    iapply heldR_reader hUR hFE hID hName hSafe γ P W Pk b rt Y (x, nm) (rvAuth P rv) hP (Pr := Pr) $$
       [$Hpkg $Hsch $Hb $Hrt]
   · iintro !> %x %D !> %Ψ ⟨Hh, Hlc1⟩ HΨ
     iunfold heldR at Hh
     icases Hh with ⟨%rv, -, Hh, HY⟩
     iapply wp_fupd
-    wp_apply (hRU γ P W Pk Pr b rt x rv) $$ [$Hb $Hrt $Hh] as Htok
+    ihave Hh := rtHeld_intro γ P b x.1 rv $$ Hh
+    wp_apply (hRU γ P W Pk Pr b rt x.1 rv) $$ [$Hb $Hrt $Hh] as Htok
     imod Hrel $$ %rv [$Htok $HY $Hlc1] with HR
     imodintro
     iapply HΨ

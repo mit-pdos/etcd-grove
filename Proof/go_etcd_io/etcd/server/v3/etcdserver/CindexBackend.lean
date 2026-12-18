@@ -261,7 +261,7 @@ def hookRun (P : BParams) (st0 st : BSess) (ui ut ur : Bool) : Prop :=
   (∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = bkOf st0.W.bks i) ∧
   sint.Z st.pend = sint.Z st0.pend + (if ui then 1 else 0) + (if ut then 1 else 0) +
     (if ur then 1 else 0) ∧
-  st.ndel = st0.ndel ∧ st.tx = st0.tx ∧
+  st.ndel = st0.ndel ∧ (st.tx = st0.tx ∧ st.nm = st0.nm) ∧
   (st.cnt = st0.cnt ∧ st.dl = st0.dl ∧ st.win = st0.win ∧ trkKept P st0 st) ∧
   fkVals st.S = fkVals st0.S ∧
   dget st.S schema.metaName schema.leasePrimaryClaimKeyBytes =
@@ -269,7 +269,7 @@ def hookRun (P : BParams) (st0 st : BSess) (ui ut ur : Bool) : Prop :=
 
 theorem hookRun_refl (P : BParams) (st0 : BSess) :
     hookRun P st0 st0 false false false :=
-  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, rfl, ⟨rfl, rfl, rfl,
+  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, ⟨rfl, rfl⟩, ⟨rfl, rfl, rfl,
     fun _ _ _ _ => rfl, fun _ _ => rfl, rfl⟩, rfl, rfl⟩
 
 /-- A run of the hook is a hook step (at most three puts). -/
@@ -277,7 +277,7 @@ theorem hookStep_of_run {P : BParams} (hP : ciKeys P) {st0 st : BSess} {ui ut ur
     (h : hookRun P st0 st ui ut ur) : hookStep P st0 st := by
   obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h
   have h2 := hP.2.2.1
-  refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc.1,
+  refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx.1, hc.1,
     by rw [hc.2.1], hc.2.2.1, hc.2.2.2⟩
   · rw [hp]; split <;> split <;> split <;> omega
   · rw [hp]; split <;> split <;> split <;> omega
@@ -834,7 +834,7 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
   irevert Hout
   rw [cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
   iintro Hout
-  imod mvcc.kvsOutRd_keyVals γ.db st.tx ks vs _ kn $$ Hout with #Hkv
+  imod mvcc.kvsOutRd_keyVals _ st.tx ks vs _ kn $$ Hout with #Hkv
   have hv : (bktOf st.S schema.metaName).lookup kn = encMeta (sel m) := by
     rw [← dget_eq_bktOf]; exact hsel st.S m hm
   ihave #Hkv2 := keyVals_enc hv $$ Hkv
@@ -857,7 +857,8 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
     iframe Hvs
     iintro !> ⟨HTM, -⟩
     icases HTM with ⟨%st', %ui', %ut', %ur', Hl', Hhk', Hti', Htt', Htr', %Hm'⟩
-    have htx : st'.tx = st.tx := by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2.1]
+    have htx : st'.tx = st.tx ∧ st'.nm = st.nm :=
+      ⟨by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1.1, hr.2.2.2.2.2.2.2.1.1], by rw [Hm'.2.2.2.1.2.2.2.2.2.2.2.1.2, hr.2.2.2.2.2.2.2.1.2]⟩
     ihave Hc := Hcap $$ %vsl %(u64Be (sel m)) %st' Hrd Hl'
     ihave Hc2 := Hc $$ []
     · ipureintro; exact htx
@@ -1344,7 +1345,7 @@ theorem hookSaveStep_of_run {P : BParams} (hH : storage.hooksParams P) {st0 st :
     storage.hookSaveStep P st0 st := by
   obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h.1
   have h3 := hH.2.2.2.1
-  refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc, h.2⟩
+  refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx.1, hc, h.2⟩
   · rw [hp]; split <;> split <;> split <;> omega
   · rw [hp]; split <;> split <;> split <;> omega
 

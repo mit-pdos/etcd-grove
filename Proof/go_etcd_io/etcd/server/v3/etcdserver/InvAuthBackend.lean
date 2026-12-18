@@ -378,6 +378,10 @@ instance authReader_persistent (r : GoInterfaceOk) (H : IProp GF) (D : AuthData)
     Persistent (authReader r H D) := by
   unfold authReader; infer_instance
 
+/-- (#92 landing 1) **A read session**: bbolt's transaction and the names of the database it was begun on
+(the real backend's held read is at the interval's transaction and names: `backend.rtHeldN`). -/
+abbrev Sess : Type := Loc × backend.DBNames
+
 /-- **A `backend.ReadTx` over the auth buckets** `rt`, for the read resource `R` (persistent):
 `RLock()` turns `R` into the token `Held x D` of a well-formed snapshot `D` (in the session of
 bbolt's transaction `x`), under which its reads are `authReader`'s, and `RUnlock()` turns the token
@@ -387,27 +391,27 @@ currency, `authCur γc q`, or its write token), and later credits (auth-schema-s
 redeems `R` for a reader slot kept in its invariant, which is not timeless, and observes after the backend's
 `RLock`, which takes no step after; schema's `RLock`/`RUnlock` make the credits from their own steps). -/
 def authRTx (rt : GoInterfaceOk) (R : IProp GF) {ι : Type} (L : ι → IProp GF)
-    (Held : Loc → AuthData → IProp GF) : IProp GF :=
+    (Held : Sess → AuthData → IProp GF) : IProp GF :=
   iprop(□ (∀ i : ι, {{ R ∗ L i ∗ £ 2 }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
-      {{ RET #(); ∃ (x : Loc) (D : AuthData), ⌜authWf D⌝ ∗ Held x D ∗ L i ∗
+      {{ RET #(); ∃ (x : Sess) (D : AuthData), ⌜authWf D⌝ ∗ Held x D ∗ L i ∗
         authReader rt (Held x D) D }}) ∗
-    □ (∀ (x : Loc) (D : AuthData),
+    □ (∀ (x : Sess) (D : AuthData),
       {{ Held x D ∗ £ 1 }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); R }}))
 
 instance authRTx_persistent (rt : GoInterfaceOk) (R : IProp GF) {ι : Type} (L : ι → IProp GF)
-    (Held : Loc → AuthData → IProp GF) : Persistent (authRTx rt R L Held) := by
+    (Held : Sess → AuthData → IProp GF) : Persistent (authRTx rt R L Held) := by
   unfold authRTx; infer_instance
 
 /-- **A `backend.Backend` over the auth buckets** `bi` (persistent): `ReadTx()` returns an
 `authRTx` for `R`. -/
 def authBE (bi : GoInterfaceOk) (R : IProp GF) {ι : Type} (L : ι → IProp GF)
-    (Held : Loc → AuthData → IProp GF) : IProp GF :=
+    (Held : Sess → AuthData → IProp GF) : IProp GF :=
   iprop(□ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
     {{ (rt : GoInterface), RET #rt;
         ∃ rti : GoInterfaceOk, ⌜rt = GoInterface.ok rti⌝ ∗ authRTx rti R L Held }}))
 
 instance authBE_persistent (bi : GoInterfaceOk) (R : IProp GF) {ι : Type} (L : ι → IProp GF)
-    (Held : Loc → AuthData → IProp GF) : Persistent (authBE bi R L Held) := by
+    (Held : Sess → AuthData → IProp GF) : Persistent (authBE bi R L Held) := by
   unfold authBE; infer_instance
 
 /-- The entries `unsafeGetAllRoles`' range returns of the roles bucket `m`: `[0x00, 0xff)`, no limit

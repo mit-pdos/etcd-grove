@@ -272,7 +272,7 @@ def phiL (hs : List auth.AuthState) (D : schema.AuthData) : Prop :=
 
 /-- A held reserved read observes it. -/
 theorem heldR_phiL (γ : RNames) (d : mvcc.KBReal) (hs : List auth.AuthState) (X : IProp GF) :
-    ⊢ □ (∀ (x : Loc) (D : schema.AuthData), schema.heldR (GF := GF) d.γB d.P d.be (yR γ d hs X) x D -∗
+    ⊢ □ (∀ (x : schema.Sess) (D : schema.AuthData), schema.heldR (GF := GF) d.γB d.P d.be (yR γ d hs X) x D -∗
       schema.heldR d.γB d.P d.be (yR γ d hs X) x D ∗ ⌜phiL hs D⌝) := by
   iintro !> %x %D H
   iunfold schema.heldR at H

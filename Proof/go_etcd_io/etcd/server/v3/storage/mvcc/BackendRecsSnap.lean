@@ -76,7 +76,7 @@ theorem rt_lockedRS [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc)
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames}
     (rv : RView) (m : Bucket) (hv : keyView (vData P rv) m) (r : CmpRecs) (hpos : recsSign r)
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -84,7 +84,7 @@ theorem rt_lockedRS [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ keySized γ P b ∗ fkRd γ P rv ⊢
       keyReadLockedR (bkRTx γ P b) (bkRecs γ r) r true
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        m (rdB γ.db rtx) (rtTok γ P b rtx rv rdOpen) := by
+        m (rdB nm rtx) (rtTok γ P b rtx nm rv rdOpen) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hsafe, #Hfk⟩
   ihave #Hl := rt_locked (Pr := Pr) hRU hUR hID hName hSafe hP γ W Pk b rt rtx rv m hv
     $$ [$Hpkg $Hsch $Hb $Hrt $Hsafe $Hfk]
@@ -143,10 +143,12 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
   wp_apply (hRL γ P W Pk Pr b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
   iunfold bkView at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
-  icases rtHeld_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩
-  icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  icases rtHeldN_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩
+  icases rtHeldN_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   icases keyView_thin γ P rv vd m Hvd $$ Hth with ⟨%m', %Hvm', #Hthin⟩
   ihave Hth' := snapThin_congr m m' (bkDel γ) Del' $$ [$Hthin]
   · iintro !>; iexact Hd
@@ -158,7 +160,7 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
     iexists vd
     iframe Hv'
     ipureintro; exact Hvd
-  iexists m', (rdB γ.db rtx), (rtTok γ P b rtx rv rdOpen)
+  iexists m', (rdB nm rtx), (rtTok γ P b rtx nm rv rdOpen)
   isplitl [Hh Ho]
   · iunfold rtTok; iframe
   isplitr
