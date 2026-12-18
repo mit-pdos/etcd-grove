@@ -75,20 +75,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- `readTx.mu`'s resource during a write-back of the read buffer `R` over the committed data
 `C`, but the read buffer. -/
-def rtWb (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) : IProp GF :=
+def rtWb (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) (nm : DBNames) : IProp GF :=
   iprop(∃ (rd : RdSt) (cm : GoMap) (H : GMap (w64 × Nat) RView) (L : VData), ⌜rd.win = false⌝ ∗
     rbktOf (baseOf rt) ↦ cm ∗ rtRest γ P rt 1 rd (C, R) cm H (L := L) ∗
     -- (I-B; D67 step 1c) the batch lock's physical half but the read buffer, joined in for the write-back
     rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rd.rtx ∗
-    txLive rd.rtx rd.nm (1 : Qp).half.half (bbolt.TxView.ro C) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) ∗ □ intvInv γ P rd.rtx nm cm C)
+    txLive rd.rtx nm (1 : Qp).half.half (bbolt.TxView.ro C) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) ∗ □ intvInv γ P rd.rtx nm cm C)
 
 /-- `readTx.mu`'s resource during a commit from the readers' state `(C, R)` (in a window or
 not): its ghost state, without the shared transaction's fields, the read buffer and the
 interval. -/
-def rtCm (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) : IProp GF :=
+def rtCm (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (nm : DBNames) : IProp GF :=
   iprop(∃ (rd : RdSt) (H : GMap (w64 × Nat) RView) (L : VData),
     ghostVar γ.rd 1 rd ∗ viewQ γ (1 : Qp).half.half (vData P (C, R)) L ∗
-    ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
+    ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ∗
     ghostVar γ.cur (1 : Qp).half ((R.ver, rd.idx), win) ∗ ghostVar γ.cln (1 : Qp).half rd.cln ∗
     rbrHalves γ P 1 (C, R) ∗ ghostMapAuth γ.hist 1 H ∗
     ⌜rd.win = win ∧ R.Wf ∧ idsOk P R.bks ∧ H.lookup (R.ver, rd.idx) = some (C, R) ∧
@@ -104,12 +104,12 @@ def rollbackRes0 (γ : BNames) (rtx wg : Loc) (nm : DBNames) (D : Data) : IProp 
   iprop(∃ (γwg : sync.WaitGroupNames) (γw γo γt : GName) (db : Loc),
     sync.isWaitGroup wg γwg (bN.@"wg") ∗ inv (bN.@"wgi") (wgBody γ rtx nm D γwg γw γo γt) ∗
     sync.ownWaitGroupWaiters γwg 0 ∗ ghostVar γt 1 () ∗ txLive rtx nm (1 : Qp).half (bbolt.TxView.ro D) ∗
-    isDB db γ.db)
+    isDB db nm)
 
 /-- (I-B; D67 step 1c) What the rollback goroutine holds: `rollbackRes0`, `readTx.mu`'s half of the
 transaction, and the batch lock's quarter (`rtPhB`), joined in after the pre-commit hook (`rtRes_cm_join`). -/
 def rollbackRes (γ : BNames) (rtx wg : Loc) (nm : DBNames) : IProp GF :=
-  iprop(∃ D : Data, rollbackRes0 γ rtx wg D ∗ txLive rtx nm (1 : Qp).half.half (bbolt.TxView.ro D))
+  iprop(∃ D : Data, rollbackRes0 γ rtx wg nm D ∗ txLive rtx nm (1 : Qp).half.half (bbolt.TxView.ro D))
 
 end defs
 
@@ -121,9 +121,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- `rtCm`'s half of `γ.rvs`, out and back. -/
-theorem rtCm_rvs (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) :
-    rtCm (GF := GF) γ P C R win ⊢ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
-      (ghostVar γ.rvs (1 : Qp).half ((C, R), win) -∗ rtCm γ P C R win) := by
+theorem rtCm_rvs (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (nm : DBNames) :
+    rtCm (GF := GF) γ P C R win nm ⊢ ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ∗
+      (ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) -∗ rtCm γ P C R win nm) := by
   unfold rtCm
   iintro ⟨%rd, %H, %L, Hrd, Hview, Hrvs, Hr⟩
   iframe Hrvs
@@ -147,8 +147,8 @@ theorem rbAt_halves_ownRB (txr : Loc) (m m' : GoMap) (Pb Pb' : BksPhys) (R : RBu
 out of the held batch lock (for `readTx.UnsafeRange.specBL`: Go's `UnsafeConsistentIndex` from the post-lock hook,
 without `RLock`), at the readers' state `(st.C, st.R)`, and back. -/
 theorem batchLocked_rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool) :
-    batchLocked (GF := GF) γ P b st c ⊢ ∃ rtx, rtHeldBL γ P b rtx nm (st.C, st.R) ∗
-      (rtHeldBL γ P b rtx nm (st.C, st.R) -∗ batchLocked γ P b st c) := by
+    batchLocked (GF := GF) γ P b st c ⊢ ∃ rtx, rtHeldBL γ P b rtx st.nm (st.C, st.R) ∗
+      (rtHeldBL γ P b rtx st.nm (st.C, st.R) -∗ batchLocked γ P b st c) := by
   unfold batchLocked batchLockedAt batchPhys rtBL
   iintro ⟨%t, %db, #Ht, Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, %rtx, HrB⟩,
     Hg, %Hwf⟩
@@ -172,9 +172,9 @@ theorem ite_false_ent (A B : IProp GF) : (if false = true then A else B) ⊢ B :
 /-- Before the write-back: the read buffer out of `readTx.mu`'s resource (the batch lock's
 share of `γ.rvs` says which). -/
 theorem rtRes_wb_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) (rtx : Loc) {nm : DBNames} :
-    rtRes (GF := GF) γ P rt 1 ∗ rtPhB γ P rt rtx nm (C, R) ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), false) ⊢
-      ownRB (rbufOf (baseOf rt)) R ∗ ⌜R.Wf ∧ idsOk P R.bks⌝ ∗ rtWb γ P rt C R ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), false) := by
+    rtRes (GF := GF) γ P rt 1 ∗ rtPhB γ P rt rtx nm (C, R) ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) ⊢
+      ownRB (rbufOf (baseOf rt)) R ∗ ⌜R.Wf ∧ idsOk P R.bks⌝ ∗ rtWb γ P rt C R nm ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) := by
   unfold rtRes rtResAt rtPhB
   iintro ⟨⟨%rd, %rv, %H, %L, %m, %Pb, %cm, Hrb, %Hok, Hcm, Hr⟩,
     ⟨%m', %Pb', %cm', Hrb', Hcm', Hrtx', Hl', #Hi', HhkcB, -⟩, Hb⟩
@@ -183,7 +183,7 @@ theorem rtRes_wb_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
   icombine Hrvs Hb gives %Heq0
   have Heq := Heq0.2
   simp only [Prod.mk.injEq] at Heq
-  obtain ⟨rfl, Hw⟩ := Heq
+  obtain ⟨rfl, Hw, -⟩ := Heq
   -- (D67 step 1c) the batch lock's halves joined in
   ihave Hown := rbAt_halves_ownRB _ m m' Pb Pb' R Hok $$ [$Hrb $Hrb']
   icases typedPointsto_half_combine _ cm cm' 1 $$ [$Hcm $Hcm'] with ⟨%hcm, Hcm⟩
@@ -222,9 +222,9 @@ theorem view_upd3 (γ : BNames) (a1 a2 a3 b : VData) :
 
 theorem rtIntv_congr (γ : BNames) (P : BParams) (q : Qp) (rd rd' : RdSt) (cm : GoMap) (D : Data)
     (h1 : rd'.rtx = rd.rtx) (h2 : rd'.wg = rd.wg) (h3 : rd'.γw = rd.γw) (h4 : rd'.γo = rd.γo)
-    (h5 : rd'.live = rd.live) (h6 : rd'.γt = rd.γt) :
+    (h5 : rd'.live = rd.live) (h6 : rd'.γt = rd.γt) (h7 : rd'.nm = rd.nm) :
     rtIntv (GF := GF) γ P q rd cm D ⊢ rtIntv γ P q rd' cm D := by
-  unfold rtIntv; rw [h1, h2, h3, h4, h5, h6]
+  unfold rtIntv; rw [h1, h2, h3, h4, h5, h6, h7]
 
 /-- The clients' half of the clean flag clears `readTx.mu`'s (held whole): both `false` (a
 write-back that changes the view may put off the hook's buckets; the restore plan's R5a). -/
@@ -246,25 +246,25 @@ theorem rtCore_clear_cln (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv 
   · ipureintro; intro h; cases h
   isplitr
   · ipureintro; exact Hf
-  iapply (rtIntv_congr γ P 1 rd { rd with cln := false } cm rv.1 rfl rfl rfl rfl rfl rfl) $$ Hiv
+  iapply (rtIntv_congr γ P 1 rd { rd with cln := false } cm rv.1 rfl rfl rfl rfl rfl rfl rfl) $$ Hiv
 
 /-- The write-back's common part: the new version's state `(ver + 1, 0)`, given the view's
 quarter already at the new view, the clients' share to deposit for a window. -/
 theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R : RBuf)
     (win : Bool) (L' : VData) (Rr : IProp GF) (hW : idsOk P W.bks) (hver : uint.Z R.ver + 1 < 2 ^ 64)
-    (hsafe : safeRv P (C, writebackR W R)) :
+    (hsafe : safeRv P (C, writebackR W R)) {nm : DBNames} :
     cacheInv (GF := GF) γ ∗
       (∃ (rd : RdSt) (cm : GoMap) (H : GMap (w64 × Nat) RView) (L0 : VData), ⌜rd.win = false⌝ ∗
         ⌜rd.cln = true → rbClean P R → rbClean P (writebackR W R)⌝ ∗
         rbktOf (baseOf rt) ↦ cm ∗ rtCore γ P rt 1 rd (C, R) cm H (L := L0) ∗
         rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rd.rtx ∗
-        txLive rd.rtx rd.nm (1 : Qp).half.half (bbolt.TxView.ro C) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) ∗ □ intvInv γ P rd.rtx nm cm C) ∗
+        txLive rd.rtx nm (1 : Qp).half.half (bbolt.TxView.ro C) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) ∗ □ intvInv γ P rd.rtx nm cm C) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, writebackR W R)) L' ∗
       ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), false) ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) ∗
       (if win then iprop(∃ vd, bView γ 1 vd) else iprop(True)) ∗ fkRd γ P (C, writebackR W R) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C, writebackR W R) ∗ Rr) ⊢
-    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), win) ∗ Rr ∗
+    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), win, nm) ∗ Rr ∗
       (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R))) := by
   iintro ⟨#Hci, ⟨%rd, %cm, %H, %L0, %Hw, %Hkeep, Hcm, Hc, HrtxB, HlB, HhkcB, #HiB⟩, Hview, Hrb, Hb, Hdep, #Hfk', Hupd⟩
   ihave #Hth : thinV γ (vData P (C, writebackR W R)) L' $$ [Hview]
@@ -272,12 +272,15 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
   unfold rtCore clnPart
   icases Hc with ⟨Hrd, Hrvs, Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth,
     Hiv, -⟩
+  icombine Hrvs Hb gives %Hnm0
+  have hnm : rd.nm = nm := (Prod.mk.inj (Prod.mk.inj Hnm0.2).2).2
+  subst hnm
   -- (A1) the tracked buckets' readers' contents, by the caller's update
   imod Hupd $$ Hrbr with ⟨Hrbr, HRr⟩
   have Hcl' : rd.cln = true → rbClean P (writebackR W R) := fun h => Hkeep h (Hcl h)
   obtain ⟨hRwf, hids, hHl, hHall, -⟩ := Hf
   -- `γ.rvs`
-  imod ghostVar_update_halves ((C, writebackR W R), win) γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
+  imod ghostVar_update_halves ((C, writebackR W R), win, rd.nm) γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
   -- the layout: index 0, the window
   let rd' : RdSt := { rd with idx := 0, win := win }
   imod ghostVar_update rd' γ.rd rd $$ Hrd with Hrd
@@ -315,7 +318,7 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
   icases (rbAt_half_split _ m Pb (writebackR W R)).1 $$ Hrb with ⟨Hrb, HrbB⟩
   icases (typedPointsto_half_split _ cm 1).1 $$ Hcm with ⟨Hcm, HcmB⟩
   ihave %Hhk := fkRd_hkRdV γ P (C, writebackR W R) $$ Hfk'
-  ihave HB : (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R)) $$ [HrbB HcmB HrtxB HlB HhkcB]
+  ihave HB : (∃ rtx, rtPhB γ P rt rtx rd.nm (C, writebackR W R)) $$ [HrbB HcmB HrtxB HlB HhkcB]
   · iexists rd.rtx
     unfold rtPhB
     iexists m, Pb, cm
@@ -356,9 +359,9 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
     isplitr
     · rw [show (writebackR W R).ver = R.ver + W64 1 from rfl]; unfold histAt; iexact Hnew
     first
-      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := false } cm C rfl rfl rfl rfl rfl rfl)
+      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := false } cm C rfl rfl rfl rfl rfl rfl rfl)
           $$ Hiv
-      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := true } cm C rfl rfl rfl rfl rfl rfl)
+      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := true } cm C rfl rfl rfl rfl rfl rfl rfl)
           $$ Hiv
   · imod ghost_map_insert_persist (R.ver + W64 1, 0) false hcfresh $$ Hca with ⟨Hca, #Hpo⟩
     simp only [↓reduceIte]
@@ -405,9 +408,9 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
     isplitr
     · rw [show (writebackR W R).ver = R.ver + W64 1 from rfl]; unfold histAt; iexact Hnew
     first
-      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := false } cm C rfl rfl rfl rfl rfl rfl)
+      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := false } cm C rfl rfl rfl rfl rfl rfl rfl)
           $$ Hiv
-      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := true } cm C rfl rfl rfl rfl rfl rfl)
+      | iapply (rtIntv_congr γ P 1 rd { rd with idx := 0, win := true } cm C rfl rfl rfl rfl rfl rfl rfl)
           $$ Hiv
 
 /-- After the write-back of `W`: the new version's state, the view updated (the clients' whole
@@ -417,13 +420,13 @@ the window opens at the exact new physical view (the clients' share stays in `ca
 commit's close moves it to the logical view: review round 11, R11-2). -/
 theorem rtRes_wb_close (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R : RBuf)
     (vd L0 L' : VData) (win : Bool) (Rr : IProp GF) (hW : idsOk P W.bks)
-    (hver : uint.Z R.ver + 1 < 2 ^ 64) (hsafe : safeRv P (C, writebackR W R)) :
-    cacheInv (GF := GF) γ ∗ rtWb γ P rt C R ∗ ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), false) ∗
+    (hver : uint.Z R.ver + 1 < 2 ^ 64) (hsafe : safeRv P (C, writebackR W R)) {nm : DBNames} :
+    cacheInv (GF := GF) γ ∗ rtWb γ P rt C R nm ∗ ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, R)) L0 ∗ bView γ 1 vd ∗ fkRd γ P (C, writebackR W R) ∗
       (if win then iprop(True) else thinV γ (vData P (C, writebackR W R)) L') ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C, writebackR W R) ∗ Rr) ⊢
-    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), win) ∗ Rr ∗
+    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), win, nm) ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C, writebackR W R))
         (if win then vData P (C, writebackR W R) else L') ∗
       (if win then iprop(True) else bView γ 1 L') ∗ (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R))) := by
@@ -489,11 +492,11 @@ untouched. -/
 theorem rtRes_wb_close_same (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data)
     (R : RBuf) (Rr : IProp GF) (hW : idsOk P W.bks) (hver : uint.Z R.ver + 1 < 2 ^ 64)
     (hsame : vData P (C, writebackR W R) = vData P (C, R))
-    (hsafe : safeRv P (C, writebackR W R)) (hkeep : rbClean P R → rbClean P (writebackR W R)) :
-    cacheInv (GF := GF) γ ∗ rtWb γ P rt C R ∗ ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), false) ∗ fkRd γ P (C, writebackR W R) ∗
+    (hsafe : safeRv P (C, writebackR W R)) (hkeep : rbClean P R → rbClean P (writebackR W R)) {nm : DBNames} :
+    cacheInv (GF := GF) γ ∗ rtWb γ P rt C R nm ∗ ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) ∗ fkRd γ P (C, writebackR W R) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C, writebackR W R) ∗ Rr) ⊢
-    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), false) ∗ Rr ∗
+    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), false, nm) ∗ Rr ∗
       (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R))) := by
   iintro ⟨#Hci, Hwb, Hrb, Hb, #Hfk', Hupd⟩
   unfold rtWb rtRest
@@ -511,21 +514,22 @@ theorem rtRes_wb_close_same (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C
 `readTx.reset`), the interval ended (`wgOpen 1` deposited in its protocol) and the rollback
 goroutine's resources (unless no interval was open: then the transaction is null and the
 backend stopped). -/
-theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) (win : Bool) :
-    rtRes (GF := GF) γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ⊢
-    |={⊤}=> ∃ (rtx : Loc) (nm : DBNames) (cm : GoMap) (wg : Loc) (m : GoMap) (Pb : BksPhys),
+theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) (win : Bool) (nm : DBNames) :
+    rtRes (GF := GF) γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ⊢
+    |={⊤}=> ∃ (rtx : Loc) (cm : GoMap) (wg : Loc) (m : GoMap) (Pb : BksPhys),
       rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗ rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗
       rwgOf (baseOf rt) ↦ wg ∗
       (rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb R ∗ ⌜bksOk Pb R.bks⌝) ∗
-      (rollbackRes0 γ rtx wg C ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
-      rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) := by
+      (rollbackRes0 γ rtx wg nm C ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
+      rtCm γ P C R win nm ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ∗ ghostVar γ.hkc (1 : Qp).half.half (hkData P C) := by
   unfold rtRes rtResAt rtRest rtCore clnPart
   iintro ⟨⟨%rd, %rv, %H, %L, %m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs, Hcur, ⟨Hcln, -, Hrbr, Hhkc⟩,
     Hhist, Hrtx, Hwg, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, Hb⟩
   icombine Hrvs Hb gives %Heq0
   have Heq := Heq0.2
   simp only [Prod.mk.injEq] at Heq
-  obtain ⟨rfl, Hw⟩ := Heq
+  obtain ⟨rfl, Hw, Hnm⟩ := Heq
+  subst Hnm
   -- (I-B; D67 step 1c) `readTx.mu`'s physical halves only: the batch lock's are the hook's (`rtRes_cm_join`
   -- joins them after it)
   ihave Hown : (rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb R ∗ ⌜bksOk Pb R.bks⌝) $$ [Hrb]
@@ -553,7 +557,7 @@ theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
   icases Hwgi with ⟨%γwg, %db, #Hisw, #Hi, -, #Hdb⟩
   iinv Hi with Hbody Hclose
   all_goals try (exact fun _ _ => CoPset.mem_full)
-  ihave Hbody := wgBody_later db γ rd.rtx C γwg rd.γw rd.γo rd.γt $$ Hdb Hbody
+  ihave Hbody := wgBody_later db γ rd.rtx (nm := rd.nm) C γwg rd.γw rd.γo rd.γt $$ Hdb Hbody
   imod Hbody
   iunfold wgBody at Hbody
   icases Hbody with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, Hrr, %Hn, Hwt⟩ | ⟨Hoa, Hwo', -⟩)
@@ -591,10 +595,10 @@ theorem rtRes_cm_join (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
     (wg : Loc) (m : GoMap) (Pb : BksPhys) :
     rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗ rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗
       (rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb R ∗ ⌜bksOk Pb R.bks⌝) ∗
-      (rollbackRes0 (GF := GF) γ rtx wg C ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
+      (rollbackRes0 (GF := GF) γ rtx wg nm C ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
       ghostVar γ.hkc (1 : Qp).half.half (hkData P C) ∗ rtPhB γ P rt rtxB nm (C, R) ⊢
     rtxOf (baseOf rt) ↦ rtx ∗ rbktOf (baseOf rt) ↦ cm ∗ ownRB (rbufOf (baseOf rt)) R ∗
-      (rollbackRes γ rtx wg ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗ hkcOwn γ (hkData P C) := by
+      (rollbackRes γ rtx wg nm ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗ hkcOwn γ (hkData P C) := by
   unfold rtPhB
   iintro ⟨Hrtx, Hcm, ⟨Hrb, %Hok⟩, Hrr, Hhkc, ⟨%m', %Pb', %cm', Hrb', Hcm', Hrtx', Hl, -, HhkcB, -⟩⟩
   icombine Hhkc HhkcB as Hhkc
@@ -615,12 +619,13 @@ theorem rtRes_cm_join (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
 /-- A new interval for the bbolt read transaction `tx` over `D` (with a fresh buckets map and
 `WaitGroup`), or none at a stop: its invariants and `readTx.mu`'s whole share. -/
 theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Loc) (idx : Nat)
-    (stop cln : Bool) :
+    (stop cln : Bool) (nm : DBNames) :
     (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ ∃ db, isDB db γ.db)) ∗
+       else iprop(txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ ∃ db, isDB db nm)) ∗
       cm ↦$ (∅ : GMap w64 Loc) ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ⊢
-    |={⊤}=> ∃ rd' : RdSt, ⌜rd'.rtx = tx ∧ rd'.wg = wg ∧ rd'.idx = idx ∧ rd'.win = false ∧ rd'.cln = cln⌝ ∗
+    |={⊤}=> ∃ rd' : RdSt, ⌜rd'.rtx = tx ∧ rd'.wg = wg ∧ rd'.idx = idx ∧ rd'.win = false ∧ rd'.cln = cln ∧
+      rd'.nm = nm⌝ ∗
       rtIntv γ P 1 rd' cm D ∗
       -- (I-B; D67 step 1c) the batch lock's quarter of the transaction and the interval's invariant
       (if stop then iprop(True) else iprop(txLive tx nm (1 : Qp).half.half (bbolt.TxView.ro D) ∗
@@ -658,7 +663,7 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
         ⌜0 ≤ qm ∧ qm ≤ 1⌝ ∗ mapPart cm qm M ∗ tokPart γ (1 - qm)) $$ [Hcm] with #Hiv1
     · inext
       iexists ∅, 1
-      ihave #Hf := cmFacts_empty (GF := GF) γ P tx D
+      ihave #Hf := cmFacts_empty (GF := GF) γ P tx (nm := nm) D
       iframe #
       unfold mapPart tokPart
       rw [dif_pos (show (0 : Rat) < 1 by decide), dif_neg (show ¬ (0 : Rat) < 1 - 1 by grind)]
@@ -666,23 +671,23 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
       · ipureintro; decide
       iframe
     imodintro
-    iexists (⟨tx, wg, γw, γo, γt, idx, false, true, cln⟩ : RdSt)
+    iexists (⟨tx, wg, γw, γo, γt, idx, false, true, cln, nm⟩ : RdSt)
     isplitr
-    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     ihave #HiI : intvInv γ P tx nm cm D $$ []
     · unfold intvInv; iframe #
     unfold rtIntv
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe; iframe #
     isplitl []
-    · imodintro; unfold wgInv; iexists nm γwg, db; iframe #
+    · imodintro; unfold wgInv; iexists γwg, db; iframe #
     unfold wgOpen; iframe
   · simp only [↓reduceIte]
     icases Hn with ⟨%Hnull, #Hst⟩
     imodintro
-    iexists (⟨tx, wg, γ.rd, γ.rd, γ.rd, idx, false, false, cln⟩ : RdSt)
+    iexists (⟨tx, wg, γ.rd, γ.rd, γ.rd, idx, false, false, cln, nm⟩ : RdSt)
     isplitr
-    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     unfold rtIntv
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe #
@@ -696,7 +701,7 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
 /-- (I-B; D67 step 1c) The batch lock's physical half of a new interval (none at a stop). -/
 theorem rtPhB_new (γ : BNames) (P : BParams) (rt : Loc) (stop : Bool) (tx : Loc) (cm : GoMap) (C' : Data)
     (R' : RBuf) (m : GoMap) (Pb : BksPhys) (hok : bksOk Pb R'.bks) (hwf : R'.Wf) (hids : idsOk P R'.bks)
-    (hhk : hkRdV P (C', R')) :
+    (hhk : hkRdV P (C', R')) {nm : DBNames} :
     ghostVar γ.hkc (1 : Qp).half.half (hkData P C') ∗ rbAt (GF := GF) (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb R' ∗
       rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗ rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} tx ∗
       (if stop then iprop(True) else iprop(txLive tx nm (1 : Qp).half.half (bbolt.TxView.ro C') ∗
@@ -722,21 +727,21 @@ updated (the batch lock's quarter; in a window, the clients' whole share, back f
 (so of it); in a window, the view moves to `L'`, the new physical view thin of it (question 2,
 2026-10-29, R11-1). -/
 theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R : RBuf)
-    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) :
-    cacheInv (GF := GF) γ ∗ rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
+    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) (nm nm' : DBNames) :
+    cacheInv (GF := GF) γ ∗ rtCm γ P C R win nm ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb ∗
       rtxOf (baseOf rt) ↦ tx ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx nm 1 (bbolt.TxView.ro C') ∗ rdRest nm ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx nm' 1 (bbolt.TxView.ro C') ∗ rdRest nm' ∗ ∃ db, isDB db nm')) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C') ⊢
-    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
+    |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false, nm') ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) (if win then L' else Lb) ∗
       (if win then bView γ 1 L' else iprop(True)) ∗
-      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm (C', R.reset)))) := by
+      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm' (C', R.reset)))) := by
   iintro ⟨#Hci, Hcm, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
   iunfold hkcOwn at Hhkc
   unfold rtCm
@@ -753,11 +758,11 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
   subst hL
   obtain ⟨Hw, hRwf, hids, hHl, hHall, hwin0⟩ := Hf
   -- the new interval
-  imod new_intv γ P cm C' tx wg (rd.idx + 1) stop rd.cln $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv, HlB⟩
+  imod new_intv γ P cm C' tx wg (rd.idx + 1) stop rd.cln nm' $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv, HlB⟩
   · iframe; iframe #
-  obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ := Hrd'
+  obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := Hrd'
   -- `γ.rvs`, the layout, the history
-  imod ghostVar_update_halves ((C', R.reset), false) γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
+  imod ghostVar_update_halves ((C', R.reset), false, nm') γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
   imod ghostVar_update rd' γ.rd rd $$ Hrd with Hrd
   have hfresh := fresh_next_idx H R.ver rd.idx (fun k x h => hHall k x h)
   imod ghost_map_insert_persist (R.ver, rd.idx + 1) (C', R.reset) hfresh $$ Hhist
@@ -793,7 +798,7 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
   · iapply ghostVar_split γ.hkc _ (1 : Qp).half.half (1 : Qp).half.half
     rw [Qp.half_add_half]; iexact Hhkc
   ihave %Hhk := fkRd_hkRdV γ P (C', R.reset) $$ Hfk'
-  ihave HB := rtPhB_new γ P rt stop tx cm C' R.reset m Pb Hok hR'wf hR'ids Hhk $$ [$HhkcB $HrbB $HcmB $HtxB $HlB]
+  ihave HB := rtPhB_new γ P rt stop tx cm C' R.reset m Pb Hok hR'wf hR'ids Hhk (nm := nm') $$ [$HhkcB $HrbB $HcmB $HtxB $HlB]
   cases win
   · -- not in a window: the logical view kept, the new physical view thin of the old (so of it);
     -- the marks at this version still read right
@@ -825,7 +830,7 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     iframe Hb HvqQ HRr HB
     unfold rtRes rtResAt rtRest rtCore clnPart
     iexists rd', (C', R.reset), H.insert (R.ver, rd.idx + 1) (C', R.reset), Lb, m, Pb, cm
-    rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver from rfl]
+    rw [hr1, hr2, hr3, hr4, hr5, hr6, show R.reset.ver = R.ver from rfl]
     unfold viewQ
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe; iframe #
@@ -879,7 +884,7 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     · unfold rtRes rtResAt rtRest rtCore clnPart
       iexists rd', (C', R.reset), H.insert (R.ver, rd.idx + 1) (C', R.reset), L', m,
         Pb, cm
-      rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver from rfl]
+      rw [hr1, hr2, hr3, hr4, hr5, hr6, show R.reset.ver = R.ver from rfl]
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe; iframe #
       isplitr
@@ -898,9 +903,9 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
 point moved the view** (`rtCm_win_move`): `rtCm`'s ghost state in a window, but the readers' quarter
 (handed out, at the session's logical view) and the cache's current state, already the next one
 `(ver, idx + 1)` out of a window, the clients' share taken out of `cacheInv` (the caller's wand used it). -/
-def rtCmV (γ : BNames) (P : BParams) (C : Data) (R : RBuf) : IProp GF :=
+def rtCmV (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (nm : DBNames) : IProp GF :=
   iprop(∃ (rd : RdSt) (H : GMap (w64 × Nat) RView),
-    ghostVar γ.rd 1 rd ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), true) ∗
+    ghostVar γ.rd 1 rd ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), true, nm) ∗
     ghostVar γ.cur (1 : Qp).half ((R.ver, rd.idx + 1), false) ∗ ghostVar γ.cln (1 : Qp).half rd.cln ∗
     rbrHalves γ P 1 (C, R) ∗ ghostMapAuth γ.hist 1 H ∗
     ⌜rd.win = true ∧ R.Wf ∧ idsOk P R.bks ∧ H.lookup (R.ver, rd.idx) = some (C, R) ∧
@@ -914,10 +919,10 @@ to the session's logical view `L'` (`view_upd3`), the caller's wand applied for 
 current state advanced to the next one, out of a window (fresh, so not poisoned), and `cacheInv` closed
 on its no-window side. -/
 theorem rtCm_win_move (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (Lb L' : VData)
-    (W Qw : IProp GF) :
-    iprop(cacheInv (GF := GF) γ ∗ rtCm γ P C R true ∗ ghostVar γ.view (1 : Qp).half.half Lb ∗
+    (W Qw : IProp GF) (nm : DBNames) :
+    iprop(cacheInv (GF := GF) γ ∗ rtCm γ P C R true nm ∗ ghostVar γ.view (1 : Qp).half.half Lb ∗
       (bView γ 1 L' -∗ W ∗ Qw)) ⊢
-    |={⊤}=> iprop(W ∗ Qw ∗ rtCmV γ P C R ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
+    |={⊤}=> iprop(W ∗ Qw ∗ rtCmV γ P C R nm ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
       ghostVar γ.view (1 : Qp).half.half L') := by
   iintro ⟨#Hci, Hcm, Hvq, HQw⟩
   unfold rtCm
@@ -968,29 +973,29 @@ already at `L'` and the cache's current state already the next one): the reset f
 back, the new interval, the state `(ver, i + 1)` recorded; the batch lock's quarter at `L'`, the new
 physical view thin of it. -/
 theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R : RBuf)
-    (stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (L' : VData) (Rr : IProp GF) :
-    iprop(rtCmV (GF := GF) γ P C R ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), true) ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
+    (stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (L' : VData) (Rr : IProp GF) (nm nm' : DBNames) :
+    iprop(rtCmV (GF := GF) γ P C R nm ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), true, nm) ∗ ghostVar γ.view (1 : Qp).half.half L' ∗
       rtxOf (baseOf rt) ↦ tx ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx nm 1 (bbolt.TxView.ro C') ∗ rdRest nm ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx nm' 1 (bbolt.TxView.ro C') ∗ rdRest nm' ∗ ∃ db, isDB db nm')) ∗ fkRd γ P (C', R.reset) ∗
       thinV γ (vData P (C', R.reset)) L' ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C')) ⊢
-    |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
+    |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false, nm') ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) L' ∗
-      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm (C', R.reset)))) := by
+      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm' (C', R.reset)))) := by
   iintro ⟨Hcm, Hvr, Hb, Hvq, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
   iunfold hkcOwn at Hhkc
   unfold rtCmV
   icases Hcm with ⟨%rd, %H, Hrd, Hrvs, Hcur, Hcln, Hrbr, Hhist, %Hf, #Hha, #Hpo, #Hauth⟩
   imod Hupd $$ Hrbr with ⟨Hrbr, HRr⟩
   obtain ⟨Hw, hRwf, hids, hHl, hHall, hidx0⟩ := Hf
-  imod new_intv γ P cm C' tx wg (rd.idx + 1) stop rd.cln $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv, HlB⟩
+  imod new_intv γ P cm C' tx wg (rd.idx + 1) stop rd.cln nm' $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv, HlB⟩
   · iframe; iframe #
-  obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ := Hrd'
-  imod ghostVar_update_halves ((C', R.reset), false) γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
+  obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := Hrd'
+  imod ghostVar_update_halves ((C', R.reset), false, nm') γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
   imod ghostVar_update rd' γ.rd rd $$ Hrd with Hrd
   have hfresh := fresh_next_idx H R.ver rd.idx (fun k x h => hHall k x h)
   imod ghost_map_insert_persist (R.ver, rd.idx + 1) (C', R.reset) hfresh $$ Hhist
@@ -1013,7 +1018,7 @@ theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
   · iapply ghostVar_split γ.hkc _ (1 : Qp).half.half (1 : Qp).half.half
     rw [Qp.half_add_half]; iexact Hhkc
   ihave %Hhk := fkRd_hkRdV γ P (C', R.reset) $$ Hfk'
-  ihave HB := rtPhB_new γ P rt stop tx cm C' R.reset m Pb Hok hR'wf hR'ids Hhk $$ [$HhkcB $HrbB $HcmB $HtxB $HlB]
+  ihave HB := rtPhB_new γ P rt stop tx cm C' R.reset m Pb Hok hR'wf hR'ids Hhk (nm := nm') $$ [$HhkcB $HrbB $HcmB $HtxB $HlB]
   ihave #Hcv' : cacheValid γ P (C', R.reset) (rd.idx + 1) L' $$ []
   · unfold cacheValid
     rw [show (C', R.reset).2.ver = R.ver from rfl]
@@ -1037,7 +1042,7 @@ theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
   iframe Hb Hvq HRr HB
   unfold rtRes rtResAt rtRest rtCore clnPart
   iexists rd', (C', R.reset), H.insert (R.ver, rd.idx + 1) (C', R.reset), L', m, Pb, cm
-  rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver from rfl]
+  rw [hr1, hr2, hr3, hr4, hr5, hr6, show R.reset.ver = R.ver from rfl]
   simp only [Bool.false_eq_true, ↓reduceIte]
   iframe; iframe #
   isplitr
@@ -1050,10 +1055,10 @@ theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
   unfold histAt; iexact Hnew
 
 /-- (W-real) `rtCm`'s readers' quarter out (at the batch lock's logical view, by agreement), and back. -/
-theorem rtCm_viewOut (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (Lb : VData) :
-    iprop(rtCm (GF := GF) γ P C R win ∗ ghostVar γ.view (1 : Qp).half.half Lb) ⊢
+theorem rtCm_viewOut (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (Lb : VData) (nm : DBNames) :
+    iprop(rtCm (GF := GF) γ P C R win nm ∗ ghostVar γ.view (1 : Qp).half.half Lb) ⊢
     iprop(ghostVar γ.view (1 : Qp).half.half Lb ∗ ghostVar γ.view (1 : Qp).half.half Lb ∗
-      (ghostVar γ.view (1 : Qp).half.half Lb -∗ rtCm γ P C R win)) := by
+      (ghostVar γ.view (1 : Qp).half.half Lb -∗ rtCm γ P C R win nm)) := by
   unfold rtCm viewQ
   iintro ⟨⟨%rd, %H, %L, Hrd, ⟨Hvr, #Hth⟩, Hr⟩, Hv⟩
   icombine Hvr Hv gives %HL
@@ -1067,18 +1072,18 @@ theorem rtCm_viewOut (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bo
 
 /-- (W-real) What a commit keeps of `readTx.mu`'s resource across the commit point: in a window `rtCmV`
 (the view moved), else `rtCm` but its readers' quarter at the logical view `Lx`. -/
-def rtCmX (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (Lx : VData) : IProp GF :=
-  if win then rtCmV γ P C R else iprop(ghostVar γ.view (1 : Qp).half.half Lx -∗ rtCm γ P C R false)
+def rtCmX (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (Lx : VData) (nm : DBNames) : IProp GF :=
+  if win then rtCmV γ P C R nm else iprop(ghostVar γ.view (1 : Qp).half.half Lx -∗ rtCm γ P C R false nm)
 
 /-- (W-real) **A commit's view at its commit point**: in a window the real move (`rtCm_win_move`), the
 caller's wand applied; out of one, `W` itself and the readers' quarter out (`rtCm_viewOut`). Both
 quarters come out at the logical view the commit leaves (`L'` in a window, else `Lb`), the readers' one
 to pin the batch lock's back after the commit; the batch lock's quarter's thinness kept. -/
 theorem rtCm_prep (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool) (Lb L' : VData)
-    (W Qw : IProp GF) :
-    iprop(cacheInv (GF := GF) γ ∗ rtCm γ P C R win ∗ viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb ∗
+    (W Qw : IProp GF) (nm : DBNames) :
+    iprop(cacheInv (GF := GF) γ ∗ rtCm γ P C R win nm ∗ viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb ∗
       (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W)) ⊢
-    |={⊤}=> iprop(W ∗ (if win then Qw else emp) ∗ rtCmX γ P C R win (if win then L' else Lb) ∗
+    |={⊤}=> iprop(W ∗ (if win then Qw else emp) ∗ rtCmX γ P C R win (if win then L' else Lb) nm ∗
       ghostVar γ.view (1 : Qp).half.half (if win then L' else Lb) ∗
       ghostVar γ.view (1 : Qp).half.half (if win then L' else Lb) ∗ thinV γ (vData P (C, R)) Lb) := by
   iintro ⟨#Hci, Hcm, Hvq, HWc⟩
@@ -1086,13 +1091,13 @@ theorem rtCm_prep (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool)
   icases Hvq with ⟨Hvq, #Hth⟩
   cases win
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    icases rtCm_viewOut γ P C R false Lb $$ [$Hcm $Hvq] with ⟨Hvr, Hvq, Hback⟩
+    icases rtCm_viewOut γ P C R false Lb nm $$ [$Hcm $Hvq] with ⟨Hvr, Hvq, Hback⟩
     imodintro
     unfold rtCmX
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe HWc Hvr Hvq Hback Hth
   · simp only [↓reduceIte]
-    imod rtCm_win_move γ P C R Lb L' W Qw $$ [$Hci $Hcm $Hvq $HWc] with ⟨HW, HQ, HV, Hvr, Hvq⟩
+    imod rtCm_win_move γ P C R Lb L' W Qw nm $$ [$Hci $Hcm $Hvq $HWc] with ⟨HW, HQ, HV, Hvr, Hvq⟩
     imodintro
     unfold rtCmX
     simp only [↓reduceIte]
@@ -1101,25 +1106,25 @@ theorem rtCm_prep (γ : BNames) (P : BParams) (C : Data) (R : RBuf) (win : Bool)
 /-- (W-real) **The commit ends**, in or out of a window (`rtRes_cm_closeV`, `rtRes_cm_close`): the view
 already where the commit point left it. -/
 theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R : RBuf)
-    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) :
-    iprop(cacheInv (GF := GF) γ ∗ rtCmX γ P C R win (if win then L' else Lb) ∗
+    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) (nm nm' : DBNames) :
+    iprop(cacheInv (GF := GF) γ ∗ rtCmX γ P C R win (if win then L' else Lb) nm ∗
       ghostVar γ.view (1 : Qp).half.half (if win then L' else Lb) ∗
-      ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
+      ghostVar γ.rvs (1 : Qp).half ((C, R), win, nm) ∗
       ghostVar γ.view (1 : Qp).half.half (if win then L' else Lb) ∗ thinV γ (vData P (C, R)) Lb ∗
       rtxOf (baseOf rt) ↦ tx ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx nm 1 (bbolt.TxView.ro C') ∗ rdRest nm ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx nm' 1 (bbolt.TxView.ro C') ∗ rdRest nm' ∗ ∃ db, isDB db nm')) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ∗ hkcOwn γ (hkData P C')) ⊢
-    |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
+    |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false, nm') ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) (if win then L' else Lb) ∗
-      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm (C', R.reset)))) := by
+      (if stop then iprop(True) else iprop(∃ rtx, rtPhB γ P rt rtx nm' (C', R.reset)))) := by
   iintro ⟨#Hci, HX, Hvr, Hb, Hvq, #Hth, Htx, Hcmf, Hcm0, Hwgf, Hwg0, Hrb, Hn, #Hfk', #Hpre, Hupd, Hhkc⟩
   cases win
-  · have h := rtRes_cm_close (GF := GF) γ P rt C C' R false stop tx cm wg Lb L' Rr
+  · have h := rtRes_cm_close (GF := GF) γ P rt C C' R false stop tx cm wg Lb L' Rr nm nm'
     simp only [Bool.false_eq_true, ↓reduceIte] at h ⊢
     unfold rtCmX
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -1133,13 +1138,13 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
   · simp only [↓reduceIte]
     unfold rtCmX
     simp only [↓reduceIte]
-    iapply rtRes_cm_closeV γ P rt C C' R stop tx cm wg L' Rr
+    iapply rtRes_cm_closeV γ P rt C C' R stop tx cm wg L' Rr nm nm'
     iframe HX Hvr Hb Hvq Htx Hcmf Hcm0 Hwgf Hwg0 Hrb Hn Hfk' Hpre Hupd Hhkc
 
 /-- The rollback goroutine's `wg.Wait()`: once every reader of the ended interval is done, the
 whole bbolt read transaction (for `Rollback`), with the rest of its thread token (`rdRest`, B10). -/
 theorem wp_rollback_Wait (γ : BNames) (rtx wg : Loc) {nm : DBNames} :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ rollbackRes γ rtx wg }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ rollbackRes γ rtx wg nm }}
       (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Wait")) (Val #()))
     {{ RET #(); ∃ D : Data, txLive rtx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm }} := by
   iintro %Φ ⟨#Hsync, Hr⟩ HΦ
@@ -1157,7 +1162,7 @@ theorem wp_rollback_Wait (γ : BNames) (rtx wg : Loc) {nm : DBNames} :
   iinv Hi with Hb Hclose
   all_goals try (exact fun _ h => ⟨CoPset.mem_full, fun h' => by
     exact (sync.wg_mask_ndot_ne bN "wg" "wgi" (by decide)) h' |>.2 h⟩)
-  ihave Hb := wgBody_later db γ rtx D γwg γw γo γt $$ Hdb Hb
+  ihave Hb := wgBody_later db γ rtx (nm := nm) D γwg γw γo γt $$ Hdb Hb
   imod Hb
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask

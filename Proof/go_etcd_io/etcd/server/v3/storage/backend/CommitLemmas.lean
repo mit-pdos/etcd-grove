@@ -202,6 +202,7 @@ def BSess.setHw (st : BSess) (x : Bool) : BSess := { st with cnt := { st.cnt wit
 section setHw_proj
 variable (st : BSess) (x : Bool)
 theorem setHw_C : (st.setHw x).C = st.C := rfl
+theorem setHw_nm : (st.setHw x).nm = st.nm := rfl
 theorem setHw_S : (st.setHw x).S = st.S := rfl
 theorem setHw_R : (st.setHw x).R = st.R := rfl
 end setHw_proj
@@ -244,6 +245,7 @@ section commitSt_proj
 variable (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt)
 theorem commitSt_C : (commitSt st C' tx' cnt').C = C' := rfl
 theorem commitSt_S : (commitSt st C' tx' cnt').S = st.S := rfl
+theorem commitSt_nm : (commitSt st C' tx' cnt').nm = st.nm := rfl
 theorem commitSt_R : (commitSt st C' tx' cnt').R = st.R.reset := rfl
 theorem commitSt_W : (commitSt st C' tx' cnt').W = st.W := rfl
 theorem commitSt_pend : (commitSt st C' tx' cnt').pend = W64 0 := rfl

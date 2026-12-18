@@ -62,7 +62,7 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     payIn (GF := GF) γ st false m u ∗ ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗
       ghostVar γ.used (1 : Qp).half u0 ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       viewQ γ (1 : Qp).half.half (vData P (C', st'.R.reset)) L ∗
-      ghostVar γ.rvs (1 : Qp).half (((C', st'.R.reset) : RView), false) ∗
+      ghostVar γ.rvs (1 : Qp).half (((C', st'.R.reset) : RView), false, st'.nm) ∗
       trkSide γ P (commitSt st' C' tx' cnt0) ∗ fkHalf γ P st' ∗ bufRc st' ⊢
     |==> ∃ cnt' : BCnt, ⌜cnt'.hw = false⌝ ∗ batchGhostAt γ P (commitSt st' C' tx' cnt') true ∗
       payOut γ false m := by
@@ -95,7 +95,7 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     · unfold batchGhostAt batchViewQ
       ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
-      simp only [commitSt_C, commitSt_R, commitSt_S]
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
       isplitl [Hv]
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
@@ -127,7 +127,7 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     · unfold batchGhostAt batchViewQ
       ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
-      simp only [commitSt_C, commitSt_R, commitSt_S]
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
       isplitl [Hv]
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
@@ -156,7 +156,7 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     · unfold batchGhostAt batchViewQ
       ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
         (fun _ h => okValSt_commit hC0 h) $$ Hfk
-      simp only [commitSt_C, commitSt_R, commitSt_S]
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_nm]
       iframe Hk Hfk
       isplitl [Hv]
       · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
@@ -220,7 +220,7 @@ theorem batchViewQW_win (γ : BNames) (P : BParams) (st : BSess) (win : Bool) :
 theorem batchLocked_setHw_mk (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) (c : Bool := false) :
     (bF go!"batchTx" b ↦□ t : IProp GF) ∗ sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st ∗
       batchViewQ γ P (st.setHw true) ∗
-      (∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false) ∗
+      (∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false, st.nm) ∗
         ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         trkSide γ P st c ∗ fkHalf γ P st ∗ bufRc st ∗ ⌜bgOk P st false n w u⌝) ∗ ⌜sessWf P st⌝ ⊢
@@ -234,7 +234,7 @@ theorem batchLocked_setHw_mk (γ : BNames) (P : BParams) (b t db : Loc) (st : BS
   ihave Hk := trkSide_mode_win γ P (st.setHw true) c false rfl $$ Hk
   iexists t, db
   rw [show batchPhys γ P b t db (st.setHw true) = batchPhys γ P b t db st from rfl]
-  simp only [setHw_C, setHw_R, setHw_S]
+  simp only [setHw_C, setHw_R, setHw_S, setHw_nm]
   iframe Ht Hown Hph Hv
   isplitl [Hr Ha Hm Hu Ho Hk Hfk]
   · iexists n, w, u
