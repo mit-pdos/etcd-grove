@@ -94,6 +94,60 @@ theorem dbCrashKeep_of_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (
   iframe Hc H Hi
   ipureintro; exact h
 
+/-- (#92 landing 2b-3 stage 2, amendment 1) **The crash record of the generation `gd`, without its share of the
+current generation** (`dbCrashKeep` at `gd`, its `genCur` half taken out): what the commit invariant's swapping case
+keeps (`cmtSwapL`), where the current generation is `none`. -/
+def dbSwapRec [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
+    IProp GF :=
+  iprop(⌜gd.names.ns = γv.ns⌝ ∗ onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn) ∗
+    onFs (GF := GF) iprop(bbolt.boltIno gd.names i0))
+
+/-- The record split: its generation's half of `genCur`, and the record at the generation. -/
+theorem dbCrashKeep_split [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
+    dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ ∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ dbSwapRec γv gd i0 Dl Dn := by
+  unfold dbCrashKeep dbSwapRec
+  iintro ⟨%gd, Hc, %h, H, Hi⟩
+  iexists gd
+  iframe Hc H Hi
+  ipureintro; exact h
+
+/-- The record joined: the generation's half of `genCur` and the record at it. -/
+theorem dbCrashKeep_join [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
+    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ dbSwapRec γv gd i0 Dl Dn ⊢ dbCrashKeep γv i0 Dl Dn := by
+  unfold dbCrashKeep dbSwapRec
+  iintro ⟨Hc, %h, H, Hi⟩
+  iexists gd
+  iframe Hc H Hi
+  ipureintro; exact h
+
+/-- The record at a generation is a record at its bbolt names (`dbCrashKeep_R`'s form). -/
+theorem dbSwapRec_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
+    dbSwapRec (GF := GF) γv gd i0 Dl Dn ⊢ ∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝ := by
+  unfold dbSwapRec dbCrashKeepR
+  iintro ⟨%h, H, -⟩
+  iexists gd.names
+  iframe H
+  ipureintro; exact h
+
+/-- (#92 landing 2b-3 stage 2) **A crash record of some database of `γv`** (in bbolt's names: `dbCrashKeep_R`'s form):
+what a crash handler takes out of the commit invariant, whose swapping case keeps the record without the current
+generation's share (`dbSwapRec`). -/
+def dbCrashKeepA [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
+  iprop(∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝)
+
+theorem dbCrashKeep_A [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
+    dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ dbCrashKeepA γv i0 Dl Dn := by
+  unfold dbCrashKeepA
+  exact dbCrashKeep_R γv i0 Dl Dn
+
+theorem dbCrashKeepA_of [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
+    (∃ γ : DBNames, dbCrashKeepR (GF := GF) γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝) ⊢ dbCrashKeepA γv i0 Dl Dn := by
+  unfold dbCrashKeepA; exact .rfl
+
+theorem dbCrashKeepA_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
+    dbCrashKeepA (GF := GF) γv i0 Dl Dn ⊢ ∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝ := by
+  unfold dbCrashKeepA; exact .rfl
+
 /-- (K-20) **The closed crash-mode database's file `i0`, durable at `D`** (bbolt's `fileHoldsMDurC`, what the
 crash-mode `DB.Close` leaves, W5) at the program's file-extension instances: the commit invariant's stopped side
 keeps it after `Close` (`cmtBodyK`), so that a crash after `Close` finds it there. -/

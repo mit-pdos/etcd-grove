@@ -194,7 +194,7 @@ theorem dataLiveRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
   subst hbdb
   unfold dataMdO
   iapply dataOpen0K cfg J is Ds (dataKB m cl) (fun Dl Dc => dataKB_timeless m cl Dl Dc) (dataICw m IC) (dataOutw m Out)
-    gic gout γo dsn hnf hdst
+    gic gout γo m.γq dsn hnf hdst
     iprop(dataROpenW c cl g γt (dataRecD d Ds) J is Ds γo m ∗ dataLDurX c g j) _ _
     (fun x hx => by
       rcases x with ⟨o, i⟩

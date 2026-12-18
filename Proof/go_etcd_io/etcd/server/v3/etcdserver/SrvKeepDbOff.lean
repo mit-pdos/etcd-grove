@@ -413,12 +413,12 @@ theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) (γw : GName) :
 the data and member directories' claims (`member`, `snap` naming `jm`, `js` in the view keeping every entry), its
 half of the snapshot directory's, and the data directory's root `jd`, the row's existentials are code's. (hNS H7,
 T4 rev. 4) And the row's half of its state ghost `γdr`, at the row's state, the `db` row at its data `Dd`. -/
-theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (R : Roots) (jd jm js : Ino)
+theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γoq γk γdr : GName) (R : Roots) (jd jm js : Ino)
     (cdc cmc : DirCl) (hsc : NamesH) {E : CoPset} (hE : ↑osShN ⊆ E) (hR : RootsOk h.R) (hjd : (dd, jd) ∈ h.R)
     (hjm : cdc.val jd (fun _ => True) go!"member" = some (.dir jm))
     (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js)) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ dataKeepF h dd blank false γc γo γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      osSharedInv R -∗ dataKeepF h dd blank false γc γo γoq γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
       DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ={E}=∗
       ∃ (cd cm : DirCl) (n : Nat) (Dd : bbolt.Data),
         ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hsc))) n blank⌝ ∗
@@ -427,7 +427,7 @@ theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
         ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) ∗
         ((⌜dbDurOk js hsc n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hsc n blank Dd ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
-          (⌜blank = false⌝ ∗ dbOpenF js hsc n γc γo)) ∗
+          (⌜blank = false⌝ ∗ dbOpenF js hsc n γc γo γoq)) ∗
         DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
         osNames js (.except []) (DFrac.own (1 : Qp).half) hsc)) := by
   try simp only []
@@ -449,7 +449,7 @@ theorem dataKeepF_agree (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
   ipureintro; exact ⟨hne, hcl, hlen, hH⟩
 
 /-- (hNS H7, F3) **Closing the row** at the claims `cd`, `cm`, `hs`. -/
-theorem dataKeepF_close (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (jd jm js : Ino)
+theorem dataKeepF_close (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γoq γk γdr : GName) (jd jm js : Ino)
     (cd cm : DirCl) (hs : NamesH) (n : Nat) (Dd : bbolt.Data) (hjd : (dd, jd) ∈ h.R) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
     ⌜dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd (some (jm, cm, some (js, hs))) n blank⌝ ∗
@@ -458,8 +458,8 @@ theorem dataKeepF_close (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γ
       ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) ∗
       ((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank Dd ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
-        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo)) -∗
-    dataKeepF h dd blank false γc γo γk γdr)) := by
+        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo γoq)) -∗
+    dataKeepF h dd blank false γc γo γoq γk γdr)) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold dataKeepF
@@ -476,13 +476,13 @@ outcome: the claim `rmOutH`, `dbDurOk` (its second disjunct above `n`), the `db`
 shape kept. The `db` state is not reset here (a crash dropping the unlink still finds the file): `blankOff` does it
 once the unlink is committed. (hNS H7, T4 rev. 4) Code's half of the row's state ghost `γdr` at `x0` names the row's
 state, and the row's half goes into the closing wand, which updates both to the unlink's outcome. -/
-theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo γk γdr : GName) (R : Roots) (jd jm js i : Ino)
+theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo γoq γk γdr : GName) (R : Roots) (jd jm js i : Ino)
     (cdc cmc : DirCl) (hsc : NamesH) (x0 : Ino × DirCl × DataSub × bbolt.Data) {E : CoPset} (hE : ↑osShN ⊆ E)
     (hR : RootsOk h.R) (hjd : (dd, jd) ∈ h.R)
     (hjm : cdc.val jd (fun _ => True) go!"member" = some (.dir jm))
     (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js)) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ dataKeepF h dd true false γc γo γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      osSharedInv R -∗ dataKeepF h dd true false γc γo γoq γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
       DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc -∗
       ghostVar γdr (1 : Qp).half x0 ={E}=∗
       DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
@@ -490,12 +490,12 @@ theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo γk γdr : GN
       ∃ (cd cm : DirCl) (Dd : bbolt.Data), ⌜x0 = (jd, cd, some (jm, cm, some (js, hsc)), Dd)⌝ ∗
       ghostVar γdr (1 : Qp).half x0 ∗
       (∀ o, osNames js (.except []) (DFrac.own (1 : Qp).half) (rmOutH js i hsc o) -∗ ghostVar γdr (1 : Qp).half x0 ==∗
-        dataKeepF h dd true false γc γo γk γdr ∗
+        dataKeepF h dd true false γc γo γoq γk γdr ∗
         ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, rmOutH js i hsc o)) : DataSub), Dd)))) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro #Hsi Hrow Hcdc Hcmc Hs Hx0
-  imod dataKeepF_agree h dd true γc γo γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
+  imod dataKeepF_agree h dd true γc γo γoq γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
     with ⟨%cd, %cm, %n, %Dd, %hp, Hcd, Hcm, Hsr, #Hn, Hdr, Hdb, Hcdc, Hcmc, Hs⟩
   icases ghostVar_agree _ _ _ _ _ $$ Hx0 Hdr with %hx0
   subst hx0
@@ -512,7 +512,7 @@ theorem dataKeepF_dbRemoved (h : WalH GF) (dd : GoString) (γc γo γk γdr : GN
     $$ Hx0 Hdr with ⟨Hx0, Hdr⟩
   imodintro
   iframe Hx0
-  iapply dataKeepF_close h dd true γc γo γk γdr jd jm js cd cm (rmOutH js i hsc o) n Dd hjd
+  iapply dataKeepF_close h dd true γc γo γoq γk γdr jd jm js cd cm (rmOutH js i hsc o) n Dd hjd
   iframe Hcd Hcm Hsr Hn Hdr
   isplitr
   · ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_rmOut jd cd jm cm js i hsc n true o hp.2.2.2⟩
@@ -528,7 +528,7 @@ snapshot directory's claim `hsc` has no `db` and every entry below a committed `
 The bound moves to `max n n'`, every `db` write is below it (`dbDurOk`'s first disjunct), and the `db` row's state is
 a fresh `none`. (hNS H7, T4 rev. 4) Code's half of the row's state ghost `γdr` moves with the row: its data `∅`. At any
 `blank` (N3 rev. 6: case (C) reaches step 7 at `blank = false`), code's pending `γc` refuting the row's `dbOpenF` arm. -/
-theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (R : Roots) (jd jm js : Ino)
+theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γoq γk γdr : GName) (R : Roots) (jd jm js : Ino)
     (cdc cmc : DirCl) (hsc : NamesH) (n' : Nat) (x0 : Ino × DirCl × DataSub × bbolt.Data) {E : CoPset}
     (hE : ↑osShN ⊆ E) (hR : RootsOk h.R)
     (hjd : (dd, jd) ∈ h.R)
@@ -536,17 +536,17 @@ theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo
     (hjs : cmc.val jm (fun _ => True) go!"snap" = some (.dir js))
     (hdb : hsc.cur !! go!"db" = none) (hnx : hsc.next ≤ n') :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      osSharedInv R -∗ osCommitLb n' -∗ dataKeepF h dd blank false γc γo γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
+      osSharedInv R -∗ osCommitLb n' -∗ dataKeepF h dd blank false γc γo γoq γk γdr -∗ DirCl.own jd (1 : Qp).half cdc -∗
       DirCl.own jm (1 : Qp).half cmc -∗ osNames js (.except []) (DFrac.own (1 : Qp).half) hsc -∗
       ghostVar γdr (1 : Qp).half x0 -∗ dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ={E}=∗
       dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
       DirCl.own jd (1 : Qp).half cdc ∗ DirCl.own jm (1 : Qp).half cmc ∗
-      osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ dataKeepF h dd false false γc γo γk γdr ∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗ dataKeepF h dd false false γc γo γoq γk γdr ∗
       ∃ (cd cm : DirCl), ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data)))) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro #Hsi #Hn' Hrow Hcdc Hcmc Hs Hx0 Hc
-  imod dataKeepF_agree h dd blank γc γo γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
+  imod dataKeepF_agree h dd blank γc γo γoq γk γdr R jd jm js cdc cmc hsc hE hR hjd hjm hjs $$ Hsi Hrow Hcdc Hcmc Hs
     with ⟨%cd, %cm, %n, %Dd, %hp, Hcd, Hcm, Hsr, #Hn, Hdr, Hdb, Hcdc, Hcmc, Hs⟩
   imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data))) γdr _ _
     $$ Hx0 Hdr with ⟨Hx0, Hdr⟩
@@ -570,7 +570,7 @@ theorem dataKeepF_blankOff (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo
   isplitr [Hx0]
   rotate_left
   · iexists cd, cm; iexact Hx0
-  iapply dataKeepF_close h dd false γc γo γk γdr jd jm js cd cm hsc (max n n') ∅ hjd
+  iapply dataKeepF_close h dd false γc γo γoq γk γdr jd jm js cd cm hsc (max n n') ∅ hjd
   isplitr
   · ipureintro
     exact ⟨hp.1, hp.2.1, hp.2.2.1, dataLeftH_blankOff jd cd _ n _ blank (Nat.le_max_left n n') hp.2.2.2⟩

@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__cleanupTmpDB.lean` (landing 2a). `tmpdb.Close()`
-at bbolt's holder `tok` (the closer token alone) or `closed` (the database closed already), then `os.RemoveAll(d/bn)` (`specSubS`, no claims below: the
+at bbolt's holder `tok` (the closer token alone) or `closed` (the database closed already), then `os.RemoveAll(d/bn)` (`specFileS`, any share of the call permission: the
 name holds no directory), each error logged. Lean-first (no Rocq counterpart).
 -/
 module
@@ -40,12 +40,12 @@ private theorem ct_ranked : ClRanked [] := ⟨fun _ => 0, fun c hc => by simp at
 
 theorem backend.backend.cleanupTmpDB.wp_proof
     (hClose : bbolt.DB.Close.spec (GF := GF) (hG := hG))
-    (hRemoveAll : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.RemoveAll.specSubS (GF := GF) (hG := hG))
+    (hRemoveAll : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.RemoveAll.specFileS (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_ZErr : zap.Error.spec (GF := GF) (hG := hG))
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
     backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ b lg tmpdb γt i d bn j R qd h hbn hnd
+  intro _ _ _ b lg tmpdb γt i d bn j R qd qc h hbn hnd
   wp_start as ⟨#Hlg, #Hlgok, #Hit, #Hino, Hcl, #Hos, #Hsh, Hp, Hn, Hperm⟩
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -67,8 +67,6 @@ theorem backend.backend.cleanupTmpDB.wp_proof
   icases Hhd with ⟨%hd, Hcl, Hch⟩
   wp_auto
   wp_apply (hClose hd tmpdb γt i ∅) $$ [$Hit $Hino $Hcl $Hch] as %cerr -
-  ihave Hcl0 : osClaimsW (GF := GF) [] $$ []
-  · iunfold osClaimsW; iapply BigSepL.bigSepL_nil.2; iempintro
   try wp_auto
   rcases cerr with ei | _
   · try wp_auto
@@ -85,9 +83,9 @@ theorem backend.backend.cleanupTmpDB.wp_proof
     · iexact Hlgok
     try wp_auto
     try wp_auto
-    wp_apply (hRemoveAll d bn j R qd h [] hbn (ct_subCover h bn hnd) ct_ranked) $$ [$Hos $Hsh $Hp $Hn $Hperm $Hcl0]
+    wp_apply (hRemoveAll d bn j R qd qc h hbn hnd) $$ [$Hos $Hsh $Hp $Hn $Hperm]
       as %rerr ⟨Hp, Hperm, Hr, -⟩
-    icases Hr with ⟨%h', %cl', Hn, -, %Hsub⟩
+    icases Hr with ⟨%h', Hn, %Hsub⟩
     try wp_auto
     rcases rerr with ei2 | _
     · try wp_auto
@@ -109,18 +107,18 @@ theorem backend.backend.cleanupTmpDB.wp_proof
       iexists h'
       iframe Hn
       ipureintro
-      exact Hsub.1
+      exact Hsub
     · try wp_auto
       iapply HΦ
       iframe Hp Hperm
       iexists h'
       iframe Hn
       ipureintro
-      exact Hsub.1
+      exact Hsub
   · try wp_auto
-    wp_apply (hRemoveAll d bn j R qd h [] hbn (ct_subCover h bn hnd) ct_ranked) $$ [$Hos $Hsh $Hp $Hn $Hperm $Hcl0]
+    wp_apply (hRemoveAll d bn j R qd qc h hbn hnd) $$ [$Hos $Hsh $Hp $Hn $Hperm]
       as %rerr ⟨Hp, Hperm, Hr, -⟩
-    icases Hr with ⟨%h', %cl', Hn, -, %Hsub⟩
+    icases Hr with ⟨%h', Hn, %Hsub⟩
     try wp_auto
     rcases rerr with ei2 | _
     · try wp_auto
@@ -142,14 +140,14 @@ theorem backend.backend.cleanupTmpDB.wp_proof
       iexists h'
       iframe Hn
       ipureintro
-      exact Hsub.1
+      exact Hsub
     · try wp_auto
       iapply HΦ
       iframe Hp Hperm
       iexists h'
       iframe Hn
       ipureintro
-      exact Hsub.1
+      exact Hsub
 
 end proof
 

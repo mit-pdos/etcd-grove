@@ -109,7 +109,7 @@ abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
             false Qo i bm -∗
           £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
             notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
-            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
             □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
 /-- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") **The live install at the new generation's batch-lock data family
@@ -142,7 +142,7 @@ def SrvStore.installTM.law (S : SrvStore GF) (cl : Cluster) (TMn : TMFam GF) : P
             false Qo i bm -∗
           £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
             notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
-            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
             □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
 theorem SrvStore.installTM_default (S : SrvStore GF) (cl : Cluster) :

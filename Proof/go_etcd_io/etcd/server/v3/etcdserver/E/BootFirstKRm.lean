@@ -46,10 +46,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `(js, .except [])` is at `hsc`; it is given out (the row's `dbOpenF` arm refuted by code's `γc`), with a wand taking
 the unlink's outcome back (the row's claim at `rmOutH`, at any `blank`, both halves of `γdr` updated) and one taking
 the claim back unchanged. -/
-theorem dataKeepF_rmLend (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (jd jm js i : Ino)
+theorem dataKeepF_rmLend (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γoq γk γdr : GName) (jd jm js i : Ino)
     (cd cm : DirCl) (hsc : NamesH) (Dd : bbolt.Data) :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      ▷ dataKeepF h dd blank false γc γo γk γdr -∗
+      ▷ dataKeepF h dd blank false γc γo γoq γk γdr -∗
       ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) -∗
       dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
       ◇ (osNames js (.except []) (DFrac.own (1 : Qp).half) hsc ∗
@@ -57,9 +57,9 @@ theorem dataKeepF_rmLend (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo �
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗
         ((∀ o, osNames js (.except []) (DFrac.own (1 : Qp).half) (rmOutH js i hsc o) -∗
             ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) ==∗
-            ▷ dataKeepF h dd blank false γc γo γk γdr ∗
+            ▷ dataKeepF h dd blank false γc γo γoq γk γdr ∗
             ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, rmOutH js i hsc o)) : DataSub), Dd)) ∧
-          (osNames js (.except []) (DFrac.own (1 : Qp).half) hsc -∗ ▷ dataKeepF h dd blank false γc γo γk γdr))))) := by
+          (osNames js (.except []) (DFrac.own (1 : Qp).half) hsc -∗ ▷ dataKeepF h dd blank false γc γo γoq γk γdr))))) := by
   try simp only []
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hrow Hx0 Hc
@@ -146,14 +146,14 @@ theorem dbWritesBelow_of_next (js : Ino) (hs : NamesH) (n : Nat) (hcoh : HistCoh
 `osSharedInv`: the row's claim is code's by `γdr`): code's `hsc` has no `db`, is coherent (`HistCoh`, read by code off
 its own half) and its `db` writes below a committed `n'` (`dbWritesBelow`); the row (later) at any `blank` goes to `blank = false` at the bound `max n n'`
 with a fresh `db` row at `∅`, both halves of `γdr` at `∅`. Code's `γc` refutes the row's `dbOpenF` arm. -/
-theorem dataKeepF_blankOffG (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γk γdr : GName) (jd jm js : Ino)
+theorem dataKeepF_blankOffG (h : WalH GF) (dd : GoString) (blank : Bool) (γc γo γoq γk γdr : GName) (jd jm js : Ino)
     (cd cm : DirCl) (hsc : NamesH) (Dd : bbolt.Data) (n' : Nat) (E : CoPset)
     (hcoh : HistCoh hsc js (.except [])) (hdb : hsc.cur !! go!"db" = none) (hwb : dbWritesBelow js hsc n') :
     ⊢ (letI := h.ext; letI := h.semOk; letI := h.has; iprop(
-      ▷ dataKeepF h dd blank false γc γo γk γdr -∗ osCommitLb n' -∗
+      ▷ dataKeepF h dd blank false γc γo γoq γk γdr -∗ osCommitLb n' -∗
       ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), Dd) -∗
       dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ={E}=∗
-      ▷ dataKeepF h dd false false γc γo γk γdr ∗
+      ▷ dataKeepF h dd false false γc γo γoq γk γdr ∗
       ghostVar γdr (1 : Qp).half (jd, cd, (some (jm, cm, some (js, hsc)) : DataSub), (∅ : bbolt.Data)) ∗
       dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT))) := by
   try simp only []
@@ -262,7 +262,7 @@ theorem bootFirstK_rmAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) 
   clear hamb
   subst hS
   let hL : WalH GF := ⟨⟨_, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩
-  imod dataKeepF_rmLend hL dd blank kp.γc kp.γo kp.γk kp.γdr jd jm js i cd cm hsc Dd $$ Hdk Hx0 Hc
+  imod dataKeepF_rmLend hL dd blank kp.γc kp.γo kp.γoq kp.γk kp.γdr jd jm js i cd cm hsc Dd $$ Hdk Hx0 Hc
     with ⟨Hsr, Hx0, Hc, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hclose
@@ -319,7 +319,7 @@ theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd
   clear hamb
   subst hS
   let hL : WalH GF := ⟨⟨_, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩
-  imod dataKeepF_blankOffG hL dd blank kp.γc kp.γo kp.γk kp.γdr jd jm js cd cm hsc Dd n' (E \ ↑srvKeepN)
+  imod dataKeepF_blankOffG hL dd blank kp.γc kp.γo kp.γoq kp.γk kp.γdr jd jm js cd cm hsc Dd n' (E \ ↑srvKeepN)
     hcoh hdb hwb $$ Hdk Hn' Hx0 Hc with ⟨Hdk, Hx0, Hc⟩
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]

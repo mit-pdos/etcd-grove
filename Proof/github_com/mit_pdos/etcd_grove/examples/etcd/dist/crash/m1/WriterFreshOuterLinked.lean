@@ -57,7 +57,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       (Hp := iprop(cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
           (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
-          (freshRestPr γr k0 γA.ph.ls lw gr) i0
+          (freshRestPr γr k0 γA.ph.ls lw gr)
           (freshPendingKB gr c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γo Hk ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -178,7 +178,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr.raft r $$ Hlog with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -259,7 +259,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     dsimp only [mf, freshPendingMd]
     iapply dataOpen0KC cfg js hs D0 (freshPendingKB gr c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout
     isplitl [Hst]; · iExactEq Hst; rfl
@@ -381,7 +381,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   iunfold bootBackendRowsQGTM at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutMH, mf, freshPendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -403,11 +403,10 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   icases Hleft with ⟨Hw, Hopen⟩
   ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
   · rw [claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
-  ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
-  ihave #HciA : cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx) Pk Pkh Pr i0
+  ihave #HciA : cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx) Pk Pkh Pr
       (freshPendingKB gr c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) $$ []
   · iExactEq Hci; dsimp only [Pk, Pkh, Pr]; rw [hγA] <;> rfl

@@ -183,7 +183,7 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
   ihave #Hst := KBp_step (GF := GF) g.γpf
   ihave #Hsy := KBp_sync (GF := GF) g.γpf
   unfold mfU
-  iapply dataOpen0KC cfg js hs D0 (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct
+  iapply dataOpen0KC cfg js hs D0 (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γcq
     (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
     (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl) (dataFPn js)
   iframe Hn0 Hst Hsy Hgic Hgout Hupd
@@ -241,7 +241,7 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, -, Hk', -⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)
@@ -420,29 +420,19 @@ theorem newPostKM_bootLeft_splitU (γ : BNames) (P : BParams) (W Pk : BNames →
   iunfold bootLeftW
   iexact Hw
 
-/-- A crash-mode backend's stop channels hold its inode tag (`bootstrapBackend.lean`'s `isStopChansM_tagIno`). -/
-theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino) :
-    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 /-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
 theorem dataBPathQU (γd : VDB) (path : GoString) (i0 J : Ino) :
-    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half.half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢
+      bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [bPathQ, onFs_none hfs]
     iintro ⟨-, H⟩
     iexact H
   simp only [bPathQ, onFs_some hfs]
   iintro ⟨Hi, Hn⟩
-  ihave Hi : inoCur γd (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
-  · rw [Qp.half_add_half, show srvRowShare = (1 : Qp).half from rfl]; iexact Hi
-  iunfold inoCur at Hi
-  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
   iframe Hn
-  unfold inoCur
+  rw [show srvRowShare = (1 : Qp).half from rfl]
   iexact Hi
 
 theorem mfU_tagOf (g : DataGU) (i0 : Ino) : ((mfU (GF := GF) g).at i0).tagOf = some i0 := by
@@ -512,15 +502,6 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
   ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
   · rw [claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
   icases newPostKM_bootLeft_splitU _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
-  ihave Hnk : iprop(newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D (some i0) ∗
-      tagIno d.γB.db (some i0)) $$ [Hnk]
-  · iunfold newPostKM at Hnk
-    icases Hnk with ⟨#HB, #HSC, Hnk⟩
-    isplitl [Hnk]
-    · iunfold newPostKM; iframe HB HSC Hnk
-    · iapply isStopChansM_tagInoU $$ HSC
-  icases Hnk with ⟨Hnk, #Htag⟩
   ihave #HB : iprop(isBackendS d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
       (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) iprop(True) d.be ∗
@@ -605,7 +586,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
         dataStoreInvU c img g γd ∗ dataCodeFxU c img g x ∗
-        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
         monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
         Robust.dataPin g.γps γk0 ∗ (□ ∀ lim : w64, openCertDefU p.cl lim g) ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -615,7 +596,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
         (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hrm, Hwin, #Hpin, #Hcert, HLB, HIr, Hau⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hcq, Hrm, Hwin, #Hpin, #Hcert, HLB, HIr, Hau⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfn⟩
@@ -674,10 +655,10 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   ihave HFx := existHalfPre_ofU cfg g.R js qc hs (by rw [← hdd]; exact hfit) hnd $$ [HpS Hcp Hdbc]
   · iframe Hos Hsi HpS Hcp Hdbc
   ihave Hwand := dataBkNewFileU cfg c img g γd γk0 x Jv iv jm cm js hs (bkD0U hs x.2.2.2) Pα Q hx hcd hfile
-    hD0n hD0f hpre0 ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
-  · isplitl [Hvw Hk Hdr Hwin Hct Hlc Hau]
+    hD0n hD0f hpre0 ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hcq Hlc Hau]
+  · isplitl [Hvw Hk Hdr Hwin Hct Hcq Hlc Hau]
     · iunfold dataOpenInU
-      iframe Hs Hvw Hk Hdr Hwin Hct Hlc Hpin Hau
+      iframe Hs Hvw Hk Hdr Hwin Hct Hcq Hlc Hpin Hau
     iframe Hs
     iunfold dataFPn
     isplitr; · ipureintro; exact hcoh

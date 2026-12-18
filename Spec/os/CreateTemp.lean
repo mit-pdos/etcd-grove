@@ -53,7 +53,7 @@ abbrev os.CreateTemp.spec : Prop :=
       ∃ h', osNames j N (DFrac.own 1) h' ∗
         ⌜∀ b, (∀ k : w64, k.toNat < 2 ^ 32 → b ≠ os.tmpName pattern k) → h'.cur !! b = h.cur !! b⌝ ∗
         ((∃ (k fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ k.toNat < 2 ^ 32 ∧ 0 ≤ fd.toInt ∧
-              h'.cur !! os.tmpName pattern k = some (.file i)⌝ ∗
+              h'.cur !! os.tmpName pattern k = some (.file i) ∧ PathFits (child dir (os.tmpName pattern k))⌝ ∗
             osLogged x (crEnt j (os.tmpName pattern k) i s) ∗ osMeta i (DFrac.own 1) newMeta ∗
             os.ownFile f fd (child dir (os.tmpName pattern k)) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨

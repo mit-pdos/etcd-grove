@@ -73,7 +73,7 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
   ihave #Hpkf : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.freelist $$ []
   · iPkgInit
   -- the transaction done: the statistics persisted, the quarter of `tx.db` out
-  ihave Hnl : (if r.rw then loanAuth (GF := GF) r.n.loan 1 else iprop(emp)) $$ []
+  ihave Hnl : (if r.rw then loansBack (GF := GF) r.n.loan else iprop(emp)) $$ []
   · rw [hrw]; simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hd Hnl]
     with ⟨Hdb4, ⟨%s, #Hst⟩, Hd⟩

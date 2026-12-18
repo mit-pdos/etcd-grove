@@ -52,7 +52,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInv γ P W Pk ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ genCurAt γ.db qg db ∗ threadTok ∗ (cmtInv γ P W Pk ∗ inoInvP γ.db) ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -70,7 +70,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
     isimp only [onFs_none hfs] at H
     iexfalso; iexact H
   · simp only [backend.txLive, backend.isDB, backend.txDB, onFs_some hfs]
-    iintro %Φ ⟨Hg, Htok, #Hinv, Hopen, Hrg, #Hlb, Hlc1, Hlc2, #Hu⟩ HΦ
+    iintro %Φ ⟨Hg, Htok, ⟨#Hinv, -⟩, Hopen, Hrg, #Hlb, Hlc1, Hlc2, #Hu⟩ HΦ
     iunfold genCurAt at Hg
     icases Hg with ⟨%gd, Hgc, #Hga, %hgd⟩
     icases genAt_facts γ.db gd.k gd $$ Hga with %hf
@@ -99,7 +99,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
       -- (#92 landing 2a) not swapping: the reader's share of the current generation is at `some gd`
-      icases Hh with (Hh | ⟨Hsw, -, -⟩)
+      icases Hh with (Hh | ⟨Hsw, -⟩)
       rotate_left
       · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
         exact absurd Hag (Option.some_ne_none gd)
@@ -177,13 +177,13 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 quarter is given to bbolt's read update (unversioned) and a quarter kept, whose agreement recovers the version when
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
+  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
       regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
@@ -237,8 +237,10 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyLast at Hb
-      icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+      icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, >#Hfk, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
       rotate_left
+      · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+        iexfalso; iexact Hf
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
       ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
@@ -271,12 +273,13 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
         obtain ⟨-, rfl⟩ := HD
         ihave Hh := (hq Dc ν').2 $$ [Hq1 Hq2]
         · iframe Hq1 Hq2
-        imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+        imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
         · inext
           ileft
           iunfold cmtBodyLast
           ileft
-          iexists Dc, Dl
+          iexists Dc, Dl, i0
+          iframe Hq
           iframe HK Hlast Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db gd.names i0 Dl Dc ν'
           iframe Hhole
@@ -299,12 +302,13 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
         imod (reg_take γ P W Pk i n R Q Dc _) $$ [$Hrg $Hlb $Hlc1 $Hlc2 $Hregs] with ⟨Hregs, HR, %HQ⟩
         ihave HuD := Hu $$ %Dc
         imod HuD with HB
-        imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+        imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
         · inext
           ileft
           iunfold cmtBodyLast
           ileft
-          iexists Dc, Dl
+          iexists Dc, Dl, i0
+          iframe Hq
           iframe HK Hlast Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db gd.names i0 Dl Dc ν'
           iframe Hhole
@@ -360,7 +364,7 @@ theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.beginGlue_DBBegin h B db γ P W Pk
-  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginK h B i0 KB IC Out gic gout γt Hk
+  | crash i0 KB IC Out gic gout γt gq _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginK h B KB IC Out gic gout γt Hk
 
 end proof
 

@@ -372,7 +372,7 @@ def backendRowsBSel (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.serve
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
           (pendingKB c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -403,7 +403,7 @@ def backendBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data →
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
-    cmtInvKc γB P W Pk x.2.1 (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+    cmtInvKc γB P W Pk (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ x.2.2.2) gic gout x.1 Hk Pr ∗
     bkCloseB bkl γB ∗
     backendRowsBSel c p cfg Lk γr k0 Ir L x.2.2.2 ρ γA g bkl x.2.1 x.2.2.1 γB be fin)
@@ -627,15 +627,6 @@ private theorem syncFramesSel [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.As
   iframe HA
   iapply Hw $$ Hc
 
-private theorem bornTagSel (L : GooseLocalGS GF) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end helpersSel
 
 section callerSel
@@ -743,7 +734,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -821,7 +812,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
     dsimp only [mf, pendingMd]
     iapply dataOpen0KC cfg js hs D0 (pendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout Hupd
     isplitl [Hst]; · iExactEq Hst; rfl
@@ -957,7 +948,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   iunfold bootBackendRowsQ at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   -- Unpack `bootQoS bk.beExist' Qo0Out Qs0Out`
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
@@ -982,12 +973,11 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   icases splitOpenSel L _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKM at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSel L d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
   -- Transport `cmtInvKc` from `(γ0, π0)` to `(γA, γA.ph)` using `hγA : γA = γ0.withPh (futPhys π0 d.γB)`
-  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
+  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) Pr $$ []
   · iExactEq Hci; dsimp only [Pk, Pr]; rw [hγA]; rfl
@@ -1307,7 +1297,7 @@ def backendRowsBSelG (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.serv
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQG cfg bk γA (1 : Qp).half.half cil d p.cl (monoNatLbOwn g.γb 2) (Lk := LkG) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
           (pendingKB c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -1333,7 +1323,7 @@ def backendBSelG (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
-    cmtInvKc γB P W Pk x.2.1 (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+    cmtInvKc γB P W Pk (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ x.2.2.2) gic gout x.1 Hk Pr ∗
     bkCloseBG (G := G) L (openingGate 2 g.γb γA) bkl γB ∗
     backendRowsBSelG c p cfg lw γl γr k0 Ir L x.2.2.2 ρ γA g bkl x.2.1 x.2.2.1 γB be)
@@ -1352,16 +1342,6 @@ private theorem splitOpenSelG (L : GooseLocalGS GF) (Gg : BNames → Data → IP
   iframe H1 H2 Hr Ho
   iunfold bootLeftW
   iexact Hw
-
-private theorem bornTagSelG (L : GooseLocalGS GF) (Gg : Data → IProp GF)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isStopChansMG (GF := GF) Gg γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  unfold isStopChansMG isStopChansAtMG bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
 
 /-- I-B, I-F, I-L. **Guarded selected-owner fresh `bootstrapBackend` triple on `DataBorn`** (`threshold := 2`):
 takes the ungated link's boot part `(writerLink (srvLink γr.raft.raft lw) γr k0 γl).B` (definitionally equal to
@@ -1458,7 +1438,7 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -1535,7 +1515,7 @@ theorem dataU.bootstrapBackend_holdsB_SelG
     dsimp only [mf, pendingMd]
     iapply dataOpen0KC cfg js hs D0 (pendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout Hupd
     isplitl [Hst]; · iExactEq Hst; rfl
@@ -1657,7 +1637,7 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   iunfold bootBackendRowsQG at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -1680,11 +1660,10 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   icases splitOpenSelG L _ _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKMG at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
-  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
+  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) Pr $$ []
   · iExactEq Hci; dsimp only [Pk, Pr]; rw [hγA]; rfl
@@ -2180,7 +2159,7 @@ def backendRowsBSelGFreshRt (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.et
     bootBackendRowsQGTM cfg bk γA (1 : Qp).half.half cil d p.cl (monoNatLbOwn g.γb 2)
       (ciSavedFreshAt gBoot lw p.cl) (Lk := LkG) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) i0
+          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True))))
           (pendingKB c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -2205,7 +2184,7 @@ def backendBSelGFreshRt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
-    cmtInvKc γB P W Pk x.2.1 (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+    cmtInvKc γB P W Pk (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ x.2.2.2) gic gout x.1 Hk Pr ∗
     bkCloseBG (G := G) L (openingGate 2 g.γb γA) bkl γB ∗
     backendRowsBSelGFreshRt c p cfg lw γl γr k0 Ir L x.2.2.2 ρ γA g bkl x.2.1 x.2.2.1 γB be)
@@ -2222,7 +2201,7 @@ def backendRowsBSelFreshRt (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etc
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQTM cfg bk γA (1 : Qp).half.half cil d p.cl (ciSavedFreshAt gBoot lw p.cl) (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) i0
+          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True))))
           (pendingKB c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -2252,7 +2231,7 @@ def backendBSelFreshRt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
-    cmtInvKc γB P W Pk x.2.1 (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+    cmtInvKc γB P W Pk (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ x.2.2.2) gic gout x.1 Hk Pr ∗
     bkCloseB bkl γB ∗
     backendRowsBSelFreshRt c p cfg lw Lk γr k0 Ir L x.2.2.2 ρ γA g bkl x.2.1 x.2.2.1 γB be fin)
@@ -2352,7 +2331,7 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -2429,7 +2408,7 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
     dsimp only [mf, pendingMd]
     iapply dataOpen0KC cfg js hs D0 (pendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout Hupd
     isplitl [Hst]; · iExactEq Hst; rfl
@@ -2571,7 +2550,7 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   iunfold bootBackendRowsQGTM at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -2594,11 +2573,10 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   icases splitOpenSelG L _ _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKMG at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
-  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
+  ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) Pr $$ []
   · iExactEq Hci; dsimp only [Pk, Pr]; rw [hγA]; rfl

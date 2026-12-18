@@ -295,7 +295,7 @@ theorem optsAt_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noE
     optsAt (GF := GF) l dq o ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtNoErr l dq (o.toBolt false f) ∗
       (bbolt.optsAtNoErr l dq (o.toBolt false f) -∗
-        ∃ x : w64, optsAt l dq { o with initialMmapSize := x }) := by
+        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAt l dq { o with initialMmapSize := x }) := by
   unfold optsAt bbolt.optsAtNoErr
   iintro ⟨%v, Hv, %hv⟩
   obtain ⟨f, hf, hb, h1, h2, h3⟩ := hv
@@ -312,10 +312,31 @@ theorem optsAt_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noE
     · rw [h2]; exact n2
     · rw [h3]; exact n3
   iintro ⟨%v', Hv', %hv'⟩
-  obtain ⟨hb', n1', n2', -⟩ := hv'
+  obtain ⟨hb', n1', n2', n3'⟩ := hv'
   iexists v'.InitialMmapSize'
+  isplitr
+  · ipureintro; exact n3'
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
+
+/-- (#92 landing 2a-bis, B4 (b)) **The options `Open` gave back, kept** (`defragFldPre`): with `Open`'s bound on
+`InitialMmapSize`, persisted as bbolt's `optsAtNoErr` at options its `Open` accepts, with the same logger. -/
+theorem optsAt_keep (l : Loc) (o : OptsM) (x : w64) (hx : sint.Z x ≤ 0xFFFFFFFFFFFF) :
+    optsAt (GF := GF) l (DFrac.own 1) { o with initialMmapSize := x } ∗
+      ⌜o.ok ∧ o.timeout = W64 0 ∧ o.noFreelistSync = true⌝ ⊢ |==> ∃ ob : bbolt.OptsM,
+      bbolt.optsAtNoErr l DFrac.discard ob ∗ ⌜ob.ok ∧ ob.logger = o.logger⌝ := by
+  iintro ⟨Ho, %h⟩
+  obtain ⟨hok, h1, h2⟩ := h
+  icases optsAt_bolt l (DFrac.own 1) { o with initialMmapSize := x } hok ⟨h1, h2, hx⟩ $$ Ho
+    with ⟨%f, %hb, Ho, -⟩
+  unfold bbolt.optsAtNoErr
+  icases Ho with ⟨%v, Hv, %hv⟩
+  ipersist Hv
+  imodintro
+  iexists (({ o with initialMmapSize := x } : OptsM).toBolt false f)
+  isplitl
+  · iexists v; iframe Hv; ipureintro; exact hv
+  ipureintro; exact ⟨hb, rfl⟩
 
 
 /-! ### (G1 (β), the crash-mode `New`) The options with their sync fields known -/
@@ -416,7 +437,7 @@ theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.no
     optsAtS (GF := GF) l dq o false false ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtSyncs l dq (o.toBolt false f) ∗
       (bbolt.optsAtSyncs l dq (o.toBolt false f) -∗
-        ∃ x : w64, optsAt l dq { o with initialMmapSize := x }) := by
+        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAt l dq { o with initialMmapSize := x }) := by
   unfold optsAtS bbolt.optsAtSyncs
   iintro ⟨%v, Hv, %hv⟩
   obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
@@ -433,8 +454,10 @@ theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.no
     · rw [h2]; exact n2
     · rw [h3]; exact n3
   iintro ⟨%v', Hv', %hv'⟩
-  obtain ⟨hb', ⟨n1', n2', -⟩, -⟩ := hv'
+  obtain ⟨hb', ⟨n1', n2', n3'⟩, -⟩ := hv'
   iexists v'.InitialMmapSize'
+  isplitr
+  · ipureintro; exact n3'
   unfold optsAt
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
@@ -445,7 +468,7 @@ theorem optsAtS_boltS (l : Loc) (dq : DFrac) (o : OptsM) (u : Bool) (hok : o.ok)
     optsAtS (GF := GF) l dq o u u ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) ∗
       (bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) -∗
-        ∃ x : w64, optsAt l dq { o with initialMmapSize := x }) := by
+        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAt l dq { o with initialMmapSize := x }) := by
   unfold optsAtS bbolt.optsAtNoErrS
   iintro ⟨%v, Hv, %hv⟩
   obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
@@ -463,8 +486,10 @@ theorem optsAtS_boltS (l : Loc) (dq : DFrac) (o : OptsM) (u : Bool) (hok : o.ok)
     · rw [h3]; exact n3
     · cases u <;> simp_all
   iintro ⟨%v', Hv', %hv'⟩
-  obtain ⟨hb', ⟨n1', n2', -⟩, -⟩ := hv'
+  obtain ⟨hb', ⟨n1', n2', n3'⟩, -⟩ := hv'
   iexists v'.InitialMmapSize'
+  isplitr
+  · ipureintro; exact n3'
   unfold optsAt
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩

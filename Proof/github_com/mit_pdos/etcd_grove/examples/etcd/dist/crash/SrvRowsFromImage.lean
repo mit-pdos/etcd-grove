@@ -105,6 +105,8 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   icases Hcr with ⟨Hct, #Hspn⟩
   -- the fresh names
   imod token_alloc (GF := GF) with ⟨%γt, Htk⟩
+  -- (#92 landing 2b-2 stage 1) the kept open's exchange token (the snapshot open's is the same name, as `γt1`)
+  imod token_alloc (GF := GF) with ⟨%γgq, Htq⟩
   imod srvLive_alloc (GF := GF) with ⟨%γr, Hl0⟩
   imod srvLive_alloc (GF := GF) with ⟨%γr1, Hl1⟩
   imod srvSnapPending_alloc (GF := GF) with ⟨%γs, Hsp⟩
@@ -116,10 +118,10 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γpf, Hpfa, -⟩
   icases Hlc with ⟨Hc1, Hc2⟩
   imodintro
-  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf⟩ : SrvRowsB GF), γd
+  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf, γgq, γgq⟩ : SrvRowsB GF), γd
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, hdir, hsl, hρ.1, hρ.2⟩
-  isplitl [Hfk Hct Hhp Hbk Hnd Hmn Hfa Hpfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
+  isplitl [Hfk Hct Hhp Hbk Hnd Hmn Hfa Hpfa Hc1 Hc2 Htk Htq Hl0 Hl1 Hsp]
   · iintro %E %hE
     ihave HKT : iprop(srvKBC (GF := GF) γm γf γq γpf D) $$ [Hmn Hfa Hpfa]
     · iunfold srvKBC
@@ -133,15 +135,16 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
         ipureintro; exact Nat.zero_le _
       iframe Hqlb
       iexists 0; iexact Hpfa
-    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf⟩ : SrvRowsB GF)
+    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw, γq, γpf, γgq, γgq⟩ : SrvRowsB GF)
       (srvKBC γm γf γq γpf D) (fun g => srvKBWF γ ρ γm γf γq γpf g D) (config.backendPathOf dd) E hE
-      $$ [Hbk Hnd HKT Hc1 Hc2 Htk Hl0 Hl1 Hsp] with ⟨Hrow, Hsh, Hnm⟩
+      $$ [Hbk Hnd HKT Hc1 Hc2 Htk Htq Hl0 Hl1 Hsp] with ⟨Hrow, Hsh, Hnm⟩
     · isplitl [Hbk]; · iexact Hbk
       isplitl [Hnd]; · iexact Hnd
       isplitl [HKT]; · iexact HKT
       isplitl [Hc1]; · iexact Hc1
       isplitl [Hc2]; · iexact Hc2
       isplitl [Htk]; · iexact Htk
+      isplitl [Htq]; · iexact Htq
       isplitl [Hl0]; · iexact Hl0
       isplitl [Hl1]; · iexact Hl1
       iexact Hsp

@@ -76,7 +76,7 @@ theorem bornTicket_rmOptT (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     cases owner with
     | none =>
       isimp only [runWriterB, runHBAt] at Hrh
-      icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
+      icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci, -⟩
       iunfold cmtInvKc at Hci
       icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
       isimp only [runCapB]

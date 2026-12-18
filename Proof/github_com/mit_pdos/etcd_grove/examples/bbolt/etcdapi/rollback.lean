@@ -40,7 +40,7 @@ theorem rollback.wp_proof
   intro _ _ _ tx γ T
   wp_start as Htx
   wp_auto
-  have hR := hRollback tx γ T false
+  have hR := hRollback tx γ T false false
   simp only [Bool.false_eq_true, ↓reduceIte] at hR
   wp_apply hR $$ [$Htx] as %err ⟨%He, Hpost⟩
   subst He

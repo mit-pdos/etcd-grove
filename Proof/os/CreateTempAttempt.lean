@@ -64,7 +64,7 @@ theorem os.wp_openExclIn
         osCallPerm (callKey R dir) qc ∗
         ∃ h', osNames j N (DFrac.own 1) h' ∗ ⌜∀ c, c ≠ b → h'.cur !! c = h.cur !! c⌝ ∗
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧
-              h'.cur !! b = some (.file i)⌝ ∗
+              h'.cur !! b = some (.file i) ∧ PathFits (child dir b)⌝ ∗
             osLogged x (crEnt j b i s) ∗ osMeta i (DFrac.own 1) newMeta ∗
             os.ownFile f fd (child dir b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -129,7 +129,7 @@ theorem os.wp_openExclIn
   iframe Hn
   isplitr
   · ipureintro; exact hother
-  icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hoc⟩, Hf, Hoff, Hfd⟩ | ⟨%herr, He⟩)
+  icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hoc, %hfit⟩, Hf, Hoff, Hfd⟩ | ⟨%herr, He⟩)
   · ileft
     iexists fd, x, s0, i
     subst hoc
@@ -138,7 +138,7 @@ theorem os.wp_openExclIn
       exact hb2 x s0 i rfl
     iframe Hf Hoff Hfd
     isplitr
-    · ipureintro; exact ⟨herr, hfd, hbcur⟩
+    · ipureintro; exact ⟨herr, hfd, hbcur, hfit⟩
     isplitl [Hl2]
     · iapply Hl2; ipureintro; rfl
     · dsimp only [crMeta]; iexact Hm

@@ -205,7 +205,7 @@ open's frame") **The frame an open's output holds in the mode `md`** (`storage.o
 def openFrameM (md : BModeF HasLC.hasLC GF) (Qc : IProp GF) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ _ _ _ _ _ _ => Qc
+  | .crash _ _ _ _ _ _ _ _ _ => Qc
 
 /-- **The mode-specific part of `RecoverSnapshotBackend`'s bundle** (`rsbRecPreM`'s last row), for the snapshot of
 index `j` over the data `Dj`, the old backend `γo` opened at the tag `t`: the backend path's claim at code's
@@ -245,9 +245,9 @@ backend's opens in any mode**: `specRestartAt`'s with
 * the certificate laws of the opens (`bootIcLaw` at `md0` and at every mode `bmJ j Dj is` of a snapshot open);
 * the backend's stop on the recovery branch: `□ (Qc0 -∗ |NC={⊤}=> Qs)` (crash: `srvStopLent`), run before
   `recoverSnapshot` (`srvRecLent` needs the stopped witness when the recovery wand is applied, which is not an update);
-* the recovery's mode-specific bundle from the stopped open's output, a caller's resource `Kp` and (R7, ledger
-  "`specRestartAtM`'s recovery laws take the old backend's inode tag") the old backend's inode tag `tagIno γo.db
-  md0.tagOf` (`True` at `.plain`; crash mode's `bPathQ γo.db …` needs it) (`□` law, at the
+* the recovery's mode-specific bundle from the stopped open's output and a caller's resource `Kp` (#92 landing 2b-2
+  stage 1: until then also the old backend's inode tag; in crash mode `Kp` carries the opener's token `gq` and
+  `openOutM` the parked quarter, `inoPark`, from which the law forms the opener's share, `inoHold`) (`□` law, at the
   base pair `(σ.base.index', Ds)` and its mode `bmJ … Ds`, `QcJ`, `QrJ`; crash: `srvRecLent` with `srvBPathQ_of_open0`),
   and the revival's from the take (the take's update also returns it, for its pair's index `j` and data `Dj`);
 * `fracRest c2 s2` (`RecoverSnapshotBackend.spec`'s);
@@ -317,8 +317,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
       □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
       □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
           (js : Fs.Ino),
-          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-          openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
           bkRecPartsQ cfg σ.base.index' Ds γo (md0.at i0).tagOf s1 js F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
             (QcJ σ.base.index') (QrJ σ.base.index' Ds) P W Pk) ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
@@ -336,8 +335,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           ⌜fracRest c1R s1R⌝ ∗ snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
             bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         (∀ γB : backend.BNames, Q γB (if uint.Z m0.1 < uint.Z σ.base.index' then ms.1 else m0.1)) }}
@@ -408,16 +406,14 @@ theorem bkTakeQ_of_whole (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
           storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
             bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ⊢
     (∀ j : w64, ⌜uint.Z lo < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
           ⌜fracRest c1R s1R⌝ ∗ snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
             bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) := by
   iintro Htw %j %hj Htk HRk Hlc Hnc
   ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
@@ -431,8 +427,8 @@ theorem bkTakeQ_of_whole (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iframe Hheld Hpr
   isplitr
   · ipureintro; exact hm
-  iintro %γo %P0 %W0 %Pk0 %P %W %Pk HKp Htag Ho
-  iapply Hrest $$ HKp Htag Ho
+  iintro %γo %P0 %W0 %Pk0 %P %W %Pk HKp Ho
+  iapply Hrest $$ HKp Ho
 
 /-- `bootBackendRowsRX` is monotone in its path row. -/
 theorem bootBackendRowsRX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
@@ -482,7 +478,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     all_goals try (iintro !> %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
     all_goals try (iintro !> %_ %_ %_ %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [BModeF.at, kbIcM]; itrivial)
     all_goals try (iintro !> - Hnc; imodintro; iframe Hnc; try itrivial; done)
-    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %js %_ - - Ho; simp only [openOutM, BModeF.at, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; ihave Hb := bkRecParts_plain $$ Hp; ispecialize Hb $$ %js; iexact Hb; done)
+    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %js %_ - Ho; simp only [openOutM, BModeF.at, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; ihave Hb := bkRecParts_plain $$ Hp; ispecialize Hb $$ %js; iexact Hb; done)
     all_goals try itrivial
     iintro %j %hj Htk HRk Hlc Hnc
     ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
@@ -496,7 +492,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     · ipureintro; rfl
     isplitr
     · ipureintro; exact hm
-    iintro %γo %P0 %W0 %Pk0 %P %W %Pk - - Ho
+    iintro %γo %P0 %W0 %Pk0 %P %W %Pk - Ho
     simp only [openOutM, BModeF.at, BMode.tagOf]
     icases Ho with ⟨Hp, -⟩
     ihave Hb := bkRecParts_plain $$ Hp
@@ -603,8 +599,7 @@ abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
       □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
       □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
           (γA0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF) (js : Fs.Ino),
-          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜HkOk Hk0⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-          openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
+          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜HkOk Hk0⌝ -∗ Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
             (fun γB => Pr (γA0.withPh (futPhys π0 γB))) Hk0 -∗
           bkRecPartsQ cfg σ.base.index' Ds γo (md0.at i0).tagOf s1 js F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
             (QcJ σ.base.index') (QrJ σ.base.index' Ds) P W Pk) ∗
@@ -625,8 +620,7 @@ abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
             (fun _ _ => iprop(True)) PrRev (fun _ => True) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
             (γA0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF),
-            ⌜HkOk Hk0⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
+            ⌜HkOk Hk0⌝ -∗ Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
                 (fun γB => Pr (γA0.withPh (futPhys π0 γB))) Hk0 -∗
             bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -696,9 +690,9 @@ theorem bootstrapBackend.specRestartAtM_of_Pr (nt : Bool)
       isimp only [↓reduceIte] at Hl
       iexact Hl
     isplitr
-    · iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %γA0 %π0 %Hk0 %js %hlt %hHk0 HKp Htag Ho
+    · iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %γA0 %π0 %Hk0 %js %hlt %hHk0 HKp Ho
       subst hHk0
-      iapply HrecL $$ %γo %P0 %W0 %Pk0 %P %W %Pk %js %hlt HKp Htag Ho
+      iapply HrecL $$ %γo %P0 %W0 %Pk0 %P %W %Pk %js %hlt HKp Ho
     · iintro %j %hj Htk HRk Hlc Hnc
       imod Htw $$ %j %hj Htk HRk Hlc Hnc with ⟨Hnc, %Dj, %Rj, %c1R, %s1R, %js, %FR, %hfr, Hheld, %hm, #Hpr, Hbw⟩
       imodintro
@@ -717,9 +711,9 @@ theorem bootstrapBackend.specRestartAtM_of_Pr (nt : Bool)
         ihave #Hl := HicJ $$ %j %Dj %is %i
         isimp only [hne, ↓reduceIte] at Hl
         iexact Hl
-      · iintro %γo %P0 %W0 %Pk0 %P %W %Pk %γA0 %π0 %Hk0 %hHk0 HKp Htag Ho
+      · iintro %γo %P0 %W0 %Pk0 %P %W %Pk %γA0 %π0 %Hk0 %hHk0 HKp Ho
         subst hHk0
-        iapply Hbw $$ %γo %P0 %W0 %Pk0 %P %W %Pk HKp Htag Ho
+        iapply Hbw $$ %γo %P0 %W0 %Pk0 %P %W %Pk HKp Ho
   iapply HΦ
   icases Hr with (Hr | ⟨%Herr, Harea, Hfiles, HRk, %bk, %γA, %cil, %d, %Dn, %Hk, Hbk, %hpure, %hHk, Hsn, Hwb, Hc⟩ | Hto)
   · ileft; iexact Hr

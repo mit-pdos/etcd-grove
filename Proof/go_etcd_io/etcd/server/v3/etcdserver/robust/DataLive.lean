@@ -70,7 +70,7 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (Pn : Fs.NamesH → IProp GF) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.live j true m, J, is) ∗
       token γo ∗ £ 3 ⊢
-      dataOpenUpdG (dataBkPath cfg) J is D (dataKB m cl) (dataICw m IC) (dataOutw m Out) gic gout γo Qu Pn := by
+      dataOpenUpdG (dataBkPath cfg) J is D (dataKB m cl) (dataICw m IC) (dataOutw m Out) gic gout γo m.γq Qu Pn := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hne : FsNoErrAll := by
@@ -257,7 +257,7 @@ theorem dataLive_open (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   · iframe Hs Ha Hb Hvw Ht Hlc
   unfold dataMdO
   iapply dataOpen0K cfg J is D (dataKB m cl) (fun Dl Dc => dataKB_timeless m cl Dl Dc) (dataICw m IC) (dataOutw m Out)
-    gic gout γo dsn hnf hdst (dataROpenW c cl g γt d J is D γo m) _ _
+    gic gout γo m.γq dsn hnf hdst (dataROpenW c cl g γt d J is D γo m) _ _
     (fun _ _ => by unfold dataLQu0; exact .rfl)
     (fun x hx => by
       unfold dataLQc0
@@ -432,11 +432,15 @@ theorem dataLive_allocO (cl : DataCl GF) (x : Nat) (Ds : backend.Data) (hx : x �
   imod ghostVar_alloc (GF := GF) ((Ds, Ds) : backend.Data × backend.Data) with ⟨%γdb', Hdb⟩
   imod ghostVar_alloc (GF := GF) ((x, Ds) : Nat × backend.Data) with ⟨%γdt', Hdt⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt', Hrt⟩
+  -- (#92 landing 2b-2 stage 1) the open's exchange token, held with its live one-shot (`dataLive`)
+  imod token_alloc (GF := GF) with ⟨%γq', Hq⟩
+  ihave Hrt : iprop(dghostVar γrt' (DFrac.own 1) false ∗ token γq') $$ [Hrt Hq]
+  · iframe Hrt Hq
   icases ghostVar_split_half γdt' (1 : Qp) ((x, Ds) : Nat × backend.Data) $$ Hdt with ⟨Hd1, Hd2⟩
   imodintro
-  iexists (⟨γdb', γdt', γrt'⟩ : DataO)
+  iexists (⟨γdb', γdt', γrt', γq'⟩ : DataO)
   isplitl [Hdb HK Hd2]
-  · iapply dataKB_intro (⟨γdb', γdt', γrt'⟩ : DataO) cl x Ds hx
+  · iapply dataKB_intro (⟨γdb', γdt', γrt', γq'⟩ : DataO) cl x Ds hx
     isplitl [Hdb]; · iexact Hdb
     isplitl [HK]; · iexact HK
     iexact Hd2

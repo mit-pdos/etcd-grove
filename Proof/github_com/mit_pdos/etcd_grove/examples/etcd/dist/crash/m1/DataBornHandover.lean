@@ -67,7 +67,7 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       monoNatLbOwn g.γb 2 -∗
-      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (kbStageB c γc g.γb r) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗

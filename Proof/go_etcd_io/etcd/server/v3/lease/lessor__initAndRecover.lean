@@ -72,7 +72,7 @@ theorem lease.lessor.initAndRecover.wp_proof
   wp_auto
   wp_apply (hBT γB P W Pk Pr be) $$ [$HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γB P W Pk Pr be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO γB P W Pk Pr be t qo) $$ [$HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Ho⟩
   icases backend.batchLocked_rbPart γB P be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   (try wp_auto)
   -- the lease bucket's part apart from the rest

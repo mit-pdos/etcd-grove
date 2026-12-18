@@ -2839,7 +2839,7 @@ theorem real_createAuthBuckets
     isplitl
     · iintro %Ψ' !> ⟨Hq, HHk, Hlq, Hro, Hbt, Hsw, Hw⟩ HΨ'
       iapply wp_fupd
-      wp_apply (hLO d.γB d.P W Pk Pr d.be t1 q0) $$ [$Hb $Ht1 $Hq] as ⟨%bs, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Hq⟩
+      wp_apply (hLO d.γB d.P W Pk Pr d.be t1 q0) $$ [$Hb $Ht1 $Hq] as ⟨%bs, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Hq⟩
       ihave Htr : (True : IProp GF) $$ []
       · itrivial
       ihave HPr : crPr Pr 0 (rbData d.P bs.S) $$ [HPr]

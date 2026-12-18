@@ -180,7 +180,7 @@ theorem wp_openStart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
           srvFloorLast π0.q D ∗
           newPostKM γ P (fun _ => W) (openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q) (fun γB => iprop(K γB ∗ gatePin δ γB γb)) b D
             (some i0) (openSeedPr γr k0 π0) Hk ∗
-          cmtInvKc γ P W (openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γ) i0 (kbStageB c γc γb r) IC Out gic gout γt
+          cmtInvKc γ P W (openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γ) (kbStageB c γc γb r) IC Out gic gout γt
             (Hk γ) (openSeedPr γr k0 π0 γ) ∗
           batchGate δ γ D }} := by
   iintro #Hpkg Hfile #Hzl Hg %Hvoff #Hh #Hst #Hwg #Hlb Hls HQ Hmk
@@ -212,7 +212,7 @@ theorem openStart_finalize (c : DataNU) (γc γb γpf δ : GName) (r : Option Na
     (Out : Data → IProp GF) (gic gout γt : GName) (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp) (E : CoPset)
     (hE : (↑cmtN : CoPset) ⊆ E) :
-    ⊢ cmtInvKc γ P W Pk i0 (kbStageB c γc γb r) IC Out gic gout γt Hk Pr -∗ gatePin δ γ γb -∗
+    ⊢ cmtInvKc γ P W Pk (kbStageB c γc γb r) IC Out gic gout γt Hk Pr -∗ gatePin δ γ γb -∗
       bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 0 -∗ token γpf ={E}=∗
       bOpen γ q ∗ notCrashed ∗ monoNatAuthOwn γb (1 : Qp).half 2 ∗ preFinB γpf γb 2 ∗
       □ (∀ S : Data, batchGate δ γ S) := by

@@ -45,7 +45,7 @@ abbrev backend.catchUpDefrag.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (odb tmpdb lkm : Loc) (γo γt : BoltName) (lks : GMap GoString GoSlice) (lk : GMap GoString GoString)
     (limit : w64) (Dt : bbolt.Data) (νt : Nat) (st : Bool) (Pd : bbolt.Data → Prop)
-    (R Rerr : IProp GF),
+    (R Rerr : IProp GF) (Q : bbolt.Data → IProp GF),
   (∀ D, Pd D → catchUpOk D Dt lk) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -55,14 +55,14 @@ abbrev backend.catchUpDefrag.spec : Prop :=
       R ∗
       ({{ R }} (App (Val (odb @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
         {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝) ∨
+            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝ ∗ Q D) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ Rerr) }}) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.catchUpDefrag))
       (Val #odb)) (Val #tmpdb)) (Val #lkm)) (Val #limit))
   {{ (err : GoInterface), RET #err;
-      lkm ↦$ lks ∗ (levelTok γo.lvl ∨ Rerr) ∗ boltCloser γt ∗
+      lkm ↦$ lks ∗ ((levelTok γo.lvl ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ D : bbolt.Data, Q D)) ∨ Rerr) ∗ boltCloser γt ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (D : bbolt.Data) (ν : Nat),
-          ⌜Pd D⌝ ∗ boltStateV γt 1 D ν ∗ boltWr γt 1 false) ∨
+          ⌜Pd D⌝ ∗ boltStateV γt 1 D ν ∗ boltWr γt 1 false ∗ Q D) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
           boltStateV γt 1 D' ν ∗ boltWr γt 1 s)) }}
 

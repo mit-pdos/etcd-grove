@@ -34,16 +34,26 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **What the keep-open stop leaves** (the batch lock's session was `st`; `G` the guarded specs' predicate of the
 writer's contents): the committed data `S` (the session's view, `sData P S = sData P st.S`), the batch lock's
 database `db` at `S` at the names `nm`, bbolt's writer token, the batch transaction's field (the committed
-transaction), `readTx`'s transaction field (reset to nil), the read transaction's thread token, and the resume: given
-the database at any generation (`db'`, names `nm'`) at `S`, its pointer a generation's (`bDB`), a write transaction
-`txw` and a read transaction `txr` begun on it at `S` (the continuation's `unsafeBegin(true)` and `unsafeBegin(false)`,
-stored in the fields), the lock's free state at a session over `nm'` and `readTx.mu`'s resource whole. -/
+transaction), `readTx`'s transaction field (reset to nil), the read transaction's thread token, (#92 2a-bis B3)
+the shared read transaction's other fields as the stop's `readTx.reset()` left them (the buffer `R0`, a fresh buckets
+map and `WaitGroup`), and the resume: given the database at any generation (`db'`, names `nm'`) at `S`, its pointer a
+generation's (`bDB`), a write transaction `txw` and a read transaction `txr` begun on it at `S` (the continuation's
+`unsafeBegin(true)` and `unsafeBegin(false)`, stored in the fields), and the read transaction's fields back (the
+buffer as the stop left it, `R0`: the error paths, `backend.go:777-779`; or reset once more, `R0.reset`:
+`finishDefrag`'s `readTx.reset()`; any fresh map and `WaitGroup`), the lock's free state at a session over `nm'` and
+`readTx.mu`'s resource whole. -/
 def kpOut (γ : BNames) (P : BParams) (b t rt : Loc) (st : BSess) (G : Data → IProp GF) : IProp GF :=
-  iprop(∃ (S : Data) (db : Loc) (nm : DBNames), ⌜sData P S = sData P st.S ∧ rbData P S = rbData P st.S⌝ ∗
+  iprop(∃ (S : Data) (db : Loc) (nm : DBNames) (R0 : RBuf) (cm : GoMap) (wg : Loc),
+    ⌜sData P S = sData P st.S ∧ rbData P S = rbData P st.S⌝ ∗
     ownDBN db γ.db nm S ∗ wrTok nm ∗ (∃ tx' : Loc, txFOf t ↦ tx') ∗ rtxOf (baseOf rt) ↦ Loc.null ∗ threadTok ∗
-    (∀ (db' : Loc) (nm' : DBNames) (txw txr : Loc),
+    ownRB (rbufOf (baseOf rt)) R0 ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
+    rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
+    (∀ (db' : Loc) (nm' : DBNames) (txw txr : Loc) (R2 : RBuf) (cm' : GoMap) (wg' : Loc),
+      ⌜R2 = R0 ∨ R2 = R0.reset⌝ -∗
       ownDBN db' γ.db nm' S -∗ bDB γ db' -∗ txFOf t ↦ txw -∗ ownWTx txw nm' S S -∗ txDB txw nm' db' -∗
       rtxOf (baseOf rt) ↦ txr -∗ txLive txr nm' 1 (bbolt.TxView.ro S) -∗ rdRest nm' -∗ isDB db' nm' -∗
+      ownRB (rbufOf (baseOf rt)) R2 -∗ rbktOf (baseOf rt) ↦ cm' -∗ cm' ↦$ (∅ : GMap w64 Loc) -∗
+      rwgOf (baseOf rt) ↦ wg' -∗ wg' ↦ (zero_val sync.WaitGroup) -∗
       |={⊤}=> rtRes γ P rt 1 ∗ ∃ st' : BSess, sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db' st' ∗
         batchGhostAt γ P st' true ∗ G st'.S ∗
         ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧

@@ -92,7 +92,7 @@ theorem restart_wire_full_lifecycle_uTrue_test [HasExt reflectExt]
         inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ∗
         savedLast π0.q (uint.nat (metaIdx D)) D ∗
         cmtFresh bk.γB bk.P D ∗
-        (▷ (dbCrashKeep bk.γB.db i0 D D ∗ wireKB c γc γb ρ tag γA π lw q D D) ∨ ▷ (crashed ∗ token γt)) ∗
+        (▷ (inoCur bk.γB.db (1 : Qp).half.half i0 ∗ dbCrashKeep bk.γB.db i0 D D ∗ wireKB c γc γb ρ tag γA π lw q D D) ∨ ▷ (crashed ∗ token γt)) ∗
         mvccStorageForPre bk Pk (kvModel γr.kv A0) (crevOf γr.kv A0) true D ∗
         lease.lessorRdOf γl ∗ mvcc.isLessor le γl ∗ lease.rdOwn γl rd0 ∗
         lease.leaseOwn γl Ls ∅ ∗
@@ -109,7 +109,7 @@ theorem restart_wire_full_lifecycle_uTrue_test [HasExt reflectExt]
         (Val #le)) (Val #cfg))
     {{ (ws : Loc), RET #(interface.mkOk (go.GoType.PointerType watchableStore.ty) #ws);
         ∃ (γm : MvccName) (g_t : GName),
-          cmtInvLastR bk.γB bk.P (mvccW bk.gx) Pk Pkh (srvPrI γr k0 π0.ls) i0
+          cmtInvLastR bk.γB bk.P (mvccW bk.gx) Pk Pkh (srvPrI γr k0 π0.ls)
             (wireKB c γc γb ρ tag γA π lw q) γt (openSeedHkI γr k0 γA π0 bk.P bk.γB) ∗
           □ restartPublished (some lw) γr bk ρ γs ∗
           (∃ nm : SrvLate, latePub lw nm ∗
@@ -314,7 +314,7 @@ theorem restart_open_gate_selected_uTrue_test [HasExt reflectExt]
         inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ∗
         savedLast π0.q (uint.nat (metaIdx D)) D ∗
         cmtFresh bk.γB bk.P D ∗
-        (▷ (dbCrashKeep bk.γB.db i0 D D ∗ restartPendingKB c γc γb ρ tag γA π q D D) ∨ ▷ (crashed ∗ token γt)) ∗
+        (▷ (inoCur bk.γB.db (1 : Qp).half.half i0 ∗ dbCrashKeep bk.γB.db i0 D D ∗ restartPendingKB c γc γb ρ tag γA π q D D) ∨ ▷ (crashed ∗ token γt)) ∗
         mvccStorageForPre bk Pk (kvModel γr.kv A0) (crevOf γr.kv A0) true D ∗
         lease.lessorRdOf γl ∗ mvcc.isLessor le γl ∗ lease.rdOwn γl rd0 ∗
         lease.leaseOwn γl Ls ∅ ∗
@@ -331,7 +331,7 @@ theorem restart_open_gate_selected_uTrue_test [HasExt reflectExt]
         (Val #le)) (Val #cfg))
     {{ (ws : Loc), RET #(interface.mkOk (go.GoType.PointerType watchableStore.ty) #ws);
         ∃ (γm : MvccName) (g_t : GName),
-          cmtInvLastR bk.γB bk.P (mvccW bk.gx) Pk Pkh (srvPrI γr k0 π0.ls) i0
+          cmtInvLastR bk.γB bk.P (mvccW bk.gx) Pk Pkh (srvPrI γr k0 π0.ls)
             (restartPendingKB c γc γb ρ tag γA π q) γt
             (fun S => iprop(openSeedHkI γr k0 γA π0 bk.P bk.γB S ∗ restartPreGate bk.P D γpre S)) ∗
           dghostVar γpre DFrac.discard true ∗

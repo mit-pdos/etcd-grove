@@ -220,11 +220,12 @@ a bbolt transfer. A successful replacement can discard that continuation
 and still use the old payload to justify the pre-crash record. -/
 theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
     (V' : Hist) (γb : BNames) (P : BParams) (W Pk : IProp GF) (i0 J : Ino)
-    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt gq : GName)
     (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token (GF := GF) γt ={⊤}=∗
+      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk KB IC Out gic gout γt Hk Pr -∗
+      backend.inoPark (hG := ⟨G, atCtxD L⟩) γb.db i0 gq -∗ token (GF := GF) γt -∗ token (GF := GF) gq ={⊤}=∗
       ∃ Dl Dn : backend.Data, KB Dl Dn ∗
         ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
@@ -233,9 +234,9 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
             crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  iintro Hlc #Hcr #Hinv Htok
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hlc]
+  iintro Hlc #Hcr #Hinv #Htag Htok Hq
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hq Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -246,22 +247,38 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
+    icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw | ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
-      iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
+      icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
+      imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      icases Hrec with (Hrec | Hfd)
+      · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
+      · iright; iexists Dl, Dc; iframe Hfd HK
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
-      iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright
@@ -275,7 +292,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     iexists Dl', Dn'
     iframe HK
     iintro %Dx %hent %hi Hr
-    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    icases backend.dbCrashKeepA_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
     imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γr i0 Dl' Dn' hQ Dx hi V'
         ⟨J, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
     imodintro

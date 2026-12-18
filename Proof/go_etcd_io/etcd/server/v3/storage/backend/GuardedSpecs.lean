@@ -194,9 +194,22 @@ theorem isBackendG_dbFile (G : Data → IProp GF) (γ : BNames) (P : BParams) (W
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
   iunfold isBackendSG at Hb
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf, -⟩, -⟩
   iexists db, path
   iframe #
+
+/-- (gap 6) `dfInv`, from `defragMuOk`: what `Close` takes the closer's other half from. -/
+theorem isBackendG_dfInv (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackendG (hlc := hlc) (GF := GF) G γ P W Pk b Pr ⊢ ∃ γL : GName, dfInv γ γL := by
+  unfold isBackendG
+  iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
+  iunfold isBackendSG at Hb
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, -, #Hm, -⟩, -⟩
+  iunfold defragMuOk at Hm
+  icases Hm with ⟨%γm, -, %γL, #Hi⟩
+  iexists γL
+  iexact Hi
 
 theorem metricsInv_of_isBackendG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (b : Loc) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -234,7 +247,7 @@ theorem isBackendG_cmtInvE (G : Data → IProp GF) (γ : BNames) (P : BParams) (
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %Hk, #Hb⟩
   iunfold isBackendSG at Hb
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf⟩, -, -, #Hc⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf, -⟩, -, -, #Hc⟩
   isplitr
   · iexists Pkh, Hk
     iexact Hc
@@ -251,7 +264,7 @@ theorem isBackendSG_cmt (G : Data → IProp GF) (γ : BNames) (P : BParams) (W P
   iintro ⟨#Hb, #Ht⟩
   iunfold isBackendSG at Hb
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', -, -, -, -, #Hh, -, -, #Hhs, #Hgb, -, -, -, -, -, -, -, -, -,
-    ⟨%path, -, #Hf⟩, -, -, #Hc⟩
+    ⟨%path, -, #Hf, -⟩, -, -, #Hc⟩
   icombine Ht Ht' gives %Heq
   subst Heq
   iexists h
@@ -809,7 +822,7 @@ abbrev backend.batchTx.LockOutsideApply.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"LockOutsideApply")) (Val #()))
-  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗
+  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝ ∗
       (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∗ bOpen γ qo }}
 
 abbrev backend.batchTxBuffered.LockOutsideApply.specG : Prop :=
@@ -818,7 +831,7 @@ abbrev backend.batchTxBuffered.LockOutsideApply.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"LockOutsideApply")) (Val #()))
-  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗
+  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝ ∗
       (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∗ bOpen γ qo }}
 
 abbrev backend.batchTx.Unlock.specG : Prop :=

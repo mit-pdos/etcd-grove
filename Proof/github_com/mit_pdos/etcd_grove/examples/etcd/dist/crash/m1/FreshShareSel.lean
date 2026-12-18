@@ -341,7 +341,7 @@ theorem dataBorn_finalize_stage_sel (c : DataNU) (img : GooseLocalGS GF → w64 
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) -∗
-      cmtInvKc γB P W Pk i0 (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk Pr -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) ∗
@@ -433,7 +433,7 @@ theorem dataBorn_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) -∗
       monoNatLbOwn g.γb 2 -∗
-      cmtInvKc γB P W Pk i0 (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk Pr -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) ∗
@@ -562,7 +562,7 @@ theorem fresh_boot_to_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ £ 1 -∗ £ 1 -∗
       (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗
-      cmtInvKc γB P W Pk i (pendingKB c γc g.γb ρ p γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (pendingKB c γc g.γb ρ p γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γo Hk Pr -∗
       bOpen γB qB -∗ token g.γpf -∗ R -∗ applyThreadQ γA (1 : Qp).half.half s -∗
       |NC={⊤}=>
@@ -605,7 +605,7 @@ theorem fresh_retire_quarter_sel (c : DataNU) (L : GooseLocalGS GF) (γf γc γb
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     inv applyN (consInv γA TRow.triv Lk) ∗
       applyThreadQ γA (1 : Qp).half.half s ∗
-      cmtInvKc γB P W Pk i0 (pendingKB c γc γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c γb)
+      cmtInvKc γB P W Pk (pendingKB c γc γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c γb)
         (pendingOut ρ γc) gic gout γo Hk Pr ∗
       token γo ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc 0 ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗

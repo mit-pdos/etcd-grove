@@ -51,7 +51,7 @@ def freshWalkRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       (Hp := iprop(cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
           (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
-          (freshRestPr γr k0 γA.ph.ls lw gr) i0
+          (freshRestPr γr k0 γA.ph.ls lw gr)
           (freshPendingKB gr c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γo Hk ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗

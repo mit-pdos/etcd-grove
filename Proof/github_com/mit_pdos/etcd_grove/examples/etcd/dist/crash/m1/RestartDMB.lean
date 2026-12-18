@@ -67,7 +67,7 @@ def runWriterB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
   | some ρ =>
     iprop(∃ (P : BParams) (W Pk Pkh A : IProp GF) (Pr : GMap GoString BktData → IProp GF)
       (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
-      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr r.2.1
+      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr
         (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
         IC (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))) gic gout r.1 Hk)
 

@@ -57,7 +57,7 @@ theorem schema.membershipBackend.MustCreateBackendBuckets.wp_proof
   (try wp_auto)
   wp_apply (hBT d.γB d.P W Pk Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO d.γB d.P W Pk Pr d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO d.γB d.P W Pk Pr d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   icases backend.batchLocked_rbPart d.γB d.P d.be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   have hlim := HPw.2.2.1
@@ -151,7 +151,7 @@ theorem schema.membershipBackend.MustCreateBackendBuckets.wp_proofFresh
   (try wp_auto)
   wp_apply (hBT d.γB d.P W Pk Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO d.γB d.P W Pk Pr d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO d.γB d.P W Pk Pr d.be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   icases backend.batchLocked_rbPart d.γB d.P d.be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   have hlim := HPw.2.2.1

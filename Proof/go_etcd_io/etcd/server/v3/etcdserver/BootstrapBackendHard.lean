@@ -1247,14 +1247,14 @@ abbrev bootstrapBackend.specHard (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (D0 : Data) (m0 : MetaCI) (Fx : IProp GF)
     (KB IC : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
-    (Out : Data → IProp GF) (gic gout γt : GName)
+    (Out : Data → IProp GF) (gic gout γt gq : GName)
     (Qu0 Qc0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
     cfg.DataDir'.length < 2 ^ 60 → cfg.DedicatedWALDir' ≠ [] →
     bootCfgOk cfg → storage.dbOpensOk → metaIs D0 m0 →
     ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
       {{ (b : Bool), RET #b; Fx ∗ ⌜b = true⌝ }}) →
-    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt rfl (fun _ _ => inferInstance);
+    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl (fun _ _ => inferInstance);
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -1329,7 +1329,7 @@ theorem bootstrapBackend.wp_proofHard
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specHard (GF := GF) (hG := hG) cfg WPre WPost := by
-  intro _ _ _ D0 m0 Fx KB IC _ Out gic gout γt Qu0 Qc0 hdd hdne hcfg hdbo hm0 hExH md0
+  intro _ _ _ D0 m0 Fx KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo hm0 hExH md0
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, HWpre, Hfile, HnewF, #Hcmt⟩
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer
@@ -1995,7 +1995,7 @@ private theorem hardPre_wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF :=
     | plain =>
       isimp only [storage.openOutM, backend.bPath, onFs_none hfs] at Hout
       icases Hout with ⟨Hf, -⟩; iexfalso; iexact Hf
-    | crash KB IC Out gic gout γt hc1 hc2 =>
+    | crash KB IC Out gic gout γt gq hc1 hc2 =>
       isimp only [storage.openOutM, onFs_none hfs] at Hout
       icases Hout with ⟨-, -, Hf, -⟩; iexfalso; iexact Hf
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
@@ -2015,7 +2015,7 @@ private theorem hardPre_wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF :=
     iframe Hopt; iexists i; iframe Hbi
     iexists R, config.snapDirOf cfg.DataDir', b, dq, j, qc, h
     iframe Hinv Hsh Hp Hcp Hn; ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
     icases Hout with ⟨Hck, Hqo, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
@@ -2039,14 +2039,14 @@ abbrev bootstrapBackend.specHardPre (cfg : go_etcd_io.etcd.server.v3.config.Serv
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (D0 : Data) (Fx : IProp GF) (XE : Bool → IProp GF)
     (KB IC : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
-    (Out : Data → IProp GF) (gic gout γt : GName)
+    (Out : Data → IProp GF) (gic gout γt gq : GName)
     (Qu0 Qc0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
     cfg.DataDir'.length < 2 ^ 60 → cfg.DedicatedWALDir' ≠ [] →
     bootCfgOk cfg → storage.dbOpensOk → bkImage.bkPreImage D0 →
     ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
       {{ (b : Bool), RET #b; Fx ∗ XE b }}) →
-    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt rfl (fun _ _ => inferInstance);
+    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl (fun _ _ => inferInstance);
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -2119,7 +2119,7 @@ theorem bootstrapBackend.wp_proofHardPre
     (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specHardPre (GF := GF) (hG := hG) cfg WPre WPost := by
-  intro _ _ _ D0 Fx XE KB IC _ Out gic gout γt Qu0 Qc0 hdd hdne hcfg hdbo hpre hExH md0
+  intro _ _ _ D0 Fx XE KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo hpre hExH md0
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, HWpre, Hfile, HnewF, #Hcmt⟩
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer

@@ -128,12 +128,12 @@ file `i` (so `i` is the record's inode, by `pendNamed`), leaves `dbLeftK i false
 the law (O4) with the row's pending `γc` the leftover. -/
 theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
-    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (Dx : List Ino) (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (γc γo : GName)
+    [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (Dx : List Ino) (V' : Hist) (js : Ino) (hs : NamesH) (n : Nat) (γc γo γoq : GName)
     (K : Nat → Prop) (i : Ino) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
     (hent : V'.now.entry js go!"db" = some (.file i)) (hf : hs.valAfter js K go!"db" = some (.file i))
     (hi : i ∉ Dx) :
     ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx true V' -∗
-      dbOpenF (hG := ⟨G, L⟩) js hs n γc γo -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗
+      dbOpenF (hG := ⟨G, L⟩) js hs n γc γo γoq -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗
       dbLeftK (hG := ⟨G, L'⟩) i false ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: Dx) true V' := by
   iintro Hr Hk #Hcr
   iunfold dbOpenF at Hk
@@ -145,7 +145,7 @@ theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st 
     · cases h
     · cases h; rfl
   subst hii
-  imod backend.bkRecTok_crash (hG := ⟨G, L⟩) i0 D KB γo $$ [Hrec Hlc1 Hlc2] with Hb
+  imod backend.bkRecTok_crash (hG := ⟨G, L⟩) i0 D KB γo γoq $$ [Hrec Hlc1 Hlc2] with ⟨-, Hb⟩
   · iframe Hrec Hcr Hlc1 Hlc2
   icases Hb with (⟨%γd, %Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
   · imod backend.dbCrash Q L L' γd i0 Dl Dn hQ Dx hi V' ⟨js, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
@@ -584,9 +584,9 @@ beside the row, over bbolt's crash premise `hQ`, at the mask `⊤`). -/
 theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
     [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (V' : Hist) (jd : Ino)
-    (ms : DataSub) (n : Nat) (blank : Bool) (Dd : bbolt.Data) (γc γo γk : GName) (D : List Ino) :
+    (ms : DataSub) (n : Nat) (blank : Bool) (Dd : bbolt.Data) (γc γo γoq γk : GName) (D : List Ino) :
     DbStep Q L L' V' ⊤ jd ms n false blank
-      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank Dd γc γo γk ∗ crashed (hC := L.goose_crashGS)) D := by
+      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank Dd γc γo γoq γk ∗ crashed (hC := L.goose_crashGS)) D := by
   intro jm js hm hs K Dt hms hK _ _ eSdb hdb3 hnot
   subst hms
   have eS := eSdb rfl
@@ -600,10 +600,10 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st s
     unfold dbLeftAt
     ileft; ipureintro; rw [eS]; exact hdn
   have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hdi
-  have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank Dd γc γo γk ⊢
+  have hdbe : dataDbRow (hG := ⟨G, L⟩) false (some (jm, hm, some (js, hs))) n blank Dd γc γo γoq γk ⊢
       (⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := G) (L := L) js hs n blank Dd ∗
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
-        (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo) := by
+        (⌜blank = false⌝ ∗ dbOpenF (hG := ⟨G, L⟩) js hs n γc γo γoq) := by
     unfold dataDbRow; exact .rfl
   icases hdbe $$ Hdb with (⟨-, Hdb, -⟩ | ⟨%hb, Hdb⟩)
   · icases dbKeepF_crash Q L L' (Dt ++ D) true V' js hs n blank Dd K i hK hent hdi (fun hm' => hnot i hm' hent)
@@ -615,7 +615,7 @@ theorem dbStep_false (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st s
     unfold dbLeftAt
     iright; iexists i; iframe Hdbl; ipureintro; exact hent
   · subst hb
-    imod dbOpenF_crash Q hQ L L' (Dt ++ D) V' js hs n γc γo K i hK hent hdi (fun hm' => hnot i hm' hent)
+    imod dbOpenF_crash Q hQ L L' (Dt ++ D) V' js hs n γc γo γoq K i hK hent hdi (fun hm' => hnot i hm' hent)
       $$ Hr Hdb Hcr with ⟨Hdbl, Hr⟩
     imodintro
     iexists [i]
@@ -636,20 +636,20 @@ theorem dataLeft0_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q s
     (L L' : GooseLocalGS GF) [semL : @go.Semantics _ L.goose_go_local_context _]
     [bsemL : @go_etcd_io.etcd.server.v3.storage.backend.Assumptions _ _ L.goose_go_local_context _] (D : List Ino) (V' : Hist)
     (R : Roots) (r rd : GoString) (jr jd : Ino) (hd : DirCl) (ms : DataSub) (n : Nat) (blank : Bool)
-    (Dd : bbolt.Data) (γc γo γk : GName) (hV2 : V'.2 = []) (hw : TreeWf R V'.now) (hr : (r, jr) ∈ R)
+    (Dd : bbolt.Data) (γc γo γoq γk : GName) (hV2 : V'.2 = []) (hw : TreeWf R V'.now) (hr : (r, jr) ∈ R)
     (hrd : (rd, jd) ∈ R) (hne : jd ≠ jr) (hH : dataLeftH jd hd ms n blank)
     (hD : ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) :
     ⊢ osSharedInv (L := L) R -∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D true V' -∗
       DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half hd -∗
       dataSubClaims (hG := ⟨G, L⟩) (1 : Qp).half ms -∗ osCommitLb (L := L) n -∗
-      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank Dd γc γo γk ∗ crashed (hC := L.goose_crashGS)) -∗
+      iprop(dataDbRow (hG := ⟨G, L⟩) false ms n blank Dd γc γo γoq γk ∗ crashed (hC := L.goose_crashGS)) -∗
       ([∗list] j ∈ WalFs.bootRest V'.now jr,
         osNames (L := L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ={⊤}=∗
       ∃ D1 : List Ino, osNames (L := L') jd (.except []) (DFrac.own 1) (namesOf V' jd (.except [])) ∗
         dataLeft0 (hG := ⟨G, L'⟩) (namesOf V' jd (.except [])) blank ∗
         crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (D1 ++ D) true V' :=
   dataLeft0_crashG Q L L' D V' R r rd jr jd hd ms n false blank _ ⊤ (by simp) hV2 hw hr hrd hne hH
-    (fun i hi j b hj _ => hD i hi j b hj) (dbStep_false Q hQ L L' V' jd ms n blank Dd γc γo γk D)
+    (fun i hi j b hj _ => hD i hi j b hj) (dbStep_false Q hQ L L' V' jd ms n blank Dd γc γo γoq γk D)
 
 end claims
 

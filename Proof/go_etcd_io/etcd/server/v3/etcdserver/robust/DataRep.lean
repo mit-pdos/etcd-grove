@@ -65,10 +65,13 @@ structure DataO where
   γdb : GName
   γdt : GName
   γrt : GName
+  /-- (#92 landing 2b-2 stage 1) the open's exchange token name (the backend mode's `gq`, `inoPark`): its token is
+  held with the open's live one-shot (`dataLive`) -/
+  γq : GName
 
 instance DataO.countable : Pos.Countable DataO :=
-  .ofInjective (fun o => Pos.Countable.encode (o.γdb, o.γdt, o.γrt))
-    (by rintro ⟨a, b, c⟩ ⟨a', b', c'⟩ h; have h := Pos.encode_inj h; simp_all)
+  .ofInjective (fun o => Pos.Countable.encode (o.γdb, o.γdt, o.γrt, o.γq))
+    (by rintro ⟨a, b, c, e⟩ ⟨a', b', c', e'⟩ h; have h := Pos.encode_inj h; simp_all)
 
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
@@ -330,11 +333,13 @@ structure DataG where
   elements are persistent (`dataLMark g j`), its authority in the body's floor (`dataLiveReg`, in `dataFloorT`, and at
   `∅` in the pre-birth arms' floor) -/
   γlt : GName
+  /-- (#92 landing 2b-2 stage 1) the generation's first open's exchange token name (`DataG.o`'s `γq`) -/
+  γq : GName
 
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
 its own (`DataO`). -/
-abbrev DataG.o (g : DataG) : DataO := ⟨g.γdb, g.γdt, g.γrt⟩
+abbrev DataG.o (g : DataG) : DataO := ⟨g.γdb, g.γdt, g.γrt, g.γq⟩
 
 /-- **The client's parameters** (the member's, opaque to the component): its payload on the backend's two data (T10's
 image facts, today's `srvKBF k`), timeless as `BMode.crash` needs; the received images' certificate (today's
@@ -441,7 +446,7 @@ def dataAbsCrashP (ph : DataPh) (d d' : DataAbs) : Prop :=
 theorem dataAbsCrashP_of {ph : DataPh} {d d' : DataAbs} (h : dataAbsCrash d d') : dataAbsCrashP ph d d' := .inl h
 
 /-- (liveinst T1) The dummy open names of `DataPh.code`'s constructors without any. -/
-def DataO.dummy : DataO := ⟨0, 0, 0⟩
+def DataO.dummy : DataO := ⟨0, 0, 0, 0⟩
 
 /-- (D9) `DataPh`'s code, injective (for `DataView`'s ghost variable). -/
 def DataPh.code : DataPh → Nat × w64 × GName × DataO
@@ -584,8 +589,10 @@ has unnamed its file (the rename onto `db` and its `syncDir`, `storage/backend.g
 images (`dataICw`): `applySnapshot`'s old backend after `consistIndex.SetBackend(newbe)` (`server.go:1092`). -/
 def dataRetired (o : DataO) : IProp GF := dghostVar o.γrt DFrac.discard true
 
-/-- (liveinst T3) **The open is current** (the body's): the one-shot unshot. -/
-def dataLive (o : DataO) : IProp GF := dghostVar o.γrt (DFrac.own 1) false
+/-- (liveinst T3) **The open is current** (the body's): the one-shot unshot. (#92 landing 2b-2 stage 1) With the
+open's exchange token (`token o.γq`, the opener's share of its backend's current file in its token form: the handle's
+parked quarter, `bkHandle`/`recHandle`, agrees with it, `inoPark_agree`). -/
+def dataLive (o : DataO) : IProp GF := iprop(dghostVar o.γrt (DFrac.own 1) false ∗ token o.γq)
 
 instance dataRetired_persistent (o : DataO) : Persistent (dataRetired (GF := GF) o) := by
   unfold dataRetired; infer_instance
@@ -599,14 +606,14 @@ instance dataLive_timeless (o : DataO) : Timeless (dataLive (GF := GF) o) := by
 /-- (liveinst T3) A current open is not retired. -/
 theorem dataLive_retired (o : DataO) : dataLive (GF := GF) o ∗ dataRetired o ⊢ False := by
   unfold dataLive dataRetired
-  iintro ⟨H1, H2⟩
+  iintro ⟨⟨H1, -⟩, H2⟩
   ihave %Hv := dghostVar_valid_2 o.γrt false (DFrac.own 1) true DFrac.discard $$ H1 H2
   exfalso; exact absurd Hv.2 (by decide)
 
 /-- (liveinst T3) **The retirement** (at the live install's `syncDir`): the live one-shot becomes the retired witness. -/
 theorem dataLive_retire (o : DataO) : dataLive (GF := GF) o ⊢ |==> dataRetired o := by
   unfold dataLive dataRetired
-  iintro H
+  iintro ⟨H, -⟩
   imod dghostVar_update true o.γrt false $$ H with H
   iapply dghostVar_persist o.γrt 1 true $$ H
 
@@ -1234,7 +1241,7 @@ the torn open's frozen payload, H7-dataB's `dataKBT`, deleted). -/
 def recHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName × DataO) : IProp GF :=
   iprop(∃ (KB : backend.Data → backend.Data → IProp GF) (IC : backend.Data → backend.Data → IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      ⌜KB = dataKB x.2.2.2 cl⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 P W Pk)
+      ⌜KB = dataKB x.2.2.2 cl⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 x.2.2.2.γq P W Pk)
 
 instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino × backend.Data × GName × DataO) :
     Persistent (recHandle (GF := GF) c cl g x) := by
@@ -1243,7 +1250,9 @@ instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino 
 /-- The backend's commit invariant at `(γt, i0)` (`KeepB`'s `cmtInvKc`). -/
 def bkHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 (dataKB x.2.2 cl) IC Out gic gout x.1)
+      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk (dataKB x.2.2 cl) IC Out gic gout x.1 ∗
+      -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the record's file, against the open's token
+      inoPark γb.db x.2.1 x.2.2.γq)
 
 instance bkHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino × DataO) :
     Persistent (bkHandle (GF := GF) c cl g x) := by

@@ -9,14 +9,16 @@ logs. Every error of the file system's calls but the directory's sync is refuted
 fits: `nameAtFQ`'s `PathFits`); the directory sync's error ends in `lg.Fatal` (an exit).
 
 Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the backend's):
-- the backend (`isBackend`), its plain commit invariant (`cmtInv`), the fields `batchTx`, `readTx`, `bopts` and
-  the options `bolt.Open` takes (`optsAtNoErr`, `o.ok`, a logger bbolt may call), the histogram `defragSec`
-  (`defragHist`);
+- the backend (`isBackend`), its plain commit invariant (`cmtInv`) and (#92 landing 2b-1) the plain quarter's
+  invariant (`inoInvP`: the rename moves all of `inoCur`), the fields `batchTx`, `readTx`, `bopts` and
+  the options `bolt.Open` takes (`optsAtNoErr`, `o.ok`, a logger bbolt may call) (the histogram `defragSec`: since
+  2a-bis B4 a package fact, `backendInit`);
 - the swap state `swap_enter_inv` leaves (the old generation `gd`: its history entry, bbolt's state whole at
   `Dc`, `dbRestS`; the batch lock's and `b.mu`'s quarters of `genCur` at `none`, the swapper's half of `swpTok`
   at `Dc`; the batch lock's quarter of the open flag);
-- `b.db` whole at `gd.db`: `b.mu`'s guard's three quarters (`bmQ 1`) and the other quarter (the safe-range
-  delete right's in `defragNonBlocking`; see the ledger, 2026-12-18, "`finishDefrag`");
+- `b.db` whole at `gd.db`: `b.mu`'s guard's three quarters (`bmQ 1`) and the other quarter (`defragMu`'s resource's,
+  `defragRes`: landing 2a-bis, B1; the batch lock's and `b.mu`'s writer's quarters of `genCur` at `none` are, the
+  latter, the guard's eighth and `defragRes`'s eighth, joined by the caller);
 - the path claim on `dbp` (`bPathQ γ.db dbp 1 J`, with `inoCur`'s other half);
 - the temporary database, closed by no one else, its whole writer right, its committed data `Dc` (the copy's
   post), its file `it` at `tdbp` (`nameAtFQ`: the whole claim, the name fits), `tdbp`'s directory `dbp`'s;
@@ -27,10 +29,10 @@ Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the ba
   `bDB`, `isDB`), the write transaction `txw` and the read transaction `txr` begun on it at `Dc` and stored, and
   the shared read transaction's fields reset, `Q` (the keep-open stop's resume, `kpOut`, extended by the reset
   fields: what the caller's lock state is rebuilt from).
-Post: `nil`, `Q`, the options back, `b.db` at the new generation `db'` (`b.mu`'s guard re-established: its three
-quarters and its quarter of `genCur` at `db'`; the other quarter at `db'`), the open flag's quarter, the path claim
-on `dbp` (now naming the renamed file), the free name `tdbp`, and the mark's swapper half at the new generation
-(`swap_advance`'s, the mark sub-task's: `swap_enter_inv` took the swapper's half into the commit invariant). Lean-first (no Rocq counterpart).
+Post: `nil`, `Q`, the options back, `b.db` at the new generation: `b.mu`'s whole guard (`bmGuard γ.db b 1`) and
+`defragMu`'s resource (`defragRes`) re-established at it (2a-bis, B1; the mark is not the swap's since B2), the open
+flag's quarter, the path claim on `dbp` (now naming the renamed file) and the free name `tdbp`. Lean-first (no Rocq
+counterpart).
 -/
 module
 
@@ -58,8 +60,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The defragmentation's histogram** (`defragSec`, `metrics.go`; persistent): a fixed interface value whose
-`Observe` returns. Not yet in the backend's package facts (`backendInit`), whose initializer allocates and
-initializes it (`InitLinked.lean`): a premise until it is (ledger 2026-12-18, "`finishDefrag`"). -/
+`Observe` returns. Since 2a-bis B4 one of the backend's package facts (`backendInit`). -/
 def defragHist : IProp GF :=
   iprop(∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h)
 
@@ -74,17 +75,19 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (b t rt bo tmpdb tx0 : Loc) (dqo : DFrac) (o : bbolt.OptsM)
     (gd : Gen) (Dc : Data) (J it : Ino) (γt : bbolt.BoltName) (νt : Nat) (st : Bool)
     (tdbp dbp : GoString) (now : _root_.Perennial.time.Time) (size1 sizeInUse1 : w64)
-    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF),
-  o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp →
+    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp),
+  o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp → dbp = gd.names.path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗ defragHist ∗
+      isBackend γ P W Pk b Pr ∗ cmtInv γ P W Pk ∗ inoInvP γ.db ∗
       bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErr bo dqo o ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ bbolt.boltLogger o.logger) ∗
       -- the swap state (`swap_enter_inv`'s post)
-      genAt γ.db gd.k gd ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+      genAt γ.db gd.k gd ∗ dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗
       swpTok γ.db (1 : Qp).half Dc ∗ bbolt.boltState gd.names 1 Dc ∗ dbRestS γ.db gd ∗
+      -- (gap 6) the closer's half lent at the swap stop (`swap_enter_inv`), and its lend token
+      dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
       -- `b.db`, whole
       bF go!"db" b ↦{DFrac.own (bmQ 1)} gd.db ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db ∗
       -- the path claim
@@ -104,10 +107,8 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (App (App (App (App (App (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"finishDefrag"))
       (Val #tmpdb)) (Val #tdbp)) (Val #dbp)) (Val #now)) (Val #size1)) (Val #sizeInUse1))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErr bo dqo o ∗
-      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ bPathQ γ.db dbp 1 J ∗ fileFreeQ tdbp 1 ∗
-      ∃ db' : Loc, bF go!"db" b ↦{DFrac.own (bmQ 1)} db' ∗ genCurAt γ.db (1 : Qp).half.half db' ∗
-        bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db' ∗
-        ∃ (gd' : Gen) (m : Option Data), ⌜gd'.db = db'⌝ ∗ ghostVar γ.dmark (1 : Qp).half ((gd', m) : Gen × Option Data) }}
+      dghostVar γ.opn (DFrac.own qn) false ∗ bPathQ γ.db dbp 1 J ∗ fileFreeQ tdbp 1 ∗
+      bmGuard γ.db b 1 ∗ defragRes γ P b ∗ dghostVar γ.opn (DFrac.own ql) false }}
 
 end spec
 

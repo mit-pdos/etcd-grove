@@ -101,6 +101,48 @@ theorem View.data_ent_fit (v : View) (hv : viewWF v) :
   obtain ⟨rfl, rfl⟩ := hie
   exact rd_top_fit v hv n0 bv he pg hpg i hi
 
+/-- **The name of a top-level bucket of a well-formed view** is non-empty and within `maxKeySize`
+(`rootShape`'s bound of the root leaf element holding it, with the page's `leafWF`). -/
+theorem rd_top_name (v : View) (hv : viewWF v) (n : GoString) (bv : List w8)
+    (hn : (n, bv) ∈ treeEntries v.pages v.root) :
+    0 < n.length ∧ n.length ≤ maxKeySize := by
+  obtain ⟨C, hokC, hvC⟩ := hv
+  have hpv : v.pages = C.pages := by rw [← hvC]; rfl
+  have hrv : v.root = C.root := by rw [← hvC]; rfl
+  rw [hpv, hrv] at hn
+  obtain ⟨⟨hw, -, hk, -⟩, -, -, -, hshape, -⟩ := hokC
+  unfold treeEntries treeLeaves at hn
+  obtain ⟨rpg, hrpg, hent⟩ := List.mem_flatMap.mp hn
+  obtain ⟨rid, -, -, hro, hrpid, hrfl, hpt, -⟩ :=
+    leavesF_page C.pages C.hwm _ _ _ _ hw hk rpg hrpg
+  unfold leafEnts at hent
+  obtain ⟨j, hj, he⟩ := List.mem_map.mp hent
+  rw [List.mem_range] at hj
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, -⟩ := he
+  have hsh := (hshape rid rpg hro hrpid hrfl j hj).2.1
+  have hlw : leafWF rpg rpg.length := by
+    cases hpt with
+    | leaf _ _ _ hlw _ => exact hlw
+    | branch _ _ hf _ _ => rw [hrfl] at hf; simp [branchPageFlag, leafPageFlag] at hf
+  have hb := (hlw.2.2.1 j hj).1
+  have hkl : (leafKey rpg j).length = leafKsize rpg j := by
+    unfold leafKey bytesAt; simp only [List.length_take, List.length_drop]; omega
+  rw [hkl]
+  exact hsh
+
+/-- **Every bucket name of a well-formed view** is non-empty and within `maxKeySize`. -/
+theorem View.data_names (v : View) (hv : viewWF v) :
+    ∀ (n : GoString) (m : BktData), v.data.lookup n = some m →
+      0 < n.length ∧ n.length ≤ maxKeySize := by
+  intro n m hm
+  unfold View.data at hm
+  have hmem := TxSize.ofList_lookup_mem _ _ _ hm
+  obtain ⟨⟨n0, bv⟩, he, heq⟩ := List.mem_map.1 hmem
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, -⟩ := heq
+  exact rd_top_name v hv n0 bv he
+
 end pure
 
 end TxFit
@@ -131,6 +173,25 @@ theorem boltTxDef_fit_ro (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (D : Data
     have := congrArg TxView.cur hT; simpa [TxView.ro] using this
   rw [hD]
   exact TxFit.View.data_ent_fit v Hf.2.1
+
+open Iris.ProofMode in
+/-- **`boltTx_names`' definition-level law**: every bucket name of a read transaction's snapshot is
+non-empty and within `maxKeySize` (`TxFit.View.data_names`, over the reader's well-formed view). -/
+theorem boltTxDef_names_ro (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (D : Data) :
+    boltTxDef (GF := GF) B N tx q (TxView.ro D) ⊢
+      ⌜∀ (n : GoString) (m : BktData), D.lookup n = some m →
+        0 < n.length ∧ n.length ≤ maxKeySize⌝ := by
+  unfold boltTxDef
+  rw [ite_eq_right_iff.mpr (by simp [TxView.ro])]
+  unfold rdTx rtxFrac
+  iintro ⟨%db', ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, -, -, -, -, -,
+    ⟨%t, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hf⟩, -⟩, -⟩
+  ipureintro
+  have hT : TxView.ro D = TxView.ro v.data := Hf.1
+  have hD : D = v.data := by
+    have := congrArg TxView.cur hT; simpa [TxView.ro] using this
+  rw [hD]
+  exact TxFit.View.data_names v Hf.2.1
 
 end tx
 

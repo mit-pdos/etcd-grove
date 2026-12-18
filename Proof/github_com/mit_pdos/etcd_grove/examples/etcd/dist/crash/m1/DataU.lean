@@ -69,6 +69,7 @@ abbrev DataGU.toG (g : DataGU) : Robust.DataG where
   γdt := 0
   γrt := 0
   γlt := 0
+  γq := g.γcq
 
 /-- The abstract state's backend part (the old `DataAbs`, which the old ties read). -/
 abbrev DA.toAbs [GooseExts] (d : DA) : Robust.DataAbs := ⟨d.db, d.pend⟩
@@ -97,7 +98,7 @@ I-F; D3-16: `Finalize`'s one-shot `γpf`). -/
 def recHandleU (γpf : GName) (x : Ino × backend.Data × GName × DataO) : IProp GF :=
   iprop(∃ (KB : backend.Data → backend.Data → IProp GF) (IC : backend.Data → backend.Data → IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      ⌜KB = KBp γpf⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 P W Pk)
+      ⌜KB = KBp γpf⌝ ∗ bkRecAt x.1 x.2.1 KB IC Out gic gout x.2.2.1 x.2.2.2.γq P W Pk)
 
 instance recHandleU_persistent (γpf : GName) (x : Ino × backend.Data × GName × DataO) :
     Persistent (recHandleU (GF := GF) γpf x) := by
@@ -107,7 +108,10 @@ instance recHandleU_persistent (γpf : GName) (x : Ino × backend.Data × GName 
 D3-16). -/
 def bkHandleU (γpf : GName) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 (KBp γpf) IC Out gic gout x.1)
+      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk (KBp γpf) IC Out gic gout x.1 ∗
+      -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the record's file, against the open's exchange
+      -- token (`mfU`'s `gq := g.γcq`, the pinned open's `γq`)
+      backend.inoPark γb.db x.2.1 x.2.2.γq)
 
 instance bkHandleU_persistent (γpf : GName) (x : GName × Ino × DataO) : Persistent (bkHandleU (GF := GF) γpf x) := by
   unfold bkHandleU; infer_instance
@@ -406,7 +410,7 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
         (i0 : Ino) (Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc ∧ dataGoneTie jd cd ms n d.toAbs ∧ dataMkDur jd cd ms n⌝ ∗
       dataDirs (c.toN g.R) g.toG false blank jd cd ms n Dd ∗
-      dataDbOpened (c.toN g.R) g.toG ms n i0 Dd ∗ dataSnapsB (c.toN g.R) g.toG true) ∨
+      dataDbOpened (c.toN g.R) g.toG ms n i0 Dd ∗ token g.γcq ∗ dataSnapsB (c.toN g.R) g.toG true) ∨
     -- (D3-17, the data lead's decision 2026-12-11) the open over a crashed first start's spine (`dataFirstLeftU`'s
     -- claims, the file lent to the record): a first start crashed after `bootstrapSnapshot` (bootstrap.go:69) leaves
     -- `member/snap` durable and no WAL (:118), so the next first start opens over the spine (:101); the spine's
@@ -419,12 +423,12 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
       osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
       ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd D) ∗
-      dataDbOpened (c.toN g.R) g.toG (some (jm, .whole hm, some (js, hs))) n i0 D ∗
+      dataDbOpened (c.toN g.R) g.toG (some (jm, .whole hm, some (js, hs))) n i0 D ∗ token g.γcq ∗
       dataSnapsB (c.toN g.R) g.toG true))
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc⌝ ∗ dataDirs (c.toN g.R) g.toG true blank jd cd ms n Dd ∗
-      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g.toG .moved J i0 ∗ dataBkOpen g.toG g.toG.o i0 ∗
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g.toG .moved J i0 ∗ dataBkOpen g.toG g.toG.o i0 ∗ token g.γcq ∗
       dghostVar g.γk DFrac.discard (some i0) ∗ dataSnapsB (c.toN g.R) g.toG true)
   | _ => iprop(False)
 
@@ -652,7 +656,7 @@ only: the row does not name `member/snap` (`snapMade = false`), the spine arm ho
 def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, ⌜Robust.DataSub.snapMade x.2.2.1 = false⌝ ∗
       dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
-    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
@@ -701,7 +705,7 @@ def dataCodePreUD (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
       ⌜dataTouchD x ∧ Robust.DataSub.snapMade x.2.2.1 = false⌝ ∗ dataCodeFxU c img g x) ∨
       dataCodeFSUT c img g (dataFSTouchUD c img g)) ∗
-    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **`isDataStoreUD`** (`DataUI`, D3-12): the store at `γd` before the backend's open, the data directory touched
@@ -718,7 +722,7 @@ def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
       ⌜(∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)) ∧ dataTouchD x ∧ dataTouchM x ∧
         Robust.DataSub.snapMade x.2.2.1 = false⌝ ∗ dataCodeFxU c img g x) ∨
       dataCodeFSUT c img g (dataFSTouchUM c img g)) ∗
-    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **`isDataStoreUM`** (`DataUI`, F-D4-6): the store at `γd` before the backend's open, with `member` made
@@ -740,7 +744,7 @@ def dataCodePreUS (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
       ⌜Robust.DataSub.snapMade x.2.2.1 = true⌝ ∗ dataCodeFxU c img g x) ∨
       dataCodeFSUT c img g (dataFSTouchUS c img g)) ∗
-    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **`isDataStoreUS`** (`DataUI`, D3-14): the store at `γd` before the backend's open, after `bootstrapSnapshot`

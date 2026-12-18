@@ -102,7 +102,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
-      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (kbStageB c γc g.γb r) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
@@ -192,7 +192,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- unpack `backendB … false` and `preFinB_U`, equate `(γf, g)`
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
-    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
+    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, #Htg, HC, Hr⟩
   iunfold preFinB_U at Hpf
   icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -238,7 +238,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   ihave HbB : backendB c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true WLb $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
   · iunfold backendB
     iexists γf, g, x, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
-    iframe Hbd HDS Hv Hx Hci
+    iframe Hbd HDS Hv Hx Hci Htg
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
     · iunfold bkCloseB
@@ -291,7 +291,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
           (bootGo.withMemBkts D) (some x.2.1) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
         cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) x.2.1
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
           (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
           (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
@@ -305,7 +305,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   iintro ⟨HO, HU, HF⟩
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %γB, %be0, %P, %W, %Pk, %gic, %gout, %Hk, %Pr,
-    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
+    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, #Htg, HC, Hr⟩
   iunfold finB at HF
   icases HF with ⟨HS, %bk0, #Hbk0, %hbe⟩
   iunfold finShotB_U at HS
@@ -356,7 +356,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
     ipureintro; exact Hbe'
   iunfold runHBAt
   iexists P, W, Pk, gic, gout, Hk, Pr
-  iexact Hci
+  iframe Hci Htg
 
 /-- I-B, I-F. Complete the handover after the boot commits, using precisely the observation
 and the open token of `dataBorn_narrow`. No image observation is assumed at `Finalize`. -/
@@ -388,7 +388,7 @@ theorem dataBorn.backendHo_narrow (c : DataNU) (img : GooseLocalGS GF → w64 �
   iintro ⟨#Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hlb, #Hrun⟩ Hopen Hnc HR
   ihave #Hrun' := Hrun
   iunfold runHBAt at Hrun'
-  icases Hrun' with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
+  icases Hrun' with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci, -⟩
   imod dataBorn_narrow c img eqD L γd γf x.2.2.2 g 0 x (WLb γf)
     γB P W Pk x.2.1 x.2.2.1 gic gout x.1 Hk Pr q R hobs
     $$ HDS Hv Hlb Hci Hopen Hnc HR with ⟨Hv, Hopen, Hnc, HR, #Hcl⟩

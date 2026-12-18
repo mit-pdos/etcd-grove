@@ -60,7 +60,7 @@ def isBackendSG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk Pkh Sv
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
     bDB γ db ∗ ⌜P.Wf⌝ ∗
-    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
+    (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b) ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     hkcLaw γ P W Pk ∗
     (∃ md : BMode hlc GF, cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf))

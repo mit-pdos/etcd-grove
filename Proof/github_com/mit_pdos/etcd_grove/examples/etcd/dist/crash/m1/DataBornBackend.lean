@@ -118,13 +118,6 @@ private theorem splitOpen (γ : BNames) (P : BParams) (W Pk : BNames → IProp G
   iunfold bootLeftW
   iexact Hw
 
-/-- A crash-mode backend's stop channels hold its inode tag (`bootstrapBackend.lean`'s `isStopChansM_tagIno`). -/
-private theorem bornTag (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino) (Pr : GMap GoString BktData → IProp GF) :
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end facts
 
 section lemmas
@@ -338,7 +331,7 @@ theorem dataU.bootstrapBackend_holdsB
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   -- At an absent name the first open installs the empty boot image.
   imod empty_dsKB γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -399,7 +392,7 @@ theorem dataU.bootstrapBackend_holdsB
     ihave #Hsy := syncCap (GF := GF) c γc g.γb r
     dsimp only [md, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qo (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   have hp0 := bootKB_P Classical.ofNonempty null γd (storage.openLimit cfg) hcfg.2.1 hcfg.2.2.1
@@ -439,20 +432,11 @@ theorem dataU.bootstrapBackend_holdsB
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, md, openSeedMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
   icases takeFrame cfg js A bk.beExist' odb hprior (oc, i0) $$ Hq with ⟨⟨Hv, Hpc, HQ⟩, Hname⟩
   isimp only [BQ, Out] at Hci
   let Pk := batchLockInv γA (metaTMR c.cl γA.ph d.γB d.P (Ir d.γB))
   let Pr := srvPr (GF := GF) γr k0 γA.ph.ls
-  ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
-  · iunfold runHBAt
-    iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
-    iExactEq Hci; rfl
-  -- The existing-file branch uses the prior-file witness to justify skipping sync.
-  imod bornROpen_runName c img eqD L g γd γf (WLb γf) js i0 γo γc r odb D0
-    d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
-      with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
-  · iExactEq Hname; rfl
   isimp only [md, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
   iunfold bootBackendNewM at Hnew
   icases Hnew with ⟨Hnk, Hck⟩
@@ -461,7 +445,17 @@ theorem dataU.bootstrapBackend_holdsB
   icases splitOpen _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
   iunfold newPostKM at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
-  ihave #Htag := bornTag d.γB d.P _ _ d.be (some i0) Pr $$ HSC
+  ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
+  · iunfold runHBAt
+    iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
+    isplitr
+    · iExactEq Hci; rfl
+    iexact Htag
+  -- The existing-file branch uses the prior-file witness to justify skipping sync.
+  imod bornROpen_runName c img eqD L g γd γf (WLb γf) js i0 γo γc r odb D0
+    d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
+      with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
+  · iExactEq Hname; rfl
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
@@ -488,7 +482,7 @@ theorem dataU.bootstrapBackend_holdsB
   iexists γf, g, (γo, i0, r, γc), d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
   have hzero : uint.nat (metaIdx D0) = 0 := by rw [preCreateB_metaIdx hpre]; rfl
   isimp only [hzero] at Hvw
-  iframe Hpin Hs Hvw Hk Hci
+  iframe Hpin Hs Hvw Hk Hci Htag
   isplitr; · ipureintro; exact hg
   -- Close owns the sole open token. Finalize keeps the lock predicates and hook.
   isplitl [Hopen]

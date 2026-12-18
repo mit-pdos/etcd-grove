@@ -61,6 +61,63 @@ theorem snapsKeep_true (s : GMap Nat backend.Data) : snapsKeep (fun _ => True) s
 
 end keep
 
+/-! ## A born open's exchange-token name (#92 landing 2b-3 step 0) -/
+
+open Classical in
+/-- (#92 landing 2b-3 step 0; ledger "DataBorn's opens get their own exchange-token name") **A born open's
+exchange-token name, derived from its crashed-side token name `γt`**: `c` when `γt = gnEnc c k`. The opener allocates the
+pair with `token_alloc_q` (first `token gq`, then `token γt` at some `gnEnc gq k`), so the name is per open (each open
+allocates its own `γt`) and the tuples that pin `γt` (`γK`, `γO`, `BornPh`) carry it with no field of their own. -/
+def gqOf (γt : GName) : GName := if h : ∃ c k, γt = gnEnc c k then h.choose else 0
+
+theorem gqOf_gnEnc (c k : Nat) : gqOf (gnEnc c k) = c := by
+  unfold gqOf
+  split
+  · rename_i h
+    obtain ⟨k', hk⟩ := h.choose_spec
+    exact ((gnEnc_inj _ _ _ _ hk).2).symm
+  · rename_i h
+    exact absurd ⟨c, k, rfl⟩ h
+
+theorem gnEnc_infinite (c : Nat) : PredInfinite (fun γ : GName => ∃ k, γ = gnEnc c k) := by
+  intro xs
+  refine ⟨gnEnc c (xs.foldr max 0 + 1), ⟨_, rfl⟩, fun hm => ?_⟩
+  have h1 := foldr_max_ge xs _ hm
+  have h2 := gnEnc_ge c (xs.foldr max 0 + 1)
+  omega
+
+section tokq
+variable {GF : BundledGFunctors} [AllG GF]
+
+/-- **A born open's two tokens**: its crashed-side token `γt` and its exchange token `gqOf γt`. -/
+theorem token_alloc_q : ⊢ |==> ∃ γt, token (GF := GF) γt ∗ token (GF := GF) (gqOf γt) := by
+  iintro
+  imod token_alloc (GF := GF) with ⟨%gq, Hq⟩
+  imod token_alloc_strong (GF := GF) (fun γ : GName => ∃ k, γ = gnEnc gq k) (gnEnc_infinite gq) with ⟨%γt, %hγ, Ht⟩
+  obtain ⟨k, rfl⟩ := hγ
+  imodintro
+  iexists gnEnc gq k
+  rw [gqOf_gnEnc]
+  iframe Ht Hq
+
+
+/-- (#92 landing 2b-3 step 0) **A born open's two tokens together**: its crashed-side token and its exchange token
+(`gqOf γt`), as the born store's representation holds them (the `ropen` and `running` arms). -/
+def tokQ (γt : GName) : IProp GF := iprop(token γt ∗ token (gqOf γt))
+
+instance tokQ_timeless (γt : GName) : Timeless (tokQ (GF := GF) γt) := by
+  unfold tokQ; infer_instance
+
+theorem tokQ_alloc : ⊢ |==> ∃ γt, tokQ (GF := GF) γt := by
+  iintro
+  imod token_alloc_q (GF := GF) with ⟨%γt, Ht, Hq⟩
+  imodintro
+  iexists γt
+  iunfold tokQ
+  iframe Ht Hq
+
+end tokq
+
 section crash
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -92,11 +149,11 @@ def runCrashB (L : GooseLocalGS GF) (i : Ino) (KB : backend.Data → backend.Dat
   iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF)
       (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-      cmtInvKc γb P W Pk i KB IC Out gic gout γt Hk Pr) ∨
+      cmtInvKc γb P W Pk KB IC Out gic gout γt Hk Pr ∗ backend.inoPark γb.db i (gqOf γt)) ∨
     ∃ (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
       (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
       ∃ K : backend.Data → backend.Data → IProp GF,
-        £ 1 ∗ bkRecAt i D K IC Out gic gout γt P W Pk ∗
+        £ 1 ∗ bkRecAt i D K IC Out gic gout γt (gqOf γt) P W Pk ∗
         (∀ Dl Dn, K Dl Dn -∗ KB Dl Dn))
 
 /-- I-B. Resolve either handle before choosing which name survived. -/
@@ -104,7 +161,7 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (V' : Hist) (i0 J : Ino) (KB : backend.Data → backend.Data → IProp GF) (γt : GName)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      runCrashB L i0 KB γt -∗ token (GF := GF) γt ={⊤}=∗
+      runCrashB L i0 KB γt -∗ tokQ (GF := GF) γt ={⊤}=∗
       ∃ Dl Dn : backend.Data, KB Dl Dn ∗
         ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
@@ -114,12 +171,14 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hlc #Hcr Hpin Htok
+  iunfold tokQ at Htok
+  icases Htok with ⟨Htok, Hq⟩
   iunfold runCrashB at Hpin
-  icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv⟩ |
+  icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv, #Htag⟩ |
     ⟨%D, %IC, %Out, %gic, %gout, %P, %W, %Pk, %K, Hlc2, #Hrec, Hstage⟩)
-  · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt Hk Pr hQ nec $$ Hlc Hcr Hinv Htok
-  imod bkRecAt_crash i0 D K IC Out gic gout γt P W Pk $$ [Htok Hlc Hlc2] with Hbody
-  · iframe Hrec Htok Hcr Hlc Hlc2
+  · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt (gqOf γt) Hk Pr hQ nec $$ Hlc Hcr Hinv Htag Htok Hq
+  imod backend.bkRecAt_crash i0 D K IC Out gic gout γt (gqOf γt) P W Pk $$ [Htok Hq Hlc Hlc2] with ⟨-, Hbody⟩
+  · iframe Hrec Htok Hq Hcr Hlc Hlc2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hdb, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · ihave HK := Hstage $$ HK
     imodintro
@@ -172,7 +231,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-      £ 1 ∗ runCrashB L i0 KB γt ∗ token γt ∗
+      £ 1 ∗ runCrashB L i0 KB γt ∗ tokQ γt ∗
       □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertP c.γ o r Dl ∗ dbCertP c.γ o r Dn) ∗
       £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
       dataRootU c L R) ∗
@@ -318,7 +377,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))) hfm.2.2⟩
   -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
-      iprop(£ 1 ∗ runCrashB L i KB γt ∗ token γt)
+      iprop(£ 1 ∗ runCrashB L i KB γt ∗ tokQ γt)
       iprop(∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D')
       iprop(∃ (M' : GMap w64 backend.Data) (E : GMap w64 Unit),

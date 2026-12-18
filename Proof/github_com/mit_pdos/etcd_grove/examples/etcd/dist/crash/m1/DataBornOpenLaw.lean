@@ -36,12 +36,12 @@ def bornOpenGlue.law : Prop :=
         ((∃ d, Q d ()) ∨ ⌜isRestart = true ∧ odb ≠ none⌝) ⊢ Qu y) →
     (dataStoreB c img eqD L g γd γf WLb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) ∗ ghostVar g.γpv (1 : Qp).half (p, odb) ∗
-      token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗ □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
+      tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗ □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
       ((⌜preCreateB D⌝ ∗ osAUncX (L := atCtxD L) (fun d => iprop(dataAbsU γd (1 : Qp).half d ∗
             ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
           (fun d _ => dataAbsU γd (1 : Qp).half (openStep d)) Q dataMB) ∨
        (⌜isRestart = true ∧ odb ≠ none⌝ ∗ □ bootClosed g.γb))
-    ⊢ dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo Qu
+    ⊢ dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) Qu
         (fun _ => iprop(True)))
 
 end glue

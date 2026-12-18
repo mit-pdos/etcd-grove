@@ -119,6 +119,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   imod Robust.dataReg_alloc (GF := GF) (bkHandleU (GF := GF) γpf) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γpre, Hpre⟩
   imod token_alloc (GF := GF) with ⟨%γct, Hct⟩
+  imod token_alloc (GF := GF) with ⟨%γcq, Hcq⟩
   imod ghostVar_alloc (GF := GF) ((false, none) : Bool × Option (GName × GName)) with ⟨%γfin, Hfin⟩
   imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => ICp (GF := GF) γpf p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γgic, #Hgic⟩
@@ -229,7 +230,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hps]
       with ⟨Hps1, Hps2⟩
     · rw [DFrac.op_own, Qp.half_add_half]; iexact Hps
-    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, R⟩
+    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, γcq, R⟩
     imod inv_alloc dataHN E (dataHBU c img g) $$ [Hps2 Hpr Hpk] with #Hreg
     · inext
       iunfold dataHBU
@@ -293,13 +294,13 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     imodintro
     iexists γd
     isplitl [Hda2]; · iunfold dataAbsU; iexact Hda2
-    isplitl [Hv2 Hpath Hcp Hk2 Hdr2 Hrc Hfin Hct Ht1 Ht2 Hrm2 Hwin2]
+    isplitl [Hv2 Hpath Hcp Hk2 Hdr2 Hrc Hfin Hct Hcq Ht1 Ht2 Hrm2 Hwin2]
     · iunfold isDataStoreU
       iexists g
       isplitr; · ipureintro; exact hg
       isplitr; · iexact HInv
       iunfold dataCodePreU
-      iframe Hfin Hct Hrm2 Hwin2
+      iframe Hfin Hct Hcq Hrm2 Hwin2
       ileft
       iexists ((jd0, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data)
       isplitr; · ipureintro; exact hsm
@@ -375,7 +376,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, jd0, jd0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
     imod ghostVar_alloc (GF := GF) (spineRowU js hs jm hm jd0 hd (d.db.getD ∅)) with ⟨%γdr, Hdr⟩
     icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs jm hm jd0 hd (d.db.getD ∅)) $$ Hdr with ⟨Hdr1, Hdr2⟩
-    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, R⟩
+    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, γcq, R⟩
     -- the snapshot directory's invariant, from the idle's raw directory at the removal facts `snapRmM g.γrm`, and the
     -- pin set at its token
     ihave Hna := snapCrash.snapDirRaw_mono R (config.snapDirOf c.dd) c.γsd img img (fun _ => iprop(False))
@@ -444,13 +445,13 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     imodintro
     iexists γd
     isplitl [Hda2]; · iunfold dataAbsU; iexact Hda2
-    isplitl [Hv2 Hp0 Hq Hk2 Hfin Hct Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2 Hspre Hrm2 Hwin2]
+    isplitl [Hv2 Hp0 Hq Hk2 Hfin Hct Hcq Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2 Hspre Hrm2 Hwin2]
     · iunfold isDataStoreU
       iexists g
       isplitr; · ipureintro; exact hg
       isplitr; · iexact HInv
       iunfold dataCodePreU
-      iframe Hfin Hct Hrm2 Hwin2
+      iframe Hfin Hct Hcq Hrm2 Hwin2
       iright
       iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd0, jd0, jd0

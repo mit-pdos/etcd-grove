@@ -181,10 +181,11 @@ etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the com
 (`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. (T1, B4-R R4
 point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`, which the take needs
 (`cmtKc_take`); so it is over the backend's names `γ`, no longer its database's `γ.db`. (B1, H7-D10e 2026-12-09)
-The witness at the data `D` (`recClosedAt γ D`): the file `Close` left in the invariant holds `D` (`cmtKc_takeAt`). -/
+The witness at the data `D` (`recClosedAt γ D`): the file `Close` left in the invariant holds `D` (`cmtKc_takeAt`).
+(#92 landing 2b-2 stage 1) Only the witness: the file's inode is agreed by the opener's share (`inoHold`). -/
 def bClosedM (γ : BNames) : Option Fs.Ino → Data → IProp GF
   | none, D => bClosed γ.db D
-  | some i0, D => iprop(tagIno γ.db (some i0) ∗ recClosedAt γ D)
+  | some _, D => recClosedAt γ D
 
 /-- (T1, 2026-12-05) **`Close`'s commit witness at the mode tag `t`** (persistent): nothing for a plain backend,
 `recClosed γ` in crash mode. -/
@@ -205,11 +206,9 @@ theorem bClosedM_recClosedM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
     iframe H
   | some i0 =>
     simp only [bClosedM, recClosedM]
-    iintro ⟨Hi, #Hrc⟩
-    isplitl [Hi]
-    · isplitl [Hi]
-      · iexact Hi
-      · iexact Hrc
+    iintro #Hrc
+    isplitl
+    · iexact Hrc
     · iapply recClosed_of_at γ D $$ Hrc
 
 /-- (B1, H7-D10e 2026-12-09) **`Close`'s commit witness at the data it closed** (persistent): nothing for a plain
@@ -232,9 +231,9 @@ theorem bClosedM_recClosedAtM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
     iframe H
   | some i0 =>
     simp only [bClosedM, recClosedAtM]
-    iintro ⟨Hi, #Hrc⟩
-    isplitl [Hi]
-    · iframe Hi Hrc
+    iintro #Hrc
+    isplitl
+    · iexact Hrc
     · iexact Hrc
 
 /-- (B1) The witness at the data gives the witness. -/

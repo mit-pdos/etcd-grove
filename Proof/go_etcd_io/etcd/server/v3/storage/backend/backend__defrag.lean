@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__defrag.lean` (#92 landing 2a, plain mode):
-`b.defragMu.Lock()` (`defragOk`'s mutex, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
-`b.nonBlockingDefrag` (`defragOk`'s value) to `defragNonBlocking` or `defragBlocking`, through their specs.
+`b.defragMu.Lock()` (`isBackend`'s mutex, `defragMuOk`, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
+`b.nonBlockingDefrag` (`isBackend`'s `defragFldOk`) to `defragNonBlocking` or `defragBlocking`, through their specs.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -35,10 +35,15 @@ theorem backend.backend.defrag.wp_proof
     (hNB : backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG)) :
     backend.backend.defrag.spec (GF := GF) (hG := hG) := by
   intro hT hR γ P W Pk Pkh Sv Pr Hk b qo path j h
-  wp_start as ⟨#Hb, Hopen, Hwb, #Hok, Hpath, #Htag, Hdir⟩
-  ihave #Hok' := Hok
-  iunfold defragOk at Hok'
-  icases Hok' with ⟨%γm, %nb, %bo, %o, #Hnb, #Hmx, -⟩
+  wp_start as ⟨#Hb, Hopen, Hwb, Hwb2, Hwb3, Hlt, Hrd, #Hok, Hpath, #Hbf, #Htag, Hdir⟩
+  -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` is `isBackend`'s
+  ihave #Hfl := isBackendS_defragFldOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
+  iunfold defragFldOk at Hfl
+  icases Hfl with ⟨%nb, %bo, %o, #Hnb, -⟩
+  -- (#92 landing 2a-bis, B1) `defragMu`'s mutex is `isBackend`'s
+  ihave #Hdm := isBackendS_defragMuOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
+  iunfold defragMuOk at Hdm
+  icases Hdm with ⟨%γm, #Hmx, -⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -46,16 +51,16 @@ theorem backend.backend.defrag.wp_proof
   try wp_auto
   cases nb
   · try wp_auto
-    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
-      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Htag $Hdir]
+      as %err ⟨Hopen, Hres, Hpath, Hdir⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
     try wp_auto
     iapply HΦ
     iframe
   · try wp_auto
-    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
-      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hres $Hpath $Hbf $Htag $Hdir]
+      as %err ⟨Hopen, Hlt, Hrd, Hres, Hpath, Hdir⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
     try wp_auto

@@ -259,7 +259,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ0, Hl0⟩
   ihave Hl0 : srvLive ρ0 $$ [Hl0]
   · iunfold srvLive; iexact Hl0
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out0 : Data → IProp GF := pendingOut ρ0 γc
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -270,7 +270,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
   ihave Hl1 : srvLive ρ1 $$ [Hl1]
   · iunfold srvLive; iexact Hl1
   imod ghostVar_alloc (GF := GF) (0 : Ino) with ⟨%γi0, Hi0pin⟩
-  imod token_alloc (GF := GF) with ⟨%γo', Ho'⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo', Ho'⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc', Hcap', -⟩
   let Out1 : Data → IProp GF := pendingOut ρ1 γc'
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -343,7 +343,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     icases Hlaws with ⟨#Hst, #Hsy⟩
     dsimp only [md0, pendingMd]
     iapply dataOpen0KC cfg js hs D0 (pendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out0 gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out0 gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc (some D0) (some ρ0)) ∗
         ghostVar γ0.cur (1 : Qp).half γ0.ph ∗ ghostVar g.γpv (1 : Qp).half (r, some D0)))
       (Qu0 γ0 π0) (Qc0 γ0 π0) (fun _ => .rfl)
@@ -401,7 +401,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0', r, γc) true (some ρ0)) ∗
       bornInstallReceipt c L γd j)
   let Rk : IProp GF := iprop(£ 1 ∗ £ 1 ∗ £ 1 ∗ £ 1)
-  let Kp : IProp GF := iprop(srvLive ρ1 ∗ ghostVar γi0 1 (0 : Ino) ∗ token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
+  let Kp : IProp GF := iprop(srvLive ρ1 ∗ ghostVar γi0 1 (0 : Ino) ∗ tokQ γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
   have hS := hSpecVse γw γd γf N γ.cl D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
     (fun _ _ => iprop(True)) PrA
     (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) (Hk γB))
@@ -482,10 +482,10 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     isplitr
     · -- Uniform recovery wand (`uint.Z (metaIdx D0) < uint.Z p.1`)
       iintro %p %i0 %γoB %P0 %W0 %Pk0 %γ0 %π0 %Hk0 ⟨%hlt, -, -⟩ #HinvA Htk #Hpp
-        ⟨Hlc1, HlcPin, Hlc2, Hlc3⟩ ⟨Hl1, Hi0pin, Ho', Hcap', Hlc4⟩ #Htag Hout Hlc5 Hnc
+        ⟨Hlc1, HlcPin, Hlc2, Hlc3⟩ ⟨Hl1, Hi0pin, Ho', Hcap', Hlc4⟩ Hout Hlc5 Hnc
       let γA := γ0.withPh (futPhys π0 γoB)
       isimp only [storage.openOutM, md0, pendingMd] at Hout
-      icases Hout with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP⟩
+      icases Hout with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP, #Htag⟩
       iunfold cmtInvKc at Hci
       icases Hci with ⟨-, -, -, -, -, -, #Hlast0⟩
       have hltN : uint.nat (metaIdx D0) < uint.nat p.1 := by
@@ -496,7 +496,6 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
         $$ Hs HclB Hv Hpc [Hname] Htk Hlc1 HlcPin Hlc2 Hlc3 Hnc
         with ⟨Hnc, Hname, -, #HdirJ, %Dj, %js', %isrc, Hv, #Hip, #Hlit, #HimgJ, #HsvJ, Hheld⟩
       · iExactEq Hname; rfl
-      isimp only [md0, pendingMd, BModeF.at, BMode.tagOf] at Htag
       ihave Hbp := dataBPathQU γoB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
       · iframe HinoP; iExactEq Hname; rfl
       ihave #HsrvJ : srvImageM c.γ p.1 Dj $$ []
@@ -549,7 +548,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       iintro %πJ - HwrJ Hcu8 Hnc
       imod ghostVar_update i0 $$ Hi0pin with Hi0pin
       icases ghostVar_halves γi0 i0 $$ Hi0pin with ⟨Hi0a, Hi0b⟩
-      ihave #Hlast0A : cmtInvLastR γoB P0 (W0 γoB) (Pk0 γoB) (Pk0 γoB) (PrA γA) i0
+      ihave #Hlast0A : cmtInvLastR γoB P0 (W0 γoB) (Pk0 γoB) (Pk0 γoB) (PrA γA)
           (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) γo (Hk0 γoB) $$ []
       · iExactEq Hlast0; rfl
       imod bornRestartRec_bundle_sel c img eqD L cfg g γd γf (WLb L γf) (hWlbMono γf) hdd hnf hImgEq
@@ -666,7 +665,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     iunfold bootBackendRowsRXQ at Hrows
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, #H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [hbeTrue, cond, storage.openOutM, md0, pendingMd] at Hpath
-    icases Hpath with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP⟩
+    icases Hpath with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP, #Htag⟩
     ihave #Hguard : selectedWriterB c g.γb (γo, i0, r, γc) d.γB ρ0 γA $$ []
     · iunfold selectedWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
@@ -684,8 +683,6 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     icases Hnew with ⟨Hnk, Hck⟩
     iunfold backend.newPostKMIn at Hnk
     icases Hnk with ⟨Hnk1, #Hsc, Hnk3⟩
-    ihave #Htag : tagIno d.γB.db (some i0) $$ []
-    · iapply isStopChansM_tagInoR d.γB d.P _ _ d.be (some i0) (PrA γA) $$ Hsc
     ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
     · iframe HinoP; iExactEq Hname; rfl
     ihave HnewIn := bootBackendNewIn_of_newPostKMIn γ.cl N γA d D0 (some i0) Ir (Pr := PrA γA) (Hk := Hk0 d.γB)
@@ -743,7 +740,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     iunfold bootBackendRowsRXQ at Hrows
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, #H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [storage.openOutM, bmJ, pendingMd] at Hpath
-    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -, HinoP⟩
+    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -, HinoP, #Htag1⟩
     ihave #Hguard : selectedWriterB c g.γb (γo', i1, some (uint.nat p.1), γc') d.γB ρ1 γA $$ []
     · iunfold selectedWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
@@ -760,8 +757,6 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
     icases Hnew with ⟨Hnk, Hck⟩
     iunfold backend.newPostKMIn at Hnk
     icases Hnk with ⟨Hnk1, #Hsc1, Hnk3⟩
-    ihave #Htag1 : tagIno d.γB.db (some i1) $$ []
-    · iapply isStopChansM_tagInoR d.γB d.P _ _ d.be (some i1) (PrA γA) $$ Hsc1
     ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i1 J1 $$ [Hname1 HinoP]
     · iframe HinoP; iExactEq Hname1; rfl
     ihave HnewIn := bootBackendNewIn_of_newPostKMIn γ.cl N γA d Dn (some i1) Ir (Pr := PrA γA) (Hk := Hk1 d.γB)

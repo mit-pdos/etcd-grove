@@ -52,6 +52,11 @@ theorem bktOf_ext_dget {B : BktData} {S : Data} {n : GoString} (h : ∀ k, B.loo
     B = bktOf S n := by
   apply GMap.ext; intro k; rw [h k, dget_eq_bktOf]
 
+/-- (#92 2a-bis B3) A reset read buffer's contents do not depend on the buffer reset: every bucket of it is empty. -/
+theorem rvBkt_reset_eq (P : BParams) (C : Data) (R R' : RBuf) (n : GoString) :
+    rvBkt P (C, R.reset) n = rvBkt P (C, R'.reset) n := by
+  apply GMap.ext; intro k; rw [rvBkt_lookup, rvBkt_lookup, vOf_resetC, vOf_resetC]
+
 /-! ## The batch state's agreement with the readers on the tracked buckets -/
 
 /-! ## Readers' contents from the agreement -/
@@ -315,12 +320,12 @@ theorem trkOk_hook {st' : BSess} (h : trkOk P st st.tk) (hs : hookStep P st st')
 /-- **The commit** (`unsafeCommit`, from `st`, the hook having run into `st'`, the tracked buckets'
 write buffer empty: after a write-back, or with the lock free): every tracked bucket untouched, and the
 readers see the writer's contents there (a bucket deleted from, or of both kinds, now too). -/
-theorem trkOk_commit {st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} (h : trkOk P st tk)
+theorem trkOk_commit {st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf} (h : trkOk P st tk)
     (hst : sessWf P st) (hs : hookStep P st st')
     (hWt : ∀ n, P.RB n = true → wEmpty P st.W n)
     (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C)) :
-    trkOk P (commitSt st' C' tx' cnt') tkIdle ∧
-      ∀ n, P.RB n = true → rvBkt P (C', st'.R.reset) n = bktOf st.S n := by
+    trkOk P (commitSt st' C' tx' cnt' Rx) tkIdle ∧
+      ∀ n, P.RB n = true → rvBkt P (C', Rx.reset) n = bktOf st.S n := by
   obtain ⟨hk, -, hd⟩ := h
   obtain ⟨hsC, hsR, -, hsB, -, hsp1, -, -, -, -, -, -, hsW, -⟩ := hs
   have hS : ∀ n, P.RB n = true → ∀ k, dget st'.S n k = dget st.S n k := by
@@ -351,8 +356,8 @@ theorem trkOk_commit {st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} (h : tr
         · rw [← hkn k, ovB_wEmpty (hWt n hn)]
       rw [hsC, ← hv k]
       unfold viewOf; rw [ovB_empty P.BT st.R.bks _ hR]
-  have hV : viewOf P (commitSt st' C' tx' cnt') = dget C' := vOf_resetC P C' st'.R
-  have hWe : ∀ n, P.RB n = true → wEmpty P (commitSt st' C' tx' cnt').W n :=
+  have hV : viewOf P (commitSt st' C' tx' cnt' Rx) = dget C' := vOf_resetC P C' Rx
+  have hWe : ∀ n, P.RB n = true → wEmpty P (commitSt st' C' tx' cnt' Rx).W n :=
     fun n hn i hi => by
       show bkOf st'.W.bks i = []
       rw [hsW n i hi hn]; exact hWt n hn i hi
@@ -387,11 +392,11 @@ theorem trkOk_delBucketS (hwf : sessWf P st) (bi : BucketInfo) :
 
 /-- **The commit's agreement, from the state after the hook** (`st'`, the hook having run from `st`,
 whose tracked buckets were untouched or deleted from: after a write-back, or with the lock free). -/
-theorem trkOk_commitG {st st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} (hs : hookStep P st st')
+theorem trkOk_commitG {st st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf} (hs : hookStep P st st')
     (htk : ∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del) (h' : trkOk P st' st'.tk)
     (hst' : sessWf P st') (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C)) :
-    trkOk P (commitSt st' C' tx' cnt') tkIdle ∧
-      ∀ n, P.RB n = true → rvBkt P (C', st'.R.reset) n = bktOf st'.S n := by
+    trkOk P (commitSt st' C' tx' cnt' Rx) tkIdle ∧
+      ∀ n, P.RB n = true → rvBkt P (C', Rx.reset) n = bktOf st'.S n := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hst, -⟩ := hs
   have hWt : ∀ n, P.RB n = true → wEmpty P st'.W n := by
     intro n hn
@@ -416,13 +421,13 @@ theorem trkKept_put_other {P : BParams} {st0 st : BSess} (hP : P.Wf) {bi : Bucke
 
 /-- **The commit, an untouched tracked bucket**: the readers' contents stay (the commit's are the
 writer's, which an untouched bucket's already were). -/
-theorem rvBkt_commit_idle {P : BParams} {st st' : BSess} {C' : Data} (hs : hookStep P st st')
+theorem rvBkt_commit_idle {P : BParams} {st st' : BSess} {C' : Data} {Rx : RBuf} (hs : hookStep P st st')
     (htk : ∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del) (h' : trkOk P st' st'.tk)
     (hst' : sessWf P st') (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C)) {n : GoString}
     (hn : P.RB n = true) (hi : st'.tk n = .idle) :
-    rvBkt P (st'.C, st'.R) n = rvBkt P (C', st'.R.reset) n :=
+    rvBkt P (st'.C, st'.R) n = rvBkt P (C', Rx.reset) n :=
   (rvBkt_idle h' hn hi).trans
-    ((trkOk_commitG (tx' := Loc.null) (cnt' := ⟨0, 0, 0, 0, false⟩) hs htk h' hst' hC').2 n hn).symm
+    ((trkOk_commitG (tx' := Loc.null) (cnt' := ⟨0, 0, 0, 0, false⟩) (Rx := Rx) hs htk h' hst' hC').2 n hn).symm
 
 end steps
 

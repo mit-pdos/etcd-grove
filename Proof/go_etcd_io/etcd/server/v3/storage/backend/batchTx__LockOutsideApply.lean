@@ -49,7 +49,7 @@ theorem backend.batchTx.LockOutsideApply.wp_proofG
   iexists st
   iframe
   ipureintro
-  exact Hfo.1
+  exact Hfo
 
 theorem backend.batchTx.LockOutsideApply.wp_proof
     (hValidate : backend.ValidateCalledOutSideApply.spec (GF := GF) (hG := hG))
@@ -73,7 +73,7 @@ theorem backend.batchTx.LockOutsideApply.wp_proof
   iexists st
   iframe
   ipureintro
-  exact Hfo.1
+  exact Hfo
 
 end proof
 

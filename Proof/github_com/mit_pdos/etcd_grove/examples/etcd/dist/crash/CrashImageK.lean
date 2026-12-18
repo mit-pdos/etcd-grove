@@ -321,7 +321,7 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold bkOpenRow at Hk
-  icases Hk with ⟨%hfs, ⟨%IC, %Out, %gic, %gout, %γt, %P, %W, %Pk, #Hrec, Htok⟩, Hlc1, Hlc2, Hdn⟩
+  icases Hk with ⟨%hfs, ⟨%IC, %Out, %gic, %gout, %γt, %gq, %P, %W, %Pk, #Hrec, Htok, Htq⟩, Hlc1, Hlc2, Hdn⟩
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -331,8 +331,8 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' R J go!"db" (DFrac.own r) h
       (durNamed i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
-  imod bkRecAt_crash i0 D KB IC Out gic gout γt P W Pk $$ [Hrec Htok Hcr Hlc1 Hlc2] with Hbody
-  · iframe Hrec Htok Hcr Hlc1 Hlc2
+  imod bkRecAt_crash i0 D KB IC Out gic gout γt gq P W Pk $$ [Hrec Htok Htq Hcr Hlc1 Hlc2] with ⟨-, Hbody⟩
+  · iframe Hrec Htok Htq Hcr Hlc1 Hlc2
   icases Hbody with (⟨%γd, %Dl, %Dn, Hrec', HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
   · imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γd i0
         Dl Dn hQ Dx (hDx _ hdb) V' ⟨J, hdb⟩ ⊤ $$ Hrec' Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩

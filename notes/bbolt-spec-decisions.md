@@ -2175,3 +2175,11 @@ Session `bbolt-snapshot` (`notes/bbolt-integration-plan.md`, "S4").
 - **D-W6. The writer's errors are formattable** (`io.writerOk`'s post): `WriteTo` wraps a meta write's error
   with `fmt.Errorf("%s")`, whose spec asks it.
 - **D-W7. `Tx.Size.spec`** gains the reader's bound (`snapshot.Size`'s promise); the writer case stays open.
+
+## The rollback-only writer: loans given back before `Rollback` (2026-12-18, #92)
+
+- **D-RB1.** `defragdb` rolls back its read transaction before the temporary writer whose `Put`s borrowed the read
+  transaction's values. Go's writer `Rollback` drops its nodes without reading them, so the API gains a rollback-only
+  writer `boltTxRb tx γ T` (`boltTx_rb` from the whole writer; `putLoan_rb` gives back each loan's bytes) and
+  `Tx.Rollback.spec` an arm (`rb = true`) for it. No other operation takes `boltTxRb`. Ledger:
+  `notes/specs-only/ledger.md`, 2026-12-18, "bbolt's loan law".

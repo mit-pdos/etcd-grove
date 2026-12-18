@@ -119,6 +119,14 @@ theorem srRegOk_alloc :
   intro k v h
   simp [GMap.lookup_empty] at h
 
+/-- (#92 2a-bis B4) A prometheus `Gauge`'s `Set(x)` returns (the defragmentation's `isDefragActive`). -/
+def gaugeSetSpec (g : GoInterfaceOk) : IProp GF :=
+  iprop(□ (∀ x : w64, {{ True }} (App (Val #(methods g.ty go!"Set" g.v)) (Val #x))
+    {{ RET #(); True }}))
+
+instance gaugeSetSpec_persistent (g : GoInterfaceOk) : Persistent (gaugeSetSpec (GF := GF) g) := by
+  unfold gaugeSetSpec; infer_instance
+
 /-- The backend's package facts: the commit's histograms of `metrics.go` (`rebalanceSec`,
 `spillSec`, `writeSec`, `commitSec`), each a fixed interface value whose `Observe` returns; and
 (item 8, 2026-10-17: until then a premise of `New`) `boltOpenOptions` (`boltOpenOptionsOk`); and
@@ -126,7 +134,8 @@ theorem srRegOk_alloc :
 after the initializer: `defaultBatchInterval = 100 * time.Millisecond`, `defaultBatchLimit = 10000`,
 `InitialMmapSize = 10 * 1024 * 1024 * 1024`; (2026-11-21) the histogram `snapshotTransferSec` and
 `minSnapshotWarningTimeout = 30 * time.Second` (`Snapshot`'s goroutine's); (2026-12-17) the safe-range
-bucket registry's invariant (`srRegOk`). -/
+bucket registry's invariant (`srRegOk`); (#92 2a-bis B4) the defragmentation's metrics, the histograms `defragSec`,
+`defragBlockingSec` and the gauge `isDefragActive`. -/
 abbrev backendInit : IProp GF :=
   iprop((∃ h : GoInterfaceOk, globalAddr rebalanceSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     (∃ h : GoInterfaceOk, globalAddr spillSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
@@ -141,6 +150,12 @@ abbrev backendInit : IProp GF :=
     -- (backend-snapshot B4, 2026-11-21) `minSnapshotWarningTimeout = 30 * time.Second`, which only the
     -- initializer writes (a `var` for etcd's tests): the floor of `Snapshot`'s ticker interval
     globalAddr minSnapshotWarningTimeout ↦□ (W64 30000000000) ∗
+    -- (#92 2a-bis B4) the defragmentation's metrics (`metrics.go`)
+    (∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
+    (∃ h : GoInterfaceOk, globalAddr defragBlockingSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
+    (∃ g : GoInterfaceOk, globalAddr isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
+    -- (#92 2a-bis, ledger 2026-12-18) `defragLimit` (`= 10000`), which the defragmentations read
+    globalAddr defragLimit ↦□ (W64 10000) ∗
     -- (defrag plan step 2, 2026-12-17) the safe-range bucket registry holds only `key`
     srRegOk)
 

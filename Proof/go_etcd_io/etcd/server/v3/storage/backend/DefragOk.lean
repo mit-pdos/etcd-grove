@@ -2,16 +2,15 @@
 **The defragmentation's resources** (#92 landing 2a, `notes/defrag-proof/plan.md` §2(d); ledger 2026-12-18,
 "`finishDefrag`'s spec; the defragmentation's specs"): what `Defrag`'s specs hold of the backend beyond `isBackend`.
 
-- `defragRes γ P b`, the resource of `b.defragMu` (`backend.go:140`, held for the whole defragmentation): `True` for
-  now. Planned (ledger 2026-12-18, "`finishDefrag`'s spec; the defragmentation's specs", open item B1): the quarter of
-  `b.db` the swap writes with, which `srdRight` holds today and which `defragBlocking` (no `safeRangeDeleteMu` lock)
-  cannot get. The locks the defragmentation takes need no slot: `b.mu`'s and `readTx.mu`'s guards are `isBackend`'s,
-  `safeRangeDeleteMu`'s is here (`wp_Lock_guard`).
-- `defragOk γ P b` (persistent): `b.defragMu` a mutex guarding `defragRes`, `safeRangeDeleteMu`'s guard (the
-  safe-range delete right), `b.nonBlockingDefrag`'s value, `b.bopts` and the options `createDefragTmpDB` copies and
-  `finishDefrag` reopens with, the histogram `defragSec`. Nothing writes those fields after `newBackend`; `New`'s post
-  is to give it (not yet: the ledger's open item B4).
-- `dfgDir path j h`: the directory of the database's file `path`, `d` (its shared path and a share of its call
+- `defragRes γ P b`, the resource of `b.defragMu` (`backend.go:140`, held for the whole defragmentation): since
+  landing 2a-bis (B1) `InvBackend`'s, `b.db`'s fourth quarter and an eighth of the current generation; the mutex is
+  `isBackend`'s (`defragMuOk`, in its file conjunct). The locks the defragmentation takes need no slot: `b.mu`'s,
+  `readTx.mu`'s and `defragMu`'s are `isBackend`'s, `safeRangeDeleteMu`'s guard is here (`wp_Lock_guard`).
+- `defragKeysOk γ P` (persistent; landing 2a-bis, B4 (c)): the safe-range keys' facts the bulk copy needs, a
+  premise of `defragNonBlocking`, `defrag` and `Defrag` (facts of mvcc's parameters and of the data the store
+  restored). Until B4 the defragmentation's fields were a premise `defragOk` here; they are `isBackend`'s since
+  (`defragFldOk`, `InvBackend.lean`), its histograms the package fact (`backendInit`).
+- `dfgDir path j h`: the directory of the database's file `path = d/bn` (`bn` a valid name), `d` (its shared path and a share of its call
   permission) and the claim on every temporary name `tmpNames j [] 1 h` (`createDefragTmpDB`'s), at the file
   extension's instances.
 Lean-first (no Rocq counterpart).
@@ -41,24 +40,23 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`b.defragMu`'s resource** (see the file header). -/
-def defragRes (_γ : BNames) (_P : BParams) (_b : Loc) : IProp GF :=
-  iprop(True)
+/-- (#92 2a-bis B4 (c)) **The safe-range keys' facts the bulk copy needs** (persistent): the backend's compaction keys'
+value records well-formed safe-range keys at the open (`fkVR`'s bit), `key` is safe-range, and a well-formed key fits
+bbolt's `MaxKeySize` (`bulkFits_of`'s premises). -/
+def defragKeysOk (γ : BNames) (P : BParams) : IProp GF :=
+  iprop(∃ g : FkG, fkVR γ g ∗ ⌜g.1.1 = true ∧ P.SB go!"key" = true ∧ ∀ k, P.KV k → k.length ≤ bbolt.maxKeySize⌝)
 
-/-- **The defragmentation's persistent facts** (see the file header). -/
-def defragOk (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(□ ∃ (γm : internal.sync.LockNames) (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
-    bF go!"nonBlockingDefrag" b ↦□ nb ∗ sync.isMutex γm (bF go!"defragMu" b) (defragRes γ P b) ∗
-    sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗
-    bF go!"bopts" b ↦□ bo ∗ onFs (bbolt.optsAtNoErr bo DFrac.discard o) ∗ ⌜o.ok ∧ defragOptsOk o⌝ ∗
-    (⌜o.logger = GoInterface.nil⌝ ∨ onFs (bbolt.boltLogger o.logger)) ∗ defragHist)
+instance defragKeysOk_persistent (γ : BNames) (P : BParams) : Persistent (defragKeysOk (GF := GF) γ P) := by
+  unfold defragKeysOk fkVR; infer_instance
 
-instance defragOk_persistent (γ : BNames) (P : BParams) (b : Loc) : Persistent (defragOk (GF := GF) γ P b) := by
-  unfold defragOk; infer_instance
+/-- **`bbolt.OptsM.ok` options are those `createDefragTmpDB` copies** (`defragOptsOk`). -/
+theorem defragOptsOk_of_ok (o : bbolt.OptsM) (h : o.ok) : defragOptsOk o := by
+  obtain ⟨h1, h2, -, -, h5, h6⟩ := h
+  exact ⟨h1, h2, h5, h6⟩
 
 /-- **The database file's directory and the free temporary names** (see the file header). -/
 def dfgDir (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
-  onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn⌝ ∗ osInv ∗ osSharedInv R ∗
+  onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn ∧ NameOk bn⌝ ∗ osInv ∗ osSharedInv R ∗
     osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qr ∗ tmpNames j [] 1 h)
 
 end defs

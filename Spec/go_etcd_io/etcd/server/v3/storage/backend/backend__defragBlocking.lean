@@ -6,9 +6,9 @@ temporary database and begins the transactions again. Called by `defrag` holding
 `defragRes` (the locks' slots) it holds and gives back. Statement only: its proof waits on the open items of the
 ledger entry of 2026-12-18, "`finishDefrag`'s spec; the defragmentation's specs".
 
-Pre: the backend at its held resources (`isBackendS`), a share of the open flag (`bOpen`) and a write-back
-token (`wbTok`: the keep-open stop's payment, back after the defragmentation's `Unlock`), the defragmentation's
-facts (`defragOk`), the path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
+Pre: the backend at its held resources (`isBackendS`), a share of the open flag (`bOpen`) and two write-back
+tokens (`wbTok`, spent: the keep-open stop's payment and the `Unlock`'s; ledger 2026-12-18; the defragmentation's
+fields are `isBackend`'s, `defragFldOk`, since 2a-bis B4), the path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
 plain mode's tag `bModeTag γ none` (**interim**, plain mode only: landing 2b removes it, the crash swap; ledger
 2026-12-18) and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
 back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
@@ -41,10 +41,10 @@ abbrev backend.backend.defragBlocking.spec : Prop :=
     (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (h : NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ defragOk γ P b ∗ defragRes γ P b ∗
-      bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j h }}
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ defragRes γ P b ∗
+      bPath γ.db path ∗ bFile γ path ∗ bModeTag γ none ∗ dfgDir path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragBlocking")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ wbTok γ ∗ defragRes γ P b ∗ bPath γ.db path ∗
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ defragRes γ P b ∗ bPath γ.db path ∗
       ∃ h' : NamesH, dfgDir path j h' }}
 
 end spec
