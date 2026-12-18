@@ -29,13 +29,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.Path()`**: the path the database was opened at, `γ.path` (`Open.spec`'s post: `γ.path = d/b`).
-The caller holds the closer token (so no `Close` clears the field under it; the token holds half of the
-field, `boltCloser`), given back. -/
+The caller holds a share `q` of the closer token (so no `Close`, which needs all of it, clears the field under
+it; the share holds `q/2` of the field, `boltCloserQ`), given back. (2026-12-18, #92 landing 2a-bis, gap 6:
+any share, until then the whole token, `boltCloser = boltCloserQ γ 1`.) A plain triple, not an atomic accessor:
+the field's load is Perennial's non-atomic read (`StartRead`, then `FinishRead`), so the share is held across
+two steps and cannot be taken from an invariant for one; a client keeping the share in an invariant lends it out
+for the call. -/
 abbrev DB.Path.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName),
-  {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName) (q : Qp),
+  {{ isBolt (GF := GF) db γ ∗ boltCloserQ γ q }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Path")) (Val #()))
-  {{ RET #γ.path; boltCloser γ }}
+  {{ RET #γ.path; boltCloserQ γ q }}
 
 end spec
 

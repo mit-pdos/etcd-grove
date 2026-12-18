@@ -31,13 +31,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
-    (i0 : Fs.Ino) (gd : Gen)
+    (_i0 : Fs.Ino) (gd : Gen)
     (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ q ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ q ∗
         genCur γ.db (1 : Qp).half.half (some gd) ∗ txLive tx gd.names 1 (wView D S G) ∗ R ∗ notCrashed ⊢
       |={E}=> bOpen γ q ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ txLive tx gd.names 1 (wView D S G) ∗
         notCrashed ∗ Q := by
@@ -49,8 +49,10 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · imod cmtSwapL_gen _ _ _ _ _ _ _ _ $$ [$Hsw $Hgc] with Hf
+    iexfalso; iexact Hf
   · iunfold bOpen at Hopn
     icases Hopn with ⟨Hopn, -⟩
     iunfold bStopped at Hst
@@ -86,12 +88,13 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
   icases Hsync with #Hsync
   imod Hsync $$ %Dl %D HK with ⟨HK, #Hout⟩
   imod hupd $$ HK HR with ⟨HK, HQ⟩
-  imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+  imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists D, D
+    iexists D, D, i0
+    iframe Hq
     iframe HK Hlast Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db gd.names i0 D D ν
@@ -114,7 +117,7 @@ theorem cmtK_sync_updateW (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs
     (gic gout γt : GName) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (tx db : Loc) (nm : DBNames) (C D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
+    ⊢ cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
         ownWTx tx nm D D -∗ notCrashed -∗ R ={E}=∗
       bOpen γ q ∗ ownDBN db γ.db nm C ∗ ownWTx tx nm D D ∗ notCrashed ∗ Q := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -123,7 +126,7 @@ theorem cmtK_sync_updateW (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs
     iexfalso; iexact H
   · simp only [ownWTx, ownWTxG]
     iintro #Hinv Ho Hown ⟨%G, Hl, #Hw⟩ Hnc HR
-    ihave #Hkh : cmtInvKcH γ P W Pk Pk Pr i0 KB IC Out gic gout γt Hk $$ []
+    ihave #Hkh : cmtInvKcH γ P W Pk Pk Pr KB IC Out gic gout γt Hk $$ []
     · iunfold cmtInvKc at Hinv; iunfold cmtInvKcH; iexact Hinv
     icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
     obtain ⟨hgn, -, -⟩ := hgd

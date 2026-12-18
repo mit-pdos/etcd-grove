@@ -60701,3 +60701,1050 @@ Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; 
   list with polarity). No axiom, `sorry` or trusted entry added.
 
 Decision: approved coordinator-E #94 7844330556 (the shape); the split of `NewProber`'s post (`newProberOk`, the deviation above) for coordinator-E's confirmation
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B1 `b.db`'s fourth quarter and the generation pin are `defragMu`'s resource (`defragRes`, `defragMuOk` in `isBackend`); B2 the mark back to `Option Data` (branch `defrag-2abis/2026-12-18`; items B1, B2 of "what 2a leaves open")
+
+- **Specs.** The definitions `defragRes` (moved from `DefragOk.lean` to `InvBackend.lean`, `True` before), `defragMuOk`
+  (new), `bmGuard`, `srdRight`, `dmarkOk` (in place of `dmarkOkAt`), `dmarkStop`, `cmtBody` (plain), `isBackendX`,
+  `isBackendXH` (so `isBackend`), `isBackendS`, `isBackendSG` (`HooksLaws.lean`), `isBackendNH` (`HooksLoeb.lean`),
+  `defragOk` (`DefragOk.lean`), `dmarkFresh` (`NewAlloc.lean`); the specs `backend.backend.finishDefrag.spec` (post) and,
+  through `defragRes`/`defragOk`, `defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec` (text
+  unchanged); the swap laws `swap_back`, `swap_back_own`, `swap_enter_inv`, `swap_advance` (statements: no mark).
+- **Defect.** (B1) `b.db`'s fourth quarter was the safe-range delete right's (`srdRight`, `safeRangeDeleteMu`'s
+  resource): `defragBlocking` takes no `safeRangeDeleteMu` (`backend.go:635-697`) and a compaction holds a reader's
+  share of the right for its whole job, so the blocking swap could not hold `b.db` whole. (B2) The mark recorded the
+  generation (`Gen × Option Data`) and pinned the plain commit invariant's open case to it, and `swap_enter_inv` took
+  the mark's writer half: the blocking swap holds no share of the mark, and deleters' shares may be out during it.
+- **Change.**
+  - `defragRes γ P b := ∃ db, b.db ↦{¼} db ∗ genCurAt γ.db ⅛ db` (`b.defragMu`'s resource: every defragmentation holds
+    `defragMu` for the whole call, `backend.go:501-511`); `bmGuard γv b q := ∃ db, b.db ↦{bmQ q} db ∗ genCurAt γv (q/8)
+    db` (the guard's quarter of `genCur` split: an eighth `b.mu`'s, an eighth `defragMu`'s; `eighth_add_eighth`).
+    `genCur`'s holders: the commit invariant ½, the batch lock ¼, `b.mu`'s guard ⅛, `defragRes` ⅛. With `b.mu`'s write
+    lock the defragmenter holds `b.db` whole and the ¼ the swap laws take; without it, `defragRes` names the current
+    generation (`defragRes_gen`: its `genAt`, the bulk read's names) and its eighth at `some _` refutes the swap case
+    (`dmark_begin`).
+  - `defragMuOk γ P b := ∃ γm, sync.isMutex γm (bF "defragMu" b) (defragRes γ P b)`, a named sub-predicate of
+    `isBackend*`'s file conjunct: `(∃ path, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b)` (not a new top-level
+    conjunct: m1's `WriterFreshRestBridgeLinked` destructures `isBackendS` positionally and reframes the conjunct whole,
+    `#H20`). `New` initializes `defragMu` (`sync.init_Mutex`) beside `safeRangeDeleteMu`, in `backend_initGuardedInH`
+    (its premise gains `b.defragMu ↦ zero` and the eighth `genCurAt γv ⅛ db`, which `newBackend` splits off the guard's
+    quarter). `isBackendS_defragMuOk`, `isBackend_defragMuOk` read it. `defragOk` loses its `isMutex` (now
+    `isBackend`'s).
+  - `srdRight γ b q := ghostVar γ.dmark (q/2) none` (`dmark : ghostVar (Option Data)`): the approved delete-right shape.
+    It still names `γ`, so `srSlot γ b` and the six text-only m1 edits of 2a stay (nothing reverted).
+  - `dmarkOk γ P Dc := ∃ m o, ghostVar γ.dmark ½ m ∗ ghostVar γ.dpd ½ o ∗ ⌜dmFacts P m o Dc⌝`; `dmarkStop γ := ∃ m o, …`;
+    `cmtBody` (plain): `(∃ Dc gd, (dbHalfAt γ.db gd Dc ∨ (genCur γ.db ½ none ∗ swpTok γ.db ½ Dc)) ∗ fkRd … ∗ cmtRegs … ∗
+    dmarkOk γ P Dc) ∨ (bStopped γ ∗ dmarkStop γ)` (the swap case loses `dmarkSw`; the open case keeps naming its
+    generation for the openers' agreement, as before 2a's mark).
+  - `swap_enter_inv` takes no mark and gives no mark facts (`dmark_swapFacts`, new, reads them during the swap from the
+    swapper's `swpTok` half); `swap_back`, `swap_back_own`, `swap_advance` give no mark half.
+  - `finishDefrag.spec`'s post: `bmGuard γ.db b 1 ∗ defragRes γ P b` in place of `∃ db', b.db ↦{bmQ 1} db' ∗
+    genCurAt γ.db ¼ db' ∗ b.db ↦{¼} db' ∗ ∃ gd' m, ⌜gd'.db = db'⌝ ∗ ghostVar γ.dmark ½ (gd', m)`; its pre's `b.db ↦{¼}`
+    is `defragRes`'s quarter (documentation).
+  - `DefragMark.lean` restated: `dmarkOk_raise`, `dmarkOk_clear`, `defragRes_gen` (in place of `dmark_gen`), `dmark_arm`,
+    `dmark_clear`, `dmark_facts`, `dmark_swapFacts` (new), `dmark_armObs`, `dmark_begin` (takes and gives back a share
+    `genCur γ.db q (some gd)`, `defragRes`'s eighth, instead of refuting the swap case through the mark).
+- **Crash and m1 files.** None touched. `cmtBodyK`/`cmtBodyLast`, `BMode.crash`, `bModeTag`, `tagIno` unchanged; in
+  crash mode `defragRes`'s eighth of `genCur` is allocated as in plain mode (it splits `b.mu`'s guard's quarter, which is
+  mode-independent). `srSlot γ b` kept (the six m1 edits of 2a stay: `srdRight` still names `γ`).
+- **Axioms.** No statement text. Meaning: `isBackend`/`isBackendS` gain `defragMuOk` (POS in the bootstrap axioms'
+  posts, `Serve_dist`, `leaseTimeToLive.implOk`; neg in their pres): its producer is the proved `New` (the only
+  allocation of `defragMu`'s mutex, `NewAlloc.lean`), as for every conjunct of `isBackend`. `bmGuard`'s and `cmtBody`'s
+  meanings change inside the backend's own invariants (only the proved backend produces or opens them).
+
+Decision: approved (B1, B2: coordinator-E's delegate, #92, 2026-12-18, "what 2a leaves open"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B3 `kpOut` and the `readTx` fields: NOT built (a finding)
+
+- **Specs.** `backend.kpOut` (`KeepOpen.lean`), through it `batchTxBuffered.unsafeCommit.spec`; `finishDefrag.spec`'s pre.
+- **Defect.** `kpOut` gives out `rtxOf ↦ null` and keeps the shared read transaction's buffer (`ownRB … R.reset`), buckets
+  map and `WaitGroup` inside its resume; `finishDefrag` writes them (`b.readTx.reset()`, `backend.go:613`), so a caller
+  of the keep-open stop cannot pass them to `finishDefrag.spec`.
+- **Finding (why the approved fix is not a spec edit only).** Giving the fields out is easy; taking them back is not. The
+  two continuations leave different buffers: the catch-up's error path (`backend.go:777-779`) begins the transactions
+  again without a reset, so the buffer is `R0 := st.R.reset` (the stop's own reset, `batch_tx.go`'s `unsafeCommit`), while
+  `finishDefrag` resets once more: `R0.reset`. `RBuf.reset` is not idempotent (`bksReset` keeps the used buckets at `[]`;
+  a second reset drops them: `R0.reset.bks = ∅`, as Go's `txBuffer.reset` deletes the buckets with `used == 0`), and the
+  buffer's ownership is physical (`ownBks`: the Go map's keys). The resume's proof closes the readers' interval with
+  `rtRes_cm_closeX`/`rtRes_cm_close(V)`, `commit_ghost` and `commitSt`, which fix the new buffer at `R.reset`; a resume that
+  takes the fields at `R0.reset` needs those lemmas generalized to a target buffer `R2` with the facts their proofs use
+  of `R.reset` (`RBuf.Wf`, `idsOk`, `rbClean`, `safeRv`, the same `ver`; all hold of `R.reset.reset`), and `commitSt`/
+  `commit_ghost`'s session at `R2`.
+- **Proposed change** (for approval, not built): `kpOut` gives `ownRB (rbufOf (baseOf rt)) (st'.R.reset) ∗
+  rbktOf (baseOf rt) ↦ cm' ∗ cm' ↦$ ∅ ∗ rwgOf (baseOf rt) ↦ wg' ∗ wg' ↦ zero` (with `∃ cm' wg'`); its resume takes
+  `∀ R2 cm'' wg'', ⌜R2 = R0 ∨ R2 = R0.reset⌝ → ownRB … R2 -∗ rbktOf ↦ cm'' -∗ cm'' ↦$ ∅ -∗ rwgOf ↦ wg'' -∗ wg'' ↦ zero -∗ …`;
+  the read side's closing lemmas generalized as above (`ReadSide.lean`, `CommitLemmas.lean`: internal, untrusted).
+- **Axioms.** None.
+
+Decision: open (finding; the generalization is a read-side refactor in `ReadSide.lean`'s cone, reported to coordinator-E).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `createDefragTmpDB` over `os.CreateTemp`: NOT proved (blocked)
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (statement unchanged).
+- **Finding.** Besides B5 (the call permission's share and `PathFits`, proposals below), the proof needs bbolt's `Open`
+  with a caller's `OpenFile`: `createDefragTmpDB` opens the temporary database with `options.OpenFile` returning the
+  file `os.CreateTemp` made (`backend.go:525-531`), while bbolt's proved `Open.spec` takes options with `OptsM.ok`, whose
+  `o.openFile = func.nil` (`Spec/go_etcd_io/bbolt/Options.lean`: "a later proof of [defrag] needs `OptsM.ok` to admit a
+  custom `OpenFile` with a contract over OsFs, the user's decision then"). That is a new variant of a proved bbolt spec
+  (untrusted) and its proof over bbolt's `Open` (`Proof/go_etcd_io/bbolt/Open.lean`), beyond this landing.
+- **Axioms.** None.
+
+Decision: open (needs B5's approval and the decision on bbolt's `Open` with a caller's `OpenFile`).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B3 built: `kpOut` gives out the `readTx` fields; its resume takes them back reset once more or not (branch `defrag-2abis/2026-12-18`; supersedes the proposal of "B3 `kpOut` and the `readTx` fields: NOT built")
+
+- **Specs.** `backend.kpOut` (`KeepOpen.lean`), through it `batchTxBuffered.unsafeCommit.spec`'s keep-open arm and
+  `GuardedSpecs`' (text of the specs unchanged). Internal (untrusted): `commitSt` gains a defaulted argument `Rx`
+  (`R := Rx.reset`, `Rx := st.R` by default, so every existing use means what it did); the read side's closing
+  lemmas `rtRes_cm_close`, `rtRes_cm_closeV`, `rtRes_cm_closeX` and `commit_ghost` take a defaulted target `Rx` with
+  `Rx = R ∨ Rx = R.reset`; `commit_final`, `commit_bgOk`, `trkOk_commit(G)`, `rvBkt_commit_idle`, `fkAbsSt_commit`,
+  `entWfSt_commit`, `fkOk_commit`, `fkValSt_commit`, `fkOkG_commit`, `okValSt_commit`, `okRvOf_commit` are stated at
+  any `commitSt … Rx` (`rvBkt_reset_eq`, new).
+- **Defect.** As the finding entry says: `kpOut` kept the shared read transaction's buffer, buckets map and
+  `WaitGroup` inside its resume, so `finishDefrag` (which writes them, `b.readTx.reset()`) could not be called.
+- **Change.** `kpOut` gives out `ownRB (rbufOf (baseOf rt)) R0 ∗ rbktOf ↦ cm ∗ cm ↦$ ∅ ∗ rwgOf ↦ wg ∗ wg ↦ zero` (`∃ R0
+  cm wg`; `R0` is the stop's reset buffer), and its resume takes `∀ R2 cm' wg', ⌜R2 = R0 ∨ R2 = R0.reset⌝ -∗ … -∗
+  ownRB … R2 -∗ rbktOf ↦ cm' -∗ cm' ↦$ ∅ -∗ rwgOf ↦ wg' -∗ wg' ↦ zero -∗ …` (the error paths' `R0`, `backend.go:777-779`;
+  `finishDefrag`'s `R0.reset`). The resume's proof closes the readers' interval at `Rx.reset` (`Rx = st'.R` or
+  `st'.R.reset`) and leaves the session `commitSt … Rx`. `finishDefrag.spec` is unchanged (its resume already takes
+  `R.reset` and fresh fields).
+- **Crash and m1 files.** None touched.
+- **Axioms.** None: `kpOut` is read by no axiom (the backend's own proved specs only).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B3 … fine"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead, bbolt `Open.spec`: a third holder, the caller's own file (`OpenHold.file`), for an `Options.OpenFile` that returns it (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `bbolt.OpenHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`) gains a constructor `file sy tf fd i`, and
+  `openPrem`, `openOpts`, `openHold`, `openFits`, `openOut`, `openGot` an arm each; `bbolt.ofRet` (new). `Open.spec`'s
+  text is unchanged; at the holders `caller` and `inv` every definition is as before (their arms are untouched).
+- **Defect.** `Open.spec` took only the default `OpenFile` (`OptsM.ok`'s `o.openFile = func.nil`), so etcd's
+  `createDefragTmpDB` (`backend.go:525-531`: `options.OpenFile` returns the file `os.CreateTemp` made) had no spec to
+  call.
+- **Change.** `file sy tf fd i`: the caller has opened the file `i` itself, on the `*os.File` `tf` at the descriptor
+  `fd`, read-write; `openPrem`: `b` names `i` and `0 ≤ fd`; `openHold`: `os.ownFile tf fd (d/b) 1 ∗ osFd fd 1 ⟨i, rw⟩ ∗
+  fileHoldsM i D`; `openOpts`: the options' points-to holding `o`'s fields but `OpenFile` (`optsVal v {o with openFile
+  := v.OpenFile'}`, `optsNoErr`, at `sy` the sync fields off), its `OpenFile` not nil and returning `(tf, nil)` on any
+  arguments (`ofRet v.OpenFile' tf`, persistent: a triple); `openFits`: `True`; `openOut`: `⌜oc = none⌝`; `openGot`: the
+  caller's. So `⌜o.ok⌝` (still `func.nil`) is of the model `o` whose `OpenFile` the actual options do not share. Proof:
+  `Open.wp_proofG` (internal, untrusted) takes the options with any `OpenFile` (`OptsM.okF`) and calls `ofFn o` (the
+  default `os.OpenFile` at `func.nil`, else the caller's), the `if db.openFile == nil` joined (`wp_join`).
+- **Axioms.** None states `Open.spec`, `OpenHold` or `OptsM` (searched: every `axiom` of the repository; the TCB
+  report's closure in the report of this landing). `Open.spec` is proved (`Open.wp_proof`) and linked; its meaning
+  grows by a case (NEG for its callers' hypotheses: they assume it; it is proved, so nothing is assumed).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "bbolt `Open` with a caller's `OpenFile` … fine … generalized
+without weakening: the `func.nil` case stays exactly as it is"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B5 built: `createDefragTmpDB` takes any share of the call permission; `os.OpenFile.specCreateExclS(nc)`'s and `os.CreateTemp.spec`'s success arms give the path's fitting (`PathFits`) (branch `defrag-2abis/2026-12-18`; proposal B5 of "2a-bis proposals B4–B6")
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (pre and post: `osCallPerm (callKey R d) qc`, a new binder `qc`;
+  success post: `PathFits (child d bn)`); `os.OpenFile.specCreateExclS`, `os.OpenFile.specCreateExclSnc`
+  (`Spec/os/OpenFileExclS.lean`) and `os.CreateTemp.spec` (`Spec/os/CreateTemp.lean`): the success arm's pure conjunct
+  gains `PathFits (child d b)` (`PathFits (child dir (os.tmpName pattern k))`). Internal (untrusted): the file
+  extension's proved lemmas `openCreateStep_cases` (its created-and-opened arm), `wp_osOpenCreateSQX` (its created
+  arm: `e = 0 → PathFits (child d b)`) and `wp_osOpenExclAbsentS` (the same), `GooseLang/Ext/Fs/TreeSharedCreate.lean`;
+  `wp_osOpenCreateSQ`'s statement unchanged (it drops the fact).
+- **Defect.** (share) `createDefragTmpDB.spec` took the whole call permission (`1`) of the directory, which its callers
+  hold only a share of (`dfgDir`'s `qr`, `bPath`'s `nameAtFQJ` share); every call it makes takes any share.
+  (`PathFits`) The defragmentation needs `PathFits tdbp` for `finishDefrag.spec`'s `nameAtFQ tdbp 1 it`, and nothing
+  stated it: the file system's open succeeds only on a path that fits (`GooseLang/Ext/Fs/Impl.lean`, `"Open"`: the
+  success arm's `PathFits p`), so the proved specs can say so.
+- **Change.** As above; each proof reads the fact off the semantics' open step (`openCreateStep_cases`), threaded
+  through the shared-mode step's result predicate `W` (`wp_osOpenCreateSQX`).
+- **Also on `createDefragTmpDB.spec`, found by its proof** (same entry, same approval scope; untrusted): (i) the binder
+  `[FsNoErrAll]` (as `finishDefrag.spec`'s; its callers hold the backend's instances through `onFs`): with it, the
+  name holding the file and `PathFits`, bbolt's `Open` cannot fail, so the error path's `temp.Close()` on a file `Open`
+  already closed is never reached; (ii) the success post's claim on the other temporary names is at some history
+  (`∃ h2, tmpNames j [bn] 1 h2`), not at `h`'s restriction: `os.CreateTemp`'s failed attempts may have created files
+  at other temporary names (its spec says so), so `h`'s restriction was unprovable. Its callers need only some
+  history (`defragBlocking`/`defragNonBlocking` return `∃ h', dfgDir path j h'`).
+- **Proof.** `createDefragTmpDB` proved (`backend__createDefragTmpDB.lean`), over `filepath.Dir`, `os.CreateTemp`,
+  `os.File.Name` and bbolt's `Open.spec` at the holder `file` (the closure's `ofRet` proved from `temp`'s persistent
+  points-to).
+- **Polarity.** Post-side strengthenings of proved specs: every consumer of the specs gets one more fact. No axiom
+  states or assumes `specCreateExclS(nc)` or `os.CreateTemp.spec` (they are proved, `Proof/os/OpenFileExclS.lean`,
+  `Proof/os/CreateTemp.lean`, and taken as hypotheses only by proofs: `CreateTempAttempt`, etcdapi's
+  `server.snapshot`/`SnapLemmas`, the backend). The semantics (`Impl.lean`) is unchanged.
+- **Crash and m1 files.** None touched.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B5 approved … proved from the file-system semantics … not
+assumed"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B4 (a) built: the defragmentation's metrics in `backendInit`; `finishDefrag.spec` loses `defragHist` (branch `defrag-2abis/2026-12-18`; proposal B4 (a) of "2a-bis proposals B4–B6")
+
+- **Specs.** `backendInit` (`Base.lean`, so `isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend`) gains, before
+  `srRegOk` (kept last: its readers take it as the tail), `(∃ h, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗ (… defragBlockingSec …) ∗ (∃ g, globalAddr
+  isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g)` (`gaugeSetSpec`, new, `Base.lean`); `finishDefrag.spec`'s pre
+  loses `defragHist` (read from the package fact). `defragOk` still holds `defragHist` (until B4 (b) replaces it).
+- **Producer.** The proved initializer (`InitLinked.lean`, generated: `etc/gen-init.py`'s backend `SPECIAL` converts
+  the three metrics with `metric_steps_to` and persists them); the initializer already allocated and set them.
+- **Polarity.** `isPkgInit` of the backend occurs only on premise sides (axioms' pres, `Assumptions`): the axioms
+  claim less. A NEG strengthening of `finishDefrag.spec` (fewer premises).
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: B4 (a)); applied, untrusted. B4 (b), (c): not built (handoff).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B4 (b) and (c): `defragFldOk γ b` in `isBackend*`'s file conjunct (produced by the proved `New`), `defragKeysOk γ P` a premise of `defragNonBlocking`/`defrag`/`Defrag`; `defragOk` leaves the four specs (branch `defrag-2abis/2026-12-18`, third session; proposals B4 (b), (c) of "2a-bis proposals B4–B6")
+
+- **Specs.** `isBackendX`, `isBackendXH`, `isBackendS` (`InvBackend.lean`), `HooksLaws.lean`'s and `HooksLoeb.lean`'s copies
+  of the file conjunct: `(∃ path, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b ∗ defragFldOk γ b)`, with
+  `defragFldOk γ b` (new, persistent): `∃ nb bo o, b.nonBlockingDefrag ↦□ nb ∗ isRWMutexGuard b.safeRangeDeleteMu
+  (srdRight γ b) ∗ b.bopts ↦□ bo ∗ bbolt.optsAtNoErr bo DFrac.discard o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = nil⌝ ∨ boltLogger
+  o.logger)` (the backend's `boltLogger`: bbolt's at the program's file-extension instances; the proposal's `onFs` is not
+  used, so that `New`, generic in the instances, produces it); `isBackendS_defragFldOk`, `isBackend_defragFldOk`.
+  `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec`: the premise
+  `defragOk γ P b` goes (its fields are `isBackend`'s, its histogram the package fact since B4 (a));
+  `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec` gain the premise `defragKeysOk γ P` (new, `DefragOk.lean`,
+  persistent): `∃ g : FkG, fkVR γ g ∗ ⌜g.1.1 = true ∧ P.SB "key" = true ∧ ∀ k, P.KV k → k.length ≤
+  bbolt.maxKeySize⌝`. `defragOk` is deleted. Internal (untrusted): `backend_initGuardedInH` and its four wrappers
+  (`NewAlloc.lean`) take `defragFldPre b` (the γ-free part: the two fields and the options) and produce
+  `defragFldOk γ b`; `optsAt_bolt`, `optsAtS_bolt`, `optsAtS_boltS` (`BboltOptions.lean`) give the options back with
+  `InitialMmapSize`'s bound (`sint.Z x ≤ 0xFFFFFFFFFFFF`, what `optsAtNoErr` says of it, until now dropped), and so do
+  the `hOpen` hypotheses of `newBackend`'s internal cores (`newBackend.lean`); `newBackend` keeps `Open`'s returned
+  options (until now discarded) and persists them with the `bopts` and `nonBlockingDefrag` fields.
+- **Defect.** `defragOk` was a premise nothing produced (the plan's B4): the defragmentation's specs were
+  unusable by any caller.
+- **Change.** As proposed (B4 (b), (c)), with the two departures above (no `onFs`; `defragFldPre`).
+- **Polarity.** `isBackend*` grows a conjunct: POS in the bootstrap axioms' posts and `Serve_dist`'s claim, produced by
+  the proved `New` as every conjunct of `isBackend` (the axioms' backends come from `New`); no axiom's text changes
+  (their meaning does, through `isBackend`: reported by the fingerprints). `defragKeysOk`: a premise of proved specs
+  no axiom states. `defragOk`'s removal: NEG strengthening of proved specs.
+- **Crash and m1 files.** None expected (the file conjunct is read through `isBackend*_defragMuOk`-style lemmas or
+  bound whole).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B4 approved … (b) … (c)"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: finding, B6's alternative fails (`defragdb`'s `Put`-error path cannot give the live read transaction back), and `defragNonBlocking` needs a bucket-name bound of the swapped data too; NOT applied (branch `defrag-2abis/2026-12-18`, third session; for coordinator-E)
+
+- **Specs concerned.** `backend.defragdb.spec`'s premise `∀ D, Pd D → defragFits D` (`DefragDefs.lean`), which
+  `defragBlocking` must meet at the swap's data `Dc`; `backend.catchUpDefrag.spec`'s premise `catchUpOk D Dt lk`, whose
+  first clause is `∀ n md, D.lookup n = some md → n.length ≤ bbolt.maxKeySize`, which `defragNonBlocking` must meet at
+  the swap's `Dc` (`catchUpOk_of_mark`'s `hn`, "a fact of `Dc` alone, the caller's").
+- **B6's alternative (drop `defragFits`, prove the error path) fails.** Go (`backend.go:805-823`): the deferred
+  `tmptx.Rollback()` is registered before `tx, _ := odb.Begin(false)`'s `defer tx.Rollback()`, so on any error the
+  live read transaction `tx` is rolled back FIRST, while the temporary writer `tmptx` is still live. The definitions:
+  - `bbolt.Tx.Rollback.spec` (`c = false`) takes `boltTx tx γ 1 T`, the whole read transaction;
+  - every value the copy `Put`s into `tmptx` is lent from `tx`: `Bucket.Put.spec`'s success arm gives `putLoan tmptx γt
+    value dv vb`, and `dv` comes from `txBytes_lend`/`txBytes_acc` of a share of `boltTx tx` (the proof's `ddPool`:
+    `∃ p, boltTx tx γ p T ∗ (txDone t -∗ boltTx tx γ p T ={⊤}=∗ boltTx tx γ ½ T)`);
+  - a loan comes back only through `putLoan_done : txDone tmptx ∗ putLoan tmptx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb`
+    (`Spec/go_etcd_io/bbolt/Api.lean`), and `txDone tmptx` only from `tmptx`'s `Commit` or `Rollback`;
+  - `Put`'s error arm (`kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length`) returns the
+    current value and `boltTx tmptx γt 1 T` unchanged, but the earlier `Put`s since the last commit keep their loans.
+  So at the deferred `tx.Rollback()` the shares of `boltTx tx` lent to the still-live `tmptx` cannot be recovered, and
+  the call cannot be made. The same holds of `CreateBucketIfNotExists`'s error (a bucket name over `MaxKeySize`),
+  reached with loans of the previous buckets outstanding. `bbolt.boltTx_fit` gives `0 < |k|` and `|k| + |v| ≤
+  bboltEntryMax` of the live data, not `|k| ≤ maxKeySize` nor a name bound, so the error is reachable in the model
+  (a key longer than 32768 bytes in a file bbolt opened). What would make the alternative provable: a bbolt law that
+  releases a live writer's loans in exchange for a writer that can only be rolled back (a new `boltTx` state and a
+  `Rollback.spec` arm, proved in bbolt's transaction invariant), not attempted (a bbolt API change). `catchUpDefrag`
+  (`backend.go:969-986`) registers the defers in the other order (its `tmptx.Rollback()` runs first), so its error
+  paths are provable; `defragdbAndTrackLastKeys` has `defragdb`'s order (hence its `bulkFits` premise, which
+  `defragKeysOk` now produces).
+- **`defragNonBlocking` needs a bound too.** `catchUpOk`'s first clause, the bucket names of the committed data at
+  the swap within `MaxKeySize`, has no producer: the commit invariant says nothing of `Dc`'s bucket names
+  (`UnsafeCreateBucket`'s premise bounds the names the backend creates, not those of the opened file), and
+  `defragKeysOk` (B4 (c)) is about `key`'s entries. Two ways: (a) B6's conjunct (`⌜defragFits Dc⌝` in the plain commit
+  invariant's open-or-swap case, which bounds names too) serves both defragmentations; (b) without it, `defragBlocking`
+  stays blocked and `catchUpDefrag` could be re-proved with its `CreateBucketIfNotExists`-error path (its defer order
+  allows it) and `catchUpOk`'s first clause dropped, which makes `defragNonBlocking` provable from `defragKeysOk` and
+  the mark alone.
+- **Go.** Not a bug: bbolt's writer `Rollback` drops its nodes without reading the borrowed values, so rolling back
+  `tx` first is harmless in Go (even in the non-blocking bulk copy, where a concurrent writer may remap `odb` after
+  `tx` releases the mmap lock); the proof's obstacle is the spec's ownership of the loans.
+- **Proposed change.** Coordinator's choice between (a) and (b) above (B6 was ruled "the alternative first … stop
+  and report"). Nothing applied: `defragdb.spec`, `catchUpDefrag.spec`, `cmtBody` unchanged.
+- **Also this session.** `createDefragTmpDB` linked (`etc/link-lean-first-backend.txt`: over `filepath.Dir`, the
+  linked `os.CreateTemp`, `os.File.Name`, bbolt's `Open`). `defragBlocking`, `defragNonBlocking` not proved;
+  `defrag`, `Defrag` not linked (they need both).
+
+Decision: pending (coordinator-E).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `catchUpOk` loses its bucket-name clause; `catchUpDefrag`'s `CreateBucketIfNotExists`-error path proved (branch `defrag-2abis/2026-12-18`, fourth session; option (b) of the finding "B6's alternative fails")
+
+- **Specs.** `backend.catchUpOk` (`DefragDefs.lean`), the premise of `backend.catchUpDefrag.spec`: the clause `∀ n md,
+  D.lookup n = some md → n.length ≤ bbolt.maxKeySize` goes; `catchUpOk_of_mark` loses its premise `hn`.
+- **Defect.** Nothing produces the clause at the swapped data `Dc` (the commit invariant says nothing of bucket names;
+  coordinator-E ruled out a `defragFits` conjunct, whose producers, bootstrap and the received snapshot file, would
+  claim facts of file contents they did not write), so `defragNonBlocking` could not call `catchUpDefrag`.
+- **Change.** `catchUpDefrag`'s proof handles `tmptx.CreateBucketIfNotExists(next)`'s error arm (a name over
+  `MaxKeySize`, or empty): `return berr` runs the deferred `tmptx.Rollback()` first (registered after `defer
+  tx.Rollback()`, `backend.go:976-986`), which gives `txDone tmptx` and so every `putLoan` of the live transaction back
+  (`putLoan_done`), then `tx.Rollback()` with the whole read transaction. The spec's error post already allows it.
+- **Polarity.** A premise of a proved spec weakened (NEG strengthening); no axiom states `catchUpDefrag.spec` or
+  `catchUpOk`.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "Do (b) now … drop `catchUpOk`'s bucket-name clause"); applied
+(fifth session, same day), not as "Change" says: `catchUpDefrag` takes `CreateBucketIfNotExists`' name bound from
+`boltTx_names` of the live read transaction (new bbolt law, entry "bbolt's `boltTx_names`" below), not from a new
+error path (there is none, the finding below); `catchUpOk_of_mark` loses `hn`. (First: **NOT applied: the finding
+below.**)
+
+**Finding (fourth session, same day): the change cannot be proved without a bbolt spec change.** The "Change" above
+assumes `CreateBucketIfNotExists` has an error arm for a name over `MaxKeySize`. It has none, in Go or in the spec:
+- Go (bbolt `bucket.go:210-260`, `CreateBucketIfNotExists`) checks only `len(key) == 0`; a longer name is accepted,
+  committed and read back (`nonissues/bbolt-bucket-name-length-unchecked.md`, `TestLongBucketName`). So on a live
+  bucket with a long name, Go's catch-up does not fail: it copies the bucket.
+- bbolt's proved `Tx.CreateBucketIfNotExists.spec` (`Spec/go_etcd_io/bbolt/Tx__CreateBucketIfNotExists.lean`) takes
+  the premise `⌜T.rw = true ∧ n.length ≤ maxKeySize⌝` (`notes/bbolt-spec-decisions.md`, D12: a scope restriction
+  stricter than the code). Without `catchUpOk`'s clause, `catchUpDefrag` cannot discharge it: nothing bounds the live
+  data's bucket names (`boltTx_fit` bounds only the entries of buckets, not the root's names).
+- What would make it provable (bbolt Spec/Proof, outside this session's remit: bbolt is being worked on by another
+  agent): (1) D12's alternative, `CreateBucketIfNotExists.spec` without the `maxKeySize` premise (or with a bound the
+  read side can give), and (2) a read-transaction law bounding the root's bucket names, as `boltTx_fit` does entries
+  (`fileHolds`' root leaf elements carry `entryBytesFit` as every leaf's do). Both untrusted (no axiom states them;
+  `etc/tcb-baseline.txt` names neither). `catchUpDefrag`'s proof then needs no new error path (the name is accepted).
+- Consequence: `catchUpOk` keeps its clause; `defragNonBlocking` stays unproved (it cannot produce the clause at `Dc`).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: bbolt's loan law, a rollback-only writer (`boltTxRb`, `boltTx_rb`, `putLoan_rb`), `Tx.Rollback.spec`'s `rb` arm (branch `defrag-2abis/2026-12-18`; the "What would make the alternative provable" of the finding "B6's alternative fails")
+
+- **Specs.** `Spec/go_etcd_io/bbolt/Api.lean`: new `boltTxRb tx γ T` (a live writer whose loans may have been given
+  back, which can only be rolled back), new laws `boltTx_rb` (`boltTx tx γ 1 T ⊢ boltTxRb tx γ T`, for a writer) and
+  `putLoan_rb` (`boltTxRb tx γ T ∗ putLoan tx γ v dv vb ⊢ |==> v ↦*{dv} vb ∗ boltTxRb tx γ T`).
+  `Tx.Rollback.spec` gains a binder `rb : Bool` after `c`: its precondition is `if c then txClosed tx else if rb then
+  boltTxRb tx γ T else boltTx tx γ 1 T`, its post unchanged (the `rb` arm returns what the writer arm returns: nil,
+  `txDone`, the writer right). Internal: `Tx.close_w.spec` gains `rb : Bool` (`if rb then wtxEndRb … else wtxEnd …`),
+  `txs_close` takes the ledger given back (`loansBack`).
+- **Defect.** `defragdb` (`backend.go:805`) rolls back the read transaction `tx` before the temporary writer `tmptx`
+  (defer order), while every value `tmptx`'s `Put`s hold is lent from `tx` (`putLoan`), given back only by
+  `putLoan_done` from `txDone tmptx`. The spec could not express Go's fact that a writer's `Rollback` never reads its
+  borrowed values.
+- **Change.** The writer's loan ledger is held in the writer's state (`loanL`, the bytes of every lent slice); the
+  rollback-only writer holds it in its given-back form (`loansBack`, every loan's bytes or the caller's half token),
+  from which each `putLoan` takes its bytes. `Rollback`'s writer proof runs over the rollback-only form for both arms.
+- **Polarity.** A new arm of a proved spec's precondition (a strengthening; the existing arms unchanged); new laws;
+  no existing bbolt spec weakened (`boltTx`, `putLoan`, `putLoan_done`, `Commit`, `Put`, the read path untouched). No
+  axiom states `Tx.Rollback.spec`, `close_w.spec` or the loan predicates; untrusted.
+- **Crash and m1 files.** None (Rollback's callers take one more `false`: backend `defragdb`,
+  `defragdbAndTrackLastKeys`, `catchUpDefrag`, `snapshot.Close`, `batchTxBuffered.unsafeCommit`; etcdapi `rollback`).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "build the bbolt loan law"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: bbolt's `boltTx_names`, a read transaction's bucket names within `MaxKeySize` (branch `defrag-2abis/2026-12-18`, fifth session)
+
+- **Specs.** `Spec/go_etcd_io/bbolt/Api.lean`: new law `boltTx_names : boltTx tx γ q (TxView.ro D) ⊢ ⌜∀ n m,
+  D.lookup n = some m → 0 < n.length ∧ n.length ≤ maxKeySize⌝`, beside `boltTx_fit` (same binders, any fraction, a
+  read transaction only). `fileHolds`' docstring corrected: the model restricts bucket names to `1..MaxKeySize` at
+  `Open` (D12, a scope restriction), Go's `CreateBucket` checks only for an empty name (it did say "`CreateBucket`
+  refuses others"; `nonissues/bbolt-bucket-name-length-unchecked.md`, `issues/bbolt-long-bucket-name-unreadable`).
+- **Defect.** Nothing gave a client the bound of the live data's bucket names, which `CreateBucketIfNotExists.spec`'s
+  premise (D12, kept) asks: `catchUpDefrag` took it as `catchUpOk`'s first clause, `defragdb` as `defragFits`, and
+  neither premise has a producer at the swap.
+- **Change.** Proved from `treeOK`'s `rootShape` (every root leaf element `0 < leafKsize ∧ leafKsize ≤ maxKeySize`,
+  kept by every commit and by `fileHolds`), as `boltTx_fit` is (`Proof/go_etcd_io/bbolt/Inv/TxFit.lean`).
+- **Polarity.** A new law of a proved API (POS); no definition changed; D12 kept. No axiom states it; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "build boltTx_names at maxKeySize, D12 kept"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `defragdb.spec` loses `defragFits` (branch `defrag-2abis/2026-12-18`, fifth session)
+
+- **Specs.** `backend.defragdb.spec`: the premise `∀ D, Pd D → defragFits D` goes (and `defragFits`, then unused,
+  from `DefragDefs.lean`). Its post unchanged.
+- **Defect.** The premise had no producer at the swap (the commit invariant says nothing of the file's names or
+  entries; a `defragFits` conjunct was ruled out).
+- **Change.** `CreateBucketIfNotExists`' name bound from `boltTx_names` of the live read transaction (entry above);
+  `Put`'s error arm (a key over `MaxKeySize`: `boltTx_fit` excludes only the empty key and an entry over
+  `bboltEntryMax`) proved by the loan law (entry "bbolt's loan law"): on the error the refused value goes back to the
+  pool, the temporary writer becomes rollback-only (`boltTx_rb`) and the pool's loans come back by `putLoan_rb`, so
+  the deferred `tx.Rollback()` gets the read transaction whole, and the deferred `tmptx.Rollback()` takes
+  `Rollback.spec`'s `rb` arm (the writer right back). The proof's pool (`ddPool`) closes on `txDone` or on the
+  rollback-only writer.
+- **Polarity.** A premise of a proved spec dropped (a strengthening); no axiom states `defragdb.spec`.
+  `defragdbAndTrackLastKeys` keeps `bulkFits`.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "defragdb without defragFits"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): `cleanupTmpDB.spec` takes any share of the call permission; new `os.RemoveAll.specFileS` (a name holding no directory, any share) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.cleanupTmpDB.spec`: `osCallPerm (callKey R d) 1` (pre and post) becomes `osCallPerm
+  (callKey R d) qc` (a new binder `qc : Qp`, after `qd`). New `os.RemoveAll.specFileS` (`Spec/os/RemoveAllFileS.lean`):
+  `RemoveAll(d/b)` where `b` holds no directory (a file or nothing), the whole claim on `b`, **any** share `qc` of the
+  call permission: the share back, the claim with some of its entries (`EntsSub`), the error `nil` or `fmtErrorOk`.
+- **Defect.** `cleanupTmpDB.spec` asked the whole call permission of the directory's key (`os.RemoveAll.specSubS`'s),
+  which none of its callers holds: `defragNonBlocking` and `defragBlocking` have only `dfgDir`'s share `qr` (the key is
+  the data directory's root, whose permission is shared with the WAL and the path claim `bPath`'s `nameAtFQJ`), so
+  their error paths (`defragdbAndTrackLastKeys`', `defragdb`'s and `catchUpDefrag`'s errors, `backend.go:747,779` and
+  `688`) could not call it. The whole permission is `specSubS`'s for the directory case only (`rmdirLoop_dirStW`
+  splits it with the guard); on a name holding no directory, every step of `RemoveAll`'s model (the guard call, the
+  unlink and rmdir loops, the parent's open and `removeAllFrom`'s leaf) takes any share (`RemoveAllLeaf.lean`,
+  `RemoveAllAt.lean`, `RemoveAllDir.lean`, `wp_osCallBeginGuardS`).
+- **Change.** `os.RemoveAll.specFileS` proved (`Proof/os/RemoveAllFileS.lean`, `specSubS`'s file branch at `qc.half`
+  for the guard and the steps); `cleanupTmpDB`'s proof over it (`hRemoveAll : os.RemoveAll.specFileS`, in place of
+  `specSubS`): the backend `Link`'s `cleanupTmpDB` line passes `os.RemoveAll.wp_proofFileS` (the coordinator's link).
+- **Polarity.** A premise of a proved spec weakened (any share in place of the whole; the post gives back what it
+  took): a strengthening. A new os spec (no existing one changed). No axiom states either; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (brief: a spec found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the swap laws and `finishDefrag.spec` take any share of the open flag (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `swap_back`, `swap_enter_inv`, `swap_back_own`, `swap_advance` (`SwapLaws.lean`), `dmark_swapFacts`
+  (`DefragMark.lean`) and `backend.backend.finishDefrag.spec`: `dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false`
+  (pre and post) becomes `dghostVar γ.opn (DFrac.own qn) false`, a new binder `qn : Qp` (the laws: after `W Pk`;
+  `finishDefrag.spec`: after `Q`).
+- **Defect.** The laws asked the batch lock's quarter of the open flag, which the swapper does not hold: the keep-open
+  stop (`unsafeCommit(true)`, `kpOut`) keeps the batch lock's quarter inside its resume (the resume's `commit_ghost`
+  needs it), so after the stop the defragmenter holds only its caller's share (`bOpen γ qo`: `γ.opn` at `qo/2`). The
+  laws use the share only to refute the commit invariant's stopped case, which any share does.
+- **Change.** The fraction generalized; the proofs unchanged but the binder (`finishDefrag`'s passes `qn` to
+  `swap_advance`). The defragmentations pass `bOpen`'s share.
+- **Polarity.** Laws and a proved spec at any fraction in place of one (a strengthening of each law; `finishDefrag`'s
+  pre weakened, its post gives back the same share). No axiom states them; untrusted. The backend `Link`'s
+  `finishDefrag` line unchanged (same hypotheses).
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (brief: a law found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): the defragmentations spend their write-back tokens (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec`.
+- **Defect.** Each took one `wbTok γ` and gave it back, but spends more: the keep-open stop (`unsafeCommit(true)`,
+  `payIn γ st true m u` at `m ≠ 0` is `wbTok γ`, `payOut` gives nothing back) and the deferred
+  `batchTxBuffered.Unlock` (its spec takes `wbTok γ` always; its proof drops it at `pend = 0`), and in
+  `defragNonBlocking` `ForceCommit` too. A token is spent for good (`ownTokAuth_sub`), so the post's `wbTok` was
+  unprovable on every path (even `createDefragTmpDB`'s error path spends the `Unlock`'s).
+- **Change.** `defragBlocking`: pre `wbTok γ ∗ wbTok γ`, no `wbTok` in the post. `defragNonBlocking`, `defrag`,
+  `Defrag`: pre three `wbTok γ`, none in the post (`defrag` passes two to `defragBlocking` and drops the third).
+- **The token is a budget, not a right.** `wbTok γ := ownToks γ.wb 1` (`InvBackend.lean`): one of the `wbInit = 2 ^ 62
+  - 1` write-back tokens the constructor hands out (`ownToks γ.wb wbInit`), counted against the authority
+  `ownTokAuth γ.wb n` in the batch lock's ghost state; every commit that is not a stop spends one
+  (`ownTokAuth_sub`, `Commit`, `ForceCommit`, `Unlock`), and none is ever needed back by a later caller.
+- **Counts.** `defragBlocking` takes 2 (stop, `Unlock`); `defragNonBlocking`, `defrag` and `Defrag` take 3
+  (`ForceCommit`, stop, `Unlock`). The server's caller (row 6's `EtcdServer.Defragment`) supplies 3 from its token
+  pool.
+- **Polarity.** Pres strengthened (more tokens asked), posts weakened. No axiom states or reaches them (`Defrag` is
+  not linked; its planned caller is row 6's `Defragment`); untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 2).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): a generation records its file's path (`genAt`'s `dbNs` conjunct) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs / definitions.** `backend.genAt` (`InvBbolt.lean`; a new last-but-one conjunct), `vdb_alloc` (a premise),
+  `swap_advance` (a premise), `backend.backend.finishDefrag.spec` (a pure premise `dbp = gd.names.path`).
+- **Defect.** `b.db.Path()` (`bbolt.DB.Path.spec`) returns `gd.names.path`, the path bbolt's `Open` was given, but no
+  backend predicate relates it to the backend's path (`bPath γ.db path`, `dfgDir path …`, `dbFile`'s `γ.db.ns =
+  dbNs path`): the 2a entry on `DB.Path.spec` planned the record in the open glue, never built. So neither
+  `createDefragTmpDB`'s parameter triple (`db.Path()` returning `child d bn0` for `dfgDir`'s `d`) nor
+  `finishDefrag`'s `bPathQ γ.db dbp …` could be met by a defragmentation.
+- **Change.** `genAt γv k gd` gains the conjunct `⌜gd.names.ns = dbNs gd.names.path⌝` (separate from the existing pure
+  one, so `genAt_facts` is unchanged; new law `genAt_path`). With `γv.ns = gd.names.ns` and `dbFile`'s `γ.db.ns =
+  dbNs path`, `dbNs_inj` gives `gd.names.path = path`. Producers: `vdb_alloc` takes `nm.ns = dbNs nm.path`
+  (`newBackend`: `Open.spec`'s `γ.path = child d b` at `N = dbNs (child d b)`); `swap_advance` takes `nm'.ns = dbNs
+  nm'.path`, which `finishDefrag` gets from `Open`'s `γn.path = dbp` and the new premise `dbp = gd.names.path`
+  (its caller's `dbp := b.db.Path()`).
+- **Polarity.** `genAt` claims more (POS where the bootstrap axioms' posts hold the backend: produced only by the proved
+  `vdb_alloc`/`swap_advance`, whose new premises the proved openers discharge). `finishDefrag`'s pre strengthened by
+  a pure fact its caller knows. No axiom's statement text changes; fingerprints of axioms reaching `genAt` change.
+- **Crash and m1 files.** None (no crash file unfolds `genAt`).
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 1).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): `defragdb.spec` and `catchUpDefrag.spec` return the live read's ghost output (`Q`) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.defragdb.spec`, `backend.catchUpDefrag.spec` (both proved).
+- **Defect.** Their parameter triple for `odb.Begin(false)` returns only `boltTx … ∗ ⌜Pd D⌝`, so whatever the caller
+  lends through `R` is lost on success. During the swap the caller (`defragBlocking`, `defragNonBlocking`) holds the
+  live database's whole state `boltState gd.names 1 Dc` (`swap_enter_inv`), which bbolt's read `Begin` needs (its
+  atomic update) and `finishDefrag` needs back; an invariant with a token does not help (the token would be lost
+  with `R`). `defragdbAndTrackLastKeys.spec` had the same defect, fixed the same way (2026-12-18).
+- **Change.** A parameter `Q : bbolt.Data → IProp GF` after `Rerr`: the parameter triple's success post gains `∗ Q D`;
+  the outer post's first conjunct `levelTok γo.lvl ∨ Rerr ∨ R` (`catchUpDefrag`: `levelTok γo.lvl ∨ Rerr`) becomes
+  `(levelTok γo.lvl ∗ (⌜err = nil⌝ ∨ ∃ D, Q D)) ∨ Rerr ∨ R` (`catchUpDefrag`: `… ∨ Rerr`; an error after the live
+  read gives `Q` back at its data), and the success disjunct gains `Q D` (`defragdbAndTrackLastKeys.spec`'s shape).
+- **Polarity.** Proved specs whose post gives more at the caller's choice of `Q` (`Q := fun _ => True` is the old
+  statement). No axiom states or reaches them; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 4).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): the defragmentations take the backend's file (`bFile γ path`); `backendInit` has `defragLimit` (branch `defrag-2abis/2026-12-18`)
+
+- **Specs / definitions.** `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`,
+  `Defrag.spec` (a persistent conjunct of the pre); `backendInit` (`Base.lean`, a conjunct before `srRegOk`; its
+  producer `etc/gen-init.py`'s backend `finish`, `InitLinked.lean` regenerated).
+- **Defect.** (1) The specs name a path `path` (`bPath γ.db path`, `dfgDir path …`) that nothing ties to the backend's
+  own file `bFile γ path0` (`isBackend`'s, whose `γ.db.ns = dbNs path0`; with `genAt_path_eq`, the path `b.db.Path()`
+  returns): `createDefragTmpDB`'s directory and `finishDefrag`'s `dbp` need `b.db.Path() = path`. (2) `defragBlocking`
+  and `defragNonBlocking` read `defragLimit` (`backend.go:40`, a `var` only its initializer writes, `= 10000`), which
+  `backendInit` did not hold.
+- **Change.** (1) The four pres gain `bFile γ path` (persistent; what `New`'s callers hold beside `bPath γ.db path`: the
+  bootstrap's POS `bFile`, the polarity table of "`finishDefrag`: the generation-indexed backend"). (2) `backendInit`
+  gains `globalAddr defragLimit ↦□ (W64 10000)` (persisted from the translated initializer, as `defaultBatchLimit`).
+  (3) `dfgDir path j h` (`DefragOk.lean`) records that `path = d/bn` with `bn` a valid name (`⌜path = child d bn ∧
+  NameOk bn⌝`): `createDefragTmpDB` takes `NameOk bn0` (its `filepath.Dir`), which the path alone does not give
+  (`bPath`'s `NameOk` is of its own split of `path`, and `child_eq` needs both names valid). Producer: row 6 (the
+  database file `member/snap/db`).
+- **Polarity.** (1) Pres strengthened by a persistent fact the caller holds; no axiom states or reaches the four
+  specs. (2) The package fact claims more, proved by the generated initializer (no axiom).
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate's brief: a spec found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): a reader slot `levelTok 0` in `defragNonBlocking`, `defrag` and `Defrag` (gap 7; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragNonBlocking.spec`, `backend.backend.defrag.spec`, `backend.backend.Defrag.spec`:
+  `levelTok 0` in the pre (after the write-back tokens) and in the post (after `bOpen γ qo`).
+- **Defect.** The bulk copy's `odb.Begin(false)` (`dmark_begin`'s pre) and the catch-up's `b.db.Begin(false)` take a
+  reader slot of the database's level, `levelTok gd.names.lvl` (`= levelTok 0`: `bFile`, `genAt`), which both callees
+  give back (`defragdbAndTrackLastKeys.spec`, `catchUpDefrag.spec`); the specs had none to give.
+- **Change.** The slot in and out; row 6's caller supplies it, as any bbolt reader does. `defrag`'s blocking branch
+  keeps it aside.
+- **Polarity.** Proved specs' pres strengthened, posts give it back; no axiom states them.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 7); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the mark's facts keep the safe-range buckets present (gap 8; branch `defrag-2abis/2026-12-18`)
+
+- **Definitions / laws.** `markFacts` (`DefragDefs.lean`); `sbKeep` (`Model2.lean`, `safeSt`'s third conjunct, so
+  `sessWf`'s); `catchUpOk_of_mark` (`DefragDefs.lean`); their lemmas (`markFacts_refl`, `markFacts_trans`,
+  `markFacts_empty`, `markFacts_of_sbKeep`, `sbKeep_put`, `sbKeep_del`, `sbKeep_S_nonSB`, `safeSt_S_nonSB`).
+- **Defect.** `catchUpOk_of_mark` needs `key`'s bucket, present at the bulk read's data `D0`, to be present at the
+  committed data `Dc` at the swap (its premise `hpres`): `catchUpDefrag` visits only `Dc`'s buckets, so a bucket
+  deleted in between keeps the bulk copy's contents in the new file. `markFacts` read a missing bucket as empty
+  (`getD ∅`) and so said nothing of it, and nothing else gave `hpres`.
+- **Change.** `markFacts` gains, per safe-range bucket, `D0.lookup n ≠ none → Dc.lookup n ≠ none`; `sbKeep`, per
+  safe-range bucket, `st.C.lookup n ≠ none → st.S.lookup n ≠ none` (a put, a delete and a create keep it; a bucket
+  delete is of a non-safe-range bucket: `sbKeep_S_nonSB`'s and `safeSt_S_nonSB`'s `hS` is now at the lookup level; a
+  commit and a fresh session have `S = C`). `catchUpOk_of_mark` loses `hpres`, which now follows from the mark's
+  facts at `sb "key" = true`.
+- **Premise form.** The only producer of a bucket delete in the session model is
+  `batchTxBuffered.UnsafeDeleteBucket.spec`, which already has the premise `P.SB bi.name = false` (a safe-range bucket
+  is never deleted): no spec changes. Its Go callers: `schema/membership.go:70` (`TrimClusterFromBackend`, bucket
+  `Cluster`, not safe-range). `batchTx.UnsafeDeleteBucket` is called only by `batchTxBuffered.UnsafeDeleteBucket`
+  (`batch_tx.go:424`); its spec (`btW`) touches no session invariant. etcd never deletes `key`:
+  `nonissues/etcd-backend-defrag-nonblocking-deleted-safe-range-bucket.md`.
+- **Polarity.** Untrusted definitions of the proof's invariant, strengthened where they are produced; no spec, axiom
+  or trusted text changes; `catchUpOk_of_mark` (no caller yet) loses a premise.
+- **Crash and m1 files.** None: no crash, robust or skel file names `sbKeep` or `markFacts`; `sessWf_put`'s statement,
+  which `dist/crash/m1/RestartCallerLinked.lean` uses, is unchanged.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: gap 8, option (a), premise form); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): `LockOutsideApply` keeps the lock's pending count (gap 9; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.batchTx.LockOutsideApply.spec` and `.specG` (`GuardedSpecs.lean`),
+  `backend.batchTxBuffered.LockOutsideApply.spec` and `.specG` (all proved).
+- **Defect.** Their post keeps only `⌜freeOk P st⌝` of `batchTx.lock`'s `⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝`
+  (`batchGhostAt_p0` at the free lock), which the keep-open `unsafeCommit(true)` that `defragNonBlocking` (and
+  `defragBlocking`) run right after `LockOutsideApply` needs in its pure pre.
+- **Change.** The four posts become `⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝`, `lock`'s fact passed through.
+  Callers that named the fact (`%Hfree`) take its first component.
+- **Polarity.** Proved specs' posts strengthened; no axiom states or reaches them (`etc/tcb-baseline.txt` names none);
+  untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: gap 9).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): bbolt's fractional closer token, and `DB.Path` at any share (gap 6, step 1; branch `defrag-2abis/2026-12-18`)
+
+- **Spec / vocabulary.** `bbolt.boltCloserQ γ q` (new, sealed, `Spec/go_etcd_io/bbolt/Api.lean`): `q` of the closer ghost
+  and `q/2` of the `path` field at `γ.path`, at the database `dblAt` names; laws `boltCloser_eq` (`boltCloser γ =
+  boltCloserQ γ 1`), `boltCloserQ_split` (`boltCloserQ γ (q1 + q2) ⊣⊢ boltCloserQ γ q1 ∗ boltCloserQ γ q2`; the two
+  shares' databases agree through `dblAt`, a discarded element) and `boltCloserQ_timeless`. `boltCloser`'s body is
+  unchanged (so no other bbolt proof changes). `bbolt.DB.Path.spec` (proved): `∀ q, {{ isBolt db γ ∗ boltCloserQ γ q }}
+  db.Path() {{ RET #γ.path; boltCloserQ γ q }}`, until then at `boltCloser γ`.
+- **Defect.** The non-blocking defragmentation calls `b.db.Path()` (`backend.go:516` in `createDefragTmpDB`, `:720`)
+  outside the batch lock, whose `ownDBN` (`dbRestF`/`dbRestS`) keeps the whole closer token, which the spec required.
+- **Change from the approved design.** The approved bbolt step was an atomic-accessor spec, `|={⊤,E}=> ∃ q,
+  boltCloserQ γ q ∗ (boltCloserQ γ q ={E,⊤}=∗ R)` before the call. It is not provable: Goose's load of the string field
+  is Perennial's non-atomic read (`GoLoad` of a non-byte scalar unfolds to `Read`, `StartRead` then `FinishRead`,
+  `_internal_wp_untyped_read`), which holds the points-to (in its reading state) across two steps, so no invariant
+  can be open around it. The spec is the plain triple at any share instead; a client that keeps a share in an
+  invariant must take it out for the call and put a lent marker in its place (step 2).
+- **Polarity.** `DB.Path.spec`'s pre is weakened (any share; the whole is `q = 1` through `boltCloser_eq`); no axiom
+  states `DB.Path.spec`, `boltCloser` or `boltCloserQ` (`etc/tcb-baseline.txt` names none); no other bbolt spec changes
+  (`Close` still takes the whole token). It has no caller yet (`createDefragTmpDB.spec` takes the call as a parameter
+  triple).
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 6); applied, untrusted. The accessor form replaced by the
+plain triple at any share, for the reason above.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the closer token's lent half, `dfInv` (gap 6, step 2; branch `defrag-2abis/2026-12-18`)
+
+- **Definitions** (`InvBackend.lean`, untrusted): `dfInv γ γL`, an invariant (`bN.@"dfclo"`) in three states: open (`dfAt
+  γ.db`: the current generation's sixteenth of `genCur`, its history entry and half of its closer token,
+  `bbolt.boltCloserQ gd.names ½`; and half of a lend token `γL` at `none`), lent (`γL`'s half at `some f` and the
+  lender's share `f` of the open flag) and closed (`bStopped`, the swap's data whole, `γL`'s half at `none`).
+  `dfTok γ` (`γL`'s other half at `none`, with its invariant), `dfLentTok γ f` (at `some f`), `dfGen γ db` (`defragRes`
+  but `b.db`'s quarter: a sixteenth of `genCur` at `db`, `dfTok`). **Changed:** `defragRes` holds `genCurAt ⅟16` and
+  `dfTok` (was `genCurAt ⅛`); `defragMuOk` adds `∃ γL, dfInv γ γL` (for `Close`); `dbRestF`/`dbRestS` hold
+  `boltCloserQ gd.names ½` (was `boltCloser`).
+- **Laws** (`DefragClo.lean`, new, defs tier): `df_lend`, `df_return`, `df_close`, `cmtInv_stopped`, `genCur_quarter`,
+  and the non-blocking `Path` law `dfGen_path`.
+- **Specs.** `finishDefrag.spec`: a new parameter `ql : Qp`; pre adds `dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names ½`
+  (the swap's lent token and the old generation's lent closer half, from `swap_enter_inv`); post adds
+  `dghostVar γ.opn (DFrac.own ql) false` (the lend returned at the new generation). Laws: `swap_enter_inv` takes
+  `b.mu`'s `genCurAt ⅛ db'`, `dfGen γ db'` and `dghostVar γ.opn (own ql) false` in place of `genCurAt ¼ db'`, and also
+  gives `dfLentTok γ ql ∗ bbolt.boltCloserQ gd.names ½`; `swap_back_own` takes those two and gives `genCurAt ⅛ gd.db ∗
+  dfGen γ gd.db ∗ dghostVar γ.opn (own ql) false` in place of `genCurAt ¼ gd.db`; `swap_advance` takes `boltCloserQ nm' ½`
+  (was `boltCloser nm'`) and gives `genCur γ.db ¼ (some gd')` (was `genCurAt ¼ db'`); `defragRes_gen` at a sixteenth.
+- **Defect.** The non-blocking defragmentation's `b.db.Path()` needs a share of the closer token outside the batch
+  lock, and the read is not atomic (step 1's entry): a reader lends the invariant's half for the call.
+- **Polarity.** Untrusted definitions and proved laws/specs; no axiom states or reaches them (`etc/tcb-baseline.txt`
+  names none of `defragRes`, `defragMuOk`, `dbRestF`, `finishDefrag`). No crash-only definition changes: crash-mode
+  `Close` (`kvGlue_DB__CloseK`) derives `bStopped` from `cmtInvLastR` before the call (`wp_ncfupd` for the crash token;
+  a proof-only edit), as plain `Close` does from `cmtInv` (`cmtInv_stopped`).
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 6, revised step 2); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): a reader's token `rdTok` in `defragNonBlocking`, `defrag` and `Defrag` (gap 10; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragNonBlocking.spec`, `backend.backend.defrag.spec`, `backend.backend.Defrag.spec`:
+  `rdTok γ P b` in the pre (after `levelTok 0`) and in the post (after `levelTok 0`), given back.
+- **Defect.** `defragNonBlocking` read-locks `b.mu` around `odb := b.db` (`backend.go:736-738`, outside the batch lock,
+  before the bulk copy). `RLock` takes a read slot of `b.mu` (`sync.ownRWMutex (bF "mu" b) (bmGuard γ.db b)`, `bmSlot`):
+  `isBackendS` holds only the writers' guard (`isRWMutexGuard`, `Lock`/`Unlock` only), `defragRes` no lock token, and
+  `levelTok 0` (gap 7) is the bbolt reader slot the bulk read's and the catch-up's `Begin` spend (`rdPool`, which could
+  turn it into a slot, is not `isBackendS`'s).
+- **Change.** A reader's token in and out, as `Snapshot.spec` takes one (`rdTok γ P b`, whose `bmSlot` it read-locks
+  `b.mu` with; `backend__Snapshot.lean`). `defrag` passes it to `defragNonBlocking`; its blocking branch gives it back
+  untouched; `Defrag` passes it through. Row 6's `EtcdServer.Defragment` supplies an `rdTok`, as `Snapshot`'s callers do
+  (the apply thread's `apply.bkRT`, or a slot of the backend's pool).
+- **Polarity.** Proved specs' pres strengthened, posts give it back. No axiom states or reaches them
+  (`etc/tcb-baseline.txt` names none; `Defrag` is not linked); untrusted.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 10); applied, untrusted.
+
+### 2026-12-18, #92 landing 2b-1, defrag-proof (crash mode): the inode into the generation, m1's `inoCur` share, and the open window it leaves (branch `defrag-crash/2026-12-18`; RECORD, before the edit; nothing built)
+
+- **Approved (coordinator-E, #92, 2026-12-18).** Landing 2b is split: 2b-1 is Amendment 3's (a) and (d), with no
+  change to the swap; 2b-2 is (b) and (c). For (a): the shim `BModeF.at md i0` keeps its signature with the inode
+  vestigial (docstring says so; a plan cleanup task removes it later), and `BMode.tagOf` returns the crash flag. For
+  (d): m1 keeps ¼ of `inoCur` beside the body's `osNames ½`; code's `bPathQ ½` keeps the other ¼ of the path's half;
+  the share is indexed by the backend's virtual name; the phases with no open backend have no share. Row 6 lends the
+  body's `osNames ½` and that quarter together to `Defragment`.
+- **Specs and definitions (proposed; untrusted).**
+  - `BMode.crash` and `cmtBodyK`, `cmtBodyLast`, `cmtInvLastR`, `cmtInvKc`, `cmtInvKcH` lose `i0`; each crash case
+    holds `∃ i, inoCur γ.db ¼ i ∗ dbCrashKeep γ.db i …` (`dbFileDurC i …` in the closed case); `dbCrashKeep` keeps its
+    signature. `bModeTag γ (t : Bool)`; `tagIno` deleted; `bClosedM γ true D := recClosedAt γ D`.
+  - `dbRestF`/`dbRestS`/`bClosed`: `inoCur ¼` (was ½). `bPath_join` needs only agreement, so `bClosed`'s ¼ suffices.
+  - Plain mode's quarter (proof choice): the plain `cmtInv` gains a second invariant `inv inoN (∃ i, inoCur γ.db ¼ i)`
+    (so `cmtBody` and its ~25 openers are untouched); plain `finishDefrag` opens it to update `inoCur` at the rename
+    (three pieces: path ½, `dbRestS` ¼, the plain invariant's ¼). Crash `New`'s post gives the caller `inoCur ¼`
+    (was ½).
+  - m1 (proof choice, a deviation from "beside `dataDbName`" in where the share sits, not in the layout): the share is
+    in `dataBkOpen g o i0` (the body's "backend open" keep, held exactly in the phases with an open backend: `moved`,
+    `run true`, `live _ false`), so no `inoCur`-free variant of `dataDbName` is needed; the pin `g.γpk` records the
+    share's ghost name in place of the inode (`GName × GName × DataO`; `bkHandle` ties it to `γb.db.ino`).
+- **Defect found (design gap; not in Amendment 3).** From bbolt's commit point inside a crash-mode open to the return
+  of `New`, no crash-surviving `inoCur` share can reach m1:
+  - `inoCur` is allocated after bbolt's commit (`vdb_alloc`, `InvNew.lean` `newOutM`'s docstring), and all of it is
+    code's until `New` returns;
+  - inside `New`, the open's record moves from `recInv`'s first case into its second, `cmtInvKcH γ … i0 …`
+    (`InvNew.lean:291`), and Go steps of `New` follow before it returns;
+  - in that window the body is at `ropen` (restart) or `opened` (first start); its crash goes through
+    `dataRec_crash` → `bkRecTok_crash` → `bkRecAt_crash`, which opens `recInv`'s moved case and then the commit
+    invariant; after (a) it finds `∃ i, inoCur ¼ i ∗ dbCrashKeep i`, and with no share at the body it cannot show
+    `i = i0`, the inode the durable name `db` names (`dataRec_crash`'s `hent`, needed by `backend.dbCrash`). The same
+    holds for the server's crash image (`InvCrashImage.lean`, `CrashImageK`) and `DataLeftCrash`, which use
+    `bkRecTok_crash` too.
+- **Proposed fix (untrusted; for coordinator-E before it is built).** `New` deposits m1's quarter in `recInv`'s moved
+  case, guarded by a flag the opener's body holds from the commit point:
+  - `recInv`'s moved case: `… ∗ cmtInvKcH γ … ∗ ((ghostVar gq ½ false ∗ inoCur γ.db ¼ i0) ∨ ghostVar gq ½ true)`;
+    `bkRecAt` records `gq`;
+  - the crash-mode `newFileM`'s update (its `osAUnc` post, at the commit) also gives the caller `ghostVar gq ½ false`
+    (a text change of the proved `New.spec`'s pre-side resource `newFileM`, untrusted; no axiom states it; the
+    bootstrap axioms reach it only through definitions);
+  - m1's `dataBkROpen`/`dataDbOpened` (and the server's crash-image slot) hold `ghostVar gq ½ false`, so
+    `bkRecAt_crash` from them finds the share in `recInv` and agrees `i = i0`;
+  - the body's `ropen → run true` step (`dataBody_ropen_run`, and the first start's `opened → moved`) takes the share
+    out of `recInv` with its flag half (both halves set to `true`) into `dataBkOpen`; `New`'s post then gives code
+    only `bPathQ`'s ¼ of the path's half.
+  Size: +400–700 lines over the 2b-1 estimate (`InvNew` record move and crash law, `newFileM` and its two crash
+  callers' `Qc`, m1's `ropen`/`opened` rows and steps, `InvCrashImage`, `DataLeftCrash`).
+- **Alternative** (not recommended): allocate `inoCur` inside bbolt's commit step (the `osAUnc` the caller fires), so
+  `Qc` gets the share directly; it reorders `vdb_alloc` before the names exist and touches the open glues.
+- **Polarity.** All untrusted proof definitions and proved specs. No axiom's text changes. Fingerprints of the four
+  `bootstrap.wp_proof*` axioms move through `newPostKM`, `bModeTag`, `isBackend*` and `newFileM`.
+- **Crash and m1 files.** About 80 (167 mention the crash names or `i0`); none edited yet.
+
+Decision: pending (coordinator-E): the window fix above.
+
+### 2026-12-18, #92 landing 2b-1: the open window's fix as built: `newFileM`, `recInv`, `bkRecAt` and the flag `gq` (RECORD, before the edit)
+
+- **Approved** (coordinator-E, #92, 2026-12-18): the previous entry's fix (the flag `gq`, the quarter parked in
+  `recInv`'s moved case, the take at `ropen → run true` and `opened → moved`), the plain mode's `inoN` invariant,
+  m1's share in `dataBkOpen` with `g.γpk` recording its ghost name. Not allocating `inoCur` inside bbolt's commit.
+- **Where `gq` comes from (proof choice).** `New` allocates it at the commit point, with the record's handoff
+  `recInv` (bbolt's commit inside `bolt.Open`), and gives one half to the opener in the update's post, beside
+  `bkRecAt`: the opener's `Qc` receives `∃ gq, bkRecAt … gq ∗ ghostVar gq ½ false`. So the mode (`BMode`) and its
+  72 construction sites are unchanged. m1 records `gq` in the record's pin `γpr` (`(i0, D, γo, gq, o)`), so the
+  body's half and the registered handle name the same flag.
+- **Text changes (untrusted; proved specs and proof definitions).**
+  - `newFileM`'s crash arm (the opener's resource in the pre of `backend.New.spec`, `newBackend.spec`,
+    `storage.OpenBackend`/`OpenSnapshotBackend`/`RecoverSnapshotBackend`'s specs): its update's post at the commit
+    gives `∃ gq, bkRecAt … gq ∗ ghostVar gq ½ false` (was `bkRecAt …`).
+  - `recInv γd i0 D KB gh P W Pk IC Out gic gout γt gq`: the moved case gains
+    `∗ ((ghostVar gq ½ false ∗ inoCur γ.db ¼ i0) ∨ ghostVar gq ½ true)`.
+  - `bkRecAt … γt P W Pk gq` (the extra name), `bkRecTok … γt gq`; `bkRecAt_crash`/`bkRecTok_crash` take
+    `ghostVar gq ½ false` (kept) and give the record at `i0` in every arm.
+  - A take law `recInv_take`: `bkRecAt … gq ∗ ghostVar gq ½ false ∗ (the opened commit invariant at γ)` ⊢
+    `|={⊤}=> ghostVar gq ½ true ∗ inoCur γ.db ¼ i0`.
+  - `newOutM` (crash): `inoCur γ.db ¼ i0` (was ½), code's quarter for `bPathQ`.
+- **Go order.** `newFileM`'s update fires at bbolt's commit inside `bolt.Open`, inside `backend.New`
+  (`backend.go` `newBackend` → `bolt.Open`), so `New` holds the opener's `gq` half and the quarter it parks from that
+  point; the take needs `dataBkOpen`'s pin `γpk`, which registers the commit invariant `New` returns (`newOutM`'s
+  `cmtInvKc`, `dataPin_addPk`), so it is after `New` returns, in both the restart (`ropen → run true`) and the first
+  start (`opened → moved`).
+- **Axiom check (2026-12-18).** No axiom's statement text, nor the text of a `.spec` an axiom names, mentions
+  `newFileM`, `recInv` or `bkRecAt` (`scripts/axtext.py` over the branch: only the false positive
+  `bridge.New.wp_proof`, which names `bridge.New.spec`). The bootstrap axioms reach them only through definitions.
+- **Crash and m1 files.** Every opener of a crash-mode backend threads `gq` from its update's post into what it
+  keeps: m1's restart and first start (`robust/DataRestartOpen`, `DataBootF`, `DataFirstOpen`, m1's `DataBorn*`), the
+  server's crash image slot (`InvCrashImage`) and `DataLeftCrash`.
+
+- **Refinement while building (proof choices; 2026-12-18).**
+  - *The mode keeps its inode, vestigial.* `BMode.crash`'s `i0` and the tag's `some i0` stay (the file the open
+    opened, a historical fact nothing reads as the current file); `tagIno` is deleted, `bModeTag` holds no file fact,
+    and the tag means the crash flag. This keeps ~190 tag binders and ~400 `none`/`some` matches over the tag in 64
+    files unchanged (a `Bool` tag would touch them all). Cleanup task in the plan: the tag a `Bool`, `BModeF` the mode.
+  - *The flag records the share's ghost name.* `gq : ghostVar (Option GName)`, `none` until the take, `some γi` after
+    it, `γi` the ghost name of the taken quarter (`γ.db.ino`). `recInv`'s record case holds `gq ½ none`; its moved case
+    `(gq ½ none ∗ inoCur γ.db ¼ i0) ∨ gq ½ (some γ.db.ino)`. The opener's side is `recFlag gq i0 := gq ½ none ∨ ∃ γi,
+    gq ½ (some γi) ∗ ghostVar γi ¼ i0`: with it, `bkRecAt_crash` agrees the record's inode with `i0` whether or not the
+    quarter was taken (the moved case's `γ` is existential, so the flag's value is what ties the taken quarter to it).
+  - *m1 reaches the record through the record's pin in every open phase.* `dataBk_crash` goes through `recInv`
+    (`bkRecAt_crash`), as `dataRec_crash` does, so the body keeps the record pin `γpr` (now with `gq`) and
+    `recFlag` in `moved`, `run true` and `live _ false` (`dataBkOpen`); the commit invariant's pin `γpk` keeps its type.
+    The take (`recInv_take`) is best effort in 2b-1 (`recFlag` in, `recFlag` out); 2b-2's swap needs it taken and adds a
+    persistent "moved" witness to `New`'s post.
+  - *Closed files.* `cmtKc_take`/`cmtKc_takeAt`/`cmtKc_untake` give and take `∃ i, inoCur γ.db ¼ i ∗ dbFileDurC i D`.
+
+Decision: approved in substance (coordinator-E, 2026-12-18); the placement of `gq` in the mode is a proof choice.
+
+### 2026-12-18, #92 landing 2b-1: the parked quarter in the tag, no flag (RECORD, before the edits; supersedes the previous entry's "as built" refinement where they differ)
+
+- **Defect in the previous design (found while building).** The closed file's take (`cmtKc_take`, at the stale open's
+  rename in `robust/DataRestartOpen.lean` and the server rows' `.recover` rename in `KBStep.lean`) needs the closed
+  file's inode to be the one the name `db` names, which the rows tie to the inode the open opened (`B.i0`, the mode's
+  `i0`). After (a) the commit invariant's closed case holds `∃ i, inoCur γ.db ¼ i ∗ dbFileDurC i …`, and nothing the
+  takers hold agrees `i` with `i0`: the flag `gq` of the previous entry lives in the record's handoff (`recInv`), whose
+  moved side names its generation only existentially, and `New`'s post cannot tie that generation to its own `γ`
+  (the opener's update post and `New`'s post meet only in the caller's `Qc`/`Qo`). Two designs were tried on paper: a
+  "moved" witness in `New`'s post keyed by the move's ghost name (works, but every taker and the restart laws would
+  need it threaded from `New`'s post), and the one below.
+- **Proposed and built (proof choice; untrusted).** The opener's quarter (Amendment 3 (d), m1's) is parked, for the
+  backend's life in 2b-1, in an invariant of its own keyed by the database: `tagIno γv (some i0) := inv inoMN
+  (inoCur γv ¼ i0)` (`InvBackend.lean`; `tagIno γv none := True`). `tagIno` is back in `bModeTag` (so every holder of
+  the backend's tag, `isStopChansM`, the restart laws and the rows, keeps its text), with this new meaning: no longer
+  "the generation's bbolt file is `i0`" (`boltIno`, now inside the commit invariant's record) but "the opener's quarter
+  of the current file is parked at `i0`", from which any other share agrees (`tagIno_agree`). `New` allocates it after
+  `vdb_alloc` (after bbolt's commit, before `New` returns: no allocation inside the commit), from the path side's half
+  (code's quarter stays in `newOutM`'s crash arm, `inoCur ¼`, for `bPathQ`). `recInv`'s moved side carries
+  `tagIno γ.db (some i0)`, so `bkRecAt_crash` agrees the moved record's file with `i0` (the commit invariant opened
+  inside the record's handoff's forward link, the parked quarter's invariant inside it). No flag `gq`, no `recFlag`,
+  no record pin change in m1: nothing takes the quarter in 2b-1 (the previous entry's "best effort" take), so nothing
+  needs to know whether it was taken. 2b-2's crash swap must make the quarter takeable (the take at `ropen → run true`
+  and `opened → moved`, with a flag as in the previous entry) since the swap moves `inoCur` whole.
+- **Deviation from the approved constraint "the tag's `some i0` vestigial".** The mode's `i0` (`BMode.crash`) stays
+  vestigial (nothing in the mode or the commit invariant reads it); the tag's `some i0` keeps a meaning, through
+  `tagIno`: the opened file, at which the opener's quarter is parked. The takers need it (above). Docstrings
+  (`BModeF.at`, `bModeTag`, `tagIno`) say so.
+- **Text changes (untrusted).**
+  - `backend.backend.finishDefrag.spec` (proved; no axiom names it): its pre gains `inoInvP γ.db` (the plain mode's
+    quarter's invariant, which `isBackend`'s plain `cmtInvMH` holds beside `cmtInv`), so that the rename moves all of
+    `inoCur` (path ½, `dbRestS` ¼, the invariant's ¼).
+  - `cmtKc_take`/`cmtKc_takeAt` (proof lemmas): `+ tagIno γ.db (some i0)` and the parked quarter's namespace in the
+    mask; output `+ inoCur γ.db ¼ i0` (the commit invariant's quarter, which `cmtKc_untake` takes back).
+  - `tagIno`'s body (above): the restart spec's laws (`bootstrapBackendRestartAt.lean`, proved; no axiom states
+    them) keep their text `tagIno γo.db (md0.at i0).tagOf -∗`, with the new meaning.
+  - `recInv`'s moved side `+ tagIno γ.db (some i0)`; `newOutM`'s crash arm `inoCur ¼` (as the previous entry).
+- **Polarity.** All proof definitions and proved specs; no axiom's text changes. Fingerprints move through
+  `bModeTag`/`tagIno`, `isBackend*`, `newPostKM`, `newOutM`, `recInv`.
+
+Decision: proof choice (untrusted), recorded for coordinator-E with the deviation above.
+
+### 2026-12-18, #92 landing 2b-2: the takeable quarter (phase 1; RECORD, before any spec edit; branch `defrag-crash2/2026-12-18`)
+
+- **Defect carried from 2b-1.** The opener's quarter of `inoCur` is parked for the backend's life
+  (`tagIno γv (some i0) := inv inoMN (inoCur γv ¼ i0)`), so no swap can move `inoCur` whole (Amendment 3 (b)).
+- **Proposed (proof choice; untrusted).** Park the quarter against an exchange token that the opener chooses and keeps:
+  - `inoPark γv i0 gq := inv inoMN (inoCur γv ¼ i0 ∨ token gq)`;
+  - the opener's share: `inoHold γv i0 gq i := inoPark γv i0 gq ∗ ((token gq ∗ ⌜i = i0⌝) ∨ inoCur γv ¼ i)`.
+
+  Proved standalone in `Proof/go_etcd_io/etcd/server/v3/storage/backend/InoHold.lean`, which nothing imports yet:
+  - `inoPark_alloc`, `inoHold_init`;
+  - `inoPark_agree`, `inoHold_agree`;
+  - `inoHold_take`, `inoHold_of_cur`;
+  - `inoHold_swap`, the swap's exchange: the holder's lent share, code's `bPathQ` quarter, `dbRestF`'s quarter and the
+    commit invariant's quarter move to the renamed file, and the holder's share is given back there.
+
+  There is no separate take at `ropen → run true`: the swap is the only exchange.
+- **Text changes it implies for phase 2 (not made).**
+  - `BModeF.crash`/`BMode.crash`: `+` the token's name `gq` (the opener chooses it, as it chooses `γt`).
+  - `bModeTag`: without `tagIno`.
+  - `recInv`'s moved side: `inoPark γ.db i0 gq` in place of `tagIno γ.db (some i0)`.
+  - `newOutM`'s crash arm: `+ inoPark γ.db i0 gq`.
+  - `bkRecAt_crash`/`bkRecTok_crash`: `+ token gq` (kept).
+  - `cmtKc_take(At)`/`cmtKc_untake`: `inoHold` in place of the tag.
+  - m1: `dataBkOpen` holds `inoHold`; its openers allocate `token gq`; `SrvRowsB` records `gq`.
+- **Polarity.** All of these are proof definitions and proved specs. The bootstrap axioms reach `recInv` in a positive
+  position, through `newFileM`'s update post:
+  - against `e325483a892`, the change weakens it (`inv (A)` becomes `inv (A ∨ token gq)`);
+  - against `origin/lean`, it is part of what 2b-1 added (pending approval).
+
+  To be re-checked on the built text in phase 2.
+- **Alternatives rejected** (plan, "Landing 2b-2"):
+  - a name allocated by `New`: it cannot be tied between the update's post and `New`'s post without a moved witness;
+  - reusing `γt`: the crashed side consumes it, and so does the closed file's take;
+  - a view variable: the opener cannot allocate it at `i0` before the open.
+
+Decision: pending (coordinator-E): the form above, and phase 2's size (estimate 1800–2900 lines, at or above the bound).
+
+### 2026-12-18, #92 landing 2b-2 stage 1: the quarter rewired onto `inoPark`/`inoHold` (RECORD, before the edits; branch `defrag-crash2/2026-12-18`)
+
+- **Approved** (coordinator-E, #92, 2026-12-18): option (i). Landing 2b-1 goes together with stage 1, the rewiring of
+  the quarter (the previous entry's "text changes it implies"). `Defrag` stays plain-only (`bModeTag γ none`). The crash
+  chain (the swap laws, the keep-open stop, `finishDefrag`, a mode-generic `Defrag`) is landing 2b-3.
+- **Text changes (untrusted; proof definitions and proved specs).**
+  - `BModeF.crash`/`BMode.crash`: a new field `gq`, the name of the opener's exchange token, chosen by the opener (as
+    `γt` is).
+  - `bModeTag γ t`: `tagIno` leaves it, so the tag is the crash flag and its names again (Amendment 3 (a)). `tagIno` is
+    deleted. 2b-1's deviation ("the tag's `some i0` is not vestigial") is withdrawn.
+  - `recInv`'s moved side: `inoPark γ.db i0 gq` in place of `tagIno γ.db (some i0)`.
+  - `newOutM`/`newOutMH`'s crash arm: `+ inoPark γ.db i0 gq`. `New` parks the path side's quarter with
+    `inoPark_alloc`.
+  - `bkRecAt_crash`/`bkRecTok_crash`: `+ token gq`, kept.
+  - `cmtKc_take(At)`/`cmtKc_untake`: `inoHold γ.db i0 gq i` in place of `tagIno γ.db (some i0)`, given back.
+  - m1: the openers allocate `token gq` beside `token γt`; `dataBkOpen` holds `inoHold`; `SrvRowsB` records `gq`.
+- **Polarity** (to be re-checked on the built text). The bootstrap axioms reach `recInv` through `newFileM`'s update
+  post (positive): `inv (inoCur ¼ i0)` becomes `inv (inoCur ¼ i0 ∨ token gq)`, a weaker claim. `bModeTag` in
+  `newPostKM` (positive) loses `tagIno`, also weaker.
+
+- **As built** (2026-12-18, branch `defrag-crash2/2026-12-18`; proof choices unless marked).
+  - `inoPark`/`inoHold` and their laws live in `InvBackend.lean` (where `tagIno` was); `InoHold.lean` is gone.
+  - `bkRecAt_crash`/`bkRecTok_crash` take `token gq` and give it back (`token gq ∗ …`): m1's body keeps its token
+    across the record's crash law. `bkRecAt_crash_self` is the law for a mode whose `gq` is its `γt` (below).
+  - **The take, generic** (deviation, accepted by coordinator-E): `cmtKc_takeAtA`/`cmtKc_takeA` take any resource `A`
+    that agrees the current file with `i`; `cmtKc_takeAt`/`cmtKc_take` are its instances at `inoHold γ.db i0 gq i`, and
+    **`cmtKc_takeTok`/`cmtKc_takeAtTok`** its instances at `inoPark γ.db i0 gq ∗ token gq`, for holders that keep the
+    token inside an invariant and must have it back on an abort (the server's rows at `.recover`'s rename, `KBStep`;
+    m1's body at the stale open's rename, `DataRestartOpen`). `cmtKc_untake` is unchanged (it never took the tag).
+  - **The server's rows hold the token, the keep holds `inoHold`** (deviation, accepted): `SrvRowsB` gains `γgq`,
+    `γgq1` (the kept open's and the snapshot open's token names; `srvRowsInit_ofImage` allocates `token γgq` and sets
+    `γgq1 := γgq`, as `γt1 := γt`); `srvBkRowT` holds `token B.γgq` beside `token B.γt` (settled, open0, stopped) and
+    `token B.γgq1` beside `token B.γt1` (open1); `srvBkRowP`'s records at `B.γgq`/`B.γgq1`; `srvRecLaw`'s and
+    `srvRecLawK`'s `Kp` is `token B.γt1 ∗ token B.γgq1`; the old backend's park comes from `openOutM`. The keep `KeepB`
+    (and `MemberBackendF0I`'s copy) holds `inoHold γ.db k.i0 gq k.i0` (`gq` existential) in place of the tag.
+  - **`bkOpenRow` gains `gq`** (deviation, accepted): `∃ … γt gq, bkRecAt … γt gq … ∗ token γt ∗ token gq`.
+  - The first start: `SrvKN` gains `γoq` (the first open's token name), threaded beside `γo` through `dbOpenF`,
+    `dataDbRow`, `dataKeepF` and `srvKeepAt`'s tie; `dbOpenF`'s `bkRecTok … γo γoq`; the `e` flip
+    (`srvKeepFirst_flipE`) forms `inoHold` from the open's `inoPark` and the row's token and gives it to the keep law.
+  - **`bootstrapContractK`'s statement changes** (an open law of the per-machine crash-safety theorem,
+    `etcdBootCOff_holds`'s `hBK`): it quantifies `gq` beside `γt`, requires `gq = kp.γoq` beside `γt = kp.γo`, its
+    pre gains `token gq` beside `token γt`, the mode is `srvFirstMd … γt gq`, and its law `srvOpenKbLaw … γt gq`
+    takes `inoHold γB.db k.i0 gq k.i0` in place of `tagIno γB.db (some k.i0)`. (The m1/crash-line owners: the
+    contract's instance must allocate and pass `token kp.γoq`.)
+  - `srvOpenKbLaw` (`FirstContractK`), `srvRecLaw` (`CrashContractK`): see above; `srvBootMd0/1` at `B.γgq`/`B.γgq1`.
+  - m1 (`robust/`): `DataO` and `DataG` gain `γq` (the open's token name; `DataG.o`'s); `dataMdO`'s `gq := o.γq`;
+    `dataLive o` holds `token o.γq` beside its one-shot (every body arm with an open holds its `dataLive`), so the body
+    is the holder in the token form; `bkHandle` holds `inoPark γb.db i0 o.γq`, `recHandle`'s record is at `o.γq`.
+    `dataBkOpen`/`dataBkROpen` unchanged.
+  - **The m1 crash directory's own opens park against their crashed-side token** (deviation: `gq := γt`): DataU's
+    `mfU` (`g.γct`), DataBorn's `openSeedMd` and `dataOpenUpdC`'s opens (`γo`). Their handles (`bkHandleU`,
+    `recHandleU`, `runHB`, `runHBAt`, `runCrashB`, `backendB`) hold `inoPark γb.db i0 γt`; the crash laws agree with the
+    one token before closing the crashed side (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`). This needs no
+    second token name threaded through DataGU/DataGB and their registries' tuples (88 + 66 sites). It cannot survive a
+    swap (2b-3's plan rejects `γt` as the exchange token): if 2b-3 swaps these backends, they get a name of their own.
+  - The restart spec's recovery laws and `bootPathLaw`/`dataPathLaw` drop the tag premise; the park comes from
+    `openOutM`'s crash arm. `bClosedM γ (some _) D := recClosedAt γ D`.
+  - The first start's slot key and allocation: `srvKeyF` gains `γoq` (`… ∧ k.γoq = γoq`); `srvMemberDir`'s fresh
+    arm quantifies `γoq` and holds `token γoq` beside `token γo`; dist's slot allocation (`MemberCrashBoot`,
+    `robust/SlotRealize`) allocates it; `srvKeepFirst_alloc`'s key premise gains `k.γoq = γoq`.
+  - m1 `robust/`: `dataOpenUpdG`/`dataOpen0K` take the mode's `gq` (`g.o.γq`, `m.γq` at a live install's open); the
+    restart's certificate laws (`dataIcLaw`, `BootRestartComp`) are at `.crash … γo g.o.γq`.
+  - The born store's `backendB` (`DataBornFreshUI`) holds the parked quarter beside its commit invariant
+    (`inoPark γB.db x.2.1 x.1`), which `Finalize` hands to `runHBAt` (until then from `newPostKM_tag`).
+Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.
+
+### 2026-12-18, #92 landing 2b-2 stage 1: deviation 1 withdrawn: the m1 crash directory's opens get their own token name (RECORD, before the edit)
+
+- **Question (coordinator-E).** Stage 1 as built parks the m1 crash directory's own opens against their crashed-side
+  token (`gq := γt`). Those opens are DataU's `mfU`, DataBorn's `openSeedMd` and `dataOpenUpdC`. 2b-3's plan rejects
+  `γt` as the exchange token, so a backend parked this way cannot be swapped. Can 2b-3 swap one of them?
+- **Answer: yes, every one of them.** They are the crash-dev v2 representations of the server's own backend file
+  `member/snap/db`:
+  - DataU's `mfU` is the first start's `OpenBackend` (`bootstrap.go`'s `bootstrapBackend`,
+    `be := serverstorage.OpenBackend(cfg, beHooks)`).
+  - DataBorn's opens are the restart's `OpenBackend`, and the reopen after `RecoverSnapshotBackend`'s rename
+    (`storage/backend.go`'s `OpenSnapshotBackend`). `openSeedMd` is the call `wp_openSeed` makes at
+    `bootstrapBackend`'s open, and `dataOpenUpdC` is the first open's update.
+  - That backend is the server's: `NewServer` sets `srv.be = b.storage.backend.be` (`server.go`), and
+    `EtcdServer.Defragment` runs `s.be.Defrag()` (`server.go`). `bootstrap.go` itself may call `be.Defrag()` on it
+    before serving (`maybeDefragBackend`). Line numbers are from etcd server v3.8.0-alpha `14eeb37c0bb9` in the module
+    cache; the pinned fork has the same calls.
+- **Change (proof choice; untrusted).** Each of these opens gets a token name of its own, which the opener allocates
+  (`token gq`) beside `γt` and keeps.
+  - `DataGU` (m1's `DataUBase`) and DataBorn's generation structure gain the name.
+  - The handles (`bkHandleU`, `recHandleU`, `runHB`, `runHBAt`, `runCrashB`, `backendB`) park at it.
+  - The single-token crash laws (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`) become the two-token forms.
+  - This threads the name through DataGU's and DataGB's registries' tuples (the 88 + 66 sites the as-built note
+    avoided), so that 2b-3 does not redo the m1 structures.
+- **As built, part 1 (2026-12-18; full build green).** DataU's open has its own name: `DataGU.γcq`, allocated with
+  `γct` (`DataUAlloc`), held beside `token g.γct` in code's pre-open rows (`dataCodePreU*`, `dataOpenInU`,
+  `dataOpenInFSU`) and beside the body's `dataDbOpened`/`dataBkOpen` in the `opened`/`moved` arms; `mfU`'s
+  `gq := g.γcq`; `DataGU.toG`'s `γq := g.γcq`, so the handles (`bkHandleU`, `recHandleU`, pinned at `g.toG.o`) park at
+  the pinned open's `γq`; `dataBkU_crash`/`dataRecU_crash` take the second token (the general `bkRecAt_crash`).
+  `dataOpenUpdC`/`dataOpen0KC` take the mode's `gq`.
+- **Not built yet: DataBorn** (`openSeedMd`, `pendingMd`, `restartPendingMd`, `freshPendingMd`, `dataOpenUpdC`'s born
+  callers): still `gq := γt` (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`). Its opens' token names are per
+  open (code allocates `γo`/`γt` at each open, pinned in `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s
+  `ropen`/`running` views), so a name of their own needs the tuples threaded (the 66 + 3 type mentions, 265 tuple
+  constructions, `BornPh`'s code), estimated 400-700 lines; stopped at the size bound (report to coordinator-E).
+
+
+- **Ruling (coordinator-E, #92, 2026-12-18): DataBorn's opens stay on `gq := γt` in this landing.** DataBorn's opens get
+  their own name at **2b-3 step 0** (estimate 400–700 lines, with the bound raised for that step). The step threads
+  their per-open name through `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views.
+  A per-generation name was considered and rejected: a snapshot install runs the old and the new backend's crash laws
+  together (`applySnapshot` holds both), so one token per generation is likely unsound. Until step 0, a born backend
+  parked at `γt` cannot be swapped, so 2b-3's swap must not be stated over one.
+
+### 2026-12-19, #92 landing 2b-3 step 0: DataBorn's opens get their own exchange-token name, derived from the open's `γt` (RECORD, before the edits; branch `defrag-crash3/2026-12-19`)
+
+- **Ruling being implemented** (coordinator-E, #92, 2026-12-18): DataBorn's opens (`openSeedMd`, `pendingMd`,
+  `restartPendingMd`, `freshPendingMd`, `DataBornRunRen`'s mode, `dataOpenUpdC`'s born callers) stop parking their
+  quarter against their crashed-side token (`gq := γt`) and get a per-open name of their own; a per-generation name is
+  rejected (`applySnapshot` holds two backends' crash laws together).
+- **Change (proof choice; untrusted).** The per-open name is a function of the open's own crashed-side token name:
+  `gqOf γt` (`DataBornStage.lean`), with `gqOf (gnEnc c k) = c`. The opener allocates the pair with `token_alloc_q`:
+  first `token gq`, then `token γt` at a name in the infinite set `{gnEnc gq k | k}` (`token_alloc_strong`), so
+  `gqOf γt = gq` and both tokens are fresh. Every crash mode of a born open is `.crash … γt (gqOf γt)`; the handles
+  (`runHB`, `runHBAt`, the born `backendB`) park at `gqOf x.1`; every born holder of `token γo`/`token γt` (the
+  `ropen`/`running` arms of the representation, `bornROpenF`) holds `token (gqOf γo)` beside it; the crash laws are the
+  two-token ones (`bkRecAt_crash`), the gq token given back and dropped; `bkRecAt_crash_self` goes if no user is left.
+- **Why derived, not threaded.** The plan's estimate (400–700 lines) priced threading a sixth component through
+  `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views (265 tuple constructions). A name
+  determined by `γt` is per open exactly as the threaded one would be (each open allocates its own `γt`, so its own
+  `gq`; two opens, e.g. the old and new backend at `applySnapshot`, have distinct `γt`s and distinct `gq`s, each token
+  held exclusively by its opener), and the tuples, `BornPh` and the registries keep their types. Nothing in the
+  statement of any spec or axiom changes: `openSeedMd` and the pending modes are m1 proof definitions.
+- **Polarity.** No axiom or `.spec` an axiom names mentions the changed definitions (re-checked on the built text,
+  `axdiff`).
+
+### 2026-12-19, #92 landing 2b-3 stage 2: the crash swap entry keeps bbolt's record in a `swapping` case, `Close` at `.inv` through it (RECORD, before building; branch `defrag-crash3/2026-12-19`)
+
+Approved by coordinator-E (#92, 2026-12-19) at 1,100–2,300 lines (stop and report past ~2,500), the design first.
+
+**The point.** Plain `swap_enter_inv` takes `ownDBN db γ.db nm D` (bbolt's `boltState` and `dbRestS`) and moves the
+plain commit invariant from `dbHalfAt` to its swap case. In crash mode the database's durable state is bbolt's crash
+record `dbCrashKeep γ.db i Dl Dc` inside the commit invariant's live case. `finishDefrag` must close that database
+with bbolt's crash-mode `Close` at `.inv`.
+
+**The design (as crash `backend.Close` does today, `bbolt.kvGlue_DB__CloseK`).** Crash `Close` already takes
+`ownDBN db γ.db nm C` from the batch lock's side (bbolt's live state and `dbRestF`). It reaches the record through the
+commit invariant (`cmtInvKcH`'s stopped case, `recTok γ`) by the `.inv` atomic update on
+`bbolt.boltCrashRec gd.names i Dl Dn`. The update turns the record into the closed file `fileHoldsMDurC i C` and
+`recClosedAt γ C`.
+- **Entering the swap** (crash `swap_enter_inv`, inside `unsafeCommit(true)`'s keep-open stop): the swapper takes, as
+  in plain mode, `ownDBN`, `b.mu`'s writer quarter of `genCur`, `dfGen` and the batch lock's open flag. The commit
+  invariant's crash body moves from its live case to a new **`swapping` case**:
+  - the record kept: `inoCur γ.db ¼ i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc`;
+  - the swap's pins: `genCur γ.db ½ none ∗ swpTok γ.db ½ Dc`;
+  - the registrations and the readers' bound as in the live case: `fkRd γ P (Dc, ∅)`, `cmtRegs γ P W Pk Dc`;
+  - the mark `dmarkOk γ P Dc`;
+  - `recTok γ` (the stop's token: `recTokF` is traded as the stop does), so no commit sees a live record.
+- **Closing the old database during the swap**: a swap-case variant of `kvGlue_DB__CloseK`. It is the same bbolt
+  `DB.Close.spec` at `.inv` (no spec changed). Its atomic update reads `boltCrashRec gd.names i Dl Dc` from the swapping
+  case and leaves `inoCur ¼ i ∗ dbFileDurC i Dc ∗ KB Dl Dc` in its place (Amendment 3 (b): the old file closed and
+  durable at `Dc`, the swap's pins and the registrations kept).
+- **Leaving the swap** (crash `swap_back_own`, an aborted defragmentation, and `swap_advance`, the rename's commit and
+  the reopen; stage 3 uses them):
+  - `swap_back_own`: before `Close`, back to the live case.
+  - `swap_advance`: at the rename's commit point, with the caller's hook (stage 3), the four quarters exchanged by
+    `inoHold_swap` from the closed `i` to the renamed temporary file `i1`, which the synced temporary database holds at
+    `Dc`.
+  - After the reopen, bbolt's crash-mode `Open` gives the new record at `i1`, and the case returns to live.
+- **A crash during the swap**: the crashed side's handler (`token γt`) takes the swapping case's content. That is the
+  record at `i` (before `Close`) or the durable file at `i` (after it), both with `KB Dl Dc`, as the stopped cases give
+  today. So `bkKc_crash`/`cmtKc_take*` gain one arm each, read like the stopped arms.
+
+**Spec impact.** No proved spec is weakened. `cmtBodyK`/`cmtBodyLast` gain a disjunct (proof definitions inside
+`isBackend`'s commit invariant, so fingerprints move: reported to coordinator-E before the landing, no `--update`).
+`bbolt.DB.Close.spec`'s `.inv` mode is used as is. A finding that contradicts this stops the stage and is reported.
+
+### 2026-12-19, #92 landing 2b-3 stage 2, amendment 1: the swapping case's record without its share of the generation, the generation pinned by the swap's data (RECORD, before building; branch `defrag-crash3/2026-12-19`)
+
+- **Finding (before building).** As written, the stage 2 design's swapping case holds both `dbCrashKeep γ.db i Dl Dc`
+  and `genCur γ.db ½ none`. `dbCrashKeep` is `∃ gd, genCur γ.db ½ (some gd) ∗ …` (`CrashLaws.lean`), so the two halves
+  of `genCur` would disagree and the case would be empty. The intent is clear: keep bbolt's record (`boltCrashRec`
+  at the generation's names, `boltIno`) and set the commit invariant's half of `genCur` to `none`, so that every holder
+  of a share at `some gd` refutes the case. That holds for the batch lock's quarter (`CommitK`, `CmtSyncOpen`, crash
+  `Close`) and for `b.mu`'s guard's share (`BeginGlue`). But with `genCur` at `none`, nothing in the case names the
+  generation whose record it is. The swap's `Close` (the swapping-case variant of `kvGlue_DB__CloseK`) needs the
+  record at the names of the database it closes, `gd.names`, from the swapper's `ownDBN`.
+- **Alternatives rejected.**
+  - (a) Keep `genCur ½ (some gd)` in the case. The batch lock's holders could not refute the case by their quarter.
+    Moving more of the generation into the case (⅞, the swapper keeping two sixteenths) refutes the batch lock's quarter,
+    but not a reader's arbitrarily small guard share (`BeginGlue`), which cannot read the record after the swap's
+    `Close` either.
+  - (b) A new ghost name in `VDB`/`BNames` or in the registry tuples. That changes `vdb_alloc`, the registries'
+    tuple type and their ~10 destructurings, for one fact.
+- **Change (proof choice; untrusted).** In crash mode the swap's data carries the generation. The whole `swpTok γv 1 X`
+  (a ghost variable of `Data`, `dbRestF`'s) is retyped at swap entry: a whole `ghostVar` may change its value's
+  type (`ghostVar_retype`, as `dghostVar_retype`), because its value is stored as its encoding. It becomes
+  `swpGen γv 1 (Dc, gd)` (`Data × Gen`), split in halves, one in the case and one with the swapper. It is retyped back
+  to `swpTok γv 1 Dc` when the swap ends. The swapping case (`cmtSwapL`/`cmtSwapK`, `InvBackend.lean`) is:
+  `genCur γ.db ½ none ∗ recTok γ ∗ ∃ Dc Dl i gd, swpGen γ.db ½ Dc gd ∗ inoCur γ.db ¼ i ∗
+  (dbSwapRec γ.db gd i Dl Dc ∨ dbFileDurC i Dc) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ∅) ∗ cmtRegs γ P W Pk Dc ∗
+  dmarkOk γ P Dc`.
+  - `dbSwapRec γv gd i Dl Dc` (`CrashLaws.lean`) is `dbCrashKeep` at the generation `gd`, without its share of `genCur`.
+  - The right disjunct is the old file after the swap's `Close`, durable at `Dc`.
+  - `Last Dc` is the private row's certificate, kept for the way back to the live case. `cmtSwapK` is `cmtSwapL` at
+    `Last := True`.
+  - It sits between the live and the stopped cases: `cmtBodyK = live ∨ cmtSwapK ∨ stopped`.
+  - It differs from the design in two ways. It holds `swpGen ½ (Dc, gd)` where the design has `swpTok ½ Dc` (the
+    same data, with the generation). It holds `dbSwapRec` where the design has `dbCrashKeep`.
+- **Crash handlers.** A handler taking the content gets the swapping case's record, in bbolt's names
+  (`∃ γr, dbCrashKeepR γr i Dl Dc`, what `dbCrashKeep_R` gives), or its durable file, both with `KB Dl Dc`
+  (`cmtSwapK_crash`). Handlers whose local result names `dbCrashKeep` state it in the `R` form instead.
+- **No proved spec weakens.** `cmtBodyK`/`cmtBodyLast` are proof definitions inside `isBackend`'s crash commit
+  invariant. Their fingerprints move, and the move is reported to coordinator-E before landing.
+
+### 2026-12-19, #92 landing 2b-3 stage 2, amendment 2: the mark in the crash cases, and the swap's closed bit (RECORD; (A)'s choices as built, (B)'s before building; branch `defrag-crash3/2026-12-19`)
+
+Proof choices (untrusted); no proved spec weakens, no `Spec/` statement changes.
+
+- **(A) The mark in the crash commit invariant**, as the plan's step (A) asked:
+  - `dpdHalf` (the batch lock's half of the delete variable) loses its mode disjunct (`dpdPlain γ ∨ dpdCrash γ ∗ ½`):
+    in both modes the other half is the commit invariant's (`dmarkOk`). `dpdPlain`, `dpdCrash` and their four tag
+    lemmas are deleted (no user left). `dpdHalf_open`'s `if md.tagOf.isNone` goes, and so do those of the commit glue
+    (`kvGlue_Tx__Commit_kvM`); crash `cmtK_commitAU` steps the mark (`dmarkOk_commit`), `cmtK_stopAU` stops it
+    (`dmarkOk_stop`, `dmarkStop_set`), as the plain commit point does.
+  - `cmtBodyK`/`cmtBodyLast`: the live case gains `dmarkOk γ P Dc` after `recTokF γ`; the stopped case gains
+    `dmarkStop γ ∨ crashed` after `bStopped γ`. **Finding:** `cmtKc_untake` (and its copy `cmtKc_untake_hk`) puts a
+    crashed-side take back on the stopped side, where no mark's halves exist any more (the handler dropped them). The
+    `crashed` disjunct covers that case; every opener that needs the halves holds `notCrashed` and refutes it.
+  - The fresh halves (`dmarkFresh`, no generation argument since 2a-bis) move into `cmtFresh`, for both modes;
+    `dmFresh` keeps only the batch lock's share of `genCur`. `cmtInvLastR_alloc` (crash) and `cmt_alloc_plain` take
+    them from `cmtFresh` (`dmarkFresh_ok`).
+  - **Finding:** a safe-range delete (`dpdHalf_del`) must now open the crash commit invariant to set its half, and that
+    invariant's crashed side holds no half. So `dpdHalf_del`, `fkHalf_dl` and `batchGhost_step_dl` become crash-token
+    updates (`|NC={⊤}=>`; plain mode through `ncfupd_of_fupd`), and `UnsafeDelete`'s proof takes the token before the
+    step (`wp_ncfupd`). The stopped case's `crashed` arm is refuted there.
+  - `RecTokL2.cmtBodyK_l2_to_new` (evidence file, imported by nothing) takes the mark's halves at `none`/`none`.
+- **(B) The swap's closed bit** (before building). The swap's `Close` turns the swapping case's record into the old
+  file, durable (`dbFileDurC i Dc`). `swap_back_own` (back to live) needs the record and the rename step of
+  `swap_advance` needs the file, so the swapper must know which disjunct holds. `swpGen` gains a `Bool`
+  (`ghostVar γv.swp q ((D, gd, c) : Data × Gen × Bool)`, still retyped from `swpTok` at entry and back at the end):
+  `c = false` before the swap's `Close`, `true` after; `cmtSwapL`'s disjunct is `(⌜c = false⌝ ∗ dbSwapRec … ∨
+  ⌜c = true⌝ ∗ dbFileDurC i Dc)`. Alternatives rejected: a second ghost name (a `VDB`/`BNames` field: `vdb_alloc` and
+  every literal), or `recTok` moved into the record's disjunct (the closed witness `recClosed` could then no longer
+  refute the swapping case for the takes in `InvNew`/`DataBornRestartBackend`).
+- **(B) What stage 2 builds of `swap_advance`**: the rename's step (`swap_renameK`: `inoHold_swap`'s four quarters and
+  the case's file moved from `i` to the renamed `i1`). The reopen's step (the case back to live with crash `Open`'s
+  new record) needs `Open`'s record handoff at its commit point (the file goes into `Open` and the record comes out
+  inside one atomic update, `recInv`'s pattern), which is stage 3's `finishDefrag` crash path.
+- **(C) The keep-open stop's crash entry**: `kpOut` is already mode-generic (in crash mode the keep-open stop is an
+  ordinary commit, `cmtK_commitAU`, and leaves `ownDBN`), so it is unchanged; the crash entry is the ghost step after
+  it (`swap_enter_invK`), and `swap_enter_invM` dispatches on the mode for stage 3's mode-generic `defrag*`.

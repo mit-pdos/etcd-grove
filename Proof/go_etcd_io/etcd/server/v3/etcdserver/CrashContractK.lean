@@ -63,14 +63,14 @@ variable [MemStorReg GF]
 which the open's outcome names (the image's file `B.i0`, `specRestartAtM`'s `i0`). -/
 def srvBootMd0 (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
     (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) : BModeF HasLC.hasLC GF :=
-  .crash (KB B.γr) IC0 Out0 gic0 gout0 B.γt rfl (fun Dl Dn => hKB B.γr Dl Dn)
+  .crash (KB B.γr) IC0 Out0 gic0 gout0 B.γt B.γgq rfl (fun Dl Dn => hKB B.γr Dl Dn)
 
 /-- **The snapshot backend's crash-mode opens** (`specRestartAtM`'s `bmJ` at the slot's rows, as dist/crash's
 `srvRecMode`): the new generation's payload `KB B.γr1`, the certificate `IC1` saved at `gic1`, the crashed-side token
 `B.γt1`; (hNS H7, N4 (b1)) without the inode, which the open's outcome names (the renamed file). -/
 def srvBootMd1 (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF) (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn))
     (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) : BModeF HasLC.hasLC GF :=
-  .crash (KB B.γr1) IC1 Out1 gic1 gout1 B.γt1 rfl (fun Dl Dn => hKB B.γr1 Dl Dn)
+  .crash (KB B.γr1) IC1 Out1 gic1 gout1 B.γt1 B.γgq1 rfl (fun Dl Dn => hKB B.γr1 Dl Dn)
 
 theorem srvBootMd0_tagOf (B : SrvRowsB GF) (KB : GName → Data → Data → IProp GF)
     (hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)) (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName)
@@ -100,8 +100,9 @@ def srvStopLaw (Wt : RowPh → IProp GF) : IProp GF :=
   iprop(□ ∀ w : WalPh, Wt ⟨w, .open0⟩ -∗ |NC={⊤}=> Wt ⟨w, .stopped⟩)
 
 /-- **The recovery's mode-specific bundle at the snapshot `(j, Ds)`** (law (L3); `specRestartAtM`'s `□` law at the
-WAL snapshot's pair; dist/crash: `crashK.srvRecLawK`): from the caller's resource `Kp`, the old backend's inode tag and
-the stopped open's output, `bkRecParts` at the rows' share, the snapshot opens' mode `md1`, the frame (code's witness at
+WAL snapshot's pair; dist/crash: `crashK.srvRecLawK`): from the caller's resource `Kp` and the stopped open's output
+(#92 landing 2b-2 stage 1: no longer the old backend's inode tag; the output's parked quarter `inoPark` with the rows'
+token `B.γgq` agrees the old file), `bkRecParts` at the rows' share, the snapshot opens' mode `md1`, the frame (code's witness at
 `⟨w, .open1 j⟩` with its half of the renamed name's claim, dist/crash's `srvOpen1Qc`) and the rename's output (the
 witness at `⟨w, .renamed j⟩` with the shot). -/
 def srvRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Wt : RowPh → IProp GF) (B : SrvRowsB GF)
@@ -109,7 +110,7 @@ def srvRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Wt : RowPh 
     IProp GF :=
   iprop(□ ∀ (w : WalPh) (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams)
       (W Pk : BNames → IProp GF),
-    Kp -∗ tagIno γo.db (some B.i0) -∗
+    Kp -∗
     openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync'
       (fun _ => iprop(Wt ⟨w, .stopped⟩ ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J)))
       B.i0 md0 -∗

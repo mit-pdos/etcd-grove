@@ -7,7 +7,7 @@ and `W*` provenance (`dataR.bootstrapBackend_holdsB_Pr`, `X04.restart_backend_Pr
 Linking tier:
 * **Discharges `hRec` completely (`BornRestartRecDataPr` eliminated):**
   - Pre-allocates replacement ghost names `(γo', γc', gic', gout')` after `bornRestartEntry` (once `g : DataGB` and
-    `js : Ino` are unpacked, before `wp_apply hS`), carrying `Kp := token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1` so
+    `js : Ino` are unpacked, before `wp_apply hS`), carrying `Kp := tokQ γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1` so
     `bmJ`, `QuJ`, `QcJ`, `QrJ` are concrete over `openSeedMd` with `((bmJ p.1 Dn is).at i1).tagOf = some i1` (`rfl`).
   - Uses `openCertBR_bootOpenLawR` for `D0` and `openCertBR_bootOpenLawRF` for `bmJ p.1 Dj`, both at real
     `Pr := srvPr (readNamesAt γ ρo) k0 γA.ph.ls` and `HkOk := fun _ => True`.
@@ -191,14 +191,14 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
   imod dbCertS_restartImgFacts c.γ γ ρo hγcl hγboot hγmt hPin r D0 $$ Hsrl Hkv Hcert0
     with ⟨#Hdb0, %A0, %u0, %hImg0, #HLb0, #Hmv0, #Hpair0, #Hconf0⟩
   obtain ⟨hD0ne, hm0, hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩ := hImg0
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hgic⟩
   imod saved_pred_alloc (GF := GF) Out DFrac.discard DFrac.valid_discard with ⟨%gout, #Hgout⟩
   -- Pre-allocate replacement backend ghost names for the recovery arm (once `g` and `js` are known)
-  imod token_alloc (GF := GF) with ⟨%γo', Ho'⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo', Ho'⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc', Hcap', -⟩
   let Out' : Data → IProp GF := fun D => monoNatLbOwn γc' (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -249,7 +249,7 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
     ihave #Hsy := kbStageB_syncCap (GF := GF) c γc g.γb r
     dsimp only [md0, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qc0 (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   -- First open's `bootOpenLawR` at real `Pr := srvPr γr k0 γA.ph.ls` via `openCertBR_bootOpenLawR`
@@ -293,7 +293,7 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
       runHBAt c L γf g.γb (γo, i0, r, γc) γoB ∗
       recClosedAt γoB D0')
   let Rk : IProp GF := iprop(£ 1 ∗ £ 1 ∗ £ 1)
-  let Kp : IProp GF := iprop(token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
+  let Kp : IProp GF := iprop(tokQ γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
   have hS := hSpecVse γw γd γf N γ.cl D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
     (fun _ _ => iprop(True)) PrA (fun _ => True)
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
@@ -329,13 +329,15 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
     isplitl [Hlc1 Hlc2 Hlc3]; · dsimp only [Rk]; iframe Hlc1 Hlc2 Hlc3
     isplitr
     · -- Uniform recovery wand (`uint.Z (metaIdx D0) < uint.Z p.1`)
-      iintro %p %i0 %γoB %P0 %W0 %Pk0 %γA0 %π0 %Hk0 ⟨%hlt, -⟩ Htk #Hpp ⟨Hlc1, Hlc2, Hlc3⟩ ⟨Ho', Hcap', Hlc4⟩ #Htag Hout Hlc5 Hnc
+      iintro %p %i0 %γoB %P0 %W0 %Pk0 %γA0 %π0 %Hk0 ⟨%hlt, -⟩ Htk #Hpp ⟨Hlc1, Hlc2, Hlc3⟩ ⟨Ho', Hcap', Hlc4⟩ Hout Hlc5 Hnc
       isimp only [storage.openOutM, md0, openSeedMd] at Hout
-      icases Hout with ⟨#Hci, ⟨%oc, ⟨Hv, Hpc⟩, Hname⟩, -, HinoP⟩
+      icases Hout with ⟨#Hci, ⟨%oc, ⟨Hv, Hpc⟩, Hname⟩, -, HinoP, #Htag⟩
       ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) γoB $$ []
       · iunfold runHBAt
         iexists P0, W0 γoB, Pk0 γoB, gic, gout, Hk0 γoB, PrA (γA0.withPh (futPhys π0 γoB))
-        iExactEq Hci; rfl
+        isplitr
+        · iExactEq Hci; rfl
+        iexact Htag
       have hltN : uint.nat (metaIdx D0) < uint.nat p.1 := by
         dsimp only at hlt; have := uint_nat_eq (metaIdx D0); have := uint_nat_eq p.1; omega
       have hp_ne : p.1 ≠ W64 0 := by intro h0; rw [h0] at hltN; simp at hltN
@@ -344,7 +346,6 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
         $$ Hs HclB Hv Hpc Hrun [Hname] Htk Hlc1 Hlc2 Hlc3 Hnc
         with ⟨Hnc, Hname, -, #HdirJ, -, %Dj, %js', %isrc, Hv, #Hip, #Hlit, #HimgJ, #HsvJ, Hheld⟩
       · iExactEq Hname; rfl
-      isimp only [md0, openSeedMd, BModeF.at, BMode.tagOf] at Htag
       ihave Hbp := dataBPathQU γoB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
       · iframe HinoP; iExactEq Hname; rfl
       ihave #HsrvJ : srvImageM c.γ p.1 Dj $$ []
@@ -424,24 +425,24 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
     iunfold bootBackendRowsRX at Hrows
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [hbeTrue, cond, storage.openOutM, md0, openSeedMd] at Hpath
-    icases Hpath with ⟨#Hci, ⟨%oc, ⟨Hv, Hpc⟩, Hname⟩, -, HinoP⟩
-    ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
-    · iunfold runHBAt
-      iexists d.P, mvcc.api.mvccW d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
-        gic, gout, Hk0 d.γB, PrA γA
-      iExactEq Hci; rfl
-    imod bornROpen_runName_closed c img eqD L g γd γf (WLb L γf) js i0 γo γc r (some D0) D0 d.γB
-        (config.snapDirOf cfg.DataDir') htrans
-      $$ Hs HclB Hv Hpc Hrun Hlc1 [Hname] Hnc with ⟨Hnc, Hname, #Hfl, #Hdir, -, Hv⟩
-    · iright; isplitr; · ipureintro; simp
-      iExactEq Hname; rfl
+    icases Hpath with ⟨#Hci, ⟨%oc, ⟨Hv, Hpc⟩, Hname⟩, -, HinoP, #Htag⟩
     isimp only [md0, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
     iunfold bootBackendNewInM at Hnew
     icases Hnew with ⟨Hnk, Hck⟩
     iunfold backend.newPostKMIn at Hnk
     icases Hnk with ⟨Hnk1, #Hsc, Hnk3⟩
-    ihave #Htag : tagIno d.γB.db (some i0) $$ []
-    · iapply isStopChansM_tagInoR d.γB d.P _ _ d.be (some i0) (PrA γA) $$ Hsc
+    ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
+    · iunfold runHBAt
+      iexists d.P, mvcc.api.mvccW d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
+        gic, gout, Hk0 d.γB, PrA γA
+      isplitr
+      · iExactEq Hci; rfl
+      iexact Htag
+    imod bornROpen_runName_closed c img eqD L g γd γf (WLb L γf) js i0 γo γc r (some D0) D0 d.γB
+        (config.snapDirOf cfg.DataDir') htrans
+      $$ Hs HclB Hv Hpc Hrun Hlc1 [Hname] Hnc with ⟨Hnc, Hname, #Hfl, #Hdir, -, Hv⟩
+    · iright; isplitr; · ipureintro; simp
+      iExactEq Hname; rfl
     ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
     · iframe HinoP; iExactEq Hname; rfl
     ihave HnewIn := bootBackendNewIn_of_newPostKMIn γ.cl N γA d D0 (some i0) Ir (Pr := PrA γA) (Hk := Hk0 d.γB)
@@ -492,23 +493,23 @@ theorem dataR.bootstrapBackend_holdsB_Pr [HasExt reflectExt]
     iunfold bootBackendRowsRX at Hrows
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [storage.openOutM, bmJ, openSeedMd] at Hpath
-    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -, HinoP⟩
-    ihave #Hrun1 : runHBAt c L γf g.γb (γo', i1, some (uint.nat p.1), γc') d.γB $$ []
-    · iunfold runHBAt
-      iexists d.P, mvcc.api.mvccW d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
-        gic', gout', Hk1 d.γB, PrA γA
-      iExactEq Hci1; rfl
-    imod dbCertS_restartImgFacts c.γ γ ρo hγcl hγboot hγmt hPin (some (uint.nat p.1)) Dn
-      $$ Hsrl Hkv Hcert1 with ⟨#Hdb1, %A1, %u1, %hImg1, #HLb1, #Hmv1, #Hpair1, #Hconf1⟩
-    obtain ⟨-, hm1, hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩ := hImg1
-    have hidx1 : metaIdx Dn = p.1 := metaIdx_of_metaIs (by rw [← hγm0]; exact hbd.1)
+    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -, HinoP, #Htag1⟩
     isimp only [bmJ, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
     iunfold bootBackendNewInM at Hnew
     icases Hnew with ⟨Hnk, Hck⟩
     iunfold backend.newPostKMIn at Hnk
     icases Hnk with ⟨Hnk1, #Hsc1, Hnk3⟩
-    ihave #Htag1 : tagIno d.γB.db (some i1) $$ []
-    · iapply isStopChansM_tagInoR d.γB d.P _ _ d.be (some i1) (PrA γA) $$ Hsc1
+    ihave #Hrun1 : runHBAt c L γf g.γb (γo', i1, some (uint.nat p.1), γc') d.γB $$ []
+    · iunfold runHBAt
+      iexists d.P, mvcc.api.mvccW d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
+        gic', gout', Hk1 d.γB, PrA γA
+      isplitr
+      · iExactEq Hci1; rfl
+      iexact Htag1
+    imod dbCertS_restartImgFacts c.γ γ ρo hγcl hγboot hγmt hPin (some (uint.nat p.1)) Dn
+      $$ Hsrl Hkv Hcert1 with ⟨#Hdb1, %A1, %u1, %hImg1, #HLb1, #Hmv1, #Hpair1, #Hconf1⟩
+    obtain ⟨-, hm1, hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩ := hImg1
+    have hidx1 : metaIdx Dn = p.1 := metaIdx_of_metaIs (by rw [← hγm0]; exact hbd.1)
     ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i1 J1 $$ [Hname1 HinoP]
     · iframe HinoP; iExactEq Hname1; rfl
     ihave HnewIn := bootBackendNewIn_of_newPostKMIn γ.cl N γA d Dn (some i1) Ir (Pr := PrA γA) (Hk := Hk1 d.γB)

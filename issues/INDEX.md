@@ -193,11 +193,12 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [apiserver etcd3: the compactor panics when `compact_rev_key` disappears from etcd](k8s-apiserver-compactor-missing-key-panic.md) | no | kubernetes/kubernetes#139252 issue open; kubernetes/kubernetes#139254 pr open; kubernetes/kubernetes#68172 issue closed |
 | [raft: data race between `MemoryStorage.InitialState` and `MemoryStorage.SetHardState`](raft-memorystorage-initialstate-unlocked.md) | no | etcd-io/raft#545 issue open; etcd-io/raft#547 pr open; etcd-io/raft#441 pr merged |
 
-## Fixed upstream (4)
+## Fixed upstream (5)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
 | [raft: a leader that removed itself answers `ReadOnlySafe` read index requests at once, with a stale index](raft-readindex-removed-leader.md) | yes | etcd-io/raft#534 issue open; etcd-io/raft#536 pr merged; etcd-io/raft@1931ff5be; etcd-io/raft#83 issue open |
 | [raft: a new leader of a configuration reduced to itself answers `ReadOnlySafe` read index with a stale index](raft-readindex-singleton-stale.md) | yes | etcd-io/raft#533 issue closed; etcd-io/raft#535 pr merged; etcd-io/raft@1d3216d84; etcd-io/raft#392 issue closed; etcd-io/raft#397 pr merged; etcd-io/raft#398 pr merged; etcd-io/raft#83 issue open |
+| [bbolt: `CreateBucket` commits a bucket with a 2 GiB name that every later lookup panics on](bbolt-long-bucket-name-unreadable.md) | no | etcd-io/bbolt#1367 issue open; etcd-io/bbolt#1400 pr merged; etcd-io/bbolt#1368 pr closed |
 | [mvcc: the Hash RPC reads the store's current revision without a lock, racing with every write](etcd-mvcc-hash-currentrev-race.md) | no | etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
 | [Go: gc miscompiles a copy between overlapping array views of a named and an unnamed array type](go-overlapping-named-array-copy.md) | no | golang/go#78371 issue closed; golang/go#54467 issue closed; golang/go#55920 issue closed |

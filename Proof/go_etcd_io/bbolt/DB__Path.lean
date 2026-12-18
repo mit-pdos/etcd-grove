@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/DB__Path.lean` (2026-12-18, #92 landing 2a): the closer token holds
-half of the `path` field at `γ.path` (`boltCloser`), at the database its `dblAt` names, which is `db`
+a share of the `path` field at `γ.path` (`boltCloserQ`, gap 6: any share), at the database its `dblAt` names, which is `db`
 (`isBolt`'s core's `dblAt`); `Path` loads it. Lean-first (no Rocq counterpart).
 -/
 module
@@ -29,11 +29,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 theorem DB.Path.wp_proof : DB.Path.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ db γ
+  intro _ _ _ db γ q
   wp_start as ⟨#Hdb, Hclo⟩
   unfold isBolt isBoltDef isBoltP isBoltCoreP
   icases Hdb with ⟨%p, %sp, %t0, ⟨#Hdbl, -⟩, -⟩
-  unfold boltCloser
+  unfold boltCloserQ
   icases Hclo with ⟨Hc, %dbc, #Hdbc, Hph⟩
   unfold dblAt
   icombine Hdbl Hdbc gives %h

@@ -48,7 +48,7 @@ variable [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- Fresh startup tracks the completion marker in the pending crash row. -/
 def freshPendingMd (gr : GName) (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (q : Qp) (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (freshPendingKB gr c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt
+  .crash (freshPendingKB gr c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt (gqOf γt)
     rfl (fun _ _ => inferInstance)
 
 /-- Linear half of the phase counter alongside the timer's shared invariant. -/

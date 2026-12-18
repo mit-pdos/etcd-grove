@@ -614,15 +614,12 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iunfold bootBackendRows at Hrows
     iNamed Hrows
     -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
-    icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
     ihave HpL := Hpl $$ %k %(bk.beExist') %i0
     iunfold bootPathLaw at HpL
     ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
-      %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+      %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath]
     · try simp only [hmd]
       iexact Hpath
-    · try simp only [hmd]
-      iexact Htag
     imod Hpp with ⟨Hpath, HQk⟩
     try simp only [hmd, bootPathRow] at *
     -- `bootstrapCluster(cfg, nil, prt)`
@@ -797,15 +794,12 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   iunfold bootBackendRows at Hrows
   iNamed Hrows
   -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
-  icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
   ihave HpL := Hpl $$ %k %(bk.beExist') %i0
   iunfold bootPathLaw at HpL
   ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
-    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
+    %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath]
   · try simp only [hmd]
     iexact Hpath
-  · try simp only [hmd]
-    iexact Htag
   imod Hpp with ⟨Hpath, HQk⟩
   try simp only [hmd, bootPathRow] at *
   -- `bootstrapCluster(cfg, nil, prt)`

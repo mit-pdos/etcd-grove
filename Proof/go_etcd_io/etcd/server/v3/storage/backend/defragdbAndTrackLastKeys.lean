@@ -406,8 +406,8 @@ theorem defragdbAndTrackLastKeys.wp_proof
     (hSync : bbolt.DB.Sync.spec (GF := GF) (hG := hG)) :
     backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q hfits
-  have hRbF := fun tx γ T => hRollback tx γ T false
-  have hRbT := fun tx γ T => hRollback tx γ T true
+  have hRbF := fun tx γ T => hRollback tx γ T false false
+  have hRbT := fun tx γ T => hRollback tx γ T true false
   simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
   wp_start as ⟨Hit, Hwr, Hcl, Ht, HR, HBeg⟩
   wp_auto

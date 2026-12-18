@@ -236,32 +236,35 @@ theorem hookWin_of {P : BParams} {st : BSess} {n w u : Nat} (hb : bgOk P st fals
 
 /-- The state after a commit (`unsafeCommit`): the committed data `C'` (the writer's contents,
 or unchanged if nothing was committed), the read buffer reset, nothing pending, bbolt's write
-transaction `tx'`, the counters `cnt'`. -/
-def commitSt (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) : BSess :=
-  { st with C := C', R := st.R.reset, pend := W64 0, ndel := W64 0, tx := tx', cnt := cnt',
+transaction `tx'`, the counters `cnt'`. (#92 2a-bis B3) The read buffer reset is `Rx.reset`, `Rx` the session's own
+buffer by default; the keep-open stop's resume also takes the buffer reset once more (`finishDefrag`'s second
+`readTx.reset()`), `Rx = st.R.reset`. -/
+def commitSt (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) (Rx : RBuf := st.R) : BSess :=
+  { st with C := C', R := Rx.reset, pend := W64 0, ndel := W64 0, tx := tx', cnt := cnt',
             win := false, tk := tkIdle, cw := fun _ => false }
 
 section commitSt_proj
-variable (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt)
-theorem commitSt_C : (commitSt st C' tx' cnt').C = C' := rfl
-theorem commitSt_S : (commitSt st C' tx' cnt').S = st.S := rfl
-theorem commitSt_nm : (commitSt st C' tx' cnt').nm = st.nm := rfl
-theorem commitSt_R : (commitSt st C' tx' cnt').R = st.R.reset := rfl
-theorem commitSt_W : (commitSt st C' tx' cnt').W = st.W := rfl
-theorem commitSt_pend : (commitSt st C' tx' cnt').pend = W64 0 := rfl
-theorem commitSt_ndel : (commitSt st C' tx' cnt').ndel = W64 0 := rfl
-theorem commitSt_tx : (commitSt st C' tx' cnt').tx = tx' := rfl
+variable (st : BSess) (C' : Data) (tx' : Loc) (cnt' : BCnt) (Rx : RBuf)
+theorem commitSt_C : (commitSt st C' tx' cnt' Rx).C = C' := rfl
+theorem commitSt_S : (commitSt st C' tx' cnt' Rx).S = st.S := rfl
+theorem commitSt_nm : (commitSt st C' tx' cnt' Rx).nm = st.nm := rfl
+theorem commitSt_R : (commitSt st C' tx' cnt' Rx).R = Rx.reset := rfl
+theorem commitSt_W : (commitSt st C' tx' cnt' Rx).W = st.W := rfl
+theorem commitSt_pend : (commitSt st C' tx' cnt' Rx).pend = W64 0 := rfl
+theorem commitSt_ndel : (commitSt st C' tx' cnt' Rx).ndel = W64 0 := rfl
+theorem commitSt_tx : (commitSt st C' tx' cnt' Rx).tx = tx' := rfl
 end commitSt_proj
 
 /-- The views and the free lock's facts after a commit from `st` (where the hook ran into
 `st'`), the write buffer empty off the hook's buckets and every put written back before. -/
-theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
     (hP : P.Wf) (hst : sessWf P st) (hcnt : cnt'.hw = false)
     (hW : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = [])
     (hs : hookStep P st st') (hst' : sessWf P st')
-    (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C)) :
-    sessWf P (commitSt st' C' tx' cnt') ∧ freeOk P (commitSt st' C' tx' cnt') ∧
-      vData P (C', st'.R.reset) = sData P st.S := by
+    (hC' : C' = st'.S ∨ (st'.pend = W64 0 ∧ C' = st'.C))
+    (hRx : Rx = st'.R ∨ Rx = st'.R.reset := by exact Or.inl rfl) :
+    sessWf P (commitSt st' C' tx' cnt' Rx) ∧ freeOk P (commitSt st' C' tx' cnt' Rx) ∧
+      vData P (C', Rx.reset) = sData P st.S := by
   obtain ⟨hsC, hsR, hsS, hsB, hsW, hsp1, hsp2, hsn, hstx, hscnt, -⟩ := hs
   have hW' : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st'.W.bks i = [] :=
     fun n i h1 h2 => (hsW n i h1 h2).trans (hW n i h1 h2)
@@ -284,44 +287,46 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
       unfold viewOf at hag
       rw [ovB_empty P.BT st.R.bks _ hR] at hag
       exact agreeOff_symm (agreeOff_trans hag (agreeOff_ovB_nonHB P st.W.bks _ hW))
-  have hv : vData P (C', st'.R.reset) = sData P st.S := by
+  have hv : vData P (C', Rx.reset) = sData P st.S := by
     rw [vData_reset]
     unfold sData
     apply vData_eq_of_agree
     rw [vOf_emptyR, vOf_emptyR]
     exact hCS
-  have hsw : sessWf P (commitSt st' C' tx' cnt') := by
+  have hsw : sessWf P (commitSt st' C' tx' cnt' Rx) := by
     obtain ⟨h1, h2, h3, h4, -, -, -, -, -, -, hsf', hpc', hws', -⟩ := hst'
     -- (I-L) the committed data is the writer's contents (`hC'`, or nothing pending: `hpc'`)
     have hSC' : st'.S = C' := by
       rcases hC' with h | ⟨hp, h⟩
       · exact h.symm
       · rw [h]; exact hpc' hp
-    have hsafe : safeSt P (commitSt st' C' tx' cnt') := by
+    have hsafe : safeSt P (commitSt st' C' tx' cnt' Rx) := by
       refine ⟨?_, fun n i hn hsb => ?_, ?_⟩
       rotate_left 2
       · -- (#92 landing 2a) the writer's contents are the committed data
         intro n _
         show (∀ k v, (bktOf C' n).lookup k = some v → (bktOf st'.S n).lookup k = some v ∨ _) ∧
-          (∀ k v, (bktOf st'.S n).lookup k = some v → (bktOf C' n).lookup k = none → _)
+          (∀ k v, (bktOf st'.S n).lookup k = some v → (bktOf C' n).lookup k = none → _) ∧
+          (C'.lookup n ≠ none → st'.S.lookup n ≠ none)
         rw [hSC']
-        exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => by rw [hv] at hn; cases hn⟩
+        exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => (by rw [hv] at hn; cases hn), id⟩
       · intro n i _ _ kc vc e _ he
-        exact absurd he (by show e ∉ bkOf (bksReset st'.R.bks) i; rw [bkOf_bksResetC]; simp)
+        exact absurd he (by show e ∉ bkOf (bksReset Rx.bks) i; rw [bkOf_bksResetC]; simp)
       · intro kc vc e _ he
         have hHB : P.HB n = false := hP.2.2.2.2 n hsb
         have : bkOf st'.W.bks i = [] := hW' n i hn hHB
         exact absurd he (by show e ∉ bkOf st'.W.bks i; rw [this]; simp)
-    refine ⟨h1, RBuf.reset_wf h2, h3, idsOk_bksReset h4, by simp [commitSt], by simp [commitSt],
+    refine ⟨h1, RBuf.reset_wf (by rcases hRx with rfl | rfl <;> first | exact h2 | exact RBuf.reset_wf h2), h3,
+      idsOk_bksReset (by rcases hRx with rfl | rfl <;> first | exact h4 | exact idsOk_bksReset h4), by simp [commitSt], by simp [commitSt],
       by simp [commitSt], by simp [commitSt], fun _ i => bkOf_bksResetC _ i, fun _ => ?_, hsafe,
       fun _ => hSC', hws', fun n k _ _ _ => ?_,
       -- (I-B, D67) the read buffer is reset: the readers see the committed data
-      fun n k _ _ => by show vOf P (C', st'.R.reset) n k = dget C' n k; rw [vOf_resetC]⟩
+      fun n k _ _ => by show vOf P (C', Rx.reset) n k = dget C' n k; rw [vOf_resetC]⟩
     rotate_left
     · show dget st'.S n k = dget C' n k
       rw [hSC']
-    show agreeOff P.HB (dget st'.S) (ovB P.BT st'.W.bks (ovB P.BT (bksReset st'.R.bks) (dget C')))
-    rw [ovB_empty P.BT _ _ (bkOf_bksResetC st'.R.bks)]
+    show agreeOff P.HB (dget st'.S) (ovB P.BT st'.W.bks (ovB P.BT (bksReset Rx.bks) (dget C')))
+    rw [ovB_empty P.BT _ _ (bkOf_bksResetC Rx.bks)]
     refine agreeOff_trans ?_ (agreeOff_symm (agreeOff_ovB_nonHB P st'.W.bks _ hW'))
     exact agreeOff_trans (sData_agree P _ _ hsS) (agreeOff_symm hCS)
   refine ⟨hsw, ⟨hsw, ?_, rfl, hW', hcnt, fun _ _ => rfl⟩, hv⟩
@@ -332,23 +337,26 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
 /-- The bounds after a commit from `st` (the hook ran into `st'`; every put written back before
 the hook: `p0 = pend`), with the new counters `k'` paid commits and `c + 1` commits, given the
 budget. -/
-theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w u k' : Nat}
+theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w u k' : Nat} {Rx : RBuf}
     (hW : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = [])
     (hp0 : st.cnt.p0 = sint.nat st.pend) (hs : hookStep P st st') (hst : sessWf P st)
     (hb' : bgOk P st' false n w u) (n' w' u' : Nat)
     (hbud : uint.Z st.R.ver + n' + k' < 2 ^ 62) (huw : u' ≤ w')
     (hc : st.cnt.c + 1 ≤ k' + 1 + (if u' = w' then 1 else 0)) (hwv : (w' : Int) ≤ uint.Z st.R.ver)
-    (ht : trkOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) tkIdle) :
-    bgOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) true n' w' u' := by
+    (ht : trkOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩ Rx) tkIdle)
+    (hRx : Rx = st'.R ∨ Rx = st'.R.reset := by exact Or.inl rfl) :
+    bgOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩ Rx) true n' w' u' := by
   obtain ⟨hsC, hsR, hsS, hsB, hsW, hsp1, hsp2, hsn, hstx, hscnt, -⟩ := hs
+  have hver : Rx.reset.ver = st.R.ver := by
+    rcases hRx with rfl | rfl <;> (show st'.R.ver = st.R.ver; rw [hsR])
   obtain ⟨-, -, -, h4, -, -, h7, -, -⟩ := hb'
   have hp := hst.2.2.2.2.1
   refine ⟨?_, huw, hc, by simp [commitSt],
     ⟨Or.inl rfl, Or.inr (fun i => bkOf_bksResetC _ i)⟩, Nat.zero_le _, ?_, ?_, ?_, ?_⟩
-  · show uint.Z (bksReset st'.R.bks, st'.R.ver).2 + n' + k' < 2 ^ 62
-    rw [hsR]; exact hbud
+  · show uint.Z Rx.reset.ver + n' + k' < 2 ^ 62
+    rw [hver]; exact hbud
   · intro i
-    refine ⟨?_, by show (bkOf (bksReset st'.R.bks) i).length ≤ _; rw [bkOf_bksResetC]; simp⟩
+    refine ⟨?_, by show (bkOf (bksReset Rx.bks) i).length ≤ _; rw [bkOf_bksResetC]; simp⟩
     obtain ⟨a1, -⟩ := h7 i
     rw [hscnt, hp0] at a1
     show (bkOf st'.W.bks i).length ≤ sint.nat (W64 0) - 0 + P.hookMax * (st.cnt.c + 1)
@@ -365,8 +373,8 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
   · intro _
     exact ⟨rfl, fun h => absurd rfl h⟩
   · refine ⟨?_, ht, fun _ _ _ => rfl⟩
-    show (w' : Int) ≤ uint.Z (bksReset st'.R.bks, st'.R.ver).2
-    rw [hsR]; exact hwv
+    show (w' : Int) ≤ uint.Z Rx.reset.ver
+    rw [hver]; exact hwv
 
 end backend
 end EtcdGrove

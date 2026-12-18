@@ -147,8 +147,8 @@ theorem fkAbsSt_delBucket {P : BParams} {st : BSess} {bi : BucketInfo} (h : fkAb
 theorem fkAbsSt_wb {P : BParams} {st : BSess} (h : fkAbsSt P st) : fkAbsSt P (wbSt P st) :=
   ⟨⟨h.1.1, fkAbsB_wbMerge h.2.2 h.1.2⟩, h.2.1, fkAbsB_writebackW P st.W st.R⟩
 
-theorem fkAbsSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
-    (h : fkAbsSt P st) (hC : C' = st.S ∨ C' = st.C) : fkAbsSt P (commitSt st C' tx' cnt') := by
+theorem fkAbsSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
+    (h : fkAbsSt P st) (hC : C' = st.S ∨ C' = st.C) : fkAbsSt P (commitSt st C' tx' cnt' Rx) := by
   refine ⟨⟨?_, fkAbsB_bksReset P _⟩, h.2.1, h.2.2⟩
   rcases hC with rfl | rfl
   · exact h.2.1
@@ -309,8 +309,8 @@ theorem entWfSt_wb {P : BParams} {E : GoString → GoString → GoString → Pro
     entWfB_empty P E (fun i => bkOf_writebackW st.W st.R i)⟩
 
 theorem entWfSt_commit {P : BParams} {E : GoString → GoString → GoString → Prop} {st : BSess}
-    {C' : Data} {tx' : Loc} {cnt' : BCnt} (hC : C' = st.S ∨ C' = st.C) (h : entWfSt P E st) :
-    entWfSt P E (commitSt st C' tx' cnt') := by
+    {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf} (hC : C' = st.S ∨ C' = st.C) (h : entWfSt P E st) :
+    entWfSt P E (commitSt st C' tx' cnt' Rx) := by
   refine ⟨⟨?_, entWfB_empty P E (bkOf_bksResetC _)⟩, h.2.1, h.2.2⟩
   rcases hC with rfl | rfl
   · exact h.2.1
@@ -378,9 +378,9 @@ theorem fkOk_wb {P : BParams} {st : BSess} (f : Nat) (w : Bool × Bool) (h : fkO
   ⟨fun h0 => fkAbsSt_wb (h.1 h0), fun hw => entWfSt_wb (h.2.1 hw),
    fun hw => entWfSt_wb (h.2.2 hw)⟩
 
-theorem fkOk_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+theorem fkOk_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
     (hC : C' = st.S ∨ C' = st.C) (f : Nat) (w : Bool × Bool) (h : fkOk P f w st) :
-    fkOk P f w (commitSt st C' tx' cnt') :=
+    fkOk P f w (commitSt st C' tx' cnt' Rx) :=
   ⟨fun h0 => fkAbsSt_commit (h.1 h0) hC, fun hw => entWfSt_commit hC (h.2.1 hw),
    fun hw => entWfSt_commit hC (h.2.2 hw)⟩
 
@@ -619,9 +619,9 @@ theorem fkValSt_wb {P : BParams} {st : BSess} {v : FkVals} (h : fkValSt P v st) 
     fkValSt P v (wbSt P st) :=
   ⟨h.1, fkAbsB_wbMerge h.2.2.2 h.2.1, h.2.2.1, fkAbsB_writebackW P st.W st.R⟩
 
-theorem fkValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+theorem fkValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
     {v : FkVals} (h : fkValSt P v st) (hC : C' = st.S ∨ C' = st.C) :
-    fkValSt P v (commitSt st C' tx' cnt') := by
+    fkValSt P v (commitSt st C' tx' cnt' Rx) := by
   refine ⟨?_, fkAbsB_bksReset P _, h.2.2.1, h.2.2.2⟩
   rcases hC with rfl | rfl
   · exact h.2.2.1
@@ -663,9 +663,9 @@ theorem fkOkG_wb {P : BParams} {st : BSess} (f : Nat) (g : FkG) (h : fkOkG P f g
     fkOkG P f g (wbSt P st) :=
   ⟨fkOk_wb f g.1 h.1, h.2.1, fun he => fkValSt_wb (h.2.2 he)⟩
 
-theorem fkOkG_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+theorem fkOkG_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
     (hC : C' = st.S ∨ C' = st.C) (f : Nat) (g : FkG) (h : fkOkG P f g st) :
-    fkOkG P f g (commitSt st C' tx' cnt') :=
+    fkOkG P f g (commitSt st C' tx' cnt' Rx) :=
   ⟨fkOk_commit hC f g.1 h.1, h.2.1, fun he => fkValSt_commit (h.2.2 he) hC⟩
 
 theorem fkOkG_setHw {P : BParams} {st : BSess} (x : Bool) (f : Nat) (g : FkG)
@@ -827,9 +827,9 @@ theorem okValSt_wb {P : BParams} {st : BSess} {d : OkVals} (h : okValSt P d st) 
     okValSt P d (wbSt P st) :=
   ⟨h.1, okAbsB_wbMerge h.2.2.2 h.2.1, h.2.2.1, okAbsB_writebackW P st.W st.R⟩
 
-theorem okValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt}
+theorem okValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' : BCnt} {Rx : RBuf}
     {d : OkVals} (hC : C' = st.S ∨ C' = st.C) (h : okValSt P d st) :
-    okValSt P d (commitSt st C' tx' cnt') := by
+    okValSt P d (commitSt st C' tx' cnt' Rx) := by
   refine ⟨?_, okAbsB_bksReset P _, h.2.2.1, h.2.2.2⟩
   rcases hC with rfl | rfl
   · exact h.2.2.1

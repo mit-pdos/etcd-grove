@@ -57,6 +57,33 @@ private theorem loan_halves_discard (g : GName) (i : Nat) (x y : LoanX) :
   show ¬ ((1 : Qp).val < 1)
   simp [Qp.val_one]
 
+/-- **A loan's bytes out of a ledger given back** (`putLoanDef_rb`'s step, 2026-12-18): the caller's
+half token swapped for the bytes. -/
+theorem loansBack_take (g : GName) (i : Nat) (x : LoanX) :
+    loansBack (GF := GF) g ∗ i ↪[g]{#(1 : Qp).half} x ∗ i ↪[g]□ x ⊢
+      x.1 ↦*{x.2.1} x.2.2 ∗ loansBack g := by
+  iintro ⟨Hln, Htok, #Hw⟩
+  iunfold loansBack at Hln
+  icases Hln with ⟨%L, Ha, Hm⟩
+  icombine Ha Hw gives %hl
+  icases (BigSepM.bigSepM_delete
+    (Φ := (fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[g]{#(1 : Qp).half} x) :
+      Nat → LoanX → IProp GF))
+    hl).1 $$ Hm with ⟨(Hb | Ht), Hm⟩
+  · iframe Hb
+    iunfold loansBack
+    iexists L
+    iframe Ha
+    iapply (BigSepM.bigSepM_delete
+      (Φ := (fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[g]{#(1 : Qp).half} x) :
+        Nat → LoanX → IProp GF)) hl).2
+    iframe Hm
+    iright
+    iexact Htok
+  · iexfalso
+    iapply loan_halves_discard g i _ _ $$ [Htok Ht]
+    iframe Htok Ht Hw
+
 /-- **A `Put`'s value comes back once the transaction is done** (`putLoan_done`'s proof). -/
 theorem putLoanDef_done (B : BNs) (N : Namespace) (E : CoPset) (tx : Loc) (v : GoSlice)
     (dv : DFrac) (vb : GoString) (hE : ↑N ⊆ E) :

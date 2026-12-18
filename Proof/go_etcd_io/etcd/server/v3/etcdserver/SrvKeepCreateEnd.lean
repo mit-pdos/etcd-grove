@@ -148,6 +148,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
   -- the γc tie: the witness's `γc` is `kp`'s
   imod later_exists_except0 $$ Hdk with ⟨%γc1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γo1, Hdk⟩
+  imod later_exists_except0 $$ Hdk with ⟨%γoq1, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γk2, Hdk⟩
   imod later_exists_except0 $$ Hdk with ⟨%γdr2, Hdk⟩
   icases Hdk with ⟨>%Hγc1, Hdk⟩
@@ -248,7 +249,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1, γk2, γdr2
+      · iexists γc1, γo1, γoq1, γk2, γdr2
         iframe Hdk
         ipureintro; exact Hγc1
       iframe Hrs Htok Hγd
@@ -299,11 +300,11 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact ⟨⟨γk1, hγkt⟩, hγt⟩
       isplitl [Hdk]
-      · iexists γc1, γo1, γk2, γdr2
+      · iexists γc1, γo1, γoq1, γk2, γdr2
         isplitr
         · ipureintro; exact Hγc1
-        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 γk2 γdr2 =
-          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 γk2 γdr2 from rfl]
+        rw [show dataKeepF (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) dd true true γc1 γo1 γoq1 γk2 γdr2 =
+          dataKeepF ⟨ah, injh, wh, γhh, mdh, γhhh⟩ dd true true γc1 γo1 γoq1 γk2 γdr2 from rfl]
         iexact Hdk
       iframe Hrs Htok Hγd
       iexists { k0 with h := (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF), cid := cid }

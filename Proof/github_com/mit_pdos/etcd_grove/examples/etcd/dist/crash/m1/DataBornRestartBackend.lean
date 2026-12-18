@@ -322,14 +322,6 @@ theorem bornRestart_syncFrames [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go
   iframe HA
   iapply Hw $$ Hc
 
-/-- A crash-mode backend's stop channels hold its inode tag (`isStopChansM_tagIno`). -/
-theorem isStopChansM_tagInoR (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino)
-    (Pr : GMap GoString BktData → IProp GF) :
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 end imgFacts
 
 /-! ### Part 2: Born store entry, `Tk` resolution, and recovery take -/
@@ -561,6 +553,25 @@ private theorem bornRec_openMasks (p : GoString) :
   · intro q hq
     exact ins q (fun h => hd q ⟨hq, h⟩) (fun h => hmO q ⟨hq, h⟩) (fun h => hmS q ⟨hq, h⟩) (fun h => hm q ⟨hq, h⟩)
 
+/-- (#92 landing 2b-1) The parked quarter's namespace (`inoPark`) at the restart's open mask. -/
+private theorem bornRec_inoMask (p : GoString) :
+    (↑inoMN : CoPset) ⊆ ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN := by
+  have h1 : (↑bN : CoPset) ## ↑(dbNs p) := by
+    unfold bN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h2 : (↑(dbNs p) : CoPset) ## ↑bN := fun q h => h1 q ⟨h.2, h.1⟩
+  have hc : (↑(dbNs p) : CoPset) ## ↑inoMN := by
+    unfold inoMN; exact ndot_preserve_disjoint_r _ h2
+  have hcD : (↑inoMN : CoPset) ## ↑dataBN := by
+    unfold inoMN bN dataBN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  have hcO : (↑inoMN : CoPset) ## ↑osN := by
+    unfold inoMN bN osN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  have hcS : (↑inoMN : CoPset) ## ↑osShN := by
+    unfold inoMN bN osShN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+      ⟨LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun h => hc q ⟨h, hq⟩⟩, fun h => hcO q ⟨hq, h⟩⟩,
+      fun h => hcS q ⟨hq, h⟩⟩, fun h => hcD q ⟨hq, h⟩⟩
+
 private theorem quarter_add_quarter : Qp.quarter + Qp.quarter = (1 : Qp).half :=
   Subtype.ext (by simp only [Qp.val_add, Qp.val_quarter, Qp.val_half, Qp.val_one]; grind)
 
@@ -656,14 +667,16 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
 
 /-- `cmtKc_takeAt` for arbitrary `Hk` and `Pr` on `cmtInvKc` (only `cmtInvLastR` is used). -/
 private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
-    (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName)
+    (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt gq : GName)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (D : Data)
-    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (L : GooseLocalGS GF) :
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E)
+    (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
-      |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ inoPark γ.db i0 gq ∗ recClosedAt γ D ∗ token γt ∗ token gq ∗
+      notCrashed ⊢
+      |={E}=> notCrashed ∗ token gq ∗ bStopped γ ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
+  iintro ⟨#Hinv, #Htag, #Hra, Htok, Hgq, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -672,21 +685,26 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl, %i, -, -, -, -, -, -, >Hct, -⟩ | Hsw | ⟨>#Hst, Hds, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl, %Dn, -, -, >Hct⟩ | ⟨%Dn, >#Hra', Hb⟩)
+  · imod cmtSwapL_closed _ _ _ _ _ _ $$ [$Hsw $Hrc] with Hf
+    iexfalso; iexact Hf
+  icases Hb with (⟨%Dl, %Dn, %i, -, -, -, >Hct⟩ | ⟨%Dn, >#Hra', Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
   ihave %hDn := recClosedAt_agree γ Dn D $$ [Hra' Hra]
   · iframe Hra' Hra
   subst hDn
-  icases Hb with (⟨%Dl, >Hfd, HK⟩ | >Ht)
+  icases Hb with (⟨%Dl, %i, >Hq, >Hfd, HK⟩ | >Ht)
   rotate_left
   · iexfalso; iapply token_exclusive γt $$ Htok Ht
   haveI := hKBt Dl Dn
   icases HK with >HK
-  imod Hclose $$ [Htok] with -
-  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
-  imodintro; iframe Hnc Hst; iexists Dl; iframe Hfd HK
+  -- (#92 landing 2b-3 step 0) the open's exchange token agrees the file before the crashed-side token is deposited
+  imod inoPark_agree γ.db i0 gq _ i _ (inoMN_sub_diff_cmt E hR) $$ [$Htag $Hgq $Hq] with ⟨Hgq, Hq, %hi⟩
+  imod Hclose $$ [Htok Hds] with -
+  · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds; iright; iexists Dn; iframe Hra; iright; iexact Htok
+  subst hi
+  imodintro; iframe Hnc Hgq Hst Hq; iexists Dl; iframe Hfd HK
 
 /-- `cmtKc_untake` for arbitrary `Hk` and `Pr` on `cmtInvKc` (only `cmtInvLastR` is used). -/
 private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
@@ -694,30 +712,40 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (Dl Dn : Data)
     (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ inoCur γ.db (1 : Qp).half.half i0 ∗
+      dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
       |={E}=> token γt := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩
+  iintro ⟨#Hinv, #Hst, #Hra, Hq, Hfd, HK⟩
   ihave #Hrc := recClosed_of_at γ Dn $$ Hra
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
-  icases Hb with (Hb | ⟨-, >Ht⟩)
+  icases Hb with (Hb | ⟨>#Hcr, >Ht⟩)
   rotate_left
-  · imod Hclose $$ [Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl; iframe Hfd HK
+  · imod Hclose $$ [Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst; isplitr; · iright; iexact Hcr
+      iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+      iframe Hq Hfd HK
     imodintro; iexact Ht
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl', -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct, -⟩ | Hsw | ⟨-, Hds, Hb⟩)
   · iexfalso; iapply recTokF_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl', %Dn', -, -, >Hct⟩ | ⟨%Dn', -, Hb⟩)
+  · imod cmtSwapL_closed _ _ _ _ _ _ $$ [$Hsw $Hrc] with Hf
+    iexfalso; iexact Hf
+  icases Hb with (⟨%Dl', %Dn', %i', -, -, -, >Hct⟩ | ⟨%Dn', -, Hb⟩)
   · iexfalso; iapply recTok_recClosed γ; iframe Hct Hrc
-  icases Hb with (⟨%Dl', >Hfd', -⟩ | >Ht)
-  · iexfalso; iapply dbFileDurC_excl i0 Dn Dn' hfs; iframe Hfd Hfd'
-  imod Hclose $$ [Hfd HK] with -
-  · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; ileft; iexists Dl; iframe Hfd HK
+  icases Hb with (⟨%Dl', %i', >Hq', >Hfd', -⟩ | >Ht)
+  · iexfalso
+    ihave %hi := inoCur_agree γ.db _ _ i0 i' $$ [Hq Hq']
+    · iframe Hq Hq'
+    subst hi
+    iapply dbFileDurC_excl i0 Dn Dn' hfs; iframe Hfd Hfd'
+  imod Hclose $$ [Hq Hfd HK Hds] with -
+  · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds; iright; iexists Dn; iframe Hra; ileft; iexists Dl, i0
+    iframe Hq Hfd HK
   imodintro; iexact Ht
 
 set_option maxHeartbeats 3200000 in
@@ -767,7 +795,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       floorNz γf -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
@@ -863,7 +891,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   iapply osAUnc_coiter (L := atCtxD L) _ _ _ iprop(
     osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true) ∗
-    token γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
+    tokQ γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
     $$ [] [HnqB Hv Htok' Hcap' Hlc1 Hlc2]
   rotate_left
   · iframe HnqB Hv Htok' Hcap' Hlc1 Hlc2
@@ -896,13 +924,15 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   subst js2
   -- Reclaim old `kbStageB` via `cmtKc_takeAt`
   iunfold runHBAt at Hrun0
-  icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0⟩
+  icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0, #Htag0⟩
   isimp only at Hci0
   have hmasks := bornRec_openMasks (config.backendPathOf cfg.DataDir')
+  iunfold tokQ at Htok0
+  icases Htok0 with ⟨Htok0, HgqT⟩
   imod cmtKc_takeAt_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
-      (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ D0'
-      (fun _ _ => inferInstance) hmasks.1 L $$ [$Hci0 $Hrc0 $Htok0 $Hnc]
-    with ⟨Hnc, #Hst0, %Dl0, Hfd0, HK0⟩
+      (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo (gqOf γo) Hk0 Pr0 _ D0'
+      (fun _ _ => inferInstance) hmasks.1 (bornRec_inoMask _) L $$ [$Hci0 $Htag0 $Hrc0 $Htok0 $HgqT $Hnc]
+    with ⟨Hnc, HgqT, #Hst0, Hq0, %Dl0, Hfd0, HK0⟩
   iunfold kbStageB at HK0
   icases HK0 with ⟨%n0, Hn0, Hds0, %hpre0, Hcap0⟩
   iunfold bootClosed at HclB
@@ -947,7 +977,9 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     · iunfold kbStageB; iexists n; iframe Hn1 Hds0 Hcap0; ipureintro; exact hpre0
     imod cmtKc_untake_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ Dl0 D0'
-        hmasks.1 hsto.2.1 L $$ [$Hci0 $Hst0 $Hrc0 $Hfd0 $HK0'] with Htok0
+        hmasks.1 hsto.2.1 L $$ [$Hci0 $Hst0 $Hrc0 $Hq0 $Hfd0 $HK0'] with Htok0
+    ihave Htok0 : tokQ γo $$ [Htok0 HgqT]
+    · iunfold tokQ; iframe Htok0 HgqT
     imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok0 Htk
         Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
     · inext; ileft
@@ -1081,7 +1113,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
       □ WLb (uint.nat j) -∗
       -- (I-S; WAL lead 90) the floor's witness, for the open's install (`bornRestartRec_open`)
       floorNz γf -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗

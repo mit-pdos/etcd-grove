@@ -82,7 +82,7 @@ theorem os.CreateTemp.wp_proof
     intro b hb
     rw [hother b (hb k hk), Hc b hb]
   try wp_auto
-  icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hcur⟩, Hl, Hm, Hf, Hoff, Hfd⟩ |
+  icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hcur, %hfit⟩, Hl, Hm, Hf, Hoff, Hfd⟩ |
     ⟨⟨%herr, %hf⟩, %e, %he, #Hep⟩)
   · -- the file created: `IsExist(nil)` is false, return it
     subst herr
@@ -99,7 +99,7 @@ theorem os.CreateTemp.wp_proof
     ileft
     iexists k, fd, x, s0, i
     iframe Hl Hm Hf Hoff Hfd
-    ipureintro; exact ⟨rfl, hk, hfd, hcur⟩
+    ipureintro; exact ⟨rfl, hk, hfd, hcur, hfit⟩
   · subst hf
     wp_apply wp_IsExist err (os.errnoIsExist e) $$ [$Hpkg]
     · iright; iexists e; iframe Hep; ipureintro; exact ⟨he, rfl⟩

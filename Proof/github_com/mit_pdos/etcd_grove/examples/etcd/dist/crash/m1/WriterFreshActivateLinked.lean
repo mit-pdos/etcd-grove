@@ -30,7 +30,7 @@ theorem cmtK_sync_updateWH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (i0
     (gic gout γt : GName) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (tx db : Loc) (nm : DBNames) (C D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    ⊢ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
+    ⊢ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
         ownWTx tx nm D D -∗ notCrashed -∗ R ={E}=∗
       bOpen γ q ∗ ownDBN db γ.db nm C ∗ ownWTx tx nm D D ∗ notCrashed ∗ Q := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -263,7 +263,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u rp false (some ρ)) -∗
       monoNatLbOwn g.γb 2 -∗ freshRestHot gr -∗
-      cmtInvKcH γB P W Pk Pkh Pr i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
+      cmtInvKcH γB P W Pk Pkh Pr (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ ownDBN db γB.db nm D -∗ ownWTx tx nm D D -∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] ={⊤}=∗
@@ -370,7 +370,7 @@ theorem fresh_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) -∗ monoNatLbOwn g.γb 2 -∗
       cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True)))) Pkh (freshRestPr γr k0 γA.ph.ls lw gr) x.2.1
+        (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True)))) Pkh (freshRestPr γr k0 γA.ph.ls lw gr)
         (freshPendingKB gr c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
         (pendingOut ρ x.2.2.2) gic gout γt Hk -∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] -∗
@@ -428,28 +428,32 @@ open Classical
 
 private theorem fresh_body_transport (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (i0 : Fs.Ino) (KB KB' : Data → Data → IProp GF) (γt : GName) (Last : Data → IProp GF) :
-    cmtBodyLast γ P W Pk i0 KB γt Last -∗
-    □ (∀ Dl Dn, KB Dl Dn -∗ KB' Dl Dn) -∗ cmtBodyLast γ P W Pk i0 KB' γt Last := by
+    cmtBodyLast γ P W Pk KB γt Last -∗
+    □ (∀ Dl Dn, KB Dl Dn -∗ KB' Dl Dn) -∗ cmtBodyLast γ P W Pk KB' γt Last := by
   unfold cmtBodyLast
-  iintro (⟨%Dc,%Dl,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | ⟨Hstop,H⟩) #Hto
-  · ileft; iexists Dc, Dl; iframe Hkeep Hlast Hfk Hregs Hrec
+  iintro (⟨%Dc,%Dl,%i,Hq,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | Hsw | ⟨Hstop,Hds,H⟩) #Hto
+  · ileft; iexists Dc, Dl, i; iframe Hq Hkeep Hlast Hfk Hregs Hrec
     iapply Hto $$ %Dl %Dc HK
-  iright; iframe Hstop
-  icases H with (⟨%Dl,%Dn,Hkeep,HK,Hrec⟩ | ⟨%Dn,Hr,H⟩)
-  · ileft; iexists Dl, Dn; iframe Hkeep Hrec
+  · iright; ileft
+    icases cmtSwapL_kb γ P W Pk KB Last $$ Hsw with ⟨%Dl, %Dn, HK, Hback⟩
+    iapply Hback
+    iapply Hto $$ %Dl %Dn HK
+  iright; iright; iframe Hstop Hds
+  icases H with (⟨%Dl,%Dn,%i,Hq,Hkeep,HK,Hrec⟩ | ⟨%Dn,Hr,H⟩)
+  · ileft; iexists Dl, Dn, i; iframe Hq Hkeep Hrec
     iapply Hto $$ %Dl %Dn HK
   iright; iexists Dn; iframe Hr
-  icases H with (⟨%Dl,Hfile,HK⟩ | Ht)
-  · ileft; iexists Dl; iframe Hfile
+  icases H with (⟨%Dl,%i,Hq,Hfile,HK⟩ | Ht)
+  · ileft; iexists Dl, i; iframe Hq Hfile
     iapply Hto $$ %Dl %Dn HK
   iright; iexact Ht
 
 private theorem fresh_cmt_transport (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : Data → IProp GF) (i0 : Fs.Ino) (KB KB' IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt : GName) (Hk : Data → IProp GF) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
     □ (∀ Dl Dn, KB Dl Dn -∗ KB' Dl Dn) -∗ □ (∀ Dl Dn, KB' Dl Dn -∗ KB Dl Dn) -∗
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB' IC Out gic gout γt Hk := by
+    cmtInvKcH γ P W Pk Pkh Pr KB' IC Out gic gout γt Hk := by
   unfold cmtInvKcH cmtInvLastR
   iintro ⟨#H1,#H2,#Hg,#Hs,#Hgo,#Hso,%Last,%ht,#Hl,#Hi⟩ #Hto #Hfrom
   iframe Hg Hs Hgo Hso
@@ -492,7 +496,7 @@ private theorem fresh_cmt_transport (γ : BNames) (P : BParams) (W Pk Pkh : IPro
 theorem fresh_selected_writer (c : DataNU) (γc γb ρ gr : GName) (r : Option Nat) (γA : ApplyNames)
     (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : Data → IProp GF) (i0 : Fs.Ino)
     (IC : Data → Data → IProp GF) (gic gout γo : GName) (Hk : Data → IProp GF) :
-    freshRestHot gr ∗ cmtInvKcH γB P W Pk Pkh Pr i0
+    freshRestHot gr ∗ cmtInvKcH γB P W Pk Pkh Pr
       (freshPendingKB gr c γc γb ρ r γA γA.ph (1 : Qp).half.half) IC (pendingOut ρ γc) gic gout γo Hk ⊢
     selectedWriterB c γb (γo, i0, r, γc) γB ρ γA := by
   iintro ⟨#Hhot,#Hci⟩

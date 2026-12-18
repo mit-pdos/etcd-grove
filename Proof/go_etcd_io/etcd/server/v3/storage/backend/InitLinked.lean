@@ -208,11 +208,19 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragSec as %cdefragSec ⟨#CdefragSec, #NdefragSec, -⟩
   try wp_auto
+  ihave #EdefragSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec cdefragSec : IProp GF) $$ []
+  · iunfold EtcdGrove.prometheus.metric.histSpec at CdefragSec
+    unfold go_etcd_io.etcd.server.v3.storage.backend.histSpec
+    iexact CdefragSec
   -- translated initializer of defragBlockingSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bdefragBlockingSec BdefragBlockingSec
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogram.wp_proof _ _ _ _ _ _ _ _ (by rfl) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ BdefragBlockingSec as %cdefragBlockingSec ⟨#CdefragBlockingSec, #NdefragBlockingSec, -⟩
   try wp_auto
+  ihave #EdefragBlockingSec : (go_etcd_io.etcd.server.v3.storage.backend.histSpec cdefragBlockingSec : IProp GF) $$ []
+  · iunfold EtcdGrove.prometheus.metric.histSpec at CdefragBlockingSec
+    unfold go_etcd_io.etcd.server.v3.storage.backend.histSpec
+    iexact CdefragBlockingSec
   -- translated initializer of snapshotTransferSec))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bsnapshotTransferSec BsnapshotTransferSec
   try wp_auto
@@ -231,6 +239,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · iapply EtcdGrove.prometheus.metric.gaugeSetSpec_of_isGauge EtcdGrove.prometheus.gauge.Set.wp_proof
     all_goals first | iassumption | iPkgInit
   try wp_auto
+  ihave #EisDefragActive : (go_etcd_io.etcd.server.v3.storage.backend.gaugeSetSpec cisDefragActive : IProp GF) $$ []
+  · iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at DisDefragActive
+    unfold go_etcd_io.etcd.server.v3.storage.backend.gaugeSetSpec
+    iexact DisDefragActive
   -- the translated init.«0»
   wp_func_call
   wp_call
@@ -324,6 +336,9 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     try iframe #
     try iPkgInit
   iclear HR
+  ipersist HdefragSec
+  ipersist HdefragBlockingSec
+  ipersist HisDefragActive
   ipersist HcommitSec
   ipersist HrebalanceSec
   ipersist HspillSec
@@ -335,6 +350,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HdefaultBatchInterval
   ipersist HdefaultBatchLimit
   ipersist HInitialMmapSize
+  ipersist HdefragLimit
   ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []
   · iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

@@ -203,6 +203,10 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   imod dghostVar_alloc (GF := GF) (none : Option Ino) with ⟨%γk, Hk⟩
   -- (liveinst T3) the first open's retirement one-shot, live
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
+  -- (#92 landing 2b-2 stage 1) the open's exchange token, held with its live one-shot (`dataLive`)
+  imod token_alloc (GF := GF) with ⟨%γq, Hq⟩
+  ihave Hrt : iprop(dghostVar γrt (DFrac.own 1) false ∗ token γq) $$ [Hrt Hq]
+  · iframe Hrt Hq
   icases dghostVar_split γk (none : Option Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hk]
     with ⟨Hk1, Hk2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hk
@@ -225,13 +229,13 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   -- (H7-dataB) the first open's token and saved predicates
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
   imod saved_pred_alloc (GF := GF)
-    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
+    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt, γq⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
+  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt, γq⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt, γq⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -445,6 +449,10 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   imod dghostVar_alloc (GF := GF) (none : Option Ino) with ⟨%γk, Hk⟩
   -- (liveinst T3) the first open's retirement one-shot, live
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
+  -- (#92 landing 2b-2 stage 1) the open's exchange token, held with its live one-shot (`dataLive`)
+  imod token_alloc (GF := GF) with ⟨%γq, Hq⟩
+  ihave Hrt : iprop(dghostVar γrt (DFrac.own 1) false ∗ token γq) $$ [Hrt Hq]
+  · iframe Hrt Hq
   icases dghostVar_split γk (none : Option Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hk]
     with ⟨Hk1, Hk2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hk
@@ -462,13 +470,13 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
   imod saved_pred_alloc (GF := GF)
-    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
+    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt, γq⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
+  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt, γq⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt, γq⟩
   -- (arm 3, D6 d26b 2026-12-11) the snapshot directory's invariant, allocated from the idle's raw directory (its
   -- certified leftovers and the map's authority inside), and the pin set at its token
   ihave Hraw := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd cl.imgC (dataImgG c cl g)

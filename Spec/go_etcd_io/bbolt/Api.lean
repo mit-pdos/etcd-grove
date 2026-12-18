@@ -31,6 +31,7 @@ import Proof.go_etcd_io.bbolt.Inv.TxSize
 import Proof.go_etcd_io.bbolt.Inv.TxFit
 import Proof.go_etcd_io.bbolt.Inv.TxLe
 import Proof.go_etcd_io.bbolt.Inv.Loan
+import Proof.go_etcd_io.bbolt.Inv.LoanRb
 import Proof.go_etcd_io.bbolt.Inv.WrSlot
 
 @[expose] public section
@@ -124,6 +125,15 @@ with no lock (`DB.Path.spec`). -/
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
   iprop(ghostVar (bnsOf γ.gs γ.lvl).clo 1 () ∗
     ∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} γ.path)
+
+/-- (2026-12-18, #92 landing 2a-bis, gap 6) **A share `q` of the closer token** (timeless): `q` of the closer ghost
+and `q/2` of the `path` field at `γ.path`; the whole (`q = 1`) is `boltCloser` (`boltCloser_eq`), which `DB.Close`
+takes, so a holder of any share knows the database open. Shares split and join (`boltCloserQ_split`). What
+`DB.Path` needs (`DB.Path.spec`, at any share): a client that reads the path outside the lock that keeps the token
+(the backend's non-blocking defragmentation) holds a share apart. -/
+@[no_expose] def boltCloserQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) : IProp GF :=
+  iprop(ghostVar (bnsOf γ.gs γ.lvl).clo q () ∗
+    ∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"path"] ↦{DFrac.own q.half} γ.path)
 
 /-- **The database `γ` was closed** (exclusive, timeless; 2026-12-18, #92 landing 2a, SpecPlan's
 `dbClosed`): `DB.Close` gives it, on success and on an error (the database is closed either way:
@@ -263,7 +273,8 @@ either
   probes past page 1 only after successful reads with a bad checksum, i.e. both metas invalid),
   nothing about user values is assumed. Its tree holding `D`:
   - the root holds top-level buckets only (no nested bucket, no plain value), their names of
-    `1..MaxKeySize` bytes (`CreateBucket` refuses others); every key non-empty; leaf entries fit the single-element address window
+    `1..MaxKeySize` bytes (D12: a restriction of the model, at `Open`; Go's `CreateBucket` checks only for an
+    empty name, `nonissues/bbolt-bucket-name-length-unchecked.md`); every key non-empty; leaf entries fit the single-element address window
     (`bboltEntryMax` for key and value together), and a key fits the share available for a
     branch separator (`branchKeyMax`). These bounds hold for a successful `Put` and cover
     every file admitted by the former 256 MiB entry bound (`entryBytesFit_legacy`);
@@ -467,6 +478,45 @@ theorem boltCloser_excl (γ : BoltName) :
   rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h1
   grind
 
+/-- (gap 6) The closer token is the whole share. -/
+theorem boltCloser_eq (γ : BoltName) : boltCloser (GF := GF) γ = boltCloserQ γ 1 := by
+  unfold boltCloser boltCloserQ; rfl
+
+@[instance] theorem boltCloserQ_timeless (γ : BoltName) (q : Qp) :
+    Timeless (boltCloserQ (GF := GF) γ q) := by
+  unfold boltCloserQ dblAt; infer_instance
+
+/-- (gap 6) **Shares of the closer token split and join** (their databases agree: `dblAt` is a discarded element). -/
+theorem boltCloserQ_split (γ : BoltName) (q1 q2 : Qp) :
+    boltCloserQ (GF := GF) γ (q1 + q2) ⊣⊢ boltCloserQ γ q1 ∗ boltCloserQ γ q2 := by
+  unfold boltCloserQ
+  rw [Qp_half_add]
+  constructor
+  · iintro ⟨Hc, %db, #Hd, Hp⟩
+    icases ((ghostVar_fractional (GF := GF) _ ()).fractional q1 q2).1 $$ Hc with ⟨Hc1, Hc2⟩
+    icases (typedPointsto_frac_add _ γ.path q1.half q2.half).1 $$ Hp with ⟨Hp1, Hp2⟩
+    isplitl [Hc1 Hp1]
+    · iframe Hc1; iexists db; iframe Hd Hp1
+    · iframe Hc2; iexists db; iframe Hd Hp2
+  · iintro ⟨⟨Hc1, %db, #Hd, Hp1⟩, ⟨Hc2, %db', #Hd', Hp2⟩⟩
+    unfold dblAt
+    icombine Hd Hd' gives %h
+    have hdb : db = db' := h.2
+    subst hdb
+    isplitl [Hc1 Hc2]
+    · iapply ((ghostVar_fractional (GF := GF) _ ()).fractional q1 q2).2; iframe Hc1 Hc2
+    iexists db
+    iframe Hd
+    iapply (typedPointsto_frac_add _ γ.path q1.half q2.half).2
+    iframe Hp1 Hp2
+
+/-- (gap 6) The closer token is two half shares. -/
+theorem boltCloser_halves (γ : BoltName) :
+    boltCloser (GF := GF) γ ⊣⊢ boltCloserQ γ (1 : Qp).half ∗ boltCloserQ γ (1 : Qp).half := by
+  rw [boltCloser_eq]
+  conv => lhs; rw [← Qp.half_add_half 1]
+  exact boltCloserQ_split γ _ _
+
 @[instance] theorem boltImageRcpt_persistent (bs : List w8) :
     Persistent (boltImageRcpt (GF := GF) bs) := by
   unfold boltImageRcpt; infer_instance
@@ -590,6 +640,18 @@ theorem boltTx_fit (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
         m.lookup k = some x → 0 < k.length ∧ k.length + x.length ≤ bboltEntryMax⌝ := by
   unfold boltTx; exact boltTxDef_fit_ro _ _ _ _ _
 
+/-- **A read transaction's bucket names fit a bbolt key** (2026-12-18, #92; ledger "bbolt's
+`boltTx_names`"): every bucket name `n` of the snapshot is non-empty and at most `MaxKeySize` bytes
+(what `CreateBucketIfNotExists.spec` asks, so a client may create the snapshot's buckets in another
+database: `defrag`). `fileHolds`' tree clauses (`rootShape`, kept by every commit) record of every
+element of the root's leaves a name of `1..MaxKeySize` bytes (the model's restriction at `Open`, D12:
+Go's `CreateBucket` checks only for an empty name). For a read transaction only, as `boltTx_fit`. -/
+theorem boltTx_names (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      ⌜∀ (n : GoString) (m : BktData), D.lookup n = some m →
+        0 < n.length ∧ n.length ≤ maxKeySize⌝ := by
+  unfold boltTx; exact boltTxDef_names_ro _ _ _ _ _
+
 @[instance] theorem txDB_persistent (tx : Loc) (γ : BoltName) (db : Loc) :
     Persistent (txDB (GF := GF) tx γ db) := by
   unfold txDB; infer_instance
@@ -668,6 +730,32 @@ theorem putLoan_done (E : CoPset) (tx : Loc) (γ : BoltName) (v : GoSlice) (dv :
     (vb : GoString) (hE : ↑γ.ns ⊆ E) :
     txDone (GF := GF) tx ∗ putLoan tx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb := by
   unfold txDone putLoan; exact putLoanDef_done _ _ E tx v dv vb hE
+
+/-- **A write transaction that can only be rolled back** (2026-12-18, #92; ledger "bbolt's loan
+law"): a whole writer whose loans may have come back to their lenders (`putLoan_rb`) before its
+`Rollback` (`Tx.Rollback.spec`'s `rb` arm), as etcd's `defragdb` does (its deferred `tx.Rollback()`
+of the transaction the values were read from runs before the writer's): bbolt's writer `Rollback`
+drops its nodes without reading the borrowed values. No other operation takes it. -/
+@[no_expose] def boltTxRb [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName)
+    (T : TxView) : IProp GF :=
+  boltTxRbDef (bnsOf γ.gs γ.lvl) γ.ns tx T
+
+/-- **A whole writer becomes rollback-only.** -/
+theorem boltTx_rb (tx : Loc) (γ : BoltName) (T : TxView) (hrw : T.rw = true) :
+    boltTx (GF := GF) tx γ 1 T ⊢ boltTxRb tx γ T := by
+  unfold boltTx boltTxRb; exact boltTxDef_rb _ _ tx T hrw
+
+/-- A rollback-only transaction is a writer. -/
+theorem boltTxRb_rw (tx : Loc) (γ : BoltName) (T : TxView) :
+    boltTxRb (GF := GF) tx γ T ⊢ ⌜T.rw = true⌝ := by
+  unfold boltTxRb; exact boltTxRbDef_rw _ _ tx T
+
+/-- **A `Put`'s value comes back from a rollback-only writer** (its loans can be given back one by
+one, before its `Rollback`). -/
+theorem putLoan_rb (tx : Loc) (γ : BoltName) (T : TxView) (v : GoSlice) (dv : DFrac)
+    (vb : GoString) :
+    boltTxRb (GF := GF) tx γ T ∗ putLoan tx γ v dv vb ⊢ v ↦*{dv} vb ∗ boltTxRb tx γ T := by
+  unfold boltTxRb putLoan; exact putLoanDef_rb _ _ tx T v dv vb
 
 /-- **A bucket handle's `FillPercent` field** (exported, written by clients: the backend's
 `0.9`), of any handle the transaction gave out, current or not, with the whole transaction: read,

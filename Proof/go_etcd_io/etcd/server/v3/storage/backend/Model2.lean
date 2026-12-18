@@ -344,13 +344,16 @@ def safeRv (P : BParams) (rv : RView) : Prop :=
 /-- (#92 landing 2a, ledger 2026-12-18) **The writer's contents keep and append to the committed safe-range
 buckets**: on each safe-range bucket, a committed entry is in the writer's contents with its value, or was deleted
 since the open (`dl`); an entry of the writer's contents that is not committed is above every committed key (each
-put was: `UnsafePut`/`UnsafeSeqPut`'s premise). A commit makes both trivial. What a commit with the defragmentation
+put was: `UnsafePut`/`UnsafeSeqPut`'s premise); and (gap 8, ledger 2026-12-18) a committed safe-range bucket is a
+bucket of the writer's contents (no safe-range bucket is deleted: `UnsafeDeleteBucket`'s premise). A commit makes all
+three trivial. What a commit with the defragmentation
 mark set needs (`markFacts`). -/
 def sbKeep (P : BParams) (st : BSess) : Prop :=
   ∀ n, P.SB n = true →
     (∀ k v, (bktOf st.C n).lookup k = some v → (bktOf st.S n).lookup k = some v ∨ st.dl.lookup (n, k) ≠ none) ∧
     (∀ k v, (bktOf st.S n).lookup k = some v → (bktOf st.C n).lookup k = none →
-      ∀ kc vc, (bktOf st.C n).lookup kc = some vc → strLt kc k)
+      ∀ kc vc, (bktOf st.C n).lookup kc = some vc → strLt kc k) ∧
+    (st.C.lookup n ≠ none → st.S.lookup n ≠ none)
 
 /-- The safe-range discipline on the batch state, for every safe-range bucket (name `n`, id
 `i`): the readers' state is safe (`safeRv`), and every committed key is below every key of the

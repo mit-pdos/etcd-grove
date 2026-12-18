@@ -56,7 +56,7 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
   (try wp_auto)
   wp_apply (hBT γ P W Pk Pr be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γ P W Pk Pr be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO γ P W Pk Pr be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   icases backend.batchLocked_rbPart γ P be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   -- the alarm bucket's part apart from the rest

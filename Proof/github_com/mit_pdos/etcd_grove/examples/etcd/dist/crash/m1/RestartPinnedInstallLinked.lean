@@ -62,13 +62,13 @@ theorem bornInstall_open_restartFirst [HasExt idIssueExt]
         bornInstallReceipt c L γd j);
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
       finish -∗ (∀ i : Ino, M -∗ onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J) -∗ Z i) -∗
-      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 i0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
+      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
       srvLive ρ1 -∗ pendingGuard γA πJ (1 : Qp).half.half -∗
       ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
       £ 1 -∗ £ 1 -∗
@@ -162,7 +162,7 @@ theorem bornInstall_open_restartFirst [HasExt idIssueExt]
     osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true (some ρ0)) ∗
     finish ∗ srvLive ρ1 ∗ pendingGuard γA πJ (1 : Qp).half.half ∗
-    token γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
+    tokQ γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
     $$ [] [HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2]
   rotate_left
   · iframe HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2
@@ -379,7 +379,7 @@ theorem restartFirst_open [HasExt idIssueExt]
     let Qu := selectedOpenQu L g γf WLb γt γc ρ ρ0 γ J u;
     let Qo := selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗ floorNz γf -∗
-      srvLive ρ -∗ dghostVar π.wr (DFrac.own 1) false -∗ token γt -∗
+      srvLive ρ -∗ dghostVar π.wr (DFrac.own 1) false -∗ tokQ γt -∗
       monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout DFrac.discard (pendingOut ρ γc) -∗
@@ -463,7 +463,7 @@ theorem restartFirst_install [HasExt idIssueExt]
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               selectedActiveAt c img eqD L γd γf (WLb L γf) γB i j (γ.withPh (futPhys π γB)) ρ ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf (WLb L γf) k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path E
@@ -473,7 +473,7 @@ theorem restartFirst_install [HasExt idIssueExt]
   have eg := gnAtB_agree hg0 hg
   subst g0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
-  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩
@@ -567,7 +567,7 @@ theorem memberRestartFirst_install (L : GooseLocalGS etcdDistGF) (γd γf : GNam
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
@@ -636,7 +636,7 @@ theorem memberRestartPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GNa
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               ((applyRegd (γ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ T.Tk γB i J j) ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E

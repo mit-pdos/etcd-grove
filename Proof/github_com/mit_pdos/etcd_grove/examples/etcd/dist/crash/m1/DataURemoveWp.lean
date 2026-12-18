@@ -61,7 +61,7 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
   have hgg := gnAt_agree hg hg'
   subst hgg
   iunfold dataCodePreUS at Hpre
-  icases Hpre with ⟨(⟨%x, -, Hfx⟩ | Hfs), Hfin, Hct, Hrm, Hwc⟩
+  icases Hpre with ⟨(⟨%x, -, Hfx⟩ | Hfs), Hfin, Hct, Hcq, Hrm, Hwc⟩
   · -- the `dataDirs` arm: the row names `member/snap` (the snapshotter's pin), then the arm's triple
     iapply (dataRemoveFxPin_wp hspec c img g γd cfg hdd x γk Q) $$ [Hfx Hwc Hau]
     · iframe Hpkg Hz Hs Hpin Hfx Hwc Hau
@@ -75,7 +75,7 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
       isplitr; · ipureintro; exact hg
       iframe Hs
       iunfold dataCodePreUS
-      iframe Hfin Hct Hrm Hwc
+      iframe Hfin Hct Hcq Hrm Hwc
       ileft; iexists x'; iframe Hfx'; ipureintro; exact hx'
   · -- the spine arm
     iapply (dataRemoveFS_wp hspec c img g γd γk cfg hdd Q _) $$ [Hfs Hwc Hau]
@@ -90,7 +90,7 @@ theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (i
       isplitr; · ipureintro; exact hg
       iframe Hs
       iunfold dataCodePreUS
-      iframe Hfin Hct Hrm Hwc
+      iframe Hfin Hct Hcq Hrm Hwc
       iright; iexact Hfs'
 
 end top

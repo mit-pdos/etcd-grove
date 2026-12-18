@@ -125,7 +125,7 @@ variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 /-- I-B. The born store's crash mode at the payload `kbStageB c γf γb r`. -/
 def openSeedMd (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (kbStageB c γf γb r) IC Out gic gout γt rfl (fun _ _ => inferInstance)
+  .crash (kbStageB c γf γb r) IC Out gic gout γt (gqOf γt) rfl (fun _ _ => inferInstance)
 
 /-- I-L, I-B. The server's batch-lock resource at the boot backend's names (`bootstrapBackend`'s `Pk`). -/
 abbrev openSeedPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (Ir : BNames → IProp GF)
@@ -311,7 +311,7 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
           ⌜v = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗
           srvFloorLast π0.q D ∗
           newPostKM γ P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) K b D (some i0) (openSeedPr γr k0 π0) Hk ∗
-          cmtInvKc γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 (kbStageB c γf γb r) IC Out gic gout γt
+          cmtInvKc γ P W (openSeedPk c.cl γA π0 P Ir Q γ) (kbStageB c γf γb r) IC Out gic gout γt
             (Hk γ) (openSeedPr γr k0 π0 γ) }} := by
   iintro #Hpkg Hfile #Hzl Hg %Hvoff #Hh #Hst #Hlb Hls HQ Hmk
   icases srvFloor_open π0.q D π0.m0 hm $$ HQ with ⟨HQ, #HLD⟩
@@ -337,7 +337,7 @@ theorem openSeed_finalizeStage (c : DataNU) (γf γb γpf : GName) (r : Option N
     (Out : Data → IProp GF) (gic gout γt : GName) (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp) (E : CoPset)
     (hE : (↑cmtN : CoPset) ⊆ E) :
-    ⊢ cmtInvKc γ P W Pk i0 (kbStageB c γf γb r) IC Out gic gout γt Hk Pr -∗
+    ⊢ cmtInvKc γ P W Pk (kbStageB c γf γb r) IC Out gic gout γt Hk Pr -∗
       bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 0 -∗ token γpf ={E}=∗
       bOpen γ q ∗ notCrashed ∗ monoNatAuthOwn γb (1 : Qp).half 2 ∗ preFinB γpf γb 2 := by
   iintro #Hci Ho Hnc Hb Ht

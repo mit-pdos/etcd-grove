@@ -357,18 +357,14 @@ theorem txExcl_put (tx : Loc) (r : TxReg) :
 open Iris.ProofMode in
 /-- **Close**: with the exclusive part's `done` half (the exclusive part's other contents given
 back, its `ex` token in the invariant), the entry turns done; its quarter of `tx.db` comes out
-and the statistics stay read-only (batch 17). -/
+and the statistics stay read-only (batch 17); a writer's loan ledger, given back (`loansBack`,
+2026-12-18: the closer turns a live ledger into it, `loanAuth_back`), moves into the done entry. -/
 theorem txs_close (tx : Loc) (r : TxReg) :
     inv (txsN N) (txsInv (GF := GF) B p sp t0) ∗ reg tx B r ∗
-      ghostVar r.n.done (1 : Qp).half false ∗ (if r.rw then loanAuth r.n.loan 1 else iprop(emp)) ⊢
+      ghostVar r.n.done (1 : Qp).half false ∗ (if r.rw then loansBack r.n.loan else iprop(emp)) ⊢
     |={E}=> tx.[Tx, go!"db"] ↦{DFrac.own (1 : Qp).half.half} r.db ∗
       (∃ s : TxStats, tx.[Tx, go!"stats"] ↦□ s) ∗ ghostVar r.n.done (1 : Qp).half true := by
   iintro ⟨#Hinv, #Hreg, Hd, Hln⟩
-  ihave Hln : (if r.rw then loansBack (GF := GF) r.n.loan else iprop(emp)) $$ [Hln]
-  · cases r.rw
-    · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hln
-    · simp only [↓reduceIte]
-      iapply loanAuth_back $$ Hln
   imod txs_open_i B N p sp t0 E hE tx r $$ [] with ⟨He, Hcl⟩
   · iframe Hinv Hreg
   unfold txEntry

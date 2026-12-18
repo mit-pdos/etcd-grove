@@ -67,15 +67,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-! ### `wp_proofRestartAtM`'s helpers (B4-R R4, 2026-12-06) -/
 
-/-- (B4-R R7) **The open's stop channels hold its inode tag** (`bModeTag`'s last part): what `specRestartAtM`'s
-recovery laws take (`tagIno γo.db md0.tagOf`), from the open's `newPostKM`. -/
-theorem isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
-    {Pr : GMap GoString BktData → IProp GF} :
-    isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 /-- The open's output after the stop `Qc ⇒ Qs` (the crash mode's frame; plain mode has none). (hNS H7, N4 (k)) At the
 kept file's inode `i0`, the frame constant in the outcome. -/
 theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
@@ -89,7 +80,7 @@ theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNam
     iintro - H Hnc
     imodintro
     iframe
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutM]
     iintro #Hs ⟨Hi, ⟨%oc, HQ⟩, Hf⟩ Hnc
     imod Hs $$ HQ Hnc with ⟨Hnc, HQ⟩
@@ -109,7 +100,7 @@ theorem openOutM_congr {path : GoString} {γ γ' : BNames} {P P' : BParams} {W W
     simp only [storage.openOutM]
     iintro H
     iexact H
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutM]
     rw [hW, hPk]
     iintro H
@@ -128,7 +119,7 @@ theorem openOutM_congrR {path : GoString} {γ γ' : BNames} {P P' : BParams} {W 
     simp only [storage.openOutM]
     iintro H
     iexact H
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutM]
     rw [hW, hPk, hPr, hHk]
     iintro H
@@ -146,7 +137,7 @@ theorem openOutM_pin {path : GoString} {γ : BNames} {P : BParams} {W Pk : BName
     simp only [storage.openOutM, BModeF.at, BMode.tagOf]
     iintro H
     iframe H
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutM]
     iintro ⟨Hi, ⟨%oc, %h, HQ⟩, Hf⟩
     subst h
@@ -199,7 +190,7 @@ theorem openOutM_frame {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNa
     · itrivial
     iintro -
     iexact H
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutM, openFrameM]
     iintro ⟨Hi, ⟨%oc, HQ⟩, Hf⟩
     iframe HQ
@@ -231,7 +222,7 @@ theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
       isimp only [storage.openOutM, backend.bPath, onFs_none hfs] at Hout
       icases Hout with ⟨Hf, -⟩
       iexfalso; iexact Hf
-    | crash KB IC Out gic gout γt hc1 hc2 =>
+    | crash KB IC Out gic gout γt gq hc1 hc2 =>
       isimp only [storage.openOutM, onFs_none hfs] at Hout
       icases Hout with ⟨-, -, Hf, -⟩
       iexfalso; iexact Hf
@@ -256,7 +247,7 @@ theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
     iexists R, config.snapDirOf cfg.DataDir', b, dq, j, qc, h
     iframe Hinv Hsh Hp Hcp Hn
     ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
     icases Hout with ⟨Hck, Hqo, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
@@ -293,7 +284,7 @@ theorem wp_syncBackendDir_outL (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)
     iapply HΦ
     simp only [storage.openOutM]
     iexact Hout
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     iintro %Φ ⟨#Hpkg, Hout, Hlaw⟩ HΦ
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · isimp only [storage.openOutM, onFs_none hfs] at Hout
@@ -547,7 +538,6 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ b $$ HnBS
-  ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
@@ -840,7 +830,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx2)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
-            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB') (QN γB'))) %js %hlt' HKp HnTag Hpath
+            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB') (QN γB'))) %js %hlt' HKp Hpath
       iunfold bkRecPartsQ at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
@@ -970,7 +960,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
       %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx3)
       %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
-          (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp HnTag Hpath
+          (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp Hpath
     iunfold bkRecPartsQ at Hbun
     icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
     imodintro
@@ -2722,7 +2712,6 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ b (Pr (γ0.withPh (futPhys π0 γB))) $$ HnBS
-  ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenKR at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   generalize hnb : (!beE) = nb
@@ -3056,7 +3045,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx2)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
             (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB') (QN γB')))
-        %γ0 %π0 %Hk0 %js %hlt' %hHk0 HKp HnTag Hpath
+        %γ0 %π0 %Hk0 %js %hlt' %hHk0 HKp Hpath
       iunfold bkRecPartsQ at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
@@ -3200,7 +3189,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
       %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx3)
       %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
           (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg))))
-      %γ0 %π0 %Hk0 %hHk0 HKp HnTag Hpath
+      %γ0 %π0 %Hk0 %hHk0 HKp Hpath
     iunfold bkRecPartsQ at Hbun
     icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
     imodintro

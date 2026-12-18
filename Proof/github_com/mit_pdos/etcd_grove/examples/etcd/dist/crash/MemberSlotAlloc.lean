@@ -107,7 +107,7 @@ the keep slot**: the callee's side (`dataLeftK`: half of each nested claim, the 
 halves, `dataSubClaims`), whose histories are in the crash-stable shape at the bound `0` (`dataLeftH`): settled claims
 leave their current names at every crash, and those are `dataLeft`'s. -/
 theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
-    (blank : Bool) (γc γo γk : GName) (hsd : namesSettled jd hd) (E : CoPset) :
+    (blank : Bool) (γc γo γoq γk : GName) (hsd : namesSettled jd hd) (E : CoPset) :
     -- (T4 rev. 3, G-F2, #84 7547214090) the row's half of the backend file's one-shot, into the `dbKeepF` arm
     dataLeft0 (GF := GF) hd blank ⊢ dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) -∗
       |={E}=> dataLeftK hd blank ∗
@@ -115,7 +115,7 @@ theorem dataLeft0_splitK (jd : Fs.Ino) (hd : Fs.NamesH)
         -- (hNS H7, G-S7c (a)) the snapshot claim, if any, has no logged entry (`memberLeft0`'s `hs.ents = []`)
         ⌜∀ (jm : Fs.Ino) (cm : DirCl) (js : Fs.Ino) (hs : Fs.NamesH), ms = some (jm, cm, some (js, hs)) → hs.ents = []⌝ ∗
         dataSubClaims (1 : Qp).half ms ∗
-        dataDbRow false ms 0 blank D γc γo γk := by
+        dataDbRow false ms 0 blank D γc γo γoq γk := by
   unfold dataLeft0 dataLeftK
   iintro ⟨%hn, Ht, Hm⟩ Hk
   icases touchLeft_touchP hd $$ Ht with ⟨Ht, %ht⟩
@@ -221,7 +221,7 @@ the WAL area's instances with half of each claim, but the area's crash token) an
 witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveR h blank false γw`: `walNoSaveF0` at a state ghost `γw` allocated here, code's half out; hNS H7 (α)) and the data row
 (`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B) (B4 S17: the
 row's WAL named, `walNamed`), false in case (C) (B4 S17: the row's unnamed arm, `walAreaUnnamedK`). -/
-theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γc γo γk : GName) (E : CoPset)
+theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γc γo γoq γk : GName) (E : CoPset)
     -- (hNS H7, G-C1) case (B)'s view raised to the named WAL (`WalFs.walDirIsI_raiseNamed`), at the WAL invariant
     (hE : ↑WalFs.walN ⊆ E) :
     -- (T4 rev. 3, G-F2) the row's half of the backend file's one-shot
@@ -234,7 +234,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ∃ γw : GName, walNoSaveR h blank false γw ∗
             (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
           -- (hNS H7, T4 rev. 4) the data row at a fresh state ghost `γdr`, code's half of it
-          ∃ γdr : GName, dataKeepF h cfg.DataDir' blank false γc γo γk γdr ∗
+          ∃ γdr : GName, dataKeepF h cfg.DataDir' blank false γc γo γoq γk γdr ∗
             -- (G-S7c (a)) its snapshot claim written only at `.touch` (none logged)
             (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) := by
   iintro Hb Hk Hnc
@@ -250,7 +250,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo γoq γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -332,7 +332,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh true γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh true γc γo γoq γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -426,7 +426,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     letI := a.ext; letI := a.semOk; letI := a.has
     icases Hd with ⟨#Hosi, #Hsh, #Habv, Hdp, Hdcp, Hdn, Hdl⟩
     icases osNames_halves jd _ nh $$ Hdn with ⟨Hdn1, Hdn2⟩
-    imod dataLeft0_splitK jd nh false γc γo γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
+    imod dataLeft0_splitK jd nh false γc γo γoq γk hd.2.2.2.2 E $$ Hdl Hk with ⟨Hdl, %ms, %Dd, %hms, %hnil, Hms, Hrow⟩
     imod (ghostVar_alloc (GF := GF) ((jd, DirCl.whole nh, ms, Dd) : Fs.Ino × DirCl × DataSub × bbolt.Data))
       with ⟨%γdr, Hdr⟩
     icases (ghostVar_split_half (GF := GF) γdr 1 _).1 $$ Hdr with ⟨Hdr1, Hdr2⟩
@@ -512,10 +512,10 @@ WAL's `wal.bootResLeftKA` at the slot's area, the armed vacancy `nodeVacantA`), 
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → CrashNames → GName → GName → SrvKeepKey GF)
-    (γc γo γk : GName)
+    (γc γo γoq γk : GName)
     -- (hNS H7, T4 rev. 4) and at the data row's state ghost `γdr`
     (hkr : ∀ a x γw γdr ph k, kr a x γw γdr ph k → k.h.toWalA = a ∧ k.νk.x = x ∧ k.γc = γc ∧ k.γo = γo ∧ k.γw = γw ∧
-      k.γk = γk ∧ (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γd = γd ∧ k.γdr = γdr)
+      k.γk = γk ∧ (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.γd = γd ∧ k.γdr = γdr ∧ k.γoq = γoq)
     -- (hNS H7, (d)+F1 amendment (x3r), coordinator-E #84 7544528693) the slot's snapshot map is the cluster's
     (hsl : γ.snapLoc id = some γd)
     (E : CoPset) (hE : ↑WalFs.walN ⊆ E) :
@@ -536,7 +536,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         -- `.touch`
         (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) := by
   iintro ⟨Hlc, Hnc, Hb, Hrs, Hv, Hm, Hk⟩
-  imod wal_bootResLeftD_splitK (GF := GF) cfg γc γo γk E hE $$ Hb Hk Hnc with ⟨Hnc, %a, Hb, %h, %blank, %ha, %hdir, Hwk, %γw, Hns, Hcw, %γdr, Hdk, Hcdr⟩
+  imod wal_bootResLeftD_splitK (GF := GF) cfg γc γo γoq γk E hE $$ Hb Hk Hnc with ⟨Hnc, %a, Hb, %h, %blank, %ha, %hdir, Hwk, %γw, Hns, Hcw, %γdr, Hdk, Hcdr⟩
   subst ha
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc
@@ -559,9 +559,10 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       obtain ⟨-, -, -, -, -, -, hγ, hd, -⟩ := hkr _ _ _ _ ph k hk
       exact ⟨hγ, hd ▸ hsl⟩
     isplitl [Hdk]
-    · iexists γc, γo, γk, γdr; rw [Bool.or_false]; iframe Hdk; ipureintro
+    · iexists γc, γo, γoq, γk, γdr; rw [Bool.or_false]; iframe Hdk; ipureintro
       exact fun k ph hk => ⟨(hkr _ _ _ _ ph k hk).2.2.1, (hkr _ _ _ _ ph k hk).2.2.2.1,
-        (hkr _ _ _ _ ph k hk).2.2.2.2.2.1, (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2⟩
+        (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2.2, (hkr _ _ _ _ ph k hk).2.2.2.2.2.1,
+        (hkr _ _ _ _ ph k hk).2.2.2.2.2.2.2.2.1⟩
     iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ _ _ ph k hk).2.1
   imodintro
   iframe Hnc

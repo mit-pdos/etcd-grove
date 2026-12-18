@@ -575,7 +575,7 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLoc
   iunfold isDataStoreU at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
   iunfold dataCodePreU at Hpre
-  icases Hpre with ⟨(⟨%x, %hsm, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  icases Hpre with ⟨(⟨%x, %hsm, Hfx⟩ | Hfs), Hfin, Hct, Hcq, Hrm⟩
   · wp_apply (dataU.touchData_first hT c img cfg hdd g γd x) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
@@ -584,7 +584,7 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLoc
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUD; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hrm
+      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hcq Hrm
       ileft; iexists x'; iframe Hfx'; ipureintro; exact ⟨hD.1, hD.2.trans hsm⟩
     · iright
       isplitr; · ipureintro; exact he
@@ -597,7 +597,7 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseLoc
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUD; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hrm
+      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hcq Hrm
       iright; iexact Hfs'
     · iright
       isplitr; · ipureintro; exact he
@@ -620,7 +620,7 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseL
   iunfold isDataStoreUD at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
   iunfold dataCodePreUD at Hpre
-  icases Hpre with ⟨(⟨%x, %hD, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  icases Hpre with ⟨(⟨%x, %hD, Hfx⟩ | Hfs), Hfin, Hct, Hcq, Hrm⟩
   · wp_apply (dataU.touchMember_first hT c img cfg hdd g γd x hD.1) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
@@ -629,7 +629,7 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseL
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUM; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hrm
+      iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hcq Hrm
       ileft; iexists x'; iframe Hfx'; ipureintro
       exact ⟨hx'.1, hx'.2.1, hx'.2.2.1, hx'.2.2.2.trans hD.2⟩
     · iright
@@ -643,7 +643,7 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (imgF : GooseL
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUM; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hrm
+      iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hcq Hrm
       iright; iexact Hfs'
     · iright
       isplitr; · ipureintro; exact he

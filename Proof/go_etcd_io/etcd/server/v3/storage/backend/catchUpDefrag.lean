@@ -145,7 +145,7 @@ private theorem cuMix_end (D Dt : Data) (lk : GMap GoString GoString) (C : Data)
     cases ht : Dt.lookup x with
     | none => rfl
     | some m =>
-      obtain ⟨md, hmd, -⟩ := hok.2.2 x m ht
+      obtain ⟨md, hmd, -⟩ := hok.2 x m ht
       rw [hD] at hmd; cases hmd
 
 /-- A bucket's copy `bk` of the live bucket `md` after the `i`-th entry: its entries are `md`'s, every
@@ -383,9 +383,9 @@ theorem catchUpDefrag.wp_proof
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.catchUpDefrag.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ odb tmpdb lkm γo γt lks lk limit Dt νt st Pd R Rerr hok
-  have hRbF := fun tx γ T => hRollback tx γ T false
-  have hRbT := fun tx γ T => hRollback tx γ T true
+  intro _ _ _ odb tmpdb lkm γo γt lks lk limit Dt νt st Pd R Rerr Q hok
+  have hRbF := fun tx γ T => hRollback tx γ T false false
+  have hRbT := fun tx γ T => hRollback tx γ T true false
   simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
   wp_start as ⟨%Hvoff, Hlkm, Hlks, %Hlkd, Hit, Hwr, Hcl, Ht, HR, HBeg⟩
   wp_auto
@@ -396,7 +396,7 @@ theorem catchUpDefrag.wp_proof
   icases Hlks with #Hlks
   icases Hit with #Hit
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -435,8 +435,8 @@ theorem catchUpDefrag.wp_proof
     try wp_auto
     iapply HΦ
     iframe Hlkm Hcl
-    isplitl [Hlvl]
-    · ileft; iexact Hlvl
+    isplitl [Hlvl HQm]
+    · ileft; iframe Hlvl; iright; iexists D; iexact HQm
     iright
     isplitr
     · ipureintro; exact Herr
@@ -450,6 +450,7 @@ theorem catchUpDefrag.wp_proof
   · iframe Htt Ht
   have hD0 : D0 = Dt := Hb0 rfl
   subst D0
+  icases persistent_entails_right (bbolt.boltTx_names tx γo 1 D) $$ Htx with ⟨%hnames, Htx⟩
   icases (cu_tx_split tx γo (TxView.ro D)).1 $$ Htx with ⟨Htx, Hpl⟩
   ihave Hpool := cuPool_new tx γo (TxView.ro D) tmptx $$ Hpl
   wp_apply hCursor $$ [$Htx] as %c ⟨Htx, Hcur⟩
@@ -462,8 +463,8 @@ theorem catchUpDefrag.wp_proof
       "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗ "#Htw" ∷ bbolt.txWr ttx γt 1 ∗
       "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧
         cuMix D Dt (((rootCurEnts D).take j).map Prod.fst) Tt.cur⌝ ∗
-      "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx : IProp GF)
-      $$ [next tmptx Hcur Hat Ht Htt Hpool]
+      "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx ∗ "HQm" ∷ Q D : IProp GF)
+      $$ [next tmptx Hcur Hat Ht Htt Hpool HQm]
   · iexists 0, 0, k0, v0, tmptx, TxView.wr Dt, Dt
     iframe
     iframe #
@@ -511,15 +512,16 @@ theorem catchUpDefrag.wp_proof
       iapply HΦ
       iframe Hlkm Hcl
       isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      · ileft; iframe Hlvl; ileft; ipureintro; rfl
       ileft
       isplitr
       · ipureintro; rfl
       icases (bbolt.boltState_eq_V γt 1 Tt.cur).1 $$ HQ with ⟨%ν, HQ⟩
       iexists Tt.cur, ν
       iframe HQ Hwr
-      ipureintro
-      rw [hcD]; exact HPd
+      rw [hcD]
+      iframe HQm
+      ipureintro; exact HPd
     · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
         cases err with
         | nil => exact absurd rfl He
@@ -529,8 +531,8 @@ theorem catchUpDefrag.wp_proof
       wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr ⟨-, -, Hlvl⟩
       iapply HΦ
       iframe Hlkm Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      isplitl [Hlvl HQm]
+      · ileft; iframe Hlvl; iright; iexists D; iexact HQm
       iright
       isplitr
       · ipureintro; exact He
@@ -596,7 +598,7 @@ theorem catchUpDefrag.wp_proof
       try wp_auto
       icases bbolt.txBytes_acc tx γo _ _ ck e.1 $$ [Hek Htx] with ⟨%dq, Hck, Hckw⟩
       · iframe Hek Htx
-      have hfn : e.1.length ≤ bbolt.maxKeySize := (hok D HPd).1 e.1 md hmd
+      have hfn : e.1.length ≤ bbolt.maxKeySize := (hnames e.1 md hmd).2
       wp_apply hCreate ttx γt Tt ck e.1 dq $$ [$Htt $Hck] as %tb %cerr ⟨Hck, Hc⟩
       · ipureintro; exact ⟨hrw, hfn⟩
       ihave Htx := Hckw $$ Hck
@@ -622,8 +624,8 @@ theorem catchUpDefrag.wp_proof
         wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr2 ⟨-, -, Hlvl⟩
         iapply HΦ
         iframe Hlkm Hcl
-        isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
         iright
         isplitr
         · ipureintro; exact Hce
@@ -641,7 +643,7 @@ theorem catchUpDefrag.wp_proof
         | none => rw [hdt] at hk; cases hk
         | some m =>
           rw [hdt] at hk
-          obtain ⟨md', hmd', hsub', -⟩ := (hok D HPd).2.2 e.1 m hdt
+          obtain ⟨md', hmd', hsub', -⟩ := (hok D HPd).2 e.1 m hdt
           rw [hmd] at hmd'; cases hmd'
           exact hsub' kk v hk
       icases bbolt.boltTx_fill ttx tb γt (Tt.setBkt e.1 ((Tt.cur.lookup e.1).getD ∅)) e.1 _ hrw
@@ -738,8 +740,8 @@ theorem catchUpDefrag.wp_proof
         wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr2 ⟨-, -, Hlvl⟩
         iapply HΦ
         iframe Hlkm Hcl
-        isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
         iright
         isplitr
         · ipureintro; exact Hfe
@@ -775,8 +777,8 @@ theorem catchUpDefrag.wp_proof
       icases Hlk with ⟨%kb, %hkb, #Hkb⟩
       isimp only [hsl, Option.getD_some] at lastKey
       try wp_auto
-      obtain ⟨mt, hmt⟩ : ∃ mt, Dt.lookup e.1 = some mt := Option.ne_none_iff_exists'.1 ((hok D HPd).2.1 e.1 kb hkb)
-      obtain ⟨md', hmd', -, hupto⟩ := (hok D HPd).2.2 e.1 mt hmt
+      obtain ⟨mt, hmt⟩ : ∃ mt, Dt.lookup e.1 = some mt := Option.ne_none_iff_exists'.1 ((hok D HPd).1 e.1 kb hkb)
+      obtain ⟨md', hmd', -, hupto⟩ := (hok D HPd).2 e.1 mt hmt
       rw [hmd] at hmd'
       cases hmd'
       have hupto := hupto kb hkb
@@ -818,8 +820,8 @@ theorem catchUpDefrag.wp_proof
           "#Htw2" ∷ bbolt.txWr ttx2 γt 1 ∗ "#Htb2" ∷ bbolt.boltBkt ttx2 γt tb2 e.1 (Tq.gen e.1) ∗
           "%HTq" ∷ ⌜Tq.rw = true ∧ Tq.base = Dq ∧ Tq.cur = Tt.cur.insert e.1 bk ∧
             cuCov md bk (fun kk => ¬ go.GoStringLt kb kk) (seekIdx (bktEnts md) kb) i⌝ ∗
-          "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx2 : IProp GF)
-          $$ [k v tmptx tmpb count Hbc Ht Hfw Hpool]
+          "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx2 ∗ "HQm" ∷ Q D : IProp GF)
+          $$ [k v tmptx tmpb count Hbc Ht Hfw Hpool HQm]
       · iexists seekIdx (bktEnts md) kb, seekIdx (bktEnts md) kb, k0, v0, ttx, tb, W64 0, Tt, Dc, mt
         iframe
         iframe Hat Htw Htb
@@ -925,8 +927,8 @@ theorem catchUpDefrag.wp_proof
             ihave Hwr := bbolt.boltWrM_boltWr γt 1 false m $$ Hwb
             iapply HΦ
             iframe Hlkm Hcl
-            isplitl [Hlvl]
-            · ileft; iexact Hlvl
+            isplitl [Hlvl HQm]
+            · ileft; iframe Hlvl; iright; iexists D; iexact HQm
             iright
             isplitr
             · ipureintro; exact Hce
@@ -1022,8 +1024,8 @@ theorem catchUpDefrag.wp_proof
             wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr2 ⟨-, -, Hlvl⟩
             iapply HΦ
             iframe Hlkm Hcl
-            isplitl [Hlvl]
-            · ileft; iexact Hlvl
+            isplitl [Hlvl HQm]
+            · ileft; iframe Hlvl; iright; iexists D; iexact HQm
             iright
             isplitr
             · ipureintro; exact Hpe
@@ -1087,8 +1089,8 @@ theorem catchUpDefrag.wp_proof
             wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr2 ⟨-, -, Hlvl⟩
             iapply HΦ
             iframe Hlkm Hcl
-            isplitl [Hlvl]
-            · ileft; iexact Hlvl
+            isplitl [Hlvl HQm]
+            · ileft; iframe Hlvl; iright; iexists D; iexact HQm
             iright
             isplitr
             · ipureintro; exact Hpe

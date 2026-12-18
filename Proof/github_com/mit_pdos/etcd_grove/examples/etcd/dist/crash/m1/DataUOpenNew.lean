@@ -321,13 +321,13 @@ update's output need not carry a share of the claim): at code's claim `h` on `db
 it), an `osAUnc` over the body's half of the claim, the file as a crash leaves it (`openFileC`: nothing at an absent
 name) and the payload at `(D, D)`, whose commit hands back the record's handoff and the body's half after the outcome. -/
 def dataOpenUpdC (path : GoString) (J : Fs.Ino) (h : Fs.NamesH) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo gq : GName)
     (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Pn : Fs.NamesH → IProp GF) : IProp GF :=
   onFs iprop(∀ (P : BParams) (W Pk : BNames → IProp GF), Pn h -∗
     Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ bbolt.openFileC h go!"db" D ∗
         KB D D)
       (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
-        bkRecAt x.2 D KB IC Out gic gout γo P W Pk ∗
+        bkRecAt x.2 D KB IC Out gic gout γo gq P W Pk ∗
         crOut J (.only [go!"db"]) go!"db" h (DFrac.own (1 : Qp).half) x.1))
       Qu ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN))
 
@@ -338,7 +338,7 @@ outcome's inode. The update's output `Qu` gives `A` at that inode. -/
 theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : Fs.Ino) (h : Fs.NamesH)
     (D : backend.Data)
     (KB : backend.Data → backend.Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
+    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo gq : GName)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
     (A : Fs.Ino → IProp GF) (Qu Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, Qu x ⊢ A x.2)
@@ -351,9 +351,9 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
         osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) ∗
       kbStepI KB IC ∗ kbSyncI KB Out ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
-      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdC (dataBkPath cfg) J h D KB IC Out gic gout γo Qu Pn ⊢
+      savedPredOwn gout DFrac.discard Out ∗ dataOpenUpdC (dataBkPath cfg) J h D KB IC Out gic gout γo gq Qu Pn ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
-      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo rfl hKBt) := by
+      newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D Qu Qo P W Pk (.crash KB IC Out gic gout γo gq rfl hKBt) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
     iintro ⟨Hf, -⟩

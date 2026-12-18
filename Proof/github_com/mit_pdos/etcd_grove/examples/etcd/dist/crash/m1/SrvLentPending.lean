@@ -94,7 +94,7 @@ theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (γt : GName) (Hk : Data → IProp GF) (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
-    cmtInvLastR γB P W Pk Pkh Pr i0 KB γt Hk ∗ token γt ∗ notCrashed ⊢
+    cmtInvLastR γB P W Pk Pkh Pr KB γt Hk ∗ token γt ∗ notCrashed ⊢
       |={E, E ∖ ↑cmtN}=> notCrashed ∗ ∃ Dl Dn : Data, KB Dl Dn ∗
         (KB Dl Dn ={E ∖ ↑cmtN, E}=∗ token γt) := by
   iintro ⟨#Hi, Ht, Hnc⟩
@@ -103,25 +103,33 @@ theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   imod inv_acc he $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hds, Hb⟩)
   · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hdb HK Hlast Hfk Hregs Hct] with -
+    imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
-      iexists Dn, Dl
-      iframe Hdb HK Hlast Hfk Hregs Hct
+      iexists Dn, Dl, io
+      iframe Hq Hdb HK Hlast Hfk Hregs Hct
     imodintro; iexact Ht
-  icases Hb with (⟨%Dl, %Dn, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
-  · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hdb HK Hct] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
-      ileft; iexists Dl, Dn; iframe Hdb HK Hct
+  · -- (#92 landing 2b-3 stage 2) the swapping case
+    ihave Hsw := later_mono (cmtSwapL_kb γB P W Pk KB Last) $$ Hsw
+    icases Hsw with ⟨%Dl, %Dn, >HK, Hback⟩
+    imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
+    imod Hclose $$ [Hback HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; ileft
+      iapply Hback $$ %KB HK
     imodintro; iexact Ht
-  icases Hb with (⟨%Dl, Hfd, >HK⟩ | >Htaken)
+  icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hra Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hq Hdb HK Hct] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
+      ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
+    imodintro; iexact Ht
+  icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
+  · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
+    imod Hclose $$ [Hst Hds Hra Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       iright; iexists Dn; iframe Hra
-      ileft; iexists Dl; iframe Hfd HK
+      ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iexact Ht
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
 
@@ -139,7 +147,7 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
     let K' := iprop(srvRetired ρ' ∨ G' ∗ kbStageB c γc' γb (some j) D D)
     let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
-    cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvLastR γB P W Pk Pkh Pr K γt Hk ∗ token γt ∗ notCrashed ∗
       bootClosed γb ∗ □ (⌜0 < j⌝ → floorNz γf) ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
         (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
           ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
@@ -205,7 +213,7 @@ theorem writer_pending_access (γ : ApplyNames) (s : ApplyState) (π : ApplyPhys
       (dghostVar π.wr (DFrac.own 1) false ∨
         ∃ πs : ApplyPhys, ⌜πs.mt = π.mt⌝ ∗ ghostVar γ.cur q πs) ∗ KB Dl Dn);
     inv applyN (consInv γ Rw Lk) ∗ applyThread γ s ∗ srvLive ρ ∗
-      cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ⊢
+      cmtInvLastR γB P W Pk Pkh Pr K γt Hk ∗ token γt ∗ notCrashed ⊢
       |={E, E ∖ ↑cmtN}=> applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
         (ghostVar γ.cur q π ={E ∖ ↑cmtN, E}=∗ srvLive ρ ∗ token γt ∗ notCrashed) := by
   intro K
@@ -312,7 +320,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
         ∃ πs : ApplyPhys, ⌜πs.mt = γ.ph.mt⌝ ∗ ghostVar γ.cur (1 : Qp).half.half πs) ∗ kbStageB c γc γb r Dl Dn);
     inv applyN (consInv γ Rw Lk) ∗
       (ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur (1 : Qp).half.half γ.ph) ∗
-      cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+      cmtInvKcH γB P W Pk Pkh Pr K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ applyThread γ s ∗ srvRetired ρ ∗

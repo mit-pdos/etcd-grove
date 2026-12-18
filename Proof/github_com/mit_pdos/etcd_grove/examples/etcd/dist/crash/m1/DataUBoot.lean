@@ -395,7 +395,7 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
   simp only [backend.onFs_eq] at hS1
   rw [← hdd] at hS1
   iunfold dataCodePreUM at Hpre
-  icases Hpre with ⟨(⟨%x, %hxm, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  icases Hpre with ⟨(⟨%x, %hxm, Hfx⟩ | Hfs), Hfin, Hct, Hcq, Hrm⟩
   · obtain ⟨jd, cd, ms, Dd⟩ := x
     obtain ⟨⟨jm, cm, ss, hms⟩, hD, hM, hsm⟩ := hxm
     dsimp only at hms hsm
@@ -408,13 +408,13 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
       · iframe Hz Hs Hfx
       icases dataCodeFxU_snapE c img g x' hmade $$ Hfx' with ⟨Hfx', -, %γk, #Hpin, #Hh⟩
       iapply HΦ
-      isplitl [Hfx' Hfin Hct Hrm]
+      isplitl [Hfx' Hfin Hct Hcq Hrm]
       · iunfold isDataStoreUS
         iexists g
         isplitr; · ipureintro; exact hg
         iframe Hs
         iunfold dataCodePreUS
-        iframe Hfin Hct Hrm
+        iframe Hfin Hct Hcq Hrm
         ileft; iexists x'; iframe Hfx'; ipureintro; exact hmade
       · iunfold snapU
         iexists g
@@ -433,13 +433,13 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
     wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH⟩
     · iframe Hz Hab Hsd
     iapply HΦ
-    isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hrm]
+    isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hcq Hrm]
     · iunfold isDataStoreUS
       iexists g
       isplitr; · ipureintro; exact hg
       iframe Hs
       iunfold dataCodePreUS
-      iframe Hfin Hct Hrm
+      iframe Hfin Hct Hcq Hrm
       iright
       iunfold dataCodeFSUT
       iexists jd, J, i0

@@ -26,6 +26,7 @@ bbolt_Bucket__Put: @
 bbolt_Cursor__Next: @
 bbolt_Cursor__Seek: @
 bbolt_DB__Begin: @
+bbolt_DB__Path: @
 bbolt_DB__Sync: @
 bbolt_DB__Info: @
 bbolt_DB__Stats: @
@@ -217,8 +218,20 @@ filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathl
 filepath_Dir: filepathlite_Dir
 syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 defragdb: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit bbolt_Tx__Rollback
-backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap_String zap_Error zap_Logger__Error
+backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileS zap_String zap_Error zap_Logger__Error
 zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
 time_Duration__Seconds_ptr:
 os_Rename:
+# (#92 landing 2a-bis, 2026-12-18) the defragmentation's temporary database (`createDefragTmpDB`): `filepath.Dir`,
+# `os.CreateTemp` (its linked proof, a term: its spec binds the file extension's instances), `os.File.Name`, bbolt's
+# `Open` (the holder `file`)
+os_File__Name:
+backend__createDefragTmpDB: filepath_Dir =_root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os_File__Name bbolt_Open
 backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since time_Duration__Seconds_ptr zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes
+# (#92 landing 2a-bis, 2026-12-18) the blocking defragmentation
+backend__defragBlocking: verify_Assert =_root_.Perennial.time.wp_Now batchTxBuffered__LockOutsideApply readTx__Lock readTx__Unlock backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info batchTxBuffered__unsafeCommit defragdb bbolt_DB__Begin backend__cleanupTmpDB backend__unsafeBegin backend__finishDefrag batchTxBuffered__Unlock
+# (#92 landing 2a-bis, 2026-12-18) the non-blocking defragmentation (ForceCommit at its observing spec, which arms the
+# mark: its proof, over Commit's observing proof, passed as a term), then `defrag` and `Defrag`
+backend__defragNonBlocking: verify_Assert =_root_.Perennial.time.wp_Now backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info =(EtcdGrove.backend.backend.ForceCommit.wp_proofObs (EtcdGrove.backend.batchTxBuffered.Commit.wp_proofObs batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock)) =_root_.Perennial.time.wp_Since bbolt_DB__Begin defragdbAndTrackLastKeys backend__cleanupTmpDB batchTxBuffered__LockOutsideApply readTx__Lock readTx__Unlock batchTxBuffered__unsafeCommit catchUpDefrag backend__unsafeBegin backend__finishDefrag time_Duration__Seconds_ptr zap_Duration batchTxBuffered__Unlock
+backend__defrag: backend__defragBlocking backend__defragNonBlocking
+backend__Defrag: backend__defrag

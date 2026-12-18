@@ -3244,7 +3244,7 @@ _B['finish'] = (['ipersist HcommitSec', 'ipersist HrebalanceSec', 'ipersist Hspi
                  # (backend-snapshot B4, 2026-11-21) the floor of `Snapshot`'s ticker interval
                  'ipersist HminSnapshotWarningTimeout',
                  'ipersist HboltOpenOptions', 'ipersist HpbOO', 'ipersist HdefaultBatchInterval',
-                 'ipersist HdefaultBatchLimit', 'ipersist HInitialMmapSize',
+                 'ipersist HdefaultBatchLimit', 'ipersist HInitialMmapSize', 'ipersist HdefragLimit',
                  'ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []', '· iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO', '  ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩',
                  # (defrag plan step 2, 2026-12-17) the registry's invariant, from the zero map
                  'imod (go_etcd_io.etcd.server.v3.storage.backend.srRegOk_alloc (hG := hG)) $$ HsafeRangeBucketNames with #HsrReg'] + FIN_PRE[:6] +
@@ -4677,6 +4677,15 @@ _more_metrics(SPECIAL['go_etcd_io.etcd.server.v3.storage.backend'],
 # (backend-snapshot B4, 2026-11-21) `snapshotTransferSec`'s histogram is a fact too: `Snapshot`'s
 # goroutine observes it.
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['alloc_types']['snapshotTransferSec'] = 'GoInterface'
+# (#92 2a-bis B4, 2026-12-18) the defragmentation's metrics are facts too (`finishDefrag`, `defragBlocking`,
+# `defragNonBlocking` observe and set them): converted to the package's `histSpec`/`gaugeSetSpec`, persisted
+for _x, _k, _t in [('defragSec', 'hist', 'histSpec'), ('defragBlockingSec', 'hist', 'histSpec'),
+                   ('isDefragActive', 'gauge', 'gaugeSetSpec')]:
+    SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['before'][_x] = metric_steps_to(
+        _x, _k, f'go_etcd_io.etcd.server.v3.storage.backend.{_t}')
+SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['finish'] = (
+    ['ipersist HdefragSec', 'ipersist HdefragBlockingSec', 'ipersist HisDefragActive'] +
+    SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['finish'])
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['before']['snapshotTransferSec'] = metric_steps_to(
     'snapshotTransferSec', 'hist', 'go_etcd_io.etcd.server.v3.storage.backend.histSpec')
 SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['doc'] = SPECIAL['go_etcd_io.etcd.server.v3.storage.backend']['doc'].replace(

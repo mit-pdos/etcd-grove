@@ -200,7 +200,7 @@ theorem bornOpen_record (c : DataNU)
     (P : BParams) (W Pk : BNames → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗
-      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
+      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       Robust.dataPinK g.γO ((none : Option GName), i, D, γo, p, γc) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -222,7 +222,7 @@ theorem bornOpen_runPin (c : DataNU)
     (P : BParams) (W Pk : BNames → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
-      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
+      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       runPinB g γo i p γc := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -248,7 +248,7 @@ theorem bornOpen_livePin (c : DataNU)
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
       srvLive ρ -∗
       bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb p Dl Dn))
-        IC Out gic gout γo P W Pk
+        IC Out gic gout γo (gqOf γo) P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
       runPinB g γo i p γc (some ρ) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -319,7 +319,7 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
         bbolt.openFileC hs go!"db" D -∗ rest) ∧
        (∀ (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜crIno go!"db" hs oc i⌝ -∗
         crOut js (.only [go!"db"]) go!"db" hs (DFrac.own (1 : Qp).half) oc -∗
-        Robust.dataPinK g.γO ((none : Option GName), i, D, γo, d.prov, γc) -∗ token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
+        Robust.dataPinK g.γO ((none : Option GName), i, D, γo, d.prov, γc) -∗ tokQ γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
         monoNatLbOwn γc (uint.nat (metaIdx D)) -∗ □ (⌜3 ≤ n⌝ → monoNatLbOwn γf (uint.nat (metaIdx D))) -∗
         floorCeilB γf γc (uint.nat (metaIdx D)) -∗
         dataBodyB c eqD L γf g WLb n {d with db := some D} (.ropen js γo γc d.db))) := by
@@ -521,7 +521,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   let path := dataBkPath cfg
   let pre := iprop(dataStoreB c img eqD L g γd γf WLb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) ∗ ghostVar g.γpv (1 : Qp).half (p, odb) ∗
-      token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗ □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
+      tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗ □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
       bornClient L γd g.γb D odb isRestart Q)
   change pre ⊢ _
   iintro Hin

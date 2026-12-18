@@ -37,7 +37,7 @@ theorem writer_payload_update (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (γt : GName) (Hk : Data → IProp GF) (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E)
     (R Q : IProp GF) (hu : ∀ Dl Dn, KB Dl Dn ∗ R ⊢ |==> (KB Dl Dn ∗ Q)) :
-    cmtInvLastR γB P W Pk Pkh Pr i0 KB γt Hk ∗ token γt ∗ notCrashed ∗ R ⊢
+    cmtInvLastR γB P W Pk Pkh Pr KB γt Hk ∗ token γt ∗ notCrashed ∗ R ⊢
       |={E}=> token γt ∗ notCrashed ∗ Q := by
   iintro ⟨#Hi, Ht, Hnc, HR⟩
   iunfold cmtInvLastR at Hi
@@ -45,25 +45,33 @@ theorem writer_payload_update (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   imod inv_acc he $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hds, Hb⟩)
   · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
-    imod Hclose $$ [Hdb HK Hlast Hfk Hregs Hct] with -
+    imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
-      iexists Dn, Dl
-      iframe Hdb HK Hlast Hfk Hregs Hct
+      iexists Dn, Dl, io
+      iframe Hq Hdb HK Hlast Hfk Hregs Hct
     imodintro; iframe Ht Hnc HQ
-  icases Hb with (⟨%Dl, %Dn, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
-  · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
-    imod Hclose $$ [Hst Hdb HK Hct] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
-      ileft; iexists Dl, Dn; iframe Hdb HK Hct
+  · -- (#92 landing 2b-3 stage 2) the swapping case
+    ihave Hsw := later_mono (cmtSwapL_kb γB P W Pk KB Last) $$ Hsw
+    icases Hsw with ⟨%Dl, %Dn, >HK, Hback⟩
+    imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
+    imod Hclose $$ [Hback HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; ileft
+      iapply Hback $$ %KB HK
     imodintro; iframe Ht Hnc HQ
-  icases Hb with (⟨%Dl, Hfd, >HK⟩ | >Htaken)
+  icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
-    imod Hclose $$ [Hst Hra Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hq Hdb HK Hct] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
+      ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
+    imodintro; iframe Ht Hnc HQ
+  icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
+  · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
+    imod Hclose $$ [Hst Hds Hra Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       iright; iexists Dn; iframe Hra
-      ileft; iexists Dl; iframe Hfd HK
+      ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iframe Ht Hnc HQ
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
 
@@ -79,7 +87,7 @@ theorem writer_install_sync (c : DataNU) (γf γc γb ρ : GName) (r : Option Na
     (gic gout γt : GName) (Hk : Data → IProp GF)
     (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ kbStageB c γc γb r Dl Dn)
-    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvKcH γB P W Pk Pkh Pr K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ srvRetired ρ ∗
         ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗

@@ -103,8 +103,9 @@ payload `srvKBF` (the commit invariant opened with `crashed` and closed on its c
 theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop)
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
+        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt gq : GName),
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ inoHold γ.db k.i0 gq k.i0 ∗
+            token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
@@ -112,7 +113,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
         (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %gq, %hγ, #Hinv, Htag, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -120,8 +121,8 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
-  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -133,20 +134,37 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyLast at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod Hclose $$ [Htok] with -
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | Hsw | ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dc
-      iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
+      ihave Hsw := backend.cmtSwapL_forget _ _ _ _ _ _ $$ Hsw
+      icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
+      imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      icases Hrec with (Hrec | Hfd)
+      · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
+      · iright; iexists Dl, Dc; iframe Hfd HK
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
       iexists Dl, Dn
-      iframe Hrec HK
-    · imod Hclose $$ [Htok] with -
+      iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
+    · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
+      subst hi
+      imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       iright
@@ -161,7 +179,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   icases Hbody with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
   · rw [hγ]
-    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    icases backend.dbCrashKeepA_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
     imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γr k.i0
         Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
     ihave HK := srvKBF_at k Dl Dn D' hD' $$ HK
@@ -191,8 +209,9 @@ second arm. -/
 theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt gq : GName),
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ inoHold γ.db k.i0 gq k.i0 ∗
+          token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr
   imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩

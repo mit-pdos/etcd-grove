@@ -137,20 +137,20 @@ theorem Tx.close_w.wp_proof
   intro K tx r X ws w hws
   obtain ⟨v, wt, pb, wl, rfl, hp, hwl, hv⟩ := hws
   wp_start as Hend
-  iunfold wtxEnd at Hend
+  iunfold wtxEndRb at Hend
   icases Hend with ⟨#Hfull, Hw, Hlive, Hrwl, Hcls, -, Hst, %Hwok'⟩
   obtain ⟨Hwok, hwr, hrl⟩ := Hwok'
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.1 hrl
   -- the writer's records, mapped or lost: their core, the mapping fields' quarter, the cells
-  ihave Hw : wtxCore K tx r false X ∗
+  ihave Hw : wtxCoreRb K tx r false X ∗
       ∃ ms' : MapSt, mapFields r.db (DFrac.own (1 : Qp).half.half) ms' ∗
         (⌜ms' = none⌝ ∨ (⌜∃ l, ms' = some (X.v.base, l)⌝ ∗ viewCells wq X.v)) $$ [Hw]
-  · unfold wtxW wtxLost
+  · unfold wtxWRb wtxLostRb
     icases Hw with (⟨Hc, Hvc, %l, Hmf, -⟩ | ⟨Hc, Hmf⟩)
     · iframe Hc; iexists _; iframe Hmf; iright; iframe; ipureintro; exact ⟨l, rfl⟩
     · iframe Hc; iexists _; iframe Hmf; ileft; ipureintro; rfl
   icases Hw with ⟨Hcore, %ms', Hmf', Hcells⟩
-  iunfold wtxCore at Hcore
+  iunfold wtxCoreRb at Hcore
   icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, -, -, -, Hdb, -, Hstok, Hln⟩
   obtain ⟨hdb, hrw, htxn, hmgf, hrootn, -⟩ := Hc
   rw [hdb]
@@ -224,9 +224,8 @@ theorem Tx.close_w.wp_proof
   -- the transaction done: its statistics persisted, the invariant's quarter of `tx.db` out
   iunfold statsTok at Hstok
   simp only [Bool.false_eq_true, ↓reduceIte] at *
-  ihave Hnl : (if r.rw then loanAuth (GF := GF) r.n.loan 1 else iprop(emp)) $$ [Hln]
-  · rw [hrw]; simp only [↓reduceIte]
-    iunfold loanL at Hln; icases Hln with ⟨-, H⟩; iexact H
+  ihave Hnl : (if r.rw then loansBack (GF := GF) r.n.loan else iprop(emp)) $$ [Hln]
+  · rw [hrw]; simp only [↓reduceIte]; iexact Hln
   imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hstok Hnl]
     with ⟨Hdb4, ⟨%s, #Hsts⟩, -⟩
   · iframe; iframe #

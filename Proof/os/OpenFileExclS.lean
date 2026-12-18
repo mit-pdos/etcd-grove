@@ -73,7 +73,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
       iapply wp_osOpenExclAbsentS R d b j dq h t s0 qc fl hfl hcr hb hcur hs osN_sub_au osShN_sub_au
         $$ Hos Hsi Hp Hw Hk
       iintro %fd %e Hperm Hp Hres
-      icases Hres with (⟨%x, %i, Hlog, Hw, Hm, Hr⟩ | ⟨%he, Hw⟩)
+      icases Hres with (⟨%x, %i, %hfit, Hlog, Hw, Hm, Hr⟩ | ⟨%he, Hw⟩)
       · -- the file created
         icases (osNames_join j _ q r _ hq).2 $$ Hw with ⟨Hn, Hr'⟩
         unfold osLogged
@@ -142,7 +142,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           iexists fd, x, s0, i
           iframe
           isplitr
-          · ipureintro; exact ⟨rfl, hfd0, rfl⟩
+          · ipureintro; exact ⟨rfl, hfd0, rfl, hfit rfl⟩
           unfold os.ownFile os.ownOff
           isplitr [off]
           · iexists _

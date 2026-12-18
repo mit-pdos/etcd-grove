@@ -295,7 +295,7 @@ theorem dataBorn_finalize_stage_freshWriter (gr : GName) (c : DataNU) (img : Goo
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) -∗
-      cmtInvKcH γB P W Pk Pkh Pr i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
+      cmtInvKcH γB P W Pk Pkh Pr (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, i0, r, γc) false (some ρ)) ∗

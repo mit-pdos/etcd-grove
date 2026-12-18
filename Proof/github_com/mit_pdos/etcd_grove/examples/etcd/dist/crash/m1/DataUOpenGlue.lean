@@ -196,7 +196,7 @@ def dataOpenInU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
     (Q : DA → Unit → IProp GF) : IProp GF :=
   iprop(dataStoreInvU c img g γd ∗ dataView g.toG (.first, J0, i1) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x ∗
-    ghostVar g.γwin ((1 : Qp).half) false ∗ token g.γct ∗ £ 3 ∗
+    ghostVar g.γwin ((1 : Qp).half) false ∗ token g.γct ∗ token g.γcq ∗ £ 3 ∗
     Robust.dataPin g.γps γk0 ∗
     osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
       (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU)
@@ -219,7 +219,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hQu : ∀ (y : Option (Nat × Nat × Ino) × Ino) (x' : Ino × DirCl × DataSub × backend.Data),
       dataOpenWU c img g γd x' J y.2 Q ⊢ Qu y) :
     dataOpenInU c img g γd x J0 i1 γk0 Pα Q ⊢
-      dataOpenUpdC (dataBkPath cfg) J h0 D0 (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct Qu (dataFPn J) := by
+      dataOpenUpdC (dataBkPath cfg) J h0 D0 (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γcq Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hneF : FsNoErrAll := by
@@ -237,7 +237,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   unfold Fs.osAUncPre
   iintro Hnc
   iunfold dataOpenInU at Hin
-  icases Hin with ⟨#Hs, Hvw, Hk, Hdr, Hwin0, Ht, Hlc, #Hpin, Hau⟩
+  icases Hin with ⟨#Hs, Hvw, Hk, Hdr, Hwin0, Ht, Htq, Hlc, #Hpin, Hau⟩
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨#Hinv, #HH, -, -⟩
@@ -270,7 +270,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, -, Hk', -⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)
@@ -373,7 +373,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iunfold dataWinU; iexists false; iframe Hwb; ipureintro; intro _; rfl
     imodintro
     iunfold dataOpenInU
-    iframe Hs Hvw Hk Hdr Hwin0 Ht Hlc Hpin Hau
+    iframe Hs Hvw Hk Hdr Hwin0 Ht Htq Hlc Hpin Hau
   · -- commit: the record registered, the body at `opened`, the client's `openStep`
     iintro %xx
     rcases xx with ⟨oc, i'⟩
@@ -447,7 +447,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       · rw [Nat.max_eq_right hle]; iexact Hcl
       · rw [Nat.max_eq_left hle]; iexact Hcn
     obtain ⟨Dl, Dc, hdt⟩ := dataDbTie_openStep d0
-    imod Hclose $$ [Hw Hrm Hcd Hcm Hn Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hsn] with -
+    imod Hclose $$ [Hw Hrm Hcd Hcm Hn Hcn' Hdr2 Hvb Ht Htq Hl2 Hl3 Hsn] with -
     · inext; ileft
       iunfold dataRepU; iexists openStep d0
       isplitl [Hw]; · iunfold dataAbsU; iexact Hw
@@ -479,6 +479,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         iframe Hpk0 Ht Hl2 Hl3 Hγk
         iexists J; iexact Hvb
       · simp only [Robust.DataSub.snapMade]
+        iframe Htq
         iexact Hsn
     imodintro
     iapply hQu (oc, i') ((jd, cd, (some (jm, cm, some (J, crOutHA J h0 oc)) : DataSub), D0) :
@@ -531,7 +532,7 @@ theorem dataOpenEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, -, Hk', -⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)

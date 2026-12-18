@@ -10,9 +10,10 @@ through one `odb.Begin(false)`, a parameter spec whose result `D` satisfies the 
 temporary database is owned (empty, its whole writer right, its closer token lent to each `Begin(true)`
 and given back). A `nil` error gives the temporary database's committed data equal to `D`; on an error
 it is unspecified. Either way the live read transaction is rolled back (its level token, or `Rerr`), or
-was never begun (`R` back: the temporary `Begin(true)` comes first and its error returns at once). The
-caller vouches that the live data's names and entries fit bbolt's limits (`defragFits`). Lean-first (no
-Rocq counterpart).
+was never begun (`R` back: the temporary `Begin(true)` comes first and its error returns at once). No
+premise on the live data (2026-12-18: its bucket names fit `CreateBucketIfNotExists` by bbolt's
+`boltTx_names`; a `Put` error is a returned error, the loans given back by bbolt's loan law). Lean-first
+(no Rocq counterpart).
 -/
 module
 
@@ -40,21 +41,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 abbrev backend.defragdb.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (odb tmpdb : Loc) (γo γt : BoltName) (limit : w64) (νt : Nat) (st : Bool) (Pd : bbolt.Data → Prop)
-    (R Rerr : IProp GF),
-  (∀ D, Pd D → defragFits D) →
+    (R Rerr : IProp GF) (Q : bbolt.Data → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBolt tmpdb γt ∗ boltWr γt 1 st ∗ boltCloser γt ∗ boltStateV γt 1 ∅ νt ∗
       R ∗
       ({{ R }} (App (Val (odb @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
         {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝) ∨
+            (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝ ∗ Q D) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ Rerr) }}) }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.defragdb))
       (Val #odb)) (Val #tmpdb)) (Val #limit))
   {{ (err : GoInterface), RET #err;
-      (levelTok γo.lvl ∨ Rerr ∨ R) ∗ boltCloser γt ∗
+      ((levelTok γo.lvl ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ D : bbolt.Data, Q D)) ∨ Rerr ∨ R) ∗ boltCloser γt ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (D : bbolt.Data) (ν : Nat),
-          ⌜Pd D⌝ ∗ boltStateV γt 1 D ν ∗ boltWr γt 1 false) ∨
+          ⌜Pd D⌝ ∗ boltStateV γt 1 D ν ∗ boltWr γt 1 false ∗ Q D) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
           boltStateV γt 1 D' ν ∗ boltWr γt 1 s)) }}
 

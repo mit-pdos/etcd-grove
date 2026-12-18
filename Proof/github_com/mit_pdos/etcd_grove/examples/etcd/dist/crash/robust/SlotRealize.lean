@@ -460,16 +460,17 @@ theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.serv
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
     imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
     imod (token_alloc (GF := etcdDistGF)) with ⟨%γo, Hγo⟩
+    imod (token_alloc (GF := etcdDistGF)) with ⟨%γoq, Hγoq⟩
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option Fs.Ino)) with ⟨%γbk, Hγbk⟩
     icases dghostVar_split γbk (none : Option Fs.Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
       $$ [Hγbk] with ⟨Hγbk, Hγbkr⟩
     · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbk
     imod (srvKeepFirst_alloc cfg { C.γ with reg := reg } id γd
       (memberCrash.memberKbOf id KeepB L) (memberCrash.memberKbcOf id KeepBc L)
-      (fun a x γw γdr => srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) x γw γbk γd γdr)
-      γc γo γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
+      (fun a x γw γdr => srvKeyF ρ { C.γ with reg := reg } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
+      γc γo γoq γbk (fun _ _ _ _ _ _ hk => ⟨hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.1, hk.2.2.1, hk.2.2.2.2.1,
         hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.1, ⟨reg, hk.2.1⟩, hk.2.2.2.2.2.2.2.2.2.2.1,
-        hk.2.2.2.2.2.2.2.2.2.2.2⟩)
+        hk.2.2.2.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2.2.2.2⟩)
       Hsloc (⊤ \ ↑memberRobustN) walN_sub_robustMask)
       $$ [Hlc2 Hnc Hwb Hrs Hv Hsdir Hγbkr]
       with ⟨Hnc, %xa, %γph, %γt, %a, %γw, %γdr, Hwbk, Hva, #Hkinv, Hph, Htkt, Hcw, Hcdr⟩
@@ -494,14 +495,14 @@ theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.serv
     isplitr [Htkt]
     · iunfold slotCode
       iexists reg, γph, γt,
-        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr,
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo γoq a (fun _ => iprop(True)) xa γw γbk γd γdr,
         DirState.fresh C.ctxs, ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
       isplitr
       · ipureintro
         exact ⟨rfl, Hkc, trivial, hraft, hrau⟩
-      isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hcw Hcdr]
+      isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
       · simp only [srvMemberDir]
-        iexists γd, γc, γi, γo, a, (fun _ => iprop(True)), xa, γw, γbk, γdr
+        iexists γd, γc, γi, γo, γoq, a, (fun _ => iprop(True)), xa, γw, γbk, γdr
         isplitr
         · ipureintro; exact ⟨rfl, Hsloc⟩
         isplitl [Hγc]
@@ -512,6 +513,8 @@ theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.serv
         · iexact Hγbk
         isplitl [Hγo]
         · iexact Hγo
+        isplitl [Hγoq]
+        · iexact Hγoq
         isplitl [Hcw]
         · iexact Hcw
         isplitl [Hcdr]
@@ -564,10 +567,10 @@ theorem slot_boot [HasExt reflectExt] (C : MemberCl) (cfg : go_etcd_io.etcd.serv
       · iunfold memberCrash.memberClusterFacts
         iexact Hcf
       iexists reg, γd, RaftState.init,
-        srvKeyF ρ { C.γ with reg := reg } γc γi γo a (fun _ => iprop(True)) xa γw γbk γd γdr, γph, γt
+        srvKeyF ρ { C.γ with reg := reg } γc γi γo γoq a (fun _ => iprop(True)) xa γw γbk γd γdr, γph, γt
       iframe Htkt Hsids
       isplitr
-      · ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo a _ xa γw γbk γd γdr Hkc
+      · ipureintro; exact memberCrash.memberKrOk_keyF _ γc γi γo γoq a _ xa γw γbk γd γdr Hkc
       iExactEq Hkinv; rfl
   | image w =>
     simp only [slotDisk, slotProto]

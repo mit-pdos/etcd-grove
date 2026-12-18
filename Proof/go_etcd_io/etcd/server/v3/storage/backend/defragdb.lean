@@ -8,8 +8,11 @@ the values `Put` keeps are lent from, given back at each commit of the temporary
 its whole right. The root cursor walks `rootCurEnts D`; the outer invariant: the writer's contents are exactly
 `D`'s buckets of the names done (`ddOk`), so the next name is fresh and `CreateBucketIfNotExists` creates it
 empty; a bucket's copy as the bulk copy's (`ddCov`). Every `limit` entries the writer commits and `Begin(true)`
-reopens it, which then cannot fail. `defragFits` excludes `CreateBucketIfNotExists`'s and `Put`'s errors. At the
-end every name of `D` is done, so the writer's contents are `D`, and the final `Commit` gives them committed.
+reopens it, which then cannot fail. `CreateBucketIfNotExists` cannot fail (bbolt's `boltTx_names` of the live
+transaction); a `Put` error (a key over `MaxKeySize`) gives the pool back through the rollback-only writer
+(`boltTx_rb`, `putLoan_rb`), so the deferred `tx.Rollback()` gets the live transaction whole and the deferred
+`tmptx.Rollback()` takes `Rollback.spec`'s `rb` arm (2026-12-18). At the end every name of `D` is done, so the
+writer's contents are `D`, and the final `Commit` gives them committed.
 -/
 module
 
@@ -207,35 +210,53 @@ variable [go_etcd_io.bbolt.Assumptions]
 namespace backend
 
 /-- The share of the live read transaction `tx` set aside for the loans of `Put`'s values to the
-temporary writer `t` (the catch-up's `cuPool`). -/
+temporary writer `t` of `γt` (the catch-up's `cuPool`), given back once `t` is done, or (2026-12-18,
+a `Put` error) once `t` is rollback-only (`boltTxRb`, its loans back by `putLoan_rb`). -/
 private def ddPool [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : bbolt.BoltName)
-    (T : TxView) (t : Loc) : IProp GF :=
+    (T : TxView) (t : Loc) (γt : bbolt.BoltName) : IProp GF :=
   iprop(∃ p : Qp, bbolt.boltTx tx γ p T ∗
-    (bbolt.txDone t -∗ bbolt.boltTx tx γ p T ={⊤}=∗ bbolt.boltTx tx γ (1 : Qp).half T))
+    ((bbolt.txDone t -∗ bbolt.boltTx tx γ p T ={⊤}=∗ bbolt.boltTx tx γ (1 : Qp).half T) ∧
+     (∀ Tw : TxView, bbolt.boltTxRb t γt Tw -∗ bbolt.boltTx tx γ p T -∗
+       bbolt.boltTx tx γ (1 : Qp).half T ∗ bbolt.boltTxRb t γt Tw)))
 
 private theorem ddPool_new [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc)
-    (γ : bbolt.BoltName) (T : TxView) (t : Loc) :
-    bbolt.boltTx (GF := GF) tx γ (1 : Qp).half T ⊢ ddPool tx γ T t := by
+    (γ : bbolt.BoltName) (T : TxView) (t : Loc) (γt : bbolt.BoltName) :
+    bbolt.boltTx (GF := GF) tx γ (1 : Qp).half T ⊢ ddPool tx γ T t γt := by
   iintro H
   unfold ddPool
   iexists (1 : Qp).half
   iframe H
-  iintro - H
-  imodintro
-  iexact H
+  isplit
+  · iintro - H
+    imodintro
+    iexact H
+  · iintro %Tw Hrb H
+    iframe H Hrb
 
 private theorem ddPool_done [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc)
-    (γ : bbolt.BoltName) (T : TxView) (t : Loc) :
-    bbolt.txDone (GF := GF) t ∗ ddPool tx γ T t ⊢ |={⊤}=> bbolt.boltTx tx γ (1 : Qp).half T := by
+    (γ : bbolt.BoltName) (T : TxView) (t : Loc) (γt : bbolt.BoltName) :
+    bbolt.txDone (GF := GF) t ∗ ddPool tx γ T t γt ⊢ |={⊤}=> bbolt.boltTx tx γ (1 : Qp).half T := by
   unfold ddPool
   iintro ⟨#Hd, %p, H, W⟩
+  icases W with ⟨W, -⟩
   iapply W $$ Hd H
+
+/-- The pool given back by a rollback-only writer (2026-12-18: a `Put` error). -/
+private theorem ddPool_rb [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc)
+    (γ : bbolt.BoltName) (T : TxView) (t : Loc) (γt : bbolt.BoltName) (Tw : TxView) :
+    bbolt.boltTxRb (GF := GF) t γt Tw ∗ ddPool tx γ T t γt ⊢
+      bbolt.boltTx tx γ (1 : Qp).half T ∗ bbolt.boltTxRb t γt Tw := by
+  unfold ddPool
+  iintro ⟨Hrb, %p, H, W⟩
+  icases W with ⟨-, W⟩
+  ispecialize W $$ %Tw
+  iapply W $$ Hrb H
 
 private theorem ddPool_lend [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc)
     (γ γt : bbolt.BoltName) (T : TxView) (t : Loc) (v : GoSlice) (vb : GoString) :
-    bbolt.txBytes (GF := GF) tx γ v vb ∗ ddPool tx γ T t ⊢
-      ∃ dq : DFrac, v ↦*{dq} vb ∗ ((bbolt.putLoan t γt v dq vb -∗ ddPool tx γ T t) ∧
-        (v ↦*{dq} vb -∗ ddPool tx γ T t)) := by
+    bbolt.txBytes (GF := GF) tx γ v vb ∗ ddPool tx γ T t γt ⊢
+      ∃ dq : DFrac, v ↦*{dq} vb ∗ ((bbolt.putLoan t γt v dq vb -∗ ddPool tx γ T t γt) ∧
+        (v ↦*{dq} vb -∗ ddPool tx γ T t γt)) := by
   unfold ddPool
   iintro ⟨#Hb, %p, H, W⟩
   ihave L := bbolt.txBytes_lend (GF := GF) tx γ p T v vb $$ [Hb H]
@@ -249,14 +270,27 @@ private theorem ddPool_lend [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : 
   · iintro Hloan
     iexists p.half
     iframe Hh
-    iintro #Hd Hh2
-    imod bbolt.putLoan_done ⊤ t γt v dq vb CoPset.subseteq_top $$ [Hd Hloan] with Hs
-    · iframe Hd Hloan
-    ihave Hh1 := Hw $$ Hs
-    ihave Hfull : bbolt.boltTx tx γ p T $$ [Hh1 Hh2]
-    · iapply hfr
-      iframe Hh1 Hh2
-    iapply W $$ Hd Hfull
+    isplit
+    · icases W with ⟨W, -⟩
+      iintro #Hd Hh2
+      imod bbolt.putLoan_done ⊤ t γt v dq vb CoPset.subseteq_top $$ [Hd Hloan] with Hs
+      · iframe Hd Hloan
+      ihave Hh1 := Hw $$ Hs
+      ihave Hfull : bbolt.boltTx tx γ p T $$ [Hh1 Hh2]
+      · iapply hfr
+        iframe Hh1 Hh2
+      iapply W $$ Hd Hfull
+    · icases W with ⟨-, W⟩
+      iintro %Tw Hrb Hh2
+      ihave Hx := bbolt.putLoan_rb t γt Tw v dq vb $$ [Hrb Hloan]
+      · iframe Hrb Hloan
+      icases Hx with ⟨Hs, Hrb⟩
+      ihave Hh1 := Hw $$ Hs
+      ihave Hfull : bbolt.boltTx tx γ p T $$ [Hh1 Hh2]
+      · iapply hfr
+        iframe Hh1 Hh2
+      ispecialize W $$ %Tw
+      iapply W $$ Hrb Hfull
   · iintro Hs
     ihave Hh1 := Hw $$ Hs
     iexists p
@@ -305,10 +339,11 @@ theorem defragdb.wp_proof
     (hCommit : bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.defragdb.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr hfits
-  have hRbF := fun tx γ T => hRollback tx γ T false
-  have hRbT := fun tx γ T => hRollback tx γ T true
-  simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
+  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q
+  have hRbF := fun tx γ T => hRollback tx γ T false false
+  have hRbT := fun tx γ T => hRollback tx γ T true false
+  have hRbR := fun tx γ T => hRollback tx γ T false true
+  simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT hRbR
   wp_start as ⟨Hit, Hwr, Hcl, Ht, HR, HBeg⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
@@ -349,7 +384,7 @@ theorem defragdb.wp_proof
   have hD0 : D0 = ∅ := Hb0 rfl
   subst D0
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed: the deferred rollback of the live writer
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -372,9 +407,9 @@ theorem defragdb.wp_proof
     iframe Ht Hwr
   subst Herr
   try wp_auto
-  have hfD := hfits D HPd
+  icases persistent_entails_right (bbolt.boltTx_names tx γo 1 D) $$ Htx with ⟨%hnames, Htx⟩
   icases (dd_tx_split tx γo (TxView.ro D)).1 $$ Htx with ⟨Htx, Hpl⟩
-  ihave Hpool := ddPool_new tx γo (TxView.ro D) tmptx $$ Hpl
+  ihave Hpool := ddPool_new tx γo (TxView.ro D) tmptx γt $$ Hpl
   wp_apply hCursor $$ [$Htx] as %c ⟨Htx, Hcur⟩
   try wp_auto
   wp_apply hFirst $$ [$Htx $Hcur] as %k0 %v0 ⟨Htx, Hcur, #Hat⟩
@@ -389,8 +424,8 @@ theorem defragdb.wp_proof
       "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗ "#Htw" ∷ bbolt.txWr ttx γt 1 ∗
       "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧ ttx ≠ Loc.null ∧
         ddOk D Tt.cur (((rootCurEnts D).take j).map Prod.fst)⌝ ∗
-      "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx : IProp GF)
-      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool]
+      "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx γt ∗ "HQm" ∷ Q D : IProp GF)
+      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool HQm]
   · iexists 0, 0, next_ptr, k0, v0, tmptx, W64 0, TxView.wr ∅, ∅
     iframe
     iframe #
@@ -424,7 +459,7 @@ theorem defragdb.wp_proof
       rw [hbase]
       iapply bbolt.boltState_commit_au γt Dc Tt.cur $$ Ht
     iapply fupd_wp
-    imod ddPool_done tx γo (TxView.ro D) ttx $$ [Hdone Hpool] with Hpl
+    imod ddPool_done tx γo (TxView.ro D) ttx γt $$ [Hdone Hpool] with Hpl
     · iframe Hdone Hpool
     ihave Htx := (dd_tx_split tx γo (TxView.ro D)).2 $$ [Htx Hpl]
     · iframe Htx Hpl
@@ -440,14 +475,14 @@ theorem defragdb.wp_proof
       iapply HΦ
       iframe Hcl
       isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      · ileft; iframe Hlvl; ileft; ipureintro; rfl
       ileft
       isplitr
       · ipureintro; rfl
       icases (bbolt.boltState_eq_V γt 1 Tt.cur).1 $$ HQ with ⟨%ν, HQ⟩
       rw [hcurD]
       iexists D, ν
-      iframe HQ Hwr
+      iframe HQ Hwr HQm
       ipureintro
       exact HPd
     · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -463,8 +498,8 @@ theorem defragdb.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      isplitl [Hlvl HQm]
+      · ileft; iframe Hlvl; iright; iexists D; iexact HQm
       iright
       isplitr
       · ipureintro; exact He
@@ -489,7 +524,8 @@ theorem defragdb.wp_proof
     obtain ⟨hrw, hbase, httnn, hok⟩ := HTt
     have hp := Hj hlt
     subst hp
-    obtain ⟨h0, hfn, hfe⟩ := hfD e.1 md hmd
+    obtain ⟨h0', hfn⟩ := hnames e.1 md hmd
+    have h0 : e.1.length ≠ 0 := by omega
     have hfresh : Tt.cur.lookup e.1 = none := hok.2 e.1 hnin
     have hB := hBucket tx γo (1 : Qp).half (TxView.ro D) ck e.1 (DFrac.own 1) true
     simp only [↓reduceIte] at hB
@@ -529,9 +565,11 @@ theorem defragdb.wp_proof
         "#Htb" ∷ bbolt.boltBkt ttx1 γt tb1 e.1 (Tq.gen e.1) ∗
         "%HTq" ∷ ⌜Tq.rw = true ∧ Tq.base = Dq ∧ ttx1 ≠ Loc.null ∧ Tq.cur = Tt.cur.insert e.1 bk ∧
           ddCov md bk i⌝ ∗
-        "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx1))
-      (fun _ _ => iprop(∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗ bbolt.txClosed ttx1 ∗
-        bbolt.boltWr γt 1 false ∗ (∃ Dx, bbolt.boltState γt 1 Dx) ∗ bbolt.boltCloser γt ∗
+        "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx1 γt))
+      (fun _ _ => iprop(∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗
+        ((bbolt.txClosed ttx1 ∗ bbolt.boltWr γt 1 false) ∨
+         (∃ Tw : TxView, bbolt.boltTxRb ttx1 γt Tw ∗ bbolt.txWr ttx1 γt 1)) ∗
+        (∃ Dx, bbolt.boltState γt 1 Dx) ∗ bbolt.boltCloser γt ∗
         bbolt.boltTx tx γo (1 : Qp).half (TxView.ro D))))
       $$ [$Htx tmptx tmpb count next limit tmpdb Hcl Ht Hfw Hpool] as %ferr ⟨Htx, Hr⟩
     · isplitr
@@ -551,10 +589,6 @@ theorem defragdb.wp_proof
       iNamed HI2
       obtain ⟨e', he'⟩ : ∃ e', (bktEnts md)[i]? = some e' := ⟨_, List.getElem?_eq_getElem Hi⟩
       have hme' := dd_bktEnts_get md i e' he'
-      have hfe' := hfe e'.1 e'.2 hme'
-      have hc : ¬(e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
-          bbolt.bboltEntryMax < e'.1.length + e'.2.length) := by
-        rcases hfe' with ⟨h1, h2, h3⟩; omega
       unfold bbolt.curAt
       rw [he']
       icases Hat2 with ⟨%Hknn, #Hk, #Hv⟩
@@ -573,7 +607,7 @@ theorem defragdb.wp_proof
           rw [hbase1]
           iapply bbolt.boltState_commit_au γt Dq Tq.cur $$ Ht
         iapply fupd_wp
-        imod ddPool_done tx γo (TxView.ro D) ttx1 $$ [Hdone Hpool] with Hpl
+        imod ddPool_done tx γo (TxView.ro D) ttx1 γt $$ [Hdone Hpool] with Hpl
         · iframe Hdone Hpool
         ihave Hwb := dd_wr_backM ttx1 γt cerr $$ Htw Hwb
         icases Hwb with ⟨%m, Hwb, %Hm⟩
@@ -593,9 +627,11 @@ theorem defragdb.wp_proof
           isplitr
           · ipureintro; exact Hce
           iexists ttx1
-          iframe tmptx Hclosed Hwr Hcl Hpl
+          iframe tmptx Hcl Hpl
           isplitr
           · ipureintro; exact htnn1
+          isplitl [Hclosed Hwr]
+          · ileft; iframe Hclosed Hwr
           icases Hst with (⟨%ν2, Hs⟩ | Hs)
           · iexists _; iexact Hs
           · iexists _; iexact Hs
@@ -635,7 +671,7 @@ theorem defragdb.wp_proof
         try wp_auto
         ispecialize Hfw2 $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf2
         try wp_auto
-        ihave Hpool := ddPool_new tx γo (TxView.ro D) ntx $$ Hpl
+        ihave Hpool := ddPool_new tx γo (TxView.ro D) ntx γt $$ Hpl
         have hrw2 : (TxView.wr D2).rw = true := rfl
         have hb2 : (TxView.wr D2).base = Tq.cur := hD2
         have hc2 : (TxView.wr D2).cur = Tt.cur.insert e.1 bk := by
@@ -654,6 +690,36 @@ theorem defragdb.wp_proof
           refine ⟨hrw2, ?_⟩
           rw [hc2]; exact GMap.lookup_insert _ _ _
         ihave Htx := Hkw $$ Hks
+        by_cases hc : e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
+            bbolt.bboltEntryMax < e'.1.length + e'.2.length
+        · -- `Put` refused the entry: its value back to the pool, the writer rollback-only, the pool's loans back
+          isimp only [hc, ↓reduceIte] at Hpr
+          icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+          icases Hpw with ⟨-, Hpw⟩
+          ihave Hpool := Hpw $$ Hvs
+          ihave Hrb := bbolt.boltTx_rb ntx γt (TxView.wr D2) hrw2 $$ Htt
+          icases ddPool_rb tx γo (TxView.ro D) ntx γt (TxView.wr D2) $$ [Hrb Hpool] with ⟨Hpl, Hrb⟩
+          · iframe Hrb Hpool
+          obtain ⟨ei, rfl⟩ : ∃ ei, perr = GoInterface.ok ei := by
+            cases perr with
+            | nil => exact absurd rfl Hpe
+            | ok ei => exact ⟨ei, rfl⟩
+          try wp_auto
+          iapply HΦ
+          iframe Htx
+          iright
+          isplitr
+          · ipureintro; exact Hpe
+          iexists ntx
+          iframe tmptx Hcl Hpl
+          isplitr
+          · ipureintro; exact Hntnn
+          isplitl [Hrb]
+          · iright
+            iexists (TxView.wr D2)
+            iframe Hrb Hntw
+          iexists _
+          iexact Ht
         isimp only [hc, ↓reduceIte] at Hpr
         icases Hpr with ⟨%Hpe, Hloan, Htt⟩
         icases Hpw with ⟨Hpw, -⟩
@@ -684,6 +750,36 @@ theorem defragdb.wp_proof
           refine ⟨hrw1, ?_⟩
           rw [hcur1]; exact GMap.lookup_insert _ _ _
         ihave Htx := Hkw $$ Hks
+        by_cases hc : e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
+            bbolt.bboltEntryMax < e'.1.length + e'.2.length
+        · -- `Put` refused the entry: its value back to the pool, the writer rollback-only, the pool's loans back
+          isimp only [hc, ↓reduceIte] at Hpr
+          icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+          icases Hpw with ⟨-, Hpw⟩
+          ihave Hpool := Hpw $$ Hvs
+          ihave Hrb := bbolt.boltTx_rb ttx1 γt Tq hrw1 $$ Htt
+          icases ddPool_rb tx γo (TxView.ro D) ttx1 γt Tq $$ [Hrb Hpool] with ⟨Hpl, Hrb⟩
+          · iframe Hrb Hpool
+          obtain ⟨ei, rfl⟩ : ∃ ei, perr = GoInterface.ok ei := by
+            cases perr with
+            | nil => exact absurd rfl Hpe
+            | ok ei => exact ⟨ei, rfl⟩
+          try wp_auto
+          iapply HΦ
+          iframe Htx
+          iright
+          isplitr
+          · ipureintro; exact Hpe
+          iexists ttx1
+          iframe tmptx Hcl Hpl
+          isplitr
+          · ipureintro; exact htnn1
+          isplitl [Hrb]
+          · iright
+            iexists Tq
+            iframe Hrb Htw
+          iexists _
+          iexact Ht
         isimp only [hc, ↓reduceIte] at Hpr
         icases Hpr with ⟨%Hpe, Hloan, Htt⟩
         icases Hpw with ⟨Hpw, -⟩
@@ -701,9 +797,9 @@ theorem defragdb.wp_proof
         iframe Htw Htb
         ipureintro
         exact ⟨hrw1, hbase1, htnn1, dd_put_view _ _ _ _ _ hcur1, ddCov_put md bk i e' hcov he'⟩
-    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %ttx1, tmptx, %htnn1, Hclosed, Hwr, Hst, Hcl, Hpl⟩)
+    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %ttx1, tmptx, %htnn1, Hend, Hst, Hcl, Hpl⟩)
     rotate_left
-    · -- a `Commit` in the visitor failed
+    · -- the visitor failed: a `Commit` (the writer closed) or a `Put` (the writer rollback-only)
       obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
         cases ferr with
         | nil => exact absurd rfl Hfe
@@ -717,19 +813,36 @@ theorem defragdb.wp_proof
       try wp_auto
       try rw [_root_.decide_eq_false htnn1]
       try wp_auto
-      wp_apply hRbT ttx1 γt (TxView.wr ∅) $$ [$Hclosed] as %rerr2 -
-      try wp_auto
-      iapply HΦ
-      iframe Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
-      iright
-      isplitr
-      · ipureintro; exact Hfe
-      icases Hst with ⟨%Dx, Hs⟩
-      icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
-      iexists Dx, ν, false
-      iframe Hs Hwr
+      icases Hend with (⟨Hclosed, Hwr⟩ | ⟨%Tw, Hrb, #Htw1⟩)
+      · wp_apply hRbT ttx1 γt (TxView.wr ∅) $$ [$Hclosed] as %rerr2 -
+        try wp_auto
+        iapply HΦ
+        iframe Hcl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
+        iright
+        isplitr
+        · ipureintro; exact Hfe
+        icases Hst with ⟨%Dx, Hs⟩
+        icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
+        iexists Dx, ν, false
+        iframe Hs Hwr
+      · icases persistent_entails_right (bbolt.boltTxRb_rw ttx1 γt Tw) $$ Hrb with ⟨%hTw, Hrb⟩
+        wp_apply hRbR ttx1 γt Tw $$ [$Hrb] as %rerr2 ⟨-, -, Hwb⟩
+        isimp only [hTw, ↓reduceIte] at Hwb
+        ihave Hwr := dd_wr_back ttx1 γt $$ Htw1 Hwb
+        try wp_auto
+        iapply HΦ
+        iframe Hcl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
+        iright
+        isplitr
+        · ipureintro; exact Hfe
+        icases Hst with ⟨%Dx, Hs⟩
+        icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
+        iexists Dx, ν, false
+        iframe Hs Hwr
     subst Hfe
     icases HI3 with ⟨%ttx1, %tb1, %cnt1, %Tq, %Dq, %bk, HI3⟩
     iNamed HI3

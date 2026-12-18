@@ -34,11 +34,11 @@ variable [sem : go.Semantics]
 `Pkh`, lock resource `Pr`, certificate `Hk`): the update `hupd` runs at the running record's `(Dl, Dc)`; `Last Dc` is
 framed, so the private row seeded at the open survives. -/
 theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (i0 : Fs.Ino) (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
+    (_i0 : Fs.Ino) (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Hk : Data → IProp GF)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ∀ Dl Dn : Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
-    ⊢ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗
+    ⊢ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
       bOpen γ q -∗ notCrashed -∗ R ={E}=∗ bOpen γ q ∗ notCrashed ∗ Q := by
   iintro #Hci Ho Hnc HR
   iunfold cmtInvKcH at Hci
@@ -48,20 +48,33 @@ theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hk, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨>#Hst, -⟩)
   rotate_left
+  · -- (#92 landing 2b-3 stage 2) the swapping case: the payload updated in place
+    ihave Hsw := later_mono (cmtSwapL_kb γ P W Pk KB Last) $$ Hsw
+    icases Hsw with ⟨%Dl, %Dc, >HK, Hback⟩
+    imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
+    imod Hclose $$ [Hback HK] with -
+    · inext
+      ileft
+      iunfold cmtBodyLast
+      iright; ileft
+      iapply Hback $$ %KB HK
+    imodintro
+    iframe Ho Hnc HQ
   · iunfold bOpen at Ho
     icases Ho with ⟨Hopn, -⟩
     iunfold bStopped at Hst
     icombine Hopn Hst gives %hcb
     exact absurd hcb.2 (by decide)
   imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
-  imod Hclose $$ [Hk HK Hlast Hfk Hregs Hct] with -
+  imod Hclose $$ [Hq Hk HK Hlast Hfk Hregs Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists Dc, Dl
+    iexists Dc, Dl, io
+    iframe Hq
     iframe Hk HK Hlast Hfk Hregs Hct
   imodintro
   iframe Ho Hnc HQ
@@ -73,7 +86,7 @@ theorem cmtInvKc_updKB_open (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : 
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ∀ Dl Dn : Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
-    ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr -∗
+    ⊢ cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr -∗
       bOpen γ q -∗ notCrashed -∗ R ={E}=∗ bOpen γ q ∗ notCrashed ∗ Q := by
   iintro #Hci
   iapply cmtInvKcH_updKB_open γ P W Pk Pk Pr i0 KB IC Out gic gout γt Hk q E hE R Q hupd
