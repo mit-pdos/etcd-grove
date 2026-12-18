@@ -2510,7 +2510,14 @@ over Perennial's translation since 2026-11-20).''',
 # its label names (`vecLabels`), the steps before its store (`before`, keyed by the variable). Until
 # then the trust-boundary axioms `<X>_init`, with the same post (D19l (iii), 2026-10-18).
 PROM_VEC_CTORS = [f'Proof.github_com.prometheus.client_golang.prometheus.{f}'
-                  for f in ['NewCounterVec', 'NewGaugeVec', 'NewHistogramVec', 'ExponentialBuckets']]
+                  for f in ['NewCounterVec', 'NewGaugeVec', 'NewHistogramVec', 'ExponentialBuckets',
+                            'VecOk', 'CounterVec__WithLabelValues', 'GaugeVec__WithLabelValues',
+                            'GaugeVec__With', 'HistogramVec__WithLabelValues']]
+# (#94 interp9) per kind: the vector's fact (`VecOk.lean`) and the methods' proved specs its law takes
+VEC_OK = {'Counter': ('counterVecOk', 'EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof'),
+          'Gauge': ('gaugeVecOk', 'EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof '
+                                  'EtcdGrove.prometheus.GaugeVec.With.wp_proof'),
+          'Histogram': ('histVecOk', 'EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof')}
 
 def vec_steps(x, kind, labels):
     P = 'EtcdGrove.prometheus'
@@ -2526,6 +2533,11 @@ def vec_steps(x, kind, labels):
         'try wp_auto',
         f'wp_apply {P}.New{kind}Vec.wp_proof {args} {opts} (by decide) (by decide){more} $$ [$S{x}{hb}]'
         f' as %v{x} ⟨#L{x}, -⟩',
+        # (#94 interp9, 2026-12-18) the fact states the vector's method facts (`VecOk.lean`), not
+        # `vecLabels` (the sealed opaque G-6 interprets): from the constructor's post, at the methods'
+        # proved specs
+        f'ihave #K{x} : ⌜{P}.{VEC_OK[kind][0]} (GF := GF) v{x} {ls}⌝ $$ []',
+        f'· icases L{x} with %L{x}; ipureintro; exact {P}.{VEC_OK[kind][0]}_of {VEC_OK[kind][1]} L{x}',
         'try wp_auto']
 
 def promvec(cfg, x, kind, labels):

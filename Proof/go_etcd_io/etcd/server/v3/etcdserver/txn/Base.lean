@@ -21,6 +21,7 @@ mvcc's `ErrFutureRev`/`ErrCompacted` (`checkRange`) are mvcc's facts (`mvccInit`
 -/
 module
 
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.txn
 public import Perennial.Proof.reflect.Base
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.txn
@@ -70,8 +71,8 @@ abbrev txnInit : IProp GF :=
     (∃ c : GoInterfaceOk, globalAddr slowApplies ↦□ GoInterface.ok c ∗
       go_etcd_io.etcd.server.v3.lease.counterSpec c) ∗
     (∃ hv : Loc, globalAddr applySec ↦□ hv ∗
-      ⌜EtcdGrove.prometheus.vecLabels hv [go!"version", go!"op", go!"success"]⌝) ∗
-    (∃ hv : Loc, globalAddr rangeSec ↦□ hv ∗ ⌜EtcdGrove.prometheus.vecLabels hv [go!"success"]⌝))
+      ⌜EtcdGrove.prometheus.histVecOk (GF := GF) hv [go!"version", go!"op", go!"success"]⌝) ∗
+    (∃ hv : Loc, globalAddr rangeSec ↦□ hv ∗ ⌜EtcdGrove.prometheus.histVecOk (GF := GF) hv [go!"success"]⌝))
 
 instance isPkgInit_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn :=

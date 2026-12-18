@@ -199,9 +199,9 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     (try wp_auto)
-    wp_apply hWLV hvF _ [go!"Reason"] [msg] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcs, -⟩
+    wp_apply HhvFl _ [msg] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcs, -⟩
     · iframe #; iframe Hlsl; ipureintro
-      refine ⟨HhvFl, rfl, ?_⟩
+      refine ⟨rfl, ?_⟩
       intro v hv
       rw [List.mem_singleton] at hv
       subst hv; exact Hmu

@@ -163,10 +163,10 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     (try wp_auto)
-    wp_apply hGWLV vAP _ [go!"Local", go!"Remote"] [ls, ids'] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, #Hg, -⟩
+    wp_apply HAPl.1 _ [ls, ids'] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, #Hg, -⟩
     · iframe #
       ipureintro
-      refine ⟨HAPl, by simp, fun v hv => ?_⟩
+      refine ⟨by simp, fun v hv => ?_⟩
       simp only [List.mem_cons, List.mem_nil_iff, _root_.or_false] at hv
       rcases hv with rfl | rfl
       · exact utf8Valid_of_ascii _ (Hls ▸ types.idStr_ascii _)
@@ -183,10 +183,10 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     · ipureintro; rfl
     iintro %lsl2 ⟨Hlsl2, -⟩
     (try wp_auto)
-    wp_apply hCWLV vDP _ [go!"Local", go!"Remote"] [ls2, ids2] _ $$ [$Hlsl2] as %c ⟨%ci, %Hci, #Hc, -⟩
+    wp_apply HDPl _ [ls2, ids2] _ $$ [$Hlsl2] as %c ⟨%ci, %Hci, #Hc, -⟩
     · iframe #
       ipureintro
-      refine ⟨HDPl, by simp, fun v hv => ?_⟩
+      refine ⟨by simp, fun v hv => ?_⟩
       simp only [List.mem_cons, List.mem_nil_iff, _root_.or_false] at hv
       rcases hv with rfl | rfl
       · exact utf8Valid_of_ascii _ (Hls2 ▸ types.idStr_ascii _)

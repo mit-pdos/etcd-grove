@@ -101,9 +101,9 @@ local macro "ver_block" : tactic => `(tactic| (
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lm Hlm
   wp_apply wp_mapInsert go.string lm _ go!"cluster_version" cvs2 $$ [Hlm] as Hlm
   · iexact Hlm
-  wp_apply hGW cvm lm [go!"cluster_version"] _ _ $$ [Hlm] as %g ⟨%gi, %Hg, #Hgset, -⟩
+  wp_apply Hcvml.2 lm _ _ $$ [Hlm] as %g ⟨%gi, %Hg, #Hgset, -⟩
   · iframe Hlm; ipureintro
-    exact ⟨Hcvml, prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hcvs2 Hvs1))⟩
+    exact (prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hcvs2 Hvs1)))
   subst Hg
   wp_auto
   wp_bind (App (Val #(methods gi.ty go!"Set" gi.v)) (Val #(W64 4607182418800017408)))

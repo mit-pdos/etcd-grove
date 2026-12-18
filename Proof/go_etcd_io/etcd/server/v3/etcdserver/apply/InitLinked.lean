@@ -37,6 +37,10 @@ public import Proof.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogramVec
 public import Proof.github_com.prometheus.client_golang.prometheus.ExponentialBuckets
+public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__With
+public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
@@ -190,6 +194,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"server_id", go!"alarm_type"])); isplitr; (· ipureintro; rfl); iintro %salarms ⟨Salarms, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"server_id", go!"alarm_type"] _ _ rfl (by decide) (by decide) $$ [$Salarms] as %valarms ⟨#Lalarms, #Nalarms⟩
+  ihave #Kalarms : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) valarms [go!"server_id", go!"alarm_type"]⌝ $$ []
+  · icases Lalarms with %Lalarms; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof Lalarms
   try wp_auto
   -- the translated init.«0»
   wp_func_call

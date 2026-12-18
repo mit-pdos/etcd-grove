@@ -30,6 +30,10 @@ public import Proof.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogramVec
 public import Proof.github_com.prometheus.client_golang.prometheus.ExponentialBuckets
+public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__With
+public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.NewCounter
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGauge
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogram
@@ -180,12 +184,16 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"cluster_version"])); isplitr; (· ipureintro; rfl); iintro %sClusterVersionMetrics ⟨SClusterVersionMetrics, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"cluster_version"] _ _ rfl (by decide) (by decide) $$ [$SClusterVersionMetrics] as %vClusterVersionMetrics ⟨#LClusterVersionMetrics, #NClusterVersionMetrics⟩
+  ihave #KClusterVersionMetrics : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) vClusterVersionMetrics [go!"cluster_version"]⌝ $$ []
+  · icases LClusterVersionMetrics with %LClusterVersionMetrics; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof LClusterVersionMetrics
   try wp_auto
   -- translated initializer of knownPeers))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"Local", go!"Remote"])); isplitr; (· ipureintro; rfl); iintro %sknownPeers ⟨SknownPeers, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"Local", go!"Remote"] _ _ rfl (by decide) (by decide) $$ [$SknownPeers] as %vknownPeers ⟨#LknownPeers, #NknownPeers⟩
+  ihave #KknownPeers : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) vknownPeers [go!"Local", go!"Remote"]⌝ $$ []
+  · icases LknownPeers with %LknownPeers; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof LknownPeers
   try wp_auto
   -- translated initializer of isLearner))
   wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %cisLearner ⟨#RisLearner, #NisLearner⟩
