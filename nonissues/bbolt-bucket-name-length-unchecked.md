@@ -1,7 +1,9 @@
 ---
-upstream: none
-checked: 2026-11-03
-links: []
+upstream: fixed
+checked: 2026-12-18
+links:
+  - etcd-io/bbolt#1367 issue open: this finding (someone else's report); open to track the backports
+  - etcd-io/bbolt#1400 pr merged: the fix on main (ErrKeyTooLarge above MaxKeySize)
 blocks-proof: no
 ---
 
@@ -15,8 +17,9 @@ read back. `Put` does check its key against `MaxKeySize` (`ErrKeyTooLarge`).
 **Why not an issue:** documentation only, and a length etcd never uses: etcd's bucket names are a
 few bytes (`server/storage/schema/bucket.go`). Either the documentation should drop "too long" or
 the functions should return `ErrKeyTooLarge` (or a bucket-specific error) above `MaxKeySize`. A
-name large enough to make the root's leaf page exceed `MaxAllocSize` would hit the same panic as
-`issues/bbolt-max-value-size-unusable.md`.
+name of about 1 GiB or more is accepted and committed, and then panics every lookup:
+[`issues/bbolt-long-bucket-name-unreadable.md`](../issues/bbolt-long-bucket-name-unreadable.md)
+(the same 2 GiB window as `issues/bbolt-max-value-size-unusable.md`).
 
 ## Proof
 
