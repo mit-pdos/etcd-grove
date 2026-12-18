@@ -61874,3 +61874,18 @@ of an axiom changes, and no trusted text is added.
   `Defrag`, `finishDefrag`), which no axiom names.
 
 Decision: approved (coordinator-E, #92; 6a as proposed, with codex-1's crash-window points).
+
+### 2026-12-19, #92 row 6 stage 6a as built (branch `defrag-6a/2026-12-19`)
+
+Built as recorded above (+180/−69 lines of proof and spec over `a960c942448`; plan "Row 6a as built"), with two proof
+details: `defragNonBlocking` strips the borrowed slot's later with a credit from `ForceCommit`'s return
+(`wp_apply (lc := 1)`), and `finishDefrag` splits code's half of the swap's data at the rename (`fdMovQ` keeps a
+quarter, the other goes to the caller through `dfMoveLaw`). No axiom text or axiom-named `.spec` changes (`axdiff`: 590
+axioms, against lean and against `a960c942448`); none names a changed definition. Fingerprints: 16 CHANGED, none NEW or
+GONE, through `backend.BNames` (the new field `dfk`): `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/
+`wp_proof_dist`, `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}.implOk`,
+`etcd_dist.{RequestProgress_dist,Serve_dist,Watch_dist}.wp_proof`,
+`etcd_dist.authd.{Lease_GrantOn_dist,Lease_LeasesOn_dist,Lease_RevokeOn_dist,Lease_TimeToLiveOn_dist,WatchOn_dist}.wp_proof`
+(not re-recorded). No crash or m1 file touched.
+
+Decision: built as approved; the fingerprints await coordinator-E's re-record approval.

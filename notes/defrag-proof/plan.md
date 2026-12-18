@@ -1849,3 +1849,29 @@ Risks:
    through it.
 3. **`bemuP`'s quarter.** It touches every `bemuP` unfolding: about 25 files by `grep`. `etc/importers.py --count`
    must run first.
+
+### Row 6a as built (2026-12-19; ledger "row 6 stage 6a"; branch `defrag-6a/2026-12-19`)
+
+Ordered by coordinator-E (6a of §6.10, with codex-1's crash-window review folded in). +180/−69 lines of proof and spec
+over `a960c942448` (estimate 300–500). No crash or m1 file is touched; no trusted text.
+
+- **The key.** `BNames.dfk`, `dfKey γ := token γ.dfk` (`InvBackend`); `defragMuOk`'s mutex guards
+  `defragRes γ P b ∗ dfKey γ`; the proved `New` allocates the token (`NewAlloc`); mvcc's `bNames_countable` gets the field.
+- **The lend.** `dfLend γ md path L` (`DefragOk`, persistent): at the key, `L` gives the path claim `dfPathC γ md path J`
+  and the temporary names `dfgDir path j h`, and takes them back as `dfPathOut ∗ ∃ h', dfgDir path j h'` for `L`.
+  `defrag.spec`/`Defrag.spec` take `dfLend γ md path L ∗ L` and give back `L`; `defrag`'s proof opens it right after
+  `defragMu.Lock` (`wp_Lock`'s post carries the key) and closes it before the deferred `Unlock`, on both branches.
+  `defragBlocking.spec` is unchanged.
+- **`rdPool` for `rdTok`.** `defragNonBlocking`/`defrag`/`Defrag` take the persistent `rdPool γ P b` and give back no
+  `rdTok`. `defragNonBlocking` borrows the slot with `levelTok 0` (`rdTok_borrowL0`; the later stripped with a credit
+  from `ForceCommit`'s return, `wp_apply (lc := 1)`) around `b.mu.RLock(); odb := b.db; b.mu.RUnlock()` and gives it
+  back (`rdTok_giveBackL0`) before the bulk copy's `Begin`.
+- **The crash hook keeps the evidence** (`DefragHook`): `dfMoveLaw γ i0 gq Dc gd Fm Qm` gives the old file at the swap's
+  data (`dbFileDurCI i Dc`) and lends a quarter `swpGen γ.db ¼ Dc gd true`; `dfHookK`'s rename part quantifies `Dc gd`;
+  `dfOpenStep` takes `⌜dbp = child d b ∧ NameOk b⌝`, `renameEntF src dbp x`, the sync's `osCommitLb (x + 1)` and code's
+  quarter, and gives back code's half with the open AU under `|NC={⊤}=>`. `finishDefrag` splits code's half at the
+  rename (`fdMovQ` keeps a quarter), keeps the rename's entry (`fd_renamedE`) and `syncParentDir`'s commit, and runs the
+  open step before the reopen. Lean checks: `dfOpen_renamedDur` (the receipts are `renamedDur src dbp`),
+  `swpGen_retired` (two halves and any further share of the swap's data are inconsistent: the caller's quarter is back
+  before `swap_liveK`).
+- **Remaining: 6b** (the server cell `srvDfCell` in plain mode, `bemuP`'s quarter, the writers), 6c, 6d, 6e (§6.10).
