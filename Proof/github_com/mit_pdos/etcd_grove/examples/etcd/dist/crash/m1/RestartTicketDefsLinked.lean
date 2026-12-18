@@ -1,6 +1,7 @@
 /- The selected writer and its directory receipt are shared by the restart
    opener and the live snapshot protocol. Neither proof depends on the other. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornExchange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSelRt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalkSelLinked
 
@@ -43,7 +44,7 @@ def selectedRestartActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   iprop((∃ (g : DataGB) (u : Nat) (r : GName × Fs.Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
-    selectedRestartWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
+    selectedRestartWriterB c g.γb r γB ρ γ ∗ runMoveCellB L r.1 r.2.1 γB) ∗ bornMember c L γd)
 
 /-- Selected restart writer ticket bundle (twin of `selectedQd` using `selectedRestartActive`). -/
 def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

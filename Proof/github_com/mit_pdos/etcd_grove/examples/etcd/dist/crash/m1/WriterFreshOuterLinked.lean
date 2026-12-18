@@ -2,6 +2,7 @@
 commit row, the tracked rest buckets and the writer's last-write share. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornExchange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshBackendLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshSwapLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCaller.Results
@@ -49,6 +50,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, r, γc) false (some ρ)) ∗
     bkCloseBG (G := G) L (openingGate 2 g.γb γA) bkl d.γB ∗
+    runMoveCellB L γo i0 d.γB ∗
     lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ bootSeal gBoot (W64 0) ∗
     bkl ↦□ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQGTM cfg bk γA (1 : Qp).half.half cil d p.cl (monoNatLbOwn g.γb 2)
@@ -178,7 +180,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr.raft r $$ Hlog with #Hempty
-  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc_cell L with ⟨%γo, Ho, Hbind⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -382,6 +384,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutMH, mf, freshPendingMd] at Hpath
   icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP, #Htag⟩
+  imod Hbind $$ %d.γB %i0 Htag with #Hmove
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -432,7 +435,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   iunfold freshOuterRows
   rw [hcl]
   iexists γf, g, γo, i0, r, γc, ρ0, γA, gBoot, bk, cil, d, D, gic, gout, Hk d.γB
-  iframe Hpin Hs Hvw Hlwh Hseal Hbk Hck Hdirs Hphase
+  iframe Hpin Hs Hvw Hmove Hlwh Hseal Hbk Hck Hdirs Hphase
   isplitr; · ipureintro; exact hg
   isplitl [Hopen]
   · iunfold bkCloseBG

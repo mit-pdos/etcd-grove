@@ -193,6 +193,50 @@ theorem dataBN_dataHNB : (↑dataBN : CoPset) ## ↑dataHNB := by
 
 /-! ## The payload -/
 
+section inodeId
+variable {GF : BundledGFunctors} [AllG GF]
+
+/-- The permanent identity of the ghost variable tracking the current
+file. The commit token names the exchange token, which in turn names
+this agreement. Neither name changes when the physical file changes. -/
+def runInoIdB (γt γi : GName) : IProp GF :=
+  dghostVar (gqOf (gqOf γt)) DFrac.discard (some γi : Option GName)
+
+instance runInoIdB_persistent (γt γi : GName) : Persistent (runInoIdB (GF := GF) γt γi) := by
+  unfold runInoIdB; infer_instance
+
+instance runInoIdB_timeless (γt γi : GName) : Timeless (runInoIdB (GF := GF) γt γi) := by
+  unfold runInoIdB; infer_instance
+
+theorem runInoIdB_agree (γt γi γj : GName) :
+    runInoIdB (GF := GF) γt γi ∗ runInoIdB γt γj ⊢ ⌜γi = γj⌝ := by
+  unfold runInoIdB
+  iintro ⟨#Hi, #Hj⟩
+  ihave %he := dghostVar_agree (gqOf (gqOf γt)) _ _ _ _ $$ Hi Hj
+  ipureintro; exact Option.some.inj he
+
+/-- Reserve the binding before opening the database. The ordinary open
+receives its usual pair of tokens. The caller keeps the one-shot setter
+until New returns the backend's actual ghost name. -/
+theorem tokQ_alloc_for_move : ⊢ |==> ∃ γt : GName, tokQ (GF := GF) γt ∗
+    (∀ γi : GName, |==> runInoIdB γt γi) := by
+  iintro
+  imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γp, Hp⟩
+  imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc γp k) (gnEnc_infinite γp) with ⟨%gq, %hq, Hq⟩
+  imod token_alloc_strong (GF := GF) (fun γ => ∃ k, γ = gnEnc gq k) (gnEnc_infinite gq) with ⟨%γt, %ht, Ht⟩
+  obtain ⟨k, rfl⟩ := ht
+  obtain ⟨j, rfl⟩ := hq
+  imodintro
+  iexists gnEnc (gnEnc γp j) k
+  unfold tokQ runInoIdB
+  rw [gqOf_gnEnc, gqOf_gnEnc]
+  iframe Ht Hq
+  iintro %γi
+  imod dghostVar_update (some γi : Option GName) γp _ $$ Hp with Hp
+  iapply dghostVar_persist γp 1 (some γi : Option GName) $$ Hp
+
+end inodeId
+
 section payload
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -692,7 +736,7 @@ def runFileB [HeapGS .hasLC GF] (g : DataGB) (opened : Ino) (γt : GName) (cur :
   | some ρ => iprop(srvLive ρ ∗
       ((⌜opened = cur⌝ ∗ token (gqOf γt) ∗
         ∃ D : backend.Data, Robust.dataPinK g.γO (some ρ, cur, D, γt, p, γc) ∗ £ 1) ∨
-       ∃ γi : GName, Robust.dataPinK g.γK ((γt, opened, p, γc), some (ρ, γi)) ∗
+       ∃ γi : GName, runInoIdB γt γi ∗ Robust.dataPinK g.γK ((γt, opened, p, γc), some (ρ, γi)) ∗
          ghostVar γi (1 : Qp).half.half cur))
 
 instance runFileB_timeless [HeapGS .hasLC GF] (g : DataGB) (opened : Ino) (γt : GName)
@@ -723,7 +767,7 @@ theorem runFileB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : Data
   | some ρ =>
     simp only [runFileB, runTokenB]
     iintro ⟨Ho, Hk, ⟨Hl, Hpin⟩, Ht⟩
-    icases Hpin with (⟨-, Hq, Hp⟩ | ⟨%γi, #Hp, Hi⟩)
+    icases Hpin with (⟨-, Hq, Hp⟩ | ⟨%γi, -, #Hp, Hi⟩)
     · iapply runPinB_read c L γf g γt cur p γc (some ρ)
       isimp only [runPinB, tokQ]
       iframe Ho Hk Hl Hp Hq Ht

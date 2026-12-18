@@ -106,44 +106,100 @@ changing the phase in the ticket or recovering an exchange token. -/
 theorem runFileB_moved (g : DataGB) (r : GName × Ino × Option Nat × GName)
     (ρ γi : GName) (cur : Ino) (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-    runMovedPinB (GF := GF) g r ρ γi cur ⊢
+    runInoIdB (GF := GF) r.1 γi ∗ runMovedPinB g r ρ γi cur ⊢
     runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) := by
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [runMovedPinB, runFileB, runTokenB]
-  iintro ⟨#Hp, Hi, Hl, Ht⟩
+  iintro ⟨#Hid, #Hp, Hi, Hl, Ht⟩
   iframe Hl Ht
   iright
   iexists γi
-  iframe Hi
+  iframe Hid Hi
   iExactEq Hp; rfl
 
 /-- Prepare the selected row for defrag. An original record funds the
 exchange. An exchanged record already holds its share under its registered
-name, which the caller must match to the installed backend. -/
+name. Agreement with the cell identifies that name on every later swap. -/
 theorem runFileB_select (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
     (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName) (cur : Ino)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (WLb : Nat → IProp GF)
     (E : CoPset) (hE : (↑backend.inoMN : CoPset) ⊆ E) (hH : (↑dataHNB : CoPset) ⊆ E) :
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
     dataHandB c img L γf WLb g ∗ runWriterB c L γf g.γb r γB (some ρ) ∗
-      backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
+      runInoIdB r.1 γB.db.ino ∗ backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
       runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) ⊢
-    |={E}=> ∃ γi : GName, runMovedPinB g r ρ γi cur := by
+    |={E}=> runMovedPinB g r ρ γB.db.ino cur := by
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [runFileB, runTokenB]
-  iintro ⟨#Hhand, #Hw, #Hp, ⟨Hl, Hpin⟩, Ht⟩
-  icases Hpin with (⟨%he, Hq, Hrec⟩ | ⟨%γi, #Hpin, Hi⟩)
+  iintro ⟨#Hhand, #Hw, #Hid, #Hp, ⟨Hl, Hpin⟩, Ht⟩
+  icases Hpin with (⟨%he, Hq, Hrec⟩ | ⟨%γi, #Hid', #Hpin, Hi⟩)
   · subst cur
     imod runWriterB_exchange c L γf g r γB ρ img WLb E hE hH $$ [Hl Hq Hrec Ht] with Hm
     · isimp only [runPinB, tokQ]; iframe Hhand Hw Hp Hl Hq Hrec Ht
     imodintro
-    iexists γB.db.ino
     iexact Hm
+  ihave %he := runInoIdB_agree r.1 γi γB.db.ino $$ [$Hid' $Hid]
+  subst γi
   imodintro
-  iexists γi
   iunfold runMovedPinB
   iframe Hi Hl Ht
   iExactEq Hpin; rfl
+
+/-- The cell keeps a persistent binding for this particular opening.
+A subsequent snapshot install gets a new binding from its own open. -/
+def runMoveCellB (L : GooseLocalGS GF) (γt : GName) (opened : Ino) (γB : BNames) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(runInoIdB γt γB.db.ino ∗ backend.inoPark γB.db opened (gqOf γt))
+
+instance runMoveCellB_persistent (L : GooseLocalGS GF) (γt : GName) (opened : Ino) (γB : BNames) :
+    Persistent (runMoveCellB L γt opened γB) := by
+  unfold runMoveCellB; infer_instance
+
+/-- The ordinary open consumes the tokens as before. The second output
+is kept by the caller until the backend returns its parked quarter. -/
+theorem tokQ_alloc_cell (L : GooseLocalGS GF) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ⊢ |==> ∃ γt : GName, tokQ (GF := GF) γt ∗
+      (∀ (γB : BNames) (opened : Ino), backend.inoPark γB.db opened (gqOf γt) -∗
+        |==> runMoveCellB L γt opened γB) := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro
+  imod tokQ_alloc_for_move (GF := GF) with ⟨%γt, Ht, Hset⟩
+  imodintro
+  iexists γt
+  iframe Ht
+  iintro %γB %opened #Hp
+  imod Hset $$ %γB.db.ino with #Hi
+  imodintro
+  iunfold runMoveCellB
+  iframe Hi Hp
+
+/-- Borrow the member's hold for the backend rename step, then return it
+at the file chosen by the step. Both sides use the very same ticket r,
+so the result can be used as the input to the next defrag. -/
+theorem runFileB_for_move (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName) (cur : Ino)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (WLb : Nat → IProp GF)
+    (E : CoPset) (hE : (↑backend.inoMN : CoPset) ⊆ E) (hH : (↑dataHNB : CoPset) ⊆ E) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    dataHandB c img L γf WLb g ∗ runWriterB c L γf g.γb r γB (some ρ) ∗
+      runMoveCellB L r.1 r.2.1 γB ∗
+      runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) ⊢
+    |={E}=> backend.inoHold γB.db r.2.1 (gqOf r.1) cur ∗
+      ∀ next : Ino, backend.inoHold γB.db r.2.1 (gqOf r.1) next -∗
+        |={E}=> runFileB g r.2.1 r.1 next r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  unfold runMoveCellB
+  iintro ⟨#Hhand, #Hw, ⟨#Hi, #Hp⟩, Hfile, Htok⟩
+  imod runFileB_select c L γf g r γB ρ cur img WLb E hE hH
+    $$ [$Hhand $Hw $Hi $Hp $Hfile $Htok] with Hm
+  icases runMovedPinB_for_move g r ρ γB cur L E hE $$ [$Hm $Hp] with ⟨Hhold, Hclose⟩
+  imodintro
+  iframe Hhold
+  iintro %next Hnew
+  imod Hclose $$ %next Hnew with Hm
+  imodintro
+  iapply runFileB_moved g r ρ γB.db.ino next L $$ [$Hi $Hm]
 
 end mode
 

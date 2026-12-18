@@ -121,7 +121,9 @@ theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
     ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
-  · iframe Hm; iexists (); iexact Ht
+  · iframe Hm; iexists ()
+    icases Ht with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
+    iexists g, u, r; iframe Hx Hs Hv Hw
   imodintro
   iframe Hnc
   iexists D, js, src
@@ -157,7 +159,8 @@ theorem memberRestart_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
   icases Htk with ⟨Hrun, #Hmem⟩
   icases Hrun with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hw⟩
   -- Read the sync receipt without losing the selected writer.
-  ihave #Hr := Hw
+  icases Hw with ⟨#Hr, #Hmove⟩
+  ihave #Hw := Hr
   iunfold selectedRestartWriterB at Hr
   icases Hr with ⟨%P, %W, %Pk, %Pkh, %Pr, %IC, %Hk, %gic, %gout, #Hci⟩
   iunfold cmtInvKcH at Hci
@@ -190,7 +193,7 @@ theorem memberRestart_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
     iunfold selectedRestartActiveAt
     iframe Hmem
     iexists g, max u (uint.nat ai), r
-    iframe Hs Hv Hw
+    iframe Hs Hv Hw Hmove
     ipureintro
     exact ⟨hx.1, hx.2.1, by have hu := hx.2.2; have := uint_nat_eq idx; have := uint_nat_eq ai; omega⟩
   isplitr
