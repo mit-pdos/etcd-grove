@@ -61966,7 +61966,8 @@ Decision: within 6b-1's approval (untrusted, `Defrag.spec` stronger); recorded f
 ### 2026-12-19, #92 row 6 stage 6b-1 as built (branch `defrag-6b/2026-12-19`)
 
 Built as recorded above and in amendment 1 (about +340/−40 lines of proof and spec; plan "Row 6b-1 as built"), over
-codex-1's `codex1-disk/2026-12-18` @ `f791be09956` and lean `e1cae2473be`. The cell's lend law needed no change to the
+codex-1's `codex1-disk/2026-12-18` @ `f791be09956` and lean `ef16d7811ba` (build, gates, fingerprints and `axdiff` rerun
+after that merge: the same results). The cell's lend law needed no change to the
 four states. Full build green (79,097 jobs); no `sorry`, axiom or trusted text added; the carve is not applied.
 `axdiff` against lean: no change (590 axioms); no axiom's text or named `.spec` mentions `bemuP`, `srvDfIn`, `srvDfOff`,
 `srvDfCell`, `srvBeDf`, `dfLend` or `srvBemuReaderAt`. Fingerprints against lean's baseline: 16 CHANGED, none NEW or
