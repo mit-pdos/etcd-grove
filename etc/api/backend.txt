@@ -140,3 +140,5 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitOb
 # Guarded operations and constructor contracts for the fresh backend before Finalize (#92).
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs
+# The keep-open stop's output (`kpOut`, `unsafeCommit`'s spec at `m ≠ 0`; #92 landing 2a).
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.KeepOpen

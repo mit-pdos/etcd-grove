@@ -618,7 +618,8 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
   unfold cmtBody cmtRegs
   ileft
   iexists D
-  iframe Hhalf
+  isplitl [Hhalf]
+  · ileft; iexact Hhalf
   isplitr
   · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
     iexact Hfkr

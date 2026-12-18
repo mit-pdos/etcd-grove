@@ -1951,10 +1951,14 @@ leftovers it keeps in the write buffer: a write-back's token (`m = 0`: `Commit`)
 goroutine's unpaid commit (`m = 1`: its half of `γ.used` at `u`, and a write-back since: `u + 1`
 of them), or none right after a write-back (`m ≥ 2`: `c = 0`, `Unlock`; D22 receiver epochs, S8a,
 2026-10-24: with the write-back's lower bound). The hooks see it (`hooksSpec`): every commit that
-runs them is paid by something a fresh backend's creator holds (`hook_fresh_false`). -/
+runs them is paid by something a fresh backend's creator holds (`hook_fresh_false`).
+(#92 landing 2a) A stop with `m ≠ 0` is a **keep-open stop** (`defragNonBlocking`'s and `defragBlocking`'s
+`unsafeCommit(true)`: the transactions committed and not begun again, the backend left open), paid with a write-back
+token, as `Commit`. -/
 def payIn (γ : BNames) (st : BSess) (stop : Bool) (m u : Nat) : IProp GF :=
-  if stop then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗
-    dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false)
+  if stop then
+    (if m = 0 then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false) else wbTok γ)
   else if m = 0 then wbTok γ
   else if m = 1 then iprop(ghostVar γ.used (1 : Qp).half u ∗ monoNatLbOwn γ.wbc (u + 1))
   else iprop(⌜st.cnt.c = 0⌝ ∗ monoNatLbOwn γ.wbc 1)
@@ -2660,9 +2664,16 @@ theorem dmarkOk_del (γ : BNames) (P : BParams) (Dc : Data) (b : Loc) (q : Qp)
 /-- **The commit invariant's content**: the committed data's other half (`dbHalf`) with the
 registrations at it, or the backend stopped (`Close` has taken the half). (B4, 2026-11-21) With a
 reader's lower bound of the compaction keys' flag at the committed data, with no read buffer (`fkRd`, what
-a snapshot's read transaction gets). -/
+a snapshot's read transaction gets).
+(#92 landing 2a) **The swap case**: in place of the half, the backend swapping its database (`finishDefrag`, between
+its swap stop and `swap_back`/`swap_advance`): the commit invariant's half of the current generation at `none`, and
+half of the swap's data at `Dc` (`swpTok`), the registrations and the readers' lower bound as in the open case (they
+are data only: a snapshot may register during the swap). Every other opener holds a share of the current generation
+at `some _` (the batch lock's, `b.mu`'s guard's), which refutes it (`genCur_agree`); a registration works on it as
+on the open case. -/
 def cmtBody (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
-  iprop((∃ Dc : Data, dbHalf γ.db Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc) ∨ bStopped γ)
+  iprop((∃ Dc : Data, (dbHalf γ.db Dc ∨ (genCur γ.db (1 : Qp).half none ∗ swpTok γ.db (1 : Qp).half Dc)) ∗
+    fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc) ∨ bStopped γ)
 
 /-- **A commit point came after the count `n`** (persistent): a lower bound of the commit counter. -/
 def cntLb (γ : BNames) (n : Nat) : IProp GF :=

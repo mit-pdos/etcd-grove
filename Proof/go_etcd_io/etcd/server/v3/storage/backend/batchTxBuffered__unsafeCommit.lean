@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__reset
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadSide
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.KeepOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegWindow
 public import Spec.go_etcd_io.bbolt.Tx__Rollback
@@ -86,14 +87,14 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     (hReset : backend.readTx.reset.spec (GF := GF) (hG := hG))
     (hBC : ∀ (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t db : Loc) (st : BSess)
-      (stop : Bool) (n : Nat) (F : IProp GF) (md : BMode hlc GF),
+      (stop : Bool) (n : Nat) (F : IProp GF) (md : BMode hlc GF) (kp : Bool),
       armStep γ P W Pk γ.db.ns F st.S n →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
           bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
           sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-          (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
+          (if stop then (if kp then iprop(F ∗ cntLb γ n) else iprop(stopPay γ ∗ F)) else iprop(F ∗ cntLb γ n)) ∗
           cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
           ⌜st.pend = W64 0 → st.S = st.C⌝ }}
         (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
@@ -102,7 +103,8 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
               dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
            (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗
             ∃ tx' : Loc, txFOf t ↦ tx' ∗
-              (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
+              (if stop then (if kp then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ wrTok st.nm)
+              else iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F))
                else iprop(ownWTx tx' st.nm st.S st.S ∗ txDB tx' st.nm db ∗
                  dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }})
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
@@ -110,7 +112,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess)
       (win stop : Bool) (m u : Nat) (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool)
       (Sc : List GoString) (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
-    ↑rbClaimN ⊆ E →
+    ↑rbClaimN ⊆ E → (stop = true → m ≠ 0 → Sc = []) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗ rtRes γ P rt 1 ∗
@@ -124,10 +126,12 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
         cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
       (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
-    {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗
+    {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗
+        (if stop then (if m = 0 then rtRes γ P rt 1 else iprop(True)) else rtRes γ P rt 1) ∗ Pk ∗
         Pr (rbData P st.S) ∗ payOut γ stop m ∗
-        (if stop then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+        (if stop then (if m = 0 then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
             (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
+          else kpOut γ P b t rt st G)
          else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st' ∗
             batchGhostAt γ P st' true ∗ G st'.S ∗
             ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
@@ -135,7 +139,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
         (if stop then (if win then iprop(W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
           (if win then iprop(W ∗ Qw) else W))) }} := by
   replace hRollback := bbolt.kvGlue_Tx__Rollback_kv hRollback
-  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
+  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm
   wp_start as ⟨#HbS, #Ht, #Hrt, Hl, HG, HWR, HPr, Hrr, %Hc, #Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   obtain ⟨Hroom, Hp0, HWe, Htk⟩ := Hc
   ihave #Hb := isBackendSG_isBackendG G γ P W Pk Pkh Sv b Pr $$ HbS
@@ -330,15 +334,24 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   wp_apply (hReset rt st'.R cm rtx wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
   -- (backend-snapshot B1) a stop's payment goes to the stop's commit, which stops the backend at its
   -- commit point (`stopPay`)
-  ihave Hsplit : iprop((if stop then stopPay γ else emp) ∗
-      (if stop then emp else payIn γ (st.setHw true) stop m u)) $$ [Hpay]
+  -- (#92 landing 2a) a keep-open stop's (`m ≠ 0`) is a write-back token, `Commit`'s payment
+  ihave Hsplit : iprop((if stop then (if m = 0 then stopPay γ else emp) else emp) ∗
+      (if stop then (if m = 0 then emp else payIn γ (st.setHw true) false 0 u)
+       else payIn γ (st.setHw true) stop m u)) $$ [Hpay]
   · cases stop
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iframe Hpay
     · simp only [↓reduceIte]
-      unfold payIn stopPay
-      simp only [↓reduceIte]
-      iframe Hpay
+      by_cases hm0 : m = 0
+      · subst hm0
+        simp only [↓reduceIte, reduceIte, if_pos (rfl : (0 : Nat) = 0)]
+        isplitl [Hpay]
+        · iapply (payIn_stop0 γ (st.setHw true) u).1; iexact Hpay
+        · iempintro
+      · rw [if_neg hm0, if_neg hm0]
+        isplitr
+        · iempintro
+        · iapply (payIn_keep γ (st.setHw true) m u hm0).1; iexact Hpay
   icases Hsplit with ⟨Hsp, Hpay⟩
   have hSC : st'.pend = W64 0 → st'.S = st'.C := sessWf_pendC Hwf'
   iapply wp_fupd
@@ -403,7 +416,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
-    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' false nc _ md hA) $$
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' false nc _ md false hA) $$
         [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW
@@ -571,17 +584,130 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
-    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md hA) $$
+    by_cases hm0 : m ≠ 0
+    · -- (#92 landing 2a) **the keep-open stop**: an ordinary commit point, nothing begun; no claimed bucket
+      have hSc : Sc = [] := hm rfl hm0
+      subst hSc
+      simp only [hm0, ↓reduceIte]
+      wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md true hA) $$
+          [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert] as ⟨Hmu, Hres⟩
+      · iframe #
+        unfold btW
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe
+        iframe Hlb
+        ipureintro; exact hSC
+      icases Hres with (⟨%HA, -⟩ | ⟨%HB, Hdb, Hpend, %tx', Htxf, Hrest⟩)
+      · first | exact HA.elim | exact absurd HA.2 (by decide)
+      try wp_auto
+      try simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hrest with ⟨Hopn, HF, #Hlb', Hwr⟩
+      icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
+      ihave Ho := obsInX_gb γ P W Pk Pkh Sv st'.S (dlR P st'.dl) $$ [$Ho $HSv $Hgb]
+      -- the frame: the paid commit's parts (a write-back token), which refute the fresh payment rights
+      ihave #Hff : iprop(□ ((ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ payIn γ (st.setHw true) false 0 u) ∗
+          ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half) false -∗ False)) $$ []
+      · iintro !> ⟨⟨Ha, Hmo, Hpay⟩, Htoks, -⟩
+        iapply fresh_false_parts γ P st' (st.setHw true) _ 0 u n w u0 Hbg $$ [$Ha $Hmo $Hpay $Htoks]
+      ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl)
+        %(iprop(ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ payIn γ (st.setHw true) false 0 u)) Hhkc Ho [Ha Hmo Hpay] Hff
+      · iframe Ha Hmo Hpay
+      imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with
+        ⟨Hhkc, Ho, Ha, Hmo, Hpay⟩
+      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
+      ihave HPr : Pr (rbData P st.S) $$ [HPr]
+      · rw [← hrb]; iexact HPr
+      ihave HWc := wq_join win W Qw $$ [$HW $HQw]
+      ihave #HaccT := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
+      imodintro
+      iapply HΦ
+      isplitl [HY]
+      · iexists st'.S; iframe HY; ileft; ipureintro; first | rfl | trivial | simp
+      iframe HRr HWR HPr HWc
+      unfold payOut
+      simp only [Bool.true_eq_false, _root_.false_and, ↓reduceIte]
+      isplitr
+      · itrivial
+      iunfold kpOut
+      iexists st'.S, db, st'.nm
+      isplitr
+      · ipureintro; exact ⟨Hs.2.2.1, Hs.2.2.2.1⟩
+      iframe Hdb Hwr Hrtx Htok
+      isplitl [Htxf]
+      · iexists tx'; iexact Htxf
+      -- the resume: the new transactions, at the new generation's names `nm'`
+      iintro %db' %nm' %txw %txr Hdb #Hbdb' Htxf Hwtx #Htxdbw Hrtx Hrd Hrs #Hisdb'
+      ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
+          else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
+      · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,
+          setHw_C, setHw_R, setHw_S]
+        iexact Hpre
+      icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
+        (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
+        (okRvOf_commit (st := st') (Or.inl rfl))
+        (hkRdV_reset P st'.S st'.R) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
+      ihave Hupd := trkSide_updR γ P st' (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
+        (st'.S, st'.R.reset) false false [] (fun n _ v => v = bktOf st.S n) iprop(True) ⊤ CoPset.subseteq_top
+        List.nodup_nil rfl rfl rfl
+        (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inl rfl) hn hi⟩)
+        (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
+        $$ [Hhkd]
+      · iframe Hhkd HaccT
+      imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
+        iprop(trkSide γ P (commitSt { st' with nm := nm' } st'.S txw ⟨0, 0, 0, 0, false⟩) ∗ iprop(True)) st.nm nm') $$
+        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
+        with ⟨Hrr, Hrvs, ⟨Hhkd, -⟩, Hv, HB⟩
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe Hrd Hrs; isplitr; · iexists db'; iexact Hisdb'
+        iframe #
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx nm' (st'.S, st'.R.reset)) $$ [HB]
+      · iapply ite_false_ent; iexact HB
+      -- the batch lock's names of the shared read transaction, to the new generation's
+      imod ghostVar_update_halves (GF := GF) nm' γ.inm _ _ $$ Hinm1 Hinm2 with ⟨Hinm1, Hinm2⟩
+      ihave Hfkh := fkHalf_mono γ P (st := st') (st' := { st' with nm := nm' }) (fun _ _ h => h) rfl rfl
+        (fun _ h => h) $$ Hfkh
+      ihave #Hbr2 := bufRc_mono (GF := GF) (st := st') (st' := { st' with nm := nm' }) (fun _ => Nat.le_refl _) $$ Hbr
+      have hcg := commit_ghost (GF := GF) γ P (st.setHw true) { st' with nm := nm' } st'.S txw 0 u n w u0 _
+        ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs Hwf Hbg (Or.inl rfl) Hdlc Htk Hwf'
+      dsimp only at hcg
+      imod hcg $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr2] with ⟨%cnt', %Hcw, Hg, -⟩
+      obtain ⟨hsw, hfo, hv⟩ := commit_final (st' := { st' with nm := nm' }) (tx' := txw) (cnt' := cnt') HP Hwf Hcw HWe
+        Hs Hwf' (Or.inl rfl)
+      imodintro
+      iframe Hrr
+      iexists (commitSt { st' with nm := nm' } st'.S txw cnt')
+      iframe Hown Hg
+      try unfold batchPhys
+      simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB Hinm1 Hinm2]
+      · iexists hk
+        iframe
+        iframe #
+        iunfold rtBL
+        icases HB with ⟨%x, HB⟩
+        iexists x
+        iframe Hinm2
+        iunfold rtHeldBLN
+        iexists rt, tmB
+        iframe HB HslB Hinm1
+        iframe #
+      iframe HG'
+      ipureintro
+      exact ⟨hfo, hv, by simp [commitSt], Hs.2.2.2.1, by first | rfl | trivial⟩
+    have hm0 : m = 0 := Classical.not_not.mp hm0
+    subst hm0
+    simp only [↓reduceIte, reduceIte, if_pos (rfl : (0 : Nat) = 0)]
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md false hA) $$
         [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp HF $Hcert] as ⟨Hmu, Hres⟩
     · iframe #
       unfold btW
-      simp only [↓reduceIte]
+      simp only [Bool.false_eq_true, ↓reduceIte]
       iframe
       ipureintro; exact hSC
     icases Hres with (⟨%HA, -⟩ | ⟨%HB, Hdb, Hpend, %tx', Htxf, Hrest⟩)
     · first | exact HA.elim | exact absurd HA.2 (by decide)
     try wp_auto
-    try simp only [↓reduceIte]
+    try simp only [Bool.false_eq_true, ↓reduceIte]
     -- (backend-snapshot B1) the stop's commit stopped the backend and took the commit invariant's half
     icases Hrest with ⟨#Hbs, ⟨%tg, #Htg, Hhalf⟩, HF⟩
     icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
@@ -667,17 +793,17 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     (hBC : backend.batchTx.commit.spec (GF := GF) (hG := hG))
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
+  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm
   iintro %Φ ⟨#Hpkg, #HbS, #Ht, #Hrt, Hl, HWR, HPr, Hrr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩ HΦ
   iapply (unsafeCommit_coreG (fun _ => iprop(True)) hRollback hReset
-      (fun γ P W Pk Pkh Pr Hk b t db st stop n F md hArm => by
+      (fun γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm => by
         iintro %Ψ ⟨#Hp, #Hb, #Hcm, #Htg, #Ht, Hw, Hown, #Htd, Hmu, Hopn, Hsp, Hct, #Hfk, %hsc⟩ HΨ
-        iapply (hBC γ P W Pk Pkh Pr Hk b t db st stop n F md hArm) $$ [Hw Hown Hmu Hopn Hsp Hct] HΨ
+        iapply (hBC γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm) $$ [Hw Hown Hmu Hopn Hsp Hct] HΨ
         iframe Hp Hcm Htg Ht Hw Hown Htd Hmu Hopn Hsp Hct Hfk
         isplitr
         · iapply isBackendG_release (fun _ => iprop(True)) $$ Hb; iintro !> %_; itrivial
         · ipureintro; exact hsc)
-      hBegin γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE)
+      hBegin γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm)
     $$ [Hl HWR HPr Hrr Hpre Hpay HX HRr HWc]
   · iframe Hpkg Ht Hrt Hl HWR HPr Hrr Hpre Hpay HX HRr Hacc Hlb HWc
     isplitr

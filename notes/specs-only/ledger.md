@@ -60244,3 +60244,39 @@ Decision: new untrusted spec (proved, linked); the closed case left for `finishD
 - **Axioms.** None; all untrusted (proved specs, `Proof/` definitions). No crash definition changes.
 - **Decision:** (1) and the resource approved (coordinator-E, #92, 2026-12-18); (2)-(5) the lead's refinement,
   untrusted, reported for review.
+### 2026-12-18, #92 landing 2a, defrag-proof lead: the plain swap case, the keep-open stop, its payment (branch `defrag-2a-swap/2026-12-18`)
+
+- **Specs.** `backend.cmtBody` (definition); `backend.payIn` (definition, through it every hooks contract:
+  `hooksSpec`, `hooksSpecH`, `hookFnSpec`, `hooksReq*`, the `OnPreCommitUnsafe` specs); `backend.batchTx.commit.spec`
+  and `specG`; `backend.batchTxBuffered.unsafeCommit.spec` and `specG`; `backend.batchTxBuffered.commit.spec` and
+  `specG`; `backend.VDB` (a field) and `backend.dbRestF` (a conjunct).
+- **Defect.** `defragNonBlocking`/`defragBlocking` call `b.batchTx.unsafeCommit(true)` with the backend open: the
+  write and read transactions are committed and not begun again, and the database is then closed, renamed onto and
+  reopened (`finishDefrag`), or, on the catch-up's error, the transactions are begun again on the same database. No
+  spec covers it: `unsafeCommit(true)`'s only mode is `CommitAndStop`'s, paid with the open flag, which stops the
+  backend for good (`bStopped`). The commit invariant has no state in which its half of bbolt's state is out while
+  the backend stays open.
+- **Change.**
+  - `cmtBody`'s open case: in place of `dbHalf γ.db Dc`, `dbHalf γ.db Dc ∨ (genCur γ.db ½ none ∗ swpTok γ.db ½ Dc)`
+    (the swap case; registrations and `fkRd` as in the open case). `swpTok` (a new ghost variable of `Data`, the
+    name `VDB.swp`) pins the data the swap left the invariant at: whole in `dbRestF` otherwise. Openers holding a
+    `genCur` share at `some _` refute the case; a registration works on it as on the open case.
+  - `payIn`'s stop case: `if m = 0 then` (the open flag's rest, as before) `else wbTok γ` (a keep-open stop, paid
+    with a write-back token like `Commit`; it refutes a fresh backend's rights, `hook_fresh_false`).
+  - `batchTx.commit.spec`: a ghost flag `kp` (keep open) after `stop`; at `stop ∧ kp` the commit point is an
+    ordinary commit's (registrations armed, `cntLb (n+1)`), no transaction is begun, and the post gives the batch
+    lock's database at the new data with the open flag's quarter (no `bSynced`).
+  - `batchTxBuffered.unsafeCommit.spec`: at `stop ∧ m ≠ 0` (keep-open), the post gives the committed data `S`, the
+    batch lock's database at `S` (`ownDBN`), the mutex, the fields, and a resume wand: given the database at any
+    generation (`ownDBN db' γ.db nm' S`) with a new write and read transaction at its names (the continuation's
+    `unsafeBegin(true)`/`unsafeBegin(false)`), the lock's free state (`batchPhys`, `batchGhostAt … true`) and
+    `rtRes γ P rt 1` back. The generation swap itself is a ghost step outside it (`SwapLaws.lean`: `swap_enter_inv`,
+    `swap_back`, `swap_advance`).
+  - `batchTxBuffered.commit.spec`: the premise `stop = true → m = 0` (its stop is `CommitAndStop`'s only).
+- **Axioms.** None is an axiom's statement text. `cmtBody`, `payIn`, `dbRestF` and `VDB` are reached by axioms
+  through `isBackend` (`etcd_dist.Serve_dist`, the bootstrap axioms, …): `cmtBody` and `dbRestF` are inside the
+  backend's own invariant and lock (only the proved backend produces or opens them); `payIn` occurs in the hooks
+  contracts at both polarities, passed through: a new case widens what a hook must accept (claim more, at the
+  producer: the proved `New` and etcd's proved `BackendHooks`).
+
+Decision: proposed (defrag-proof lead, landing 2a); untrusted definitions, internal specs.

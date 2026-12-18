@@ -49,7 +49,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofObs
   ihave Hl := batchLocked_W γ P b st $$ Hl
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
   wp_apply (hC γ P W Pk Pkh Sv Pr Hk b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
-      CoPset.subseteq_top) $$ [$Hl $HWR $HPr Htok $HX HWv] as ⟨HY, -, HWR, HPr, -, Hpost, Hcnt⟩
+      CoPset.subseteq_top (fun h => absurd h (by decide))) $$ [$Hl $HWR $HPr Htok $HX HWv] as ⟨HY, -, HWR, HPr, -, Hpost, Hcnt⟩
   · iframe #
     isplitr
     · ipureintro
