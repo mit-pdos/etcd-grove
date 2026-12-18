@@ -56,7 +56,7 @@ private theorem bbolt.kvGlue_Tx__Rollback_kv (h : ∀ [ExtSemantics Fs.fsExt] [F
       backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq, backend.bktEnts_eq, backend.seekIdx_eq,
       onFs_some hfs]
     iintro %Φ ⟨-, Hl, Hrs⟩ HΦ
-    have h' := h tx γ (TxView.ro D) false
+    have h' := h tx γ (TxView.ro D) false false
     try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hl] as %err ⟨%He, #Hd, Ht⟩
     subst He

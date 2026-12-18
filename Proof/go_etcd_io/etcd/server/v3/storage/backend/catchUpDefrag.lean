@@ -384,8 +384,8 @@ theorem catchUpDefrag.wp_proof
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.catchUpDefrag.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb lkm γo γt lks lk limit Dt νt st Pd R Rerr hok
-  have hRbF := fun tx γ T => hRollback tx γ T false
-  have hRbT := fun tx γ T => hRollback tx γ T true
+  have hRbF := fun tx γ T => hRollback tx γ T false false
+  have hRbT := fun tx γ T => hRollback tx γ T true false
   simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
   wp_start as ⟨%Hvoff, Hlkm, Hlks, %Hlkd, Hit, Hwr, Hcl, Ht, HR, HBeg⟩
   wp_auto

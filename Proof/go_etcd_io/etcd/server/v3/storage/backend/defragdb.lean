@@ -306,8 +306,8 @@ theorem defragdb.wp_proof
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.defragdb.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr hfits
-  have hRbF := fun tx γ T => hRollback tx γ T false
-  have hRbT := fun tx γ T => hRollback tx γ T true
+  have hRbF := fun tx γ T => hRollback tx γ T false false
+  have hRbT := fun tx γ T => hRollback tx γ T true false
   simp only [Bool.false_eq_true, ↓reduceIte] at hRbF hRbT
   wp_start as ⟨Hit, Hwr, Hcl, Ht, HR, HBeg⟩
   wp_auto

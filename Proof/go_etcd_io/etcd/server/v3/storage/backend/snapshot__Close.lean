@@ -46,7 +46,7 @@ private theorem bbolt.kvGlue_TxRollback_ro (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
     iexfalso; iexact H
   · simp only [backend.txLive, onFs_some hfs]
     iintro %Φ ⟨Hl, Hrs⟩ HΦ
-    have h' := h tx γ (TxView.ro D) false
+    have h' := h tx γ (TxView.ro D) false false
     try simp only [TxView.ro.proj_rw, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hl] as %err ⟨%He, -, Ht⟩
     subst He
