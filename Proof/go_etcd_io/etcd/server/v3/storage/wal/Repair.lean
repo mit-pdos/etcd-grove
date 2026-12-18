@@ -52,6 +52,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 0.5s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 namespace Perennial

@@ -12,6 +12,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 0.8s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 variable [Perennial.rabia.model.RabiaNs]
 
 namespace Perennial.rabia.model

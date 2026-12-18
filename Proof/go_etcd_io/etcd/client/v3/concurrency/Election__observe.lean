@@ -13,6 +13,10 @@ public import Spec.go_etcd_io.etcd.client.v3.WatchResponse__Err
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 0.7s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 namespace Perennial

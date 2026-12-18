@@ -52,6 +52,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 3.0s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000

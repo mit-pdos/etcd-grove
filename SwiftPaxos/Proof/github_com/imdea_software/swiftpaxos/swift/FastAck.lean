@@ -18,6 +18,10 @@ import all SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.swift.Inv
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 3.8s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 set_option linter.unusedSectionVars false

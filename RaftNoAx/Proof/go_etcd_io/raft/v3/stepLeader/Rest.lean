@@ -67,6 +67,10 @@ public import RaftNoAx.Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 0.9s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 -- (2026-10-22) the eight `stepLeader` theorems one after another: in parallel they took 384s CPU,

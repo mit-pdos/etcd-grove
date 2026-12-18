@@ -60,6 +60,10 @@ public import Spec.fmt.ErrorfErrs
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 3.0s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 namespace Perennial
