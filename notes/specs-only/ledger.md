@@ -61945,3 +61945,20 @@ The untrusted choices, each before its edit:
 
 Decision: approved (coordinator-E, #92; 6b-1 as split), the placement of the cell's fact in `bemuP` and 6b-1's closed
 cell being this record's untrusted choices.
+
+### 2026-12-19, #92 row 6 stage 6b-1, amendment 1: `dfLend`'s steps each take a later credit; the backend's defragmentation modules importable (RECORD, before the edits; branch `defrag-6b/2026-12-19`)
+
+Found while writing `srvDfCell_lend` (untrusted; proof definitions and proved specs only):
+
+- **Defect:** the cell is an invariant whose states hold non-timeless pieces (`srvBeDf`'s `isBackendS`, the temporary
+  names' slot). Opening it inside a `dfLend` step (an `={⊤}=∗` with no program step) leaves them under `▷`, and the
+  step has no credit to strip it.
+- **Change:** each step of `dfLend` takes `£ 1`: `□ (dfKey γ -∗ L -∗ £ 1 ={⊤}=∗ ∃ J j h, dfPathC … ∗ dfgDir … ∗
+  (dfPathOut … -∗ (∃ h', dfgDir …) -∗ £ 1 ={⊤}=∗ dfKey γ ∗ L))`. `defrag`'s proof takes them from `defragMu.Lock`'s
+  step and from the `defragBlocking`/`defragNonBlocking` call's step (`wp_apply (lc := 1)`). The lend gets more, so it is
+  easier to provide and `defrag.spec`/`Defrag.spec` (text unchanged) ask less: stronger.
+- **The backend's API list** (`etc/api/backend.txt`) gains the modules the cell's lend law needs and their public
+  in-package imports (`DefragOk`, `DefragHook`, and what `api-check` asks for): an API change of the backend package,
+  needed by 6c's `Defragment` anyway (it calls `Defrag`, whose spec imports them).
+
+Decision: within 6b-1's approval (untrusted, `Defrag.spec` stronger); recorded for coordinator-E.
