@@ -58,7 +58,7 @@ axiom http.RespClose_implOk 1889265963463574256
 axiom http.RespHeader_implOk 14289704866760033129
 axiom http.URLStringAny_ok 12078489732977416786
 axiom http.URLString_okP 7909298067809791117
-axiom http.WithContext_implOk 2198757436242925147
+axiom http.WithContext_implOk 17595384652294205198
 axiom http.bodyRead_implOk 1344586469890663749
 axiom http.bodyStreamRead_implOk 8477904250594132287
 axiom http.mux_handlerOk_okP 5060134855397344217
@@ -109,7 +109,7 @@ axiom txn.WarnOfExpensiveRequest.implOk 2047631518859291338
 axiom txn.WarnOfFailedRequest.implOk 16315844863818614376
 axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
-axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
+axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
