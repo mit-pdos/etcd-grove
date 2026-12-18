@@ -61008,3 +61008,26 @@ Decision: approved (coordinator-E, #92, 2026-12-18: "build boltTx_names at maxKe
 - **Crash and m1 files.** None.
 
 Decision: approved (coordinator-E, #92, 2026-12-18: "defragdb without defragFits"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): `cleanupTmpDB.spec` takes any share of the call permission; new `os.RemoveAll.specFileS` (a name holding no directory, any share) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.cleanupTmpDB.spec`: `osCallPerm (callKey R d) 1` (pre and post) becomes `osCallPerm
+  (callKey R d) qc` (a new binder `qc : Qp`, after `qd`). New `os.RemoveAll.specFileS` (`Spec/os/RemoveAllFileS.lean`):
+  `RemoveAll(d/b)` where `b` holds no directory (a file or nothing), the whole claim on `b`, **any** share `qc` of the
+  call permission: the share back, the claim with some of its entries (`EntsSub`), the error `nil` or `fmtErrorOk`.
+- **Defect.** `cleanupTmpDB.spec` asked the whole call permission of the directory's key (`os.RemoveAll.specSubS`'s),
+  which none of its callers holds: `defragNonBlocking` and `defragBlocking` have only `dfgDir`'s share `qr` (the key is
+  the data directory's root, whose permission is shared with the WAL and the path claim `bPath`'s `nameAtFQJ`), so
+  their error paths (`defragdbAndTrackLastKeys`', `defragdb`'s and `catchUpDefrag`'s errors, `backend.go:747,779` and
+  `688`) could not call it. The whole permission is `specSubS`'s for the directory case only (`rmdirLoop_dirStW`
+  splits it with the guard); on a name holding no directory, every step of `RemoveAll`'s model (the guard call, the
+  unlink and rmdir loops, the parent's open and `removeAllFrom`'s leaf) takes any share (`RemoveAllLeaf.lean`,
+  `RemoveAllAt.lean`, `RemoveAllDir.lean`, `wp_osCallBeginGuardS`).
+- **Change.** `os.RemoveAll.specFileS` proved (`Proof/os/RemoveAllFileS.lean`, `specSubS`'s file branch at `qc.half`
+  for the guard and the steps); `cleanupTmpDB`'s proof over it (`hRemoveAll : os.RemoveAll.specFileS`, in place of
+  `specSubS`): the backend `Link`'s `cleanupTmpDB` line passes `os.RemoveAll.wp_proofFileS` (the coordinator's link).
+- **Polarity.** A premise of a proved spec weakened (any share in place of the whole; the post gives back what it
+  took): a strengthening. A new os spec (no existing one changed). No axiom states either; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (brief: a spec found wrong, minimal untrusted change).
