@@ -388,6 +388,41 @@ instance dbHalfN_timeless (γv : VDB) (nm : DBNames) (D : Data) : Timeless (dbHa
 instance dbHalf_timeless (γv : VDB) (D : Data) : Timeless (dbHalf (GF := GF) γv D) := by
   unfold dbHalf; infer_instance
 
+/-- (#92 landing 2a) **`dbHalf` at the current generation's pointer `db`**: the plain commit invariant's open
+case, where the defragmentation mark's pointer is `db` (`cmtBody`), so that a holder of the whole safe-range
+delete right reads `b.db` and knows it is the current generation's. -/
+def dbHalfAt (γv : VDB) (db : Loc) (D : Data) : IProp GF :=
+  iprop(∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.db = db ∧ gd.names.ns = γv.ns⌝ ∗
+    onFs iprop(bbolt.boltState gd.names (1 : Qp).half D))
+
+instance dbHalfAt_timeless (γv : VDB) (db : Loc) (D : Data) : Timeless (dbHalfAt (GF := GF) γv db D) := by
+  unfold dbHalfAt
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]; infer_instance
+  · simp only [onFs_some hfs]; infer_instance
+
+/-- The half at a pointer is the half. -/
+theorem dbHalfAt_dbHalf (γv : VDB) (db : Loc) (D : Data) : dbHalfAt (GF := GF) γv db D ⊢ dbHalf γv D := by
+  unfold dbHalfAt dbHalf dbHalfN
+  iintro ⟨%gd, Hc, %h, Hs⟩
+  iexists gd.names, gd
+  iframe Hc Hs
+  ipureintro; exact ⟨rfl, h.2⟩
+
+/-- The half, at a generation whose pointer is `db`, is the half at `db`. -/
+theorem dbHalf_dbHalfAt (γv : VDB) (gd : Gen) (q : Qp) (D : Data) :
+    genCur (GF := GF) γv q (some gd) ∗ dbHalf γv D ⊢ genCur γv q (some gd) ∗ dbHalfAt γv gd.db D := by
+  unfold dbHalfAt dbHalf dbHalfN
+  iintro ⟨Hg, %nm', %gd', Hc', %h', Hs⟩
+  icases genCur_agree' γv _ _ _ _ $$ [$Hg $Hc'] with ⟨Hg, Hc', %Hag⟩
+  have hge : gd' = gd := (Option.some.inj Hag).symm
+  obtain ⟨hn, h2⟩ := h'
+  subst hn
+  iframe Hg
+  iexists gd'
+  iframe Hc' Hs
+  ipureintro; exact ⟨by rw [hge], h2⟩
+
 /-- **The commit invariant's half at its version `ν`** (the committed txid, `bbolt.boltStateV`), at the
 current generation's names `nm`. -/
 def dbHalfVN (γv : VDB) (nm : DBNames) (D : Data) (ν : Nat) : IProp GF :=

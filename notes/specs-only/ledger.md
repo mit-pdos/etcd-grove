@@ -60316,3 +60316,31 @@ Decision: proposed (defrag-proof lead, landing 2a); untrusted definitions, inter
   `UnsafeDelete`; `storage.NewBackendQuota`'s `quotaBackend` is `metricsInv` only).
 - **Decision:** (1) and the resource approved (coordinator-E, #92, 2026-12-18, the entry above); (2)-(6) untrusted
   (proved specs, `Proof/` definitions), reported for review.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: the mark threaded into the plain commit invariant; the commit's delete variable (branch `defrag-2a-mark/2026-12-18`; items 1 and 4 of "the safe-range delete right in Lean")
+
+- **Specs.** `backend.batchTx.commit.spec` and `specG` (and the private `commitSpecG0`, `commit_wp_keepOpenG`); the
+  definitions `cmtBody` (plain), `fkHalf`, `dpdHalf`, `dmarkOk` (now over `dmarkOkAt`); the lemmas `batchGhost_step_dl`,
+  `fkHalf_dl`, `obsInX_of_lock`, `lock_of_obsInX` (statements).
+- **Defect.** The foundation left the mark's and the delete variable's commit-invariant halves dropped (`NewAlloc`) and
+  the batch lock's half of the delete variable outside the batch lock's state, so nothing kept the mark's facts across a
+  commit and no safe-range delete had to prove the mark unset. A commit must move the invariant's half of the delete
+  variable with the committed data at its commit point (the facts are about the committed data), so `batchTx.commit`
+  needs the batch lock's half.
+- **Change.**
+  - `cmtBody` (plain): `(∃ Dc db, (dbHalfAt γ.db db Dc ∨ (genCur γ.db ½ none ∗ swpTok γ.db ½ Dc ∗ dmarkSw γ)) ∗
+    fkRd γ P (Dc, ⟨∅, 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ dmarkOkAt γ P db Dc) ∨ (bStopped γ ∗ dmarkStop γ)`. `dbHalfAt γv db
+    D` is `dbHalf` with the generation's pointer `db` (the mark's pointer is the current generation's); `dmarkSw γ`
+    is the swapper's half of the mark, so the swap case holds the whole mark and a holder of any share refutes it.
+    `dmarkOkAt γ P db Dc := ∃ m o, ghostVar γ.dmark ½ (db, m) ∗ ghostVar γ.dpd ½ o ∗ ⌜dmFacts P m o Dc⌝`.
+  - `fkHalf := fkHalfF ∗ okHalf ∗ dpdHalf`; `dpdHalf`'s crash disjunct carries the crash marker `dpdCrash γ`
+    (refuted by the plain tag), so a commit knows which mode holds the other half.
+  - `batchTx.commit.spec`/`specG`: a premise `mkStep P st.C st.S (dlR P st.dl)` (from the session's `sbKeep` and
+    `dlsS`, `mkStep_of_sess`); pre and post gain `dpdHalf γ P st` (the commit point sets the delete variable to
+    `some (dlR P st.dl)`).
+  - `batchGhost_step_dl`/`fkHalf_dl`: in a safe-range bucket, `isBackend` and the delete right's share (`srdPut`,
+    the `UnsafeDelete` spec's): the delete sets the delete variable to `none` (`dpdHalf_del`: plain, the commit
+    invariant opened, `dmarkOkAt_del`/`dmarkStop_del`; crash, both halves the batch lock's).
+- **Axioms.** None: all untrusted (proved internal specs, `Proof/` definitions). No crash definition changes
+  (`cmtBodyK`, `cmtBodyLast`, `cmtInvKc*` untouched).
+- **Decision:** proposed (defrag-proof lead, landing 2a); untrusted.

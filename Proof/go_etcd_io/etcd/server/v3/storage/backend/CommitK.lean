@@ -485,6 +485,28 @@ theorem dbHalf_agree [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt
   iframe Hc' Hs'
   ipureintro; exact ⟨h'.1.trans hnm, hnm ▸ h'.2⟩
 
+/-- (#92 landing 2a) **`dbHalf_agree` at the pointer `db`** (the plain commit invariant's open case): the generation's
+pointer is `db`, and back at `db`. -/
+theorem dbHalfAt_agree [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
+    (γv : VDB) (gd : Gen) (q : Qp) (db : Loc) (Dc : backend.Data) :
+    genCur (GF := GF) γv q (some gd) ∗ dbHalfAt γv db Dc ⊢ genCur γv q (some gd) ∗ ⌜gd.db = db⌝ ∗
+      bbolt.boltState gd.names (1 : Qp).half Dc ∗
+      (∀ D' : backend.Data, bbolt.boltState gd.names (1 : Qp).half D' -∗ dbHalfAt γv db D') := by
+  unfold dbHalfAt
+  simp only [onFs_eq]
+  iintro ⟨Hg, %gd', Hc', %h', Hs⟩
+  icases genCur_agree' γv _ _ _ _ $$ [$Hg $Hc'] with ⟨Hg, Hc', %Hag⟩
+  have hge : gd' = gd := (Option.some.inj Hag).symm
+  rw [hge] at h'
+  rw [hge]
+  iframe Hg Hs
+  isplitr
+  · ipureintro; exact h'.1
+  iintro %D' Hs'
+  iexists gd
+  iframe Hc' Hs'
+  ipureintro; exact h'
+
 end glue
 
 end backend
