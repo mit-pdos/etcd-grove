@@ -577,3 +577,15 @@ cut at `rc.crev = schedRev`, while `cmpTrack_image` (`NewStoreImage.lean:133`) s
 So the resume closes with one changed initial value (`NewStoreImage`), the strengthened
 `checkPrevCompactionCompleted.spec` (used only by `compactLockfree`), and the queue level threaded through
 `updateCompactRev`/`compact`.
+
+### 5a-0 as built (2026-12-19; branch `mvcc-hash-5a0/2026-12-19`; ledger "row 5, landing 5a-0")
+
+`HashDefs.lean`: `kvHasherAt h bs` (the digest's checksum `crc32c 0 ("key" ++ bs)`), `kvHasherOk h := ∃ bs,
+kvHasherAt h bs`, `kvHashW h K r rest` (the Go's three tests, literally), `kvHashWk h K k` and `kvHashWk_iff` (the
+key's unique split, by `revBytes_inj`), `kvHashOut h K k v` (`k ++ v` or nothing). Specs: `newKVHasher` gives
+`kvHasherAt h []`; `kvHasher.WriteKeyValue` from `kvHasherAt h bs` to `kvHasherAt h (bs ++ kvHashOut h K k v)` (its
+proof reads `len(keep)` with `wp_map_len_lt`, for the size bound); `kvHasher.Hash` returns `crc32c 0 ("key" ++ bs)`
+and the hasher's revisions. `unsafeHashByRev` and `scheduleCompaction` open and close `kvHasherOk` around the calls
+(their specs unchanged). +~190/−~80 Lean lines. Build green; `tcb-report --check` exit 0 (no fingerprint moves);
+axdiff: 590 axioms, no text change.
+
