@@ -2008,7 +2008,7 @@ theorem selectedStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (ic : Cluster → Prop) (γ : ApplyNames) (c0 : Nat) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    SrvStore.take.law (selectedStore c img eqD WLb L γd γf ic γ) c0 := by
+    takePinned L (selectedStore c img eqD WLb L γd γf ic γ) c0 := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   exact bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 some
     (fun ρ γb r γB => selectedWriterB c γb r γB ρ γ)

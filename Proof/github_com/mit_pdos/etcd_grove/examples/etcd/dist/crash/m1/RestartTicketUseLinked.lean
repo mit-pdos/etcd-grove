@@ -109,7 +109,7 @@ theorem memberRestart_eq (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
 theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (γA : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberRestartStore c d bl i L γd γf γA ρw ic) c0 := by
+    takePinned L (memberRestartStore c d bl i L γd γf γA ρw ic) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
@@ -120,10 +120,10 @@ theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (fun _ : Unit => some ρw) (fun _ γb r b => selectedRestartWriterB C γb r b ρw γA) γB I J ai j hij hj
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
-    ⟨Hnc, Hp, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
+    ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
   · iframe Hm; iexists (); iexact Ht
   imodintro
-  iframe Hnc Hp
+  iframe Hnc
   iexists D, js, src
   iframe HB Himg Hheld
   iExactEq Hout; rfl
@@ -250,7 +250,7 @@ theorem memberRestart_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS e
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberRestartStore c d bl i L γd γf γA ρw (fun cl => cl = c.γ.cl),
     ⟨memberRestart_eq c d bl i π a L γw γd γf γA ρw _ s' γr nid c0 hM,
-      memberRestart_take c d bl i L γd γf γA ρw _ c0, _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberRestart_take c d bl i L γd γf γA ρw _ c0), _, rfl⟩, ?_⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 

@@ -74,16 +74,16 @@ theorem memberPinned_mono_ticket (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 theorem memberPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (δ : ApplyNames) (ic : Cluster → Prop) (p : GName) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberPinnedStore c d bl i L γd γf δ ic p) c0 := by
+    takePinned L (memberPinnedStore c d bl i L γd γf δ ic p) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J ai j hij hj
   simp only [memberPinnedStore, memberPinnedTk, memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore]
   iintro H1 H2 ⟨%φ, %ρ, Hpin, #Hreg, Htk⟩ Hsv Hp Hnc
   have h := memberSelected_take_at c d bl i L γd γf (δ.withPh φ) ic ρ c0 γB I J ai j hij hj
   simp only [memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore] at h
-  imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, Hp, %D, %js, %src, Hout, Himg, Hheld⟩
+  imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
   imodintro
-  iframe Hnc Hp
+  iframe Hnc
   iexists D, js, src
   iframe Himg Hheld
   iexists φ, ρ

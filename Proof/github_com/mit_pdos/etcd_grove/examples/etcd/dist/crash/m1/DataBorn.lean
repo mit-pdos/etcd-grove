@@ -566,11 +566,14 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
     (γt : GName) (i : Ino) (p : Option Nat) (γc : GName) (owner : Option GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
-      runPinB g γt i p γc owner ⊢
+      runPinB g γt i p γc owner ∗ tokQ γt ⊢
     Robust.dataReg g.γO (recSlotB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
-      runCrashB L i (kbStageB c γc g.γb p) γt := by
+      runCrashB L i (kbStageB c γc g.γb p) γt ∗ token γt := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Ho, Hk, Hpin⟩
+  iintro ⟨Ho, Hk, Hpin, Htok⟩
+  iunfold tokQ at Htok
+  icases Htok with ⟨Ht, Hq⟩
+  iframe Ht
   iunfold runCrashB
   cases owner
   case some ρ =>
@@ -584,7 +587,7 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
     icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, %S, %hS, #Hci⟩
     iexists D, IC, Out, gic, gout, P, W, Pk,
       (fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ A ∗ S Dl Dn))
-    iframe Hlc Hci
+    iframe Hq Hlc Hci
     iintro %Dl %Dn HK
     icases HK with (#Hr | ⟨-, HK⟩)
     · iunfold srvLive at Hl
@@ -600,9 +603,13 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
     ileft
     iunfold runHB at Hrun
     icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, %Hk', %Pr, #Hci⟩
-    iexists γb, P, W, Pk, kbStageIC c g.γb,
-      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, Hk', Pr
-    iexact Hci
+    icases Hci with ⟨#Hci, #Hpark⟩
+    iexists γb, i, P, W, Pk, Pk, kbStageIC c g.γb,
+      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, Hk', Pr, kbStageB c γc g.γb p
+    isplitr; · iExactEq Hci; rfl
+    isplitl [Hq]
+    · iapply backend.inoHold_init γb.db i (gqOf γt) $$ [$Hpark $Hq]
+    iintro %Dl %Dn HK; iexact HK
   ihave ⟨Ho, #Hrec⟩ := Robust.dataReg_lookup g.γO (recSlotB c L γf g.γb) (none, i, D, γt, p, γc) $$ [Ho]
   · iframe Ho Hopin
   iframe Ho Hk
@@ -611,7 +618,7 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
   iunfold recHB at Hrec
   icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hci⟩
   iexists D, kbStageIC c g.γb, Out, gic, gout, P, W, Pk, kbStageB c γc g.γb p
-  iframe Hlc Hci
+  iframe Hq Hlc Hci
   iintro %Dl %Dn HK; iexact HK
 
 /-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
@@ -1782,8 +1789,8 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  icases runPinB_read c L γf g γt i0 d.prov γc owner $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
-  · iframe HrO HrK Hpk
+  icases runPinB_read c L γf g γt i0 d.prov γc owner $$ [HrO HrK Hpk Htok] with ⟨HrO, HrK, Hci, Htok⟩
+  · iframe HrO HrK Hpk Htok
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
   icases bigSepM_frameB (imgRdB img L g)

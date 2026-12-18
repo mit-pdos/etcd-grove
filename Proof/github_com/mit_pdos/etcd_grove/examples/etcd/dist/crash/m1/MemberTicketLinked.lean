@@ -82,7 +82,7 @@ theorem memberSelected_eq (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
 theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (γA : ApplyNames) (ic : Cluster → Prop) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberSelectedStore c d bl i L γd γf γA ic) c0 := by
+    takePinned L (memberSelectedStore c d bl i L γd γf γA ic) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
@@ -92,9 +92,9 @@ theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
       L γd γf ic γA c0 γB I J ai j hij hj
   dsimp only [selectedStore] at hTake
   imod hTake $$ H1 H2 Ht Hsv Hp Hnc with
-    ⟨Hnc, Hp, %D, %js, %src, Hout, Himg, Hheld⟩
+    ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
   imodintro
-  iframe Hnc Hp
+  iframe Hnc
   iexists D, js, src
   iframe Hout Hrd Hcl Himg Hheld
 
@@ -158,7 +158,7 @@ a ticket cannot hide which writer will be retired. -/
 theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberSelectedStoreAt c d bl i L γd γf γ ic ρ) c0 := by
+    takePinned L (memberSelectedStoreAt c d bl i L γd γf γ ic ρ) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
@@ -169,10 +169,10 @@ theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (fun _ : Unit => some ρ) (fun _ γb r b => selectedWriterB C γb r b ρ γ) γB I J ai j hij hj
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
-    ⟨Hnc, Hp, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
+    ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
   · iframe Hm; iexists (); iexact Ht
   imodintro
-  iframe Hnc Hp
+  iframe Hnc
   iexists D, js, src
   iframe HB Himg Hheld
   iExactEq Hout; rfl
@@ -354,7 +354,7 @@ theorem memberSelected_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS 
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberSelectedStore c d bl i L γd γf γA (fun cl => cl = c.γ.cl),
     ⟨memberSelected_eq c d bl i π a L γw γd γf γA _ s' γr nid c0 hM,
-      memberSelected_take c d bl i L γd γf γA _ c0, _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberSelected_take c d bl i L γd γf γA _ c0), _, rfl⟩, ?_⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 
