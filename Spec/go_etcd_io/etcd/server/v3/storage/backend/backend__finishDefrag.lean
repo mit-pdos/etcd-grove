@@ -29,7 +29,8 @@ Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the ba
   fields: what the caller's lock state is rebuilt from).
 Post: `nil`, `Q`, the options back, `b.db` at the new generation `db'` (`b.mu`'s guard re-established: its three
 quarters and its quarter of `genCur` at `db'`; the other quarter at `db'`), the open flag's quarter, the path claim
-on `dbp` (now naming the renamed file) and the free name `tdbp`. Lean-first (no Rocq counterpart).
+on `dbp` (now naming the renamed file), the free name `tdbp`, and the mark's swapper half at the new generation
+(`swap_advance`'s, the mark sub-task's: `swap_enter_inv` took the swapper's half into the commit invariant). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -105,7 +106,8 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErr bo dqo o ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ bPathQ γ.db dbp 1 J ∗ fileFreeQ tdbp 1 ∗
       ∃ db' : Loc, bF go!"db" b ↦{DFrac.own (bmQ 1)} db' ∗ genCurAt γ.db (1 : Qp).half.half db' ∗
-        bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db' }}
+        bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db' ∗
+        ∃ (gd' : Gen) (m : Option Data), ⌜gd'.db = db'⌝ ∗ ghostVar γ.dmark (1 : Qp).half ((gd', m) : Gen × Option Data) }}
 
 end spec
 
