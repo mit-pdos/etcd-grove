@@ -2,6 +2,7 @@
 by the applied index. A later saved snapshot is therefore still available.
 The store records the take and retains its half of the durable name. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStoreDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.LendRoots
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMBStore
 
@@ -196,42 +197,15 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iexists Dj, js', isrc
   iframe Hv Hip Hlit Himg Hcode
 
-/-- The stable directory identity for a live snapshot. No claim on the
-database name or current file survives in this fact. -/
-def bornSnapDir (L : GooseLocalGS GF) (dd : GoString) (J : Ino) : IProp GF :=
-  iprop(∃ R : Roots, osSharedInv (L := atCtxD L) R ∗
-    osPathS (L := atCtxD L) R (config.snapDirOf dd) DFrac.discard J)
+/-- The member uses the server's directory pin at its local context. -/
+abbrev bornSnapDir (L : GooseLocalGS GF) (dd : GoString) (J : Ino) : IProp GF :=
+  SrvStore.snapDirPin (hG := ⟨G, atCtxD L⟩) dd J
 
-/-- Extract the directory before handing the database path to the defrag cell. -/
 theorem bornSnapDir_of_path (L : GooseLocalGS GF) (dd : GoString) (γB : BNames) (J : Ino) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     bPathQ γB.db (config.backendPathOf dd) srvRowShare J ={⊤}=∗
-      bPathQ γB.db (config.backendPathOf dd) srvRowShare J ∗ □ bornSnapDir L dd J := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hpath
-  cases hcf : theFs GF with
-  | none =>
-    isimp only [bPathQ, onFs_none hcf] at Hpath
-    iexfalso; iexact Hpath
-  | some cf =>
-    haveI : FsNoErrAll := fsNoErrOfL hcf
-    isimp only [bPathQ, onFs_eq, nameAtFQJ] at Hpath
-    icases Hpath with ⟨%i, Hi, %R, %d, %b, %dq, %qc, %h, %hp, #Hos, #Hsh, Hpd, Hcp, Hnm⟩
-    have he : child (config.snapDirOf dd) go!"db" = child d b := hp.1
-    obtain ⟨rfl, rfl⟩ := snapCrash.child_inj hp.2.1 (by decide) he.symm
-    imod osPathS_persist (L := atCtxD L) R (config.snapDirOf dd) dq J $$ Hpd with #Hp
-    imodintro
-    isplitl [Hcp Hnm Hi]
-    · isimp only [bPathQ, onFs_eq, nameAtFQJ]
-      iexists i
-      iframe Hi
-      iexists R, config.snapDirOf dd, go!"db", DFrac.discard, qc, h
-      iframe Hos Hsh Hp Hcp Hnm
-      ipureintro; exact hp
-    iunfold bornSnapDir
-    iintro !>
-    iexists R
-    iframe Hsh Hp
+      bPathQ γB.db (config.backendPathOf dd) srvRowShare J ∗ □ bornSnapDir L dd J :=
+  SrvStore.snapDirPin_of_path (hG := ⟨G, atCtxD L⟩) dd γB J
 
 /-- At take, match the directory to the roots pinned by this member. -/
 theorem bornTake_roots (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -254,7 +228,7 @@ theorem bornTake_roots (c : DataNU) (img : GooseLocalGS GF → w64 → Data → 
   icases Hhand with ⟨#Hrest, -⟩
   iunfold restHB at Hrest
   icases Hrest with ⟨-, -, -, %R, %M0, #HpR, -, #Hsh, -⟩
-  iunfold bornSnapDir at Hdir
+  isimp only [bornSnapDir, SrvStore.snapDirPin] at Hdir
   icases Hdir with ⟨%R', #Hsh', #Hp⟩
   imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsh with #HR
   imod osSharedInv_roots (L := atCtxD L) R' ⊤ (by simp) $$ Hsh' with #HR'
@@ -325,27 +299,13 @@ abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp 
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
   fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
 
-/-- Live take before the server acquires its write lock. The open
-backend's ticket identifies the run. Only the directory is pinned. -/
 abbrev takePinned (L : GooseLocalGS GF) (S : SrvStore GF) (c0 : Nat) : Prop :=
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  ∀ (γB : BNames) (i J : Ino) (ai j : w64), uint.nat ai < uint.nat j → c0 < uint.nat j →
-    ⊢ £ 1 -∗ £ 1 -∗ S.Tk γB i J ai -∗ snapSaved S.γsd j -∗ □ bornSnapDir L S.dd J -∗
-      |NC={⊤}=> ∃ (Dj : Data) (js isrc : Ino), S.Tkn i J j Dj ∗ □ S.img j Dj ∗
-        storage.snapHeldQ (snap.snapDBPath (config.snapDirOf S.dd) j) (1 : Qp).half js
-          (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)
+  SrvStore.takePinned (hG := ⟨G, atCtxD L⟩) S c0
 
-/-- Compatibility for callers still carrying the path. -/
 theorem take_of_pinned (L : GooseLocalGS GF) (S : SrvStore GF) (c0 : Nat) (ht : takePinned L S c0) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    SrvStore.take.law S c0 := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro γB i J ai j haj hc
-  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
-  imod bornSnapDir_of_path L S.dd γB J $$ Hpath with ⟨Hpath, #Hdir⟩
-  imod ht γB i J ai j haj hc $$ Hlc Hlc2 Htk Hsv Hdir Hnc with ⟨Hnc, Hpost⟩
-  imodintro
-  iframe Hnc Hpath Hpost
+    SrvStore.take.law S c0 :=
+  SrvStore.take_of_pinned (hG := ⟨G, atCtxD L⟩) S c0 ht
 
 /-- I-S, I-B. Taking a later image changes the directory view, but does
 not inspect the current writer. Pass its evidence through with the same
