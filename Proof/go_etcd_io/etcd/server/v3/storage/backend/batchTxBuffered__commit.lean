@@ -46,16 +46,21 @@ theorem backend.batchTxBuffered.commit.wp_proofG
   subst Heq
   wp_auto
   wp_apply (hLock γ P rt) $$ [$Hrg] as ⟨Hwl, Hrr⟩
-  wp_apply (hUC G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm)
+  wp_apply (hUC G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE (fun h hm' => absurd (hm h) hm'))
       $$ [$Hl $HG $HWR $HPr $Hrr $Hpre $Hpay $HX $HRr $Hlb $HWc]
     as ⟨HY, HRr, Hrr, HWR, HPr, Hpo, Hpost, Hcnt⟩
   · iframe HbS Hrq
     iframe #
     ipureintro
     exact ⟨Hc, Hdlw, Hhw0, Hsc⟩
-  wp_apply (hUnlock γ P rt) $$ [$Hwl $Hrr]
-  iapply HΦ
-  iframe
+  -- (#92 landing 2a) not a keep-open stop: `readTx.mu`'s resource back
+  cases stop
+  all_goals (try obtain rfl := hm rfl)
+  all_goals simp only [Bool.false_eq_true, ↓reduceIte, reduceIte, if_pos (rfl : (0 : Nat) = 0)]
+  all_goals
+    wp_apply (hUnlock γ P rt) $$ [$Hwl $Hrr]
+    iapply HΦ
+    iframe
 
 theorem backend.batchTxBuffered.commit.wp_proof
     (hLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
@@ -74,16 +79,21 @@ theorem backend.batchTxBuffered.commit.wp_proof
   subst Heq
   wp_auto
   wp_apply (hLock γ P rt) $$ [$Hrg] as ⟨Hwl, Hrr⟩
-  wp_apply (hUC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm)
+  wp_apply (hUC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE (fun h hm' => absurd (hm h) hm'))
       $$ [$Hl $HWR $HPr $Hrr $Hpre $Hpay $HX $HRr $Hlb $HWc]
     as ⟨HY, HRr, Hrr, HWR, HPr, Hpo, Hpost, Hcnt⟩
   · iframe HbS Hrq
     iframe #
     ipureintro
     exact ⟨Hc, Hdlw, Hhw0, Hsc⟩
-  wp_apply (hUnlock γ P rt) $$ [$Hwl $Hrr]
-  iapply HΦ
-  iframe
+  -- (#92 landing 2a) not a keep-open stop: `readTx.mu`'s resource back
+  cases stop
+  all_goals (try obtain rfl := hm rfl)
+  all_goals simp only [Bool.false_eq_true, ↓reduceIte, reduceIte, if_pos (rfl : (0 : Nat) = 0)]
+  all_goals
+    wp_apply (hUnlock γ P rt) $$ [$Hwl $Hrr]
+    iapply HΦ
+    iframe
 
 end proof
 

@@ -11,6 +11,7 @@ exercised on the fresh opening path from `OpenBackend` through `CreateMetaBucket
 Defs tier. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.KeepOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
@@ -860,7 +861,7 @@ abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess)
     (win stop : Bool) (m u : Nat) (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool)
     (Sc : List GoString) (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
-  ↑rbClaimN ⊆ E → (stop = true → m = 0) →
+  ↑rbClaimN ⊆ E → (stop = true → m ≠ 0 → Sc = []) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗ rtRes γ P rt 1 ∗
@@ -874,10 +875,12 @@ abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=
       rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
       cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
-  {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗
+  {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗
+        (if stop then (if m = 0 then rtRes γ P rt 1 else iprop(True)) else rtRes γ P rt 1) ∗ Pk ∗
       Pr (rbData P st.S) ∗ payOut γ stop m ∗
-      (if stop then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+      (if stop then (if m = 0 then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
           (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
+          else kpOut γ P b t rt st G)
        else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st' ∗
           batchGhostAt γ P st' true ∗ G st'.S ∗
           ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
