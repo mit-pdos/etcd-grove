@@ -868,3 +868,28 @@ As built: the lend's mark is a share `f` of the open flag (`dghostVar γ.opn (ow
 `swap_back_own` and `finishDefrag.spec` take those and give back `dfGen` (in `defragRes`) and the share. `Close`
 derives `bStopped` from the commit invariant (`cmtInv_stopped`; in crash mode in `kvGlue_DB__CloseK`, under the crash
 token, from `cmtInvLastR`'s stopped case, with no crash definition changed).
+
+## Landing 2a-bis, fourth session: the defragmentation proved and linked (2026-12-18)
+
+**Proved and linked** (backend `Link`): `defragBlocking`, `defragNonBlocking`, `defrag`, `Defrag` (and `createDefragTmpDB`,
+third session). The interim premise `bModeTag γ none` stays (landing 2b). Coordinator-E's rulings (#92): no `defragFits`
+conjunct in the commit invariant; option (b) through bbolt's `boltTx_names`; the bbolt loan law; gaps 1–10. Each change
+has a ledger entry of 2026-12-18 (untrusted):
+- bbolt: the rollback-only writer `boltTxRb` (`boltTx_rb`, `putLoan_rb`, `Tx.Rollback.spec`'s `rb` arm,
+  `Inv/LoanRb.lean`); `boltTx_names` (a read transaction's bucket names within `MaxKeySize`: the model's D12 at `Open`);
+  the fractional closer `boltCloserQ` and `DB.Path.spec` at any share.
+- `defragdb.spec` without `defragFits` (deleted; `Put`'s error by the loan law, names by `boltTx_names`); `catchUpOk`
+  without its name clause; both Begin triples return `Q`.
+- gap 1 `genAt` records `ns = dbNs path` (`genAt_path_eq`); gap 2 `wbTok` spent (2 blocking, 3 non-blocking/`defrag`/
+  `Defrag`, a budget counted against `wbInit`); gap 3 the swap laws and `finishDefrag` at any share of the open flag;
+  gap 4 `Q`; gap 5 `cleanupTmpDB` at any share of the call permission (`os.RemoveAll.specFileS`); `bFile γ path` in the four
+  pres; `defragLimit` in `backendInit`; `dfgDir` gives `NameOk`; gap 6 the closer's lent half (`dfInv`: open, lent,
+  closed; `dfGen_path` for the non-blocking `Path` reads; the swap lends; crash `Close` re-framed in its proof only);
+  gap 7 `levelTok 0`; gap 8 the mark keeps present safe-range buckets (`UnsafeDeleteBucket`'s premise `P.SB n = false`,
+  already met); gap 9 `LockOutsideApply`'s post keeps `p0 = pend`; gap 10 `rdTok` in the non-blocking specs (the
+  `b.mu.RLock()` around `odb := b.db`).
+- Findings: `issues/bbolt-long-bucket-name-unreadable` (upstream bbolt v1.5.0 panics reading a bucket whose name is
+  ~2 GiB; fixed on upstream main, etcd-io/bbolt#1400); `nonissues/etcd-backend-defrag-nonblocking-deleted-safe-range-bucket`.
+  Row 6: `backend.Close` cannot race a `Defragment` (`bemu`; "Gap 6" above).
+- Row 6's `EtcdServer.Defragment` must supply: `isBackendS`, `bOpen`, three `wbTok`, `levelTok 0`, `rdTok`, `defragKeysOk`,
+  `bPath`, `bFile`, `bModeTag γ none`, `dfgDir`.
