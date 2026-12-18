@@ -31,7 +31,8 @@ every network `H` whose dynamic type is `*http.Transport` (`transport.peerRtOk`,
 `TLSInfo` with no certificate (`transport.tlsEmpty`, `NewTimeoutTransport`'s premise, 2026-11-25).
 (etcd-grove#94 prober, 2026-12-18, coordinator-E 7844330556, `notes/specs-only/ledger.md`) Until then a round
 tripper of the one network `H` the caller chose (`http.roundTripperOk H rt`), which does not say it is an
-`*http.Transport`: `Transport.Start` now passes it to `probing.NewProber`, which takes `probing.rtProbeOk`. -/
+`*http.Transport`: `Transport.Start` now makes `probing.rtProbeOk` of it (`rafthttp.rtProbeOk_of_peerRtOk`), which with
+`probing.NewProber`'s post gives the `probing.proberOk` that `rafthttp.addPeerToProber` takes. -/
 abbrev rafthttp.newStreamRoundTripper.spec : Prop :=
   ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
   transport.tlsEmpty tls →

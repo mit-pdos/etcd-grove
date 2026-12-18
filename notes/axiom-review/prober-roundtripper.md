@@ -34,20 +34,40 @@ defect, not an etcd bug: etcd builds both probers over `NewRoundTripper(...)`/`n
 - `probing.newProberRet (p rt)` (arity 2): `p` is the prober `NewProber(rt)` returned, `p.tr = rt` (the `prober`
   struct is names-only: the field is named through the opaque, not a points-to).
 - `probing.proberOk p` ends with `∃ rt, ⌜newProberRet p rt⌝ ∗ rtProbeOk rt`.
-- `NewProber.spec`/`implSpec` take `rtProbeOk rt`.
+- `NewProber.spec`/`implSpec`'s post is `probing.newProberOk p rt` (`proberOk`'s method triples and
+  `⌜newProberRet p rt⌝`, no round-tripper contract, no premise added); the caller makes `proberOk p` of it and
+  `rtProbeOk rt` (`rafthttp.proberOk_of_newProberOk`). A deviation from the ruling's "`NewProber` takes `rtProbeOk`"
+  (implemented first, `ac9839ae585`): that put `http.transportOk` in `NewProber.implOk`'s statement, a NEW
+  `interp-reach probing.NewProber.implOk http.transportOkRaw` pin-check finding with no witness in reach (ledger).
 - `rafthttp.newStreamRoundTripper.spec`'s post is `transport.peerRtOk rt` (as `NewRoundTripper`'s); `Transport.Start`
   discharges `rtProbeOk` of both round trippers (`rafthttp.rtProbeOk_of_peerRtOk`).
 
 ## Axioms whose statement reaches `proberOk`/`newProberRet`/`rtProbeOk` (δ-closure walk)
 
-AXLIST
+Mechanical walks (2026-12-18, the branch's build at variant B): `AxReach.lean` (every axiom of the importers of
+the changed modules whose statement's δ-closure reaches `probing.{proberOk,newProberOk,newProberRet,rtProbeOk}`) and
+the polarity walk `PolReach.lean` (`/shared/tmp/ps2/interp9/scripts/`; `-∗`, `→`, `⊢` and binder domains flip):
+
+| axiom | reaches | polarity | path |
+|---|---|---|---|
+| `probing.NewProber.implOk` | `probing.newProberOk` (so `newProberRet`) | + (its post) | `implSpec` |
+| `rafthttp.addPeerToProber.implOk` | `probing.proberOk` (so `newProberRet`, `rtProbeOk`, `http.transportOk`) | − (its premise) | `implSpec` |
+
+No other axiom reaches them. The positive `newProberRet` has one producer, `NewProber.implOk`'s post; `rtProbeOk`
+and `transportOk` occur in no axiom positively except `transport.NewTimeoutTransport.implOk`'s post (unchanged), so
+`proberOk` is assembled only by proofs (`Transport.Start`, `rafthttp.proberOk_of_newProberOk`) from those producers.
+`etcd_dist.Serve_dist.wp_proof` reaches `http.transportOk` negatively (through `transport.peerRtOk` in `srvPeerRt`,
+unchanged by this branch), not `proberOk`; its fingerprint moves with `rafthttp.newStreamRoundTripper.spec`'s post
+(see the review).
 
 ## Re-review of the restated pair (`axiom` skill): survives
 
 Attacks tried on `rafthttp.addPeerToProber.implOk` with `probing.NewProber.implOk` as restated:
 
-1. **The round tripper** (the defect above): blocked. A program must prove `NewProber(rt)`'s premise
-   `rtProbeOk rt`: the dynamic type `*http.Transport` (no custom round tripper, no `nil` interface) and
+1. **The round tripper** (the defect above): blocked. `NewProber(rt)` gives only `newProberOk p rt`; to call
+   `addPeerToProber` a program must prove `proberOk p`, i.e. `rtProbeOk rt'` of some `rt'` with `newProberRet p rt'`
+   (opaque, produced only by `NewProber`'s post for the `p` that call returned, so `rt'` is the `rt` passed, item 2).
+   `rtProbeOk rt` requires the dynamic type `*http.Transport` (no custom round tripper, no `nil` interface) and
    `transportOk tr`, whose only producer is `transport.NewTimeoutTransport.implOk`'s post (`DefsP.lean`), of the
    non-nil `NewTransport` result (`timeout_transport.go:28-51`); every other mention consumes it
    (`CloseIdleConnections`). The program owns no points-to of that `Transport`, so it cannot reconfigure it. On such
@@ -74,7 +94,7 @@ Attacks tried on `rafthttp.addPeerToProber.implOk` with `probing.NewProber.implO
 Rests on: the meaning of `http.transportOk` (the `*http.Transport` `NewTimeoutTransport` built). Its consistency
 interpretation is `True` (`Proof/net/http/Interp.lean`, `transportOkRaw.interp`), under which `rtProbeOk` holds of a
 nil `*http.Transport`: like `http.srvHandedRaw` (`http-srvhanded.md`), the meaning is load-bearing, and a witness of
-`NewProber.implOk`/`addPeerToProber.implOk` over real code (not the present do-nothing model) would need a
+`addPeerToProber.implOk` over real code (`NewProber.implOk` no longer reaches `transportOk`) (not the present do-nothing model) would need a
 `transportOk` interpretation that excludes a nil transport. Not tried: a Lean counterexample (no gap found).
 
 ## Convergence

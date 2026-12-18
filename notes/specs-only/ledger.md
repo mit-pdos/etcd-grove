@@ -60676,17 +60676,28 @@ Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; 
     `RoundTripper` contract and `Response.Body`'s guarantee). Stated over the existing `transportOk`, no new opaque
     (`roundTripperOk` alone does not imply it: it holds vacuously of any value at a network with no sendable
     request).
-  - `probing.newProberRet (p rt)`: the prober `NewProber(rt)` returned, its `p.tr` being `rt` (the `prober` struct
-    is names-only, so no points-to names the field).
+  - `probing.newProberRet (p rt)`: the prober `NewProber(rt)` returned, its `p.tr` being `rt` for a non-nil `rt`
+    (`http.DefaultTransport` for a nil one; the `prober` struct is names-only, so no points-to names the field).
   - `probing.proberOk p` gains `∃ rt, ⌜newProberRet p rt⌝ ∗ rtProbeOk rt` (in place of `⌜newProberRet p⌝`).
-  - `NewProber.spec`/`implSpec` take `probing.rtProbeOk rt`.
+  - `NewProber.spec`/`implSpec`'s post is the new `probing.newProberOk p rt` (`proberOk`'s method triples and
+    `⌜newProberRet p rt⌝`, no round-tripper contract), and the caller makes `proberOk p` of it and `rtProbeOk rt`
+    (`rafthttp.proberOk_of_newProberOk`). **Deviation from the ruling's item 2** ("`NewProber` takes `rtProbeOk rt` to
+    produce `proberOk`"), which was implemented first (commit `ac9839ae585`): there `NewProber.implOk`'s statement
+    reaches `http.transportOk` (premise side) and so the interpreted opaque `http.transportOkRaw` (a unit, read as
+    `True` by net/http's consistency witnesses) only through definitions, without a witness of its own: a NEW
+    `interp-reach probing.NewProber.implOk http.transportOkRaw` finding of `etc/pin-check.py` (G-6, coordinator-E #94
+    7776002453 ruling 1), which the shrink-only baseline refuses. A witness of `NewProber.implOk` is out of reach (its
+    post claims the opaque `newProberRet` and the pinned opaque `Remove`/`RemoveAll` bodies return,
+    `notes/axiom-review/pinS-http.md`). The split keeps `NewProber.implOk` clear of `transportOk`; only
+    `addPeerToProber.implOk` (negative side, with its witness) reaches it. The same soundness: `proberOk` still holds
+    only of a `NewProber(rt)` prober over an `rt` with `rtProbeOk`.
   - `rafthttp.newStreamRoundTripper.spec`'s post: `transport.peerRtOk rt` (as `NewRoundTripper`'s), in place of
     `http.roundTripperOk H rt` at a network `H` the caller chose (its `∀ H` binder dropped); proved from
     `NewTimeoutTransport`'s post as `NewRoundTripper`'s. Stronger post; the one caller is `Transport.Start`.
   - `Transport.Start` (`TransportStart.lean`) discharges `rtProbeOk` of both round trippers from `peerRtOk`
     (`rafthttp.rtProbeOk_of_peerRtOk`).
-- **Axioms.** Statements moved: `probing.NewProber.implOk` (premise `rtProbeOk`; post `proberOk` with the round
-  tripper) and every axiom whose statement reaches `proberOk` (`notes/axiom-review/prober-roundtripper.md`, the
+- **Axioms.** Statements moved: `probing.NewProber.implOk` (post `newProberOk p rt`), `rafthttp.addPeerToProber.implOk`
+  (through `proberOk`) and every axiom whose statement reaches `proberOk` (`notes/axiom-review/prober-roundtripper.md`, the
   list with polarity). No axiom, `sorry` or trusted entry added.
 
-Decision: approved coordinator-E #94 7844330556
+Decision: approved coordinator-E #94 7844330556 (the shape); the split of `NewProber`'s post (`newProberOk`, the deviation above) for coordinator-E's confirmation
