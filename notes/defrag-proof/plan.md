@@ -825,10 +825,17 @@ error path (its defers run the writer's rollback first). `defragBlocking`, `defr
 `createDefragTmpDB`, and `:720`) holding neither `b.mu` nor the batch lock, and `backend.Close` (`backend.go:484-490`)
 does not take `defragMu`; bbolt's `close()` writes `db.path`. So the server must not run `backend.Close` concurrently
 with a `Defragment`: otherwise it is a data race on `db.path` (and on `b.db`, which `Close` reads under `b.mu` while a
-non-blocking defragmentation's `finishDefrag` writes it under `b.mu` too, so that one is ordered). Row 6 must check that
-every stop path of the server that closes the backend excludes an in-flight `Defragment`; only `applySnapshot`'s
-`bemu.Lock` is known to. If one does not, it is an `issues/` candidate, with a Go test then. In the proof the
-exclusion is the open token: a defragmentation holds `bOpen γ qo` and `Close` takes `bOpen γ 1`.
+non-blocking defragmentation's `finishDefrag` writes it under `b.mu` too, so that one is ordered). **Checked (coordinator-E, 2026-12-18,
+fork `3677461`): no race.** `EtcdServer.Defragment` holds `bemu.RLock()` for its whole call (`server.go:997-999`).
+The server's stop: `run`'s shutdown calls `Cleanup()` (`server.go:851`), which closes the backend under `bemu.Lock()`
+(`server.go:979-981`); `embed/etcd.go:277` calls `Cleanup` only before serving. `applySnapshot` swaps under
+`bemu.Lock()` (`server.go:1090-1143`) and closes `oldbe` only afterwards (`:1183`), when `s.be` is `newbe`.
+`RecoverSnapshotBackend`'s `oldbe.Close()` (`storage/backend.go:123`) and `bootstrap.go`'s closes run during bootstrap,
+before serving, and the bootstrap defragmentation (`bootstrap.go:399`) runs sequentially in the same function.
+`etcdutl defrag` and `verify` are offline single-process tools. So no `issues/` entry. In the proof the exclusion is the
+open token: a defragmentation holds `bOpen γ qo` and `Close` takes `bOpen γ 1`; at row 6 the server's `bemu` resource
+carries the open flag's shares (`Defragment`, a reader, takes one; the writer, `Cleanup` and `applySnapshot`'s swap, the
+whole).
 
 **Step 1 (built, ledger "bbolt's fractional closer token").** `bbolt.boltCloserQ γ q` (`boltCloser = boltCloserQ γ 1`,
 shares split and join) and `DB.Path.spec` at any share.
