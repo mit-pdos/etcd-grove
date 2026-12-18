@@ -217,7 +217,7 @@ filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathl
 filepath_Dir: filepathlite_Dir
 syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 defragdb: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit bbolt_Tx__Rollback
-backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap_String zap_Error zap_Logger__Error
+backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileS zap_String zap_Error zap_Logger__Error
 zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
 time_Duration__Seconds_ptr:
 os_Rename:

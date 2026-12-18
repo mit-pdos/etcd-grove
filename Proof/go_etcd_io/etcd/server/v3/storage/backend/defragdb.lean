@@ -339,7 +339,7 @@ theorem defragdb.wp_proof
     (hCommit : bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.defragdb.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr
+  intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q
   have hRbF := fun tx γ T => hRollback tx γ T false false
   have hRbT := fun tx γ T => hRollback tx γ T true false
   have hRbR := fun tx γ T => hRollback tx γ T false true
@@ -384,7 +384,7 @@ theorem defragdb.wp_proof
   have hD0 : D0 = ∅ := Hb0 rfl
   subst D0
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed: the deferred rollback of the live writer
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -424,8 +424,8 @@ theorem defragdb.wp_proof
       "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗ "#Htw" ∷ bbolt.txWr ttx γt 1 ∗
       "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧ ttx ≠ Loc.null ∧
         ddOk D Tt.cur (((rootCurEnts D).take j).map Prod.fst)⌝ ∗
-      "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx γt : IProp GF)
-      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool]
+      "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx γt ∗ "HQm" ∷ Q D : IProp GF)
+      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool HQm]
   · iexists 0, 0, next_ptr, k0, v0, tmptx, W64 0, TxView.wr ∅, ∅
     iframe
     iframe #
@@ -475,14 +475,14 @@ theorem defragdb.wp_proof
       iapply HΦ
       iframe Hcl
       isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      · ileft; iframe Hlvl; ileft; ipureintro; rfl
       ileft
       isplitr
       · ipureintro; rfl
       icases (bbolt.boltState_eq_V γt 1 Tt.cur).1 $$ HQ with ⟨%ν, HQ⟩
       rw [hcurD]
       iexists D, ν
-      iframe HQ Hwr
+      iframe HQ Hwr HQm
       ipureintro
       exact HPd
     · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -498,8 +498,8 @@ theorem defragdb.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hcl
-      isplitl [Hlvl]
-      · ileft; iexact Hlvl
+      isplitl [Hlvl HQm]
+      · ileft; iframe Hlvl; iright; iexists D; iexact HQm
       iright
       isplitr
       · ipureintro; exact He
@@ -818,8 +818,8 @@ theorem defragdb.wp_proof
         try wp_auto
         iapply HΦ
         iframe Hcl
-        isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
         iright
         isplitr
         · ipureintro; exact Hfe
@@ -834,8 +834,8 @@ theorem defragdb.wp_proof
         try wp_auto
         iapply HΦ
         iframe Hcl
-        isplitl [Hlvl]
-        · ileft; iexact Hlvl
+        isplitl [Hlvl HQm]
+        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
         iright
         isplitr
         · ipureintro; exact Hfe

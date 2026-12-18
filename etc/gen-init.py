@@ -3244,7 +3244,7 @@ _B['finish'] = (['ipersist HcommitSec', 'ipersist HrebalanceSec', 'ipersist Hspi
                  # (backend-snapshot B4, 2026-11-21) the floor of `Snapshot`'s ticker interval
                  'ipersist HminSnapshotWarningTimeout',
                  'ipersist HboltOpenOptions', 'ipersist HpbOO', 'ipersist HdefaultBatchInterval',
-                 'ipersist HdefaultBatchLimit', 'ipersist HInitialMmapSize',
+                 'ipersist HdefaultBatchLimit', 'ipersist HInitialMmapSize', 'ipersist HdefragLimit',
                  'ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []', '· iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO', '  ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩',
                  # (defrag plan step 2, 2026-12-17) the registry's invariant, from the zero map
                  'imod (go_etcd_io.etcd.server.v3.storage.backend.srRegOk_alloc (hG := hG)) $$ HsafeRangeBucketNames with #HsrReg'] + FIN_PRE[:6] +

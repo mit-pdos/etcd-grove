@@ -35,7 +35,7 @@ theorem backend.backend.defrag.wp_proof
     (hNB : backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG)) :
     backend.backend.defrag.spec (GF := GF) (hG := hG) := by
   intro hT hR γ P W Pk Pkh Sv Pr Hk b qo path j h
-  wp_start as ⟨#Hb, Hopen, Hwb, #Hok, Hpath, #Htag, Hdir⟩
+  wp_start as ⟨#Hb, Hopen, Hwb, Hwb2, Hwb3, #Hok, Hpath, #Hbf, #Htag, Hdir⟩
   -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` is `isBackend`'s
   ihave #Hfl := isBackendS_defragFldOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
   iunfold defragFldOk at Hfl
@@ -51,16 +51,16 @@ theorem backend.backend.defrag.wp_proof
   try wp_auto
   cases nb
   · try wp_auto
-    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hres $Hpath $Htag $Hdir]
-      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Htag $Hdir]
+      as %err ⟨Hopen, Hres, Hpath, Hdir⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
     try wp_auto
     iapply HΦ
     iframe
   · try wp_auto
-    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
-      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hwb3 $Hok $Hres $Hpath $Hbf $Htag $Hdir]
+      as %err ⟨Hopen, Hres, Hpath, Hdir⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
     try wp_auto

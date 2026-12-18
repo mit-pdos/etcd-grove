@@ -350,6 +350,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HdefaultBatchInterval
   ipersist HdefaultBatchLimit
   ipersist HInitialMmapSize
+  ipersist HdefragLimit
   ihave #HbOO : (EtcdGrove.backend.boltOpenOptionsOk : IProp GF) $$ []
   · iapply EtcdGrove.backend.boltOpenOptionsOk_intro $$ HboltOpenOptions HpbOO
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

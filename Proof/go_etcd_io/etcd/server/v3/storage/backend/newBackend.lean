@@ -122,11 +122,11 @@ private theorem bbolt.kvGlue_Open
     icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
-    obtain ⟨hns, hl0, hci, -⟩ := hnc
+    obtain ⟨hns, hl0, hci, -, hpth⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
     icases (backend.boltState_halves γ D).1 $$ Hst with ⟨Hst, Hsh⟩
-    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
@@ -613,10 +613,10 @@ private theorem bbolt.kvGlue_OpenC
     icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, ⟨#Hri, %oc', %hci', HQc⟩⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
-    obtain ⟨hns, hl0, hci, -⟩ := hg
+    obtain ⟨hns, hl0, hci, hpth⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
-    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
+    imod vdb_alloc db γ D i (by rw [hpth]; exact hns) $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv

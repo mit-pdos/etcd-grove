@@ -154,6 +154,8 @@ abbrev backendInit : IProp GF :=
     (∃ h : GoInterfaceOk, globalAddr defragSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     (∃ h : GoInterfaceOk, globalAddr defragBlockingSec ↦□ GoInterface.ok h ∗ histSpec h) ∗
     (∃ g : GoInterfaceOk, globalAddr isDefragActive ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
+    -- (#92 2a-bis, ledger 2026-12-18) `defragLimit` (`= 10000`), which the defragmentations read
+    globalAddr defragLimit ↦□ (W64 10000) ∗
     -- (defrag plan step 2, 2026-12-17) the safe-range bucket registry holds only `key`
     srRegOk)
 

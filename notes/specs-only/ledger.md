@@ -61031,3 +61031,104 @@ Decision: approved (coordinator-E, #92, 2026-12-18: "defragdb without defragFits
 - **Crash and m1 files.** None.
 
 Decision: applied, untrusted (brief: a spec found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the swap laws and `finishDefrag.spec` take any share of the open flag (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `swap_back`, `swap_enter_inv`, `swap_back_own`, `swap_advance` (`SwapLaws.lean`), `dmark_swapFacts`
+  (`DefragMark.lean`) and `backend.backend.finishDefrag.spec`: `dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false`
+  (pre and post) becomes `dghostVar γ.opn (DFrac.own qn) false`, a new binder `qn : Qp` (the laws: after `W Pk`;
+  `finishDefrag.spec`: after `Q`).
+- **Defect.** The laws asked the batch lock's quarter of the open flag, which the swapper does not hold: the keep-open
+  stop (`unsafeCommit(true)`, `kpOut`) keeps the batch lock's quarter inside its resume (the resume's `commit_ghost`
+  needs it), so after the stop the defragmenter holds only its caller's share (`bOpen γ qo`: `γ.opn` at `qo/2`). The
+  laws use the share only to refute the commit invariant's stopped case, which any share does.
+- **Change.** The fraction generalized; the proofs unchanged but the binder (`finishDefrag`'s passes `qn` to
+  `swap_advance`). The defragmentations pass `bOpen`'s share.
+- **Polarity.** Laws and a proved spec at any fraction in place of one (a strengthening of each law; `finishDefrag`'s
+  pre weakened, its post gives back the same share). No axiom states them; untrusted. The backend `Link`'s
+  `finishDefrag` line unchanged (same hypotheses).
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (brief: a law found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): the defragmentations spend their write-back tokens (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`, `Defrag.spec`.
+- **Defect.** Each took one `wbTok γ` and gave it back, but spends more: the keep-open stop (`unsafeCommit(true)`,
+  `payIn γ st true m u` at `m ≠ 0` is `wbTok γ`, `payOut` gives nothing back) and the deferred
+  `batchTxBuffered.Unlock` (its spec takes `wbTok γ` always; its proof drops it at `pend = 0`), and in
+  `defragNonBlocking` `ForceCommit` too. A token is spent for good (`ownTokAuth_sub`), so the post's `wbTok` was
+  unprovable on every path (even `createDefragTmpDB`'s error path spends the `Unlock`'s).
+- **Change.** `defragBlocking`: pre `wbTok γ ∗ wbTok γ`, no `wbTok` in the post. `defragNonBlocking`, `defrag`,
+  `Defrag`: pre three `wbTok γ`, none in the post (`defrag` passes two to `defragBlocking` and drops the third).
+- **The token is a budget, not a right.** `wbTok γ := ownToks γ.wb 1` (`InvBackend.lean`): one of the `wbInit = 2 ^ 62
+  - 1` write-back tokens the constructor hands out (`ownToks γ.wb wbInit`), counted against the authority
+  `ownTokAuth γ.wb n` in the batch lock's ghost state; every commit that is not a stop spends one
+  (`ownTokAuth_sub`, `Commit`, `ForceCommit`, `Unlock`), and none is ever needed back by a later caller.
+- **Counts.** `defragBlocking` takes 2 (stop, `Unlock`); `defragNonBlocking`, `defrag` and `Defrag` take 3
+  (`ForceCommit`, stop, `Unlock`). The server's caller (row 6's `EtcdServer.Defragment`) supplies 3 from its token
+  pool.
+- **Polarity.** Pres strengthened (more tokens asked), posts weakened. No axiom states or reaches them (`Defrag` is
+  not linked; its planned caller is row 6's `Defragment`); untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 2).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): a generation records its file's path (`genAt`'s `dbNs` conjunct) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs / definitions.** `backend.genAt` (`InvBbolt.lean`; a new last-but-one conjunct), `vdb_alloc` (a premise),
+  `swap_advance` (a premise), `backend.backend.finishDefrag.spec` (a pure premise `dbp = gd.names.path`).
+- **Defect.** `b.db.Path()` (`bbolt.DB.Path.spec`) returns `gd.names.path`, the path bbolt's `Open` was given, but no
+  backend predicate relates it to the backend's path (`bPath γ.db path`, `dfgDir path …`, `dbFile`'s `γ.db.ns =
+  dbNs path`): the 2a entry on `DB.Path.spec` planned the record in the open glue, never built. So neither
+  `createDefragTmpDB`'s parameter triple (`db.Path()` returning `child d bn0` for `dfgDir`'s `d`) nor
+  `finishDefrag`'s `bPathQ γ.db dbp …` could be met by a defragmentation.
+- **Change.** `genAt γv k gd` gains the conjunct `⌜gd.names.ns = dbNs gd.names.path⌝` (separate from the existing pure
+  one, so `genAt_facts` is unchanged; new law `genAt_path`). With `γv.ns = gd.names.ns` and `dbFile`'s `γ.db.ns =
+  dbNs path`, `dbNs_inj` gives `gd.names.path = path`. Producers: `vdb_alloc` takes `nm.ns = dbNs nm.path`
+  (`newBackend`: `Open.spec`'s `γ.path = child d b` at `N = dbNs (child d b)`); `swap_advance` takes `nm'.ns = dbNs
+  nm'.path`, which `finishDefrag` gets from `Open`'s `γn.path = dbp` and the new premise `dbp = gd.names.path`
+  (its caller's `dbp := b.db.Path()`).
+- **Polarity.** `genAt` claims more (POS where the bootstrap axioms' posts hold the backend: produced only by the proved
+  `vdb_alloc`/`swap_advance`, whose new premises the proved openers discharge). `finishDefrag`'s pre strengthened by
+  a pure fact its caller knows. No axiom's statement text changes; fingerprints of axioms reaching `genAt` change.
+- **Crash and m1 files.** None (no crash file unfolds `genAt`).
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 1).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): `defragdb.spec` and `catchUpDefrag.spec` return the live read's ghost output (`Q`) (branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.defragdb.spec`, `backend.catchUpDefrag.spec` (both proved).
+- **Defect.** Their parameter triple for `odb.Begin(false)` returns only `boltTx … ∗ ⌜Pd D⌝`, so whatever the caller
+  lends through `R` is lost on success. During the swap the caller (`defragBlocking`, `defragNonBlocking`) holds the
+  live database's whole state `boltState gd.names 1 Dc` (`swap_enter_inv`), which bbolt's read `Begin` needs (its
+  atomic update) and `finishDefrag` needs back; an invariant with a token does not help (the token would be lost
+  with `R`). `defragdbAndTrackLastKeys.spec` had the same defect, fixed the same way (2026-12-18).
+- **Change.** A parameter `Q : bbolt.Data → IProp GF` after `Rerr`: the parameter triple's success post gains `∗ Q D`;
+  the outer post's first conjunct `levelTok γo.lvl ∨ Rerr ∨ R` (`catchUpDefrag`: `levelTok γo.lvl ∨ Rerr`) becomes
+  `(levelTok γo.lvl ∗ (⌜err = nil⌝ ∨ ∃ D, Q D)) ∨ Rerr ∨ R` (`catchUpDefrag`: `… ∨ Rerr`; an error after the live
+  read gives `Q` back at its data), and the success disjunct gains `Q D` (`defragdbAndTrackLastKeys.spec`'s shape).
+- **Polarity.** Proved specs whose post gives more at the caller's choice of `Q` (`Q := fun _ => True` is the old
+  statement). No axiom states or reaches them; untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 4).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragBlocking`): the defragmentations take the backend's file (`bFile γ path`); `backendInit` has `defragLimit` (branch `defrag-2abis/2026-12-18`)
+
+- **Specs / definitions.** `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec`, `defrag.spec`,
+  `Defrag.spec` (a persistent conjunct of the pre); `backendInit` (`Base.lean`, a conjunct before `srRegOk`; its
+  producer `etc/gen-init.py`'s backend `finish`, `InitLinked.lean` regenerated).
+- **Defect.** (1) The specs name a path `path` (`bPath γ.db path`, `dfgDir path …`) that nothing ties to the backend's
+  own file `bFile γ path0` (`isBackend`'s, whose `γ.db.ns = dbNs path0`; with `genAt_path_eq`, the path `b.db.Path()`
+  returns): `createDefragTmpDB`'s directory and `finishDefrag`'s `dbp` need `b.db.Path() = path`. (2) `defragBlocking`
+  and `defragNonBlocking` read `defragLimit` (`backend.go:40`, a `var` only its initializer writes, `= 10000`), which
+  `backendInit` did not hold.
+- **Change.** (1) The four pres gain `bFile γ path` (persistent; what `New`'s callers hold beside `bPath γ.db path`: the
+  bootstrap's POS `bFile`, the polarity table of "`finishDefrag`: the generation-indexed backend"). (2) `backendInit`
+  gains `globalAddr defragLimit ↦□ (W64 10000)` (persisted from the translated initializer, as `defaultBatchLimit`).
+- **Polarity.** (1) Pres strengthened by a persistent fact the caller holds; no axiom states or reaches the four
+  specs. (2) The package fact claims more, proved by the generated initializer (no axiom).
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate's brief: a spec found wrong, minimal untrusted change).

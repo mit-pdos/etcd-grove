@@ -687,7 +687,7 @@ REUSES = {"--server": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link"],
 # while no proof of the package is linked yet: the v3rpc package's unit 0).
 EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (#92 landing 2a) the file extension's `os.RemoveAll` (`cleanupTmpDB`, an `=` callee)
-                 "--backend": ["Proof.os.RemoveAllSub"],
+                 "--backend": ["Proof.os.RemoveAllFileS"],
                  # (etcd-dist D2) Perennial's results the member ids' proofs take (`=` callees), net/http's
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",

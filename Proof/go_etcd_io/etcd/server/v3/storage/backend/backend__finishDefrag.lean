@@ -263,7 +263,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hStats := fd_DBStats hStats
   replace hInfo := fd_DBInfo hInfo
   intro S ok has ne hT hR γ P W Pk Pr b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1 sizeInUse1
-    R cm wg Q hok hpar hsd
+    R cm wg Q qn hok hpar hsd hdgp
   wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsw, Hst, Hrest, Hdb1, Hdb2,
     Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
@@ -283,6 +283,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   · iPkgInit
   imod machineClockLb_min with #Hmclk
   icases genAt_facts γ.db gd.k gd $$ Hga with %hgf
+  icases genAt_path γ.db gd.k gd $$ Hga with %hgp
   ihave #Hisb := fd_genAt_isBolt γ.db gd.k gd $$ Hga
   icases fd_dbRestS γ.db gd $$ Hrest with ⟨%i0, Hino0, #Hbino0, Hcl0, %hl0, Hhist⟩
   -- the path claim: `dbp = d/b`, its directory `J`
@@ -377,7 +378,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   rotate_left
   · exact (Hbad.2 (fun J' hJ => by rw [hip'] at hJ; cases hJ)).elim (absurd hfne) (absurd hfit')
   subst He
-  obtain ⟨hnns, hnl, hci, -, -⟩ := hnc
+  obtain ⟨hnns, hnl, hci, -, hnpth⟩ := hnc
   icases fd_crOut_file J bnm' hh' (DFrac.own 1) oc inew hci $$ Hcr with ⟨%hh'', Hnm, %hh''i⟩
   -- the path claim on `dbp`, naming the reopened file `inew`; the current file's two halves moved to it
   imod fd_inoCur_upd γ.db inew i0 ip $$ [$Hino0 $Hinop] with ⟨Hino1, Hino2⟩
@@ -389,7 +390,9 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     ipureintro; exact ⟨rfl, hbnm', hh''i, hfit'⟩
   -- (7) the swap's advance: the new generation, the commit invariant open again
   have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
-  imod swap_advance γ P W Pk db' γn inew Dc hnns hnl hl0' $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
+  have hnp : γn.ns = dbNs γn.path := by
+    rw [hnpth, hdgp, hnns, ← hgf.2.1]; exact hgp
+  imod swap_advance γ P W Pk qn db' γn inew Dc hnns hnl hl0' hnp $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
     Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
   · iexact Hino1
   -- `b.db`, whole, for the store

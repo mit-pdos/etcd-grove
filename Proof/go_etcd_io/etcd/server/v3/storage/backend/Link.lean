@@ -174,7 +174,7 @@ public import Proof.go_uber_org.zap.SugaredLogger__Infof
 public import Proof.go_uber_org.zap.SugaredLogger__Warnf
 public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
-public import Proof.os.RemoveAllSub
+public import Proof.os.RemoveAllFileS
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -536,7 +536,7 @@ theorem zap.Logger.wp_Error :
 
 theorem backend.wp_cleanupTmpDB :
     EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap.wp_String zap.wp_Error zap.Logger.wp_Error
+  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileS zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
 theorem filepathlite.wp_volumeNameLen :
     EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=

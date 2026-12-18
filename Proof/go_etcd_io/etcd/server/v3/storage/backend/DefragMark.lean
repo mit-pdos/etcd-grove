@@ -276,11 +276,11 @@ theorem dmark_facts [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt 
 /-- **`dmark_swapFacts`** (2a-bis B2: `swap_enter_inv` no longer takes the mark): during the swap (the swapper's
 quarter of `genCur` at `none`, its half of the swap's data at `D`, the batch lock's quarter of the open flag), the
 mark set at `D0` has its facts at the swapped data `D` (the commit invariant's swap case keeps `dmarkOk` at `D`). -/
-theorem dmark_swapFacts (γ : BNames) (P : BParams) (W Pk : IProp GF) (D D0 : Data) :
+theorem dmark_swapFacts (γ : BNames) (P : BParams) (W Pk : IProp GF) (qn : Qp) (D D0 : Data) :
     cmtInv γ P W Pk ∗ genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half D ∗
-      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.dmark (1 : Qp).half (some D0 : Option Data) ⊢
+      dghostVar γ.opn (DFrac.own qn) false ∗ ghostVar γ.dmark (1 : Qp).half (some D0 : Option Data) ⊢
     |={⊤}=> genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half D ∗
-      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.dmark (1 : Qp).half (some D0 : Option Data) ∗
+      dghostVar γ.opn (DFrac.own qn) false ∗ ghostVar γ.dmark (1 : Qp).half (some D0 : Option Data) ∗
       ⌜markFacts P.SB D0 D⌝ := by
   iintro ⟨#Hinv, Hgc, Hsw, Hopn, Hmk⟩
   iunfold cmtInv at Hinv

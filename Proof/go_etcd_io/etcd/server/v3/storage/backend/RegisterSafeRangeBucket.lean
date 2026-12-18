@@ -34,7 +34,7 @@ theorem backend.RegisterSafeRangeBucket.wp_proof
   · iPkgInit
   ihave Hi : (backendInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, #Hreg⟩
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hreg⟩
   wp_auto
   wp_apply wp_bytes_to_string $$ [$Hn] as Hn
   try wp_auto
