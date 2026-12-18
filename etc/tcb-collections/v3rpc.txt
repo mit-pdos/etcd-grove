@@ -65,7 +65,7 @@ axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 3789658038496240017
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
-axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
+axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
