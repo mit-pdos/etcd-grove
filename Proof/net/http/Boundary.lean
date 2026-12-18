@@ -1722,10 +1722,16 @@ request (`reqStream`); Go keeps a reader that is not a `*bytes.Buffer`, `*bytes.
 `*strings.Reader` as the body, of unknown length, which its client sends chunked. (premise-fixes-4,
 2026-11-10, the round-2 premise attack's `http-reqAt-path-not-slash`) Of a path starting with `/`:
 Go sends `""` as `/` and `"a"` as `/a`, where `reqAt` gives the server the client's path
-(`examples/premisefix/httppath`). -/
+(`examples/premisefix/httppath`). (lease 7(b) Phase B, 2026-12-19, coordinator-E #92 7856373158) The URL may also be the literal
+`"http://" ++ host ++ "/leases"`, as `EtcdServer.LeaseRenew` builds it by concatenation (`url + leasehttp.LeasePrefix`,
+the one caller needing it: `leasehttp.RenewHTTP`); the narrowest form, E's choice (a general plain path was false:
+`url.Parse` refuses a control byte, codex-1 #92 7856345528). `url.Parse` of it keeps `Host = host` and `Path = "/leases"`
+(`examples/premisefix/httphost`'s `keeps`, every grammar host, `GET` and `POST`; `TestLiteralPathBytes` for printable
+bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    u = urlOf host path → urlHostOk host → path.head? = some (W8 47) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ path = go!"/leases")) →
+    urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
         (App (App (App (Val (@! _root_.Perennial.net.http.NewRequest)) (Val #meth)) (Val #u))

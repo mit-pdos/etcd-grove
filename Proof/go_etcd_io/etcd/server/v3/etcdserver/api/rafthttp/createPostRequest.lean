@@ -46,7 +46,7 @@ theorem rafthttp.createPostRequest.wp_proof
   · iframe #
     iexact uu
   (try wp_auto)
-  wp_apply (hNewRequest go!"POST" _ body K u.Host' path rfl hhost Hpath (Or.inl rfl)) $$ [Hbody]
+  wp_apply (hNewRequest go!"POST" _ body K u.Host' path (Or.inl rfl) hhost Hpath (Or.inl rfl)) $$ [Hbody]
     as %req ⟨Hreq, Hstr⟩
   · iexact Hbody
   (try wp_auto)

@@ -61801,3 +61801,37 @@ axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used
     callers already establish.
 
 Decision: approved, coordinator-E, #92 (option (C); the 15 fingerprints; `dfPathC`).
+
+## 2026-12-19 — `RenewHTTP` proved: `leasehttp.RenewHTTP.spec` in the protocol form, `http.NewRequest`'s literal URL (branch `p2-renewhttp/2026-12-19`; zeldovich-proving-2, #84 7856262729, #92 7856291150)
+
+Continues "2026-12-09 — lease 7(b)", its specs item 4 and "Phase B (deferred)"; and "2026-12-11 — lease 7(b) Phase B".
+No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it converges at the next pass).
+
+- **Spec.** `leasehttp.RenewHTTP.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/RenewHTTP.lean`), the axiom
+  `leasehttp.RenewHTTP.wp_proof`; `http.NewRequest_spec`, `NewRequest_implSpec`, `NewRequest_implSpecP` (the axiom
+  `http.NewRequest_implOk`).
+- **Defect.** Unprovable as stated: proved over `leasehttp.ClientDo` (as `TimeToLiveHTTP`), the call needs the host's
+  protocol (`http.httpProtoAt host P`) and a round tripper of every network (`transport.peerRtOk rt`), which the
+  contract's premises (`rt` a `*http.Transport`, `url = u ++ "/leases"` with `types.plainPeerURL u`) do not give. And
+  `LeaseRenew` builds the URL by concatenation (`url + LeasePrefix`), while `NewRequest_spec` takes only `urlOf host
+  path` (opaque).
+- **Evidence.** The proof (`Proof/.../leasehttp/RenewHTTP.lean`). `examples/premisefix/httphost` (`keeps` for `GET` and
+  `POST` with `/leases` added; `TestLiteralPathBytes`; `TestLiteralPathControlFails`, the negative case codex-1 found,
+  #92 7856345528: a control byte makes `NewRequest` fail).
+- **Change.**
+  - `RenewHTTP.spec`: before, `⌜∃ t, rt = *http.Transport t⌝ ∗ ⌜∃ u, url = u ++ "/leases" ∧ types.plainPeerURL u⌝` in
+    the pre; after, `url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host →` and `transport.peerRtOk rt ∗
+    http.httpProtoAt host P` in the pre (`P` any: the request is names-only, every protocol admits it; item 4's
+    `leaseProtoOk P` is not needed, and item 4's `urlOf` form would be undischargeable at `LeaseRenew`). Post unchanged.
+    `LeaseRenew` discharges it from `waitLeader`'s `srvLeaderUrls` (`srvLeaderUrls_hosts`) and `srvPeerRt`;
+    `LeaseRenew.spec` unchanged.
+  - `NewRequest_*`: the URL premise `u = urlOf host path` becomes `u = urlOf host path ∨ (u = go!"http://" ++ host ++
+    path ∧ path = go!"/leases")`: the narrowest form, coordinator-E's choice (#92 7856373158; codex-1's finding
+    7856345528: a general plain path was false, a control byte makes `NewRequest` fail). Post unchanged; the witness `NewRequest_implOk_witness` unchanged (it never reads `u`).
+  - New spec `proto.UnmarshalKeepAliveResp.spec` (proved over the model's `LeaseKeepAliveResponse.PbModelUnmarshal`):
+    a failure's error is a fresh `*pbcodec.Error`, which `RenewHTTP` wraps with `%w` (`fmt.ErrorfErrsNot`).
+  - `leasehttp.errStr_notLeaseNotFound` moves from `TimeToLiveHTTP.lean` to the defs module `SenderLemmas.lean`, name
+    and statement unchanged.
+- **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
+- **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
+  untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.

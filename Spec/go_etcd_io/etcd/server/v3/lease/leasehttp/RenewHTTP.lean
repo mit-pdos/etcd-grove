@@ -1,7 +1,9 @@
 /-
-`leasehttp.RenewHTTP(ctx, id, url, rt)` (`server/lease/leasehttp/http.go`), names only: a
-trust-boundary contract. Lean-first (no Rocq counterpart); the lease-renew plan
-(`notes/lease-renew-plan.md`, 2026-11-01).
+`leasehttp.RenewHTTP(ctx, id, url, rt)` (`server/lease/leasehttp/http.go`), with its body (ttlhttp T3,
+2026-12-05): `EtcdServer.LeaseRenew`'s forward of a keep-alive to the leader. Lean-first (no Rocq
+counterpart); the lease-renew plan (`notes/lease-renew-plan.md`, 2026-11-01). A trust-boundary axiom until
+lease 7(b) Phase B (2026-12-19, ledger "2026-12-19 — `RenewHTTP` proved"): now proved over
+`leasehttp.ClientDo`, as `TimeToLiveHTTP`.
 -/
 module
 
@@ -11,6 +13,7 @@ public import Proof.net.http.NetCtx
 public import Code.net.http
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 
 @[expose] public section
@@ -123,15 +126,24 @@ as its one caller `EtcdServer.LeaseRenew` builds it (`url + leasehttp.LeasePrefi
 `LeaseInternalRequest` without its time-to-live request, to a peer's `/leases/internal`
 (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`); its request's path is now `/leases`, never
 `/leases/internal`, so it is names-only under `http.namesOnlyReq`. Phase B (after the one-triple) proves it over
-`leasehttp.ClientDo` and retires the axiom. -/
+`leasehttp.ClientDo` and retires the axiom.
+(lease 7(b) Phase B, 2026-12-19, ledger "2026-12-19 — `RenewHTTP` proved"; decided as the ledger's "2026-12-09 —
+lease 7(b)" specs item 4) **Proved**, over `leasehttp.ClientDo`, `readResponse`, the codecs and `fmt.Errorf`, so the
+premises are what its proof needs and no longer a contract's: the round tripper is the peers' (`transport.peerRtOk`,
+`srvPeerRt`'s, in place of "a `*http.Transport`"), the URL `http://host/leases` with `host` a grammar host
+(`http.urlHostOk`) whose HTTP protocol is some `P` (`http.httpProtoAt host P`, which `LeaseRenew` has of each leader
+URL from `waitLeader`'s `srvLeaderUrls`), in place of the plain-URL premise. Nothing is asked of `P`: the request is
+names-only (`http.namesOnlyReq`, every registered protocol's, `Proto.namesOnlyOk`), and a reply of any status and body
+is handled (a `200`'s undecodable body is the decode's error, wrapped with `%w`). Its context facts
+(`ctxDoneErr`, `netCtxOk`, `ctxCauseOk`) are `ClientDo`'s (`leasehttp.doReq`). -/
 abbrev leasehttp.RenewHTTP.spec : Prop :=
-  ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (url : GoString)
-    (rt : GoInterface),
+  ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (url host : GoString)
+    (rt : GoInterface) (P : http.Proto GF),
+  -- (lease 7(b) Phase B, 2026-12-19) `http://host/leases`, `host` a grammar host whose protocol is `P`
+  url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
-      ⌜∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
-      -- (lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554219644) a plain peer URL and `/leases`
-      ⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝ }}
+      transport.peerRtOk rt ∗ http.httpProtoAt host P }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #url)) (Val #rt))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err);
