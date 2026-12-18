@@ -61560,3 +61560,25 @@ Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.
   A per-generation name was considered and rejected: a snapshot install runs the old and the new backend's crash laws
   together (`applySnapshot` holds both), so one token per generation is likely unsound. Until step 0, a born backend
   parked at `γt` cannot be swapped, so 2b-3's swap must not be stated over one.
+
+### 2026-12-19, #92 landing 2b-3 step 0: DataBorn's opens get their own exchange-token name, derived from the open's `γt` (RECORD, before the edits; branch `defrag-crash3/2026-12-19`)
+
+- **Ruling being implemented** (coordinator-E, #92, 2026-12-18): DataBorn's opens (`openSeedMd`, `pendingMd`,
+  `restartPendingMd`, `freshPendingMd`, `DataBornRunRen`'s mode, `dataOpenUpdC`'s born callers) stop parking their
+  quarter against their crashed-side token (`gq := γt`) and get a per-open name of their own; a per-generation name is
+  rejected (`applySnapshot` holds two backends' crash laws together).
+- **Change (proof choice; untrusted).** The per-open name is a function of the open's own crashed-side token name:
+  `gqOf γt` (`DataBornStage.lean`), with `gqOf (gnEnc c k) = c`. The opener allocates the pair with `token_alloc_q`:
+  first `token gq`, then `token γt` at a name in the infinite set `{gnEnc gq k | k}` (`token_alloc_strong`), so
+  `gqOf γt = gq` and both tokens are fresh. Every crash mode of a born open is `.crash … γt (gqOf γt)`; the handles
+  (`runHB`, `runHBAt`, the born `backendB`) park at `gqOf x.1`; every born holder of `token γo`/`token γt` (the
+  `ropen`/`running` arms of the representation, `bornROpenF`) holds `token (gqOf γo)` beside it; the crash laws are the
+  two-token ones (`bkRecAt_crash`), the gq token given back and dropped; `bkRecAt_crash_self` goes if no user is left.
+- **Why derived, not threaded.** The plan's estimate (400–700 lines) priced threading a sixth component through
+  `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views (265 tuple constructions). A name
+  determined by `γt` is per open exactly as the threaded one would be (each open allocates its own `γt`, so its own
+  `gq`; two opens, e.g. the old and new backend at `applySnapshot`, have distinct `γt`s and distinct `gq`s, each token
+  held exclusively by its opener), and the tuples, `BornPh` and the registries keep their types. Nothing in the
+  statement of any spec or axiom changes: `openSeedMd` and the pending modes are m1 proof definitions.
+- **Polarity.** No axiom or `.spec` an axiom names mentions the changed definitions (re-checked on the built text,
+  `axdiff`).

@@ -87,7 +87,7 @@ instance restartPendingKB_timeless (c : DataNU) (γc γb ρ : GName) (r : Option
 /-- I-B, I-L. Crash mode `BModeF` at `restartPendingKB`, `kbStageIC`, and `pendingOut`. -/
 def restartPendingMd (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (q : Qp) (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (restartPendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt γt
+  .crash (restartPendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt (gqOf γt)
     rfl (fun _ _ => inferInstance)
 
 /-- I-B, I-S. Step and sync laws for `restartPendingKB`. -/
@@ -295,12 +295,12 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       dghostVar π0.wr (DFrac.own 1) false -∗
       dghostVar γ0.bt (DFrac.own (1 : Qp).half) false -∗
       ghostVar π0.mt (1 : Qp).half.half π0.m0.1 -∗
-      token γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
+      tokQ γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (restartPendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo (gqOf γo) Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   let path := dataBkPath cfg
@@ -312,7 +312,7 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       srvLive ρ0 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
       dghostVar γ0.bt (DFrac.own (1 : Qp).half) false ∗
       ghostVar π0.mt (1 : Qp).half.half π0.m0.1 ∗
-      token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
+      tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
       bornClient L γd g.γb D odb isRestart Q)
   iintro #Hs #HinvA Hv Hpc Hcu0 Hl0 Hwr0 Hbt0 Hmt0 Htok Hlc Hcap #Htie Hau
@@ -517,6 +517,8 @@ theorem bornROpen_swap0_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backe
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ restartPendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok
+  icases Htok with ⟨Htok, HgqT⟩
   imod writer_restartPending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
       γB P (W γB) (Pk γB) (Pk γB) (Pr γB) io (kbStageB c γc g.γb r) γo (Hk γB)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
@@ -525,6 +527,8 @@ theorem bornROpen_swap0_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backe
   iframe Hnc Hst Hwr0 Hbt0 Hmt0
   iintro Hcu4
   imod HcloseC $$ Hcu4 with ⟨Hl0, Htok⟩
+  ihave Htok : tokQ _ $$ [Htok HgqT]
+  · iunfold tokQ; iframe Htok HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Htm Hsc Hdbn Hl0 Htok Hc1 Hc2 Hc3 Hraw Hfr Hroot] with -
   · inext; ileft
     iunfold dataRepB
@@ -605,6 +609,8 @@ theorem bornROpen_swap0_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → back
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ restartPendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok
+  icases Htok with ⟨Htok, HgqT⟩
   imod writer_restartPending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
       γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io (kbStageB c γc g.γb r) γo (Hk γB)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
@@ -613,6 +619,8 @@ theorem bornROpen_swap0_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → back
   iframe Hnc Hst Hwr0 Hbt0 Hmt0
   iintro Hcu4
   imod HcloseC $$ Hcu4 with ⟨Hl0, Htok⟩
+  ihave Htok : tokQ _ $$ [Htok HgqT]
+  · iunfold tokQ; iframe Htok HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Htm Hsc Hdbn Hl0 Htok Hc1 Hc2 Hc3 Hraw Hfr Hroot] with -
   · inext; ileft
     iunfold dataRepB
@@ -692,7 +700,7 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
       £ 1 -∗ £ 1 -∗
@@ -784,7 +792,7 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
     osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true (some ρ0)) ∗
     finish ∗ srvLive ρ1 ∗ restartPendingGuard γA πJ (1 : Qp).half.half ∗
-    token γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
+    tokQ γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
     $$ [] [HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2]
   rotate_left
   · iframe HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2
@@ -983,7 +991,7 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       floorNz γf -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
@@ -1131,6 +1139,8 @@ theorem bornRun_swap_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ restartPendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok1
+  icases Htok1 with ⟨Htok1, HgqT⟩
   imod writer_restartPending_access_tok γA s (futPhys πJ γB2) TRow.triv Lk ρ1 (1 : Qp).half.half
       γB2 P (W γB2) (Pk γB2) (Pk γB2) (Pr γB2) i1 (kbStageB c γc' g.γb d.prov) γo' (Hk γB2)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl1 $Hlast' $Htok1]
@@ -1139,6 +1149,8 @@ theorem bornRun_swap_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   iframe Hnc Hst HwrJ HbtJ HmtJ
   iintro Hcu4'
   imod HcloseC $$ Hcu4' with ⟨Hl1, Htok1⟩
+  ihave Htok1 : tokQ _ $$ [Htok1 HgqT]
+  · iunfold tokQ; iframe Htok1 HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl1 HlcPin1 Htok1 Htk
       Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
   · inext; ileft
@@ -1261,6 +1273,8 @@ theorem bornRun_swap_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → backend
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ restartPendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok1
+  icases Htok1 with ⟨Htok1, HgqT⟩
   imod writer_restartPending_access_tok γA s (futPhys πJ γB2) TRow.triv Lk ρ1 (1 : Qp).half.half
       γB2 P (W γB2) (Pk γB2) (Pkh γB2) (Pr γB2) i1 (kbStageB c γc' g.γb d.prov) γo' (Hk γB2)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl1 $Hlast' $Htok1]
@@ -1269,6 +1283,8 @@ theorem bornRun_swap_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iframe Hnc Hst HwrJ HbtJ HmtJ
   iintro Hcu4'
   imod HcloseC $$ Hcu4' with ⟨Hl1, Htok1⟩
+  ihave Htok1 : tokQ _ $$ [Htok1 HgqT]
+  · iunfold tokQ; iframe Htok1 HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl1 HlcPin1 Htok1 Htk
       Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
   · inext; ileft

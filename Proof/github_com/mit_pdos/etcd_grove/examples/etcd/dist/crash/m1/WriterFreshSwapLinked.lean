@@ -76,6 +76,8 @@ theorem bornROpen_swap0H (gr : GName) (c : DataNU) (img : GooseLocalGS GF → w6
   · iExactEq Hlast; rfl
   haveI : ∀ Dl Dn, Timeless (freshKBStage (GF := GF) gr c γc g.γb r Dl Dn) := by
     intro Dl Dn; unfold freshKBStage; infer_instance
+  iunfold tokQ at Htok
+  icases Htok with ⟨Htok, HgqT⟩
   imod writer_pending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
       γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io (freshKBStage gr c γc g.γb r) γo (Hk γB)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
@@ -84,6 +86,8 @@ theorem bornROpen_swap0H (gr : GName) (c : DataNU) (img : GooseLocalGS GF → w6
   iframe Hnc Hst Hwr0
   iintro Hcu4
   imod HcloseC $$ Hcu4 with ⟨Hl0, Htok⟩
+  ihave Htok : tokQ _ $$ [Htok HgqT]
+  · iunfold tokQ; iframe Htok HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Htm Hsc Hdbn Hl0 Htok Hc1 Hc2 Hc3 Hraw Hfr Hroot] with -
   · inext; ileft
     iunfold dataRepB

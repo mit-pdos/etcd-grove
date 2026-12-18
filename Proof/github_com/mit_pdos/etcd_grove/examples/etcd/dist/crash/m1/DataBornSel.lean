@@ -84,7 +84,7 @@ instance pendingOut_persistent (ρ γc : GName) (D : Data) :
 /-- I-B, I-L. Crash mode `BModeF` at `pendingKB`, `kbStageIC`, and `pendingOut`. -/
 def pendingMd (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (q : Qp) (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (pendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt γt
+  .crash (pendingKB c γc γb ρ r γ π q) (kbStageIC c γb) (pendingOut ρ γc) gic gout γt (gqOf γt)
     rfl (fun _ _ => inferInstance)
 
 end pendingDefs
@@ -409,7 +409,7 @@ theorem bornOpen_spine_sel (c : DataNU) (eqD : backend.Data → backend.Data →
        (∀ (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜crIno go!"db" hs oc i⌝ -∗
         crOut js (.only [go!"db"]) go!"db" hs (DFrac.own (1 : Qp).half) oc -∗
         srvLive ρ -∗ Robust.dataPinK g.γO (some ρ, i, D, γo, d.prov, γc) -∗
-        token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
+        tokQ γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
         monoNatLbOwn γc (uint.nat (metaIdx D)) -∗ □ (⌜3 ≤ n⌝ → monoNatLbOwn γf (uint.nat (metaIdx D))) -∗
         floorCeilB γf γc (uint.nat (metaIdx D)) -∗
         dataBodyB c eqD L γf g WLb n {d with db := some D} (.ropen js γo γc d.db (some ρ)))) := by
@@ -514,12 +514,12 @@ theorem bornOpenGlue_selStage (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       ghostVar g.γpv (1 : Qp).half (p, odb) -∗
       ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
       srvLive ρ0 -∗ dghostVar π0.wr (DFrac.own 1) false -∗
-      token γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
+      tokQ γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 π0 (1 : Qp).half.half ∗ S Dl Dn))
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo (gqOf γo) Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   let path := dataBkPath cfg
@@ -529,7 +529,7 @@ theorem bornOpenGlue_selStage (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       ghostVar g.γpv (1 : Qp).half (p, odb) ∗
       ghostVar γ0.cur (1 : Qp).half γ0.ph ∗
       srvLive ρ0 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
-      token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
+      tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
       bornClient L γd g.γb D odb isRestart Q)
   iintro #Hinit #Hs #HinvA Hv Hpc Hcu0 Hl0 Hwr0 Htok Hlc Hcap #Htie Hau
@@ -700,12 +700,12 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       ghostVar g.γpv (1 : Qp).half (p, odb) -∗
       ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
       srvLive ρ0 -∗ dghostVar π0.wr (DFrac.own 1) false -∗
-      token γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
+      tokQ γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (pendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo (gqOf γo) Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs #Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap #Htie Hau
@@ -773,6 +773,8 @@ theorem bornROpen_swap0 (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok
+  icases Htok with ⟨Htok, HgqT⟩
   imod writer_pending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
       γB P (W γB) (Pk γB) (Pk γB) (Pr γB) io (kbStageB c γc g.γb r) γo (Hk γB)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
@@ -781,6 +783,8 @@ theorem bornROpen_swap0 (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   iframe Hnc Hst Hwr0
   iintro Hcu4
   imod HcloseC $$ Hcu4 with ⟨Hl0, Htok⟩
+  ihave Htok : tokQ _ $$ [Htok HgqT]
+  · iunfold tokQ; iframe Htok HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Htm Hsc Hdbn Hl0 Htok Hc1 Hc2 Hc3 Hraw Hfr Hroot] with -
   · inext; ileft
     iunfold dataRepB
@@ -1298,7 +1302,7 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
       £ 1 -∗ £ 1 -∗
@@ -1392,7 +1396,7 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
     osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true (some ρ0)) ∗
     finish ∗ srvLive ρ1 ∗ pendingGuard γA πJ (1 : Qp).half.half ∗
-    token γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
+    tokQ γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
     $$ [] [HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2]
   rotate_left
   · iframe HnqB Hv Hfinish Hl1 HG1 Htok' Hcap' Hlc1 Hlc2
@@ -1585,7 +1589,7 @@ theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
       floorNz γf -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
@@ -1730,6 +1734,8 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ pendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl
+  iunfold tokQ at Htok1
+  icases Htok1 with ⟨Htok1, HgqT⟩
   imod writer_pending_access_tok γA s (futPhys πJ γB2) TRow.triv Lk ρ1 (1 : Qp).half.half
       γB2 P (W γB2) (Pk γB2) (Pkh γB2) (Pr γB2) i1 (kbStageB c γc' g.γb d.prov) γo' (Hk γB2)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl1 $Hlast' $Htok1]
@@ -1738,6 +1744,8 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iframe Hnc Hst HwrJ
   iintro Hcu4'
   imod HcloseC $$ Hcu4' with ⟨Hl1, Htok1⟩
+  ihave Htok1 : tokQ _ $$ [Htok1 HgqT]
+  · iunfold tokQ; iframe Htok1 HgqT
   imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl1 HlcPin1 Htok1 Htk
       Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
   · inext; ileft
@@ -2158,7 +2166,7 @@ theorem selectedStore_open [HasExt idIssueExt]
     let Qu := selectedOpenQu L g γf WLb γt γc ρ ρ0 γ J u;
     let Qo := selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗ floorNz γf -∗
-      srvLive ρ -∗ dghostVar π.wr (DFrac.own 1) false -∗ token γt -∗
+      srvLive ρ -∗ dghostVar π.wr (DFrac.own 1) false -∗ tokQ γt -∗
       monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout DFrac.discard (pendingOut ρ γc) -∗
@@ -2249,7 +2257,7 @@ theorem selectedStore_install [HasExt idIssueExt]
   have eg := gnAtB_agree hg0 hg
   subst g0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
-  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩

@@ -331,7 +331,7 @@ theorem dataU.bootstrapBackend_holdsB
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   -- At an absent name the first open installs the empty boot image.
   imod empty_dsKB γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -392,7 +392,7 @@ theorem dataU.bootstrapBackend_holdsB
     ihave #Hsy := syncCap (GF := GF) c γc g.γb r
     dsimp only [md, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qo (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   have hp0 := bootKB_P Classical.ofNonempty null γd (storage.openLimit cfg) hcfg.2.1 hcfg.2.2.1

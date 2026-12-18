@@ -125,7 +125,7 @@ variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 /-- I-B. The born store's crash mode at the payload `kbStageB c γf γb r`. -/
 def openSeedMd (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout γt : GName) : BModeF HasLC.hasLC GF :=
-  .crash (kbStageB c γf γb r) IC Out gic gout γt γt rfl (fun _ _ => inferInstance)
+  .crash (kbStageB c γf γb r) IC Out gic gout γt (gqOf γt) rfl (fun _ _ => inferInstance)
 
 /-- I-L, I-B. The server's batch-lock resource at the boot backend's names (`bootstrapBackend`'s `Pk`). -/
 abbrev openSeedPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (Ir : BNames → IProp GF)

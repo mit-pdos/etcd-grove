@@ -522,7 +522,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ0, Hl0⟩
   ihave Hl0 : srvLive ρ0 $$ [Hl0]
   · iunfold srvLive; iexact Hl0
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out0 : Data → IProp GF := pendingOut ρ0 γc
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -532,7 +532,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
   ihave Hl1 : srvLive ρ1 $$ [Hl1]
   · iunfold srvLive; iexact Hl1
   imod ghostVar_alloc (GF := GF) (0 : Ino) with ⟨%γi0, Hi0pin⟩
-  imod token_alloc (GF := GF) with ⟨%γo', Ho'⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo', Ho'⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc', Hcap', -⟩
   let Out1 : Data → IProp GF := pendingOut ρ1 γc'
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -604,7 +604,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
     icases Hlaws with ⟨#Hst, #Hsy⟩
     dsimp only [md0, pendingMd]
     iapply dataOpen0KC cfg js hs D0 (pendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out0 gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out0 gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc (some D0) (some ρ0)) ∗
         ghostVar γ0.cur (1 : Qp).half γ0.ph ∗ ghostVar g.γpv (1 : Qp).half (r, some D0)))
       (Qu0 γ0 π0) (Qc0 γ0 π0) (fun _ => .rfl)
@@ -668,7 +668,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
       ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0', r, γc) true (some ρ0)) ∗
       bornInstallReceipt c L γd j)
   let Rk : IProp GF := iprop(£ 1 ∗ £ 1 ∗ £ 1 ∗ £ 1)
-  let Kp : IProp GF := iprop(srvLive ρ1 ∗ ghostVar γi0 1 (0 : Ino) ∗ token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
+  let Kp : IProp GF := iprop(srvLive ρ1 ∗ ghostVar γi0 1 (0 : Ino) ∗ tokQ γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
   have hS := hSpecVseTM γw γd γf N γ.cl D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
     (fun _ _ => iprop(True))
     (rtMeta γ.cl r0) (fun j => rtMeta γ.cl (some (uint.nat j)))

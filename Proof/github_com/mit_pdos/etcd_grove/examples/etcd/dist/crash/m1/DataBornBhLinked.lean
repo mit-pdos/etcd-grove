@@ -622,11 +622,11 @@ private theorem bornOpenGlueHard
     dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none none none hard) ∗
     ghostVar g.γpv (1 : Qp).half (p, odb) ∗
-    token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
+    tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
     □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
     (if hard then iprop(⌜odb = some D⌝ ∗ bootOpened g.γb) else iprop(⌜preCreateB D⌝)) ∗
     au ⊢
-    dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo γo
+    dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo (gqOf γo)
       (fun _ => iprop(True)) (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -636,7 +636,7 @@ private theorem bornOpenGlueHard
   let pre := iprop(dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none none none hard) ∗
     ghostVar g.γpv (1 : Qp).half (p, odb) ∗
-    token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
+    tokQ γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
     □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
     (if hard then iprop(⌜odb = some D⌝ ∗ bootOpened g.γb) else iprop(⌜preCreateB D⌝)) ∗
     au)
@@ -1064,7 +1064,7 @@ theorem walU_backendHard_FDB
     $$ Hnc Hs Hv Hpc HpR Hq Hau
     with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
   imod empty_dsKB_bh (L := L1) γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -1107,7 +1107,7 @@ theorem walU_backendHard_FDB
         imodintro; itrivial
       dsimp only [md, openSeedMd]
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1163,7 +1163,7 @@ theorem walU_backendHard_FDB
     ihave Hnew : iprop(bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
         £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk
-          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo rfl (fun _ _ => inferInstance)))
+          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) rfl (fun _ _ => inferInstance)))
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
       ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
@@ -1178,7 +1178,7 @@ theorem walU_backendHard_FDB
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1187,7 +1187,7 @@ theorem walU_backendHard_FDB
     have hS := hCase2 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       D0 (metaIdx D0, metaTermOf D0)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
-      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo
+      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo)
       (fun _ => iprop(True)) (fun _ => iprop(True))
       hlen hdne hcfg hdbo hm0
       (bornExistHalf_true (L := L1) hEx cfg js hs D0 hname')
@@ -1302,7 +1302,7 @@ theorem walU_backendHard_FDBP
     $$ Hnc Hs Hv Hpc HpR Hq Hau
     with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
   imod empty_dsKB_bh (L := L1) γr'.raft r $$ Hlog' with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -1326,7 +1326,7 @@ theorem walU_backendHard_FDBP
     ihave Hnew : iprop(bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
         £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk
-          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo rfl (fun _ _ => inferInstance)))
+          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) rfl (fun _ _ => inferInstance)))
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
       ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
@@ -1346,7 +1346,7 @@ theorem walU_backendHard_FDBP
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1354,7 +1354,7 @@ theorem walU_backendHard_FDBP
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       D0 (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
       (fun b => iprop(⌜(b = false → D0 = ∅) ∧ (b = true → odb ≠ none)⌝ ∗ (fun _ => iprop(True)) b))
-      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo
+      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo)
       (fun _ => iprop(True)) (fun _ => iprop(True))
       hlen hdne hcfg hdbo hpre.2
       (bornExistHalfT hEx cfg js hs odb D0 hname hdata)
@@ -1381,7 +1381,7 @@ theorem walU_backendHard_FDBP
     ihave Hnew : iprop(bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
         £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk
-          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo rfl (fun _ _ => inferInstance)))
+          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo) rfl (fun _ _ => inferInstance)))
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
       ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
@@ -1396,7 +1396,7 @@ theorem walU_backendHard_FDBP
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1405,7 +1405,7 @@ theorem walU_backendHard_FDBP
     have hS := hCase2 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       D0 (metaIdx D0, metaTermOf D0)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
-      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo γo
+      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo (gqOf γo)
       (fun _ => iprop(True)) (fun _ => iprop(True))
       hlen hdne hcfg hdbo hm0
       (bornExistHalf_true (L := L1) hEx cfg js hs D0 hname')

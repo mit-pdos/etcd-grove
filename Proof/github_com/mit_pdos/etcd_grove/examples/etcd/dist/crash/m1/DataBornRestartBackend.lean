@@ -667,15 +667,16 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
 
 /-- `cmtKc_takeAt` for arbitrary `Hk` and `Pr` on `cmtInvKc` (only `cmtInvLastR` is used). -/
 private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
-    (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName)
+    (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt gq : GName)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (D : Data)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E)
     (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ inoPark γ.db i0 γt ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
-      |={E}=> notCrashed ∗ bStopped γ ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ inoPark γ.db i0 gq ∗ recClosedAt γ D ∗ token γt ∗ token gq ∗
+      notCrashed ⊢
+      |={E}=> notCrashed ∗ token gq ∗ bStopped γ ∗ inoCur γ.db (1 : Qp).half.half i0 ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iintro ⟨#Hinv, #Htag, #Hra, Htok, Hnc⟩
+  iintro ⟨#Hinv, #Htag, #Hra, Htok, Hgq, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
@@ -696,12 +697,12 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   · iexfalso; iapply token_exclusive γt $$ Htok Ht
   haveI := hKBt Dl Dn
   icases HK with >HK
-  -- (#92 landing 2b-2 stage 1) the crashed-side token agrees the file (the mode's `gq := γt`) before it is deposited
-  imod inoPark_agree γ.db i0 γt _ i _ (inoMN_sub_diff_cmt E hR) $$ [$Htag $Htok $Hq] with ⟨Htok, Hq, %hi⟩
+  -- (#92 landing 2b-3 step 0) the open's exchange token agrees the file before the crashed-side token is deposited
+  imod inoPark_agree γ.db i0 gq _ i _ (inoMN_sub_diff_cmt E hR) $$ [$Htag $Hgq $Hq] with ⟨Hgq, Hq, %hi⟩
   imod Hclose $$ [Htok] with -
   · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst; iright; iexists Dn; iframe Hra; iright; iexact Htok
   subst hi
-  imodintro; iframe Hnc Hst Hq; iexists Dl; iframe Hfd HK
+  imodintro; iframe Hnc Hgq Hst Hq; iexists Dl; iframe Hfd HK
 
 /-- `cmtKc_untake` for arbitrary `Hk` and `Pr` on `cmtInvKc` (only `cmtInvLastR` is used). -/
 private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
@@ -789,7 +790,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       floorNz γf -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗
@@ -885,7 +886,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   iapply osAUnc_coiter (L := atCtxD L) _ _ _ iprop(
     osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) true) ∗
-    token γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
+    tokQ γo' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) ∗ £ 1 ∗ £ 1) _
     $$ [] [HnqB Hv Htok' Hcap' Hlc1 Hlc2]
   rotate_left
   · iframe HnqB Hv Htok' Hcap' Hlc1 Hlc2
@@ -921,10 +922,12 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0, #Htag0⟩
   isimp only at Hci0
   have hmasks := bornRec_openMasks (config.backendPathOf cfg.DataDir')
+  iunfold tokQ at Htok0
+  icases Htok0 with ⟨Htok0, HgqT⟩
   imod cmtKc_takeAt_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
-      (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ D0'
-      (fun _ _ => inferInstance) hmasks.1 (bornRec_inoMask _) L $$ [$Hci0 $Htag0 $Hrc0 $Htok0 $Hnc]
-    with ⟨Hnc, #Hst0, Hq0, %Dl0, Hfd0, HK0⟩
+      (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo (gqOf γo) Hk0 Pr0 _ D0'
+      (fun _ _ => inferInstance) hmasks.1 (bornRec_inoMask _) L $$ [$Hci0 $Htag0 $Hrc0 $Htok0 $HgqT $Hnc]
+    with ⟨Hnc, HgqT, #Hst0, Hq0, %Dl0, Hfd0, HK0⟩
   iunfold kbStageB at HK0
   icases HK0 with ⟨%n0, Hn0, Hds0, %hpre0, Hcap0⟩
   iunfold bootClosed at HclB
@@ -970,6 +973,8 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     imod cmtKc_untake_hk γoB P0 W0 Pk0 i0 (kbStageB c γc g.γb d.prov) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic0 gout0 γo Hk0 Pr0 _ Dl0 D0'
         hmasks.1 hsto.2.1 L $$ [$Hci0 $Hst0 $Hrc0 $Hq0 $Hfd0 $HK0'] with Htok0
+    ihave Htok0 : tokQ γo $$ [Htok0 HgqT]
+    · iunfold tokQ; iframe Htok0 HgqT
     imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok0 Htk
         Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
     · inext; ileft
@@ -1103,7 +1108,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
       □ WLb (uint.nat j) -∗
       -- (I-S; WAL lead 90) the floor's witness, for the open's install (`bornRestartRec_open`)
       floorNz γf -∗
-      token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
+      tokQ γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
       savedPredOwn gout' DFrac.discard Out' -∗

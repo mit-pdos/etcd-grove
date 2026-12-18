@@ -178,7 +178,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   imod bornEntrySel c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   imod empty_dsKBSel L γr.raft r $$ Hlog with #Hempty
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod srvLive_alloc (GF := GF) with ⟨%ρ0, Hl0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out := pendingOut (GF := GF) ρ0 γc
@@ -259,7 +259,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     dsimp only [mf, freshPendingMd]
     iapply dataOpen0KC cfg js hs D0 (freshPendingKB gr c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout
     isplitl [Hst]; · iExactEq Hst; rfl

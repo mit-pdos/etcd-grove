@@ -220,12 +220,12 @@ a bbolt transfer. A successful replacement can discard that continuation
 and still use the old payload to justify the pre-crash record. -/
 theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
     (V' : Hist) (γb : BNames) (P : BParams) (W Pk : IProp GF) (i0 J : Ino)
-    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt gq : GName)
     (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk KB IC Out gic gout γt Hk Pr -∗
-      backend.inoPark (hG := ⟨G, atCtxD L⟩) γb.db i0 γt -∗ token (GF := GF) γt ={⊤}=∗
+      backend.inoPark (hG := ⟨G, atCtxD L⟩) γb.db i0 gq -∗ token (GF := GF) γt -∗ token (GF := GF) gq ={⊤}=∗
       ∃ Dl Dn : backend.Data, KB Dl Dn ∗
         ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
@@ -234,9 +234,9 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
             crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  iintro Hlc #Hcr #Hinv #Htag Htok
+  iintro Hlc #Hcr #Hinv #Htag Htok Hq
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hlc]
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KB Dl Dn))) $$ [Htok Hq Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -250,7 +250,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -258,7 +258,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -266,7 +266,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok

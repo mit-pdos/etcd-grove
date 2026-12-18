@@ -251,14 +251,14 @@ theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
   imod dbCertS_restartImgFacts c.γ γ ρo hγ.1 hγ.2.1 hγ.2.2 hPin r D0 $$ Hsrl Hkv Hcert0
     with ⟨#Hdb0, %A0, %u0, %hImg0, #HLb0, #Hmv0, #Hpair0, #Hconf0⟩
   obtain ⟨hD0ne, hm0, hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩ := hImg0
-  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hgic⟩
   imod saved_pred_alloc (GF := GF) Out DFrac.discard DFrac.valid_discard with ⟨%gout, #Hgout⟩
   -- Pre-allocate replacement backend ghost names for the recovery arm
-  imod token_alloc (GF := GF) with ⟨%γo', Ho'⟩
+  imod tokQ_alloc (GF := GF) with ⟨%γo', Ho'⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc', Hcap', -⟩
   let Out' : Data → IProp GF := fun D => monoNatLbOwn γc' (uint.nat (metaIdx D))
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -309,7 +309,7 @@ theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
     ihave #Hsy := kbStageB_syncCap (GF := GF) c γc g.γb r
     dsimp only [md0, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo (gqOf γo) (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qc0 (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   ihave #Hlaw0 := hBootOpen γc g.γb r gic gout γo D0 Lk Ir
@@ -335,7 +335,7 @@ theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
       runHBAt c L γf g.γb (γo, i0, r, γc) γoB ∗
       recClosedAt γoB D0')
   let Rk : IProp GF := iprop(£ 1 ∗ £ 1 ∗ £ 1)
-  let Kp : IProp GF := iprop(token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
+  let Kp : IProp GF := iprop(tokQ γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
   have hS := hSpecVse γw γd γf N γ.cl D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
     (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
