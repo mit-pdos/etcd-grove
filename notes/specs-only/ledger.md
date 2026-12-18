@@ -60911,3 +60911,37 @@ Decision: approved (coordinator-E, #92, 2026-12-18: "B4 approved … (b) … (c)
   `defrag`, `Defrag` not linked (they need both).
 
 Decision: pending (coordinator-E).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: `catchUpOk` loses its bucket-name clause; `catchUpDefrag`'s `CreateBucketIfNotExists`-error path proved (branch `defrag-2abis/2026-12-18`, fourth session; option (b) of the finding "B6's alternative fails")
+
+- **Specs.** `backend.catchUpOk` (`DefragDefs.lean`), the premise of `backend.catchUpDefrag.spec`: the clause `∀ n md,
+  D.lookup n = some md → n.length ≤ bbolt.maxKeySize` goes; `catchUpOk_of_mark` loses its premise `hn`.
+- **Defect.** Nothing produces the clause at the swapped data `Dc` (the commit invariant says nothing of bucket names;
+  coordinator-E ruled out a `defragFits` conjunct, whose producers, bootstrap and the received snapshot file, would
+  claim facts of file contents they did not write), so `defragNonBlocking` could not call `catchUpDefrag`.
+- **Change.** `catchUpDefrag`'s proof handles `tmptx.CreateBucketIfNotExists(next)`'s error arm (a name over
+  `MaxKeySize`, or empty): `return berr` runs the deferred `tmptx.Rollback()` first (registered after `defer
+  tx.Rollback()`, `backend.go:976-986`), which gives `txDone tmptx` and so every `putLoan` of the live transaction back
+  (`putLoan_done`), then `tx.Rollback()` with the whole read transaction. The spec's error post already allows it.
+- **Polarity.** A premise of a proved spec weakened (NEG strengthening); no axiom states `catchUpDefrag.spec` or
+  `catchUpOk`.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "Do (b) now … drop `catchUpOk`'s bucket-name clause"); **NOT
+applied: the finding below.**
+
+**Finding (fourth session, same day): the change cannot be proved without a bbolt spec change.** The "Change" above
+assumes `CreateBucketIfNotExists` has an error arm for a name over `MaxKeySize`. It has none, in Go or in the spec:
+- Go (bbolt `bucket.go:210-260`, `CreateBucketIfNotExists`) checks only `len(key) == 0`; a longer name is accepted,
+  committed and read back (`nonissues/bbolt-bucket-name-length-unchecked.md`, `TestLongBucketName`). So on a live
+  bucket with a long name, Go's catch-up does not fail: it copies the bucket.
+- bbolt's proved `Tx.CreateBucketIfNotExists.spec` (`Spec/go_etcd_io/bbolt/Tx__CreateBucketIfNotExists.lean`) takes
+  the premise `⌜T.rw = true ∧ n.length ≤ maxKeySize⌝` (`notes/bbolt-spec-decisions.md`, D12: a scope restriction
+  stricter than the code). Without `catchUpOk`'s clause, `catchUpDefrag` cannot discharge it: nothing bounds the live
+  data's bucket names (`boltTx_fit` bounds only the entries of buckets, not the root's names).
+- What would make it provable (bbolt Spec/Proof, outside this session's remit: bbolt is being worked on by another
+  agent): (1) D12's alternative, `CreateBucketIfNotExists.spec` without the `maxKeySize` premise (or with a bound the
+  read side can give), and (2) a read-transaction law bounding the root's bucket names, as `boltTx_fit` does entries
+  (`fileHolds`' root leaf elements carry `entryBytesFit` as every leaf's do). Both untrusted (no axiom states them;
+  `etc/tcb-baseline.txt` names neither). `catchUpDefrag`'s proof then needs no new error path (the name is accepted).
+- Consequence: `catchUpOk` keeps its clause; `defragNonBlocking` stays unproved (it cannot produce the clause at `Dc`).
