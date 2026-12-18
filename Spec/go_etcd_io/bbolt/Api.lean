@@ -126,6 +126,15 @@ with no lock (`DB.Path.spec`). -/
   iprop(ghostVar (bnsOf γ.gs γ.lvl).clo 1 () ∗
     ∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} γ.path)
 
+/-- (2026-12-18, #92 landing 2a-bis, gap 6) **A share `q` of the closer token** (timeless): `q` of the closer ghost
+and `q/2` of the `path` field at `γ.path`; the whole (`q = 1`) is `boltCloser` (`boltCloser_eq`), which `DB.Close`
+takes, so a holder of any share knows the database open. Shares split and join (`boltCloserQ_split`). What
+`DB.Path` needs (`DB.Path.spec`, at any share): a client that reads the path outside the lock that keeps the token
+(the backend's non-blocking defragmentation) holds a share apart. -/
+@[no_expose] def boltCloserQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) : IProp GF :=
+  iprop(ghostVar (bnsOf γ.gs γ.lvl).clo q () ∗
+    ∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"path"] ↦{DFrac.own q.half} γ.path)
+
 /-- **The database `γ` was closed** (exclusive, timeless; 2026-12-18, #92 landing 2a, SpecPlan's
 `dbClosed`): `DB.Close` gives it, on success and on an error (the database is closed either way:
 `close` runs under the locks whatever the sync's outcome), and a `Close` holding it returns `nil`, the
@@ -468,6 +477,38 @@ theorem boltCloser_excl (γ : BoltName) :
   have h1 := h.1
   rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h1
   grind
+
+/-- (gap 6) The closer token is the whole share. -/
+theorem boltCloser_eq (γ : BoltName) : boltCloser (GF := GF) γ = boltCloserQ γ 1 := by
+  unfold boltCloser boltCloserQ; rfl
+
+@[instance] theorem boltCloserQ_timeless (γ : BoltName) (q : Qp) :
+    Timeless (boltCloserQ (GF := GF) γ q) := by
+  unfold boltCloserQ dblAt; infer_instance
+
+/-- (gap 6) **Shares of the closer token split and join** (their databases agree: `dblAt` is a discarded element). -/
+theorem boltCloserQ_split (γ : BoltName) (q1 q2 : Qp) :
+    boltCloserQ (GF := GF) γ (q1 + q2) ⊣⊢ boltCloserQ γ q1 ∗ boltCloserQ γ q2 := by
+  unfold boltCloserQ
+  rw [Qp_half_add]
+  constructor
+  · iintro ⟨Hc, %db, #Hd, Hp⟩
+    icases ((ghostVar_fractional (GF := GF) _ ()).fractional q1 q2).1 $$ Hc with ⟨Hc1, Hc2⟩
+    icases (typedPointsto_frac_add _ γ.path q1.half q2.half).1 $$ Hp with ⟨Hp1, Hp2⟩
+    isplitl [Hc1 Hp1]
+    · iframe Hc1; iexists db; iframe Hd Hp1
+    · iframe Hc2; iexists db; iframe Hd Hp2
+  · iintro ⟨⟨Hc1, %db, #Hd, Hp1⟩, ⟨Hc2, %db', #Hd', Hp2⟩⟩
+    unfold dblAt
+    icombine Hd Hd' gives %h
+    have hdb : db = db' := h.2
+    subst hdb
+    isplitl [Hc1 Hc2]
+    · iapply ((ghostVar_fractional (GF := GF) _ ()).fractional q1 q2).2; iframe Hc1 Hc2
+    iexists db
+    iframe Hd
+    iapply (typedPointsto_frac_add _ γ.path q1.half q2.half).2
+    iframe Hp1 Hp2
 
 @[instance] theorem boltImageRcpt_persistent (bs : List w8) :
     Persistent (boltImageRcpt (GF := GF) bs) := by

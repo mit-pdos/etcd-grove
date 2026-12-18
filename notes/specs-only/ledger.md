@@ -61192,3 +61192,28 @@ Decision: approved (coordinator-E, #92, 2026-12-18: gap 8, option (a), premise f
 - **Crash and m1 files.** None.
 
 Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: gap 9).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): bbolt's fractional closer token, and `DB.Path` at any share (gap 6, step 1; branch `defrag-2abis/2026-12-18`)
+
+- **Spec / vocabulary.** `bbolt.boltCloserQ γ q` (new, sealed, `Spec/go_etcd_io/bbolt/Api.lean`): `q` of the closer ghost
+  and `q/2` of the `path` field at `γ.path`, at the database `dblAt` names; laws `boltCloser_eq` (`boltCloser γ =
+  boltCloserQ γ 1`), `boltCloserQ_split` (`boltCloserQ γ (q1 + q2) ⊣⊢ boltCloserQ γ q1 ∗ boltCloserQ γ q2`; the two
+  shares' databases agree through `dblAt`, a discarded element) and `boltCloserQ_timeless`. `boltCloser`'s body is
+  unchanged (so no other bbolt proof changes). `bbolt.DB.Path.spec` (proved): `∀ q, {{ isBolt db γ ∗ boltCloserQ γ q }}
+  db.Path() {{ RET #γ.path; boltCloserQ γ q }}`, until then at `boltCloser γ`.
+- **Defect.** The non-blocking defragmentation calls `b.db.Path()` (`backend.go:516` in `createDefragTmpDB`, `:720`)
+  outside the batch lock, whose `ownDBN` (`dbRestF`/`dbRestS`) keeps the whole closer token, which the spec required.
+- **Change from the approved design.** The approved bbolt step was an atomic-accessor spec, `|={⊤,E}=> ∃ q,
+  boltCloserQ γ q ∗ (boltCloserQ γ q ={E,⊤}=∗ R)` before the call. It is not provable: Goose's load of the string field
+  is Perennial's non-atomic read (`GoLoad` of a non-byte scalar unfolds to `Read`, `StartRead` then `FinishRead`,
+  `_internal_wp_untyped_read`), which holds the points-to (in its reading state) across two steps, so no invariant
+  can be open around it. The spec is the plain triple at any share instead; a client that keeps a share in an
+  invariant must take it out for the call and put a lent marker in its place (step 2).
+- **Polarity.** `DB.Path.spec`'s pre is weakened (any share; the whole is `q = 1` through `boltCloser_eq`); no axiom
+  states `DB.Path.spec`, `boltCloser` or `boltCloserQ` (`etc/tcb-baseline.txt` names none); no other bbolt spec changes
+  (`Close` still takes the whole token). It has no caller yet (`createDefragTmpDB.spec` takes the call as a parameter
+  triple).
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 6); applied, untrusted. The accessor form replaced by the
+plain triple at any share, for the reason above.
