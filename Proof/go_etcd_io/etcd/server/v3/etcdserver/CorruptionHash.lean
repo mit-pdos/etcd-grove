@@ -54,6 +54,29 @@ theorem hash_eq_of_committed (γ : ServerRaftNames) (γk : KVNames)
   exact hash_eq_of_comparable _ _ c r
     (hp.imp (kvModel_prefix γk A B) (kvModel_prefix γk B A)) ha hb hc hcr hra hrb
 
+/-- A cached response can sample its header and its stored compact
+revision at different times. Join the two committed witnesses before
+asking for the barrier. Neither observation needs to cover the other. -/
+theorem peer_bounds_join (γ : ServerRaftNames) (γk : KVNames)
+    (A B : List EntryModel) (header compact : Int)
+    (hr : header < (kvModel γk A).length) (hc : compact ≤ crevOf γk B) :
+    srvRLogLb (GF := GF) γ A ∗ srvRLogLb γ B ⊢
+      ∃ P, srvRLogLb γ P ∗
+        ⌜header < (kvModel γk P).length ∧ compact ≤ crevOf γk P⌝ := by
+  iintro ⟨#HA, #HB⟩
+  icases srvRLogLb_prefix γ A B $$ [HA HB] with %hp
+  · iframe HA HB
+  rcases hp with hp | hp
+  · iexists B
+    iframe HB
+    ipureintro
+    have := (kvModel_prefix γk A B hp).length_le
+    exact ⟨by omega, hc⟩
+  · iexists A
+    iframe HA
+    ipureintro
+    exact ⟨hr, Int.le_trans hc (crevOf_mono γk B A hp)⟩
+
 /-- A successful read barrier covers each observed prefix. A committed
 prefix whose applied index has been reached is a prefix of the applied
 log. The order is on Raft entries, since compaction can leave the KV log
