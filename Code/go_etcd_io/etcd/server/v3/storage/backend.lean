@@ -848,6 +848,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   verifyBulkCopyConsistency_unfold : FuncUnfold verifyBulkCopyConsistency [] verifyBulkCopyConsistency.impl
   hashBucketUpToKey_unfold : FuncUnfold hashBucketUpToKey [] hashBucketUpToKey.impl
   newBoltLoggerZap_unfold : FuncUnfold newBoltLoggerZap [] newBoltLoggerZap.impl
+  syncParentDir_unfold : FuncUnfold syncParentDir [] syncParentDir.impl
   RegisterSafeRangeBucket_unfold : FuncUnfold RegisterSafeRangeBucket [] RegisterSafeRangeBucket.impl
   isRegisteredSafeRangeBucket_unfold : FuncUnfold isRegisteredSafeRangeBucket [] isRegisteredSafeRangeBucket.impl
   unsafeRange_unfold : FuncUnfold unsafeRange [] unsafeRange.impl
@@ -873,6 +874,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_humanize_Assumption : _root_.Perennial.github_com.dustin.go_humanize.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_bbolt_Assumption : _root_.Perennial.go_etcd_io.bbolt.Assumptions
+  import_fileutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
   import_verify_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.verify.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
@@ -922,6 +924,7 @@ attribute [instance] Assumptions.Backend_instance
   Assumptions.verifyBulkCopyConsistency_unfold
   Assumptions.hashBucketUpToKey_unfold
   Assumptions.newBoltLoggerZap_unfold
+  Assumptions.syncParentDir_unfold
   Assumptions.RegisterSafeRangeBucket_unfold
   Assumptions.isRegisteredSafeRangeBucket_unfold
   Assumptions.unsafeRange_unfold
@@ -947,6 +950,7 @@ attribute [instance] Assumptions.Backend_instance
   Assumptions.import_humanize_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_bbolt_Assumption
+  Assumptions.import_fileutil_Assumption
   Assumptions.import_verify_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_math_Assumption

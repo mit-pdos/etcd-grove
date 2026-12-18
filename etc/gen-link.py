@@ -858,6 +858,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSn
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
+# (defrag landing 2a, 2026-12-18) the backend's `syncParentDir`: the same callees, as terms (`=`)
+EXTRA_IMPORTS.setdefault("--backend", []).extend(["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
+                              "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"])
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
 # (#37 IRR step 2a-ii, 2026-12-05) `proto.Unmarshal` at `InternalRaftRequest` over the instance's linked decoder

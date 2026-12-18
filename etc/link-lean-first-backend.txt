@@ -199,3 +199,19 @@ verifyBulkCopyConsistency: verify_Verify
 # (defrag plan step 2, 2026-12-17) the stop-the-world catch-up (the live `Begin(false)` is a parameter of its spec)
 catchUpDefrag: verifyBulkCopyConsistency bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket isRegisteredSafeRangeBucket bbolt_Bucket__Cursor bbolt_Cursor__Seek =_root_.Perennial.bytes.wp_Equal bbolt_Tx__Commit bbolt_Bucket__Put bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Tx__Rollback
 defragdbAndTrackLastKeys: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket isRegisteredSafeRangeBucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit bbolt_Tx__Rollback =_root_.Perennial.bytes.wp_Clone bbolt_DB__Sync
+# (defrag landing 2a, 2026-12-18) the parent directory's fsync after the swap's rename (`fileutil.syncDir`'s code, of
+# `filepath.Dir(path)`): `filepath.Dir` (the part's translation, its chain linked here as in the server's list),
+# `fileutil.OpenDir` and `Fsync`'s directory spec (the os proofs taken as terms: their specs bind the file extension's
+# instances)
+filepathlite_IsPathSeparator:
+filepathlite_volumeNameLen:
+filepathlite_FromSlash:
+filepathlite_lazybuf__index:
+filepathlite_lazybuf__append:
+filepathlite_lazybuf__string:
+filepathlite_postClean:
+filepathlite_Clean: filepathlite_lazybuf__index filepathlite_lazybuf__append filepathlite_lazybuf__string filepathlite_IsPathSeparator filepathlite_volumeNameLen filepathlite_postClean filepathlite_FromSlash
+filepathlite_VolumeName: filepathlite_volumeNameLen filepathlite_FromSlash
+filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathlite_Clean
+filepath_Dir: filepathlite_Dir
+syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
