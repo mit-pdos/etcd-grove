@@ -116,7 +116,7 @@ axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.RequestProgress_dist.wp_proof 10843647257647522133
-axiom etcd_dist.Serve_dist.wp_proof 3272377491305595080
+axiom etcd_dist.Serve_dist.wp_proof 4460845390798081897
 axiom etcd_dist.Watch_dist.wp_proof 11770584445053594797
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 10548215736043559399
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12824531984806065089
@@ -231,7 +231,7 @@ axiom pbStringValueT_reqReg 11464589301866510295
 axiom pbTxnRequestT_reg 10937605886888505431
 axiom pbTxnResponseT_reg 4744793367167775268
 axiom probing.NewHandler.implOk 12577937698013809339
-axiom probing.NewProber.implOk 11785064470289415449
+axiom probing.NewProber.implOk 4917377101031939423
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.GaugeVec.With.implOk 8142850569664958627
 axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
@@ -260,7 +260,7 @@ axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
-axiom rafthttp.addPeerToProber.implOk 481583207484019478
+axiom rafthttp.addPeerToProber.implOk 12268500161145061193
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 15674548523563661114
 axiom rand.Float64.implOk 7655886293047999035
