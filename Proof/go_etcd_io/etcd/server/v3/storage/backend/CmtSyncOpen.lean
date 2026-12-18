@@ -4,7 +4,7 @@ when earlier versions have the same stored index. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
+import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
 
 @[expose] public section
 
