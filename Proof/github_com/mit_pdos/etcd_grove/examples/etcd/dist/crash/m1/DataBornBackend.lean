@@ -444,15 +444,6 @@ theorem dataU.bootstrapBackend_holdsB
   isimp only [BQ, Out] at Hci
   let Pk := batchLockInv γA (metaTMR c.cl γA.ph d.γB d.P (Ir d.γB))
   let Pr := srvPr (GF := GF) γr k0 γA.ph.ls
-  ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
-  · iunfold runHBAt
-    iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
-    iExactEq Hci; rfl
-  -- The existing-file branch uses the prior-file witness to justify skipping sync.
-  imod bornROpen_runName c img eqD L g γd γf (WLb γf) js i0 γo γc r odb D0
-    d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
-      with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
-  · iExactEq Hname; rfl
   isimp only [md, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
   iunfold bootBackendNewM at Hnew
   icases Hnew with ⟨Hnk, Hck⟩
@@ -462,6 +453,17 @@ theorem dataU.bootstrapBackend_holdsB
   iunfold newPostKM at Hnk
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
   ihave #Htag := bornTag d.γB d.P _ _ d.be (some i0) Pr $$ HSC
+  ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
+  · iunfold runHBAt
+    iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
+    isplitr
+    · iExactEq Hci; rfl
+    iexact Htag
+  -- The existing-file branch uses the prior-file witness to justify skipping sync.
+  imod bornROpen_runName c img eqD L g γd γf (WLb γf) js i0 γo γc r odb D0
+    d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
+      with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
+  · iExactEq Hname; rfl
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl

@@ -92,7 +92,7 @@ theorem restart_wire_full_lifecycle_uTrue_test [HasExt reflectExt]
         inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ∗
         savedLast π0.q (uint.nat (metaIdx D)) D ∗
         cmtFresh bk.γB bk.P D ∗
-        (▷ (dbCrashKeep bk.γB.db i0 D D ∗ wireKB c γc γb ρ tag γA π lw q D D) ∨ ▷ (crashed ∗ token γt)) ∗
+        (▷ (inoCur bk.γB.db (1 : Qp).half.half i0 ∗ dbCrashKeep bk.γB.db i0 D D ∗ wireKB c γc γb ρ tag γA π lw q D D) ∨ ▷ (crashed ∗ token γt)) ∗
         mvccStorageForPre bk Pk (kvModel γr.kv A0) (crevOf γr.kv A0) true D ∗
         lease.lessorRdOf γl ∗ mvcc.isLessor le γl ∗ lease.rdOwn γl rd0 ∗
         lease.leaseOwn γl Ls ∅ ∗
@@ -314,7 +314,7 @@ theorem restart_open_gate_selected_uTrue_test [HasExt reflectExt]
         inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ∗
         savedLast π0.q (uint.nat (metaIdx D)) D ∗
         cmtFresh bk.γB bk.P D ∗
-        (▷ (dbCrashKeep bk.γB.db i0 D D ∗ restartPendingKB c γc γb ρ tag γA π q D D) ∨ ▷ (crashed ∗ token γt)) ∗
+        (▷ (inoCur bk.γB.db (1 : Qp).half.half i0 ∗ dbCrashKeep bk.γB.db i0 D D ∗ restartPendingKB c γc γb ρ tag γA π q D D) ∨ ▷ (crashed ∗ token γt)) ∗
         mvccStorageForPre bk Pk (kvModel γr.kv A0) (crevOf γr.kv A0) true D ∗
         lease.lessorRdOf γl ∗ mvcc.isLessor le γl ∗ lease.rdOwn γl rd0 ∗
         lease.leaseOwn γl Ls ∅ ∗

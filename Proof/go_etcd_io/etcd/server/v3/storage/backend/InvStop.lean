@@ -175,6 +175,14 @@ abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   isStopChansM γ P W Pk b none Pr
 
+/-- (#92 landing 2b-1) **The stop channels hold the tag's file fact** (`bModeTag`'s `tagIno`). -/
+theorem isStopChansM_tag (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString BktData → IProp GF) :
+    isStopChansM γ P W Pk b t Pr ⊢ tagIno γ.db t := by
+  unfold isStopChansM isStopChansAtM bModeTag
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
+  iexact Ht
+
 /-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
 database with the data `D`), or in crash mode the database's inode `i0` only (K-20, option (a) decided by
 etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the commit invariant's stopped side

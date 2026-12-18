@@ -298,24 +298,24 @@ theorem writer_payload_access_tok (γB : BNames) (P : BParams) (W Pk Pkh : IProp
   rotate_left
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hdb HK Hlast Hfk Hregs Hct] with -
+    imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
-      iexists Dn, Dl; iframe Hdb HK Hlast Hfk Hregs Hct
+      iexists Dn, Dl, io; iframe Hq Hdb HK Hlast Hfk Hregs Hct
     imodintro; iexact Ht
-  icases Hb with (⟨%Dl, %Dn, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
+  icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hdb HK Hct] with -
+    imod Hclose $$ [Hst Hq Hdb HK Hct] with -
     · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
-      ileft; iexists Dl, Dn; iframe Hdb HK Hct
+      ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
     imodintro; iexact Ht
-  icases Hb with (⟨%Dl, Hfd, >HK⟩ | >Htaken)
+  icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hra Hfd HK] with -
+    imod Hclose $$ [Hst Hra Hq Hfd HK] with -
     · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
       iright; iexists Dn; iframe Hra
-      ileft; iexists Dl; iframe Hfd HK
+      ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iexact Ht
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
 

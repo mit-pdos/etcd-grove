@@ -711,7 +711,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     { srvApi.srvChan γ ρ.lw with loan := true } (γA := γ) (lw := ρ.lw)).1 $$ HKV
   icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   let RIn : IProp etcdDistGF := iprop(backend.onFs (backend.nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare iN J) ∗
-    backend.inoCur γB.db (1 : Qp).half iN ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat sv.Metadata'.Index'⌝ -∗ S.Rm k))
+    backend.inoCur γB.db (1 : Qp).half.half iN ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat sv.Metadata'.Index'⌝ -∗ S.Rm k))
   ispecialize Hout $$ %iN %γB %d.P %WIn %PkIn %PkhIn %PrIn %HkIn %γ.ph %Lk %st
   have heIn : δ.withPh γ.ph = γ := hγ.symm
   isimp only [heIn] at Hout

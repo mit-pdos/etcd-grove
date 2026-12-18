@@ -199,7 +199,8 @@ theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
       iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ tagIno γ.db (some k.i0) ∗
+          token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr
   imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩

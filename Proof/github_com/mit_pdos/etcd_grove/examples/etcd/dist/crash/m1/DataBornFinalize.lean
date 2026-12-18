@@ -334,6 +334,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   · iframe Hnew Htoks
   ihave Hnk := newPostKM_bootLeft_joinB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
   · iframe Hnk Hopen
+  icases backend.newPostKM_tag _ _ _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, #Htg⟩
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, ⟨#Hcmt, Hp⟩, H17⟩
   iexists bk, γA, cil, d, D, γf, g, x, Hk1, gic1, gout1, γt1
@@ -356,7 +357,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
     ipureintro; exact Hbe'
   iunfold runHBAt
   iexists P, W, Pk, gic, gout, Hk, Pr
-  iexact Hci
+  iframe Hci Htg
 
 /-- I-B, I-F. Complete the handover after the boot commits, using precisely the observation
 and the open token of `dataBorn_narrow`. No image observation is assumed at `Finalize`. -/
@@ -388,7 +389,7 @@ theorem dataBorn.backendHo_narrow (c : DataNU) (img : GooseLocalGS GF → w64 �
   iintro ⟨#Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hlb, #Hrun⟩ Hopen Hnc HR
   ihave #Hrun' := Hrun
   iunfold runHBAt at Hrun'
-  icases Hrun' with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
+  icases Hrun' with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci, -⟩
   imod dataBorn_narrow c img eqD L γd γf x.2.2.2 g 0 x (WLb γf)
     γB P W Pk x.2.1 x.2.2.1 gic gout x.1 Hk Pr q R hobs
     $$ HDS Hv Hlb Hci Hopen Hnc HR with ⟨Hv, Hopen, Hnc, HR, #Hcl⟩

@@ -431,16 +431,16 @@ private theorem fresh_body_transport (γ : BNames) (P : BParams) (W Pk : IProp G
     cmtBodyLast γ P W Pk KB γt Last -∗
     □ (∀ Dl Dn, KB Dl Dn -∗ KB' Dl Dn) -∗ cmtBodyLast γ P W Pk KB' γt Last := by
   unfold cmtBodyLast
-  iintro (⟨%Dc,%Dl,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | ⟨Hstop,H⟩) #Hto
-  · ileft; iexists Dc, Dl; iframe Hkeep Hlast Hfk Hregs Hrec
+  iintro (⟨%Dc,%Dl,%i,Hq,Hkeep,HK,Hlast,Hfk,Hregs,Hrec⟩ | ⟨Hstop,H⟩) #Hto
+  · ileft; iexists Dc, Dl, i; iframe Hq Hkeep Hlast Hfk Hregs Hrec
     iapply Hto $$ %Dl %Dc HK
   iright; iframe Hstop
-  icases H with (⟨%Dl,%Dn,Hkeep,HK,Hrec⟩ | ⟨%Dn,Hr,H⟩)
-  · ileft; iexists Dl, Dn; iframe Hkeep Hrec
+  icases H with (⟨%Dl,%Dn,%i,Hq,Hkeep,HK,Hrec⟩ | ⟨%Dn,Hr,H⟩)
+  · ileft; iexists Dl, Dn, i; iframe Hq Hkeep Hrec
     iapply Hto $$ %Dl %Dn HK
   iright; iexists Dn; iframe Hr
-  icases H with (⟨%Dl,Hfile,HK⟩ | Ht)
-  · ileft; iexists Dl; iframe Hfile
+  icases H with (⟨%Dl,%i,Hq,Hfile,HK⟩ | Ht)
+  · ileft; iexists Dl, i; iframe Hq Hfile
     iapply Hto $$ %Dl %Dn HK
   iright; iexact Ht
 

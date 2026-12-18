@@ -317,6 +317,7 @@ instance bkRecAt_persistent (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IPr
     Persistent (bkRecAt (GF := GF) i0 D KB IC Out gic gout γt P W Pk) := by
   unfold bkRecAt; infer_instance
 
+omit package_sem in
 /-- The parked quarter's namespace is outside the commit invariant's (`bkRecAt_crash` opens it inside). -/
 theorem inoMN_sub_cmt : (↑inoMN : CoPset) ⊆ (⊤ \ ↑cmtN : CoPset) := by
   intro x hx
@@ -602,6 +603,16 @@ theorem newPostKM_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF)
   icases fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩
   iframe
   iexact Hv
+
+/-- (#92 landing 2b-1) **The constructor's post gives the tag's file fact** (its stop channels', `isStopChansM_tag`),
+keeping the post. -/
+theorem newPostKM_tag (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    newPostKM (GF := GF) γ P W Pk K b D t Pr Hk ⊢ newPostKM γ P W Pk K b D t Pr Hk ∗ tagIno γ.db t := by
+  unfold newPostKM
+  iintro ⟨H1, #H2, H3⟩
+  ihave #Ht := isStopChansM_tag γ P (W γ) (Pk γ) b t (Pr γ) $$ H2
+  iframe H1 H2 H3 Ht
 
 theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk K b D ⊢ newPostK γ P W Pk K b D ∗ hvV γ (hvWInit P D) :=

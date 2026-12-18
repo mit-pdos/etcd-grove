@@ -2474,6 +2474,7 @@ def tagIno (γd : VDB) : Option Fs.Ino → IProp GF
 instance tagIno_persistent (γd : VDB) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
   cases t <;> unfold tagIno <;> infer_instance
 
+omit package_sem in
 /-- Two shares of the current file agree, kept. -/
 theorem inoCur_agree' (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
     inoCur (GF := GF) γv q1 a ∗ inoCur γv q2 b ⊢ inoCur γv q1 a ∗ inoCur γv q2 b ∗ ⌜a = b⌝ := by
@@ -2483,11 +2484,13 @@ theorem inoCur_agree' (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
   iframe H1 H2
   ipureintro; exact H.2
 
+omit package_sem in
 /-- A share of the current file as two halves of it. -/
 theorem inoCur_split_half (γv : VDB) (q : Qp) (i : Fs.Ino) :
     inoCur (GF := GF) γv q i ⊣⊢ inoCur γv q.half i ∗ inoCur γv q.half i := by
   unfold inoCur; exact ghostVar_split_half _ _ _
 
+omit package_sem in
 /-- (#92 landing 2b-1) **The parked quarter agrees**: with the tag at `i0`, any share of the current file is at `i0`. -/
 theorem tagIno_agree (γd : VDB) (i0 i : Fs.Ino) (q : Qp) (E : CoPset) (hE : (↑inoMN : CoPset) ⊆ E) :
     tagIno (GF := GF) γd (some i0) ∗ inoCur γd q i ⊢ |={E}=> inoCur γd q i ∗ ⌜i = i0⌝ := by
