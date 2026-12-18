@@ -39,10 +39,10 @@ abbrev backend.backend.defrag.spec : Prop :=
     (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (h : NamesH),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ defragKeysOk γ P ∗
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗
       bPath γ.db path ∗ bFile γ path ∗ bModeTag γ none ∗ dfgDir path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defrag")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ bPath γ.db path ∗
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ bPath γ.db path ∗
       ∃ h' : NamesH, dfgDir path j h' }}
 
 end spec

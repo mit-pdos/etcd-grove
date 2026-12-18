@@ -61246,3 +61246,22 @@ plain triple at any share, for the reason above.
 - **Crash and m1 files.** None.
 
 Decision: approved (coordinator-E, #92, 2026-12-18, gap 6, revised step 2); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): a reader's token `rdTok` in `defragNonBlocking`, `defrag` and `Defrag` (gap 10; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragNonBlocking.spec`, `backend.backend.defrag.spec`, `backend.backend.Defrag.spec`:
+  `rdTok γ P b` in the pre (after `levelTok 0`) and in the post (after `levelTok 0`), given back.
+- **Defect.** `defragNonBlocking` read-locks `b.mu` around `odb := b.db` (`backend.go:736-738`, outside the batch lock,
+  before the bulk copy). `RLock` takes a read slot of `b.mu` (`sync.ownRWMutex (bF "mu" b) (bmGuard γ.db b)`, `bmSlot`):
+  `isBackendS` holds only the writers' guard (`isRWMutexGuard`, `Lock`/`Unlock` only), `defragRes` no lock token, and
+  `levelTok 0` (gap 7) is the bbolt reader slot the bulk read's and the catch-up's `Begin` spend (`rdPool`, which could
+  turn it into a slot, is not `isBackendS`'s).
+- **Change.** A reader's token in and out, as `Snapshot.spec` takes one (`rdTok γ P b`, whose `bmSlot` it read-locks
+  `b.mu` with; `backend__Snapshot.lean`). `defrag` passes it to `defragNonBlocking`; its blocking branch gives it back
+  untouched; `Defrag` passes it through. Row 6's `EtcdServer.Defragment` supplies an `rdTok`, as `Snapshot`'s callers do
+  (the apply thread's `apply.bkRT`, or a slot of the backend's pool).
+- **Polarity.** Proved specs' pres strengthened, posts give it back. No axiom states or reaches them
+  (`etc/tcb-baseline.txt` names none; `Defrag` is not linked); untrusted.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 10); applied, untrusted.
