@@ -60504,3 +60504,56 @@ B1-B6 for review.
   `TrustedCode/os.lean`, `Spec/os/OpenFileExclS.lean` untouched.
 
 Decision: applied (coordinator's decision on `os.CreateTemp`, relayed 2026-12-18).
+### 2026-12-18, #92 landing 2a, defrag-proof lead: the mark threaded into the plain commit invariant; the commit's delete variable (branch `defrag-2a-mark/2026-12-18`; items 1 and 4 of "the safe-range delete right in Lean")
+
+- **Specs.** `backend.batchTx.commit.spec` and `specG` (and the private `commitSpecG0`, `commit_wp_keepOpenG`); the
+  definitions `cmtBody` (plain), `fkHalf`, `dpdHalf`, `dmarkOk` (now over `dmarkOkAt`); the lemmas `batchGhost_step_dl`,
+  `fkHalf_dl`, `obsInX_of_lock`, `lock_of_obsInX` (statements).
+- **Defect.** The foundation left the mark's and the delete variable's commit-invariant halves dropped (`NewAlloc`) and
+  the batch lock's half of the delete variable outside the batch lock's state, so nothing kept the mark's facts across a
+  commit and no safe-range delete had to prove the mark unset. A commit must move the invariant's half of the delete
+  variable with the committed data at its commit point (the facts are about the committed data), so `batchTx.commit`
+  needs the batch lock's half.
+- **Change.**
+  - `cmtBody` (plain): `(∃ Dc db, (dbHalfAt γ.db db Dc ∨ (genCur γ.db ½ none ∗ swpTok γ.db ½ Dc ∗ dmarkSw γ)) ∗
+    fkRd γ P (Dc, ⟨∅, 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ dmarkOkAt γ P db Dc) ∨ (bStopped γ ∗ dmarkStop γ)`. `dbHalfAt γv db
+    D` is `dbHalf` with the generation's pointer `db` (the mark's pointer is the current generation's); `dmarkSw γ`
+    is the swapper's half of the mark, so the swap case holds the whole mark and a holder of any share refutes it.
+    `dmarkOkAt γ P db Dc := ∃ m o, ghostVar γ.dmark ½ (db, m) ∗ ghostVar γ.dpd ½ o ∗ ⌜dmFacts P m o Dc⌝`.
+  - `fkHalf := fkHalfF ∗ okHalf ∗ dpdHalf`; `dpdHalf`'s crash disjunct carries the crash marker `dpdCrash γ`
+    (refuted by the plain tag), so a commit knows which mode holds the other half.
+  - `batchTx.commit.spec`/`specG`: a premise `mkStep P st.C st.S (dlR P st.dl)` (from the session's `sbKeep` and
+    `dlsS`, `mkStep_of_sess`); pre and post gain `dpdHalf γ P st` (the commit point sets the delete variable to
+    `some (dlR P st.dl)`).
+  - `batchGhost_step_dl`/`fkHalf_dl`: in a safe-range bucket, `isBackend` and the delete right's share (`srdPut`,
+    the `UnsafeDelete` spec's): the delete sets the delete variable to `none` (`dpdHalf_del`: plain, the commit
+    invariant opened, `dmarkOkAt_del`/`dmarkStop_del`; crash, both halves the batch lock's).
+- **Axioms.** None: all untrusted (proved internal specs, `Proof/` definitions). No crash definition changes
+  (`cmtBodyK`, `cmtBodyLast`, `cmtInvKc*` untouched).
+- **Decision:** proposed (defrag-proof lead, landing 2a); untrusted.
+- **Addendum (same branch, the generation in the mark).** The mark records the generation, not the pointer:
+  `dmark : ghostVar (Gen × Option Data)`; `srdRight γ b q := ∃ gd, ghostVar γ.dmark (q/2) (gd, none) ∗ b.db ↦{q/4}
+  gd.db`; the open case is `dbHalfAt γ.db gd Dc := genCur γ.db ½ (some gd) ∗ ⌜gd.names.ns = γ.db.ns⌝ ∗ boltState
+  gd.names ½ Dc` beside `dmarkOkAt γ P gd Dc`. Why: the bulk read's `odb.Begin(false)` needs `odb`'s bbolt names
+  before the update fires (`isBolt`), and a pointer does not determine them; with the generation, the defragmenter's
+  share of the mark names the current generation (`dmark_gen` gives its history entry under `b.mu.RLock()`). The
+  allocation pins it with the batch lock's share of `genCur`, lent to the commit invariant's allocation (`NewAlloc`'s
+  and `newBackend`'s internal `hmk`: `∗ dmFresh γ md gd ⊢ |={⊤}=> (… ∗ genCur γ.db ¼ (some gd))`; `cmtFresh` unchanged,
+  so the crash files are untouched). The swap laws carry the mark: `swap_enter_inv` takes the swapper's half
+  `ghostVar γ.dmark ½ (gd0, m0)` (deposited in the swap case, `dmarkSw`) and gives the mark's facts at the swap's data
+  (`∀ D0, m0 = some D0 → markFacts P.SB D0 D`); `swap_back`, `swap_back_own`, `swap_advance` give back
+  `∃ m, ghostVar γ.dmark ½ (gd', m)` at the generation they leave current.
+- **Finding (design).** The mark cannot be set from the whole delete right alone: a compaction's last batch of
+  safe-range deletes is not committed before it releases `safeRangeDeleteMu` (`kvstore_compaction.go:80-84`), so
+  deletes may be pending when `defragNonBlocking` locks; its `ForceCommit` commits them, but only the batch lock
+  knows that (`dpdHalf`). So the mark is armed (`dmark_arm`, `none → some ∅`) with the batch lock's half of the
+  delete variable at `some X`, i.e. inside the batch lock after a commit (a `ForceCommit` variant that arms, for the
+  `Defrag` proof), and raised at the bulk read (`dmark_begin`). Not a Go finding (the Go is right: `ForceCommit`).
+- **Open (for `Defrag`'s proof).** (1) `defragdbAndTrackLastKeys.spec`'s parameter triple has no room for the
+  defragmenter's half of the mark in its success post (`boltTx … ∗ ⌜Pd D⌝`), nor its outer post on the errors after
+  the bulk read's `Begin`: proposed, a predicate `Q : Data → IProp` in the parameter triple's success post and
+  `Q D` in the outer success post (and `∃ D, Q D` beside `levelTok` on its later errors). (2) `bulkFits` needs
+  `k.length ≤ maxKeySize` for the `key` bucket, which bbolt's `boltTx_fit` does not give (it gives `0 < |k|` and
+  `|k| + |v| ≤ bboltEntryMax`): an extension of `boltTx_fit` (bbolt's `Put` checks `MaxKeySize`) or an mvcc fact.
+  (3) `defragBlocking` writes `b.db` without `safeRangeDeleteMu` (`backend.go:635-697`), while `b.db`'s fourth quarter
+  is the delete right's: a blocking defragmentation needs the right too (step 4).

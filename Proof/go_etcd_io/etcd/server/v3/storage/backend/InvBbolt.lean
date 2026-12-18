@@ -388,6 +388,37 @@ instance dbHalfN_timeless (γv : VDB) (nm : DBNames) (D : Data) : Timeless (dbHa
 instance dbHalf_timeless (γv : VDB) (D : Data) : Timeless (dbHalf (GF := GF) γv D) := by
   unfold dbHalf; infer_instance
 
+/-- (#92 landing 2a) **`dbHalf` at the generation `gd`**: the plain commit invariant's open case, where the current
+generation is the defragmentation mark's (`cmtBody`), so that a holder of a share of the mark knows the current
+generation (its pointer, which `b.db` holds, and its bbolt names). -/
+def dbHalfAt (γv : VDB) (gd : Gen) (D : Data) : IProp GF :=
+  iprop(genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗
+    onFs iprop(bbolt.boltState gd.names (1 : Qp).half D))
+
+instance dbHalfAt_timeless (γv : VDB) (gd : Gen) (D : Data) : Timeless (dbHalfAt (GF := GF) γv gd D) := by
+  unfold dbHalfAt onFs; split <;> infer_instance
+
+/-- The half at a generation is the half. -/
+theorem dbHalfAt_dbHalf (γv : VDB) (gd : Gen) (D : Data) : dbHalfAt (GF := GF) γv gd D ⊢ dbHalf γv D := by
+  unfold dbHalfAt dbHalf dbHalfN
+  iintro ⟨Hc, %h, Hs⟩
+  iexists gd.names, gd
+  iframe Hc Hs
+  ipureintro; exact ⟨rfl, h⟩
+
+/-- The half, beside a share of the current generation `gd`, is the half at `gd`. -/
+theorem dbHalf_dbHalfAt (γv : VDB) (gd : Gen) (q : Qp) (D : Data) :
+    genCur (GF := GF) γv q (some gd) ∗ dbHalf γv D ⊢ genCur γv q (some gd) ∗ dbHalfAt γv gd D := by
+  unfold dbHalfAt dbHalf dbHalfN
+  iintro ⟨Hg, %nm', %gd', Hc', %h', Hs⟩
+  icases genCur_agree' γv _ _ _ _ $$ [$Hg $Hc'] with ⟨Hg, Hc', %Hag⟩
+  have hge : gd' = gd := (Option.some.inj Hag).symm
+  subst hge
+  obtain ⟨hn, h2⟩ := h'
+  subst hn
+  iframe Hg Hc' Hs
+  ipureintro; exact h2
+
 /-- **The commit invariant's half at its version `ν`** (the committed txid, `bbolt.boltStateV`), at the
 current generation's names `nm`. -/
 def dbHalfVN (γv : VDB) (nm : DBNames) (D : Data) (ν : Nat) : IProp GF :=

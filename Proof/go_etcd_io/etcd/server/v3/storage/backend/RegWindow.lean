@@ -46,9 +46,9 @@ theorem obsInX_of_lock (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess
     (hd : dlsOk P st Lx) :
     iprop(W ∗ Pk ∗ ghostVar γ.view (1 : Qp).half.half Lx ∗ thinV γ (sData P st.S) Lx ∗
       trkSide γ P st ∗ fkHalf γ P st) ⊢
-    iprop(obsInX (GF := GF) γ P W Pk st.S (dlR P st.dl) ∗ obsRest γ P st) := by
+    iprop(obsInX (GF := GF) γ P W Pk st.S (dlR P st.dl) ∗ obsRest γ P st ∗ dpdHalf γ P st) := by
   unfold obsInX viewAtD trkSide trkHalf fkHalf fkHalfF hkOwn obsRest
-  iintro ⟨HW, HPk, Hv, #Hpre, ⟨⟨Hhk, Hrb⟩, Hrbr⟩, ⟨⟨Hfk, Hfkd, Hdls⟩, Hokh⟩⟩
+  iintro ⟨HW, HPk, Hv, #Hpre, ⟨⟨Hhk, Hrb⟩, Hrbr⟩, ⟨⟨Hfk, Hfkd, Hdls⟩, Hokh, Hdpd⟩⟩
   icases rbSide_own_split γ P _ _ $$ Hrb with ⟨Hrb, Hback⟩
   isplitl [HW HPk Hv Hhk Hrb Hfkd Hdls]
   · iframe HW HPk Hhk Hfkd Hdls Hrb
@@ -56,22 +56,22 @@ theorem obsInX_of_lock (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess
     unfold viewQ
     iframe Hv Hpre
     ipureintro; exact dlVd_of_dlsOk hd
-  · iframe Hback Hrbr Hfk Hokh
+  · iframe Hback Hrbr Hfk Hokh Hdpd
 
 /-- (W-real, B1) **The batch lock's pieces back from the inputs and the rest**, the quarter's logical view
 pinned by the readers' quarter (`viewAtD`'s witness may have changed, the view's value cannot). -/
 theorem lock_of_obsInX (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess) (Lx : VData) :
     iprop(obsInX (GF := GF) γ P W Pk st.S (dlR P st.dl) ∗ obsRest γ P st ∗
-      ghostVar γ.view (1 : Qp).half.half Lx) ⊢
+      ghostVar γ.view (1 : Qp).half.half Lx ∗ dpdHalf γ P st) ⊢
     iprop(W ∗ Pk ∗ ghostVar γ.view (1 : Qp).half.half Lx ∗ ghostVar γ.view (1 : Qp).half.half Lx ∗
       trkSide γ P st ∗ fkHalf γ P st) := by
   unfold obsInX viewAtD viewQ trkSide trkHalf fkHalf fkHalfF hkOwn obsRest
-  iintro ⟨⟨HW, HPk, ⟨%L, ⟨Hv, -⟩, -⟩, Hdls, Hhk, Hrb, Hfkd⟩, ⟨Hback, Hrbr, Hfk, Hokh⟩, Hpin⟩
+  iintro ⟨⟨HW, HPk, ⟨%L, ⟨Hv, -⟩, -⟩, Hdls, Hhk, Hrb, Hfkd⟩, ⟨Hback, Hrbr, Hfk, Hokh⟩, Hpin, Hdpd⟩
   icombine Hv Hpin gives %HL
   have hL : L = Lx := HL.2
   subst hL
   ihave Hrb := Hback $$ Hrb
-  iframe HW HPk Hv Hpin Hhk Hrb Hrbr Hfk Hfkd Hdls Hokh
+  iframe HW HPk Hv Hpin Hhk Hrb Hrbr Hfk Hfkd Hdls Hokh Hdpd
 
 /-- (W-real) The client's resource and the window's `Qw` back together. -/
 theorem wq_join (win : Bool) (W Qw : IProp GF) :
