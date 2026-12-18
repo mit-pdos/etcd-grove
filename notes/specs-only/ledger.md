@@ -61150,3 +61150,30 @@ Decision: applied, untrusted (coordinator-E's delegate's brief: a spec found wro
 - **Crash and m1 files.** None.
 
 Decision: approved (coordinator-E, #92, 2026-12-18, gap 7); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): the mark's facts keep the safe-range buckets present (gap 8; branch `defrag-2abis/2026-12-18`)
+
+- **Definitions / laws.** `markFacts` (`DefragDefs.lean`); `sbKeep` (`Model2.lean`, `safeSt`'s third conjunct, so
+  `sessWf`'s); `catchUpOk_of_mark` (`DefragDefs.lean`); their lemmas (`markFacts_refl`, `markFacts_trans`,
+  `markFacts_empty`, `markFacts_of_sbKeep`, `sbKeep_put`, `sbKeep_del`, `sbKeep_S_nonSB`, `safeSt_S_nonSB`).
+- **Defect.** `catchUpOk_of_mark` needs `key`'s bucket, present at the bulk read's data `D0`, to be present at the
+  committed data `Dc` at the swap (its premise `hpres`): `catchUpDefrag` visits only `Dc`'s buckets, so a bucket
+  deleted in between keeps the bulk copy's contents in the new file. `markFacts` read a missing bucket as empty
+  (`getD ∅`) and so said nothing of it, and nothing else gave `hpres`.
+- **Change.** `markFacts` gains, per safe-range bucket, `D0.lookup n ≠ none → Dc.lookup n ≠ none`; `sbKeep`, per
+  safe-range bucket, `st.C.lookup n ≠ none → st.S.lookup n ≠ none` (a put, a delete and a create keep it; a bucket
+  delete is of a non-safe-range bucket: `sbKeep_S_nonSB`'s and `safeSt_S_nonSB`'s `hS` is now at the lookup level; a
+  commit and a fresh session have `S = C`). `catchUpOk_of_mark` loses `hpres`, which now follows from the mark's
+  facts at `sb "key" = true`.
+- **Premise form.** The only producer of a bucket delete in the session model is
+  `batchTxBuffered.UnsafeDeleteBucket.spec`, which already has the premise `P.SB bi.name = false` (a safe-range bucket
+  is never deleted): no spec changes. Its Go callers: `schema/membership.go:70` (`TrimClusterFromBackend`, bucket
+  `Cluster`, not safe-range). `batchTx.UnsafeDeleteBucket` is called only by `batchTxBuffered.UnsafeDeleteBucket`
+  (`batch_tx.go:424`); its spec (`btW`) touches no session invariant. etcd never deletes `key`:
+  `nonissues/etcd-backend-defrag-nonblocking-deleted-safe-range-bucket.md`.
+- **Polarity.** Untrusted definitions of the proof's invariant, strengthened where they are produced; no spec, axiom
+  or trusted text changes; `catchUpOk_of_mark` (no caller yet) loses a premise.
+- **Crash and m1 files.** None: no crash, robust or skel file names `sbKeep` or `markFacts`; `sessWf_put`'s statement,
+  which `dist/crash/m1/RestartCallerLinked.lean` uses, is unchanged.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: gap 8, option (a), premise form); applied, untrusted.

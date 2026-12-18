@@ -57,9 +57,10 @@ variable [go_etcd_io.bbolt.Assumptions]
 /-- The mark set at the empty data has its facts at any data. -/
 theorem markFacts_empty (sb : GoString → Bool) (D : bbolt.Data) : markFacts sb ∅ D := by
   intro n _
-  refine ⟨fun kk v hv => ?_, fun kk v _ _ k hk => ?_⟩
+  refine ⟨fun kk v hv => ?_, fun kk v _ _ k hk => ?_, fun h => ?_⟩
   · simp at hv
   · simp at hk
+  · simp at h
 
 instance fkRd_timeless_dm (γ : BNames) (P : BParams) (rv : RView) :
     Timeless (fkRd (GF := GF) γ P rv) := by

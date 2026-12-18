@@ -71,9 +71,9 @@ theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (nm : DBNames) (hP : P.Wf
       intro kc vc e _ he; simp [st0, bkOf_empty] at he
     · -- (#92 landing 2a) the writer's contents are the committed data
       intro n _
-      exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => by
+      exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => (by
         change (bktOf D n).lookup k = none at hn; change (bktOf D n).lookup k = some v at hv
-        rw [hv] at hn; cases hn⟩
+        rw [hv] at hn; cases hn), id⟩
   · intro n k _ i _ v hv
     rw [show bkOf (st0 D tx nm).W.bks i = [] from bkOf_empty i] at hv
     simp [lastVal] at hv

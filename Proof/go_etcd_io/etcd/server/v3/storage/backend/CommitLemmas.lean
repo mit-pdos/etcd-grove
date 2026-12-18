@@ -306,9 +306,10 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
       · -- (#92 landing 2a) the writer's contents are the committed data
         intro n _
         show (∀ k v, (bktOf C' n).lookup k = some v → (bktOf st'.S n).lookup k = some v ∨ _) ∧
-          (∀ k v, (bktOf st'.S n).lookup k = some v → (bktOf C' n).lookup k = none → _)
+          (∀ k v, (bktOf st'.S n).lookup k = some v → (bktOf C' n).lookup k = none → _) ∧
+          (C'.lookup n ≠ none → st'.S.lookup n ≠ none)
         rw [hSC']
-        exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => by rw [hv] at hn; cases hn⟩
+        exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => (by rw [hv] at hn; cases hn), id⟩
       · intro n i _ _ kc vc e _ he
         exact absurd he (by show e ∉ bkOf (bksReset Rx.bks) i; rw [bkOf_bksResetC]; simp)
       · intro kc vc e _ he

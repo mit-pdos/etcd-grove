@@ -64,26 +64,28 @@ premise", and 2026-12-18; landing 2a): what the backend's commit invariant keeps
 read's data `D0`, of the committed data `Dc`, on every safe-range bucket (`sb`, the backend's `P.SB`; the registry's
 one is `key`, as `bulkOk`), an absent bucket read as empty: every entry of `D0`'s bucket is still in `Dc`'s (no
 safe-range delete while the mark is set), and every key of `Dc`'s bucket not in `D0`'s is above every key of
-`D0`'s (every safe-range put appends). -/
+`D0`'s (every safe-range put appends); and (gap 8, ledger 2026-12-18) a bucket of `D0` is still a bucket of `Dc` (no
+safe-range bucket is deleted: `batchTxBuffered.UnsafeDeleteBucket`'s premise). -/
 def markFacts (sb : GoString → Bool) (D0 Dc : bbolt.Data) : Prop :=
   ∀ n, sb n = true →
     (∀ kk v, ((D0.lookup n).getD ∅).lookup kk = some v → ((Dc.lookup n).getD ∅).lookup kk = some v) ∧
     (∀ kk v, ((Dc.lookup n).getD ∅).lookup kk = some v → ((D0.lookup n).getD ∅).lookup kk = none →
-      ∀ k, ((D0.lookup n).getD ∅).lookup k ≠ none → go.GoStringLt k kk)
+      ∀ k, ((D0.lookup n).getD ∅).lookup k ≠ none → go.GoStringLt k kk) ∧
+    (D0.lookup n ≠ none → Dc.lookup n ≠ none)
 
 /-- The mark set at the committed data itself (the bulk read's `Begin`). -/
 theorem markFacts_refl (sb : GoString → Bool) (D : bbolt.Data) : markFacts sb D D := by
   intro n _
-  exact ⟨fun _ _ hv => hv, fun kk v hv hn => by rw [hv] at hn; cases hn⟩
+  exact ⟨fun _ _ hv => hv, fun kk v hv hn => (by rw [hv] at hn; cases hn), id⟩
 
 /-- The mark's facts compose: a commit from `Dc` to `Dc'` that keeps `Dc`'s safe-range entries and only adds
 keys above them keeps the mark's facts. -/
 theorem markFacts_trans {sb : GoString → Bool} {A B C : bbolt.Data}
     (hab : markFacts sb A B) (hbc : markFacts sb B C) : markFacts sb A C := by
   intro n hsb
-  obtain ⟨hsubab, habv⟩ := hab n hsb
-  obtain ⟨hsubbc, hbcv⟩ := hbc n hsb
-  refine ⟨fun kk v hv => hsubbc kk v (hsubab kk v hv), ?_⟩
+  obtain ⟨hsubab, habv, hpab⟩ := hab n hsb
+  obtain ⟨hsubbc, hbcv, hpbc⟩ := hbc n hsb
+  refine ⟨fun kk v hv => hsubbc kk v (hsubab kk v hv), ?_, fun h => hpbc (hpab h)⟩
   intro kk v hv hna k hk
   cases hbk : ((B.lookup n).getD ∅).lookup kk with
   | some w =>
@@ -98,10 +100,9 @@ theorem markFacts_trans {sb : GoString → Bool} {A B C : bbolt.Data}
 
 /-- **The catch-up's premise from the mark**: the bulk copy's result over the bulk read's data `D0`, with the
 mark's facts at the committed data `Dc`, gives the catch-up's premise at `Dc`, `key` being safe-range and still a
-bucket of `Dc`. -/
+bucket of `Dc` (the mark's facts: gap 8). -/
 theorem catchUpOk_of_mark {sb : GoString → Bool} {D0 Dc Dt : bbolt.Data} {lk : GMap GoString GoString}
-    (hm : markFacts sb D0 Dc) (hb : bulkOk D0 Dt lk) (hkey : sb go!"key" = true)
-    (hpres : D0.lookup go!"key" ≠ none → Dc.lookup go!"key" ≠ none) :
+    (hm : markFacts sb D0 Dc) (hb : bulkOk D0 Dt lk) (hkey : sb go!"key" = true) :
     catchUpOk Dc Dt lk := by
   refine ⟨?_, ?_⟩
   · intro n k hk
@@ -109,7 +110,7 @@ theorem catchUpOk_of_mark {sb : GoString → Bool} {D0 Dc Dt : bbolt.Data} {lk :
     rw [hm']; simp
   · intro n m hDt
     obtain ⟨rfl, hD0⟩ := hb.1 n m hDt
-    obtain ⟨hsub, habove⟩ := hm _ hkey
+    obtain ⟨hsub, habove, hpres⟩ := hm _ hkey
     rw [hD0] at hsub habove
     simp only [Option.getD_some] at hsub habove
     cases hDc : Dc.lookup go!"key" with

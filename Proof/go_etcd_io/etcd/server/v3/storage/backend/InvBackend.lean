@@ -2690,8 +2690,8 @@ theorem markFacts_of_sbKeep {P : BParams} {st : BSess} (hP : P.Wf) (h : sbKeep P
     (hX : ∀ n k, (dlR P st.dl).lookup (n, k) ≠ none → (bktOf st.C n).lookup k = none) :
     markFacts P.SB st.C st.S := by
   intro n hsb
-  obtain ⟨h1, h2⟩ := h n hsb
-  refine ⟨fun kk v hv => ?_, fun kk v hv hn k hk => ?_⟩
+  obtain ⟨h1, h2, h3⟩ := h n hsb
+  refine ⟨fun kk v hv => ?_, fun kk v hv hn k hk => ?_, h3⟩
   · rcases h1 kk v hv with h | h
     · exact h
     · exfalso
