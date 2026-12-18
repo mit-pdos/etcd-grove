@@ -1307,3 +1307,33 @@ Read before building: `backend__finishDefrag.lean` (521), `backend__defragBlocki
 About 2,500 in the middle and above it at the upper end, so stage 3 is reported before building (the order's rule).
 Option: split it, (3a) `finishDefrag`'s crash path and its spec (hook, swap laws: 1200–1900), then (3b) the mark's laws
 and the mode-generic `defrag*`/`Defrag` (750–1200).
+
+**Decision (coordinator-E, 2026-12-19): split; 3a first** (stop past ~2,200), the four refinements accepted.
+
+### Stage 3a: STOPPED before building (2026-12-19): the reopen's abort returns the file in a weaker form
+
+Nothing edited. Finding 4's "no definition changes" fails:
+- bbolt's crash `Open` (`OpenHold.inv`) takes the file through `osAUnc (osNames j Nb r h ∗ openFileC h b D) …`, and
+  `openFileC h b D` at a file `i` is `fileHoldsMDurCI i D = fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i)`
+  (`ApiCrash.lean:436`).
+- `Open` opens the update at each `os.OpenFile` attempt and aborts it (`osAUncPre`'s abort takes `α` back), so the
+  update must restore its source from `fileHoldsMDurCI i1 Dc`.
+- The source is the swapping case's closed arm, `swpGen … true ∗ dbFileDurC i Dc` (`cmtSwapL`), which needs
+  `fileHoldsMDurC`. At `Dc = ∅` the abort may hand back `fileInitC i1`, from which `dbFileDurC i1 ∅` does not follow.
+  Nothing in the case or the swap state excludes `Dc = ∅` (an empty database is a valid backend).
+- The established pattern elsewhere (`KBStep`, `srvOpenAU`): the caller's slot keeps the CI form.
+
+Options (none built):
+1. `cmtSwapL`'s closed arm holds `dbFileDurCI i Dc` (`onFs (fileHoldsMDurCI i Dc)`). `cmtSwapK_crash`'s right arm
+   becomes CI, and its seven consumers (`BackendKeep` ×2, `MemberBackendF0I`, `robust/DataCrash`, `m1/DataUCrash`,
+   `m1/DataURestDCrash`, `InvNew.bkRecAt_crash`) either merge it into a CI-typed arm (the stopped arm's C weakens to
+   it) and carry CI through `fileHoldsMDurCI_crash` into their post-crash forms, or keep a separate arm. Untrusted;
+   more fingerprints move (the crash rows' post-crash forms); estimate +250–600 lines on top of 3a.
+2. A pure premise `Dc ≠ ∅` on `finishDefrag`'s crash mode (then the abort's CI gives C). Untrusted, but 3b's callers
+   must discharge it, and the backend layer has no fact that the committed data is non-empty: likely moves the
+   problem to row 6.
+3. A change to bbolt's `Open.spec` (trusted CSL spec): the `inv` holder's file predicate chosen by the caller
+   (`fileHoldsMDurC` or the CI form), so that an abort returns what was lent. Needs approval; excluded by the order
+   ("if `Open.spec` needs any change, stop").
+
+Recommendation: option 1 (no trusted change; the CI form is what every other crash-mode opener's slot holds).
