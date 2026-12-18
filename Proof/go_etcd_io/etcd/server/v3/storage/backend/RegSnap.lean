@@ -88,7 +88,7 @@ theorem reg_register (γ : BNames) (P : BParams) (W Pk : IProp GF) (qo : Qp) (R 
   iunfold cmtInv at Hinv
   iinv Hinv with Hb Hclose
   iunfold cmtBody at Hb
-  icases Hb with (⟨%Dc, >Hh, #Hfk0, Hregs⟩ | >#Hst)
+  icases Hb with (⟨%Dc, %dbm, >Hh, #Hfk0, Hregs, >Hdm⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · iexfalso
     iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
@@ -102,12 +102,12 @@ theorem reg_register (γ : BNames) (P : BParams) (W Pk : IProp GF) (qo : Qp) (R 
   icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
   imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
   ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
-  imod Hclose $$ [Hh Hc Hm Hes HR HsR2 HsQ2] with -
+  imod Hclose $$ [Hh Hc Hm Hes HR HsR2 HsQ2 Hdm] with -
   · inext
     iunfold cmtBody
     ileft
-    iexists Dc
-    iframe Hh Hfk0
+    iexists Dc, dbm
+    iframe Hh Hfk0 Hdm
     iunfold cmtRegs
     iexists gm, gc, c, M.insert i (γR, γΨ, c)
     iframe Hn Hc Hm

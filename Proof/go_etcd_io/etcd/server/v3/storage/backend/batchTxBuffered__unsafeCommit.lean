@@ -89,16 +89,17 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t db : Loc) (st : BSess)
       (stop : Bool) (n : Nat) (F : IProp GF) (md : BMode hlc GF) (kp : Bool),
       armStep γ P W Pk γ.db.ns F st.S n →
+      mkStep P st.C st.S (dlR P st.dl) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
           bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
           sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
           (if stop then (if kp then iprop(F ∗ cntLb γ n) else iprop(stopPay γ ∗ F)) else iprop(F ∗ cntLb γ n)) ∗
-          cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
+          cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗ dpdHalf γ P st ∗
           ⌜st.pend = W64 0 → st.S = st.C⌝ }}
         (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
-      {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
+      {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ dpdHalf γ P st ∗
           ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
               dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
            (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗
@@ -272,6 +273,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       apply Hdlb.2.1
       rw [Hs.2.2.2.2.2.2.2.2.2.2.2.1]
       exact Hwin0 rfl
+  have hMk : mkStep P st'.C st'.S (dlR P st'.dl) := mkStep_of_sess HP (sessWf_sbKeep Hwf') Hdlc.1
   icombine Ht Ht1 gives %Heq1
   subst Heq1
   have HcwS' : ∀ n, st'.cw n = true → n ∈ Sc := fun n h => by
@@ -412,12 +414,12 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
-      with ⟨HFo, HFr⟩
+      with ⟨HFo, HFr, Hdpd⟩
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
-    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' false nc _ md false hA) $$
-        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert] as ⟨Hmu, Hres⟩
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' false nc _ md false hA hMk) $$
+        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert $Hdpd] as ⟨Hmu, Hdpd, Hres⟩
     · iframe #
       unfold btW
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -428,7 +430,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       ⟨%HB, Hdb, Hpend, %tx', Htxf, Hrest⟩)
     · have HA : st'.pend = W64 0 ∧ false = false := by first | exact ⟨HA0, rfl⟩ | exact HA0
       icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
-      icases lock_of_obsInX γ P W Pkh st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
+      icases lock_of_obsInX γ P W Pkh st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr $Hdpd] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HWR := Hgb $$ HSv HWR
       -- (I-B; D67 step 1b) nothing committed: the readers' committed hook keys stay
       ihave Hhkc : hkcOwn γ (hkData P st'.C) $$ [Hhkc]
@@ -512,7 +514,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       · iframe Ha Hmo Hpay
       imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with
         ⟨Hhkc, Ho, Ha, Hmo, Hpay⟩
-      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
+      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr $Hdpd] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
       try wp_auto
@@ -580,7 +582,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
       (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
-      with ⟨HFo, HFr⟩
+      with ⟨HFo, HFr, Hdpd⟩
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
         (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) $$ [HFo HPr HSv HFr]
     · iframe HFo HPr HSv HFr Hgb
@@ -589,8 +591,8 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       have hSc : Sc = [] := hm rfl hm0
       subst hSc
       simp only [hm0, ↓reduceIte]
-      wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md true hA) $$
-          [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert] as ⟨Hmu, Hres⟩
+      wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md true hA hMk) $$
+          [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn HF $Hcert $Hdpd] as ⟨Hmu, Hdpd, Hres⟩
       · iframe #
         unfold btW
         simp only [Bool.false_eq_true, ↓reduceIte]
@@ -614,7 +616,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       · iframe Ha Hmo Hpay
       imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with
         ⟨Hhkc, Ho, Ha, Hmo, Hpay⟩
-      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
+      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr $Hdpd] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
       ihave HWc := wq_join win W Qw $$ [$HW $HQw]
@@ -697,8 +699,8 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
     have hm0 : m = 0 := Classical.not_not.mp hm0
     subst hm0
     simp only [↓reduceIte, reduceIte, if_pos (rfl : (0 : Nat) = 0)]
-    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md false hA) $$
-        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp HF $Hcert] as ⟨Hmu, Hres⟩
+    wp_apply (hBC γ P W Pk Pkh Pr Hk b t db st' true nc _ md false hA hMk) $$
+        [Htxf Hpend Hwtx $Hdb $Htxdb $Hmu $Hopn Hsp HF $Hcert $Hdpd] as ⟨Hmu, Hdpd, Hres⟩
     · iframe #
       unfold btW
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -720,7 +722,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       iapply stopped_fresh_false γ $$ H
     ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) %(bStopped γ) Hhkc Ho Hbs Hff
     imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho, -⟩
-    icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
+    icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr $Hdpd] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
     ihave HPr : Pr (rbData P st.S) $$ [HPr]
     · rw [← hrb]; iexact HPr
     ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
@@ -796,10 +798,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm
   iintro %Φ ⟨#Hpkg, #HbS, #Ht, #Hrt, Hl, HWR, HPr, Hrr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩ HΦ
   iapply (unsafeCommit_coreG (fun _ => iprop(True)) hRollback hReset
-      (fun γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm => by
-        iintro %Ψ ⟨#Hp, #Hb, #Hcm, #Htg, #Ht, Hw, Hown, #Htd, Hmu, Hopn, Hsp, Hct, #Hfk, %hsc⟩ HΨ
-        iapply (hBC γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm) $$ [Hw Hown Hmu Hopn Hsp Hct] HΨ
-        iframe Hp Hcm Htg Ht Hw Hown Htd Hmu Hopn Hsp Hct Hfk
+      (fun γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm hMk => by
+        iintro %Ψ ⟨#Hp, #Hb, #Hcm, #Htg, #Ht, Hw, Hown, #Htd, Hmu, Hopn, Hsp, Hct, #Hfk, Hdp, %hsc⟩ HΨ
+        iapply (hBC γ P W Pk Pkh Pr Hk b t db st stop n F md kp hArm hMk) $$ [Hw Hown Hmu Hopn Hsp Hct Hdp] HΨ
+        iframe Hp Hcm Htg Ht Hw Hown Htd Hmu Hopn Hsp Hct Hfk Hdp
         isplitr
         · iapply isBackendG_release (fun _ => iprop(True)) $$ Hb; iintro !> %_; itrivial
         · ipureintro; exact hsc)

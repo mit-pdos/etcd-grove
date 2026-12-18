@@ -54,7 +54,8 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
       | some v => rw [hsub _ v hq]; simp)) rfl rfl hd) (fun m hm => tkSet_ne _ _ hm)
     k c (fun m hm => by cases k <;> simp [BSess.del, cwAdd, hm]) (fun h => by subst h; rfl)
     (fun h _ => by subst h; right; simp [BSess.del, cwAdd]) (fun h => by subst h; revert Hkc; cases c <;> decide)
-    $$ Hbr' Hg Hrbp Hdlp with ⟨Hg, Hrbp, Hdlp⟩
+    (W := W) (Pk := Pk) (b := b) (Pr := Pr) (q := q)
+    $$ Hb Hsrd Hbr' Hg Hrbp Hdlp with ⟨Hg, Hrbp, Hdlp, Hsrd⟩
   wp_apply (hBT γ P W Pk Pr b t st bk bi key kb dk own q) $$ [Htxf Hpend Hwtx $Hkey $Hsrd] as ⟨Hw, Hkey, Hsrd⟩
   · iframe #
     unfold btW
