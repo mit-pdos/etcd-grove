@@ -120,7 +120,7 @@ theorem isBackendS_rest :
   iexists md; iframe Htag
   cases md with
   | plain => iExactEq H22; rfl
-  | crash i0 KB IC Out gic gout γt _ _ =>
+  | crash i0 KB IC Out gic gout γt gq _ _ =>
     unfold cmtInvMH
     iapply cmtInvKcH_rest γ P W Pk Pkh Pr Pr' Hk i0 KB IC Out gic gout γt $$ H22 Hto Hfrom
 

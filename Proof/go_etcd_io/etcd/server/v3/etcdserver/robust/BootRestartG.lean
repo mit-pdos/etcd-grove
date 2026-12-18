@@ -994,7 +994,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       md0 = BModeF.crash KB IC Out gic gout γt h hK := by
     cases md0 with
     | plain => simp [BModeF.at, BMode.tagOf] at hmd0
-    | crash KB IC Out gic gout γt h hK => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
+    | crash KB IC Out gic gout γt gq h hK => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair

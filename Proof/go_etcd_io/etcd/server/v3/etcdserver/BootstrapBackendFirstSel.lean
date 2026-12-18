@@ -44,7 +44,7 @@ private theorem openOutM_congrR {path : GoString} {γ γ' : BNames} {P P' : BPar
   subst hγ; subst hP
   cases md with
   | plain => simp only [storage.openOutM]; exact .rfl
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     simp only [storage.openOutM]
     rw [hW, hPk, hPr, hHk]
 
@@ -64,7 +64,7 @@ private theorem firstSel_wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF :
     | plain =>
       isimp only [storage.openOutM, backend.bPath, onFs_none hfs] at Hout
       icases Hout with ⟨Hf, -⟩; iexfalso; iexact Hf
-    | crash KB IC Out gic gout γt hc1 hc2 =>
+    | crash KB IC Out gic gout γt gq hc1 hc2 =>
       isimp only [storage.openOutM, onFs_none hfs] at Hout
       icases Hout with ⟨-, -, Hf, -⟩; iexfalso; iexact Hf
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
@@ -84,7 +84,7 @@ private theorem firstSel_wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF :
     iframe Hopt; iexists i; iframe Hbi
     iexists R, config.snapDirOf cfg.DataDir', b, dq, j, qc, h
     iframe Hinv Hsh Hp Hcp Hn; ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
     icases Hout with ⟨Hck, Hqo, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
@@ -113,7 +113,7 @@ private theorem firstSel_wp_syncBackendDir_outL (hSBD : syncBackendDir.spec (GF 
     iintro %Φ ⟨#Hpkg, Hout, -⟩ HΦ
     wp_apply (firstSel_wp_syncBackendDir_out hSBD cfg hdd (Qo := Qo)) $$ [$Hpkg $Hout] as Hout
     iapply HΦ; simp only [storage.openOutM]; iexact Hout
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     iintro %Φ ⟨#Hpkg, Hout, Hlaw⟩ HΦ
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · isimp only [storage.openOutM, onFs_none hfs] at Hout

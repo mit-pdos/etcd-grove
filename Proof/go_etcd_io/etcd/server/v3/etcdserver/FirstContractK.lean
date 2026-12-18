@@ -89,12 +89,12 @@ variable [sem : go.Semantics]
 caller's payload `KB` (timeless), certificate `IC` saved at `gic`, and crashed-side token's name `γt`. -/
 def srvFirstMd (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF)
-    (gic gout γt : GName) (i0 : Fs.Ino) : BMode HasLC.hasLC GF :=
-  .crash i0 KB IC Out gic gout γt rfl hKB
+    (gic gout γt gq : GName) (i0 : Fs.Ino) : BMode HasLC.hasLC GF :=
+  .crash i0 KB IC Out gic gout γt gq rfl hKB
 
 theorem srvFirstMd_tagOf (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (i0 : Fs.Ino) :
-    (srvFirstMd KB hKB IC Out gic gout γt i0).tagOf = some i0 := rfl
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt gq : GName) (i0 : Fs.Ino) :
+    (srvFirstMd KB hKB IC Out gic gout γt gq i0).tagOf = some i0 := rfl
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
@@ -102,13 +102,13 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 commit invariant over the file `k.i0` at the caller's mode, the token of its crashed side, a later credit and the name
 `db` of the snapshot directory `k.J` (`bkImage.srvDbName`) are the slot's open backend keep `Kb k`. (dist/crash: `Kb :=
 bkImage.KeepB L`, whose body this is, once its payload is `srvKBF`, whose fields `srvKPayEq` fixes.) (#92 landing 2b-1)
-With the backend's tag at `k.i0` (`tagIno`: the opener's quarter of the current file parked there), which agrees the
-commit invariant's file with the name's at a crash. -/
+(#92 landing 2b-2 stage 1) With the opener's share of the current file at `k.i0` (`inoHold`, at the mode's token name
+`gq`), which agrees the commit invariant's file with the name's at a crash. -/
 def srvOpenKbLaw (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF) (KB : Data → Data → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt gq : GName) : IProp GF :=
   iprop(□ ∀ (k : SrvKN GF) (γB : BNames) (P : BParams) (W Pk : IProp GF),
     ⌜srvKPayEq k kp ∧ γB.db = k.γb⌝ -∗
-    cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ tagIno γB.db (some k.i0) -∗ token γt -∗ £ 1 -∗
+    cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ inoHold γB.db k.i0 gq k.i0 -∗ token γt -∗ £ 1 -∗
       bkImage.srvDbName k -∗ Kb k)
 
 /-- (O2) **The keep across `wal.Create`'s handle**: the witness's WAL handle replaced by the created WAL's, over the
@@ -159,13 +159,13 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
       (Q : backend.BNames → w64 → IProp GF)
       -- the snapshot directory's map, the caller's witness, the open's mode and the payload's initial resource
       (γd : GName) (kp : SrvKN GF) (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
-      (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Ki : IProp GF),
+      (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt gq : GName) (Ki : IProp GF),
     ⌜γ.snapLoc id = some γd ∧ (∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) ∧
       -- (hNS H7, T1) the slot is the code's generation's: `bootstrap` moves it (`srvKeepInv_acc` needs `notCrashed`
       -- of `L`); dist's instance `hG = ⟨G, atCtx L⟩` meets it by `rfl`
       hG.goose_localGS = { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context } ∧
       -- (hNS H7, N4 T4 rev. 2) the open's crashed-side token is the slot's (the key's `γo`)
-      γt = kp.γo⌝ -∗
+      γt = kp.γo ∧ gq = kp.γoq⌝ -∗
     -- (d6 4a′) the row moves up along the stored index (what the hooks need)
     ⌜bootQMono Q⌝ -∗
     ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
@@ -192,14 +192,14 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         -- row's state ghost; (G-S7c (a), coordinator-E #84 7551321537) its snapshot claim has written only `.touch`
         (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar kp.γdr (1 : Qp).half x) ∗
         -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token
-        token γt ∗
+        token γt ∗ token gq ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every
         -- inode the open names or creates
         kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0) Q) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt gq i0) Q) ∗
         -- the caller's laws
-        srvPreImgLaw KB Ki ∗ srvOpenLeftLaw KB kp.γc ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗
+        srvPreImgLaw KB Ki ∗ srvOpenLeftLaw KB kp.γc ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt gq ∗
         srvRehandleKbLaw (KbL L) ∗
         srvTermPos γ.cl ∗
         -- (d6 4a′) the row at a first start's stored index `0`

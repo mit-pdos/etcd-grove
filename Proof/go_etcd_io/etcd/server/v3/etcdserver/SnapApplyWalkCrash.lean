@@ -76,14 +76,6 @@ theorem newPostK_poolT (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
   imodintro
   iframe
 
-/-- **A crash-mode backend's stop channels hold its inode tag** (`bootRestartG.isStopChansM_tagIno`'s). -/
-theorem isStopChansM_tagIno' (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
-    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    backend.isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ backend.tagIno γ.db t := by
-  unfold backend.isStopChansM backend.isStopChansAtM backend.bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 /-- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") **The new names' hook at a crash-mode member**
 (`applySnapshot_walkCrash`'s `SnapHook.spec` at the server's CI predicate `CIP`): the hook constructor at the selected link
 `Lk` returns a hook meeting `HkS` at the new generation's lock data `TMn π γB P`. `snapHookLaw`'s twin for the

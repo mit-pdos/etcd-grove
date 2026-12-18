@@ -422,14 +422,17 @@ in the taken arm (`bStopped γ ∗ recClosedAt γ D ∗ token γt`), so that a l
 them. The witness refutes the running side (`recTokF`) and the stopped side before `Close` (`recTok`), and fixes the
 closed side's data (`recClosedAt_agree`); the token refutes the taken arm; `notCrashed` the crashed side.
 (#92 landing 2b-1, 2026-12-18; 2b-2 stage 1) The closed file is the generation's current file, with the commit
-invariant's quarter of it (`inoCur γ.db ¼`), which the take gives too (the untake puts it back); the opener's share
-(`inoHold γ.db i0 gq i`, kept) agrees it with the holder's file `i` (`inoHold_agree`). -/
-theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino)
+invariant's quarter of it (`inoCur γ.db ¼`), which the take gives too (the untake puts it back); a resource `A`
+of the taker's that agrees any quarter of the current file with `i` (`hA`: the opener's share `inoHold`,
+`cmtKc_takeAt`, or its token with the parked quarter, `cmtKc_takeTok`) fixes the file, kept. -/
+theorem cmtKc_takeAtA (γ : BNames) (P : BParams) (W Pk : IProp GF) (A : IProp GF) (i : Fs.Ino)
     (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (D : Data)
-    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E) :
-    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ inoHold γ.db i0 gq i ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
-      |={E}=> notCrashed ∗ bStopped γ ∗ inoHold γ.db i0 gq i ∗ inoCur γ.db (1 : Qp).half.half i ∗
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E)
+    (hA : ∀ j : Fs.Ino, A ∗ inoCur γ.db (1 : Qp).half.half j ⊢
+      |={E}=> A ∗ inoCur γ.db (1 : Qp).half.half j ∗ ⌜j = i⌝) :
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ A ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ A ∗ inoCur γ.db (1 : Qp).half.half i ∗
         ∃ Dl : Data, dbFileDurC i D ∗ KB Dl D := by
   iintro ⟨#Hinv, Hmv, #Hra, Htok, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
@@ -468,31 +471,92 @@ theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     iframe Hra
     iright
     iexact Htok
-  imod inoHold_agree γ.db i0 gq i _ i' E hR $$ [$Hmv $Hq] with ⟨Hmv, Hq, %hi⟩
+  imod (hA i') $$ [$Hmv $Hq] with ⟨Hmv, Hq, %hi⟩
   subst i'
   imodintro
   iframe Hnc Hst Hmv Hq
   iexists Dl
   iframe Hfd HK
 
-/-- **The take at some closed data** (`cmtKc_takeAt` at the data `Close` recorded): the file and payload at `Dn`,
+/-- **The take at some closed data** (`cmtKc_takeAtA` at the data `Close` recorded): the file and payload at `Dn`,
 with the witness `recClosedAt γ Dn` that the untake needs. -/
+theorem cmtKc_takeA (γ : BNames) (P : BParams) (W Pk : IProp GF) (A : IProp GF) (i : Fs.Ino)
+    (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
+    (hE : (↑cmtN : CoPset) ⊆ E)
+    (hA : ∀ j : Fs.Ino, A ∗ inoCur γ.db (1 : Qp).half.half j ⊢
+      |={E}=> A ∗ inoCur γ.db (1 : Qp).half.half j ∗ ⌜j = i⌝) :
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ A ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ A ∗ inoCur γ.db (1 : Qp).half.half i ∗
+        ∃ Dl Dn : Data, dbFileDurC i Dn ∗ KB Dl Dn ∗ recClosedAt γ Dn := by
+  iintro ⟨#Hinv, Hmv, #Hrc, Htok, Hnc⟩
+  iunfold recClosed at Hrc
+  icases Hrc with ⟨%Dn, #Hra⟩
+  imod cmtKc_takeAtA γ P W Pk A i KB IC Out gic gout γt E Dn hKBt hE hA $$ [$Hinv $Hmv $Hra $Htok $Hnc]
+    with ⟨Hnc, #Hst, Hmv, Hq, %Dl, Hfd, HK⟩
+  imodintro
+  iframe Hnc Hst Hmv Hq
+  iexists Dl, Dn
+  iframe Hfd HK Hra
+
+/-- (#92 landing 2b-2 stage 1) **The take by the opener's share** (`cmtKc_takeAtA` at `inoHold γ.db i0 gq i`,
+`inoHold_agree`): the file at the holder's file `i`, the share given back. -/
+theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino)
+    (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (D : Data)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E) :
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ inoHold γ.db i0 gq i ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ inoHold γ.db i0 gq i ∗ inoCur γ.db (1 : Qp).half.half i ∗
+        ∃ Dl : Data, dbFileDurC i D ∗ KB Dl D :=
+  cmtKc_takeAtA γ P W Pk _ i KB IC Out gic gout γt E D hKBt hE
+    (fun j => inoHold_agree γ.db i0 gq i _ j E hR)
+
+/-- (#92 landing 2b-2 stage 1) **The take by the opener's share at some closed data** (`cmtKc_takeA` at
+`inoHold γ.db i0 gq i`). -/
 theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino)
     (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E) :
     cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ inoHold γ.db i0 gq i ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ inoHold γ.db i0 gq i ∗ inoCur γ.db (1 : Qp).half.half i ∗
-        ∃ Dl Dn : Data, dbFileDurC i Dn ∗ KB Dl Dn ∗ recClosedAt γ Dn := by
-  iintro ⟨#Hinv, Hmv, #Hrc, Htok, Hnc⟩
-  iunfold recClosed at Hrc
-  icases Hrc with ⟨%Dn, #Hra⟩
-  imod cmtKc_takeAt γ P W Pk i0 gq i KB IC Out gic gout γt E Dn hKBt hE hR $$ [$Hinv $Hmv $Hra $Htok $Hnc]
-    with ⟨Hnc, #Hst, Hmv, Hq, %Dl, Hfd, HK⟩
-  imodintro
-  iframe Hnc Hst Hmv Hq
-  iexists Dl, Dn
-  iframe Hfd HK Hra
+        ∃ Dl Dn : Data, dbFileDurC i Dn ∗ KB Dl Dn ∗ recClosedAt γ Dn :=
+  cmtKc_takeA γ P W Pk _ i KB IC Out gic gout γt E hKBt hE
+    (fun j => inoHold_agree γ.db i0 gq i _ j E hR)
+
+/-- (#92 landing 2b-2 stage 1) **The take by the opener's token** (`cmtKc_takeA` at the parked quarter and the token
+`gq`, `inoPark_agree`: the form of a holder that keeps the token in a store, the server's rows and m1's body): the file
+at the opened file `i0`, the token given back. -/
+theorem cmtKc_takeTok (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (gq : GName)
+    (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
+    (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E) :
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ (inoPark γ.db i0 gq ∗ token gq) ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ (inoPark γ.db i0 gq ∗ token gq) ∗ inoCur γ.db (1 : Qp).half.half i0 ∗
+        ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn ∗ recClosedAt γ Dn :=
+  cmtKc_takeA γ P W Pk _ i0 KB IC Out gic gout γt E hKBt hE
+    (fun j => by
+      iintro ⟨⟨#Hp, Ht⟩, Hj⟩
+      imod inoPark_agree γ.db i0 gq _ j E hR $$ [$Hp $Ht $Hj] with ⟨Ht, Hj, %h⟩
+      imodintro
+      iframe Hp Ht Hj
+      ipureintro; exact h)
+
+/-- (#92 landing 2b-2 stage 1) `cmtKc_takeTok` at the data `D` `Close` recorded. -/
+theorem cmtKc_takeAtTok (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (gq : GName)
+    (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (D : Data)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (hR : (↑inoMN : CoPset) ⊆ E) :
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ (inoPark γ.db i0 gq ∗ token gq) ∗ recClosedAt γ D ∗ token γt ∗
+      notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ (inoPark γ.db i0 gq ∗ token gq) ∗ inoCur γ.db (1 : Qp).half.half i0 ∗
+        ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D :=
+  cmtKc_takeAtA γ P W Pk _ i0 KB IC Out gic gout γt E D hKBt hE
+    (fun j => by
+      iintro ⟨⟨#Hp, Ht⟩, Hj⟩
+      imod inoPark_agree γ.db i0 gq _ j E hR $$ [$Hp $Ht $Hj] with ⟨Ht, Hj, %h⟩
+      imodintro
+      iframe Hp Ht Hj
+      ipureintro; exact h)
 
 /-- (B4-R R4 step 4, 2026-12-05) Two settled crash-mode files at one inode: impossible, the file system present (each
 holds the inode's whole meta). -/

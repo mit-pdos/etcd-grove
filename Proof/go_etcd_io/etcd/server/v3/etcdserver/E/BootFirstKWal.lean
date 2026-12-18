@@ -47,8 +47,8 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
       ∃ (h : WalH GF) (blank : Bool), ⌜h.toWalA = kp.h.toWalA ∧ h.dir = srvWalDirOf dd⌝ ∗
-        ▷ walNoSaveR h blank false kp.γw ∗ ▷ dataKeepF h dd blank false kp.γc kp.γo kp.γk kp.γdr ∗
-        (∀ blank' : Bool, ▷ walNoSaveR h blank' false kp.γw -∗ ▷ dataKeepF h dd blank' false kp.γc kp.γo kp.γk kp.γdr -∗
+        ▷ walNoSaveR h blank false kp.γw ∗ ▷ dataKeepF h dd blank false kp.γc kp.γo kp.γoq kp.γk kp.γdr ∗
+        (∀ blank' : Bool, ▷ walNoSaveR h blank' false kp.γw -∗ ▷ dataKeepF h dd blank' false kp.γc kp.γo kp.γoq kp.γk kp.γdr -∗
           |={E \ ↑srvKeepN, E}=> True) := by
   iintro #Hinv Hph Hnc
   imod srvKeepInv_acc γ id dd γd RaftState.init Kb Kbc kr γph γt hG.goose_localGS E hE $$ Hinv Hnc

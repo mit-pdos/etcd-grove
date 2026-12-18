@@ -396,7 +396,6 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
         bViewC γo 1 (vData P0 (D, ⟨∅, W64 0⟩)) true -∗
         fkCl γo P0 D -∗
         dghostVar (futPhys π0 γo).ck (DFrac.own (1 : Qp).half) (claimOfP P0 D) -∗
-        tagIno γo.db ((md0 γ0 π0).at i0).tagOf -∗
         openOutMH (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 Pkh0 cfg.UnsafeNoFsync' (Qs γ0 π0) i0 (md0 γ0 π0)
           (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
@@ -530,13 +529,6 @@ private theorem vseSelGH_walSnapsAt_lookup (ps : List Loc) (snaps : List (w64 ×
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
   iexact Hk
 
-private theorem selGH_isStopChansMG_tagIno (G : Data → IProp GF) (γ : BNames) (P : BParams)
-    (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) {Pr : GMap GoString BktData → IProp GF} :
-    isStopChansMG (GF := GF) G γ P W Pk b t Pr ⊢ tagIno γ.db t := by
-  unfold isStopChansMG isStopChansAtMG bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
-  iexact Ht
-
 private theorem selGH_batchLockInv_mono (γ : ApplyNames) (TM1 TM2 : MetaCI → IProp GF)
     (h : ∀ m, TM1 m ⊢ TM2 m) :
     batchLockInv (GF := GF) γ TM1 ⊢ batchLockInv γ TM2 := by
@@ -556,7 +548,7 @@ private theorem selGH_openOutMH_stop {path : GoString} {γ : BNames} {P : BParam
     simp only [storage.openOutMH]
     iintro - H Hnc
     imodintro; iframe
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutMH]
     iintro #Hs ⟨Hi, ⟨%oc, HQ⟩, Hf⟩ Hnc
     imod Hs $$ %(oc, i0) HQ Hnc with ⟨Hnc, HQ⟩
@@ -575,7 +567,7 @@ private theorem selGH_openOutMH_congrR {path : GoString} {γ γ' : BNames} {P P'
   subst hγ hP hQo
   cases md with
   | plain => simp only [storage.openOutMH]; iintro H; iexact H
-  | crash KB IC Out gic gout γt h1 h2 =>
+  | crash KB IC Out gic gout γt gq h1 h2 =>
     simp only [storage.openOutMH]; rw [hW, hPk, hPkh, hPr, hHk]; iintro H; iexact H
 
 open Fs in
@@ -594,7 +586,7 @@ private theorem selGH_wp_syncBackendDir_outH (hSBD : syncBackendDir.spec (GF := 
     | plain =>
       isimp only [storage.openOutMH, backend.bPath, onFs_none hfs] at Hout
       icases Hout with ⟨Hf, -⟩; iexfalso; iexact Hf
-    | crash KB IC Out gic gout γt hc1 hc2 =>
+    | crash KB IC Out gic gout γt gq hc1 hc2 =>
       isimp only [storage.openOutMH, onFs_none hfs] at Hout
       icases Hout with ⟨-, -, Hf, -⟩; iexfalso; iexact Hf
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
@@ -614,7 +606,7 @@ private theorem selGH_wp_syncBackendDir_outH (hSBD : syncBackendDir.spec (GF := 
     iframe Hopt; iexists i; iframe Hbi
     iexists R, config.snapDirOf cfg.DataDir', b, dq, j, qc, h
     iframe Hinv Hsh Hp Hcp Hn; ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     isimp only [storage.openOutMH, onFs_some hfs, backend.nameDirF] at Hout
     icases Hout with ⟨Hck, Hqo, ⟨%j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩, Hino⟩
     obtain ⟨hpath, hb, hfit⟩ := hp
@@ -643,7 +635,7 @@ private theorem selGH_wp_syncBackendDir_outLH (hSBD : syncBackendDir.spec (GF :=
     iintro %Φ ⟨#Hpkg, Hout, -⟩ HΦ
     wp_apply (selGH_wp_syncBackendDir_outH hSBD cfg hdd (Qo := Qo)) $$ [$Hpkg $Hout] as Hout
     iapply HΦ; simp only [storage.openOutMH]; iexact Hout
-  | crash KB IC Out gic gout γt hc1 hc2 =>
+  | crash KB IC Out gic gout γt gq hc1 hc2 =>
     iintro %Φ ⟨#Hpkg, Hout, Hlaw⟩ HΦ
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · isimp only [storage.openOutMH, onFs_none hfs] at Hout
@@ -1542,7 +1534,6 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
   iunfold backend.newPostKMGInH at Hnew
   icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnB := backend.isBackendSG_isBackendG (G0 γ0 π0 γB) _ _ _ _ _ _ b (Pr0 (γ0.withPh (futPhys π0 γB))) $$ HnBS
-  ihave #HnTag := selGH_isStopChansMG_tagIno (G0 γ0 π0 γB) _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenKR_TMGH at HnK
   icases HnK with ⟨HnK, HmetaNG, HEx0⟩
   iunfold snapOpenKR_TM at HnK
@@ -1822,7 +1813,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       · iexact Hcur1
       ihave Hpath := selGH_openOutMH_stop $$ HstopB Hpath Hnc
       imod Hpath with ⟨Hnc, Hpath⟩
-      ihave Htake := Htw $$ %p %io %γB %gx %γ0 %π0 %Hk0 %hltm' HinvA Htk Hpp HRk HKp HEx0 HnV HnFk HnCk HnTag Hpath Hlc Hnc
+      ihave Htake := Htw $$ %p %io %γB %gx %γ0 %π0 %Hk0 %hltm' HinvA Htk Hpp HRk HKp HEx0 HnV HnFk HnCk Hpath Hlc Hnc
       imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, #HG0Rel, Hpp, Hheld, %hmJ, #HprJ, HIrJ, HQJ, Hcont2⟩
       -- Release `G0` on the old backend so `RecoverSnapshotBackend.specPrInGH` can close `bo` unguarded!
       ihave #HnBS_u := backend.isBackendSG_release (G0 γ0 π0 γB) _ _ _ _ _ _ _ _ _ $$ HnBS HG0Rel

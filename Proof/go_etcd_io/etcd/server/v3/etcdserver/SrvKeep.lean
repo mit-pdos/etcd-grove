@@ -344,11 +344,11 @@ crash-mode open's commit point to the `e` flip** (`dataDbRow`'s second arm): the
 token (`bkRecTok`, the backend's mode hidden), the name `db` pending at the record's inode `i0` against the snapshot
 directory's claim history `hs` (no claim on `db`: the name stays under the slot's `.except []` half until the flip),
 two later credits for the record's crash law, `γc` pending and the law (O4) `srvOpenLeftLaw`. -/
-def dbOpenF (js : Ino) (hs : NamesH) (n : Nat) (γc γo : GName) : IProp GF :=
+def dbOpenF (js : Ino) (hs : NamesH) (n : Nat) (γc γo γoq : GName) : IProp GF :=
   iprop(∃ (i0 : Ino) (D : Data) (KB : Data → Data → IProp GF),
     ⌜(∃ c, theFs GF = some c) ∧ ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
       pendNamed i0 (hs.valAfter js K go!"db")⌝ ∗
-    bkRecTok i0 D KB γo ∗ £ 1 ∗ £ 1 ∗ dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ srvOpenLeftLaw KB γc)
+    bkRecTok i0 D KB γo γoq ∗ £ 1 ∗ £ 1 ∗ dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ srvOpenLeftLaw KB γc)
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (B4 S14, 2026-12-04; `notes/etcd-crash-b4.md` S13's wiring) **The `db` row of the data row**: before the backend's
@@ -361,14 +361,14 @@ crash-mode open's commit point and the `e` flip (`dbOpenF`, at the key's `γc`, 
 open's commit joins and shoots it (`dataDbRow_takeK`), and code's copy of the shot refutes the arm at the flip
 (`dataDbRow_openArm`). (hNS H7, T4 rev. 4 (G3), coordinator-E #84 7549709927) The `dbKeepF` arm at the file's data
 `D`, which the data row's state ghost `γdr` records. -/
-def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (D : bbolt.Data) (γc γo γk : GName) : IProp GF :=
+def dataDbRow (e : Bool) (ms : DataSub) (n : Nat) (blank : Bool) (D : bbolt.Data) (γc γo γoq γk : GName) : IProp GF :=
   match e, ms with
   | false, some (_, _, some (js, hs)) =>
       iprop((⌜dbDurOk js hs n⌝ ∗ dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n blank D ∗
           -- (T4 rev. 3, G-F2, coordinator-E #84 7547214090) the backend file's one-shot pending: the open's commit
           -- shoots it, so the arm ends there
           dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Ino)) ∨
-        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo))
+        (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo γoq))
   | _, _ => iprop(True)
 
 /-- (B4 S9, §7 option (b)) **The data directory's row of a first start's slot** at the WAL area `h`'s instances and
@@ -392,13 +392,13 @@ file `member/snap/db` in the crash-aware form, moved out of the callee's `wal.bo
 ghost `γdr` at the row's state but the bound `n`, with the `db` row's data `Dd`: code holds the other half
 (`bootstrapContractK`'s pre), the lender state of every lent update on the data directory's claims, so that the row's
 claims agree with code's without `osSharedInv`. -/
-def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo γk γdr : GName) : IProp GF :=
+def dataKeepF (h : WalH GF) (dd : GoString) (blank e : Bool) (γc γo γoq γk γdr : GName) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
   iprop(∃ (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : bbolt.Data),
     ⌜(dd, jd) ∈ h.R ∧ dd ≠ h.r ∧ cleanAbsPath dd ∧ dd.length < 4096 ∧ dataLeftH jd cd ms n blank⌝ ∗
     cd.own jd (1 : Qp).half ∗ dataSubRow e (1 : Qp).half ms ∗ osCommitLb n ∗
     ghostVar γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
-    dataDbRow e ms n blank Dd γc γo γk)
+    dataDbRow e ms n blank Dd γc γo γoq γk)
 
 end durDefs
 
@@ -455,6 +455,10 @@ structure SrvKN (GF : BundledGFunctors) where
   `srvMemberDir`'s fresh arm); code's half is the lender state of every lent update on the data directory's claims
   (`osNamesLend`'s `Ld`, N3's `osAUnc`), so the row's claims agree with code's without `osSharedInv` -/
   γdr : GName
+  /-- (#92 landing 2b-2 stage 1) the first start's crash-mode backend open's exchange token name (the mode's `gq`,
+  `inoPark`): allocated and held with `γo` (code until the open's commit point, the slot's row `dbOpenF` until the `e`
+  flip, then the backend keep, as the opener's share `inoHold`) -/
+  γoq : GName
 
 end kn
 
@@ -530,7 +534,7 @@ recorded clean, the area facts): what a crash here needs to leave a first start'
 def srvFirstPend (k : SrvKN GF) (γd : GName) (dd : GoString) : IProp GF :=
   letI := k.h.ext; letI := k.h.semOk; letI := k.h.has
   iprop(dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewKF k.νk rnViewK0 true ∗
-    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo k.γk k.γdr ∗
+    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true k.γc k.γo k.γoq k.γk k.γdr ∗
     WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗
     ⌜WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧ k.h.Sio.path k.h.dir ∧ (k.h.r, k.h.jr) ∈ k.h.R⌝)
 
@@ -648,10 +652,10 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         -- (hNS H7, N4 T4 rev. 2) the data row at the key's `γc`, `γo`
         -- (T4 rev. 3, G-F2) and at the key's `γk`
         -- (hNS H7, T4 rev. 4) and at the key's `γdr`
-        (∃ γc γo γk γdr : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k →
-            k.γc = γc ∧ k.γo = γo ∧ k.γk = γk ∧ k.γdr = γdr⌝ ∗
+        (∃ γc γo γoq γk γdr : GName, ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k →
+            k.γc = γc ∧ k.γo = γo ∧ k.γoq = γoq ∧ k.γk = γk ∧ k.γdr = γdr⌝ ∗
           -- (hNS H7, (d)+F1 amendment (t), coordinator-E #84 7543997377) from the backend's move on, at `blank = true`
-          dataKeepF h dd (blank || e) e γc γo γk γdr) ∗
+          dataKeepF h dd (blank || e) e γc γo γoq γk γdr) ∗
         -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
         raftState γ.cl id RaftState.init ∗
         (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
