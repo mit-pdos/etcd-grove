@@ -61747,3 +61747,26 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
     crash `Open` (`OpenHold.inv {b} (some ¼) ¾`), which takes the name without changing it (the name holds a file).
 - `Defrag`/`defrag`/`defragBlocking`/`defragNonBlocking` stay plain-only in 3a (they call `finishDefrag` at
   `.plain`); 3b makes them mode-generic.
+
+### 2026-12-19, #92 row 5: mvcc's hash API states the hash; `Store` takes only real hashes; `Hashes` gets a spec (PROPOSED, NOT BUILT; branch `mvcc-hash-api/2026-12-19`; `notes/defrag-proof/row5-hash-api.md`)
+
+- **Spec.** `mvcc.api.hashStoreOk` (`Spec/.../mvcc/Api.lean`), `mvcc.hashStorage.HashByRev.spec`, `mvcc.store.hashByRev.spec`,
+  `mvcc.hashStorage.Store.spec`, `mvcc.store.scheduleCompaction.spec` (all proved), new `mvcc.hashStorage.Hashes.spec`; the
+  defs `mvcc.hashesR`, `mvcc.hashStorageOk` (`HashDefs.lean`), `mvcc.isStore`'s hash-storage conjunct. SpecPlan:
+  `HashStorage.{HashByRev,Store,Hashes}.contract` (any hash, `Store` with no premise, any stored hashes).
+- **Defect.** Today `HashByRev` returns some hash (only `hashErrOk`), `Store` takes any value and `Hashes` has no spec, so
+  neither the corruption checker (row 7) nor the maint workload (row 9) can prove two members' answers agree. (Refines the
+  2026-12-17 entry's (a): the API post linearizes, since `PeriodicCheck`'s `Header.Revision > rev2` check needs the
+  current revision at a moment, not a lower bound.)
+- **Proposed change.** Pure `hashAnswerAt L crev rev kh cur` (`HashModel`); internal persistent `hashCert γ kh` (a committed
+  log's certificate, the compaction revision's lower bound, `kh.Hash = hashOfLog L c r`); `hashesR h γ q` gains
+  `□ [∗list] kh ∈ xs, hashCert γ kh`, `hashStorageOk h γ`; `store.hashByRev` and `hashStorage.HashByRev` take a read callback
+  (`readCbC γ F`) and return `F L crev ∗ ⌜err = nil → hashAnswerAt L crev rev kh cur⌝`; `Store` takes `hashCert γ h`;
+  `scheduleCompaction`'s `nil` arm gives the certificate's parts (`compactHashOf`, given the previous cut done); API
+  `hashOk γ kh` (sealed) with `hashOk_state.law`; `hashStoreOk`: `Store` takes `hashOk`, `Hashes` returns `hashOk`s,
+  `HashByRev` takes an atomic update over `mvccState` and returns `Q σ ∗ ⌜err = nil → hashAnswerAt σ.log σ.crev rev kh cur⌝`.
+  All untrusted. No axiom's text changes; eight axioms' fingerprints change through `isStore` (the `etcd_dist` client
+  axioms and `Serve_dist`, via `isMvcc`), the changed definition a lock guard's resource (mixed polarity, producers proved:
+  `NewHashStorage`). SpecPlan to follow once agreed. Open: a stored hash at revision `0`
+  (`issues/etcd-mvcc-hashbyrev-zero-stored.md`; fork fix recommended).
+- **Decision:** pending (posted for the checker's (codex-1) and `Maint`'s agreement; the fingerprint updates need approval).
