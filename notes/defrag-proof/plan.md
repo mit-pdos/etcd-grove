@@ -1262,3 +1262,108 @@ Built on `defrag-crash3/2026-12-19` in three commits (`86d345a88eb` steps 1–2,
 - **Not built (stage 3).** The reopen's step of `swap_advance` (the case back to live with crash `Open`'s new record at
   `i1`): it needs `Open`'s record handoff at its commit point (`recInv`'s pattern), part of `finishDefrag`'s crash path.
   No stage 3 caller exists yet for `swap_back_ownK`, `swap_closeK`, `swap_renameK`, `swap_enter_invM`.
+
+### Stage 3 estimate (2026-12-19, before building; not started; branch `defrag-crash4/2026-12-19`, off `94b18981d9a`)
+
+Read before building: `backend__finishDefrag.lean` (521), `backend__defragBlocking.lean` (647),
+`backend__defragNonBlocking.lean` (788), `SwapLawsK.lean`, `DefragMark.lean`, `RenStep.lean`, bbolt's `Open.spec` at
+`.inv` (`ApiOpen.lean`), `newFileM`/`newOutM` (`InvNew.lean`), `BeginGlue.lean`.
+
+**Findings that the plan's stage 3 estimate (1400–2400) did not price.**
+1. **The mark's laws are plain only.** `defragBlocking`/`defragNonBlocking` call `dmark_armObs`, `dmark_begin`,
+   `dmark_clear` (3 sites), `dmark_swapFacts`, all over the plain `cmtInv` (`DefragMark.lean`; `dmark_armObs` also
+   takes `bModeTag γ none`). Stage 2 (A) put the mark into the crash commit invariant but did not give these laws crash
+   forms. `dmark_begin`'s crash form is a read `Begin` through bbolt's crash record (the `_putSame` trick of
+   `beginGlue_DBBeginK`, ~170 lines there). Mode-generic forms: 400–600 lines.
+2. **The reopen needs the caller's share of the claim on `db`.** In crash mode the opener's claim on the name lives in
+   the caller's crash invariant (`newFileM`: the update puts it back at `Open`'s commit; `newOutM` gives code only
+   `nameDirF` and `inoCur ¼`), so the backend holds the path claim at `½` (`bPathQ γ.db path ½ J`, `inoCur ¼`). Crash
+   `Open` (`OpenHold.inv Nb (some ½) ½ Q`) needs the other `½` inside its update. So the crash spec's hook has two
+   parts: the rename's `renStep` (at `s2 = some ½`) and an open step, an `osAUnc` over the caller's `½` of `db`'s claim
+   that gives it back as `Open`'s outcome left it (`crOut`). Packaged as one hook predicate; no spec weakened.
+3. **The old file stays crash-reachable until the directory sync.** After the rename's commit and before
+   `syncParentDir`, a crash may find `db` naming either file (both durable at `Dc`). `swap_renameK` gives the swapper
+   the old file (`dbFileDurC i Dc`); it goes to the caller through the rename hook's moved-file predicate (`F`), which
+   also carries code's half of the exchange (`swap_renameK` at the hook's mask: the caller supplies `inoHold`, gets it
+   back at the renamed file).
+4. **The reopened record exists before the new generation.** `Open`'s commit point is inside `Open`, before the new
+   `*DB` is returned, so the new generation (a `Gen` names its pointer) cannot be the live case's yet. The record goes
+   into `cmtSwapL`'s first disjunct at a generation carrying the new bbolt names (`dbSwapRec` reads only `gd.names`;
+   `swpGen` back to `false`); after `Open` returns, `swap_liveK` allocates the generation and moves the case to live
+   (`dbCrashKeep_join`, `recTok_join`, `swpGen` retyped to `swpTok`, `KB` synced by `kbSyncI`). No definition changes.
+
+**Estimate.**
+
+| Part | Lines |
+|---|---|
+| The hook (rename + open step) and its laws: the moved file with code's exchange, the old file to the caller, the open step composed with the commit invariant into `Open`'s `osAUnc` | 250–400 |
+| Swap laws: `swap_renameK` at a mask, `swap_reopenK` (`Open`'s commit: the record into the case), `swap_liveK` (after `Open`: the new generation, back to live, `ownDBN` rebuilt), `swap_back_ownM` (either mode) | 430–670 |
+| `finishDefrag`: the mode-generic spec, and the proof with per-step mode lemmas (Close, rename, Open, advance) and the shared tail | 510–850 |
+| The mark's laws in either mode (finding 1) | 400–600 |
+| `defragBlocking`/`defragNonBlocking`/`defrag`/`Defrag`: specs (the plain tag dropped, the hook in crash mode) and proofs over `cmtInvMH` | 250–450 |
+| Notes | 100–150 |
+| **Total** | **1940–3120, about 2500** |
+
+About 2,500 in the middle and above it at the upper end, so stage 3 is reported before building (the order's rule).
+Option: split it, (3a) `finishDefrag`'s crash path and its spec (hook, swap laws: 1200–1900), then (3b) the mark's laws
+and the mode-generic `defrag*`/`Defrag` (750–1200).
+
+**Decision (coordinator-E, 2026-12-19): split; 3a first** (stop past ~2,200), the four refinements accepted.
+
+### Stage 3a: STOPPED before building (2026-12-19): the reopen's abort returns the file in a weaker form
+
+Nothing edited. Finding 4's "no definition changes" fails:
+- bbolt's crash `Open` (`OpenHold.inv`) takes the file through `osAUnc (osNames j Nb r h ∗ openFileC h b D) …`, and
+  `openFileC h b D` at a file `i` is `fileHoldsMDurCI i D = fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i)`
+  (`ApiCrash.lean:436`).
+- `Open` opens the update at each `os.OpenFile` attempt and aborts it (`osAUncPre`'s abort takes `α` back), so the
+  update must restore its source from `fileHoldsMDurCI i1 Dc`.
+- The source is the swapping case's closed arm, `swpGen … true ∗ dbFileDurC i Dc` (`cmtSwapL`), which needs
+  `fileHoldsMDurC`. At `Dc = ∅` the abort may hand back `fileInitC i1`, from which `dbFileDurC i1 ∅` does not follow.
+  Nothing in the case or the swap state excludes `Dc = ∅` (an empty database is a valid backend).
+- The established pattern elsewhere (`KBStep`, `srvOpenAU`): the caller's slot keeps the CI form.
+
+Options (none built):
+1. `cmtSwapL`'s closed arm holds `dbFileDurCI i Dc` (`onFs (fileHoldsMDurCI i Dc)`). `cmtSwapK_crash`'s right arm
+   becomes CI, and its seven consumers (`BackendKeep` ×2, `MemberBackendF0I`, `robust/DataCrash`, `m1/DataUCrash`,
+   `m1/DataURestDCrash`, `InvNew.bkRecAt_crash`) either merge it into a CI-typed arm (the stopped arm's C weakens to
+   it) and carry CI through `fileHoldsMDurCI_crash` into their post-crash forms, or keep a separate arm. Untrusted;
+   more fingerprints move (the crash rows' post-crash forms); estimate +250–600 lines on top of 3a.
+2. A pure premise `Dc ≠ ∅` on `finishDefrag`'s crash mode (then the abort's CI gives C). Untrusted, but 3b's callers
+   must discharge it, and the backend layer has no fact that the committed data is non-empty: likely moves the
+   problem to row 6.
+3. A change to bbolt's `Open.spec` (trusted CSL spec): the `inv` holder's file predicate chosen by the caller
+   (`fileHoldsMDurC` or the CI form), so that an abort returns what was lent. Needs approval; excluded by the order
+   ("if `Open.spec` needs any change, stop").
+
+Recommendation: option 1 (no trusted change; the CI form is what every other crash-mode opener's slot holds).
+
+**Decision (coordinator-E, 2026-12-19): option 1** (the closed arm in the crash-left form; option 2 rejected: a premise
+false in general pushed onto row 6). Bound for 3a with the ripple: ~2,800 lines.
+
+### Stage 3a as built (2026-12-19; ledger "landing 2b-3 stage 3a")
+
+Built on `defrag-crash4/2026-12-19`: +1298/−367 lines of proof and spec against `bac6b44e564` (under the 2,800 bound;
+estimate 1200–1900 plus the ripple 250–600).
+
+- **`finishDefrag.spec`, mode-generic** (`Spec/…/backend__finishDefrag.lean`): over `md` with `cmtInvMH`, `swpHeld γ md
+  gd Dc ∗ boltState ½` (the swap state `swap_enter_invM` leaves), the options at the mode's sync index (`optsAtNoErrS …
+  md.tagOf.isSome`), and `dfPath γ md dbp J` / `dfPathOut` (plain: `bPathQ … 1 J`, unchanged in content; crash: code's
+  `bPathQ … ½ J` and the caller's hook `dfHookK`). Its proof cases on the mode: the plain branch is the 2a proof; the
+  crash branch closes the old database through the swapping case (`swap_closeK`), syncs and closes the temporary one at
+  `caller true` (durable), renames through the hook (code's moved file `fdMovF` carries its part of `swap_renameK`;
+  `dfMoveLaw` proved in the proof), syncs the directory, reopens with bbolt's crash `Open` at `OpenHold.inv {b} (some ¼)
+  (¼ + ½)` (bbolt's spec unchanged) through `swap_reopenK`, then `swap_liveK` under the crash token, and the shared tail.
+- **`backend/DefragHook.lean`** (new, defs tier): the hook (`dfMoveLaw`, `dfOpenAU`, `dfOpenStep`, `dfHookK`,
+  `dfPath`, `dfPathOut`, `dfOpenMask`), `dfOpts_syncs`/`_ofSyncs`, `cmtN_sub_boltAuMaskC`, `renStep_vdb`,
+  `dfPlainPre`/`cmtInvMH_of_plain` (the plain callers' conversion), and the laws `reopenQ`, `swap_reopenK` (takes the
+  payload's timelessness, the mode's `hKBt`), `swap_liveK`, `swap_back_ownM` (no caller until 3b).
+- **The definition changes (ledger)**: `cmtSwapL`'s closed arm `dbFileDurCI` (new, `CrashLaws`, with `dbFileDurC_CI`);
+  `dbSwapRec` without `boltIno` (`dbSwapRec_names`; `dbCrashKeep_join` takes the `boltIno`; `dbRestS_ino` in
+  `SwapLawsK`); `swpHeld` generic over `hlc`; `swap_renameK` at a mask `E`, its files in the crash-left form;
+  `swap_closeK` agrees the record's file by `inoCur` and stores the closed file in the crash-left form.
+- **The crash ripple**: `cmtSwapK_crash`, `bkRecAt_crash`, `bkRecTok_crash` give the closed file as `dbFileDurCI` (the
+  stopped arm's `dbFileDurC` weakened to it); their consumers carry it through `fileHoldsMDurCI_crash` (`BackendKeep` ×2
+  and `MemberBackendF0I` refute or route the `init` leftover as their record arms already did).
+- `defragBlocking`/`defragNonBlocking` call `finishDefrag` at `.plain` (`dfPlainPre`); `Defrag`/`defrag*` stay
+  plain-only (3b).

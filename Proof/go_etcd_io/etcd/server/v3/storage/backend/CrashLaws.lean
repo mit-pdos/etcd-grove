@@ -96,26 +96,35 @@ theorem dbCrashKeep_of_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (
 
 /-- (#92 landing 2b-3 stage 2, amendment 1) **The crash record of the generation `gd`, without its share of the
 current generation** (`dbCrashKeep` at `gd`, its `genCur` half taken out): what the commit invariant's swapping case
-keeps (`cmtSwapL`), where the current generation is `none`. -/
+keeps (`cmtSwapL`), where the current generation is `none`. (#92 landing 2b-3 stage 3a, ledger) Without the record's
+`boltIno`: the reopened record (crash `Open`'s commit point) comes before `Open` returns it; the swap's laws agree the
+file by `inoCur`'s quarters, and `dbCrashKeep_join` takes the joiner's `boltIno`. -/
 def dbSwapRec [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
     IProp GF :=
-  iprop(⌜gd.names.ns = γv.ns⌝ ∗ onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn) ∗
-    onFs (GF := GF) iprop(bbolt.boltIno gd.names i0))
+  iprop(⌜gd.names.ns = γv.ns⌝ ∗ onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn))
+
+/-- `dbSwapRec` reads only the generation's bbolt names. -/
+theorem dbSwapRec_names [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd gd' : Gen) (i0 : Fs.Ino)
+    (Dl Dn : Data) (h : gd.names = gd'.names) :
+    dbSwapRec (GF := GF) γv gd i0 Dl Dn ⊢ dbSwapRec γv gd' i0 Dl Dn := by
+  unfold dbSwapRec
+  rw [h]
 
 /-- The record split: its generation's half of `genCur`, and the record at the generation. -/
 theorem dbCrashKeep_split [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
     dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ ∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ dbSwapRec γv gd i0 Dl Dn := by
   unfold dbCrashKeep dbSwapRec
-  iintro ⟨%gd, Hc, %h, H, Hi⟩
+  iintro ⟨%gd, Hc, %h, H, -⟩
   iexists gd
-  iframe Hc H Hi
+  iframe Hc H
   ipureintro; exact h
 
-/-- The record joined: the generation's half of `genCur` and the record at it. -/
+/-- The record joined: the generation's half of `genCur`, the record at it and the generation's file. -/
 theorem dbCrashKeep_join [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
-    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ dbSwapRec γv gd i0 Dl Dn ⊢ dbCrashKeep γv i0 Dl Dn := by
+    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ dbSwapRec γv gd i0 Dl Dn ∗
+      onFs (GF := GF) iprop(bbolt.boltIno gd.names i0) ⊢ dbCrashKeep γv i0 Dl Dn := by
   unfold dbCrashKeep dbSwapRec
-  iintro ⟨Hc, %h, H, Hi⟩
+  iintro ⟨Hc, ⟨%h, H⟩, Hi⟩
   iexists gd
   iframe Hc H Hi
   ipureintro; exact h
@@ -124,7 +133,7 @@ theorem dbCrashKeep_join [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (
 theorem dbSwapRec_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
     dbSwapRec (GF := GF) γv gd i0 Dl Dn ⊢ ∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝ := by
   unfold dbSwapRec dbCrashKeepR
-  iintro ⟨%h, H, -⟩
+  iintro ⟨%h, H⟩
   iexists gd.names
   iframe H
   ipureintro; exact h
@@ -160,6 +169,30 @@ instance dbFileDurC_timeless [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]; infer_instance
   · simp only [onFs_some hfs]; infer_instance
+
+/-- (#92 landing 2b-3 stage 3a, ledger) **The file `i0` as a crash leaves a closed crash-mode database**: durable at
+`D` (`dbFileDurC`), or at `D = ∅` partly initialized (bbolt's `fileHoldsMDurCI`, what the crash-mode `Open` takes and
+hands back on an abort of its update): the swapping case's closed arm (`cmtSwapL`), lent to the reopen. -/
+def dbFileDurCI [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) : IProp GF :=
+  onFs (GF := GF) iprop(bbolt.fileHoldsMDurCI i0 D)
+
+instance dbFileDurCI_timeless [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) :
+    Timeless (dbFileDurCI (GF := GF) i0 D) := by
+  unfold dbFileDurCI
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]; infer_instance
+  · simp only [onFs_some hfs]; infer_instance
+
+/-- The durable file is a crash-left one. -/
+theorem dbFileDurC_CI [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) :
+    dbFileDurC (GF := GF) i0 D ⊢ dbFileDurCI i0 D := by
+  unfold dbFileDurC dbFileDurCI
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]; exact .rfl
+  · simp only [onFs_some hfs]
+    iintro H
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact H
 
 /-- (C-I1) **The record with its half lent at version `ν`** (`dbCrashKeep_take`), for one update of
 `Tx.Commit`: bbolt's `boltCrashHole`. -/

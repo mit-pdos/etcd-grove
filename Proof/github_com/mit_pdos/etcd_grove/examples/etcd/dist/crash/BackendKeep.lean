@@ -577,7 +577,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
+      (∃ Dl Dn : Data, dbFileDurCI k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -625,7 +625,8 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       imodintro
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
@@ -654,14 +655,22 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         unfold srvKB bkPayload
         icases HK with ⟨⟨#Hi, -⟩, -⟩
         iapply bkImgAny_not_fresh k.γ k.ρo D' (Or.inl h0) $$ Hi
-    · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-      icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+    · -- (#92 landing 2b-3 stage 3a) the file in its crash-left form (the swap's reopen): a crash in `init` leaves
+      -- the empty data, which no image is (`bkImgAny_not_fresh`)
+      isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+      icases bbolt.fileHoldsMDurCI_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
           ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
-      imodintro
-      iexists Dn
-      iframe Hf' Hrest
-      iapply srvKBF_shot k Dn Dn $$ Hγi
-      iapply srvKBF_at k Dl Dn Dn (Or.inr rfl) $$ HK
+      ihave HK := srvKBF_at k Dl Dn Dn (Or.inr rfl) $$ HK
+      ihave HK := srvKBF_shot k Dn Dn $$ Hγi HK
+      unfold bbolt.fileHoldsMDurCI
+      icases Hf' with (Hf' | ⟨%h0, -⟩)
+      · imodintro
+        iexists Dn
+        iframe Hf' Hrest HK
+      · iexfalso
+        unfold srvKB bkPayload
+        icases HK with ⟨⟨#Hi, -⟩, -⟩
+        iapply bkImgAny_not_fresh k.γ k.ρo Dn (Or.inl h0) $$ Hi
   imod Hfile with ⟨%D', Hf', HKB, Hrest⟩
   imodintro
   iexists k.i0
@@ -708,7 +717,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
+      (∃ Dl Dn : Data, dbFileDurCI k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -756,7 +765,8 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       imodintro
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
@@ -781,16 +791,20 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
         iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
       · iright; iexact Hi
     iexists DFrac.own (1 : Qp).half, h; iexact Hn
-  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+  · -- (#92 landing 2b-3 stage 3a) the file in its crash-left form (the swap's reopen)
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
         ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
     imodintro
     iexists k.i0, Dn
     isplitr; · ipureintro; exact hdb
     iframe Hrest Hsh
     isplitl [Hf']
-    · ileft
-      iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 Dn $$ Hf'
+    · unfold bbolt.fileHoldsMDurCI
+      icases Hf' with (Hf' | Hi)
+      · ileft
+        iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 Dn $$ Hf'
+      · iright; iexact Hi
     iexists DFrac.own (1 : Qp).half, h; iexact Hn
 
 end keepBc

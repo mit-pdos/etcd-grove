@@ -688,13 +688,18 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   ihave Hdbr : bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gdk.db $$ [Hdbr]
   · rw [hgkdb]; iexact Hdbr
   try wp_auto
-  wp_apply (hFin γ P W Pk Pr b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νc false (child d bn) (child d bn0)
+  -- (#92 landing 2b-3 stage 3a) `finishDefrag`'s mode-generic pre, at the plain mode
+  icases dfPlainPre γ P W Pk Pkh' Pr Hk' gdk Sk _ J bo DFrac.discard o $$ [$Hcmt $HinoI $Hswk $HSk $HpQ $Hopts] with
+    ⟨#HcmtP, Hshk, HSk, HpQ, HoptsS⟩
+  wp_apply (hFin γ P W Pk Pkh' Pr Hk' BMode.plain b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νc false
+      (child d bn) (child d bn0)
       now sz1 su1 R0 cm wg iprop(rtRes γ P rt 1 ∗ ∃ (db' : Loc) (st' : BSess), sync.ownMutex γ.mu (muOf t) ∗
         batchPhys γ P b t db' st' ∗ batchGhostAt γ P st' true ∗ ⌜freeOk P st' ∧ rbData P st'.S = rbData P st.S⌝)
       qo.half.half qo.half.half hok hpar hne hdbp)
-    $$ [$Hb $Hcmt $HinoI $Ht $Hrt $Hbo $Hopts $Hlog2 $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $HpQ
+    $$ [$Hb $HcmtP $Ht $Hrt $Hbo $HoptsS $Hlog2 $Hgak $Hopn $Hc1 $Hc2 $Hshk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $HpQ
       $Htdb $Htino $Htcl $HtWr $HtSt $HnQ $Htxf $HRB $Hcm $Hrtx $Hwg $Htok $HresQ]
     as %errf ⟨%Hef, ⟨Hrr, %db', %st', Hown, Hph, Hg, %Hst'⟩, -, Hopn, HpQ, Hff, Hbm, Hres, Hql⟩
+  isimp only [dfPathOut] at HpQ
   subst Hef
   try wp_auto
   -- the histogram, the log

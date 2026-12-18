@@ -3602,13 +3602,15 @@ holds a share at `some _`, which refutes the case), the stop's half of the recor
 live record), and at the data `Dc` the current file's quarter, bbolt's record of the swapped generation `gd`
 (`dbSwapRec`) or, after the swap's `Close`, the old file durable at `Dc` (`dbFileDurC`), each with the swap's data at
 the generation and its closed bit (`swpGen`, amendment 2), the payload, the certificate, the readers' lower bound, the
-registrations and the mark. -/
+registrations and the mark. (#92 landing 2b-3 stage 3a, ledger) The closed arm's file in the form a crash leaves it
+(`dbFileDurCI`): the reopen lends it to bbolt's crash `Open`, whose aborts hand it back in that form; after the reopen's
+commit the record arm holds the new database's record (at a generation carrying its bbolt names). -/
 def cmtSwapL (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (Last : Data → IProp GF) : IProp GF :=
   iprop(genCur γ.db (1 : Qp).half none ∗ recTok γ ∗ ∃ (Dc Dl : Data) (i : Fs.Ino) (gd : Gen),
     inoCur γ.db (1 : Qp).half.half i ∗
     ((swpGen γ.db (1 : Qp).half Dc gd false ∗ dbSwapRec γ.db gd i Dl Dc) ∨
-      (swpGen γ.db (1 : Qp).half Dc gd true ∗ dbFileDurC i Dc)) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
+      (swpGen γ.db (1 : Qp).half Dc gd true ∗ dbFileDurCI i Dc)) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
     cmtRegs γ P W Pk Dc ∗ dmarkOk γ P Dc)
 
 /-- The swapping case without the certificate (`cmtBodyK`'s). -/
@@ -3676,7 +3678,7 @@ omit package_sem in
 bbolt's record at its names or the old file durable, with the payload (as the stopped cases do). -/
 theorem cmtSwapK_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF) :
     cmtSwapK (GF := GF) γ P W Pk KB ⊢ ∃ (Dl Dc : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗
-      ((∃ γr : DBNames, dbCrashKeepR γr i Dl Dc ∗ ⌜γr.ns = γ.db.ns⌝) ∨ dbFileDurC i Dc) ∗ KB Dl Dc := by
+      ((∃ γr : DBNames, dbCrashKeepR γr i Dl Dc ∗ ⌜γr.ns = γ.db.ns⌝) ∨ dbFileDurCI i Dc) ∗ KB Dl Dc := by
   unfold cmtSwapK cmtSwapL
   iintro ⟨-, -, %Dc, %Dl, %i, %gd, Hi, Hrec, HK, -⟩
   iexists Dl, Dc, i

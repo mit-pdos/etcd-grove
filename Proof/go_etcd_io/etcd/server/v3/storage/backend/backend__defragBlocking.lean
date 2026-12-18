@@ -586,15 +586,18 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       iexists Rr, d, bn, DFrac.own qd.half, j, qr.half, hb
       iframe Hosinv Hsh Hpd2 Hcp2 Hbn
       ipureintro; exact ⟨rfl, hbnok, hbit, hfit⟩
-    wp_apply (hFin γ P W Pk Pr b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νd false (child d bn)
-        (child d bn0) now sz1 su1 R0 cm wg
+    -- (#92 landing 2b-3 stage 3a) `finishDefrag`'s mode-generic pre, at the plain mode
+    icases dfPlainPre γ P W Pk Pkh' Pr Hk' gdk Sk _ J bo DFrac.discard o $$ [$Hcmt $HinoI $Hswk $HSk $Hpq $Hopts] with
+      ⟨#HcmtP, Hshk, HSk, Hpq, HoptsS⟩
+    wp_apply (hFin γ P W Pk Pkh' Pr Hk' BMode.plain b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νd false
+        (child d bn) (child d bn0) now sz1 su1 R0 cm wg
         iprop(rtRes γ P rt 1 ∗ ∃ (db' : Loc) (st' : BSess), sync.ownMutex γ.mu (muOf t) ∗
           batchPhys γ P b t db' st' ∗ batchGhostAt γ P st' true ∗
           ⌜freeOk P st' ∧ rbData P st'.S = rbData P st.S⌝)
         qo.half.half qo.half.half hok
         (by rw [parentOf_child' _ _ hbnok, parentOf_child' _ _ hbn0])
         (fun h => hne (child_eq hbnok hbn0 h).2) hgpk.symm)
-      $$ [$Hcmt $HinoI $Hgak $Hopn $Hc1 $Hc2 $Hswk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $Hpq $Htdb $Htino $Htcl $HtWr $HtSt
+      $$ [$HcmtP $HoptsS $Hgak $Hopn $Hc1 $Hc2 $Hshk $HSk $Hrestk $Hlent $Hclh $Hdbm $Hdbr $Hpq $Htdb $Htino $Htcl $HtWr $HtSt
           $Hnat $Htxf $HRB $Hcm $Hrtx $Hwg $Htok Hresume]
       as %errf ⟨%hef, HQ, -, Hopn, Hpq, Hff, Hbm, Hres, Hql⟩
     · iframe #
@@ -606,6 +609,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       iexists db', st'
       iframe Hown Hph Hg
       ipureintro; exact ⟨Hst'.1, Hst'.2.2.2.1⟩
+    isimp only [dfPathOut] at Hpq
     icases HQ with ⟨Hrr, %db', %st', Hown, Hph, Hg, %Hst'⟩
     obtain ⟨Hfo', hrb'⟩ := Hst'
     ihave Hg := batchGhostAt_take γ P st' $$ Hg
