@@ -61177,3 +61177,18 @@ Decision: approved (coordinator-E, #92, 2026-12-18, gap 7); applied, untrusted.
   which `dist/crash/m1/RestartCallerLinked.lean` uses, is unchanged.
 
 Decision: approved (coordinator-E, #92, 2026-12-18: gap 8, option (a), premise form); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): `LockOutsideApply` keeps the lock's pending count (gap 9; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.batchTx.LockOutsideApply.spec` and `.specG` (`GuardedSpecs.lean`),
+  `backend.batchTxBuffered.LockOutsideApply.spec` and `.specG` (all proved).
+- **Defect.** Their post keeps only `⌜freeOk P st⌝` of `batchTx.lock`'s `⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝`
+  (`batchGhostAt_p0` at the free lock), which the keep-open `unsafeCommit(true)` that `defragNonBlocking` (and
+  `defragBlocking`) run right after `LockOutsideApply` needs in its pure pre.
+- **Change.** The four posts become `⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝`, `lock`'s fact passed through.
+  Callers that named the fact (`%Hfree`) take its first component.
+- **Polarity.** Proved specs' posts strengthened; no axiom states or reaches them (`etc/tcb-baseline.txt` names none);
+  untrusted.
+- **Crash and m1 files.** None.
+
+Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: gap 9).

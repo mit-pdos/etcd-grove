@@ -809,7 +809,7 @@ abbrev backend.batchTx.LockOutsideApply.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"LockOutsideApply")) (Val #()))
-  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗
+  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝ ∗
       (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∗ bOpen γ qo }}
 
 abbrev backend.batchTxBuffered.LockOutsideApply.specG : Prop :=
@@ -818,7 +818,7 @@ abbrev backend.batchTxBuffered.LockOutsideApply.specG : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"LockOutsideApply")) (Val #()))
-  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗
+  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st ∧ st.cnt.p0 = sint.nat st.pend⌝ ∗
       (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S)) ∗ bOpen γ qo }}
 
 abbrev backend.batchTx.Unlock.specG : Prop :=

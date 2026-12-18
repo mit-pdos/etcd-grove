@@ -52,7 +52,7 @@ theorem schema.CreateMetaBucket.wp_proof
     -, -, -, %HPw⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hLO γ P W Pk Pr b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO γ P W Pk Pr b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
@@ -98,7 +98,7 @@ theorem schema.CreateMetaBucket.wp_proofG
     -, -, -, %HPw⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hLO G γ P W Pk Pr b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HG, HW, HPk, HPr⟩, Ho⟩
+  wp_apply (hLO G γ P W Pk Pr b t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, ⟨%Hfree, %-⟩, ⟨HG, HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
