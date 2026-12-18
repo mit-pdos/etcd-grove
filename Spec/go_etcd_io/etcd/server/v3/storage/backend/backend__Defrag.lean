@@ -1,0 +1,49 @@
+/-
+`b.Defrag()` (`backend.go:498`; #92 landing 2a, plain mode; plan §2(d), with the path claim, the plain tag and
+the temporary names): `b.defrag()`. Proved over `defrag.spec`.
+
+Pre: the backend at its held resources (`isBackendS`), a share of the open flag (`bOpen`) and a write-back
+token (`wbTok`: the keep-open stop's payment, back after the defragmentation's `Unlock`), the defragmentation's
+facts (`defragOk`), the path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
+plain mode's tag `bModeTag γ none` (**interim**, plain mode only: landing 2b removes it, the crash swap; ledger
+2026-12-18) and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
+back, the temporary names at some history (a failed defragmentation's file removed or left). Every view (batch,
+readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
+counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Fs go_etcd_io.etcd.server.v3.storage.backend backend
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- See the file header. -/
+abbrev backend.backend.Defrag.spec : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
+    (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (E : List GoString) (h : NamesH),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ defragOk γ P b ∗
+      bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j E h }}
+    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Defrag")) (Val #()))
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ wbTok γ ∗ bPath γ.db path ∗
+      ∃ (E' : List GoString) (h' : NamesH), dfgDir path j E' h' }}
+
+end spec
+
+end EtcdGrove
+end Perennial

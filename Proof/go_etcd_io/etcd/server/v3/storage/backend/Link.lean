@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__UnlockForSafeRangeDelete
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__cleanupTmpDB
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__run
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBackend
@@ -102,6 +103,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBucketBuffer
 public import Proof.os.Exit
 public import Proof.os.Getenv
+public import Proof.os.Rename
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__Lock
@@ -130,6 +132,7 @@ public import Proof.syscall.Exit
 public import Proof.syscall.Getenv
 public import Proof.syscall.envGet
 public import Proof.time.Duration__Seconds
+public import Proof.time.Duration__Seconds_ptr
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txBuffer__reset
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__ForEach
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__Range
@@ -152,6 +155,7 @@ public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Fatal
+public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Named
 public import Proof.go_uber_org.zap.Logger__Panic
 public import Proof.go_uber_org.zap.Logger__Sugar
@@ -531,6 +535,70 @@ theorem backend.wp_cleanupTmpDB :
     EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
+theorem os.wp_Rename :
+    EtcdGrove.os.Rename.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.os.Rename.wp_proof
+
+theorem filepathlite.wp_volumeNameLen :
+    EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.volumeNameLen.wp_proof
+
+theorem filepathlite.wp_FromSlash :
+    EtcdGrove.filepathlite.FromSlash.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.FromSlash.wp_proof
+
+theorem filepathlite.wp_VolumeName :
+    EtcdGrove.filepathlite.VolumeName.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.VolumeName.wp_proof filepathlite.wp_volumeNameLen filepathlite.wp_FromSlash
+
+theorem filepathlite.wp_IsPathSeparator :
+    EtcdGrove.filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.IsPathSeparator.wp_proof
+
+theorem filepathlite.lazybuf.wp_index :
+    EtcdGrove.filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.lazybuf.index.wp_proof
+
+theorem filepathlite.lazybuf.wp_append :
+    EtcdGrove.filepathlite.lazybuf.append.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.lazybuf.append.wp_proof
+
+theorem filepathlite.lazybuf.wp_string :
+    EtcdGrove.filepathlite.lazybuf.string.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.lazybuf.string.wp_proof
+
+theorem filepathlite.wp_postClean :
+    EtcdGrove.filepathlite.postClean.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.postClean.wp_proof
+
+theorem filepathlite.wp_Clean :
+    EtcdGrove.filepathlite.Clean.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.Clean.wp_proof filepathlite.lazybuf.wp_index filepathlite.lazybuf.wp_append filepathlite.lazybuf.wp_string filepathlite.wp_IsPathSeparator filepathlite.wp_volumeNameLen filepathlite.wp_postClean filepathlite.wp_FromSlash
+
+theorem filepathlite.wp_Dir :
+    EtcdGrove.filepathlite.Dir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepathlite.Dir.wp_proof filepathlite.wp_VolumeName filepathlite.wp_IsPathSeparator filepathlite.wp_Clean
+
+theorem filepath.wp_Dir :
+    EtcdGrove.filepath.Dir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.filepath.Dir.wp_proof filepathlite.wp_Dir
+
+theorem wp_syncParentDir :
+    EtcdGrove.backend.syncParentDir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.syncParentDir.wp_proof filepath.wp_Dir go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS)
+
+theorem time.Duration.wp_Seconds_ptr :
+    EtcdGrove.time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.time.Duration.Seconds_ptr.wp_proof
+
+theorem zap.Logger.wp_Info :
+    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem backend.wp_finishDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.backend.finishDefrag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.finishDefrag.wp_proof bbolt.DB.wp_Close bbolt.DB.wp_Sync os.wp_Rename wp_syncParentDir bbolt.wp_Open backend.wp_unsafeBegin readTx.wp_reset bbolt.Tx.wp_Size bbolt.Tx.wp_DB bbolt.DB.wp_Stats bbolt.DB.wp_Info backend.wp_Size backend.wp_SizeInUse _root_.Perennial.time.wp_Since time.Duration.wp_Seconds_ptr zap.wp_Error zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_String zap.wp_Int64 zap.wp_Duration go_humanize.wp_Bytes
+
 theorem bucketBuffer.wp_ForEach :
     EtcdGrove.backend.bucketBuffer.ForEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.bucketBuffer.ForEach.wp_proof
@@ -703,50 +771,6 @@ theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasE
     EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback
 
-theorem filepathlite.wp_volumeNameLen :
-    EtcdGrove.filepathlite.volumeNameLen.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.volumeNameLen.wp_proof
-
-theorem filepathlite.wp_FromSlash :
-    EtcdGrove.filepathlite.FromSlash.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.FromSlash.wp_proof
-
-theorem filepathlite.wp_VolumeName :
-    EtcdGrove.filepathlite.VolumeName.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.VolumeName.wp_proof filepathlite.wp_volumeNameLen filepathlite.wp_FromSlash
-
-theorem filepathlite.wp_IsPathSeparator :
-    EtcdGrove.filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.IsPathSeparator.wp_proof
-
-theorem filepathlite.lazybuf.wp_index :
-    EtcdGrove.filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.lazybuf.index.wp_proof
-
-theorem filepathlite.lazybuf.wp_append :
-    EtcdGrove.filepathlite.lazybuf.append.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.lazybuf.append.wp_proof
-
-theorem filepathlite.lazybuf.wp_string :
-    EtcdGrove.filepathlite.lazybuf.string.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.lazybuf.string.wp_proof
-
-theorem filepathlite.wp_postClean :
-    EtcdGrove.filepathlite.postClean.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.postClean.wp_proof
-
-theorem filepathlite.wp_Clean :
-    EtcdGrove.filepathlite.Clean.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.Clean.wp_proof filepathlite.lazybuf.wp_index filepathlite.lazybuf.wp_append filepathlite.lazybuf.wp_string filepathlite.wp_IsPathSeparator filepathlite.wp_volumeNameLen filepathlite.wp_postClean filepathlite.wp_FromSlash
-
-theorem filepathlite.wp_Dir :
-    EtcdGrove.filepathlite.Dir.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepathlite.Dir.wp_proof filepathlite.wp_VolumeName filepathlite.wp_IsPathSeparator filepathlite.wp_Clean
-
-theorem filepath.wp_Dir :
-    EtcdGrove.filepath.Dir.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.filepath.Dir.wp_proof filepathlite.wp_Dir
-
 theorem readTx.wp_RLock :
     EtcdGrove.backend.readTx.RLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.RLock.wp_proof
@@ -770,10 +794,6 @@ theorem readTx.wp_UnsafeForEach :
 theorem readTx.wp_UnsafeRange :
     EtcdGrove.backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.UnsafeRange.wp_proof baseReadTx.wp_UnsafeRange
-
-theorem wp_syncParentDir :
-    EtcdGrove.backend.syncParentDir.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.syncParentDir.wp_proof filepath.wp_Dir go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS)
 
 end links
 

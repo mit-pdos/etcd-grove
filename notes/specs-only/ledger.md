@@ -60416,3 +60416,65 @@ the coordinator's.
 
 Decision: proposed with the proof (bbolt's proof and the callers updated); the fingerprint re-record is the
 coordinator's.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead, `finishDefrag`'s spec (new, proved, linked); the defragmentation's specs (`defragBlocking`, `defragNonBlocking`, `defrag`, `Defrag`; new) over `defragOk`/`defragRes`/`dfgDir` (new) (branch `defrag-2a-fin/2026-12-18`)
+
+- **Specs.** `backend.backend.finishDefrag.spec` (new, `Spec/.../backend/backend__finishDefrag.lean`, with the
+  vocabulary `defragHist`; proved, linked); `backend.backend.defragBlocking.spec`, `defragNonBlocking.spec` (new,
+  statement only), `backend.backend.defrag.spec`, `backend.backend.Defrag.spec` (new, proved over the two, not
+  linked: `defragBlocking`/`defragNonBlocking`/`createDefragTmpDB` unproved); the definitions `defragRes`,
+  `defragOk`, `dfgDir` (new, `Proof/.../backend/DefragOk.lean`). No existing spec text changes; `isBackend`
+  unchanged.
+- **Defect.** None in an existing spec (new specs). Findings that block `defragBlocking`'s proof (open items below).
+- **Change.**
+  - `finishDefrag.spec`, plain mode, at the file extension's instances with `FsNoErrAll`. Pre: `isBackend`, the plain
+    `cmtInv`, `defragHist` (the histogram `defragSec`, not in `backendInit`: a premise, item B4), `b.batchTx`,
+    `b.readTx`, `b.bopts` with `optsAtNoErr bo dqo o`, `o.ok` and a logger; the swap state `swap_enter_inv` leaves
+    (`genAt γ.db gd.k gd`, the open flag's quarter, the two `genCur ¼ none`, `swpTok ½ Dc`, `boltState gd.names 1 Dc`,
+    `dbRestS γ.db gd`); `b.db` whole at `gd.db` as `bmQ 1` and a quarter; `bPathQ γ.db dbp 1 J`; the temporary
+    database (`isBolt`, `boltIno γt it`, closer, `boltWr γt 1 st`, `boltStateV γt 1 Dc νt`) and its file
+    `nameAtFQ tdbp 1 it`, with `parentOf tdbp = parentOf dbp`, `tdbp ≠ dbp`; the fields the keep-open stop leaves
+    (`txFOf t ↦ tx0`, `ownRB (rbufOf (baseOf rt)) R`, `rbktOf ↦ cm`, `rtxOf ↦ null`, `rwgOf ↦ wg`) and a
+    `threadTok`; a resume wand to `Q` taking the new generation's `ownDBN db' γ.db nm' Dc`, `bDB γ db'`, the stored
+    write and read transactions (`ownWTx`, `txDB`, `txLive … (ro Dc)`, `rdRest`, `isDB`) and the reset `readTx`
+    fields. Post: `err = nil`, `Q`, the options back, the open flag's quarter, `bPathQ γ.db dbp 1 J` (naming the
+    renamed file), `fileFreeQ tdbp 1`, and `∃ db', b.db ↦{bmQ 1} db' ∗ genCurAt γ.db ¼ db' ∗ b.db ↦{¼} db'`. Every
+    file-system error but `syncParentDir`'s is refuted by `FsNoErrAll` (the renamed name fits: `nameAtFQ`'s
+    `PathFits`), so no `cleanupTmpDB` is reached; `syncParentDir`'s error is `lg.Fatal`. `os.Rename.spec` is applied
+    with the path claim at a fresh `inoCur` name (its half is dropped by that spec); the backend's two `inoCur`
+    halves move to the reopened file.
+  - `defragBlocking.spec`/`defragNonBlocking.spec` (one shape): pre `isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo
+    ∗ wbTok γ ∗ defragOk γ P b ∗ defragRes γ P b ∗ bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j E h`, post
+    `bOpen γ qo ∗ wbTok γ ∗ defragRes γ P b ∗ bPath γ.db path ∗ ∃ E' h', dfgDir path j E' h'`. `defrag.spec`,
+    `Defrag.spec`: the same without `defragRes` (plan §2(d) plus the path claim, the plain tag and the temporary
+    names). `bModeTag γ none` is **interim** (plain mode only), removed by landing 2b.
+  - `defragOk γ P b` (persistent): `b.nonBlockingDefrag ↦□ nb`, `isMutex γm b.defragMu (defragRes γ P b)`,
+    `safeRangeDeleteMu`'s `isRWMutexGuard (srdRight γ b)`, `b.bopts ↦□ bo` with `optsAtNoErr bo □ o`, `o.ok ∧
+    defragOptsOk o`, the logger, `defragHist`. `defragRes γ P b := True` for now (item B1). `dfgDir path j E h`:
+    `path = d/bn`, `osPathS R d qd j`, `osCallPerm (callKey R d) qr` (a share), `tmpNames j E 1 h`.
+- **Open items (blocking `defragBlocking`'s proof; `defragNonBlocking`'s shares B2-B5).**
+  - B1. `b.db`'s quarter is `srdRight`'s (`safeRangeDeleteMu`'s resource); `defragBlocking` takes no
+    `safeRangeDeleteMu` lock (Go), and a compaction holds a reader's share for its whole job, so the blocking swap
+    cannot hold `b.db` whole. Proposed: move the quarter to `b.defragMu`'s resource (`defragRes`), which both
+    defragmentations hold for the whole call (`createDefragTmpDB`'s `b.db.Path()` outside `b.mu` is under it too).
+  - B2. The mark sub-task's `swap_enter_inv` (WIP, `defrag-2a-mark`) takes the mark's writer half
+    (`ghostVar γ.dmark ½`, `srdRight`'s) and `dmarkOkAt` pins the mark's pointer to the current generation: the
+    blocking swap has no share of the mark. Proposed: the blocking swap leaves the mark alone (no pointer in the
+    mark, or a swap case that keeps the invariant's half), so `swap_enter_inv`/`swap_advance` need no mark share.
+  - B3. `kpOut` does not give the `readTx` fields `finishDefrag`'s second `readTx.reset()` writes (buffer, buckets
+    map, `WaitGroup`): `unsafeCommit`'s keep-open branch keeps them in the resume. Proposed: `kpOut` gives them
+    (reset) and its resume takes them back reset, `finishDefrag.spec`'s shape.
+  - B4. `defragOk` is not produced: `newBackend` drops `b.bopts`'s options after `Open` and initializes no
+    `defragMu`/`safeRangeDeleteMu` guard into `isBackend`; `defragSec`, `defragBlockingSec`, `isDefragActive` are
+    initialized (`InitLinked.lean`) but not in `backendInit`. Proposed: `New`'s post gives `defragOk γ P b`
+    (persistent; `isBackend` unchanged), `backendInit` the three metrics (`etc/gen-init.py`'s backend config).
+  - B5. `createDefragTmpDB.spec` asks the whole call permission `osCallPerm (callKey R d) 1`, which no caller
+    holding `bPath` (whose `nameAtF` holds a share) has, and gives no `PathFits tdbp` (`finishDefrag` needs
+    `nameAtFQ tdbp`). Proposed: its pre takes a share, its post `PathFits (child d bn)`.
+  - B6. `defragdb`'s `defragFits Dc`: no backend fact bounds the committed data's names and entries (`boltTx_fit`
+    has no `maxKeySize` bound, no bucket-name bound). Proposed: a `defragFits` conjunct in the plain commit
+    invariant's open case, from the batch transaction's put/create premises.
+- **Axioms.** None: no axiom states or reaches these specs and definitions; no trusted text touched.
+
+Decision: proposed (defrag-proof lead, landing 2a): `finishDefrag` proved and linked; the four specs and the items
+B1-B6 for review.
