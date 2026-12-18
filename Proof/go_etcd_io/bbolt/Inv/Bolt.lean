@@ -41,6 +41,9 @@ variable [sem : go.Semantics]
 /-- `B` is the database at `db` (persistent, agreeing). -/
 def dblAt (B : BNs) (db : Loc) : IProp GF := iprop(ghostMapElem B.dbl () DFrac.discard db)
 
+instance dblAt_persistent (B : BNs) (db : Loc) : Persistent (dblAt (GF := GF) B db) := by
+  unfold dblAt; infer_instance
+
 /-- `B`'s receipts' base (the opened file's txid) is `t0` and its file's inode `i` (persistent,
 agreeing; the inode since session bbolt-inv: what `boltIno` names, so that `Close` can give the
 file back, `DB.Close_own.spec`). -/

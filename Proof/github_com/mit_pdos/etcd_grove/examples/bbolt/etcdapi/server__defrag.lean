@@ -367,7 +367,7 @@ theorem server.defrag.wp_proof
     ipureintro; right; rfl
   subst hoe
   -- the path fits (`Open`'s success at the caller's holder), and so do its prefixes `dir/db` and `dir`
-  replace hfits : Fs.PathFits (Fs.child dir tmpName) := hfits
+  replace hfits : Fs.PathFits (Fs.child dir tmpName) := hfits.1
   try wp_auto
   ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false) $$ [Hgot]
   · simp only [bbolt.openGot]
@@ -431,7 +431,7 @@ theorem server.defrag.wp_proof
       Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗
       ⌜hd.cur !! dbName = some (.file c.i)⌝)) c.γ c.i (stEnd evs) $$ [Hst Hau]
   · simp only [bbolt.closeHold]; iframe
-  wp_apply (hDBClose _ odb c.γ c.i (stEnd evs)) $$ [$Hodb $Hino $Hcl $Hch] as %ce Hcr
+  wp_apply (hDBClose _ odb c.γ c.i (stEnd evs)) $$ [$Hodb $Hino $Hch $Hcl] as %ce ⟨-, Hcr⟩
   simp only [bbolt.closeGot, bbolt.closeErr]
   icases Hcr with (⟨%hce, Hcell, Hdq, %hdc⟩ | %hbad)
   rotate_left
@@ -448,7 +448,7 @@ theorem server.defrag.wp_proof
   -- `tmpdb.Close()` at the caller's holder with the synced writer right (R4): the copy durable
   ihave Hch2 : bbolt.closeHold (GF := GF) (.caller true) γt i' (stEnd evs) $$ [Htst Htwr]
   · simp only [bbolt.closeHold, ↓reduceIte]; iframe
-  wp_apply (hDBClose (.caller true) tdb γt i' (stEnd evs)) $$ [$Htdb $Htino $Htcl $Hch2] as %ce2 Hcr2
+  wp_apply (hDBClose (.caller true) tdb γt i' (stEnd evs)) $$ [$Htdb $Htino $Htcl $Hch2] as %ce2 ⟨-, Hcr2⟩
   simp only [bbolt.closeGot, bbolt.closeErr, ↓reduceIte]
   icases Hcr2 with (⟨%hce2, Hdur⟩ | %hbad)
   rotate_left

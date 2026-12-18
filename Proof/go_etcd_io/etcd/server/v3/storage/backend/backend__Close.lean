@@ -72,8 +72,8 @@ private theorem bbolt.kvGlue_DB__Close
     iunfold dbRestF at Hrest
     icases Hrest with ⟨%i, Hic, #Hino, Hcl, -, -⟩
     have h2 := h' (bbolt.CloseHold.caller false) db gd.names i D
-    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at h2
-    wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
+    simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at h2
+    wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err ⟨-, Hres⟩
     icases Hres with (⟨%He, Hf⟩ | %Hbad)
     rotate_left
     · exact absurd hne Hbad
@@ -210,8 +210,8 @@ private theorem bbolt.kvGlue_DB__CloseK
         imodintro
         iframe Hnc Hrc
     have h' := h (bbolt.CloseHold.inv true iprop(recClosedAt γ C)) db gd.names i C
-    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
-    wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
+    simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
+    wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err ⟨-, Hres⟩
     icases Hres with (⟨%He, Hrc⟩ | %Hbad)
     rotate_left
     · exact absurd hne Hbad

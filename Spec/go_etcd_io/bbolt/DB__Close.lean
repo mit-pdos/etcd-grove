@@ -38,7 +38,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.Close()`, its one spec** (#88, coordinator-E 7449513246; a case split on the holder `hd`
 of the other half of the committed data, `CloseHold`, `ApiClose.lean`, as `Open.spec` over
-`OpenHold`). The caller holds the closer token (`boltCloser`, from `Open`: so no other thread closes
+`OpenHold`). The caller holds the closer token (`closeTok`: but at `closed`) (`boltCloser`, from `Open`: so no other thread closes
 the database under its owner; Go lets any goroutine close it any number of times) and what the holder
 says of the committed data `D` (`closeHold`). `Close` syncs the file first unless the options say `NoSync`
 (`db.go:891`; the fork's `f55d3ca`: a commit that failed at `maxBytes` can leave unsynced pages and an announced
@@ -77,14 +77,19 @@ locks and closes the database (every later `Begin` fails). Outcomes: `nil` and w
   invariant), which `Close` holds at its commit point; `nc = false` is the plain update.
 - **`tok`** (session S3f; `Open`'s error exits after the database is built, which close it while
   keeping the client's `boltState`, needed right after): the closer token alone; nothing is said of
-  the file or the error (`closeGot`, `closeErr` are `True`). -/
+  the file or the error (`closeGot`, `closeErr` are `True`).
+- **`closed`** (2026-12-18, #92 landing 2a, SpecPlan's `dbClosed` case): in place of the closer token
+  (`closeTok`), the database closed already (`dbClosed γ`): `Close` takes the three locks, finds
+  `opened` false and returns `nil` (Go's `db.close()` of a closed database, `db.go:923`).
+Every `Close` gives `dbClosed γ`, on success and on an error alike (`close` runs whatever the sync's
+outcome, so the database is closed either way). -/
 abbrev DB.Close.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hd : CloseHold GF) (db : Loc) (γ : BoltName)
     (i : Ino) (D : Data),
-  {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ boltCloser γ ∗ closeHold hd γ i D }}
+  {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ closeTok hd γ ∗ closeHold hd γ i D }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ closeGot hd i D) ∨ closeErr hd }}
+  {{ (err : GoInterface), RET #err; dbClosed γ ∗
+      ((⌜err = GoInterface.nil⌝ ∗ closeGot hd i D) ∨ closeErr hd) }}
 
 end spec
 

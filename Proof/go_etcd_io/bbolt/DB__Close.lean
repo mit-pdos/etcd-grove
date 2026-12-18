@@ -289,9 +289,10 @@ private theorem DB.Close.wp_core
     {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗
         closeCommit γ i D Q s ∗ (⌜s = false⌝ ∨ boltWrDef (bnsOf γ.gs γ.lvl) 1 s) }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜¬ FsNoErr⌝ }} := by
+    {{ (err : GoInterface), RET #err; dbClosed γ ∗ ((⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜¬ FsNoErr⌝) }} := by
   wp_start as ⟨#Hdb, #Hino, Hst, Hclo, Hcc, Hwr⟩
   iunfold boltCloser at Hclo
+  icases Hclo with ⟨Hclo, %dbc, #Hdbc, Hph⟩
   unfold isBolt isBoltDef isBoltP
   icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, #Hslot⟩
   -- the inode
@@ -307,7 +308,7 @@ private theorem DB.Close.wp_core
   ihave #Hmode := isBoltCoreP_mode _ _ _ _ _ _ $$ Hcore
   ihave #Hsy := bMode_bSyncs _ _ _ _ _ $$ Hmode
   unfold isBoltCoreP
-  icases Hcore with ⟨-, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
+  icases Hcore with ⟨#Hdbl, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, -, #Hpi, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hfix' := Hfix
@@ -330,7 +331,7 @@ private theorem DB.Close.wp_core
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
   imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo Hwr]
-    with ⟨%w, Hwo, Hclo, Hclo4, %Hwok⟩
+    with ⟨%w, Hwo, Hclo, Hclo4, Hdc, %Hwok⟩
   · iframe; iframe #
   obtain ⟨Hwok, hsw⟩ := Hwok
   try wp_auto
@@ -465,6 +466,8 @@ private theorem DB.Close.wp_core
   · iframe Hcls Hcls'; iframe; iframe #
   iunfold dbPathLk at Hpath
   icases Hpath with ⟨Hpath, Htok, -⟩
+  ihave Hpath := path_join (bnsOf γ.gs γ.lvl) db dbc p.path γ.path $$ [Hpath Hph]
+  · iframe Hpath Hph; iframe #
   iunfold fileOwn at Hfo
   icases Hfo with ⟨%inner, #Hfi, Hfdf, #Hfnm, #Hfnmb, #Hapf, #Hsysf⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hfi with ⟨-, %hfnn⟩
@@ -530,6 +533,8 @@ private theorem DB.Close.wp_core
       iframe
     try wp_auto
     iapply HΦ
+    isplitl [Hdc]
+    · iunfold dbClosed; iexact Hdc
     iright; ipureintro; exact hne
   -- no error: the sync's error is `nil`, `close` gives the `OsMeta` back
   have he : e = interface.nil := Classical.byContradiction fun h => hse h hne
@@ -742,6 +747,8 @@ private theorem DB.Close.wp_core
     iframe
   try wp_auto
   iapply HΦ
+  isplitl [Hdc]
+  · iunfold dbClosed; iexact Hdc
   ileft
   isplitr
   · ipureintro; rfl
@@ -756,12 +763,13 @@ theorem DB.Close.wp_proof
     (hOwnedM : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
     (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      fdatasync.spec (GF := GF) (hG := hG)) :
+      fdatasync.spec (GF := GF) (hG := hG))
+    (hClosed : DB.close.spec_closed (GF := GF) (hG := hG)) :
     DB.Close.spec (GF := GF) (hG := hG) := by
   intro _ _ _ hd db γ i D
   cases hd with
   | caller sd =>
-    simp only [closeHold, closeGot, closeErr]
+    simp only [closeTok, closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hwr⟩ HΦ
     have hsplit : boltState (GF := GF) γ 1 D ⊣⊢
         boltState γ (1 : Qp).half D ∗ boltState γ (1 : Qp).half D := by
@@ -782,7 +790,7 @@ theorem DB.Close.wp_proof
     iapply HΦ
     cases sd <;> (simp only [closeOut, Bool.false_eq_true, ↓reduceIte]; iexact Hpost)
   | inv nc Q =>
-    simp only [closeHold, closeGot, closeErr]
+    simp only [closeTok, closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hau⟩ HΦ
     ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
     iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q false $$ [Hdb Hino Hst Hclo Hcc]
@@ -792,14 +800,28 @@ theorem DB.Close.wp_proof
     iapply HΦ
     iexact Hpost
   | tok =>
-    simp only [closeHold, closeGot, closeErr]
+    simp only [closeTok, closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, -, Hclo, -⟩ HΦ
     iapply DB.Close.wp_tok hOwned hSyncR db γ $$ [Hclo]
     · iframe; iframe #
     inext
-    iintro %err -
+    iintro %err Hdc
     iapply HΦ
+    iframe Hdc
     iright
+    itrivial
+  | closed =>
+    simp only [closeTok, closeHold, closeGot, closeErr]
+    iintro %Φ ⟨#Hdb, -, Hdc, -⟩ HΦ
+    iapply DB.Close.wp_closed hClosed db γ $$ [Hdc]
+    · iframe; iframe #
+    inext
+    iintro %err ⟨%he, Hdc⟩
+    iapply HΦ
+    iframe Hdc
+    ileft
+    isplitr
+    · ipureintro; exact he
     itrivial
 
 end proof
