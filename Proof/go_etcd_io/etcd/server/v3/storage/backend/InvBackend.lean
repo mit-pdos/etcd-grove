@@ -2457,14 +2457,54 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
     Persistent (cmtNames (GF := GF) γ gm gc) := by
   unfold cmtNames; infer_instance
 
+/-- The namespace of the opener's quarter of a crash-mode backend's current file, parked (`tagIno`). -/
+abbrev inoMN : Namespace := bN.@"inom"
+
+/-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or (#92 landing 2b-1, 2026-12-18; until
+then that the crash record's file `i0` was the database's inode, `boltIno`, now inside the commit invariant's record,
+`dbCrashKeep`) that the opener's quarter of the database's current file (`inoCur γd ¼`, Amendment 3 (d)) is parked
+at `i0`, the file the crash-mode open opened, in an invariant of its own: so whoever holds another share of the
+current file, or the commit invariant's crash cases (each with its quarter), learns that the file is `i0`
+(`tagIno_agree`). In 2b-1 nothing renames a crash-mode backend's file, so the quarter stays parked for the backend's
+life; 2b-2's crash swap replaces this with a quarter the opener takes (Amendment 3 (b)). -/
+def tagIno (γd : VDB) : Option Fs.Ino → IProp GF
+  | none => iprop(True)
+  | some i0 => iprop(inv inoMN (inoCur γd (1 : Qp).half.half i0))
+
+instance tagIno_persistent (γd : VDB) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
+  cases t <;> unfold tagIno <;> infer_instance
+
+/-- Two shares of the current file agree, kept. -/
+theorem inoCur_agree' (γv : VDB) (q1 q2 : Qp) (a b : Fs.Ino) :
+    inoCur (GF := GF) γv q1 a ∗ inoCur γv q2 b ⊢ inoCur γv q1 a ∗ inoCur γv q2 b ∗ ⌜a = b⌝ := by
+  unfold inoCur
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %H
+  iframe H1 H2
+  ipureintro; exact H.2
+
+/-- (#92 landing 2b-1) **The parked quarter agrees**: with the tag at `i0`, any share of the current file is at `i0`. -/
+theorem tagIno_agree (γd : VDB) (i0 i : Fs.Ino) (q : Qp) (E : CoPset) (hE : (↑inoMN : CoPset) ⊆ E) :
+    tagIno (GF := GF) γd (some i0) ∗ inoCur γd q i ⊢ |={E}=> inoCur γd q i ∗ ⌜i = i0⌝ := by
+  unfold tagIno
+  iintro ⟨#Hinv, Hi⟩
+  iinv Hinv with Hb Hclose <;> try exact hE
+  icases Hb with >Hb
+  icases inoCur_agree' γd _ _ i i0 $$ [$Hi $Hb] with ⟨Hi, Hb, %h⟩
+  imod Hclose $$ [Hb] with -
+  · inext; iexact Hb
+  imodintro
+  iframe Hi
+  ipureintro; exact h
+
 /-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
-(#92 landing 2b-1, 2026-12-18: the inode `i0` vestigial, the file the open opened, see `BModeF.at`; until then with
-`tagIno`, that the generation's file is `i0`; the file is now the generation's, `inoCur`); read-only under the name `γ.txb` names, beside the name `gk` of the crash record's token
+over the file `i0` (the file the open opened: see `BModeF.at`; #92 landing 2b-1: the opener's quarter of the current
+file parked at it, `tagIno`); read-only under the name `γ.txb` names, beside the name `gk` of the crash record's token
 (`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
 tags of one backend agree (`bModeTag_agree`). -/
 def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
   iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName) ∗ tagIno γ.db t)
 
 instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
   unfold bModeTag; infer_instance
@@ -2473,7 +2513,7 @@ instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bMo
 theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
     bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
   unfold bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -2485,7 +2525,7 @@ theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
 theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
     dpdPlain (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t = none⌝ := by
   unfold dpdPlain bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -2496,14 +2536,14 @@ theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
 /-- (#92 landing 2a) The plain tag gives the plain marker. -/
 theorem bModeTag_dpdPlain (γ : BNames) : bModeTag (GF := GF) γ none ⊢ dpdPlain γ := by
   unfold bModeTag dpdPlain
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
   iexists gm, gc, gt, gk, gic, gout
   iframe Hn Ht
 
 /-- (#92 landing 2a) A crash tag gives the crash marker. -/
 theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (some i) ⊢ dpdCrash γ := by
   unfold bModeTag dpdCrash
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
   iexists gm, gc, gt, gk, gic, gout, i
   iframe Hn Ht
 
@@ -2511,7 +2551,7 @@ theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (s
 theorem dpdCrash_tag (γ : BNames) (t : Option Fs.Ino) :
     dpdCrash (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t.isSome⌝ := by
   unfold dpdCrash bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, %i, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, %i, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -3428,7 +3468,7 @@ theorem kbCmtLaw_of_ic (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data 
 crash record of the file `i0` holds the half, with the client's payload `KB Dl Dn`: timeless (the invariant's
 content is opened under a later), with its step law, at the program's later credits (the crash laws'); and the
 name `γt` of the token that closes the commit invariant on its crashed side (`cmtInvKc`; K-10: the generation's
- handler holds it, the caller chooses the name). (d6 (3b), 2026-12-07) The certificate `IC Dn S` relational, and
+crash handler holds it, the caller chooses the name). (d6 (3b), 2026-12-07) The certificate `IC Dn S` relational, and
 the client's sync output `Out` (`kbSyncI`) saved at `gout`. -/
 inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
   | plain : BMode hlc GF
@@ -3445,13 +3485,14 @@ inductive BModeF (hlc : HasLC) (GF : BundledGFunctors) where
       (gic gout : GName) (γt : GName) (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) :
       BModeF hlc GF
 
-/-- The mode at the inode `i0`. (#92 landing 2b-1, 2026-12-18) **The inode is vestigial**: `BMode.crash`'s `i0`, and
-the mode tag's `some i0` (`tagOf`, `bModeTag`), are the file the open opened, a historical fact nothing reads as the
-backend's current file any more. Until 2b-1 the commit invariant's crash cases were at this inode for the backend's
-whole life (`cmtBodyK … i0`) and the tag said the generation's file was it (`tagIno`); the current file is now the
-generation's (`inoCur`, Amendment 3 (a)), and what the tag means is the crash flag (`tagOf.isSome`). The field and the
-argument are kept only so that the ~270 `md.at i0` and ~190 tag sites keep their text. Cleanup task
-(`notes/defrag-proof/plan.md`, "Landing 2b-1"): remove them (the tag a `Bool`, `BModeF` the mode). -/
+/-- The mode at the inode `i0`. (#92 landing 2b-1, 2026-12-18) **The inode is vestigial in the mode**: `BMode.crash`'s
+`i0` is the file the open opened, which nothing in the mode or the commit invariant reads as the backend's current file
+any more. Until 2b-1 the commit invariant's crash cases were at this inode for the backend's whole life
+(`cmtBodyK … i0`); the current file is now the generation's (`inoCur`, Amendment 3 (a)). The field and the argument
+are kept only so that the ~270 `md.at i0` sites keep their text. What still names the opened file is the tag's
+`some i0` (`bModeTag`'s `tagIno`: the opener's quarter of the current file parked at it, which the crash law and the
+closed file's take need, as the name the open opened names it). Cleanup task (`notes/defrag-proof/plan.md`, "Landing
+2b-1"): remove the mode's field (`BModeF` the mode) once 2b-2's take replaces the parked quarter. -/
 def BModeF.at : BModeF hlc GF → Fs.Ino → BMode hlc GF
   | .plain, _ => .plain
   | .crash KB IC Out gic gout γt h hK, i0 => .crash i0 KB IC Out gic gout γt h hK

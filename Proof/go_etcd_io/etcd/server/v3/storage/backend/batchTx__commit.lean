@@ -450,7 +450,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hsp with ⟨Hi, #Hlb⟩
-        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt D S n F hA hE $$
+        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S n F hA hE $$
           [$Hinv $Hgc $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc]
         have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
           (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
@@ -472,7 +472,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         icases Hsp with ⟨Hsp, HF⟩
-        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt D S F hE $$
+        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S F hE $$
           [$Hinv $Hgc $Hs $Hopn $Hsp $HF $Hcert $Hlc]
         have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
           (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
@@ -519,7 +519,7 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
       obtain ⟨hgn, -, -⟩ := hgd
       subst hgn
-      imod cmtK_arm_noop nex hfs γ P W Pk Pkh Pr Hk i0 gd KB IC Out gic gout γt C n F hA $$
+      imod cmtK_arm_noop nex hfs γ P W Pk Pkh Pr Hk gd KB IC Out gic gout γt C n F hA $$
         [$Hinv $Hgc $Hs $Hopn $Hi $Hlb] Hnc with ⟨Hnc, Hgc, Hs, Hopn, Hi, #Hlb'⟩
       imodintro
       iframe Hnc Hopn Hi Hlb'
@@ -557,7 +557,7 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       icases ownDBN_open db0 γ.db nm C0 $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
       obtain ⟨hgn, -, -⟩ := hgd
       subst hgn
-      imod cmtK_sync nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt tx D S G $$ [$Hinv $Hgc $Hopn $Hl] Hnc with
+      imod cmtK_sync nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt tx D S G $$ [$Hinv $Hgc $Hopn $Hl] Hnc with
         ⟨Hnc, Hgc, Hopn, Hl, #Hout⟩
       imodintro
       iframe Hnc Hopn

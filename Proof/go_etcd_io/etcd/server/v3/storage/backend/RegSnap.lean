@@ -151,7 +151,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hh, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %io, Hq, Hh, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · iexfalso
     iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
@@ -165,13 +165,13 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
   icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
   imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
   ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
-  imod Hclose $$ [Hh HK Hlast Hc Hm Hes HR HsR2 HsQ2 Hct] with -
+  imod Hclose $$ [Hq Hh HK Hlast Hc Hm Hes HR HsR2 HsQ2 Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists Dc, Dl
-    iframe Hh HK Hlast Hfk0 Hct
+    iexists Dc, Dl, io
+    iframe Hq Hh HK Hlast Hfk0 Hct
     iunfold cmtRegs
     iexists gm, gc, c, M.insert i (γR, γΨ, c)
     iframe Hn Hc Hm
@@ -202,7 +202,11 @@ theorem reg_registerM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
     cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   cases md with
-  | plain => exact (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
+  | plain =>
+    unfold cmtInvMH
+    iintro ⟨⟨#Hc, -⟩, Ho, HR, #Hw⟩
+    iapply (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
+    iframe Hc Ho HR Hw
   | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q (Hk := Hk)
 
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the

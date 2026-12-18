@@ -41,7 +41,7 @@ counter up by one (as `kvGlue_Tx__Commit_kv`'s ordinary case). -/
 theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
-    (i0 : Fs.Ino) (gd : Gen)
+    (gd : Gen)
     (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
@@ -62,7 +62,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -103,12 +103,13 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+    imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
       iunfold cmtBodyLast
       ileft
-      iexists D, Dl
+      iexists D, Dl, i0
+      iframe Hq
       iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db gd.names i0 Dl D ν'
@@ -132,12 +133,13 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
     imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $Hlc $HK $Hlast $Hi] with ⟨HK, Hlast, Hi⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+    imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
       iunfold cmtBodyLast
       ileft
-      iexists S, (if S = D then Dl else D)
+      iexists S, (if S = D then Dl else D), i0
+      iframe Hq
       iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putStep γ.db gd.names i0 Dl D S ν'
@@ -162,7 +164,7 @@ record's. -/
 theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
-    (i0 : Fs.Ino) (gd : Gen)
+    (gd : Gen)
     (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γt : GName) (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
@@ -178,7 +180,7 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -205,12 +207,13 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     rw [Iris.Std.LawfulSet.mem_diff] at hx ⊢
     exact ⟨CoPset.mem_full, hx.2⟩
   imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-  imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+  imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists C, Dl
+    iexists C, Dl, i0
+    iframe Hq
     iframe HK Hlast Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db gd.names i0 Dl C ν'
@@ -237,7 +240,7 @@ rules out the stopped side. -/
 theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
-    (i0 : Fs.Ino) (gd : Gen)
+    (gd : Gen)
     (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat) :
@@ -253,7 +256,7 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -288,12 +291,13 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
   iunfold kbSyncI at Hsync
   icases Hsync with #Hsync
   imod Hsync $$ %Dl %D HK with ⟨HK, #Hout⟩
-  imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+  imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
   · inext
     ileft
     iunfold cmtBodyLast
     ileft
-    iexists D, D
+    iexists D, D, i0
+    iframe Hq
     iframe HK Hlast Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db gd.names i0 D D ν
@@ -319,7 +323,7 @@ stays beside the record). -/
 theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
-    (i0 : Fs.Ino) (gd : Gen)
+    (gd : Gen)
     (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data)
@@ -339,7 +343,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, %i0, Hq, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -380,12 +384,13 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hc' Hhole HK Hlast Hregs Hct] with -
+    imod Hclose $$ [Hq Hh Hc' Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
       iunfold cmtBodyLast
       ileft
-      iexists D, Dl
+      iexists D, Dl, i0
+      iframe Hq
       iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db gd.names i0 Dl D ν'
@@ -409,14 +414,15 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $Hlc $HK $Hlast $HF] with ⟨HK, -, HF⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
     icases recTokF_halves γ $$ Hct with ⟨Hct, Hct2⟩
-    imod Hclose $$ [Hh Hc' Hhole HK Hct2] with -
+    imod Hclose $$ [Hq Hh Hc' Hhole HK Hct2] with -
     · inext
       ileft
       iunfold cmtBodyLast
       iright
       iframe Hbs
       ileft
-      iexists (if S = D then Dl else D), S
+      iexists (if S = D then Dl else D), S, i0
+      iframe Hq
       iframe HK Hct2
       iapply dbCrashKeep_putStep γ.db gd.names i0 Dl D S ν'
       iframe Hhole
