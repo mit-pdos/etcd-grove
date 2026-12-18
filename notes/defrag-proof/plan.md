@@ -1235,3 +1235,30 @@ commit invariant (`cmtInvKcH`'s stopped case, `recTok γ`) by the `.inv` atomic 
 **Spec impact.** No proved spec is weakened. `cmtBodyK`/`cmtBodyLast` gain a disjunct (proof definitions inside
 `isBackend`'s commit invariant, so fingerprints move: reported to coordinator-E before the landing, no `--update`).
 `bbolt.DB.Close.spec`'s `.inv` mode is used as is. A finding that contradicts this stops the stage and is reported.
+
+### Stage 2 as built (2026-12-19; amendments 1 and 2 in the ledger)
+
+Built on `defrag-crash3/2026-12-19` in three commits (`86d345a88eb` steps 1–2, `eee6935e115` (A), `60ef7cb9dcb` (B),
+(C)); +1233/−376 lines of proof against `96fc307023d` (under the 2,500 bound; estimate 1100–2300).
+
+- **Steps 1–2 (amendment 1).** The swapping case `cmtSwapL`/`cmtSwapK` in `cmtBodyK`/`cmtBodyLast` (live ∨ swapping ∨
+  stopped); the record kept without its share of `genCur` (`dbSwapRec`); the generation pinned by the swap's data,
+  retyped (`swpGen`, `ghostVar_retype`); every destructuring handles the case.
+- **(A) The mark in crash mode.** The live case holds `dmarkOk γ P Dc` (after `recTokF γ`), the stopped case
+  `dmarkStop γ ∨ crashed` (after `bStopped γ`: `cmtKc_untake` puts a crashed-side take back without the halves).
+  `dpdHalf` has no mode disjunct (`dpdPlain`/`dpdCrash` deleted); the commit glue's `md.tagOf.isNone` branches are gone;
+  crash `cmtK_commitAU`/`cmtK_stopAU` step the mark as the plain commit point does. A safe-range delete opens the crash
+  invariant, so `dpdHalf_del`/`fkHalf_dl`/`batchGhost_step_dl` are crash-token updates and `UnsafeDelete` takes the token
+  (`wp_ncfupd`). The fresh halves are in `cmtFresh` (both modes).
+- **(B) The crash swap laws** (`SwapLawsK.lean`, new, defs tier): `swap_enter_invK` (the record's committed data agreed
+  with the batch lock's by bbolt's halves; `genCur_set3` to `none`; `swpGen (D, gd, false)`; `recTokF` halved),
+  `swap_back_ownK` (before `Close`), `swap_closeK` (the swapping-case variant of `kvGlue_DB__CloseK`: bbolt's
+  `DB.Close.spec` at `.inv true`, unchanged; the update takes the record from the case and leaves the old file durable
+  at `D`, `swpGen` to `(D, gd, true)`), `swap_renameK` (the rename's step of `swap_advance`: `inoHold_swap`'s four
+  quarters to the renamed file `i1`, the case's file `i` swapped for `dbFileDurC i1 D`). Amendment 2: `swpGen` carries
+  the closed bit, which tells `swap_back_ownK` (record) from `swap_renameK` (file).
+- **(C) The keep-open stop's crash entry.** `kpOut` needed no change (in crash mode the keep-open stop is an ordinary
+  commit and leaves `ownDBN`); `swap_enter_invM` enters the swap in either mode (`swpHeld` the mode's part).
+- **Not built (stage 3).** The reopen's step of `swap_advance` (the case back to live with crash `Open`'s new record at
+  `i1`): it needs `Open`'s record handoff at its commit point (`recInv`'s pattern), part of `finishDefrag`'s crash path.
+  No stage 3 caller exists yet for `swap_back_ownK`, `swap_closeK`, `swap_renameK`, `swap_enter_invM`.
