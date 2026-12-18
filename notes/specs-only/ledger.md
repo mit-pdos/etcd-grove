@@ -60945,3 +60945,27 @@ assumes `CreateBucketIfNotExists` has an error arm for a name over `MaxKeySize`.
   (`fileHolds`' root leaf elements carry `entryBytesFit` as every leaf's do). Both untrusted (no axiom states them;
   `etc/tcb-baseline.txt` names neither). `catchUpDefrag`'s proof then needs no new error path (the name is accepted).
 - Consequence: `catchUpOk` keeps its clause; `defragNonBlocking` stays unproved (it cannot produce the clause at `Dc`).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: bbolt's loan law, a rollback-only writer (`boltTxRb`, `boltTx_rb`, `putLoan_rb`), `Tx.Rollback.spec`'s `rb` arm (branch `defrag-2abis/2026-12-18`; the "What would make the alternative provable" of the finding "B6's alternative fails")
+
+- **Specs.** `Spec/go_etcd_io/bbolt/Api.lean`: new `boltTxRb tx γ T` (a live writer whose loans may have been given
+  back, which can only be rolled back), new laws `boltTx_rb` (`boltTx tx γ 1 T ⊢ boltTxRb tx γ T`, for a writer) and
+  `putLoan_rb` (`boltTxRb tx γ T ∗ putLoan tx γ v dv vb ⊢ |==> v ↦*{dv} vb ∗ boltTxRb tx γ T`).
+  `Tx.Rollback.spec` gains a binder `rb : Bool` after `c`: its precondition is `if c then txClosed tx else if rb then
+  boltTxRb tx γ T else boltTx tx γ 1 T`, its post unchanged (the `rb` arm returns what the writer arm returns: nil,
+  `txDone`, the writer right). Internal: `Tx.close_w.spec` gains `rb : Bool` (`if rb then wtxEndRb … else wtxEnd …`),
+  `txs_close` takes the ledger given back (`loansBack`).
+- **Defect.** `defragdb` (`backend.go:805`) rolls back the read transaction `tx` before the temporary writer `tmptx`
+  (defer order), while every value `tmptx`'s `Put`s hold is lent from `tx` (`putLoan`), given back only by
+  `putLoan_done` from `txDone tmptx`. The spec could not express Go's fact that a writer's `Rollback` never reads its
+  borrowed values.
+- **Change.** The writer's loan ledger is held in the writer's state (`loanL`, the bytes of every lent slice); the
+  rollback-only writer holds it in its given-back form (`loansBack`, every loan's bytes or the caller's half token),
+  from which each `putLoan` takes its bytes. `Rollback`'s writer proof runs over the rollback-only form for both arms.
+- **Polarity.** A new arm of a proved spec's precondition (a strengthening; the existing arms unchanged); new laws;
+  no existing bbolt spec weakened (`boltTx`, `putLoan`, `putLoan_done`, `Commit`, `Put`, the read path untouched). No
+  axiom states `Tx.Rollback.spec`, `close_w.spec` or the loan predicates; untrusted.
+- **Crash and m1 files.** None (Rollback's callers take one more `false`: backend `defragdb`,
+  `defragdbAndTrackLastKeys`, `catchUpDefrag`, `snapshot.Close`, `batchTxBuffered.unsafeCommit`; etcdapi `rollback`).
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "build the bbolt loan law"); applied, untrusted.
