@@ -33,11 +33,11 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
     (hBK : mvcc.BytesToBucketKey.spec (GF := GF) (hG := hG))
     (hWrite : hash.crc32.digest.Write.spec (GF := GF) (hG := hG)) :
     mvcc.kvHasher.WriteKeyValue.spec (GF := GF) (hG := hG) := by
-  intro hp h keep dq K key val k v dk dv
+  intro hp h keep dq K key val k v dk dv bs
   wp_start as ⟨Hh, Hok, %Hk, Hkeep, Hkey, Hval⟩
   obtain ⟨⟨r, rest, rfl, hrest, hr1, hr2⟩, hkeep⟩ := Hk
-  iunfold mvcc.kvHasherOk at Hok
-  icases Hok with ⟨%d, %tab, %c, %Hhash, Hd, #Ht⟩
+  iunfold mvcc.kvHasherAt at Hok
+  icases Hok with ⟨%d, %tab, %Hhash, Hd, #Ht⟩
   ihave #Hc32 : isPkgInit (PROP := IProp GF) pkg_id.hash.crc32 $$ []
   · iPkgInit
   wp_auto
@@ -46,13 +46,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
   rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
   wp_auto
   wp_apply hGT
-  cases (mvcc.revOf ({ Main' := h.revision' + W64 1, Sub' := 0 } : Revision)).gt (mvcc.revOf (mvcc.revVal r))
+  cases hgU : (mvcc.revOf ({ Main' := h.revision' + W64 1, Sub' := 0 } : Revision)).gt (mvcc.revOf (mvcc.revVal r))
   · -- not above the hasher's revision: skipped
     wp_auto
     iapply HΦ
     iframe Hh Hkeep Hkey Hval
-    iunfold mvcc.kvHasherOk
-    iexists d, tab, _
+    rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+    iunfold mvcc.kvHasherAt
+    iexists d, tab
     iframe Hd Ht
     ipureintro; exact Hhash
   wp_auto
@@ -60,7 +61,7 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
   rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
   wp_auto
   wp_apply hGT
-  generalize (mvcc.revOf ({ Main' := h.compactRevision' + W64 1, Sub' := 0 } : Revision)).gt
+  generalize hgL : (mvcc.revOf ({ Main' := h.compactRevision' + W64 1, Sub' := 0 } : Revision)).gt
     (mvcc.revOf (mvcc.revVal r)) = g
   cases g
   · wp_auto
@@ -68,8 +69,9 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
     · wp_if_destruct
       · iapply HΦ
         iframe Hh Hkeep Hkey Hval
-        iunfold mvcc.kvHasherOk
-        iexists d, tab, _
+        rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+        iunfold mvcc.kvHasherAt
+        iexists d, tab
         iframe Hd Ht
         ipureintro; exact Hhash
       · rw [Hhash]
@@ -83,10 +85,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
         · iframe Ht; iframe
         iapply HΦ
         iframe Hh Hkeep Hkey Hval
-        iunfold mvcc.kvHasherOk
-        iexists d, tab, _
-        iframe Hd Ht
-        ipureintro; exact Hhash
+        rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+        iunfold mvcc.kvHasherAt
+        iexists d, tab
+        iframe Ht
+        isplitr
+        · ipureintro; exact Hhash
+        iExactEq Hd
+        simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
     · rw [Hhash]
       wp_auto
       wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
@@ -98,10 +104,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
       · iframe Ht; iframe
       iapply HΦ
       iframe Hh Hkeep Hkey Hval
-      iunfold mvcc.kvHasherOk
-      iexists d, tab, _
-      iframe Hd Ht
-      ipureintro; exact Hhash
+      rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+      iunfold mvcc.kvHasherAt
+      iexists d, tab
+      iframe Ht
+      isplitr
+      · ipureintro; exact Hhash
+      iExactEq Hd
+      simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
   · wp_auto
     -- `h.exactKeep || len(h.keep) > 0` (etcd-io/etcd#22515): with the flag, the keep filter whatever
     -- `keep`'s size
@@ -116,8 +126,9 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
         · wp_if_destruct
           · iapply HΦ
             iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
+            rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+            iunfold mvcc.kvHasherAt
+            iexists d, tab
             iframe Hd Ht
             ipureintro; exact Hhash
           · rw [Hhash]
@@ -131,10 +142,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
             · iframe Ht; iframe
             iapply HΦ
             iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
+            rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+            iunfold mvcc.kvHasherAt
+            iexists d, tab
+            iframe Ht
+            isplitr
+            · ipureintro; exact Hhash
+            iExactEq Hd
+            simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
         · rw [Hhash]
           wp_auto
           wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
@@ -146,19 +161,24 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
           · iframe Ht; iframe
           iapply HΦ
           iframe Hh Hkeep Hkey Hval
-          iunfold mvcc.kvHasherOk
-          iexists d, tab, _
-          iframe Hd Ht
-          ipureintro; exact Hhash
+          rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+          iunfold mvcc.kvHasherAt
+          iexists d, tab
+          iframe Ht
+          isplitr
+          · ipureintro; exact Hhash
+          iExactEq Hd
+          simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
       · iapply HΦ
         iframe Hh Hkeep Hkey Hval
-        iunfold mvcc.kvHasherOk
-        iexists d, tab, _
+        rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+        iunfold mvcc.kvHasherAt
+        iexists d, tab
         iframe Hd Ht
         ipureintro; exact Hhash
     · (try wp_auto)
       rw [hkeep]
-      wp_apply (wp_map_len keep K dq) $$ [$Hkeep] as Hkeep
+      wp_apply (wp_map_len_lt keep K dq) $$ [$Hkeep] as ⟨Hkeep, %Hsz⟩
       wp_if_destruct
       · rw [hkeep]
         wp_apply (wp_map_lookup2 Revision.ty (go.GoType.StructType []) keep K (mvcc.revVal r) dq)
@@ -168,8 +188,9 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
           · wp_if_destruct
             · iapply HΦ
               iframe Hh Hkeep Hkey Hval
-              iunfold mvcc.kvHasherOk
-              iexists d, tab, _
+              rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+              iunfold mvcc.kvHasherAt
+              iexists d, tab
               iframe Hd Ht
               ipureintro; exact Hhash
             · rw [Hhash]
@@ -183,10 +204,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
               · iframe Ht; iframe
               iapply HΦ
               iframe Hh Hkeep Hkey Hval
-              iunfold mvcc.kvHasherOk
-              iexists d, tab, _
-              iframe Hd Ht
-              ipureintro; exact Hhash
+              rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+              iunfold mvcc.kvHasherAt
+              iexists d, tab
+              iframe Ht
+              isplitr
+              · ipureintro; exact Hhash
+              iExactEq Hd
+              simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
           · rw [Hhash]
             wp_auto
             wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
@@ -198,22 +223,28 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
             · iframe Ht; iframe
             iapply HΦ
             iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
+            rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+            iunfold mvcc.kvHasherAt
+            iexists d, tab
+            iframe Ht
+            isplitr
+            · ipureintro; exact Hhash
+            iExactEq Hd
+            simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
         · iapply HΦ
           iframe Hh Hkeep Hkey Hval
-          iunfold mvcc.kvHasherOk
-          iexists d, tab, _
+          rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+          iunfold mvcc.kvHasherAt
+          iexists d, tab
           iframe Hd Ht
           ipureintro; exact Hhash
       · wp_if_destruct
         · wp_if_destruct
           · iapply HΦ
             iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
+            rw [mvcc.kvHashOut, if_neg (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word)), List.append_nil]
+            iunfold mvcc.kvHasherAt
+            iexists d, tab
             iframe Hd Ht
             ipureintro; exact Hhash
           · rw [Hhash]
@@ -227,10 +258,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
             · iframe Ht; iframe
             iapply HΦ
             iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
+            rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+            iunfold mvcc.kvHasherAt
+            iexists d, tab
+            iframe Ht
+            isplitr
+            · ipureintro; exact Hhash
+            iExactEq Hd
+            simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
         · rw [Hhash]
           wp_auto
           wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
@@ -242,10 +277,14 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
           · iframe Ht; iframe
           iapply HΦ
           iframe Hh Hkeep Hkey Hval
-          iunfold mvcc.kvHasherOk
-          iexists d, tab, _
-          iframe Hd Ht
-          ipureintro; exact Hhash
+          rw [mvcc.kvHashOut, if_pos (by rw [mvcc.kvHashWk_iff]; unfold mvcc.kvHashW; first | (simp_all; done) | (simp_all <;> word))]
+          iunfold mvcc.kvHasherAt
+          iexists d, tab
+          iframe Ht
+          isplitr
+          · ipureintro; exact Hhash
+          iExactEq Hd
+          simp only [_root_.Perennial.hash.crc32.crc32c_append, List.append_assoc]
 
 end proof
 

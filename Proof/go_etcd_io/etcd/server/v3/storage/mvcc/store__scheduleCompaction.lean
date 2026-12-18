@@ -340,7 +340,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   (try wp_auto)
   -- `h.exactKeep = exactKeep`: the hasher with the flag set (`kvHasherOk` reads only its `hash`)
   ihave Hok : mvcc.kvHasherOk ({ hv with exactKeep' := eb } : kvHasher) $$ [Hok]
-  · iExactEq Hok; rfl
+  · iunfold mvcc.kvHasherOk; iexists []; iExactEq Hok; rfl
   have Hhv : ({ hv with exactKeep' := eb } : kvHasher).keep' = hk := Hhv.2.2
   generalize ({ hv with exactKeep' := eb } : kvHasher) = hv at Hhv ⊢
   wp_apply wp_slice_make2 (V := w8) (W64 17) as %lastS ⟨HlastS, HlastC⟩
@@ -684,11 +684,15 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     ihave #Hcap2' := Hcap2 $$ %c'
     iunfold mvcc.rdCap2 at Hcap2'
     icases Hcap2' $$ %ksl %vsl %e.1 %e.2 Hksl Hvsl Hlocked with ⟨%dqk, %dqv, Hkp, Hvp, Hkvback⟩
-    wp_apply (h5 h_ptr hv hk (DFrac.own 1) Kh ksl vsl e.1 e.2 dqk dqv)
+    iunfold mvcc.kvHasherOk at Hok
+    icases Hok with ⟨%bs, Hok⟩
+    wp_apply (h5 h_ptr hv hk (DFrac.own 1) Kh ksl vsl e.1 e.2 dqk dqv bs)
       $$ [$h $Hok $Hhk $Hkp $Hvp] as ⟨h, Hok, Hhk, Hkp, Hvp⟩
     · iframe #
       ipureintro
       exact ⟨⟨r, _, Hkb, by cases t <;> simp, Hr0, Hs0⟩, Hhv⟩
+    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
+    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
     ihave Hlocked := Hkvback $$ Hkp Hvp
     (try wp_auto)
     wp_for_post
@@ -812,7 +816,11 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     wp_apply HPause
     (try wp_auto)
     icases h with ⟨h, Hok, %Hhv⟩
-    wp_apply h7 h_ptr hv $$ [$h $Hok] as %hash ⟨h, Hok⟩
+    iunfold mvcc.kvHasherOk at Hok
+    icases Hok with ⟨%bs, Hok⟩
+    wp_apply h7 h_ptr hv bs $$ [$h $Hok] as %hash ⟨h, Hok, -⟩
+    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
+    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
     (try wp_auto)
     wp_apply HSize as %sz -
     wp_apply HSizeU as %szu -

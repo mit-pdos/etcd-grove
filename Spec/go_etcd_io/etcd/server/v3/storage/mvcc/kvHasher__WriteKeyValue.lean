@@ -30,13 +30,13 @@ the proof needs, the map read being `h.keep`), of a key of the `key` bucket (`bu
 hasher's nil `hash` panics.) -/
 abbrev mvcc.kvHasher.WriteKeyValue.spec : Prop :=
   ∀ (hp : Loc) (h : kvHasher) (keep : GoMap) (dq : DFrac) (K : GMap Revision Unit)
-    (key val : GoSlice) (k v : GoString) (dk dv : DFrac),
+    (key val : GoSlice) (k v : GoString) (dk dv : DFrac) (bs : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      hp ↦ h ∗ mvcc.kvHasherOk h ∗ ⌜mvcc.bucketKeyOk k ∧ h.keep' = keep⌝ ∗ ownMap keep dq K ∗
+      hp ↦ h ∗ mvcc.kvHasherAt h bs ∗ ⌜mvcc.bucketKeyOk k ∧ h.keep' = keep⌝ ∗ ownMap keep dq K ∗
       key ↦*{dk} k ∗ val ↦*{dv} v }}
     (App (App (Val (hp @!! go.GoType.PointerType kvHasher.ty @!! go!"WriteKeyValue")) (Val #key))
       (Val #val))
-  {{ RET #(); hp ↦ h ∗ mvcc.kvHasherOk h ∗ ownMap keep dq K ∗ key ↦*{dk} k ∗ val ↦*{dv} v }}
+  {{ RET #(); hp ↦ h ∗ mvcc.kvHasherAt h (bs ++ mvcc.kvHashOut h K k v) ∗ ownMap keep dq K ∗ key ↦*{dk} k ∗ val ↦*{dv} v }}
 
 end spec
 

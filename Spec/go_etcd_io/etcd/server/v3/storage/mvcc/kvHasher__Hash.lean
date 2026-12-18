@@ -25,11 +25,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `h.Hash()` of a hasher `newKVHasher` made (`kvHasherOk`: a zero one's nil `hash` panics;
 audit B4b, 2026-10-18) returns some `KeyValueHash`, the hasher kept. -/
 abbrev mvcc.kvHasher.Hash.spec : Prop :=
-  ∀ (hp : Loc) (h : kvHasher),
+  ∀ (hp : Loc) (h : kvHasher) (bs : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ hp ↦ h ∗
-      mvcc.kvHasherOk h }}
+      mvcc.kvHasherAt h bs }}
     (App (Val (hp @!! go.GoType.PointerType kvHasher.ty @!! go!"Hash")) (Val #()))
-  {{ (r : KeyValueHash), RET #r; hp ↦ h ∗ mvcc.kvHasherOk h }}
+  {{ (r : KeyValueHash), RET #r; hp ↦ h ∗ mvcc.kvHasherAt h bs ∗
+      ⌜r.Hash' = _root_.Perennial.hash.crc32.crc32c 0#32 ((go!"key" : List w8) ++ bs) ∧
+        r.CompactRevision' = h.compactRevision' ∧ r.Revision' = h.revision'⌝ }}
 
 end spec
 

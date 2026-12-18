@@ -42,7 +42,7 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   (try wp_auto)
   -- `h.exactKeep = exactKeep`: the hasher with the flag set (`kvHasherOk` reads only its `hash`)
   ihave Hok : mvcc.kvHasherOk ({ hv0 with exactKeep' := exactKeep } : kvHasher) $$ [Hok]
-  · iExactEq Hok; rfl
+  · iunfold mvcc.kvHasherOk; iexists []; iExactEq Hok; rfl
   have Hhv : ({ hv0 with exactKeep' := exactKeep } : kvHasher).keep' = keep := Hhv0.2.2
   generalize ({ hv0 with exactKeep' := exactKeep } : kvHasher) = hv at Hhv ⊢
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -61,9 +61,13 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
     wp_start as ⟨⟨Hh, Hok, Hkeep⟩, Hk, Hv⟩
     have Hkb : mvcc.bucketKeyOk k := Hks (k, v) (List.mem_of_getElem? Hi)
     wp_auto
-    wp_apply (hWKV h_ptr hv keep dq K ks vs k v dk dv) $$ [$Hh $Hok $Hkeep $Hk $Hv]
+    iunfold mvcc.kvHasherOk at Hok
+    icases Hok with ⟨%bs, Hok⟩
+    wp_apply (hWKV h_ptr hv keep dq K ks vs k v dk dv bs) $$ [$Hh $Hok $Hkeep $Hk $Hv]
       as ⟨Hh, Hok, Hkeep, Hk, Hv⟩
     · ipureintro; exact ⟨Hkb, Hhv⟩
+    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
+    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
     (try wp_auto)
     iapply HΦ
     iframe Hk Hv
@@ -77,7 +81,11 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   · exact hf.elim
   iclear Hfe Hfe2
   (try wp_auto)
-  wp_apply (hHash h_ptr hv) $$ [$Hh $Hok] as %r ⟨Hh, Hok⟩
+  iunfold mvcc.kvHasherOk at Hok
+  icases Hok with ⟨%bs, Hok⟩
+  wp_apply (hHash h_ptr hv bs) $$ [$Hh $Hok] as %r ⟨Hh, Hok, -⟩
+  ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
+  · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
   (try wp_auto)
   iapply HΦ
   isplitr
