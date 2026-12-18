@@ -459,7 +459,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       iapply token_exclusive γt $$ Htok Ht
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw | ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -

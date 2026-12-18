@@ -42,6 +42,10 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
   wp_auto
   icases batchGhostAt_bufRc γ P st false c $$ Hg with ⟨Hg, #Hbr⟩
   ihave #Hbr' := bufRc_congr (st := st) (st' := (st.del bi kb k)) rfl rfl $$ Hbr
+  -- (#92 landing 2b-3 stage 2) the step under the crash token (the crash commit invariant holds the delete variable's
+  -- other half)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
   imod batchGhost_step_dl (secured := secured) γ P (st := st) (st' := (st.del bi kb k)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => by simp [BSess.del, BSess.create, BSess.delBucket])
     bi.name (hkData_del st bi kb Hhk)
@@ -55,7 +59,9 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
     k c (fun m hm => by cases k <;> simp [BSess.del, cwAdd, hm]) (fun h => by subst h; rfl)
     (fun h _ => by subst h; right; simp [BSess.del, cwAdd]) (fun h => by subst h; revert Hkc; cases c <;> decide)
     (W := W) (Pk := Pk) (b := b) (Pr := Pr) (q := q)
-    $$ Hb Hsrd Hbr' Hg Hrbp Hdlp with ⟨Hg, Hrbp, Hdlp, Hsrd⟩
+    $$ Hb Hsrd Hbr' Hg Hrbp Hdlp Hnc with ⟨Hnc, Hg, Hrbp, Hdlp, Hsrd⟩
+  imodintro
+  iframe Hnc
   wp_apply (hBT γ P W Pk Pr b t st bk bi key kb dk own q) $$ [Htxf Hpend Hwtx $Hkey $Hsrd] as ⟨Hw, Hkey, Hsrd⟩
   · iframe #
     unfold btW

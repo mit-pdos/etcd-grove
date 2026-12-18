@@ -679,9 +679,9 @@ theorem backend.newBackend.wp_proofIn
       (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ gd0 _ => by
         simp only [BModeF.at, dmFresh, BMode.tagOf, Option.isNone_none, ↓reduceIte]
-        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown, Hdm⟩
+        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown⟩
         iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 i (Hk γ) (Pr γ)
-        iframe Hh Hf Hown Hdm Hq)) $$ Hpre
+        iframe Hh Hf Hown Hq)) $$ Hpre
     inext
     iintro %r Hr
     iapply HΦ
@@ -704,7 +704,7 @@ theorem backend.newBackend.wp_proofIn
       (fun i0 γ g gd0 hns => by
         simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr, dmFresh, BMode.tagOf, Option.isNone_some,
           Bool.false_eq_true, ↓reduceIte]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply fupd_alloc_frame (cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt gq hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ))
         isplitr [Hown]
@@ -1070,11 +1070,11 @@ theorem backend.newBackend.wp_proofInGH
       (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ gd0 _ => by
         simp only [BModeF.at, dmFresh, BMode.tagOf, Option.isNone_none, ↓reduceIte]
-        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown, Hdm⟩
+        iintro ⟨⟨Hh, %i, Hq⟩, Hf, -, -, -, Hown⟩
         rw [show cmtInvMH (GF := GF) γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) .plain (Hk γ) =
           cmtInvM γ P (W γ) (Pk γ) .plain (Hk γ) (Pr γ) from rfl]
         iapply cmt_alloc_plain γ P (W γ) (Pk γ) D gd0 i (Hk γ) (Pr γ)
-        iframe Hh Hf Hown Hdm Hq) hrel) $$ Hpre
+        iframe Hh Hf Hown Hq) hrel) $$ Hpre
     inext
     iintro %r Hr
     iapply HΦ
@@ -1097,7 +1097,7 @@ theorem backend.newBackend.wp_proofInGH
       (fun i0 γ g gd0 hns => by
         simp only [kbIcMRH, kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr, dmFresh, BMode.tagOf, Option.isNone_some,
           Bool.false_eq_true, ↓reduceIte]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown, -⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino, Hiq, #Htg⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo, Hown⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply fupd_alloc_frame (cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt gq hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ))
         isplitr [Hown]

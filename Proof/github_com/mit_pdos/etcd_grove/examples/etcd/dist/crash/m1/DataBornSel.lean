@@ -298,7 +298,7 @@ theorem writer_payload_access_tok (γB : BNames) (P : BParams) (W Pk Pkh : IProp
   rotate_left
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hds, Hb⟩)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
@@ -314,14 +314,14 @@ theorem writer_payload_access_tok (γB : BNames) (P : BParams) (W Pk Pkh : IProp
     imodintro; iexact Ht
   icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hq Hdb HK Hct] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hq Hdb HK Hct] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
     imodintro; iexact Ht
   icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
   · imodintro; iexists Dl, Dn; iframe HK; iintro HK
-    imod Hclose $$ [Hst Hra Hq Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hra Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       iright; iexists Dn; iframe Hra
       ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iexact Ht

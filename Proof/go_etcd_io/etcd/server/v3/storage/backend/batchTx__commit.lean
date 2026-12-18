@@ -374,12 +374,12 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       ownWTx tx nm D S ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCertR γ P W Pkh Pr F D S md Hk ∗ £ 1 ∗
-      (if md.tagOf.isNone then ghostVar γ.dpd (1 : Qp).half o' else iprop(True)) }}
+      ghostVar γ.dpd (1 : Qp).half o' }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; backend.txDone tx ∗
       ((⌜err = GoInterface.nil⌝ ∗
         (∃ o'' : Option (GMap (GoString × GoString) GoString), ⌜∀ X, o'' = some X → X = X'⌝ ∗
-          (if md.tagOf.isNone then ghostVar γ.dpd (1 : Qp).half o'' else iprop(True))) ∗
+          ghostVar γ.dpd (1 : Qp).half o'') ∗
         ownDBN db γ.db nm S ∗ wrTok nm ∗
         (if stop then iprop(bStopped γ ∗ stopOutM γ md.tagOf S ∗ F)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
@@ -441,7 +441,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
     · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
         backend.ownWTxG, backend.wTxWr, backend.wrTok, backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq,
         backend.bktEnts_eq, backend.seekIdx_eq, onFs_some hfs]
-      iintro %Φ ⟨-, Hown, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert, Hlc, -⟩ HΦ
+      iintro %Φ ⟨-, Hown, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert, Hlc, Hdp⟩ HΦ
       icases ownDBN_open db γ.db nm D $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
       obtain ⟨hgn, -, hns'⟩ := hgd
       subst hgn
@@ -450,20 +450,20 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hsp with ⟨Hi, #Hlb⟩
-        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S n F hA hE $$
-          [$Hinv $Hgc $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc]
+        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S n F hA hE o' X' hb hs $$
+          [$Hinv $Hgc $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc $Hdp]
         have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
           (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
-            dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
+            dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗
+            ghostVar γ.dpd (1 : Qp).half (some X')))
         try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb', Hdp⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
-          isplitr
-          · iexists o'; isplitr; · ipureintro; exact hb
-            itrivial
+          isplitl [Hdp]
+          · iexists (some X'); iframe Hdp; ipureintro; intro X hX; cases hX; rfl
           iframe Hopn Hi Hlb'
           isplitl [Hback Hgc Hs]
           · iapply Hback $$ Hgc Hs
@@ -472,20 +472,19 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         icases Hsp with ⟨Hsp, HF⟩
-        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S F hE $$
-          [$Hinv $Hgc $Hs $Hopn $Hsp $HF $Hcert $Hlc]
+        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk gd KB hKBt IC Out gic gout γt D S F hE o' X' $$
+          [$Hinv $Hgc $Hs $Hopn $Hsp $HF $Hcert $Hlc $Hdp]
         have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
           (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
-            bStopped γ ∗ recTok γ ∗ F))
+            bStopped γ ∗ recTok γ ∗ F ∗ ghostVar γ.dpd (1 : Qp).half (some X')))
         try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, #Hbs, Hct, HF⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, #Hbs, Hct, HF, Hdp⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
-          isplitr
-          · iexists o'; isplitr; · ipureintro; exact hb
-            itrivial
+          isplitl [Hdp]
+          · iexists (some X'); iframe Hdp; ipureintro; intro X hX; cases hX; rfl
           iframe Hbs Hct HF
           isplitl [Hback Hgc Hs]
           · iapply Hback $$ Hgc Hs

@@ -538,64 +538,103 @@ theorem fkHalfF_dl (γ : BNames) (P : BParams) {st st' : BSess}
     iexists dlR P st'.dl
     iexact Hx2
 
-/-- (#92 landing 2a, ledger 2026-12-18) **A safe-range delete sets the batch lock's delete variable to `none`**: in
-crash mode the batch lock holds both halves; in plain mode (`dpdPlain`, agreeing with the backend's tag) the other
-half is the commit invariant's, opened here, where the delete right's share proves the mark unset (`dmarkOk_del`,
-or the stopped halves, `dmarkStop_del`). -/
+/-- (#92 landing 2a, ledger 2026-12-18) **A safe-range delete sets the batch lock's delete variable to `none`**: the
+other half is the commit invariant's, opened here, where the delete right's share proves the mark unset (`dmarkOk_del`,
+or the stopped halves, `dmarkStop_del`). (#92 landing 2b-3 stage 2) In both modes: in crash mode the commit invariant is
+the crash-aware one, opened with the crash token (its swapping case holds the mark as the live case does). -/
 theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF) (q : Qp) {st st' : BSess} :
-    ⊢ isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr -∗ srdRight γ b q -∗ dpdHalf γ P st ={⊤}=∗
-      srdRight γ b q ∗ dpdHalf γ P st' := by
+    ⊢ isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr -∗ srdRight γ b q -∗ dpdHalf γ P st -∗
+      |NC={⊤}=> (srdRight γ b q ∗ dpdHalf γ P st') := by
   iintro #Hb Hs Hd
   unfold dpdHalf
-  icases Hd with ⟨%o, Hd1, -, Hd2⟩
-  icases Hd2 with (#Hpl | ⟨#Hcr, Hd2⟩)
-  · icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh, %Hk, %md, #Hc, #Ht⟩, -⟩
-    ihave %htag := dpdPlain_tag γ md.tagOf $$ [$Hpl $Ht]
-    cases md with
-    | crash i0 KB IC Out gic gout γt gq hh hK => simp [BMode.tagOf] at htag
-    | plain =>
-      icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hc with ⟨#Hc, -⟩
-      iunfold cmtInv at Hc
-      iinv Hc with Hbody Hclose
-      iunfold cmtBody at Hbody
-      icases Hbody with (⟨%Dc, %dbm, Hh, Hfk0, Hregs, >Hdm⟩ | ⟨>#Hst, >Hds⟩)
-      · imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
-        imod Hclose $$ [Hh Hfk0 Hregs Hdm] with -
-        · inext
-          iunfold cmtBody
-          ileft
-          iexists Dc, dbm
-          iframe Hh Hfk0 Hregs Hdm
-        imodintro
-        iframe Hs
-        iexists none
-        iframe Hd1
-        isplitr
-        · ipureintro; intro X h; cases h
-        ileft; iexact Hpl
-      · imod dmarkStop_del γ o $$ Hds Hd1 with ⟨Hds, Hd1⟩
-        imod Hclose $$ [Hds] with -
-        · inext
-          iunfold cmtBody
-          iright
-          iframe Hst Hds
-        imodintro
-        iframe Hs
-        iexists none
-        iframe Hd1
-        isplitr
-        · ipureintro; intro X h; cases h
-        ileft; iexact Hpl
-  · imod ghostVar_update_halves (none : Option (GMap (GoString × GoString) GoString)) γ.dpd _ _ $$ Hd1 Hd2
-      with ⟨Hd1, Hd2⟩
-    imodintro
-    iframe Hs
+  icases Hd with ⟨%o, Hd1, -⟩
+  ihave Hpost : ghostVar γ.dpd (1 : Qp).half (none : Option (GMap (GoString × GoString) GoString)) -∗
+      (∃ o : Option (GMap (GoString × GoString) GoString), ghostVar γ.dpd (1 : Qp).half o ∗
+        ⌜∀ X, o = some X → dlR P st'.dl = X⌝) $$ []
+  · iintro H
     iexists none
-    iframe Hd1
-    isplitr
-    · ipureintro; intro X h; cases h
-    iright; iframe Hcr Hd2
+    iframe H
+    ipureintro; intro X h; cases h
+  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh, %Hk, %md, #Hc, #Ht⟩, -⟩
+  cases md with
+  | plain =>
+    iapply ncfupd_of_fupd
+    icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hc with ⟨#Hc, -⟩
+    iunfold cmtInv at Hc
+    iinv Hc with Hbody Hclose
+    iunfold cmtBody at Hbody
+    icases Hbody with (⟨%Dc, %dbm, Hh, Hfk0, Hregs, >Hdm⟩ | ⟨>#Hst, >Hds⟩)
+    · imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
+      imod Hclose $$ [Hh Hfk0 Hregs Hdm] with -
+      · inext
+        iunfold cmtBody
+        ileft
+        iexists Dc, dbm
+        iframe Hh Hfk0 Hregs Hdm
+      imodintro
+      iframe Hs
+      iapply Hpost $$ Hd1
+    · imod dmarkStop_del γ o $$ Hds Hd1 with ⟨Hds, Hd1⟩
+      imod Hclose $$ [Hds] with -
+      · inext
+        iunfold cmtBody
+        iright
+        iframe Hst Hds
+      imodintro
+      iframe Hs
+      iapply Hpost $$ Hd1
+  | crash i0 KB IC Out gic gout γt gq hh hK =>
+    iunfold cmtInvMH at Hc
+    iunfold cmtInvKcH at Hc
+    icases Hc with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
+    iintro Hnc
+    iinv Hinv with Hbody Hclose
+    imod notCrashed_or_crashed $$ [$Hnc $Hbody] with ⟨Hnc, Hbody⟩
+    iunfold cmtBodyLast at Hbody
+    icases Hbody with (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hlast, Hfk0, Hregs, Hct, >Hdm⟩ | Hsw | ⟨Hst, Hds, Hrest⟩)
+    · imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
+      imod Hclose $$ [Hq Hk HK Hlast Hfk0 Hregs Hct Hdm] with -
+      · inext
+        ileft
+        iunfold cmtBodyLast
+        ileft
+        iexists Dc, Dl, i
+        iframe Hq Hk HK Hlast Hfk0 Hregs Hct Hdm
+      imodintro
+      iframe Hnc Hs
+      iapply Hpost $$ Hd1
+    · iunfold cmtSwapL at Hsw
+      icases Hsw with ⟨Hg, Hr, %Dc, %Dl, %i, %gd, Hsg, Hi, Hrec, HK, Hlast, Hfk0, Hregs, >Hdm⟩
+      imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
+      imod Hclose $$ [Hg Hr Hsg Hi Hrec HK Hlast Hfk0 Hregs Hdm] with -
+      · inext
+        ileft
+        iunfold cmtBodyLast
+        iright; ileft
+        iunfold cmtSwapL
+        iframe Hg Hr
+        iexists Dc, Dl, i, gd
+        iframe Hsg Hi Hrec HK Hlast Hfk0 Hregs Hdm
+      imodintro
+      iframe Hnc Hs
+      iapply Hpost $$ Hd1
+    · icases Hds with (>Hds | >#Hcr)
+      rotate_left
+      · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+      imod dmarkStop_del γ o $$ Hds Hd1 with ⟨Hds, Hd1⟩
+      imod Hclose $$ [Hst Hds Hrest] with -
+      · inext
+        ileft
+        iunfold cmtBodyLast
+        iright; iright
+        iframe Hst Hrest
+        ileft; iexact Hds
+      imodintro
+      iframe Hnc Hs
+      iapply Hpost $$ Hd1
 
 /-- `fkHalfF_dl` with the open-value keys' flag kept (`okHalf_mono`), and (#92 landing 2a) the delete variable set to
 `none` (`dpdHalf_del`: with the backend and the delete right's share). -/
@@ -604,15 +643,15 @@ theorem fkHalf_dl (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (hF : ∀ f g, fkOkG P f g st → fkOkG P f g st') (hV : fkVals st'.S = fkVals st.S)
     (hO : ∀ d, okValSt P d st → okValSt P d st') :
     ⊢ isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr -∗ srdRight γ b q -∗
-      fkHalf γ P st -∗ (∃ f : Nat, fkOwn γ f) ={⊤}=∗
-      srdRight γ b q ∗ fkHalf γ P st' ∗ ∃ f : Nat, fkOwn γ f := by
+      fkHalf γ P st -∗ (∃ f : Nat, fkOwn γ f) -∗
+      |NC={⊤}=> (srdRight γ b q ∗ fkHalf γ P st' ∗ ∃ f : Nat, fkOwn γ f) := by
   unfold fkHalf
-  iintro #Hb Hs ⟨H1, H2, H3⟩ Ho
+  iintro #Hb Hs ⟨H1, H2, H3⟩ Ho Hnc
   imod fkHalfF_dl γ P hF hV $$ H1 Ho with ⟨H1, Ho⟩
   ihave H2 := okHalf_mono γ P hO $$ H2
-  imod dpdHalf_del γ P W Pk b Pr q (st' := st') $$ Hb Hs H3 with ⟨Hs, H3⟩
+  imod dpdHalf_del γ P W Pk b Pr q (st' := st') $$ Hb Hs H3 Hnc with ⟨Hnc, Hs, H3⟩
   imodintro
-  iframe H1 H2 H3 Ho Hs
+  iframe Hnc H1 H2 H3 Ho Hs
 
 /-- **A delete from bucket `n`** (as `batchGhost_step_rb`), with the client's half of the deleted
 entries if `n` is a safe-range bucket (`dlPut`), both halves updated; else they are unchanged. -/
@@ -636,13 +675,14 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (hN : st'.nm = st.nm := by first | rfl | simp_all) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF) (q : Qp) :
     ⊢ isBackend (hlc := hlc) (GF := GF) γ P W Pk b Pr -∗ srdPut γ P b n q -∗
-      bufRc st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
-      batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k ∗ dlPut γ P n ∗ srdPut γ P b n q := by
+      bufRc st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k -∗ dlPut γ P n -∗
+      |NC={⊤}=> (batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k ∗ dlPut γ P n ∗ srdPut γ P b n q) := by
   cases hsb : P.SB n
   · unfold dlPut srdPut
     rw [hsb]
     simp only [Bool.false_eq_true, ↓reduceIte]
     iintro #- Hsr #Hbr' Hg Hr -
+    iapply ncfupd_of_fupd
     imod batchGhost_step_rb γ P hC hR hc hp hW n hS hB hF hV hBT hO (hD hsb) hT hDl hK k c hOc hcw hcwT hkc
       hOk secured $$ Hbr' Hg Hr
       with ⟨Hg, Hr⟩
@@ -652,10 +692,10 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     rw [hsb]
     simp only [↓reduceIte]
     unfold batchGhost batchGhostAt
-    iintro #Hb Hsr #Hbr' ⟨Hv, %n0, %w, %u, Hr0, Ha, Hm, Hu, Ho, Hk, Hfk, -, %Hok⟩ Hrp Hdp
+    iintro #Hb Hsr #Hbr' ⟨Hv, %n0, %w, %u, Hr0, Ha, Hm, Hu, Ho, Hk, Hfk, -, %Hok⟩ Hrp Hdp Hnc
     ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
-    imod fkHalf_dl γ P W Pk b Pr q (st := st) (st' := st') hF hV hOk $$ Hb Hsr Hfk Hdp with ⟨Hsr, Hfk, Hdp⟩
-    iframe Hdp Hv Hsr
+    imod fkHalf_dl γ P W Pk b Pr q (st := st) (st' := st') hF hV hOk $$ Hb Hsr Hfk Hdp Hnc with ⟨Hnc, Hsr, Hfk, Hdp⟩
+    iframe Hnc Hdp Hv Hsr
     unfold trkSide trkHalf
     icases Hk with ⟨⟨Hk, Hb⟩, Hrr⟩
     imod rbWriteCell secured γ P st st' n k c hC hR (by rw [hc]) hBT hB

@@ -134,7 +134,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyLast at Hb
-    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | Hsw | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | Hsw | ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod backend.inoHold_agree γ.db k.i0 gq k.i0 _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -

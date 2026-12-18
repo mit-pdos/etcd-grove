@@ -61661,3 +61661,41 @@ commit invariant (`cmtInvKcH`'s stopped case, `recTok γ`) by the `.inv` atomic 
   (`cmtSwapK_crash`). Handlers whose local result names `dbCrashKeep` state it in the `R` form instead.
 - **No proved spec weakens.** `cmtBodyK`/`cmtBodyLast` are proof definitions inside `isBackend`'s crash commit
   invariant. Their fingerprints move, and the move is reported to coordinator-E before landing.
+
+### 2026-12-19, #92 landing 2b-3 stage 2, amendment 2: the mark in the crash cases, and the swap's closed bit (RECORD; (A)'s choices as built, (B)'s before building; branch `defrag-crash3/2026-12-19`)
+
+Proof choices (untrusted); no proved spec weakens, no `Spec/` statement changes.
+
+- **(A) The mark in the crash commit invariant**, as the plan's step (A) asked:
+  - `dpdHalf` (the batch lock's half of the delete variable) loses its mode disjunct (`dpdPlain γ ∨ dpdCrash γ ∗ ½`):
+    in both modes the other half is the commit invariant's (`dmarkOk`). `dpdPlain`, `dpdCrash` and their four tag
+    lemmas are deleted (no user left). `dpdHalf_open`'s `if md.tagOf.isNone` goes, and so do those of the commit glue
+    (`kvGlue_Tx__Commit_kvM`); crash `cmtK_commitAU` steps the mark (`dmarkOk_commit`), `cmtK_stopAU` stops it
+    (`dmarkOk_stop`, `dmarkStop_set`), as the plain commit point does.
+  - `cmtBodyK`/`cmtBodyLast`: the live case gains `dmarkOk γ P Dc` after `recTokF γ`; the stopped case gains
+    `dmarkStop γ ∨ crashed` after `bStopped γ`. **Finding:** `cmtKc_untake` (and its copy `cmtKc_untake_hk`) puts a
+    crashed-side take back on the stopped side, where no mark's halves exist any more (the handler dropped them). The
+    `crashed` disjunct covers that case; every opener that needs the halves holds `notCrashed` and refutes it.
+  - The fresh halves (`dmarkFresh`, no generation argument since 2a-bis) move into `cmtFresh`, for both modes;
+    `dmFresh` keeps only the batch lock's share of `genCur`. `cmtInvLastR_alloc` (crash) and `cmt_alloc_plain` take
+    them from `cmtFresh` (`dmarkFresh_ok`).
+  - **Finding:** a safe-range delete (`dpdHalf_del`) must now open the crash commit invariant to set its half, and that
+    invariant's crashed side holds no half. So `dpdHalf_del`, `fkHalf_dl` and `batchGhost_step_dl` become crash-token
+    updates (`|NC={⊤}=>`; plain mode through `ncfupd_of_fupd`), and `UnsafeDelete`'s proof takes the token before the
+    step (`wp_ncfupd`). The stopped case's `crashed` arm is refuted there.
+  - `RecTokL2.cmtBodyK_l2_to_new` (evidence file, imported by nothing) takes the mark's halves at `none`/`none`.
+- **(B) The swap's closed bit** (before building). The swap's `Close` turns the swapping case's record into the old
+  file, durable (`dbFileDurC i Dc`). `swap_back_own` (back to live) needs the record and the rename step of
+  `swap_advance` needs the file, so the swapper must know which disjunct holds. `swpGen` gains a `Bool`
+  (`ghostVar γv.swp q ((D, gd, c) : Data × Gen × Bool)`, still retyped from `swpTok` at entry and back at the end):
+  `c = false` before the swap's `Close`, `true` after; `cmtSwapL`'s disjunct is `(⌜c = false⌝ ∗ dbSwapRec … ∨
+  ⌜c = true⌝ ∗ dbFileDurC i Dc)`. Alternatives rejected: a second ghost name (a `VDB`/`BNames` field: `vdb_alloc` and
+  every literal), or `recTok` moved into the record's disjunct (the closed witness `recClosed` could then no longer
+  refute the swapping case for the takes in `InvNew`/`DataBornRestartBackend`).
+- **(B) What stage 2 builds of `swap_advance`**: the rename's step (`swap_renameK`: `inoHold_swap`'s four quarters and
+  the case's file moved from `i` to the renamed `i1`). The reopen's step (the case back to live with crash `Open`'s
+  new record) needs `Open`'s record handoff at its commit point (the file goes into `Open` and the record comes out
+  inside one atomic update, `recInv`'s pattern), which is stage 3's `finishDefrag` crash path.
+- **(C) The keep-open stop's crash entry**: `kpOut` is already mode-generic (in crash mode the keep-open stop is an
+  ordinary commit, `cmtK_commitAU`, and leaves `ownDBN`), so it is unchanged; the crash entry is the ghost step after
+  it (`swap_enter_invK`), and `swap_enter_invM` dispatches on the mode for stage 3's mode-generic `defrag*`.

@@ -597,13 +597,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- (#92 landing 2a; 2a-bis B2) **The commit invariant's halves of the mark and the delete variable**, fresh: the
+mark unset, the delete variable at no deleted entry. (#92 landing 2b-3 stage 2) In both modes (`cmtFresh`). -/
+def dmarkFresh (γ : BNames) : IProp GF :=
+  iprop(ghostVar γ.dmark (1 : Qp).half (none : Option Data) ∗
+    ∃ X : GMap (GoString × GoString) GoString, ghostVar γ.dpd (1 : Qp).half (some X) ∗ ⌜∀ nk, X.lookup nk = none⌝)
+
+/-- The fresh halves are the mark at any committed data (unset, nothing deleted). -/
+theorem dmarkFresh_ok (γ : BNames) (P : BParams) (D : Data) : dmarkFresh (GF := GF) γ ⊢ dmarkOk γ P D := by
+  unfold dmarkFresh dmarkOk
+  iintro ⟨Hdm, %X, Hdp, %hX⟩
+  iexists none, some X
+  iframe Hdm Hdp
+  ipureintro
+  refine ⟨fun h => absurd rfl h, fun X' hX' n k hnk => ?_, fun D0 h => by cases h⟩
+  cases hX'
+  exact absurd (hX (n, k)) hnk
+
 /-- (G1 (β), the crash-mode `New`) **A fresh commit invariant's parts**, which the constructor allocates and
 its mode's commit invariant takes: the registry's names (`cmtNames`) with an empty registry and a zero commit
 counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's whole token (`recTokF`;
-the plain mode drops it). -/
+the plain mode drops it); (#92 landing 2b-3 stage 2) the mark's fresh halves (`dmarkFresh`, both modes). -/
 def cmtFresh (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
   iprop(∃ gm gc : GName, cmtNames γ gm gc ∗ ghostMapAuth gm 1 (∅ : GMap Nat (GName × GName × Nat)) ∗
-    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTokF γ)
+    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTokF γ ∗ dmarkFresh γ)
 
 /-- An allocation with a frame given back (the crash modes' allocations, with the lent batch lock's database). -/
 theorem fupd_alloc_frame {A B C : IProp GF} (h : A ⊢ |={⊤}=> B) : A ∗ C ⊢ |={⊤}=> (B ∗ C) := by
@@ -612,34 +629,27 @@ theorem fupd_alloc_frame {A B C : IProp GF} (h : A ⊢ |={⊤}=> B) : A ∗ C �
   imodintro
   iframe HB HC
 
-/-- (#92 landing 2a; 2a-bis B2) **The plain commit invariant's halves of the mark and the delete variable**, fresh:
-the mark unset (no generation: `_gd` is unused since 2a-bis), the delete variable at no deleted entry. -/
-def dmarkFresh (γ : BNames) (_gd : Gen) : IProp GF :=
-  iprop(ghostVar γ.dmark (1 : Qp).half (none : Option Data) ∗
-    ∃ X : GMap (GoString × GoString) GoString, ghostVar γ.dpd (1 : Qp).half (some X) ∗ ⌜∀ nk, X.lookup nk = none⌝)
-
 /-- (#92 landing 2a) **What the constructor lends the commit invariant's allocation**: the batch lock's share of the
-current generation `gd` (which pins the invariant's half at `gd`, `dbHalfAt`), given back; in plain mode the mark's and
-the delete variable's halves (`dmarkFresh`). -/
-def dmFresh (γ : BNames) (md : BMode HasLC.hasLC GF) (gd : Gen) : IProp GF :=
-  iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ (if md.tagOf.isNone then dmarkFresh γ gd else iprop(True)))
+current generation `gd` (which pins the invariant's half at `gd`, `dbHalfAt`), given back. (#92 landing 2b-3 stage 2:
+the mark's halves moved into `cmtFresh`, for both modes; the mode is unused since.) -/
+def dmFresh (γ : BNames) (_md : BMode HasLC.hasLC GF) (gd : Gen) : IProp GF :=
+  iprop(genCur γ.db (1 : Qp).half.half (some gd))
 
 /-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts; (#92 landing 2a)
 with the batch lock's share of the current generation `gd` (pinning the half at it, given back) and the mark's fresh
 halves. (#92 landing 2b-1) And the plain mode's quarter of the current file, in its invariant (`inoInvP`). -/
 theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (gd : Gen) (i : Fs.Ino)
     (Hk : Data → IProp GF := fun _ => iprop(True)) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    dbHalf γ.db D ∗ cmtFresh γ P D ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dmarkFresh γ gd ∗
+    dbHalf γ.db D ∗ cmtFresh γ P D ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗
       inoCur γ.db (1 : Qp).half.half i ⊢
       |={⊤}=> (cmtInvM γ P W Pk (BMode.plain : BMode HasLC.hasLC GF) Hk Pr ∗ genCur γ.db (1 : Qp).half.half (some gd)) := by
-  unfold dmarkFresh
-  iintro ⟨Hhalf, Hf, Hgc, ⟨Hdm, %X, Hdp, %hX⟩, Hq⟩
+  iintro ⟨Hhalf, Hf, Hgc, Hq⟩
   imod (inv_alloc inoN ⊤ iprop(∃ i : Fs.Ino, inoCur γ.db (1 : Qp).half.half i)) $$ [Hq] with #HinoI
   · inext; iexists i; iexact Hq
   iunfold cmtFresh at Hf
-  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, -⟩
+  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, -, Hdmf⟩
   icases dbHalf_dbHalfAt γ.db gd _ D $$ [$Hgc $Hhalf] with ⟨Hgc, Hhalf⟩
-  imod (inv_alloc cmtN ⊤ (cmtBody γ P W Pk)) $$ [Hhalf Hregm Hregc Hdm Hdp] with #Hinv
+  imod (inv_alloc cmtN ⊤ (cmtBody γ P W Pk)) $$ [Hhalf Hregm Hregc Hdmf] with #Hinv
   · inext
     unfold cmtBody cmtRegs
     ileft
@@ -656,13 +666,7 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
       · iexact Hn
       iapply BigSepM.bigSepM_empty.2
       iempintro
-    unfold dmarkOk
-    iexists none, some X
-    iframe Hdm Hdp
-    ipureintro
-    refine ⟨fun h => absurd rfl h, fun X' hX' n k hnk => ?_, fun D0 h => by cases h⟩
-    cases hX'
-    exact absurd (hX (n, k)) hnk
+    iapply dmarkFresh_ok γ P D $$ Hdmf
   imodintro
   iframe Hgc
   simp only [cmtInvM, cmtInv, inoInvP]; iframe Hinv HinoI
@@ -681,9 +685,9 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk := by
   iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
   iunfold cmtFresh at Hf
-  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
+  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt, Hdmf⟩
   imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyLast γ P W Pk KB γt Last ∨ (crashed ∗ token γt))
-    $$ [Hb Hregm Hregc Hrt HL] with #Hinv
+    $$ [Hb Hregm Hregc Hrt HL Hdmf] with #Hinv
   rotate_left
   · imodintro
     unfold cmtInvLastR
@@ -711,7 +715,8 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     · iexact Hn
     iapply BigSepM.bigSepM_empty.2
     iempintro
-  iexact Hrt
+  iframe Hrt
+  iapply dmarkFresh_ok γ P D $$ Hdmf
 
 
 /-- I-L, I-B. Seed the commit invariant with the law at the hook's held
@@ -1102,8 +1107,8 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   -- (#92 landing 2a, ledger 2026-12-18; 2a-bis B1) `b.safeRangeDeleteMu`, its resource the safe-range delete right:
-  -- the mark's half; a reader's slot of it (`srSlot`, Q5-2). The mark's other half is the plain commit invariant's
-  -- (`dmarkOk`, through `dmFresh`), dropped in crash mode.
+  -- the mark's half; a reader's slot of it (`srSlot`, Q5-2). The mark's other half is the commit invariant's
+  -- (`dmarkOk`, through `cmtFresh`; #92 landing 2b-3 stage 2: in both modes).
   icases gv_halves gdmark _ $$ Hdmark with ⟨Hdmark1, Hdmark2⟩
   icases gv_halves gdpd _ $$ Hdpd with ⟨Hdpd1, Hdpd2⟩
   imod sync.init_RWMutex (srdRight γ b) (E := ⊤) (bF go!"safeRangeDeleteMu" b)
@@ -1117,36 +1122,19 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · unfold bModeTag
     iexists gregm, gregc, gtag, gkt, md.gicOr gkt, md.goutOr gkt
     iframe Hgtxb Hgtag
-  -- (#92 landing 2a) the delete variable: the batch lock's half (in crash mode both, with the crash marker); in plain
-  -- mode the other half, with the mark's, for the commit invariant (`dmFresh`)
-  ihave Hdpdx : dpdHalf γ P (st0 D wtx γd) ∗ (if md.tagOf.isNone then dmarkFresh γ gdc else iprop(True)) $$
-      [Hdpd1 Hdpd2 Hdmark2]
-  · rcases hmt : md.tagOf with _ | i0'
-    · ihave #Hpl := bModeTag_dpdPlain γ $$ HbT
-      simp only [Option.isNone_none, ↓reduceIte]
-      isplitl [Hdpd1]
-      · unfold dpdHalf
-        iexists _
-        iframe Hdpd1
-        isplitr
-        · ipureintro; intro X hX; cases hX; rfl
-        ileft; iexact Hpl
-      unfold dmarkFresh
-      iframe Hdmark2
-      iexists _
-      iframe Hdpd2
-      ipureintro; intro nk; rw [dlR_lookup]; split <;> rfl
-    · ihave #Hcr := bModeTag_dpdCrash γ i0' $$ HbT
-      simp only [Option.isNone_some, Bool.false_eq_true, ↓reduceIte]
-      isplitl [Hdpd1 Hdpd2]
-      · unfold dpdHalf
-        iexists _
-        iframe Hdpd1
-        isplitr
-        · ipureintro; intro X hX; cases hX; rfl
-        iright; iframe Hcr Hdpd2
-      itrivial
-  icases Hdpdx with ⟨Hdpdb, Hdmf⟩
+  -- (#92 landing 2a) the delete variable: the batch lock's half; the other half, with the mark's, for the commit
+  -- invariant (`cmtFresh`; #92 landing 2b-3 stage 2: in both modes)
+  ihave Hdpdb : dpdHalf γ P (st0 D wtx γd) $$ [Hdpd1]
+  · unfold dpdHalf
+    iexists _
+    iframe Hdpd1
+    ipureintro; intro X hX; cases hX; rfl
+  ihave Hdmf : dmarkFresh γ $$ [Hdpd2 Hdmark2]
+  · unfold dmarkFresh
+    iframe Hdmark2
+    iexists _
+    iframe Hdpd2
+    ipureintro; intro nk; rw [dlR_lookup]; split <;> rfl
   ihave #HbG : bModeGic γ (md.gicOr gkt) $$ []
   · unfold bModeGic
     iexists gregm, gregc, gtag, md.tagOf, gkt, md.goutOr gkt
@@ -1363,7 +1351,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   -- 2a) the batch lock's database lent (it pins the plain invariant's half at `db`), with the mark's halves
   imod (hmk γ gkt gdc rfl) $$ [Hcs Hregm Hregc Hgkt HIc Hgcb Hdmf] with ⟨#Hcmt, Hgcb⟩
   · iframe Hcs HIc HbG HbGo
-    isplitl [Hregm Hregc Hgkt]
+    isplitl [Hregm Hregc Hgkt Hdmf]
     · unfold cmtFresh
       iexists gregm, gregc
       iframe Hregm Hregc
@@ -1371,11 +1359,12 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
       · unfold cmtNames; iexists gtag; iexact Hgtxb
       isplitr
       · iexact Hfkr
+      iframe Hdmf
       unfold recTokF recTokD
       iexists gregm, gregc, gtag, md.tagOf, gkt, md.gicOr gkt, md.goutOr gkt
       iframe Hgtxb Hgtag Hgkt
     unfold dmFresh
-    iframe Hgcb Hdmf
+    iframe Hgcb
   ihave Hown : ownDBN db γv γd D $$ [Hgcb Hrestb]
   · unfold ownDBN
     iexists gdc

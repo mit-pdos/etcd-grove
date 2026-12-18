@@ -98,18 +98,29 @@ theorem recTokF_new_to_l2 (γ : BNames) : recTokF (GF := GF) γ ==∗ recTokF_l2
   iframe Hx Ht Hk
 
 /-- **The body, l2 to T+B1, while the backend is open**: a client's `bOpen γ q` excludes the stopped and closed
-sides (both hold `bStopped γ`), so the l2 body is on its running side, and its whole token retypes. -/
+sides (both hold `bStopped γ`), so the l2 body is on its running side, and its whole token retypes. (#92 landing 2b-3
+stage 2) The live case holds the defragmentation mark, which l2 does not have: given here as the mark's halves unset
+with no safe-range delete recorded (`none`, `none`), whose facts hold at any data. -/
 theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK γ P W Pk KB γt := by
+    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk KB γt ∗ ghostVar γ.dmark (1 : Qp).half (none : Option Data) ∗
+      ghostVar γ.dpd (1 : Qp).half (none : Option (GMap (GoString × GoString) GoString)) ==∗
+      bOpen γ q ∗ cmtBodyK γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
-  iintro ⟨Ho, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
+  iintro ⟨Ho, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩), Hm, Hd⟩
   · imod recTokF_l2_to_new γ $$ Htk with Htk
     imodintro
     iframe Ho
     ileft
     iexists Dc, Dl, i
     iframe Hq Hk HK Hf Hr Htk
+    unfold dmarkOk
+    iexists none, none
+    iframe Hm Hd
+    ipureintro
+    refine ⟨fun h => absurd rfl h, ?_, ?_⟩
+    · intro X hX; cases hX
+    · intro D0 hD; cases hD
   · iexfalso
     iapply bOpen_stopped γ q $$ [$Ho $Hs]
 
@@ -119,7 +130,7 @@ theorem cmtBodyK_new_to_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF)
     bOpen (GF := GF) γ q ∗ genCur γ.db qg (some gd) ∗ cmtBodyK γ P W Pk KB γt ==∗
       bOpen γ q ∗ cmtBodyK_l2 γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
-  iintro ⟨Ho, Hg, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk⟩ | Hsw | ⟨#Hs, -⟩)⟩
+  iintro ⟨Ho, Hg, (⟨%Dc, %Dl, %i, Hq, Hk, HK, Hf, Hr, Htk, -⟩ | Hsw | ⟨#Hs, -⟩)⟩
   rotate_left
   · iunfold cmtSwapK at Hsw
     iunfold cmtSwapL at Hsw

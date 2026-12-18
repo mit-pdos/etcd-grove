@@ -45,7 +45,7 @@ theorem writer_payload_update (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   imod inv_acc he $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hb⟩)
+  icases Hb with (⟨%Dn, %Dl, %io, Hq, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | Hsw | ⟨Hst, Hds, Hb⟩)
   · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
     imod Hclose $$ [Hq Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
@@ -62,14 +62,14 @@ theorem writer_payload_update (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     imodintro; iframe Ht Hnc HQ
   icases Hb with (⟨%Dl, %Dn, %io, Hq, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
   · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
-    imod Hclose $$ [Hst Hq Hdb HK Hct] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hq Hdb HK Hct] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       ileft; iexists Dl, Dn, io; iframe Hq Hdb HK Hct
     imodintro; iframe Ht Hnc HQ
   icases Hb with (⟨%Dl, %io, Hq, Hfd, >HK⟩ | >Htaken)
   · imod hu Dl Dn $$ [$HK $HR] with ⟨HK, HQ⟩
-    imod Hclose $$ [Hst Hra Hq Hfd HK] with -
-    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst
+    imod Hclose $$ [Hst Hds Hra Hq Hfd HK] with -
+    · inext; ileft; iunfold cmtBodyLast; iright; iright; iframe Hst Hds
       iright; iexists Dn; iframe Hra
       ileft; iexists Dl, io; iframe Hq Hfd HK
     imodintro; iframe Ht Hnc HQ

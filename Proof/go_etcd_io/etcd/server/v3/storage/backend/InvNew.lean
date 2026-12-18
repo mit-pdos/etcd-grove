@@ -373,7 +373,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyLast at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -, -⟩ | Hsw |
-      ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
+      ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod inoPark_agree γ.db i0 gq _ i _ inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨Hq, -, %hi⟩
       subst i
       imod Hclose2 $$ [Htok] with -
@@ -466,7 +466,7 @@ theorem cmtKc_takeAtA (γ : BNames) (P : BParams) (W Pk : IProp GF) (A : IProp G
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨>#Hst, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl, %i', -, -, -, -, -, -, >Hct, -⟩ | Hsw | ⟨>#Hst, Hds, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -485,12 +485,12 @@ theorem cmtKc_takeAtA (γ : BNames) (P : BParams) (W Pk : IProp GF) (A : IProp G
     iapply token_exclusive γt $$ Htok Ht
   haveI := hKBt Dl Dn
   icases HK with >HK
-  imod Hclose $$ [Htok] with -
+  imod Hclose $$ [Htok Hds] with -
   · inext
     ileft
     iunfold cmtBodyLast
     iright; iright
-    iframe Hst
+    iframe Hst Hds
     iright
     iexists Dn
     iframe Hra
@@ -618,7 +618,7 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
-  icases Hb with (Hb | ⟨-, >Ht⟩)
+  icases Hb with (Hb | ⟨>#Hcr, >Ht⟩)
   rotate_left
   · imod Hclose $$ [Hq Hfd HK] with -
     · inext
@@ -626,6 +626,8 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
       iunfold cmtBodyLast
       iright; iright
       iframe Hst
+      isplitr
+      · iright; iexact Hcr
       iright
       iexists Dn
       iframe Hra
@@ -635,7 +637,7 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     imodintro
     iexact Ht
   iunfold cmtBodyLast at Hb
-  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct⟩ | Hsw | ⟨-, Hb⟩)
+  icases Hb with (⟨%Dc, %Dl', %i', -, -, -, -, -, -, >Hct, -⟩ | Hsw | ⟨-, Hds, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -652,12 +654,12 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     subst hi
     iapply dbFileDurC_excl i0 Dn Dn' hfs
     iframe Hfd Hfd'
-  imod Hclose $$ [Hq Hfd HK] with -
+  imod Hclose $$ [Hq Hfd HK Hds] with -
   · inext
     ileft
     iunfold cmtBodyLast
     iright; iright
-    iframe Hst
+    iframe Hst Hds
     iright
     iexists Dn
     iframe Hra

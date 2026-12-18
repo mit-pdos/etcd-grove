@@ -190,12 +190,13 @@ structure BNames where
   /-- (#92 landing 2a, ledger 2026-12-18; 2a-bis B2) `ghostVar (Option Data)`: **the defragmentation mark** (no
   generation: `defragMu`'s resource pins it, `defragRes`). Half the safe-range delete right's (`srdRight`, the resource of
   `safeRangeDeleteMu`: each reader holds a share at `none`, the writer the whole half), half the plain commit
-  invariant's (`dmarkOk`), so only the writer can set it, and a deleter's share proves it unset. -/
+  invariant's (`dmarkOk`; #92 landing 2b-3 stage 2: in crash mode too), so only the writer can set it, and a deleter's
+  share proves it unset. -/
   dmark : GName
   /-- (#92 landing 2a) `ghostVar (Option (GMap (GoString × GoString) GoString))`: `some X` when no safe-range
   delete happened since the last commit, `X` the safe-range deleted entries then (`dlR` of the session's `dl`).
-  Half the batch lock's (`dpdHalf`, inside `fkHalf`), half the plain commit invariant's (`dmarkOk`); in crash
-  mode both the batch lock's. -/
+  Half the batch lock's (`dpdHalf`, inside `fkHalf`), half the commit invariant's (`dmarkOk`; #92 landing 2b-3
+  stage 2: in crash mode too, where until then the batch lock held both). -/
   dpd : GName
 
 /-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
@@ -1156,42 +1157,24 @@ def fkHalfF (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
   iprop((∃ (f : Nat) (g : FkG), monoNatAuthOwn γ.fk (1 : Qp).half f ∗ fkVR γ g ∗ ⌜fkOkG P f g st⌝) ∗
     fkdOwn γ (fkVals st.S) ∗ dlsOwn γ (dlR P st.dl))
 
-/-- (#92 landing 2a) **The plain mode's marker** (persistent): the mode tag's value at `none` (`bModeTag γ none`
-without its inode part), so that a holder agrees it with the tag of `isBackend` (`dpdPlain_tag`). -/
-def dpdPlain (γ : BNames) : IProp GF :=
-  iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard (((none : Option Fs.Ino), gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
-
-instance dpdPlain_persistent (γ : BNames) : Persistent (dpdPlain (GF := GF) γ) := by
-  unfold dpdPlain; infer_instance
-
-/-- (#92 landing 2a) **The crash mode's marker** (persistent): the mode tag's value at some inode, so that a holder
-of the batch lock's both halves of the delete variable refutes the plain mode (`dpdCrash_tag`). -/
-def dpdCrash (γ : BNames) : IProp GF :=
-  iprop(∃ (gm gc gt gk gic gout : GName) (i : Fs.Ino), dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard (((some i : Option Fs.Ino), gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
-
-instance dpdCrash_persistent (γ : BNames) : Persistent (dpdCrash (GF := GF) γ) := by
-  unfold dpdCrash; infer_instance
-
 /-- (#92 landing 2a, ledger 2026-12-18) **The batch lock's half of the "no safe-range delete since the last commit"
 variable**: `some X` only while the session's safe-range deleted entries are still `X` (a safe-range delete sets it to
-`none`, a commit back to `some`); in plain mode the other half is the commit invariant's (`dmarkOk`), in crash mode
-the batch lock's too. -/
+`none`, a commit back to `some`); the other half is the commit invariant's (`dmarkOk`), in both modes (#92 landing
+2b-3 stage 2: until then the batch lock held both halves in crash mode). -/
 def dpdHalf (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
   iprop(∃ o : Option (GMap (GoString × GoString) GoString), ghostVar γ.dpd (1 : Qp).half o ∗
-    ⌜∀ X, o = some X → dlR P st.dl = X⌝ ∗ (dpdPlain γ ∨ (dpdCrash γ ∗ ghostVar γ.dpd (1 : Qp).half o)))
+    ⌜∀ X, o = some X → dlR P st.dl = X⌝)
 
 instance dpdHalf_timeless (γ : BNames) (P : BParams) (st : BSess) : Timeless (dpdHalf (GF := GF) γ P st) := by
-  unfold dpdHalf dpdPlain dpdCrash; infer_instance
+  unfold dpdHalf; infer_instance
 
 /-- The batch lock's half of the delete variable, for a state with the same safe-range deleted entries. -/
 theorem dpdHalf_mono (γ : BNames) (P : BParams) {st st' : BSess} (hD : dlR P st'.dl = dlR P st.dl) :
     dpdHalf (GF := GF) γ P st ⊢ dpdHalf γ P st' := by
   unfold dpdHalf
-  iintro ⟨%o, H, %h, Hm⟩
+  iintro ⟨%o, H, %h⟩
   iexists o
-  iframe H Hm
+  iframe H
   ipureintro
   intro X hX
   rw [hD]; exact h X hX
@@ -2653,45 +2636,6 @@ theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
   simp only [Prod.mk.injEq] at Hag'
   ipureintro; exact Hag'.2.1
 
-/-- (#92 landing 2a) The plain mode's marker agrees with the backend's mode tag. -/
-theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
-    dpdPlain (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t = none⌝ := by
-  unfold dpdPlain bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
-  icombine Hn Hn' gives %Hag
-  simp only [Prod.mk.injEq] at Hag
-  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
-  icombine Ht Ht' gives %Hag'
-  simp only [Prod.mk.injEq] at Hag'
-  ipureintro; exact Hag'.2.1.symm
-
-/-- (#92 landing 2a) The plain tag gives the plain marker. -/
-theorem bModeTag_dpdPlain (γ : BNames) : bModeTag (GF := GF) γ none ⊢ dpdPlain γ := by
-  unfold bModeTag dpdPlain
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
-  iexists gm, gc, gt, gk, gic, gout
-  iframe Hn Ht
-
-/-- (#92 landing 2a) A crash tag gives the crash marker. -/
-theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (some i) ⊢ dpdCrash γ := by
-  unfold bModeTag dpdCrash
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
-  iexists gm, gc, gt, gk, gic, gout, i
-  iframe Hn Ht
-
-/-- (#92 landing 2a) The crash mode's marker agrees with the backend's mode tag. -/
-theorem dpdCrash_tag (γ : BNames) (t : Option Fs.Ino) :
-    dpdCrash (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t.isSome⌝ := by
-  unfold dpdCrash bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, %i, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
-  icombine Hn Hn' gives %Hag
-  simp only [Prod.mk.injEq] at Hag
-  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
-  icombine Ht Ht' gives %Hag'
-  simp only [Prod.mk.injEq] at Hag'
-  ipureintro; rw [← Hag'.2.1]; rfl
-
-
 /-- (K-15, 2026-12-03) **The name `gic` of the crash mode's saved certificate predicate** (persistent): the third
 component of the tag's value (`bModeTag`); in crash mode `cmtInvKc` holds it beside `savedPredOwn gic DFrac.discard IC`,
 so that two holders of the backend's certificate predicate agree (`bModeGic_agree`). -/
@@ -3742,12 +3686,15 @@ the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or 
 kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload and the durable
 file `Close` left, at the payload's committed data (K-20, option (a) decided by etcd-grove-03: a crash after `Close`
 finds the file here; the closer gets only the inode, `bClosedM`). (B1, H7-D10e 2026-12-09) The closed side at the
-data `Dn` `Close` recorded (`recClosedAt γ Dn`): the file and payload left there are at `Dn`. -/
+data `Dn` `Close` recorded (`recClosedAt γ Dn`): the file and payload left there are at `Dn`. (#92 landing 2b-3 stage
+2) The defragmentation mark as in plain mode (`cmtBody`): `dmarkOk` at the committed data in the live (and swapping)
+case, `dmarkStop` in the stopped one, or `crashed` there (a crashed-side handler's take undone, `cmtKc_untake`, puts the
+content back without the mark, which every opener with `notCrashed` refutes). -/
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) : IProp GF :=
   iprop((∃ (Dc Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc ∗
-      fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨ cmtSwapK γ P W Pk KB ∨
-    (bStopped γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
+      fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ ∗ dmarkOk γ P Dc) ∨ cmtSwapK γ P W Pk KB ∨
+    (bStopped γ ∗ (dmarkStop γ ∨ crashed) ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
         KB Dl Dn ∗ recTok γ) ∨
       (∃ Dn : Data, recClosedAt γ Dn ∗
         ((∃ (Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbFileDurC i Dn ∗ KB Dl Dn) ∨ token γt)))))
@@ -3833,8 +3780,9 @@ at the fallback. Stop is the last possible update. -/
 def cmtBodyLast (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) (Last : Data → IProp GF) : IProp GF :=
   iprop((∃ (Dc Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dc ∗ KB Dl Dc ∗
-      Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨ cmtSwapL γ P W Pk KB Last ∨
-    (bStopped γ ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
+      Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ ∗ dmarkOk γ P Dc) ∨
+    cmtSwapL γ P W Pk KB Last ∨
+    (bStopped γ ∗ (dmarkStop γ ∨ crashed) ∗ ((∃ (Dl Dn : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbCrashKeep γ.db i Dl Dn ∗
         KB Dl Dn ∗ recTok γ) ∨
       (∃ Dn : Data, recClosedAt γ Dn ∗
         ((∃ (Dl : Data) (i : Fs.Ino), inoCur γ.db (1 : Qp).half.half i ∗ dbFileDurC i Dn ∗ KB Dl Dn) ∨ token γt)))))
@@ -4005,46 +3953,25 @@ def BMode.tagOf : BMode hlc GF → Option Fs.Ino
   | .plain => none
   | .crash i0 _ _ _ _ _ _ _ _ _ => some i0
 
-/-- (#92 landing 2a) **The batch lock's half of the delete variable, for a commit in the mode `md`**: in plain mode
-its half at `o'` (the commit point moves it with the commit invariant's), in crash mode nothing (the batch lock holds
-both halves, kept); and back from a value agreeing with the session's deleted entries. -/
+/-- (#92 landing 2a) **The batch lock's half of the delete variable, for a commit in the mode `md`**: its half at `o'`
+(the commit point moves it with the commit invariant's; #92 landing 2b-3 stage 2: in both modes), and back from a value
+agreeing with the session's deleted entries. (The tag and the mode are unused since then: kept for the call sites.) -/
 theorem dpdHalf_open (γ : BNames) (P : BParams) (st : BSess) (md : BMode hlc GF) :
     bModeTag γ md.tagOf ∗ dpdHalf γ P st ⊢
       ∃ o' : Option (GMap (GoString × GoString) GoString), ⌜∀ X, o' = some X → X = dlR P st.dl⌝ ∗
-        (if md.tagOf.isNone then ghostVar γ.dpd (1 : Qp).half o' else iprop(True)) ∗
+        ghostVar γ.dpd (1 : Qp).half o' ∗
         (∀ o'' : Option (GMap (GoString × GoString) GoString), ⌜∀ X, o'' = some X → X = dlR P st.dl⌝ -∗
-          (if md.tagOf.isNone then ghostVar γ.dpd (1 : Qp).half o'' else iprop(True)) -∗ dpdHalf γ P st) := by
+          ghostVar γ.dpd (1 : Qp).half o'' -∗ dpdHalf γ P st) := by
   unfold dpdHalf
-  iintro ⟨#Ht, %o, H1, %ho, H2⟩
-  icases H2 with (#Hpl | ⟨#Hcr, H2⟩)
-  · ihave %htag := dpdPlain_tag γ md.tagOf $$ [$Hpl $Ht]
-    rw [htag]
-    simp only [Option.isNone_none, ↓reduceIte]
-    iexists o
-    iframe H1
-    isplitr
-    · ipureintro; intro X hX; exact (ho X hX).symm
-    iintro %o'' %ho'' H
-    iexists o''
-    iframe H
-    isplitr
-    · ipureintro; intro X hX; exact (ho'' X hX).symm
-    ileft; iexact Hpl
-  · ihave %htag := dpdCrash_tag γ md.tagOf $$ [$Hcr $Ht]
-    obtain ⟨i, hi⟩ := Option.isSome_iff_exists.1 htag
-    rw [hi]
-    simp only [Option.isNone_some, Bool.false_eq_true, ↓reduceIte]
-    iexists o
-    isplitr
-    · ipureintro; intro X hX; exact (ho X hX).symm
-    isplitr
-    · itrivial
-    iintro %o'' - -
-    iexists o
-    iframe H1
-    isplitr
-    · ipureintro; exact ho
-    iright; iframe Hcr H2
+  iintro ⟨-, %o, H1, %ho⟩
+  iexists o
+  iframe H1
+  isplitr
+  · ipureintro; intro X hX; exact (ho X hX).symm
+  iintro %o'' %ho'' H
+  iexists o''
+  iframe H
+  ipureintro; intro X hX; exact (ho'' X hX).symm
 
 /-- (K-16) **The mode's certificate predicate's name** (`bModeGic`): the crash mode's `gic`; in plain mode the
 default `g` (the constructor passes the record token's name: nothing reads it). -/

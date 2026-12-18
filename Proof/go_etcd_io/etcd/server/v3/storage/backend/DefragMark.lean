@@ -363,11 +363,7 @@ theorem dmark_armObs (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
   obtain ⟨hgn, -, -⟩ := hg
   rw [← hgn]
   unfold dpdHalf
-  icases Hd with ⟨%o, H1, -, H2⟩
-  icases H2 with (#Hpl | ⟨#Hcr, -⟩)
-  rotate_left
-  · ihave %hc := dpdCrash_tag γ none $$ [$Hcr $Htag]
-    simp at hc
+  icases Hd with ⟨%o, H1, -⟩
   iunfold cmtInv at Hinv
   iinv Hinv with Hb Hclose
   iunfold cmtBody at Hb
@@ -416,9 +412,7 @@ theorem dmark_armObs (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
   iapply Hgb
   iexists some (dlR P st.dl)
   iframe H1
-  isplitr
-  · ipureintro; intro X hX; cases hX; rfl
-  ileft; iexact Hpl
+  ipureintro; intro X hX; cases hX; rfl
 
 /-- A read update fired at whatever data: the update's commit gives the state back unchanged. -/
 theorem readAU_fire_any [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] (γb : bbolt.BoltName)
