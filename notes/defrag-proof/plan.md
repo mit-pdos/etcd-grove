@@ -6,6 +6,10 @@ Branch `defrag-proof/2026-12-17` (off `defrag-hash/2026-12-15` @ `625b71faf4e`, 
 reviewed**. Nothing here changes a trusted statement yet; the deployment mirror's Lean text is proposed
 outside the repository (it is trusted text) and listed below.
 
+**Status (2026-12-19, landing 2b-3 stage 3b):** `Defrag` is proved in both modes (`Defrag`, `defrag`,
+`defragBlocking`, `defragNonBlocking`, `finishDefrag` mode-generic and linked; "Stage 3b as built"). Row 6, the
+server's `Defragment` over these specs, remains.
+
 ## 0. Findings first
 
 1. **The approved statement is false at the fork's pin** (`issues/etcd-hashkv-stored-compaction-hash-differs.md`,
@@ -1426,3 +1430,44 @@ state back under `|NC={⊤}=>`) serves both. +200–250 (about 80 of the two pro
 
 At or above the ~1,500 rule with (C), and (C) widens the scope to `newBackend` and `isBackendS`; so 3b is reported
 before building. Awaiting coordinator-E: (C) or (E), and the bound.
+
+### Stage 3b as built (2026-12-19; ledger "landing 2b-3 stage 3b")
+
+Ordered by coordinator-E (option (C) of finding 1; bound ~1,900 lines). Built on `defrag-crash4/2026-12-19` over 3a
+(`690216f0e87`), +865/−253 lines of proof and spec (under the 1,900 bound; estimate 1250–1820 with (C), less finding
+2's law). **`Defrag` is proved in both modes**: `Defrag`, `defrag`, `defragBlocking`, `defragNonBlocking` are
+mode-generic and linked; the plain instance of each is its old spec.
+
+- **The specs** (`Spec/…/backend__{Defrag,defrag,defragBlocking,defragNonBlocking}.lean`): the backend's mode `md`, its
+  commit invariant `cmtInvMH γ P W Pk Pkh Pr md Hk` (at `isBackendS`'s `Pkh`/`Hk`) and tag `bModeTag γ md.tagOf`, and the
+  path claim by the mode `dfPathC γ md path J` (plain `bPathQ γ.db path 1 J`; crash code's half and the caller's hook
+  `dfHookK` under `onFs`: the specs take no file-extension instances; `dfPathC_eq` makes it `dfPath` once they are in
+  scope), given back as `dfPathOut γ md path J`. The interim premise `bModeTag γ none` is gone.
+- **Finding 1, option (C): the backend records its options' sync bit.** `optsAtSy` (`BboltOptions`): the Open glue
+  (`kvGlue_Open`/`OpenC`/`OpenP`) and `newBackend.wp_core*`'s `hOpen` post keep it at `!cfg.UnsafeNoFsync'`;
+  `optsAtSy_keep` (in place of `optsAt_keep`) persists it as bbolt's `optsAtNoErrS`; `wp_core`, `wp_coreGH`, `wp_coreG`
+  take `hsy : ∀ i0, (md.at i0).tagOf.isSome → cfg.UnsafeNoFsync' = false`. Where each caller gets it: `wp_proofIn` and
+  `wp_proofInGH`, plain arm: vacuous (`tagOf = none`, `simp`); crash arm: `hu`, from `newFileM`'s crash arm (the same
+  fact both pass to `kvGlue_OpenC`); `wp_coreG` passes its own `hsy` to `wp_coreGH`; `wp_proofInG` goes through
+  `wp_proofInGH`. `defragFldPre b sy` / `defragFldOk γ b` (`InvBackend`) hold `optsAtNoErrS … sy` and
+  `⌜sy = true⌝ ∨ bModeTag γ none` (`bModeTag` moved above them); `defragFldOk_intro` takes the tag (`NewAlloc`, at
+  `md.tagOf.isSome`); `defragFld_opts` (`DefragHook`) gives `finishDefrag`'s `optsAtNoErrS … md.tagOf.isSome`. A new
+  positive conjunct of `isBackendS`, produced by the proved `New` only.
+- **Finding 2 needed no new law.** During the swap the swapper holds its own half of bbolt's state in either mode
+  (`swap_enter_invM`'s `boltState gd.names ½ D`), and bbolt's read `Begin` at `nc = false` takes any fraction: the
+  copy's (`defragdb`'s) and the catch-up's `Begin` are lent that half, opening no invariant. `swap_readBeginM` was not
+  written (−200–250 lines against the estimate).
+- **The mark's laws in either mode** (`backend/DefragMarkK.lean`, new): `dmark_clearM`, `dmark_swapFactsM`,
+  `dmark_armObsM` (crash: the live case's data agreed with the batch lock's through the record's half at its version,
+  `dbCrashKeep_take`/`_putSame`), `dmark_beginM` (crash: bbolt's crash-aware read update through the live case's record,
+  as `beginGlue_DBBeginK`); the error give-backs under `|NC={⊤}=>`.
+- **The proofs**: `defragBlocking`/`defragNonBlocking` use the given `md` (no longer `isBackendS`'s), `swap_enter_invM`,
+  `swap_back_ownM`, `dmark_*M`, `finishDefrag` at `md`, each crash-token step under `wp_ncfupd`; `db_name_ne` and
+  `nb_names_excl` at any fraction of the path claim. `dfPlainPre`/`cmtInvMH_of_plain` deleted (no caller).
+- **No crash or m1 file is touched**: the definitions changed are the backend's (`defragFldPre`, `defragFldOk`) and
+  new ones; the Link's callee lists are unchanged (`etc/gen-link.py --backend` regenerates it identically).
+- **Remaining: row 6**, the server's `Defragment`, over these specs. It supplies `isBackendS`, the mode's
+  `cmtInvMH … md` and `bModeTag γ md.tagOf` (from its opener), `bOpen`, three `wbTok`, `levelTok 0`, `rdTok`,
+  `defragKeysOk`, `dfPathC γ md path J` (plain the whole claim; crash code's half and the hook `dfHookK`: the rename's
+  update over its crash promise on `db`, and the open step lending its half of the claim to bbolt's crash `Open`),
+  `bFile`, `dfgDir` (the list in "Landing 2a-bis, fourth session" with `bPath ∗ bModeTag γ none` replaced).

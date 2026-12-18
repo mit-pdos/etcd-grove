@@ -61787,3 +61787,10 @@ axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used
   `dmark_swapFacts` over `cmtInvMH … md` (crash forms open the crash commit invariant under `notCrashed`, the record's
   data by `dbCrashKeep_take`/`_putSame`); `dmark_begin`'s error post under `|NC={⊤}=>`; `dmark_swapFacts` over
   `swpHeld`. Internal (no spec of a Go function).
+- **As built (two differences from the record above, neither a spec change beyond it):**
+  - The specs take the path claim as `dfPathC γ md path J`, `dfPath` with the crash hook under `onFs` (`DefragHook`):
+    the `defrag*` specs take no file-extension instances, and `dfPath` is stated at them. `dfPathC_eq` makes it
+    `dfPath` once the instances are in scope (the proofs get them from `theFs`, as before).
+  - `swap_readBeginM` was not written: during the swap the swapper holds its own half of bbolt's state in either mode
+    (`swap_enter_invM`), and bbolt's read `Begin` at `nc = false` takes any fraction, so the copy's and the catch-up's
+    `Begin` are lent that half and open no invariant.
