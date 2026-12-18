@@ -37,12 +37,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **The idle-read law**: a reader holding the shared read transaction at `rv`, with the idle part of
 a tracked bucket `n` of the table at `r` and its claim token, sees `bktOf r n` in `n`
 (`rvBkt P rv n`); everything is handed back. -/
-theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp)
+theorem rtHeldFN_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp)
     (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
-    iprop(rtHeldF (GF := GF) γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+    iprop(rtHeldFN (GF := GF) γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
       rbClaimToks γ P (fun k => k = n)) ⊢
-      |={E}=> iprop(rtHeldF γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+      |={E}=> iprop(rtHeldFN γ P b rtx nm rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
         rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
   iintro ⟨Hh, Hc, Htk⟩
   unfold rbClaimToks
@@ -71,7 +71,7 @@ theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBN
       isplitr
       · ipureintro; exact hd
       iexact Hr
-    icases rtHeldF_rbRd γ P b rtx rv p n (1 : Qp).half v $$ [$Hh $Hrd] with ⟨Hh, Hrd, %Hrv⟩
+    icases rtHeldFN_rbRd γ P b rtx rv p n (1 : Qp).half v $$ [$Hh $Hrd] with ⟨Hh, Hrd, %Hrv⟩
     unfold rbRd
     icases Hrd with ⟨-, Hr⟩
     imod Hclose $$ [Hac Hm Hk Hr Hcn] with -
@@ -103,16 +103,16 @@ theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBN
     ihave %Hv := ghostMapElem_agree n γ.rbc _ _ _ _ $$ Hcn Ht
     cases Hv
 
-/-- The same of `rtHeld` (`rtHeldF` at `readTx`'s own share). -/
-theorem rtHeld_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
+/-- The same of `rtHeldN` (`rtHeldFN` at `readTx`'s own share). -/
+theorem rtHeldN_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
     (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
-    iprop(rtHeld (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+    iprop(rtHeldN (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
       rbClaimToks γ P (fun k => k = n)) ⊢
-      |={E}=> iprop(rtHeld γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+      |={E}=> iprop(rtHeldN γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗
         rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
-  rw [rtHeld_eq]
-  exact rtHeldF_rbOwnIn_idle γ P b rtx rv _ n r hBT hRB E hE
+  rw [rtHeldN_eq]
+  exact rtHeldFN_rbOwnIn_idle γ P b rtx rv _ n r hBT hRB E hE
 
 /-! ### Buckets never claimed (mrm-noax, 2026-12-05, coordinator-E #50 7433436655, option (B)) -/
 
@@ -123,14 +123,14 @@ open Classical in
 /-- **The tracked buckets of `S` are never claimed** (persistent): their claim tokens, put for good in an
 invariant of their own (`rbClaimToks_noClaim`), with the claim invariant. A claim (`rbOwnIn_claim`) consumes a
 bucket's token, and no one can take a token out of this invariant for good, so **no bucket of `S` can be claimed
-after it is made**. A reader holding an idle part of one of them sees its contents (`rtHeld_rbOwnIn_idleNC`), as
+after it is made**. A reader holding an idle part of one of them sees its contents (`rtHeldN_rbOwnIn_idleNC`), as
 with the token itself, without handing anything over. No Go code needs a claim on these buckets: a claim is a ghost
 device of the read model (the auth store's realization claims the auth buckets so that its readers see its writes
 without the batch lock); every write to a tracked bucket goes through the batch transaction (`UnsafePut`,
 `UnsafeDelete` under the batch lock, with the idle part `rbOwnIn`/`rbPart`), which `rbNoClaim` does not touch.
 Made of the membership buckets by their holders (the boot, `NewServer`, `applySnapshot` after `Recover`), for
 `MustReadMembersFromBackend`'s read. Sealed (`@[no_expose]`): clients use its laws (`rbNoClaim_persistent`,
-`rbClaimToks_noClaim`, `rtHeld_rbOwnIn_idleNC`). -/
+`rbClaimToks_noClaim`, `rtHeldN_rbOwnIn_idleNC`). -/
 @[no_expose] def rbNoClaim (γ : BNames) (P : BParams) (S : GoString → Prop) : IProp GF :=
   iprop(inv rbClaimN (rbClaimInv γ P) ∗
     inv rbNoClaimN ([∗map] n ↦ _u ∈ γ.rbD, (if S n then ghostMapElem γ.rbc n (DFrac.own (1 : Qp).half)
@@ -154,11 +154,11 @@ theorem rbClaimToks_noClaim (γ : BNames) (P : BParams) (S : GoString → Prop) 
 /-- **The idle-read law over `rbNoClaim`**: a reader holding the shared read transaction at `rv`, with the idle
 part of a tracked bucket `n` of the table at `r`, `n` among the never-claimed buckets `S`, sees `bktOf r n` in `n`;
 the part is handed back. -/
-theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (S : GoString → Prop)
+theorem rtHeldN_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (S : GoString → Prop)
     (n : GoString) (r : GMap GoString BktData) (hS : S n) (hBT : ∃ i, P.BT.lookup n = some i)
     (hRB : P.RB n = true) :
-    iprop(rtHeld (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
-      |={⊤}=> iprop(rtHeld γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+    iprop(rtHeldN (GF := GF) γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
+      |={⊤}=> iprop(rtHeldN γ P b rtx nm rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
   have hset : ∀ k, S k ↔ (k = n ∨ (S k ∧ k ≠ n)) := by
     intro k; by_cases hk : k = n
     · subst hk; exact ⟨fun _ => Or.inl rfl, fun _ => hS⟩
@@ -174,7 +174,7 @@ theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DB
     iexact Hinv
   ihave Htk := (rbClaimToks_set γ P S _ hset).1 $$ Htk
   icases (rbClaimToks_split γ P (fun k => k = n) (fun k => S k ∧ k ≠ n) hd).1 $$ Htk with ⟨Htn, Hto⟩
-  imod (rtHeld_rbOwnIn_idle γ P b rtx rv n r hBT hRB (⊤ \ ↑rbNoClaimN)
+  imod (rtHeldN_rbOwnIn_idle γ P b rtx rv n r hBT hRB (⊤ \ ↑rbNoClaimN)
       (mask_ndot_ne' bN "rbclaim" "rbnoclaim" (by decide))) $$ [$Hh $Hc $Htn] with ⟨Hh, Hc, Htn, %Hrv⟩
   ihave Htk := (rbClaimToks_split γ P (fun k => k = n) (fun k => S k ∧ k ≠ n) hd).2 $$ [$Htn $Hto]
   ihave Htk := (rbClaimToks_set γ P S _ hset).2 $$ Htk
@@ -186,6 +186,46 @@ theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DB
   imodintro
   iframe Hh Hc
   ipureintro; exact Hrv
+
+/-! ### At the interval's names, whatever they are (#92 landing 1: what a client holds) -/
+
+theorem rtHeldF_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp)
+    (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
+    (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
+    iprop(rtHeldF (GF := GF) γ P b rtx rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+      rbClaimToks γ P (fun k => k = n)) ⊢
+      |={E}=> iprop(rtHeldF γ P b rtx rv p ∗ rbOwnIn γ (fun k => k = n) r ∗
+        rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+  unfold rtHeldF
+  iintro ⟨⟨%nm, H⟩, Ho, Ht⟩
+  imod (rtHeldFN_rbOwnIn_idle γ P b rtx rv p n r hBT hRB E hE (nm := nm)) $$ [$H $Ho $Ht] with ⟨H, Ho, Ht, Hp⟩
+  imodintro
+  iframe Ho Ht Hp
+  iexists nm
+  iexact H
+
+theorem rtHeld_rbOwnIn_idle (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+    (n : GoString) (r : GMap GoString BktData) (hBT : ∃ i, P.BT.lookup n = some i)
+    (hRB : P.RB n = true) (E : CoPset) (hE : ↑rbClaimN ⊆ E) :
+    iprop(rtHeld (GF := GF) γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+      rbClaimToks γ P (fun k => k = n)) ⊢
+      |={E}=> iprop(rtHeld γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗
+        rbClaimToks γ P (fun k => k = n) ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+  rw [rtHeld_eq]
+  exact rtHeldF_rbOwnIn_idle γ P b rtx rv _ n r hBT hRB E hE
+
+theorem rtHeld_rbOwnIn_idleNC (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (S : GoString → Prop)
+    (n : GoString) (r : GMap GoString BktData) (hS : S n) (hBT : ∃ i, P.BT.lookup n = some i)
+    (hRB : P.RB n = true) :
+    iprop(rtHeld (GF := GF) γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ rbNoClaim γ P S) ⊢
+      |={⊤}=> iprop(rtHeld γ P b rtx rv ∗ rbOwnIn γ (fun k => k = n) r ∗ ⌜rvBkt P rv n = bktOf r n⌝) := by
+  unfold rtHeld
+  iintro ⟨⟨%nm, H⟩, Ho, Hn⟩
+  imod (rtHeldN_rbOwnIn_idleNC γ P b rtx rv S n r hS hBT hRB (nm := nm)) $$ [$H $Ho $Hn] with ⟨H, Ho, Hp⟩
+  imodintro
+  iframe Ho Hp
+  iexists nm
+  iexact H
 
 end idle
 

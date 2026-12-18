@@ -42,8 +42,9 @@ theorem backend.readTx.RLock.wp_proofG : backend.readTx.RLock.specG (GF := GF) (
   wp_auto
   iapply HΦ
   iframe
-  iexists rd.rtx, rd.nm, rv
-  unfold rtHeld
+  iexists rd.rtx, rv
+  unfold rtHeld rtHeldN
+  iexists rd.nm
   iexists rt, rd, H, L
   iframe; iframe #
   ipureintro; exact ⟨rfl, Hnn, rfl⟩

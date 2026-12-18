@@ -32,7 +32,7 @@ abbrev backend.readTx.RLock.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (qo : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rdTok γ P b ∗ bOpen γ qo }}
     (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RLock")) (Val #()))
-  {{ RET #(); ∃ (rtx : Loc) (nm : DBNames) (rv : RView), rtHeld γ P b rtx nm rv ∗ bOpen γ qo }}
+  {{ RET #(); ∃ (rtx : Loc) (rv : RView), rtHeld γ P b rtx rv ∗ bOpen γ qo }}
 
 /-- **`rt.RLock()` for no read** (M6b-1, 2026-12-10): a reader token's slot of `readTx.mu` read-locked
 (`rtBare`), no open share in: the lock alone, for a caller that reads nothing under it (mvcc's

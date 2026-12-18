@@ -1,7 +1,7 @@
 /-
 Lemmas on the read side's predicates (`InvBackend.lean`): the slices a read returns
-(`rdSlices`, `kvsOutRd`), and the clients' lemmas on a held read transaction (`rtHeld_view`,
-`rtHeld_read`, `crtSnap_read`) and on a single-key range (`rtRange_single`). Lean-first (no Rocq
+(`rdSlices`, `kvsOutRd`), and the clients' lemmas on a held read transaction (`rtHeldN_view`,
+`rtHeldN_read`, `crtSnap_read`) and on a single-key range (`rtRange_single`). Lean-first (no Rocq
 counterpart).
 -/
 module
@@ -855,10 +855,10 @@ theorem cmFacts_empty (γ : BNames) (P : BParams) (rtx : Loc) {nm : DBNames} (D 
 /-! ## The clients' lemmas on a held read transaction -/
 
 /-- The held shared read transaction reads the clients' view. -/
-theorem rtHeld_view (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) :
-    rtHeld (GF := GF) γ P b rtx nm rv ∗ bView γ q vd ⊢
-      rtHeld γ P b rtx nm rv ∗ bView γ q vd ∗ thinV γ (vData P rv) vd := by
-  unfold rtHeld rtResAt rtRest bView bViewC viewQ
+theorem rtHeldN_view (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ bView γ q vd ⊢
+      rtHeldN γ P b rtx nm rv ∗ bView γ q vd ∗ thinV γ (vData P rv) vd := by
+  unfold rtHeldN rtResAt rtRest bView bViewC viewQ
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, ⟨Hview, #Hth⟩, Hcore⟩, %Hrtx,
     Hcr⟩, %c, Hbv, Hcw, Hcl⟩
   icombine Hview Hbv gives %Hvw
@@ -878,10 +878,10 @@ theorem rtHeld_view (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv
 
 /-- A held shared read transaction and a share of the clients' view with the read buffer known
 clean: the read buffer is clean off the hook's buckets (the restore plan's R5a). -/
-theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) :
-    rtHeld (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ⊢
-      rtHeld γ P b rtx nm rv ∗ bViewC γ q vd true ∗ ⌜rbClean P rv.2⌝ ∗ thinV γ (vData P rv) vd := by
-  unfold rtHeld rtResAt rtRest rtCore clnPart bViewC viewQ
+theorem rtHeldN_clean (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ⊢
+      rtHeldN γ P b rtx nm rv ∗ bViewC γ q vd true ∗ ⌜rbClean P rv.2⌝ ∗ thinV γ (vData P rv) vd := by
+  unfold rtHeldN rtResAt rtRest rtCore clnPart bViewC viewQ
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, ⟨Hview, #Hth⟩, Hrd, Hrvs,
     Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx,
     Hcr⟩, Hv, Hcw, Hc⟩
@@ -907,11 +907,11 @@ theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (r
 
 /-- (I-B; D67 step 1b, ledger f03f6432e96) **A held shared read transaction sees the client's committed hook keys**:
 the client's half `hkcOwn γ d` agrees with the reader's share of `γ.hkc`, at its committed data's hook keys. -/
-theorem rtHeld_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
+theorem rtHeldN_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
     (d : GMap (GoString × GoString) GoString) :
-    rtHeld (GF := GF) γ P b rtx nm rv ∗ hkcOwn γ d ⊢
-      rtHeld γ P b rtx nm rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1⌝ := by
-  unfold rtHeld rtResAt rtRest rtCore clnPart hkcOwn
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ hkcOwn γ d ⊢
+      rtHeldN γ P b rtx nm rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1⌝ := by
+  unfold rtHeldN rtResAt rtRest rtCore clnPart hkcOwn
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx,
     Hcr⟩, Hk⟩
@@ -929,17 +929,17 @@ theorem rtHeld_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv 
 
 /-- I-B, D67 step 3a. The batch lock's quarter identifies the same committed hook keys as
 the client's half. For the keys in `hkRdV`, the read buffer agrees with the committed lookup. -/
-theorem rtHeldBL_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
+theorem rtHeldBLN_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView)
     (d : GMap (GoString × GoString) GoString) :
-    rtHeldBL (GF := GF) γ P b rtx nm rv ∗ hkcOwn γ d ⊢
-      rtHeldBL γ P b rtx nm rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1 ∧ hkRdV P rv⌝ := by
-  unfold rtHeldBL rtPhB hkcOwn
-  iintro ⟨⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu⟩, Hk⟩
+    rtHeldBLN (GF := GF) γ P b rtx nm rv ∗ hkcOwn γ d ⊢
+      rtHeldBLN γ P b rtx nm rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1 ∧ hkRdV P rv⌝ := by
+  unfold rtHeldBLN rtPhB hkcOwn
+  iintro ⟨⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu, Hinm⟩, Hk⟩
   icombine Hk Hhkc gives %Hag
   iframe Hk
   isplitl
   · iexists rt, tm
-    iframe Hrt Htm Hmu
+    iframe Hrt Htm Hmu Hinm
     iexists m, Pb, cm
     iframe Hrb Hcm Htx Hl Hi Hhkc
     ipureintro; exact Hf
@@ -947,9 +947,9 @@ theorem rtHeldBL_hkc (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (r
 
 /-- A held shared read transaction's state keeps the safe-range discipline (`safeRv`: in a
 safe-range bucket, bbolt's keys below the read buffer's). -/
-theorem rtHeld_safe (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx nm rv ∗ ⌜safeRv P rv⌝ := by
-  unfold rtHeld rtResAt rtRest rtCore
+theorem rtHeldN_safe (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗ ⌜safeRv P rv⌝ := by
+  unfold rtHeldN rtResAt rtRest rtCore
   iintro ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   isplitl
@@ -1001,11 +1001,11 @@ theorem rbAt_bkOf_lt (txr : Loc) (dq : DFrac) (m : GoMap) (Pb : BksPhys) (R : RB
 /-- **A held shared read transaction's states are below bbolt's and the read buffer's bounds**
 (premise fixes 5): every bucket of its bbolt snapshot holds fewer than `2 ^ 61` entries (bbolt's
 `boltTx_size`), and so does every bucket of its read buffer (`bbOk`). -/
-theorem rtHeld_sizes (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (n : GoString)
+theorem rtHeldN_sizes (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (n : GoString)
     (id : w64) :
-    rtHeld (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx nm rv ∗
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗
       ⌜(bktOf rv.1 n).size < 2 ^ 61 ∧ (bkOf rv.2.bks id).length < 2 ^ 61⌝ := by
-  unfold rtHeld rtResAt rtRest rtCore
+  unfold rtHeldN rtResAt rtRest rtCore
   iintro ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   have hn : rd.rtx ≠ Loc.null := by rw [Hrtx.1]; exact Hrtx.2.1
@@ -1028,9 +1028,9 @@ theorem rtHeld_sizes (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (r
 
 /-- **A held shared read transaction's witness of the compaction keys' flag** (the
 backend-compaction stage, 2026-10-29): the reader's lower bound for its state (persistent). -/
-theorem rtHeldF_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) :
-    rtHeldF (GF := GF) γ P b rtx nm rv p ⊢ rtHeldF γ P b rtx nm rv p ∗ fkRd γ P rv := by
-  unfold rtHeldF rtResAt rtRest rtCore
+theorem rtHeldFN_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv p ⊢ rtHeldFN γ P b rtx nm rv p ∗ fkRd γ P rv := by
+  unfold rtHeldFN rtResAt rtRest rtCore
   iintro ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   iframe Hfk
@@ -1064,11 +1064,11 @@ theorem rbrHalves_agree (γ : BNames) (P : BParams) (q : Qp) (rv : RView) (n : G
 lock at the readers' state `rv` and a share of a claimed bucket's readers' contents `v`: the reader sees
 `v` there (`rvBkt`: every key's value, absent keys absent). (Not for `ConcurrentReadTx`'s copy, which a
 commit can leave stale: `nonissues/etcd-backend-read-buffer-cache-stale-after-commit.md`.) -/
-theorem rtHeldF_rbRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) (n : GoString)
+theorem rtHeldFN_rbRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) (n : GoString)
     (q : Qp) (v : BktData) :
-    rtHeldF (GF := GF) γ P b rtx nm rv p ∗ rbRd γ n q v ⊢
-      rtHeldF γ P b rtx nm rv p ∗ rbRd γ n q v ∗ ⌜rvBkt P rv n = v⌝ := by
-  unfold rtHeldF rtResAt rtRest rtCore clnPart rbRd
+    rtHeldFN (GF := GF) γ P b rtx nm rv p ∗ rbRd γ n q v ⊢
+      rtHeldFN γ P b rtx nm rv p ∗ rbRd γ n q v ∗ ⌜rvBkt P rv n = v⌝ := by
+  unfold rtHeldFN rtResAt rtRest rtCore clnPart rbRd
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩,
     %Hn, Hc⟩
@@ -1112,10 +1112,10 @@ theorem rbRd_agree (γ : BNames) (n : GoString) (q1 q2 : Qp) (v1 v2 : BktData) :
   icombine H1 H2 gives %Hag
   ipureintro; exact Hag.2
 
-/-- The same of `rtHeld`. -/
-theorem rtHeld_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx nm rv ∗ fkRd γ P rv :=
-  rtHeldF_fkRd γ P b rtx rv _
+/-- The same of `rtHeldN`. -/
+theorem rtHeldN_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗ fkRd γ P rv :=
+  rtHeldFN_fkRd γ P b rtx rv _
 
 /-- **The read law of the compaction keys' flag**: with the client's half at `0`, a reader's
 state with a lower bound has no compaction key. -/
@@ -1156,11 +1156,11 @@ theorem okRd_open (γ : BNames) (P : BParams) (rv : RView) (n : Nat) (d : OkVals
   iframe Ho
   ipureintro; exact Hf Hle.2
 
-/-- A held shared read transaction's reader bound of the open-value keys (`rtHeld_fkRd`'s). -/
-theorem rtHeld_okRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx nm rv ∗ okRd γ P rv := by
+/-- A held shared read transaction's reader bound of the open-value keys (`rtHeldN_fkRd`'s). -/
+theorem rtHeldN_okRd (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗ okRd γ P rv := by
   iintro Hh
-  icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hr⟩
+  icases rtHeldN_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hr⟩
   ihave #Hok := fkRd_okRd γ P rv $$ Hr
   iframe Hh Hok
 
@@ -1207,24 +1207,24 @@ theorem fkRd_openF (γ : BNames) (P : BParams) (rv : RView) (n : Nat) (v : FkVal
 
 /-- The two together: with the client's half at `0`, a held shared read transaction's state has
 no compaction key. -/
-theorem rtHeldF_fk (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) :
-    fkOwn (GF := GF) γ 0 ∗ rtHeldF γ P b rtx nm rv p ⊢
-      fkOwn γ 0 ∗ rtHeldF γ P b rtx nm rv p ∗ ⌜fkAbsRv P rv⌝ := by
+theorem rtHeldFN_fk (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp) :
+    fkOwn (GF := GF) γ 0 ∗ rtHeldFN γ P b rtx nm rv p ⊢
+      fkOwn γ 0 ∗ rtHeldFN γ P b rtx nm rv p ∗ ⌜fkAbsRv P rv⌝ := by
   iintro ⟨Ho, Hh⟩
-  icases rtHeldF_fkRd γ P b rtx rv p $$ Hh with ⟨Hh, #Hr⟩
+  icases rtHeldFN_fkRd γ P b rtx rv p $$ Hh with ⟨Hh, #Hr⟩
   icases fkRd_abs γ P rv $$ [$Ho $Hr] with ⟨Ho, %Ha⟩
   iframe Ho Hh
   ipureintro; exact Ha
 
 /-- **A held shared read transaction lends a share `p2` of bbolt's transaction, with no open
-share** (its interval is live: `rtHeldF`'s `rtx ≠ Loc.null`; the backend-auth-split stage's decision
+share** (its interval is live: `rtHeldFN`'s `rtx ≠ Loc.null`; the backend-auth-split stage's decision
 1): another reader of the same snapshot reads its bytes with it (`txBytes_acc`; the restore plan's
 R5b). -/
-theorem rtHeldF_lend' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p1 p2 : Qp) :
-    rtHeldF (GF := GF) γ P b rtx nm rv (p1 + p2) ⊢
-      rtHeldF γ P b rtx nm rv p1 ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) := by
+theorem rtHeldFN_lend' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p1 p2 : Qp) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv (p1 + p2) ⊢
+      rtHeldFN γ P b rtx nm rv p1 ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) := by
   iintro Hh
-  unfold rtHeldF rtResAt rtRest rtCore rtIntv
+  unfold rtHeldFN rtResAt rtRest rtCore rtIntv
   icases Hh with ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
@@ -1252,21 +1252,21 @@ theorem rtHeldF_lend' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (
     ipureintro; exact Hf
   ipureintro; exact ⟨rfl, Hnn, rfl⟩
 
-/-- A held shared read transaction lends a share `p2` of bbolt's transaction (`rtHeldF_lend'`, the
+/-- A held shared read transaction lends a share `p2` of bbolt's transaction (`rtHeldFN_lend'`, the
 open share framed). -/
-theorem rtHeldF_lend (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (qo p1 p2 : Qp) :
-    rtHeldF (GF := GF) γ P b rtx nm rv (p1 + p2) ∗ bOpen γ qo ⊢
-      rtHeldF γ P b rtx nm rv p1 ∗ bOpen γ qo ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) := by
+theorem rtHeldFN_lend (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (qo p1 p2 : Qp) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv (p1 + p2) ∗ bOpen γ qo ⊢
+      rtHeldFN γ P b rtx nm rv p1 ∗ bOpen γ qo ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) := by
   iintro ⟨Hh, Ho⟩
-  icases rtHeldF_lend' γ P b rtx rv p1 p2 $$ Hh with ⟨Hh, Hl⟩
+  icases rtHeldFN_lend' γ P b rtx rv p1 p2 $$ Hh with ⟨Hh, Hl⟩
   iframe Hh Ho Hl
 
 /-- The lent share back. -/
-theorem rtHeldF_return (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p1 p2 : Qp) :
-    rtHeldF (GF := GF) γ P b rtx nm rv p1 ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) ⊢
-      rtHeldF γ P b rtx nm rv (p1 + p2) := by
+theorem rtHeldFN_return (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p1 p2 : Qp) :
+    rtHeldFN (GF := GF) γ P b rtx nm rv p1 ∗ txLive rtx nm p2 (bbolt.TxView.ro rv.1) ⊢
+      rtHeldFN γ P b rtx nm rv (p1 + p2) := by
   iintro ⟨Hh, Hl2⟩
-  unfold rtHeldF rtResAt rtRest rtCore rtIntv
+  unfold rtHeldFN rtResAt rtRest rtCore rtIntv
   icases Hh with ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
@@ -1292,56 +1292,56 @@ theorem rtHeldF_return (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} 
   ipureintro; exact ⟨rfl, Hnn, rfl⟩
 
 /-- **A slice a held shared read transaction returned, read, with any share of bbolt's
-transaction and no open share** (the interval live, `rtHeldF_lend'`; the restore plan's R5b, the
+transaction and no open share** (the interval live, `rtHeldFN_lend'`; the restore plan's R5b, the
 backend-auth-split stage's decision 1). -/
-theorem rtHeldF_read' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp)
+theorem rtHeldFN_read' (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p : Qp)
     (s : GoSlice) (v : GoString) :
-    rtHeldF (GF := GF) γ P b rtx nm rv p ∗ rdB nm rtx s v ⊢
-      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldF γ P b rtx nm rv p) := by
+    rtHeldFN (GF := GF) γ P b rtx nm rv p ∗ rdB nm rtx s v ⊢
+      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldFN γ P b rtx nm rv p) := by
   iintro ⟨Hh, #Hs⟩
   have hp : p = p.half + p.half := (Qp.half_add_half p).symm
   rw [hp]
-  icases rtHeldF_lend' γ P b rtx rv p.half p.half $$ Hh with ⟨Hh, Hl⟩
+  icases rtHeldFN_lend' γ P b rtx rv p.half p.half $$ Hh with ⟨Hh, Hl⟩
   unfold rdB
   icases Hs with (#Hs | #Hs)
   · iexists DFrac.discard
     iframe #
     iintro _
-    iapply rtHeldF_return γ P b rtx rv p.half p.half $$ [$Hh $Hl]
+    iapply rtHeldFN_return γ P b rtx rv p.half p.half $$ [$Hh $Hl]
   icases txBytes_acc rtx nm s v p.half (bbolt.TxView.ro rv.1) $$ [$Hs $Hl] with ⟨%dq, Hsl, Hback⟩
   iexists dq
   iframe Hsl
   iintro Hsl
   ihave Hl := Hback $$ Hsl
-  iapply rtHeldF_return γ P b rtx rv p.half p.half $$ [$Hh $Hl]
+  iapply rtHeldFN_return γ P b rtx rv p.half p.half $$ [$Hh $Hl]
 
 /-- A slice a held shared read transaction returned, read, with any share of bbolt's transaction
-(`rtHeldF_read'`, the open share framed). -/
-theorem rtHeldF_read (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p qo : Qp)
+(`rtHeldFN_read'`, the open share framed). -/
+theorem rtHeldFN_read (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (p qo : Qp)
     (s : GoSlice) (v : GoString) :
-    rtHeldF (GF := GF) γ P b rtx nm rv p ∗ bOpen γ qo ∗ rdB nm rtx s v ⊢
-      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldF γ P b rtx nm rv p ∗ bOpen γ qo) := by
+    rtHeldFN (GF := GF) γ P b rtx nm rv p ∗ bOpen γ qo ∗ rdB nm rtx s v ⊢
+      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldFN γ P b rtx nm rv p ∗ bOpen γ qo) := by
   iintro ⟨Hh, Ho, Hs⟩
-  icases rtHeldF_read' γ P b rtx rv p s v $$ [$Hh $Hs] with ⟨%dq, Hsl, Hback⟩
+  icases rtHeldFN_read' γ P b rtx rv p s v $$ [$Hh $Hs] with ⟨%dq, Hsl, Hback⟩
   iexists dq
   iframe Hsl
   iintro Hsl
   iframe Ho
   iapply Hback $$ Hsl
 
-/-- A slice a held shared read transaction returned, read (`rtHeldF_read`). -/
-theorem rtHeld_read (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
+/-- A slice a held shared read transaction returned, read (`rtHeldFN_read`). -/
+theorem rtHeldN_read (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (s : GoSlice) (v : GoString) :
-    rtHeld (GF := GF) γ P b rtx nm rv ∗ bOpen γ qo ∗ rdB nm rtx s v ⊢
-      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeld γ P b rtx nm rv ∗ bOpen γ qo) := by
-  rw [rtHeld_eq]
-  exact rtHeldF_read γ P b rtx rv sync.rfrac.half qo s v
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ bOpen γ qo ∗ rdB nm rtx s v ⊢
+      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldN γ P b rtx nm rv ∗ bOpen γ qo) := by
+  rw [rtHeldN_eq]
+  exact rtHeldFN_read γ P b rtx rv sync.rfrac.half qo s v
 
 /-- **The held shared read transaction's state is well formed** (a law: mvcc's bridge used to
-unfold `rtHeld`). -/
-theorem rtHeld_wf (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx nm rv ⊢ rtHeld γ P b rtx nm rv ∗ ⌜rv.2.Wf⌝ := by
-  unfold rtHeld rtResAt rtRest rtCore
+unfold `rtHeldN`). -/
+theorem rtHeldN_wf (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗ ⌜rv.2.Wf⌝ := by
+  unfold rtHeldN rtResAt rtRest rtCore
   iintro ⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
     Hcur, Hcln, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩
   isplitl
@@ -1539,6 +1539,120 @@ theorem rtRange_single (P : BParams) (rv : RView) (bi : BucketInfo) (kb : GoStri
       List.append_nil]
     unfold bktOf dget
     cases rv.1.lookup bi.name <;> rfl
+
+/-! ## The clients' lemmas at the interval's names, whatever they are (#92 landing 1)
+
+A client holds `rtHeld`/`rtHeldF`/`rtHeldBL`, the names existential (`readTx.mu`'s layout `γ.rd`, or the batch
+lock's half of `γ.inm`, pins them); the lemmas above are at the names (`rtHeldN`, ...). A read of the bytes of a
+slice the held transaction returned is at its names: a client opens the existential (`rtHeldFN_read`). -/
+
+theorem rtHeld_lift (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) {X Y : IProp GF}
+    (h : ∀ nm, rtHeldN (GF := GF) γ P b rtx nm rv ∗ X ⊢ rtHeldN γ P b rtx nm rv ∗ Y) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ X ⊢ rtHeld γ P b rtx rv ∗ Y := by
+  unfold rtHeld
+  iintro ⟨⟨%nm, H⟩, HX⟩
+  icases h nm $$ [$H $HX] with ⟨H, HY⟩
+  iframe HY
+  iexists nm
+  iexact H
+
+theorem rtHeldF_lift (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp) {X Y : IProp GF}
+    (h : ∀ nm, rtHeldFN (GF := GF) γ P b rtx nm rv p ∗ X ⊢ rtHeldFN γ P b rtx nm rv p ∗ Y) :
+    rtHeldF (GF := GF) γ P b rtx rv p ∗ X ⊢ rtHeldF γ P b rtx rv p ∗ Y := by
+  unfold rtHeldF
+  iintro ⟨⟨%nm, H⟩, HX⟩
+  icases h nm $$ [$H $HX] with ⟨H, HY⟩
+  iframe HY
+  iexists nm
+  iexact H
+
+theorem rtHeld_lift0 (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) {Y : IProp GF}
+    (h : ∀ nm, rtHeldN (GF := GF) γ P b rtx nm rv ⊢ rtHeldN γ P b rtx nm rv ∗ Y) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗ Y := by
+  unfold rtHeld
+  iintro ⟨%nm, H⟩
+  icases h nm $$ H with ⟨H, HY⟩
+  iframe HY
+  iexists nm
+  iexact H
+
+theorem rtHeldF_lift0 (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp) {Y : IProp GF}
+    (h : ∀ nm, rtHeldFN (GF := GF) γ P b rtx nm rv p ⊢ rtHeldFN γ P b rtx nm rv p ∗ Y) :
+    rtHeldF (GF := GF) γ P b rtx rv p ⊢ rtHeldF γ P b rtx rv p ∗ Y := by
+  unfold rtHeldF
+  iintro ⟨%nm, H⟩
+  icases h nm $$ H with ⟨H, HY⟩
+  iframe HY
+  iexists nm
+  iexact H
+
+theorem rtHeld_view (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q : Qp) (vd : VData) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ bView γ q vd ⊢
+      rtHeld γ P b rtx rv ∗ bView γ q vd ∗ thinV γ (vData P rv) vd :=
+  rtHeld_lift γ P b rtx rv (fun _ => rtHeldN_view γ P b rtx rv q vd)
+
+theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q : Qp) (vd : VData) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ bViewC γ q vd true ⊢
+      rtHeld γ P b rtx rv ∗ bViewC γ q vd true ∗ ⌜rbClean P rv.2⌝ ∗ thinV γ (vData P rv) vd :=
+  rtHeld_lift γ P b rtx rv (fun _ => rtHeldN_clean γ P b rtx rv q vd)
+
+theorem rtHeld_hkc (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+    (d : GMap (GoString × GoString) GoString) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ hkcOwn γ d ⊢
+      rtHeld γ P b rtx rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1⌝ :=
+  rtHeld_lift γ P b rtx rv (fun _ => rtHeldN_hkc γ P b rtx rv d)
+
+theorem rtHeldBL_hkc (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+    (d : GMap (GoString × GoString) GoString) :
+    rtHeldBL (GF := GF) γ P b rtx rv ∗ hkcOwn γ d ⊢
+      rtHeldBL γ P b rtx rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1 ∧ hkRdV P rv⌝ := by
+  unfold rtHeldBL
+  iintro ⟨⟨%nm, H⟩, HX⟩
+  icases rtHeldBLN_hkc γ P b rtx rv d (nm := nm) $$ [$H $HX] with ⟨H, HY⟩
+  iframe HY
+  iexists nm
+  iexact H
+
+theorem rtHeld_safe (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗ ⌜safeRv P rv⌝ :=
+  rtHeld_lift0 γ P b rtx rv (fun _ => rtHeldN_safe γ P b rtx rv)
+
+theorem rtHeld_sizes (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (n : GoString) (id : w64) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗
+      ⌜(bktOf rv.1 n).size < 2 ^ 61 ∧ (bkOf rv.2.bks id).length < 2 ^ 61⌝ :=
+  rtHeld_lift0 γ P b rtx rv (fun _ => rtHeldN_sizes γ P b rtx rv n id)
+
+theorem rtHeldF_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp) :
+    rtHeldF (GF := GF) γ P b rtx rv p ⊢ rtHeldF γ P b rtx rv p ∗ fkRd γ P rv :=
+  rtHeldF_lift0 γ P b rtx rv p (fun _ => rtHeldFN_fkRd γ P b rtx rv p)
+
+theorem rtHeldF_rbRd (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp) (n : GoString)
+    (q : Qp) (v : BktData) :
+    rtHeldF (GF := GF) γ P b rtx rv p ∗ rbRd γ n q v ⊢
+      rtHeldF γ P b rtx rv p ∗ rbRd γ n q v ∗ ⌜rvBkt P rv n = v⌝ :=
+  rtHeldF_lift γ P b rtx rv p (fun _ => rtHeldFN_rbRd γ P b rtx rv p n q v)
+
+theorem rtHeld_fkRd (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗ fkRd γ P rv :=
+  rtHeld_lift0 γ P b rtx rv (fun _ => rtHeldN_fkRd γ P b rtx rv)
+
+theorem rtHeld_okRd (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗ okRd γ P rv :=
+  rtHeld_lift0 γ P b rtx rv (fun _ => rtHeldN_okRd γ P b rtx rv)
+
+theorem rtHeldF_fk (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p : Qp) :
+    fkOwn (GF := GF) γ 0 ∗ rtHeldF γ P b rtx rv p ⊢
+      fkOwn γ 0 ∗ rtHeldF γ P b rtx rv p ∗ ⌜fkAbsRv P rv⌝ := by
+  unfold rtHeldF
+  iintro ⟨HX, %nm, H⟩
+  icases rtHeldFN_fk γ P b rtx rv p (nm := nm) $$ [$HX $H] with ⟨HX, H, HY⟩
+  iframe HX HY
+  iexists nm
+  iexact H
+
+theorem rtHeld_wf (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx rv ⊢ rtHeld γ P b rtx rv ∗ ⌜rv.2.Wf⌝ :=
+  rtHeld_lift0 γ P b rtx rv (fun _ => rtHeldN_wf γ P b rtx rv)
 
 end lemmas
 

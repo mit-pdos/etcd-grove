@@ -291,10 +291,14 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   icases Hph with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, HrB⟩
   -- (I-B; D67 step 1c, ledger 1df751cf45e) the physical merge, after the pre-commit hook (Go: `readTx.reset`
   -- follows `OnPreCommitUnsafe`): the batch lock's half joined in
-  unfold rtBL rtHeldBL
-  icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+  unfold rtBL rtHeldBLN
+  icases HrB with ⟨%rtxB, ⟨%rtB, %tmB, #HrtB, HphB, #HtmB, HslB, Hinm1⟩, Hinm2⟩
   icombine Hrt HrtB gives %HeqB
   subst HeqB
+  ihave Hinm1 : ghostVar γ.inm (1 : Qp).half st'.nm $$ [Hinm1]
+  · rw [hnm']; iexact Hinm1
+  ihave Hinm2 : ghostVar γ.inm (1 : Qp).half st'.nm $$ [Hinm2]
+  · rw [hnm']; iexact Hinm2
   ihave HphB : rtPhB γ P rt rtxB st.nm (st.C, st.R) $$ [HphB]
   · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R], ← hnm']
     iexact HphB
@@ -470,7 +474,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       iframe Hown Hg
       try unfold batchPhys
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]
-      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB Hinm1 Hinm2]
       · iexists hk
         iframe
         iframe #
@@ -547,7 +551,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       iframe Hown Hg
       try unfold batchPhys
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx, commitSt_nm]
-      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB Hinm1 Hinm2]
       · iexists hk
         iframe
         iframe #

@@ -334,8 +334,8 @@ private theorem unlock_coreCG (G : Data → IProp GF)
       imod mono_nat_own_update (w + 1) (by omega) $$ Hmo with ⟨Hmo, #Hlb1⟩
       -- (I-B; D67 step 1c) the batch lock's physical half joined in for the write-back
       icases Hmu with ⟨Hmu, #Hbdb, HrB⟩
-      unfold rtBL rtHeldBL
-      icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+      unfold rtBL rtHeldBLN
+      icases HrB with ⟨%rtxB, ⟨%rtB, %tmB, #HrtB, HphB, #HtmB, HslB, Hinm1⟩, Hinm2⟩
       icombine Hrt HrtB gives %HeqB
       subst HeqB
       icases rtRes_wb_open γ P rt st.C st.R rtxB $$ [$Hrr $HphB $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
@@ -362,12 +362,15 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         hsafe (rbClean_writeback Hnw)) $$ [$Hci $Hwb $HRB $Hrvs $Hfkr $Hupd]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, HB⟩
       ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
-          rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
-      · unfold rtBL rtHeldBL
+          rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB Hinm1 Hinm2]
+      · unfold rtBL rtHeldBLN
         icases HB with ⟨%x, HB⟩
         iframe Hmu Hbdb
-        iexists x, rt, tmB
-        iframe; iframe #
+        iexists x
+        isplitr [Hinm2]
+        · iexists rt, tmB
+          iframe; iframe #
+        · iexact Hinm2
       ihave Hv : batchViewQ γ P (wbSt P st) $$ [Hv]
       · unfold batchViewQ; rw [wbSt_C, wbSt_R, hsame]
         icases Hv with ⟨%L, Hq, %Hd⟩
@@ -430,8 +433,8 @@ private theorem unlock_coreCG (G : Data → IProp GF)
       imod mono_nat_own_update (w + 1) (by omega) $$ Hmo with ⟨Hmo, #Hlb1⟩
       -- (I-B; D67 step 1c) the batch lock's physical half joined in for the write-back
       icases Hmu with ⟨Hmu, #Hbdb, HrB⟩
-      unfold rtBL rtHeldBL
-      icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+      unfold rtBL rtHeldBLN
+      icases HrB with ⟨%rtxB, ⟨%rtB, %tmB, #HrtB, HphB, #HtmB, HslB, Hinm1⟩, Hinm2⟩
       icombine Hrt HrtB gives %HeqB
       subst HeqB
       icases rtRes_wb_open γ P rt st.C st.R rtxB $$ [$Hrr $HphB $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
@@ -463,12 +466,15 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
         · simp only [↓reduceIte]; itrivial
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
-            rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
-        · unfold rtBL rtHeldBL
+            rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB Hinm1 Hinm2]
+        · unfold rtBL rtHeldBLN
           icases HB with ⟨%x, HB⟩
           iframe Hmu Hbdb
-          iexists x, rt, tmB
-          iframe; iframe #
+          iexists x
+          isplitr [Hinm2]
+          · iexists rt, tmB
+            iframe; iframe #
+          · iexact Hinm2
         ihave Hhkd := trkSide_congr γ P (wbSt P st) ({ wbSt P st with win := true }) rfl rfl rfl
           (fun _ _ => rfl) rfl true (fun h => h) $$ Hhkd
         ihave Hv : batchViewQ0 γ P ({ wbSt P st with win := true }) $$ [Hv]
@@ -518,12 +524,15 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
         · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hvf]; iexact Hrel
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
-            rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
-        · unfold rtBL rtHeldBL
+            rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB Hinm1 Hinm2]
+        · unfold rtBL rtHeldBLN
           icases HB with ⟨%x, HB⟩
           iframe Hmu Hbdb
-          iexists x, rt, tmB
-          iframe; iframe #
+          iexists x
+          isplitr [Hinm2]
+          · iexists rt, tmB
+            iframe; iframe #
+          · iexact Hinm2
         simp only [Bool.false_eq_true, ↓reduceIte]
         ihave Hv : batchViewQ γ P (wbSt P st) $$ [Hv]
         · unfold batchViewQ; rw [wbSt_C, wbSt_R]; iexists _; iframe Hv; ipureintro

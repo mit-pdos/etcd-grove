@@ -38,8 +38,8 @@ abbrev backend.batchTxBuffered.LockInsideApply.spec : Prop :=
     (Pre Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo ∗ plHookAt γ dq f ∗ Pre ∗
       ((⌜f = func.nil⌝ ∗ (Pk ∗ Pre -∗ Q)) ∨
-       (⌜f ≠ func.nil⌝ ∗ □ (∀ (rtx : Loc) (nm : DBNames) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx nm rv }}
-          (App (Val #f) (Val #())) {{ RET #(); Q ∗ rtHeldBL γ P b rtx nm rv }}))) }}
+       (⌜f ≠ func.nil⌝ ∗ □ (∀ (rtx : Loc) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }}
+          (App (Val #f) (Val #())) {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}))) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"LockInsideApply")) (Val #()))
   {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗ W ∗ Q ∗ Pr (rbData P st.S) ∗ bOpen γ qo ∗
       plHookAt γ dq f }}

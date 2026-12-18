@@ -31,7 +31,7 @@ theorem backend.readTx.UnsafeForEach.wp_proof
     backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b rt rtx nm rv p bk bi fn I E
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, HI, #Hvis⟩
-  unfold rtHeldF
+  unfold rtHeldFN
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq

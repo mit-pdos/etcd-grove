@@ -4,7 +4,7 @@ Scratch: not imported by any proof.
 
 `rtHeldDlsLaw` (the deleted `mvcc/NewCleanRead.lean`, commit 114962bac7; R1 is now settled without it,
 `NewStoreR.lean`) is not provable over today's definitions: a held reader's
-resource (`rtHeld`) relates its missing entries to nothing but the registration (`thinV`'s `dlIs`),
+resource (`rtHeldN`) relates its missing entries to nothing but the registration (`thinV`'s `dlIs`),
 and the deleted entries' ghost `γ.dls` has only two halves, the client's (`dlsOwn`) and the batch
 lock's (`fkHalf`, inside the mutex: out of reach of an entailment). The proposed strengthening:
 
@@ -16,7 +16,7 @@ lock's (`fkHalf`, inside the mutex: out of reach of an entailment). The proposed
   entry of the logical view `L` missing from the readers' state is `dlSeen`.
 
 Over them the law is `rtHeldDlsLawM_of` (from the projection law `hCov`, which the strengthened
-`rtCore` gives as `rtHeld_clean` gives `thinV`), with the two steps proved here: the lookup
+`rtCore` gives as `rtHeldN_clean` gives `thinV`), with the two steps proved here: the lookup
 (`dlCov_dlsOwnM`) and the delete's update (`dlsOwnM_insert`).
 -/
 module
@@ -110,14 +110,14 @@ theorem dlsOwnM_insert (E : CoPset) (γ : BNames) (X : VData) (nk : GoString × 
   iexact Hv
 
 /-- **`rtHeldDlsLaw` over the strengthening** (`dlsOwnM` for `dlsOwn`): from the projection law the
-strengthened `rtCore` would give (`hCov`, `rtHeld_clean`'s pattern), the law. -/
+strengthened `rtCore` would give (`hCov`, `rtHeldN_clean`'s pattern), the law. -/
 theorem rtHeldDlsLawM_of
     (hCov : ∀ (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData),
-      rtHeld (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ⊢
-        rtHeld γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlCov γ P (vData P rv) vd)
+      rtHeldN (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ⊢
+        rtHeldN γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlCov γ P (vData P rv) vd)
     (γ : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (q : Qp) (vd : VData) (X : VData) :
-    rtHeld (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ⊢
-      rtHeld γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ∗
+    rtHeldN (GF := GF) γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ⊢
+      rtHeldN γ P b rtx nm rv ∗ bViewC γ q vd true ∗ dlsOwnM γ X ∗
       ⌜∀ nk, P.SB nk.1 = true → P.HB nk.1 = false → vd.lookup nk ≠ none →
         (vData P rv).lookup nk = none → X.lookup nk ≠ none⌝ := by
   iintro ⟨Hh, Hv, Hx⟩

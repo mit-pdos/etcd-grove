@@ -1032,9 +1032,13 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod saved_prop_alloc (GF := GF) iprop(True) (DFrac.own 1) DFrac.valid_own_one with ⟨%grq, Hrq⟩
   -- (the `sync.Mutex` port, 2026-12-15) the batch lock's names, its mutex initialized at them below
   imod sync.mutexFresh_alloc (GF := GF) with ⟨%gmu, Hmuf⟩
+  -- (#92 landing 1) the interval's names (`γ.inm`): half the batch lock's view of the shared read transaction's,
+  -- half beside it (`rtBL`)
+  imod ghostVar_alloc (γd : DBNames) with ⟨%ginm, Hinm⟩
+  icases gv_halves ginm _ $$ Hinm with ⟨Hinm1, Hinm2⟩
   let γ : BNames := ⟨γv, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -1198,11 +1202,18 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · inext; unfold tmTok; iframe
   -- (I-B; D67 step 1c) the batch lock's slot of `txMu`: the one the readers' tokens leave
   icases rep_le1 _ rdSlotsN (by have := rdSlotsN_add_one; omega) _ $$ Htms with ⟨Htms, Htm1⟩
-  ihave HrB : rtBL γ P b (st0 D wtx γd).nm ((st0 D wtx γd).C, (st0 D wtx γd).R) $$ [HphB Htm1]
-  · unfold rtBL rtHeldBL
-    iexists rtx, rt, tm
-    rw [show (((st0 D wtx γd).C, (st0 D wtx γd).R) : RView) = rv0 D from rfl]
-    iframe; iframe #
+  ihave Hinm1 : ghostVar γ.inm (1 : Qp).half (st0 D wtx γd).nm $$ [Hinm1]
+  · rw [show (st0 D wtx γd).nm = γd from rfl]; iexact Hinm1
+  ihave Hinm2 : ghostVar γ.inm (1 : Qp).half (st0 D wtx γd).nm $$ [Hinm2]
+  · rw [show (st0 D wtx γd).nm = γd from rfl]; iexact Hinm2
+  ihave HrB : rtBL γ P b (st0 D wtx γd).nm ((st0 D wtx γd).C, (st0 D wtx γd).R) $$ [HphB Htm1 Hinm1 Hinm2]
+  · unfold rtBL rtHeldBLN
+    iexists rtx
+    isplitr [Hinm2]
+    · iexists rt, tm
+      rw [show (((st0 D wtx γd).C, (st0 D wtx γd).R) : RView) = rv0 D from rfl]
+      iframe; iframe #
+    · iexact Hinm2
   -- the cache's mutex
   imod sync.init_Mutex (cacheRes γ P b) ⊤ (cmuOf b) $$ [Hcmu] [Hcbuf Hcver] with #Hcmx
   · iexact Hcmu

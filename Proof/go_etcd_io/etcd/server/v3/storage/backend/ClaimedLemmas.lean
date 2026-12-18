@@ -924,7 +924,7 @@ theorem rbOwnIn_claim1 (γ : BNames) (P : BParams) (n : GoString) (r : GMap GoSt
 claim under the batch lock): an idle part of the tracked buckets `Sc` (each a bucket of the table) and their
 claim tokens become the claimed part (`rbOwnInR`, which no trusted writer takes and which has no law back to
 `rbPart`) and a quarter of each bucket's readers' element at the part's contents (`rbRd γ n ½`; `readTx.mu`
-holds half, the batch lock a quarter, so every reader then sees them, `rtHeldF_rbRd`). **No batch lock**:
+holds half, the batch lock a quarter, so every reader then sees them, `rtHeldFN_rbRd`). **No batch lock**:
 the claim invariant (`rbClaimInv`) links an unclaimed bucket's readers' contents to its writer's contents
 while no write is pending. A bucket is claimed for good, and at most once (its token is consumed). -/
 theorem rbOwnIn_claim (γ : BNames) (P : BParams) (r : GMap GoString BktData) (E : CoPset)

@@ -180,6 +180,11 @@ structure BNames where
   port, 2026-12-15): allocated with the others (`sync.mutexFresh`), the mutex initialized at them
   (`sync.init_Mutex_at`) -/
   mu : internal.sync.LockNames
+  /-- (#92 landing 1) `ghostVar DBNames`: the bbolt names of the generation the readers' interval was begun on
+  (the batch session's `BSess.nm`), half in the batch lock's view of the shared read transaction (`rtHeldBLN`),
+  half beside it in `batchPhys` (`rtBL`): so the view a post-lock hook gives back (`rtHeldBL`, the names
+  existential) is at the session's names -/
+  inm : GName
 
 /-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
 buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
@@ -1540,14 +1545,43 @@ def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (nm : DBNames) (rv 
 without `RLock` (Go's `UnsafeConsistentIndex` from the post-lock hook: `readTx.UnsafeRange.specBL`): the batch
 lock's physical half (`rtPhB`) over the readers' state `rv` and bbolt's transaction `rtx`, with its slot of `txMu`
 (what `baseReadTx.UnsafeRange` read-locks). Held in `batchPhys` at `(st.C, st.R)`. -/
-def rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
+def rtHeldBLN (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
   iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtPhB γ P rt rtx nm rv ∗ rtmuOf (baseOf rt) ↦□ tm ∗
-    sync.ownRWMutex tm (fun q => tmTok γ q))
+    sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ghostVar γ.inm (1 : Qp).half nm)
 
-/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rtHeldBL` at some transaction: what `batchPhys` holds, at `(st.C, st.R)`
-and (#92 landing 1) the interval's generation's names `nm` (the batch session's). -/
+/-- (#92 landing 1) `rtHeldBLN` at the interval's names, whatever they are: what a client lends a post-lock hook
+(its `BL`). The batch lock keeps the other half of `γ.inm`, which pins the names the hook gives back. -/
+def rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+  iprop(∃ nm : DBNames, rtHeldBLN γ P b rtx nm rv)
+
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rtHeldBLN` at some transaction: what `batchPhys` holds, at `(st.C, st.R)`
+and (#92 landing 1) the interval's generation's names `nm` (the batch session's), with the other half of `γ.inm`. -/
 def rtBL (γ : BNames) (P : BParams) (b : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
-  iprop(∃ rtx : Loc, rtHeldBL γ P b rtx nm rv)
+  iprop(∃ rtx : Loc, rtHeldBLN γ P b rtx nm rv ∗ ghostVar γ.inm (1 : Qp).half nm)
+
+/-- (#92 landing 1) The batch lock's view of the shared read transaction, lent at its names whatever they are
+(`rtHeldBL`, a client's `BL`), the other half of `γ.inm` kept. -/
+theorem rtBL_lend (γ : BNames) (P : BParams) (b : Loc) (nm : DBNames) (rv : RView) :
+    rtBL (GF := GF) γ P b nm rv ⊢ ∃ rtx, rtHeldBL γ P b rtx rv ∗ ghostVar γ.inm (1 : Qp).half nm := by
+  unfold rtBL rtHeldBL
+  iintro ⟨%rtx, HrB, Hinm⟩
+  iexists rtx
+  iframe Hinm
+  iexists nm
+  iexact HrB
+
+/-- (#92 landing 1) The lent view back, at the kept half's names (`γ.inm`'s agreement). -/
+theorem rtBL_unlend (γ : BNames) (P : BParams) (b rtx : Loc) (nm : DBNames) (rv : RView) :
+    rtHeldBL (GF := GF) γ P b rtx rv ∗ ghostVar γ.inm (1 : Qp).half nm ⊢ rtBL γ P b nm rv := by
+  unfold rtBL rtHeldBL rtHeldBLN
+  iintro ⟨⟨%nm', %rt, %tm, #Hrt, Hph, #Htm, Hmu, Hi1⟩, Hi2⟩
+  icombine Hi1 Hi2 gives %Heq
+  obtain ⟨-, rfl⟩ := Heq
+  iexists rtx
+  isplitl [Hph Hmu Hi1]
+  · iexists rt, tm
+    iframe Hph Hmu Hi1; iframe #
+  · iexact Hi2
 
 
 /-! ## The cache -/
@@ -3654,7 +3688,7 @@ stage's decision 1, 2026-11-01). `RLock` takes an open share to know the backend
 stays live until `RUnlock`, since the stop's commit (`CommitAndStop` → `commit`) takes
 `readTx.Lock()`, which waits for every reader. So a read in progress needs no open share of its
 own (`UnsafeRange`, `rtHeldF_lend'`, `rtHeldF_read'`). -/
-def rtHeld (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
+def rtHeldN (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) : IProp GF :=
   iprop(∃ (rt : Loc) (rd : RdSt) (H : GMap (w64 × Nat) RView) (L : VData), bF go!"readTx" b ↦□ rt ∗
     sync.ownRWMutexRLocked (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     rtResAt γ P rt sync.rfrac rd rv H (L := L) ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null ∧ rd.nm = nm⌝ ∗
@@ -3663,14 +3697,26 @@ def rtHeld (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv 
 /-- The shared read transaction held with the share `p` of bbolt's transaction (`rtHeld` holds
 `sync.rfrac.half`; a part lent to another reader of the same snapshot, `rtHeld_lend`: the restore
 plan's R5b), its interval live (`rtHeld`). -/
-def rtHeldF (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) (p : Qp) : IProp GF :=
+def rtHeldFN (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) (p : Qp) : IProp GF :=
   iprop(∃ (rt : Loc) (rd : RdSt) (H : GMap (w64 × Nat) RView) (L : VData), bF go!"readTx" b ↦□ rt ∗
     sync.ownRWMutexRLocked (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     rtResAt γ P rt sync.rfrac rd rv H p L ∗ ⌜rd.rtx = rtx ∧ rtx ≠ Loc.null ∧ rd.nm = nm⌝ ∗
     iprop(crTok γ b ∗ bmSlot γ b))
 
-theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) :
-    rtHeld (GF := GF) γ P b rtx nm rv = rtHeldF γ P b rtx nm rv sync.rfrac.half := rfl
+theorem rtHeldN_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (nm : DBNames) (rv : RView) :
+    rtHeldN (GF := GF) γ P b rtx nm rv = rtHeldFN γ P b rtx nm rv sync.rfrac.half := rfl
+
+/-- (#92 landing 1) `rtHeldN` at the interval's names, whatever they are (`readTx.mu`'s ghost layout `γ.rd`, which
+the reader's share holds, records them: `RdSt.nm`): what a client holds between `RLock` and `RUnlock`. -/
+def rtHeld (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+  iprop(∃ nm : DBNames, rtHeldN γ P b rtx nm rv)
+
+/-- (#92 landing 1) `rtHeldFN` at the interval's names, whatever they are. -/
+def rtHeldF (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) (p : Qp) : IProp GF :=
+  iprop(∃ nm : DBNames, rtHeldFN γ P b rtx nm rv p)
+
+theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) :
+    rtHeld (GF := GF) γ P b rtx rv = rtHeldF γ P b rtx rv sync.rfrac.half := rfl
 
 end preds
 

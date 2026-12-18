@@ -993,9 +993,9 @@ lent the batch lock holder's view of it** (`rtHeldBL`, `LockInsideApply`'s hook 
 transaction `rtx` and readers' state `rv`. What a caller whose hook needs no read passes to `LockInsideApply`. -/
 theorem hookBL_of_triple (γ : BNames) (P : BParams) (b : Loc) (Pk Pre Q : IProp GF) (f : GoFunc) :
     iprop(□ {{ Pk ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) ⊢
-      □ (∀ (rtx : Loc) (nm : DBNames) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx nm rv }} (App (Val #f) (Val #()))
-        {{ RET #(); Q ∗ rtHeldBL γ P b rtx nm rv }}) := by
-  iintro #H !> %rtx %nm %rv !> %Φ ⟨HPk, Hpre, HR⟩ HΦ
+      □ (∀ (rtx : Loc) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }} (App (Val #f) (Val #()))
+        {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}) := by
+  iintro #H !> %rtx %rv !> %Φ ⟨HPk, Hpre, HR⟩ HΦ
   iapply H $$ [HPk Hpre]
   · iframe
   inext

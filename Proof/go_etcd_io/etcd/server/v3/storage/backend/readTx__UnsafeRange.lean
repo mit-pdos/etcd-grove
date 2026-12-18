@@ -32,7 +32,7 @@ theorem backend.readTx.UnsafeRange.wp_proofG
     backend.readTx.UnsafeRange.specG (GF := GF) (hG := hG) := by
   intro G γ P W Pk Pr b rt rtx nm rv p bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, Hk, He⟩
-  unfold rtHeldF
+  unfold rtHeldFN
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
@@ -100,8 +100,8 @@ theorem backend.readTx.UnsafeRange.wp_proofBLG
     backend.readTx.UnsafeRange.specBLG (GF := GF) (hG := hG) := by
   intro G γ P W Pk Pr b rt rtx nm rv bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, Hk, He⟩
-  unfold rtHeldBL rtPhB
-  icases Hh with ⟨%rt', %tm', #Hrt', ⟨%m, %Pb, %cm, Hrb, Hcm, Hrtxf, Hlive, #Hintv, Hhkc, %Hf⟩, #Htm', Hown⟩
+  unfold rtHeldBLN rtPhB
+  icases Hh with ⟨%rt', %tm', #Hrt', ⟨%m, %Pb, %cm, Hrb, Hcm, Hrtxf, Hlive, #Hintv, Hhkc, %Hf⟩, #Htm', Hown, Hinm⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
   iunfold isBackendG at Hb

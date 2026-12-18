@@ -75,14 +75,15 @@ theorem backend.batchTx.LockInsideApply.wp_proof
     wp_apply hValidate $$ []
     · iframe #
     wp_bind (App (Val #f) (Val #()))
-    -- (D67 step 3b) the hook lent the batch lock's view of the shared read transaction (`rtHeldBL`)
+    -- (D67 step 3b) the hook lent the batch lock's view of the shared read transaction (`rtHeldBL`; #92
+    -- landing 1: at its names whatever they are, the batch lock's half of `γ.inm` kept, which pins them back)
     icases Hmu with ⟨Hmu, Hbdb, HrB⟩
-    iunfold rtBL at HrB
-    icases HrB with ⟨%rtx, HrB⟩
-    iapply Hwp $$ %rtx %st.nm %(st.C, st.R) [HPk Hpre HrB]
+    icases rtBL_lend γ P b st.nm (st.C, st.R) $$ HrB with ⟨%rtx, HrB, Hinm⟩
+    iapply Hwp $$ %rtx %(st.C, st.R) [HPk Hpre HrB]
     · iframe
     inext
     iintro ⟨HQ, HrB⟩
+    ihave HrB := rtBL_unlend γ P b rtx st.nm (st.C, st.R) $$ [$HrB $Hinm]
     wp_auto
     iapply HΦ
     iexists st
@@ -93,7 +94,7 @@ theorem backend.batchTx.LockInsideApply.wp_proof
       · iexists _
         iframe
         iframe #
-        try (iunfold rtBL; iexists rtx; iexact HrB)
+        try iexact HrB
       · ipureintro
         exact Hwf
     iframe

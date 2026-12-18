@@ -147,20 +147,20 @@ theorem rbAt_halves_ownRB (txr : Loc) (m m' : GoMap) (Pb Pb' : BksPhys) (R : RBu
 out of the held batch lock (for `readTx.UnsafeRange.specBL`: Go's `UnsafeConsistentIndex` from the post-lock hook,
 without `RLock`), at the readers' state `(st.C, st.R)`, and back. -/
 theorem batchLocked_rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool) :
-    batchLocked (GF := GF) γ P b st c ⊢ ∃ rtx, rtHeldBL γ P b rtx st.nm (st.C, st.R) ∗
-      (rtHeldBL γ P b rtx st.nm (st.C, st.R) -∗ batchLocked γ P b st c) := by
+    batchLocked (GF := GF) γ P b st c ⊢ ∃ rtx, rtHeldBLN γ P b rtx st.nm (st.C, st.R) ∗
+      (rtHeldBLN γ P b rtx st.nm (st.C, st.R) -∗ batchLocked γ P b st c) := by
   unfold batchLocked batchLockedAt batchPhys rtBL
-  iintro ⟨%t, %db, #Ht, Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, %rtx, HrB⟩,
-    Hg, %Hwf⟩
+  iintro ⟨%t, %db, #Ht, Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, %rtx, HrB,
+    Hinm⟩, Hg, %Hwf⟩
   iexists rtx
   iframe HrB
   iintro HrB
   iexists t, db
   iframe Ht Hown Hg
-  isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HrB]
+  isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HrB Hinm]
   · iexists hk
     iframe; iframe #
-    try (iexists rtx; iexact HrB)
+    try (iexists rtx; iframe HrB Hinm)
   try (ipureintro; exact Hwf)
 
 /-- (D67 step 1c) A closing lemma's `if stop` part, at `stop = false`. -/

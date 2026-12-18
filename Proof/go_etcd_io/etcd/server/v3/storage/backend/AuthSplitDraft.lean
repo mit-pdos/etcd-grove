@@ -7,7 +7,7 @@ The user's decisions of 2026-11-01 (`notes/snapshot-auth-on-plan.md` on `snap-au
 user's decisions on the restated Draft's questions"), what this module drafts for each:
 
 1. (**Applied**, 2026-11-01: section 1 below.) **A read in progress needs no open share; `Close`
-   waits for the readers.** The held read (`rtHeldF`) records that its interval is live, so
+   waits for the readers.** The held read (`rtHeldFN`) records that its interval is live, so
    `readTx.UnsafeRange` takes no open share; the guard is at the acquisition (`RLock`).
 2. **Readers backed by thread tokens.** The backend's pool of reader slots
    (`backend.rdPool`, a `threadPool` of `rdTok`, applied: `RdPool.lean`), from which a thread token
@@ -45,9 +45,9 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend backe
 
 /-! ## 1. The readers and `Close` (decision 1): applied
 
-Applied (2026-11-01, the Freeze of decision 1): `rtHeldF`/`rtHeld` with the interval live
+Applied (2026-11-01, the Freeze of decision 1): `rtHeldFN`/`rtHeldN` with the interval live
 (`InvBackend.lean`), `readTx.UnsafeRange` with no open share, the share-free laws
-(`rtHeldF_lend'`, `rtHeldF_read'`, `ReadLemmas.lean`), `guarded_RLock` (`ClientLaws.lean`). -/
+(`rtHeldFN_lend'`, `rtHeldFN_read'`, `ReadLemmas.lean`), `guarded_RLock` (`ClientLaws.lean`). -/
 
 /-! ## 2. The reader pool (decision 2): applied
 

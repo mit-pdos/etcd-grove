@@ -303,18 +303,18 @@ theorem backend.guarded_RLock (hRL : backend.readTx.RLock.spec (GF := GF) (hG :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rdTok γ P b ∗ G q }}
       (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RLock")) (Val #()))
-    {{ RET #(); ∃ (rtx : Loc) (nm : DBNames) (rv : RView), rtHeld γ P b rtx nm rv ∗ G q }} := by
+    {{ RET #(); ∃ (rtx : Loc) (rv : RView), rtHeld γ P b rtx rv ∗ G q }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hr, Hg⟩ HΦ
   imod hG1 q $$ Hg with ⟨Ho, Hback⟩
   iapply wp_fupd
   iapply (hRL γ P W Pk (fun _ => iprop(True)) b rt (f q)) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
-  iintro ⟨%rtx, %nm, %rv, Hh, Ho⟩
+  iintro ⟨%rtx, %rv, Hh, Ho⟩
   imod Hback $$ Ho with Hg
   imodintro
   iapply HΦ
-  iexists rtx, nm, rv
+  iexists rtx, rv
   iframe Hh Hg
 
 end guarded
