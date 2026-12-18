@@ -61451,3 +61451,25 @@ Decision: proof choice (untrusted), recorded for coordinator-E with the deviatio
   - a view variable: the opener cannot allocate it at `i0` before the open.
 
 Decision: pending (coordinator-E): the form above, and phase 2's size (estimate 1800–2900 lines, at or above the bound).
+
+### 2026-12-18, #92 landing 2b-2 stage 1: the quarter rewired onto `inoPark`/`inoHold` (RECORD, before the edits; branch `defrag-crash2/2026-12-18`)
+
+- **Approved** (coordinator-E, #92, 2026-12-18): option (i). Landing 2b-1 goes together with stage 1, the rewiring of
+  the quarter (the previous entry's "text changes it implies"). `Defrag` stays plain-only (`bModeTag γ none`). The crash
+  chain (the swap laws, the keep-open stop, `finishDefrag`, a mode-generic `Defrag`) is landing 2b-3.
+- **Text changes (untrusted; proof definitions and proved specs).**
+  - `BModeF.crash`/`BMode.crash`: a new field `gq`, the name of the opener's exchange token, chosen by the opener (as
+    `γt` is).
+  - `bModeTag γ t`: `tagIno` leaves it, so the tag is the crash flag and its names again (Amendment 3 (a)). `tagIno` is
+    deleted. 2b-1's deviation ("the tag's `some i0` is not vestigial") is withdrawn.
+  - `recInv`'s moved side: `inoPark γ.db i0 gq` in place of `tagIno γ.db (some i0)`.
+  - `newOutM`/`newOutMH`'s crash arm: `+ inoPark γ.db i0 gq`. `New` parks the path side's quarter with
+    `inoPark_alloc`.
+  - `bkRecAt_crash`/`bkRecTok_crash`: `+ token gq`, kept.
+  - `cmtKc_take(At)`/`cmtKc_untake`: `inoHold γ.db i0 gq i` in place of `tagIno γ.db (some i0)`, given back.
+  - m1: the openers allocate `token gq` beside `token γt`; `dataBkOpen` holds `inoHold`; `SrvRowsB` records `gq`.
+- **Polarity** (to be re-checked on the built text). The bootstrap axioms reach `recInv` through `newFileM`'s update
+  post (positive): `inv (inoCur ¼ i0)` becomes `inv (inoCur ¼ i0 ∨ token gq)`, a weaker claim. `bModeTag` in
+  `newPostKM` (positive) loses `tagIno`, also weaker.
+
+Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.

@@ -1060,3 +1060,37 @@ This is above the 3,200 stop, so phase 2 was not started. Options for coordinato
   (700–1100, which removes 2b-1's parked quarter and its deviation), then the swap laws and stop, then
   `finishDefrag`/`Defrag`.
 - (ii) Authorize the full size.
+
+**Decision (coordinator-E, #92, 2026-12-18): option (i).** The first landing is 2b-1 together with **stage 1**, the
+quarter rewired onto `inoPark`/`inoHold`, on this branch. `Defrag` stays plain-only (`bModeTag γ none`) in it.
+**Landing 2b-3** follows on a fresh branch once this one lands, in two stages:
+- stage 2: the crash swap case and its laws, the mark and `dpd` in `cmtBodyK`, and the crash-mode keep-open stop;
+- stage 3: `finishDefrag`'s crash path (crash `Close`/`Open` and the caller's rename hook), and
+  `defragBlocking`/`defragNonBlocking`/`defrag`/`Defrag` generalized over the mode, dropping `bModeTag γ none`
+  (design (b)+(c)).
+
+Estimate for 2b-3: 2500–4400 lines (the 3200–5500 above, less stage 1).
+
+**Stage 1's design (proof choices; ledger 2026-12-18 "landing 2b-2 stage 1").**
+1. **The mode.** `BModeF.crash KB IC Out gic gout γt gq h hK` and `BMode.crash i0 … γt gq …`. `gq` is the opener's
+   exchange token name, which the opener allocates (`token gq`) and keeps, beside `token γt`.
+2. **The tag.** `tagIno` is deleted, and `bModeTag γ t` is the dghostVars only (the crash flag and its names).
+   `isStopChansM_tag` and its copies (`isStopChansM_tagIno*`, `sel_*`, `selGH_*`) are deleted. `bClosedM γ (some i0) D`
+   becomes `recClosedAt γ D`.
+3. **The open.**
+   - `recInv γd i0 D KB gh P W Pk IC Out gic gout γt gq`: its moved side holds `inoPark γ.db i0 gq`.
+   - `bkRecAt … γt gq`, `bkRecTok i0 D KB γt gq` (with `token gq` beside `token γt`).
+   - `bkRecAt_crash`/`bkRecTok_crash` agree by `inoPark_agree` (the token in, consumed with `token γt`).
+   - `newOutM`/`newOutMH`/`openOutM`/`openOutMH` (crash arm): `+ inoPark γ.db i0 gq`. `New` parks the path side's
+     quarter with `inoPark_alloc`.
+4. **The holder.** A crash-mode backend's opener holds `inoHold γ.db i0 gq i` (`i` the current file: `i0` until 2b-3's
+   swap), built by `inoHold_init` from `newOutM`'s `inoPark` and its token.
+   - m1's `dataBkOpen` holds it.
+   - The server's rows hold it beside `token B.γt` (`SrvRowsB` records `gq`).
+   - The restart spec's recovery laws (`bootstrapBackendRestartAt.lean`) drop their `tagIno γo.db … -∗` premise: the
+     caller's `Kp` carries the token and `openOutM` the parked invariant.
+5. **The takers.**
+   - `cmtKc_take(At)` takes `inoHold γ.db i0 gq i` in place of the tag and gives it back with the file at `i`.
+   - Every former `tagIno_agree` site (`BackendKeep`, `MemberBackendF0I`, `DataUCrash`, `DataURestDCrash`,
+     `DataCrash`, `FirstContractK`, `CrashContractK`, `DataBornRestartBackend`) agrees by `inoHold_agree` (or by
+     `inoPark_agree` with the token).
