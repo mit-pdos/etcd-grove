@@ -105,9 +105,9 @@ def reqRestRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : 
 `ctx := req.Context()`), and it fails before using it. -/
 def reqCtxRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(True)
 
-/-- `reqStreamRaw`, consistency-only: no fact. Only `RoundTrip` reads a request's streamed body (`transport.go:2836`,
-`persistConn.writeLoop`'s `wr.req.Request.write`), and it fails before writing. -/
-def reqStreamRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF := iprop(True)
+/-- In the consistency witness every dial fails before body transfer.
+This interpretation alone says nothing about a successful send. -/
+def reqStreamRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (K : Body) : IProp GF := iprop(True)
 
 /-- `muxOwn`, consistency-only: no fact. Go's `ServeMux` table (`server.go:2647-2652`) is read only by
 `ServeMux.ServeHTTP` on a request the server handed it, and there is none (`srvHandedRaw.interp`); `Handle`'s
