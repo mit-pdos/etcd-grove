@@ -38,6 +38,8 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     schema.alarmBackend.unsafeGetAllAlarms.spec (GF := GF) (hG := hG) := by
   intro abl γ P W Pk Pr be rt rtx rv p Sb hhas hbkt hSb hwf
   wp_start as ⟨#HB, #Hrt, Hh⟩
+  iunfold backend.rtHeldF at Hh
+  icases Hh with ⟨%nm, Hh⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Hppkg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -58,7 +60,7 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     ownSliceCap Loc sl (DFrac.own 1) ∗
     [∗list] l; x ∈ ps; ((backend.rtForEach rv mvcc.alarmBI).take i).map (fun e => alarmKeyDec e.1),
       EtcdPb.alarmMemOwnC l (alarmMemOf x))
-  wp_apply (hFE γ P W Pk Pr be rt rtx rv p bk mvcc.alarmBI _ I (fun _ _ => iprop(False)))
+  wp_apply (hFE γ P W Pk Pr be rt rtx (nm := nm) rv p bk mvcc.alarmBI _ I (fun _ _ => iprop(False)))
     $$ [$Hbpkg $HB $Hrt $Hh $Hbk ms] as %err ⟨Hh, Hcase⟩
   · isplitl [ms]
     · simp only [I]
@@ -78,7 +80,7 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     try simp only [I]
     icases HI with ⟨%sl, %ps, Hms, Hsl, Hcap, Hps⟩
     wp_auto
-    icases backend.rdB_acc γ.db rtx k ek p _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
+    icases backend.rdB_acc nm rtx k ek p _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
     have wpU := hUnm EtcdPb.pbAlarmMemC hok k ek dq m_ptr
     simp only [EtcdPb.pbAlarmMemC_ty, EtcdPb.pbAlarmMemC_blank, EtcdPb.pbEncC_pbAlarmMemC] at wpU
     wp_apply wpU $$ [$Hppkg $Hks $m] as %err ⟨Hks, %Herr, Hdec⟩
@@ -116,6 +118,7 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     try simp only [I]
     icases HI with ⟨%sl, %ps, Hms, Hsl, Hcap, Hps⟩
     (try wp_auto)
+    ihave Hh := backend.rtHeldF_intro γ P be rtx rv p $$ Hh
     iapply HΦ
     iframe Hh
     isplitr

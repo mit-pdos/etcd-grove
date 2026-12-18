@@ -133,7 +133,7 @@ theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
   split
   next v hv =>
     iintro Hout
-    imod backend.kvsOutRd_single _ γ.db st.tx ks vs go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v $$ Hout
+    imod backend.kvsOutRd_single _ st.nm st.tx ks vs go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v $$ Hout
       with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
     imodintro
     iapply HΦ $$ %ks %vs
@@ -150,7 +150,7 @@ theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
       iintro !> Hl
       ihave Hc := Hcap $$ %vsl %v %st Hrv1 Hl
       ihave Hc2 := Hc $$ []
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, rfl⟩
       icases Hc2 with ⟨%dq, Hs, Hcl⟩
       iexists dq
       iframe Hs
@@ -158,7 +158,7 @@ theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     · iexact Hl
   next hv =>
     iintro Hout
-    imod backend.kvsOutRd_nil _ γ.db st.tx ks vs $$ Hout with ⟨-, #Hv⟩
+    imod backend.kvsOutRd_nil _ st.nm st.tx ks vs $$ Hout with ⟨-, #Hv⟩
     imodintro
     iapply HΦ $$ %ks %vs
     isplitr [Hl]

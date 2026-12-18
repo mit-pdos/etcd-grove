@@ -493,7 +493,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   -- revival's (above the old backend's index: its update, with the crash token, made here), or none needed (at or
   -- below it: the skip)
   ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
-      (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+      (γd1 : VDB) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
       (bm1 : Fs.Ino → BModeF HasLC.hasLC GF) (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
       (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF),
       ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗ ⌜fracRest c1' s1'⌝ ∗
@@ -985,7 +985,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
 theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (Ir : BNames → IProp GF) (Qm : BNames → w64 → IProp GF) :
     recSnapPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir Qm ⊢
       recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr
@@ -1002,7 +1002,7 @@ theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
 theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Ir : BNames → IProp GF)
     (Qm : BNames → w64 → IProp GF) :
     recSnapPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr
@@ -1502,7 +1502,7 @@ theorem recoverSnapshot.wp_proofAtMPr (nt : Bool)
       ihave #Hg := bootMetaAt_gate γA γo Po bo (rsbBe bo) s hws (Lk := Lk) $$ Hinv HbM
       iframe Hg Hslot Hst Hview
   ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
-      (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+      (γd1 : VDB) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
       (bm1 : Fs.Ino → BModeF HasLC.hasLC GF) (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
       (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF)
       (Pr1 : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF),

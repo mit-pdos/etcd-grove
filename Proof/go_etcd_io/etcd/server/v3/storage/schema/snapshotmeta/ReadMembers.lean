@@ -57,6 +57,8 @@ theorem snapshotmeta.ReadMembers.wp_proof
     snapshotmeta.ReadMembers.spec (GF := GF) (hG := hG) := by
   intro lg γ P W Pk Pr b rt rtx rv p bkt bk hhas hwf hrv hdec
   wp_start as ⟨#HB, #Hrt, Hh, #Hbk⟩
+  iunfold backend.rtHeldF at Hh
+  icases Hh with ⟨%nm, Hh⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Hjpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.json $$ []
@@ -82,7 +84,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
         ⌜((bk.lookup go!"members").getD ∅).lookup (apply.memberKey id) = some v ∧
           membership.memDecodeT ⟨id, [], false, [], [], true⟩ v = some st ∧ st.m.id = id⌝ ∗
         membership.memDecPostT l st)
-  wp_apply (hFE γ P W Pk Pr b rt rtx rv p bkt mvcc.membersBI _ I (fun _ _ => iprop(False)))
+  wp_apply (hFE γ P W Pk Pr b rt rtx (nm := nm) rv p bkt mvcc.membersBI _ I (fun _ _ => iprop(False)))
     $$ [Hh lg members Hmp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [lg members Hmp]
@@ -101,7 +103,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
     wp_start as ⟨HI, Hl, #Hk, #Hv⟩
     icases HI with ⟨Hlg, Hmc, %ml, Hml, %Hdom, Hrecs⟩
     wp_auto
-    icases backend.rdB_acc γ.db rtx k (apply.memberKey id) p _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
+    icases backend.rdB_acc nm rtx k (apply.memberKey id) p _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
     ihave Hks : k ↦*{dq} types.idStr id $$ [Hks]
     · rw [show types.idStr id = apply.memberKey id from rfl]; iexact Hks
     wp_apply (hP lg k dq id) $$ [$Hpkg $Hks] as Hks
@@ -109,7 +111,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
     · rw [show apply.memberKey id = types.idStr id from rfl]; iexact Hks
     ihave Hl := Hlb $$ Hks
     (try wp_auto)
-    icases backend.rdB_acc γ.db rtx v ev p _ $$ [$Hv $Hl] with ⟨%dqv, Hvs, Hlb⟩
+    icases backend.rdB_acc nm rtx v ev p _ $$ [$Hv $Hl] with ⟨%dqv, Hvs, Hlb⟩
     irename «$r0» => Hr0
     wp_apply (hU v dqv ev m_ptr «$r0_ptr» ⟨id, zeroValDef, zeroValDef⟩ st rfl rfl hst hnull)
       $$ [$Hvs m Hr0]
@@ -156,6 +158,7 @@ theorem snapshotmeta.ReadMembers.wp_proof
     simp only [I]
     icases HI with ⟨Hlg, Hmc, %ml, Hml, %Hdom, Hrecs⟩
     wp_auto
+    ihave Hh := backend.rtHeldF_intro _ _ b rtx rv _ $$ Hh
     iapply HΦ
     iframe Hh
     isplitr

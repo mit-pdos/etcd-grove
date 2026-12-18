@@ -46,7 +46,7 @@ def bootFirstKQ1 (γl γs : GName) (md : List w8) (i : Nat) : IProp GF :=
 theorem bootFirstK_createUs (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (a : WalA GF) (hka : kp.h.toWalA = a)
     (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k) (hL : WalH GF) (hLa : hL.toWalA = a) (cid : w64)
-    (i0 : Ino) (γb : backend.DBNames) (γl γs : GName) (i : Nat) (o : Option WalDur) (ho : wal.ExistFalseOk o) :
+    (i0 : Ino) (γb : backend.VDB) (γl γs : GName) (i : Nat) (o : Option WalDur) (ho : wal.ExistFalseOk o) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
         hG.goose_localGS -∗
       srvRehandleKbLaw Kb -∗
@@ -82,7 +82,7 @@ theorem bootFirstK_step12 (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (γ : SrvRaft) (id : w64) (hid : bc.nodeID' = id) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (a : WalA GF) (hka : kp.h.toWalA = a)
     (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k) (hL : WalH GF) (hLa : hL.toWalA = a)
-    (i0 : Ino) (γb : backend.DBNames) (γl γs : GName) (i : Nat) (o : Option WalDur) (ho : wal.ExistFalseOk o) :
+    (i0 : Ino) (γb : backend.VDB) (γl γs : GName) (i : Nat) (o : Option WalDur) (ho : wal.ExistFalseOk o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         zapLoggerOk cfg.Logger' ∗ bootFs.walPartK cfg a ∗ c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
@@ -146,7 +146,7 @@ post's witness `k` at the opened WAL `h` (`srvKPayEq`, `srvKNOk`, the key, the o
 half. -/
 theorem bootFirstK_step15_wal (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id cid : w64)
     (w : Loc) (dd : GoString) (γph : GName) (kr : SrvKeepKey GF) (kp : SrvKN GF) (a : WalA GF) (i0 : Ino)
-    (γb : backend.DBNames) :
+    (γb : backend.VDB) :
     wal.bootOkQ cfg id cid w a (srvCreateEndQ γ id dd γph kr kp i0 γb) ⊢
       ∃ (k : SrvKN GF) (h : WalH GF),
         ⌜srvKPayEq k kp ∧ k.h = h ∧ srvKNOk γ id dd k ∧ kr (.first false false true) k ∧ k.i0 = i0 ∧ k.γb = γb⌝ ∗

@@ -75,13 +75,13 @@ instance srvRehandleKbLaw_persistent (Kb : SrvKN GF → IProp GF) : Persistent (
 
 /-- The witness `Create`'s end gives code: `kp`'s payload, the opened WAL `h'` at the cluster id `cid`, the row
 witness `k0`'s open key (`i0`, `J`, `jd`), code's backend names `γb`. -/
-def srvKCreated (kp k0 : SrvKN GF) (h' : WalH GF) (cid : w64) (γb : backend.DBNames) : SrvKN GF :=
+def srvKCreated (kp k0 : SrvKN GF) (h' : WalH GF) (cid : w64) (γb : backend.VDB) : SrvKN GF :=
   { kp with h := h', cid := cid, i0 := k0.i0, J := k0.J, jd := k0.jd, γb := γb }
 
 /-- What `Create`'s end update gives code: a witness for `bootstrapContractK`'s success post at the opened WAL `h'`,
 its backend file `i0` and backend names `γb` code's, `γc` shot at its open key, and code's phase half back. -/
 def srvCreateEndQ (γ : SrvRaft) (id : w64) (dd : GoString) (γph : GName) (kr : SrvKeepKey GF) (kp : SrvKN GF)
-    (i0 : Ino) (γb : backend.DBNames) (h' : WalH GF) : IProp GF :=
+    (i0 : Ino) (γb : backend.VDB) (h' : WalH GF) : IProp GF :=
   iprop(∃ k : SrvKN GF, ⌜srvKPayEq k kp ∧ k.h = h' ∧ srvKNOk γ id dd k ∧ kr (.first false false true) k ∧
       k.i0 = i0 ∧ k.γb = γb⌝ ∗
     dghostVar kp.γc DFrac.discard (some (srvOpenKey k)) ∗ srvKeepPh γph (1 : Qp).half (.first false false true))
@@ -96,7 +96,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
     (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (a : WalA GF) (hka : kp.h.toWalA = a)
     (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
     (hL h' : WalH GF) (hLa : hL.toWalA = a) (ha' : h'.toWalA = a) (cid : w64) (i : Nat) (hinc : h'.γ.inc = i)
-    (hmd : h'.md = walMetaEnc id cid) (i0 : Ino) (γb : backend.DBNames) (γl γs : GName) :
+    (hmd : h'.md = walMetaEnc id cid) (i0 : Ino) (γb : backend.VDB) (γl γs : GName) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
         hG.goose_localGS -∗
       srvRehandleKbLaw Kb -∗

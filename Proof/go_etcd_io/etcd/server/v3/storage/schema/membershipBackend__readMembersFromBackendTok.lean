@@ -100,7 +100,9 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proofTok
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  iunfold backend.rtHeldF at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx (nm := nm) rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]
@@ -117,7 +119,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proofTok
     wp_start as ⟨HJ, Hl, #Hk, #Hv⟩
     icases HJ with ⟨Hs, Hrc, %m, Hm, %Hdom⟩
     wp_auto
-    icases backend.rdB_acc d.γB.db rtx k (apply.memberKey id) _ _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
+    icases backend.rdB_acc nm rtx k (apply.memberKey id) _ _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
     ihave Hks : k ↦*{dq} types.idStr id $$ [Hks]
     · rw [show types.idStr id = apply.memberKey id from rfl]; iexact Hks
     wp_apply (hP lg k dq id) $$ [$Hpkg $Hks] as Hks
@@ -182,6 +184,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proofTok
       simp [this]
   subst hmeq
   wp_auto
+  ihave Hh := backend.rtHeldF_intro _ _ _ rtx rv _ $$ Hh
   rw [← backend.rtHeld_eq]
   wp_apply (hRU d.γB d.P W Pk Pr d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
   (try wp_auto)

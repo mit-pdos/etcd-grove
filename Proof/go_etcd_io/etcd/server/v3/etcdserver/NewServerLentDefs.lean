@@ -187,7 +187,7 @@ theorem srvStopChansM_none (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
 
 /-- (D5) **The backend file's path claim at the mode tag `t`** (`bootOkK`'s `Hpath`): whole at `none`; in crash mode
 code's share `srvRowShare` in some directory, the keep slot holding the name `db`. -/
-def srvBkPathM (t : Option Fs.Ino) (db : backend.DBNames) (p : GoString) : IProp GF :=
+def srvBkPathM (t : Option Fs.Ino) (db : backend.VDB) (p : GoString) : IProp GF :=
   match t with
   | none => backend.bPath db p
   | some _ => iprop(∃ J : Fs.Ino, backend.bPathQ db p srvRowShare J)

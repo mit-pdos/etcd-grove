@@ -415,7 +415,7 @@ structure SrvKN (GF : BundledGFunctors) where
   h : WalH GF
   νk : WalNamesK GF
   cid : w64
-  γb : backend.DBNames
+  γb : backend.VDB
   i0 : Ino
   Dl : backend.Data
   Dn : backend.Data

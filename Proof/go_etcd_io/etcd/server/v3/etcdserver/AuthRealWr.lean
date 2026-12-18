@@ -86,12 +86,12 @@ variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 /-- A slice of bbolt's write transaction `bs.tx` is readable under the batch lock at `bs` (with anything). -/
 theorem bt_rdCap (γ : BNames) (P : BParams) (b : Loc) (bs : BSess) (c : Bool) (Z : IProp GF) (s : GoSlice)
     (v : GoString) :
-    rdB γ.db bs.tx s v ⊢ schema.rdCap (iprop(batchLocked γ P b bs c ∗ Z)) s v := by
+    rdB bs.nm bs.tx s v ⊢ schema.rdCap (iprop(batchLocked γ P b bs c ∗ Z)) s v := by
   iintro #Hr
   iunfold schema.rdCap
   iintro !> ⟨Hl, HZ⟩
   icases batchLocked_rdB γ P b bs bs s v c $$ [$Hr $Hl] with ⟨%dq, Hs, Hback⟩
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, rfl⟩
   iexists dq
   iframe Hs
   iintro Hs
@@ -100,7 +100,7 @@ theorem bt_rdCap (γ : BNames) (P : BParams) (b : Loc) (bs : BSess) (c : Bool) (
 
 theorem bt_rdCapL (γ : BNames) (P : BParams) (b : Loc) (bs : BSess) (c : Bool) (Z : IProp GF) :
     ∀ (ss : List GoSlice) (es : List Ent),
-    ([∗list] x ∈ ss.zip (es.map Prod.snd), rdB (GF := GF) γ.db bs.tx x.1 x.2) ⊢
+    ([∗list] x ∈ ss.zip (es.map Prod.snd), rdB (GF := GF) bs.nm bs.tx x.1 x.2) ⊢
       [∗list] x ∈ ss.zip es, schema.rdCap (iprop(batchLocked γ P b bs c ∗ Z)) x.1 x.2.2
   | [], es => by
     simp only [List.zip_nil_left]
@@ -143,7 +143,7 @@ theorem bt_point (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
   cases hv : (bktOf bs.S bi.name).lookup kb with
   | none =>
     iintro Hout
-    imod kvsOutRd_nil _ γ.db bs.tx ks vs $$ Hout with ⟨#Hks, #Hvs⟩
+    imod kvsOutRd_nil _ bs.nm bs.tx ks vs $$ Hout with ⟨#Hks, #Hvs⟩
     imodintro
     iapply HΦ
     iframe Hkey Hl HZ
@@ -151,7 +151,7 @@ theorem bt_point (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
     iexact Hvs
   | some v =>
     iintro Hout
-    imod kvsOutRd_single _ γ.db bs.tx ks vs kb v $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv⟩
+    imod kvsOutRd_single _ bs.nm bs.tx ks vs kb v $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv⟩
     imodintro
     iapply HΦ
     iframe Hkey Hl HZ
@@ -1471,7 +1471,7 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
   ihave Hrbp := (rbPut_true d.γB d.P bi.name bs.S).2 $$ [Hn]
   · iframe Hn; ipureintro; exact rb_auth d _ hbi
   ihave Hdl := dlPut_other (hG := hG) d.γB d.P bi.name (sb_auth d _ hbi)
-  ihave Hkey : (if true then key ↦*{DFrac.own 1} kb else txBytes bs.tx d.γB.db key kb : IProp GF) $$ [Hkey]
+  ihave Hkey : (if true then key ↦*{DFrac.own 1} kb else txBytes bs.tx bs.nm key kb : IProp GF) $$ [Hkey]
   · simp only [↓reduceIte]; iexact Hkey
   wp_apply (@hDel d.γB d.P W PkB PrB d.be t bs bk bi key kb (DFrac.own 1) true hhas hpend
       (hkb_auth d _ kb hbi) (fk_auth _ kb hbi) (fun h => absurd h (by rw [sb_auth d _ hbi]; decide))
@@ -2360,14 +2360,14 @@ theorem dRm_at {hs : List auth.AuthState} {m : BktData} {st : auth.AuthState} {d
 /-- **`GetAllRoles`' token** `garLk γp Z m`: the batch lock at a session whose roles bucket holds `m`, its bbolt
 transaction pinned by the one-shot `γp` (set at `Lock`), with `Z` of the session. -/
 def garLk (γp : GName) (γB : BNames) (P : BParams) (b : Loc) (Z : BSess → IProp GF) (m : BktData) : IProp GF :=
-  iprop(∃ bs : BSess, ⌜bktOf bs.S go!"authRoles" = m⌝ ∗ dghostVar γp DFrac.discard bs.tx ∗
+  iprop(∃ bs : BSess, ⌜bktOf bs.S go!"authRoles" = m⌝ ∗ dghostVar γp DFrac.discard (bs.tx, bs.nm) ∗
     batchLocked γB P b bs true ∗ Z bs)
 
 /-- A slice of the pinned transaction is readable under `garLk`. -/
 theorem gar_rdCapL (γp : GName) (γB : BNames) (P : BParams) (b : Loc) (Z : BSess → IProp GF) (m : BktData)
-    (tx : Loc) :
+    (tx : Loc) (nm : DBNames) :
     ∀ (ss : List GoSlice) (es : List Ent),
-    dghostVar γp DFrac.discard tx ∗ ([∗list] x ∈ ss.zip (es.map Prod.snd), rdB (GF := GF) γB.db tx x.1 x.2) ⊢
+    dghostVar γp DFrac.discard (tx, nm) ∗ ([∗list] x ∈ ss.zip (es.map Prod.snd), rdB (GF := GF) nm tx x.1 x.2) ⊢
       [∗list] x ∈ ss.zip es, schema.rdCap (garLk γp γB P b Z m) x.1 x.2.2
   | [], es => by
     simp only [List.zip_nil_left]
@@ -2385,10 +2385,10 @@ theorem gar_rdCapL (γp : GName) (γB : BNames) (P : BParams) (b : Loc) (Z : BSe
       iintro !> Hlk
       iunfold garLk at Hlk
       icases Hlk with ⟨%bs, %Hm, #Hp', Hl, HZ⟩
-      ihave %Htx := dghostVar_agree γp tx DFrac.discard bs.tx DFrac.discard $$ Hp Hp'
-      icases batchLocked_rdB γB P b { bs with tx := tx } bs s e.2 true $$ [$H1 $Hl] with
+      ihave %Htx := dghostVar_agree γp (tx, nm) DFrac.discard (bs.tx, bs.nm) DFrac.discard $$ Hp Hp'
+      icases batchLocked_rdB γB P b { bs with tx := tx, nm := nm } bs s e.2 true $$ [$H1 $Hl] with
         ⟨%dq, Hs, Hback⟩
-      · ipureintro; exact Htx.symm
+      · ipureintro; simp only [Prod.mk.injEq] at Htx; exact ⟨Htx.1.symm, Htx.2.symm⟩
       iexists dq
       iframe Hs
       iintro Hs
@@ -2397,7 +2397,7 @@ theorem gar_rdCapL (γp : GName) (γB : BNames) (P : BParams) (b : Loc) (Z : BSe
       iexists bs
       iframe Hl HZ Hp'
       ipureintro; exact Hm
-    · iapply gar_rdCapL γp γB P b Z m tx ss es $$ [$Hp $H]
+    · iapply gar_rdCapL γp γB P b Z m tx nm ss es $$ [$Hp $H]
 
 /-- **The batch transaction's range of the roles bucket under `garLk`** (`schema.authRolesRange`). -/
 theorem gar_rolesRange (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
@@ -2437,7 +2437,7 @@ theorem gar_rolesRange (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF
     rw [Hlen, List.length_map, ← Hm]; rfl
   unfold schema.rolesRangeEnts
   rw [← Hm]
-  iapply gar_rdCapL γp γB P b Z (bktOf bs.S go!"authRoles") bs.tx vs'
+  iapply gar_rdCapL γp γB P b Z (bktOf bs.S go!"authRoles") bs.tx bs.nm vs'
     (cursorRange (bktEnts (bktOf bs.S go!"authRoles")) [W8 0] [W8 255] (W64 (-1)))
   iframe Hp
   irevert Hrd
@@ -2477,7 +2477,7 @@ theorem real_getAllRoles
   icases Habl with ⟨#Hbf, #Hlf⟩
   iintro !> %hs %Pre %Q %Post !> %Φ ⟨Hcs, HT, Hw1, Hw2, Hown⟩ HΦ
   icases hT.1 $$ HT with ⟨HT, HHk⟩
-  imod (dghostVar_alloc (GF := GF) (A := Loc) null) with ⟨%γp, Hpin⟩
+  imod (dghostVar_alloc (GF := GF) (A := Loc × DBNames) (null, default)) with ⟨%γp, Hpin⟩
   -- the token's parts besides the batch lock
   let X : BktData → IProp GF := fun m =>
     iprop(Post ∗ auth.authOwn (.on γ.γa) hs ∗
@@ -2488,7 +2488,7 @@ theorem real_getAllRoles
   iapply wp_fupd
   wp_apply (hGARs abl (schema.beIface d.be) lg
       iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ auth.authWTok γ.γc ∗ Hk ∗ wbTok d.γB ∗ wbTok d.γB ∗
-        auth.authOwn (.on γ.γa) hs ∗ dghostVar γp (DFrac.own 1) null)
+        auth.authOwn (.on γ.γa) hs ∗ dghostVar γp (DFrac.own 1) ((null, default) : Loc × DBNames))
       (fun m => garLk γp d.γB d.P d.be (Z m) m)
       (fun m => unC γ d q0 Hk (X m) (wbTok d.γB))
       (fun m => iprop(X m ∗ auth.authWTok γ.γc ∗ Hk))
@@ -2519,8 +2519,8 @@ theorem real_getAllRoles
         simp only [authD, mvcc.authBI, mvcc.authUsersBI, mvcc.authRolesBI, auth.BkView.uni] at Hv
         obtain ⟨-, -, ⟨dR, hr⟩⟩ := Hv
         exact dRm_at Hl hr
-      imod (dghostVar_update bs.tx γp null) $$ Hpin with Hpin
-      imod dghostVar_persist γp 1 bs.tx $$ Hpin with #Hpin
+      imod (dghostVar_update (bs.tx, bs.nm) γp ((null, default) : Loc × DBNames)) $$ Hpin with Hpin
+      imod dghostVar_persist γp 1 (bs.tx, bs.nm) $$ Hpin with #Hpin
       imodintro
       iapply HΨ'
       iexists bktOf bs.S go!"authRoles"
