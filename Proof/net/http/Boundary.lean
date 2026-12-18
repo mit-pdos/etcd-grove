@@ -1004,14 +1004,13 @@ def bodyHas (rd : GoInterface) : Body → IProp GF
 theorem bodyHas_fixed (rd : GoInterface) (bs : List w8) :
     bodyHas (GF := GF) rd (.fixed bs) = readerHas rd bs := rfl
 
-/-- `reqStream`'s fact, raw (opaque). -/
-opaque reqStreamRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (Pre Φ : List w8 → Prop) : IProp GF
+/-- Exclusive permission to send the request at this body kind. The fixed
+empty body must be distinguished from a stream, since both have empty
+bytes in HReq. NewRequest produces this permission and WithContext
+transfers it to the copy. Neither send operation gives it back. -/
+opaque reqStreamRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (K : Body) : IProp GF
 
-/-- **A request's streamed body** (exclusive, D42): the right to its body's stream, which
-`RoundTrip` takes; nothing for a fixed body (its bytes are in `reqOwn`'s `HReq`). -/
-@[reducible] def reqStream (r : Loc) : Body → IProp GF
-  | .fixed _ => iprop(True)
-  | .stream Pre Φ => reqStreamRaw r Pre Φ
+@[reducible] def reqStream (r : Loc) (K : Body) : IProp GF := reqStreamRaw r K
 
 /-- (etcd-grove#94 batch B r3, 2026-12-16) **The Go types of a client response's body**: `noBody`, `*body`,
 `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody`. Every response body of this boundary comes from `RoundTrip` of

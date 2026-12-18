@@ -109,6 +109,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InstanceLaws
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexCut
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
+# Hash comparison at a common compaction floor and revision (etcdserver/corrupt.go, #92).
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRestore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRoTxn
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
