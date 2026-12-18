@@ -66,17 +66,18 @@ def dbCrashKeepR [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : 
   onFs (GF := GF) iprop(bbolt.boltCrashRec γ i0 Dl Dn)
 
 /-- (#92 landing 1) **The crash record of the backend's database `γv`'s current generation** (the commit
-invariant's, in crash mode, in place of `dbHalf`): the commit invariant's half of `genCur`, and the record
-(`dbCrashKeepR`) at the generation's names. -/
+invariant's, in crash mode, in place of `dbHalf`): the commit invariant's half of `genCur`, the record
+(`dbCrashKeepR`) at the generation's names, and that the generation's file is the record's inode `i0`
+(`boltIno`, persistent: `Close` hands bbolt's `DB.Close` the record at the inode the database keeps). -/
 def dbCrashKeep [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
   iprop(∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗
-    onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn))
+    onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn) ∗ onFs (GF := GF) iprop(bbolt.boltIno gd.names i0))
 
 /-- (#92 landing 1) The record of the current generation is a record at its names. -/
 theorem dbCrashKeep_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
     dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ ∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝ := by
   unfold dbCrashKeep dbCrashKeepR
-  iintro ⟨%gd, -, %h, H⟩
+  iintro ⟨%gd, -, %h, H, -⟩
   iexists gd.names
   iframe H
   ipureintro; exact h
@@ -84,12 +85,13 @@ theorem dbCrashKeep_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 
 /-- (#92 landing 1) A record at the names of the current generation, with the commit invariant's half of
 `genCur`, is the current generation's record. -/
 theorem dbCrashKeep_of_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
-    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗ dbCrashKeepR gd.names i0 Dl Dn ⊢
+    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗ dbCrashKeepR gd.names i0 Dl Dn ∗
+      onFs (GF := GF) iprop(bbolt.boltIno gd.names i0) ⊢
       dbCrashKeep γv i0 Dl Dn := by
   unfold dbCrashKeep dbCrashKeepR
-  iintro ⟨Hc, %h, H⟩
+  iintro ⟨Hc, %h, H, Hi⟩
   iexists gd
-  iframe Hc H
+  iframe Hc H Hi
   ipureintro; exact h
 
 /-- (K-20) **The closed crash-mode database's file `i0`, durable at `D`** (bbolt's `fileHoldsMDurC`, what the
@@ -109,7 +111,7 @@ instance dbFileDurC_timeless [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.
 `Tx.Commit`: bbolt's `boltCrashHole`. -/
 def dbCrashHole [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) (ν : Nat) :
     IProp GF :=
-  onFs (GF := GF) iprop(bbolt.boltCrashHole γ i0 Dl Dn ν)
+  onFs (GF := GF) iprop(bbolt.boltCrashHole γ i0 Dl Dn ν ∗ bbolt.boltIno γ i0)
 
 end preds
 
@@ -125,18 +127,19 @@ theorem dbCrashKeep_take [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (γv 
     (i0 : Fs.Ino) (Dl Dn : Data) :
     dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ ∃ ν nm, dbHalfVN γv nm Dn ν ∗ dbCrashHole nm i0 Dl Dn ν := by
   unfold dbCrashKeep dbCrashHole dbHalfVN
-  iintro ⟨%gd, Hc, %hns, H⟩
-  unfold onFs
-  split
-  · rename_i c _
+  rcases hfs : theFs GF with _ | c
+  · simp only [onFs_none hfs]
+    iintro ⟨%gd, -, -, H, -⟩
+    iexfalso; iexact H
+  · simp only [onFs_some hfs]
     letI := c.S; letI := c.ok; letI := c.has
+    iintro ⟨%gd, Hc, %hns, H, #Hi⟩
     icases bbolt.boltCrashRec_take gd.names i0 Dl Dn $$ H with ⟨%ν, Hh, Hho⟩
     iexists ν, gd.names
-    iframe Hho
+    iframe Hho Hi
     iexists gd
     iframe Hc Hh
     ipureintro; exact ⟨rfl, hns⟩
-  · iexfalso; iexact H
 
 /-- (C-I1) **The half back unchanged** (the update aborted): the same version, so no commit took
 place. -/
@@ -144,19 +147,20 @@ theorem dbCrashKeep_putSame [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (�
     (i0 : Fs.Ino) (Dl Dn : Data) (ν : Nat) :
     dbCrashHole (GF := GF) nm i0 Dl Dn ν ∗ dbHalfVN γv nm Dn ν ⊢ dbCrashKeep γv i0 Dl Dn := by
   unfold dbCrashKeep dbCrashHole dbHalfVN
-  iintro ⟨Hho, %gd, Hc, %h, Hh⟩
-  obtain ⟨h1, h2⟩ := h
-  subst h1
-  iexists gd
-  iframe Hc
-  isplitr
-  · ipureintro; exact h2
-  unfold onFs
-  split
-  · rename_i c _
+  rcases hfs : theFs GF with _ | c
+  · simp only [onFs_none hfs]
+    iintro ⟨H, -⟩
+    iexfalso; iexact H
+  · simp only [onFs_some hfs]
     letI := c.S; letI := c.ok; letI := c.has
+    iintro ⟨⟨Hho, #Hi⟩, %gd, Hc, %h, Hh⟩
+    obtain ⟨h1, h2⟩ := h
+    subst h1
+    iexists gd
+    iframe Hc Hi
+    isplitr
+    · ipureintro; exact h2
     iapply bbolt.boltCrashRec_putSame gd.names i0 Dl Dn ν $$ [$Hho $Hh]
-  · iexact Hho
 
 open Classical in
 /-- (C-I1) **The half back after one commit** (`Tx.Commit.spec`'s update giving the data `S` at version
@@ -167,19 +171,20 @@ theorem dbCrashKeep_putStep [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (�
     dbCrashHole (GF := GF) nm i0 Dl Dn ν ∗ dbHalfVN γv nm S (ν + 1) ⊢
       dbCrashKeep γv i0 (if S = Dn then Dl else Dn) S := by
   unfold dbCrashKeep dbCrashHole dbHalfVN
-  iintro ⟨Hho, %gd, Hc, %h, Hh⟩
-  obtain ⟨h1, h2⟩ := h
-  subst h1
-  iexists gd
-  iframe Hc
-  isplitr
-  · ipureintro; exact h2
-  unfold onFs
-  split
-  · rename_i c _
+  rcases hfs : theFs GF with _ | c
+  · simp only [onFs_none hfs]
+    iintro ⟨H, -⟩
+    iexfalso; iexact H
+  · simp only [onFs_some hfs]
     letI := c.S; letI := c.ok; letI := c.has
+    iintro ⟨⟨Hho, #Hi⟩, %gd, Hc, %h, Hh⟩
+    obtain ⟨h1, h2⟩ := h
+    subst h1
+    iexists gd
+    iframe Hc Hi
+    isplitr
+    · ipureintro; exact h2
     iapply bbolt.boltCrashRec_putStep gd.names i0 Dl Dn S ν $$ [$Hho $Hh]
-  · iexact Hho
 
 /-- (C-I1) **A crash record from a fresh write transaction**: with the database opened syncing
 (`dbOpts`), its file the inode `i0` (`boltIno`), the commit invariant's half at the committed data `D`
@@ -207,14 +212,14 @@ theorem dbCrashKeep_new [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (γv :
     imodintro
     iframe Ht
     iexists gd
-    iframe Hc Hr
+    iframe Hc Hr Hino
     ipureintro; exact h2
 
 /-- The record's half. -/
 theorem dbCrashKeep_dbHalf [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (γv : VDB)
     (i0 : Fs.Ino) (Dl Dn : Data) : dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ dbHalf γv Dn := by
   unfold dbCrashKeep dbHalf dbHalfN
-  iintro ⟨%gd, Hc, %h, H⟩
+  iintro ⟨%gd, Hc, %h, H, -⟩
   iexists gd.names, gd
   iframe Hc
   isplitr

@@ -69,50 +69,6 @@ private theorem bbolt.Tx.Commit.spec_upd (h : ∀ [ExtSemantics Fs.fsExt] [Fs.Fs
   iapply bbolt.boltWrM_boltWr; iexact Hb
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (#92 landing 1) **The batch lock's database, opened at its generation**, at the instances: the generation `gd`
-(its names `nm`), the batch lock's quarter of `genCur`, half of the committed data's `boltState`, and the rest,
-which takes both back at any data. -/
-theorem ownDBN_open [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
-    (db : Loc) (γv : VDB) (nm : DBNames) (D : backend.Data) :
-    ownDBN (GF := GF) db γv nm D ⊢ ∃ gd : Gen, ⌜gd.names = nm ∧ gd.db = db ∧ nm.ns = γv.ns⌝ ∗
-      genCur γv (1 : Qp).half.half (some gd) ∗ bbolt.boltState nm (1 : Qp).half D ∗
-      (∀ D' : backend.Data, genCur γv (1 : Qp).half.half (some gd) -∗ bbolt.boltState nm (1 : Qp).half D' -∗
-        ownDBN db γv nm D') := by
-  unfold ownDBN
-  simp only [onFs_eq]
-  iintro ⟨%gd, Hc, #Ha, %hg, Hs, Hr⟩
-  icases genAt_facts γv gd.k gd $$ Ha with %hf
-  iexists gd
-  iframe Hc Hs
-  isplitr
-  · ipureintro; exact ⟨hg.2, hg.1, hg.2 ▸ hf.2.1⟩
-  iintro %D' Hc Hs
-  iexists gd
-  iframe Hc Ha Hs Hr
-  ipureintro; exact hg
-
-open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (#92 landing 1) **The commit invariant's half, at the batch lock's generation**: the batch lock's share of
-`genCur` agrees with the invariant's, so its half of `boltState` is at the generation's names; and back. -/
-theorem dbHalf_agree [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
-    (γv : VDB) (gd : Gen) (q : Qp) (Dc : backend.Data) :
-    genCur (GF := GF) γv q (some gd) ∗ dbHalf γv Dc ⊢ genCur γv q (some gd) ∗
-      bbolt.boltState gd.names (1 : Qp).half Dc ∗
-      (∀ D' : backend.Data, bbolt.boltState gd.names (1 : Qp).half D' -∗ dbHalf γv D') := by
-  unfold dbHalf dbHalfN
-  simp only [onFs_eq]
-  iintro ⟨Hg, %nm', %gd', Hc', %h', Hs⟩
-  icases genCur_agree' γv _ _ _ _ $$ [$Hg $Hc'] with ⟨Hg, Hc', %Hag⟩
-  have hge : gd' = gd := (Option.some.inj Hag).symm
-  have hnm : nm' = gd.names := by rw [← h'.1, hge]
-  rw [hnm]
-  iframe Hg Hs
-  iintro %D' Hs'
-  iexists gd.names, gd'
-  iframe Hc' Hs'
-  ipureintro; exact ⟨h'.1.trans hnm, hnm ▸ h'.2⟩
-
-open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `Tx.Commit_kv`). (backend-snapshot B1/B2, 2026-11-20) The commit point: bbolt's update is
 fired through the backend's commit invariant (`cmtInv`), which holds the committed data's other

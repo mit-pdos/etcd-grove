@@ -486,7 +486,7 @@ private theorem bbolt.kvGlue_OpenC
       ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames) (i0 : Fs.Ino), ownDBN db γv γ D ∗
         ((∃ (nm : DBNames) (gd : Gen) (gh : GName), ⌜gd.names = nm ∧ nm.ns = γv.ns⌝ ∗
           (recInv nm i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
-          genCur γv (1 : Qp).half (some gd)) ∗ Z) ∗
+          genCur γv (1 : Qp).half (some gd) ∗ onFs iprop(bbolt.boltIno nm i0)) ∗ Z) ∗
         tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γv path ∗ ((∃ oc, Qo (oc, i0)) ∗
         onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b)) }} := by
@@ -611,7 +611,7 @@ private theorem bbolt.kvGlue_OpenC
     isplitl [Hgh HZ Hc2]
     · iframe HZ
       iexists γ, gd, gh
-      iframe Hri Hgh Hc2
+      iframe Hri Hgh Hc2 Hino
       ipureintro; exact ⟨hv3, hv1.symm⟩
     isplitr
     · iexists 0, gd
@@ -678,10 +678,10 @@ theorem backend.newBackend.wp_proofIn
         savedPredOwn gout DFrac.discard Out))
       (fun i0 γ g hns => by
         simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ)
-        iframe Hri Hgh Hgc Hks' Hsy' Hsp' Hso' Hg Hgo
+        iframe Hri Hgh Hgc Hino Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr
@@ -1045,10 +1045,10 @@ theorem backend.newBackend.wp_proofInGH
         savedPredOwn gout DFrac.discard Out))
       (fun i0 γ g hns => by
         simp only [kbIcMRH, kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
-        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        iintro ⟨⟨⟨%nm, %gd, %gh, %hgd, ⟨#Hri, Hgh⟩, Hgc, Hino⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
         ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt hKBt gh nm gd hgd.1 hgd.2 (Pr γ) (Hk γ)
-        iframe Hri Hgh Hgc Hks' Hsy' Hsp' Hso' Hg Hgo
+        iframe Hri Hgh Hgc Hino Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
         · iexists Last
           isplitr

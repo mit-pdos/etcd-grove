@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
 
 @[expose] public section
 
@@ -37,26 +38,40 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 private theorem bbolt.kvGlue_DB__Close
     (h :
       bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
-  ∀ (db : Loc) (γ : DBNames) (D : backend.Data),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ ∗ ownDB db γ D ∗ dbHalf γ D }}
+  ∀ (db : Loc) (γv : VDB) (nm : DBNames) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γv nm D ∗ dbHalf γv D }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ backend.bClosed γ D }} := by
-  intro db γ D
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ backend.bClosed γv D }} := by
+  intro db γv nm D
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.isDB, onFs_none hfs]
-    iintro %Φ ⟨-, H, -⟩ HΦ
+  · iintro %Φ ⟨-, Hown, -⟩ HΦ
+    iunfold ownDBN at Hown
+    icases Hown with ⟨%gd, -, -, -, H⟩
+    isimp only [onFs_none hfs] at H
     iexfalso; iexact H
   · have h' := h
-    simp only [backend.bClosed, backend.ownDB, backend.dbHalf, backend.isDB, onFs_some hfs]
+    simp only [backend.bClosed, onFs_some hfs]
     obtain ⟨Sio, hino, hpath', hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath'
-    iintro %Φ ⟨-, #Hdb, ⟨-, Hst, Hrest⟩, Hh⟩ HΦ
+    iintro %Φ ⟨-, Hown, Hh⟩ HΦ
+    iunfold ownDBN at Hown
+    icases Hown with ⟨%gd, Hgc, #Ha, %hg, Hown⟩
+    isimp only [onFs_some hfs] at Hown
+    icases Hown with ⟨Hst, Hrest⟩
+    obtain ⟨hg1, hg2⟩ := hg
+    subst hg2
+    icases dbHalf_agree γv gd _ D $$ [$Hgc $Hh] with ⟨-, Hh, -⟩
+    ihave #Hdb : bbolt.isBolt db gd.names $$ []
+    · iunfold genAt at Ha
+      icases Ha with ⟨-, -, H⟩
+      isimp only [onFs_some hfs] at H
+      rw [← hg1]; iexact H
     -- (backend-snapshot B1) the batch lock's half and the commit invariant's, the whole
-    ihave Hst := (backend.boltState_halves γ D).2 $$ [Hst Hh]
+    ihave Hst := (backend.boltState_halves gd.names D).2 $$ [Hst Hh]
     · iframe Hst Hh
-    unfold dbRestF
-    icases Hrest with ⟨%i, #Hino, Hcl, -⟩
-    have h2 := h' (bbolt.CloseHold.caller false) db γ i D
+    iunfold dbRestF at Hrest
+    icases Hrest with ⟨%i, Hic, #Hino, Hcl, -, -⟩
+    have h2 := h' (bbolt.CloseHold.caller false) db gd.names i D
     simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at h2
     wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
     icases Hres with (⟨%He, Hf⟩ | %Hbad)
@@ -66,7 +81,7 @@ private theorem bbolt.kvGlue_DB__Close
     isplitr
     · ipureintro; exact He
     iexists i
-    iframe Hino Hf
+    iframe Hic Hf
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1 (β)) bbolt's crash-mode `DB.Close.spec` (W5: at `inv true (recClosed γ)`) in the backend's vocabulary: the stopped crash backend's
@@ -78,29 +93,42 @@ beside the inode in `bClosedM`). -/
 private theorem bbolt.kvGlue_DB__CloseK
     (h : bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ.db ∗ ownDB db γ.db C ∗
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString)
+    (nm : DBNames) (C : backend.Data), γ.db.ns = dbNs path →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γ.db nm C ∗
       cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
-  intro db γ P W Pk Pkh Pr Hk i0 KB IC Out gic gout γt path C hns
-  have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
+  intro db γ P W Pk Pkh Pr Hk i0 KB IC Out gic gout γt path nm C hns
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.isDB, onFs_none hfs]
-    iintro %Φ ⟨-, H, -⟩ HΦ
+  · iintro %Φ ⟨-, Hown, -⟩ HΦ
+    iunfold ownDBN at Hown
+    icases Hown with ⟨%gd, -, -, -, H⟩
+    isimp only [onFs_none hfs] at H
     iexfalso; iexact H
-  · simp only [bClosedM, tagIno, backend.ownDB, backend.isDB, onFs_some hfs]
+  · simp only [bClosedM, onFs_some hfs]
     obtain ⟨Sio, hino, hpath', hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath'
-    iintro %Φ ⟨-, #Hdb, ⟨-, Hst, Hrest⟩, #Hinv, Htok, #Hino0, Hlc⟩ HΦ
-    unfold dbRestF
-    icases Hrest with ⟨%i, #Hino, Hcl, -⟩
-    ihave %hi := bbolt.boltIno_agree γ.db i i0 $$ [Hino Hino0]
-    · iframe Hino Hino0
-    subst hi
-    -- the update, through the commit invariant: the stopped backend's record, the token back
-    ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec γ.db i Dl Dn }> @ ⊤ \ ↑γ.db.ns, ∅
-        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ recClosedAt γ C }>) $$ [Htok]
+    iintro %Φ ⟨-, Hown, #Hinv, Htok, #Hti, Hlc⟩ HΦ
+    iunfold ownDBN at Hown
+    icases Hown with ⟨%gd, Hgc, #Ha, %hg, Hown⟩
+    isimp only [onFs_some hfs] at Hown
+    icases Hown with ⟨Hst, Hrest⟩
+    obtain ⟨hg1, hg2⟩ := hg
+    subst hg2
+    icases genAt_facts γ.db gd.k gd $$ Ha with %hf
+    have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns := by rw [hf.2.1, hns]; exact cmtN_dbNs path
+    ihave #Hdb : bbolt.isBolt db gd.names $$ []
+    · iunfold genAt at Ha
+      icases Ha with ⟨-, -, H⟩
+      isimp only [onFs_some hfs] at H
+      rw [← hg1]; iexact H
+    iunfold dbRestF at Hrest
+    icases Hrest with ⟨%i, -, #Hino, Hcl, -, -⟩
+    -- the update, through the commit invariant: the stopped backend's record (the current generation's: its share of
+    -- `genCur` agrees with the batch lock's, and its file is the database's inode), the token back
+    ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec gd.names i Dl Dn }> @ ⊤ \ ↑gd.names.ns, ∅
+        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ recClosedAt γ C }>) $$ [Htok Hgc]
     · iintro Hnc
       iauintro
       unfold atomic_acc
@@ -121,7 +149,18 @@ private theorem bbolt.kvGlue_DB__CloseK
         iapply recTok_recClosed γ
         iframe Htok
         iapply recClosed_of_at γ Dc $$ Hra
-      isimp only [dbCrashKeep, onFs_some hfs] at Hrec
+      iunfold dbCrashKeep at Hrec
+      icases Hrec with ⟨%gd', >Hc', >%hns', Hrec, Hi0⟩
+      isimp only [onFs_some hfs] at Hrec
+      isimp only [onFs_some hfs] at Hi0
+      icases Hi0 with >#Hi0
+      icases genCur_agree' γ.db _ _ _ _ $$ [$Hgc $Hc'] with ⟨Hgc, Hc', %Hag⟩
+      have hge : gd' = gd := (Option.some.inj Hag).symm
+      rw [hge] at hns'
+      rw [hge]
+      ihave %hi := bbolt.boltIno_agree gd.names i i0 $$ [Hino Hi0]
+      · iframe Hino Hi0
+      rw [← hi]
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -131,7 +170,7 @@ private theorem bbolt.kvGlue_DB__CloseK
       · -- abort: the record back
         iintro Hrec
         imod Hcl with -
-        imod Hclose $$ [Hrec HK Htk2] with -
+        imod Hclose $$ [Hrec HK Htk2 Hc'] with -
         · inext
           ileft
           iunfold cmtBodyLast
@@ -139,10 +178,16 @@ private theorem bbolt.kvGlue_DB__CloseK
           iframe Hst
           ileft
           iexists Dl, Dn
-          isimp only [dbCrashKeep, onFs_some hfs]
-          iframe Hrec HK Htk2
+          iframe HK Htk2
+          iunfold dbCrashKeep
+          iexists gd
+          iframe Hc'
+          isplitr
+          · ipureintro; exact hns'
+          isimp only [onFs_some hfs]
+          iframe Hrec Hi0
         imodintro
-        iframe Hnc Htok
+        iframe Hnc Htok Hgc
       · -- commit: the record taken; the token's halves joined, flipped and discarded (T1: `recClosed`), the
         -- payload and the durable file in its place
         iintro ⟨%hD, Hf⟩
@@ -164,7 +209,7 @@ private theorem bbolt.kvGlue_DB__CloseK
           iframe Hf HK
         imodintro
         iframe Hnc Hrc
-    have h' := h (bbolt.CloseHold.inv true iprop(recClosedAt γ C)) db γ.db i C
+    have h' := h (bbolt.CloseHold.inv true iprop(recClosedAt γ C)) db gd.names i C
     simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
     wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
     icases Hres with (⟨%He, Hrc⟩ | %Hbad)
@@ -173,7 +218,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     iapply HΦ
     isplitr
     · ipureintro; exact He
-    iframe Hino Hrc
+    iframe Hti Hrc
 
 theorem backend.backend.Close.wp_proofG
     (hClose :
@@ -215,17 +260,23 @@ theorem backend.backend.Close.wp_proofG
   iunfold bDBOutGX at Hout
   icases Hout with ⟨⟨%db', %C, #Hbdb, Hown, Hhalf, Hg⟩, HW, HPk⟩
   ihave Hsv := bStopG_view γ P W Pk C $$ [$Hg $HW $HPk]
-  iunfold bDB at Hbdb
-  icases Hbdb with ⟨%path', #Hdbat'⟩
-  ihave %Hag := bDBAt_agree γ db' db2 path' path $$ [Hdbat' Hdbat]
-  · iframe Hdbat' Hdbat
-  obtain ⟨rfl, rfl⟩ := Hag
   wp_auto
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmug2] as ⟨Hwl, Hdbp⟩
+  -- (#92 landing 1) `b.mu`'s guard names the stopped batch lock's database: their generations agree
+  iunfold bmGuard at Hdbp
+  icases Hdbp with ⟨%dbx, Hdbp, Hgq⟩
+  iunfold ownDB at Hown
+  icases Hown with ⟨%nm, Hown⟩
+  icases genCurAt_ownDBN γ.db _ dbx db' nm C $$ [$Hgq $Hown] with ⟨Hgq, Hown, %hdb⟩
+  have hdb' : db' = dbx := hdb.symm
+  cases hdb'
   cases tg with
   | none =>
     iunfold stopOutM at Hhalf
-    wp_apply (hClose db' γ.db C) $$ [$Hisdb2 $Hown $Hhalf] as %err ⟨%He, Hf⟩
+    wp_auto
+    wp_apply (hClose db' γ.db nm C) $$ [$Hown $Hhalf] as %err ⟨%He, Hf⟩
+    ihave Hdbp : bmGuard γ.db b 1 $$ [Hdbp Hgq]
+    · unfold bmGuard; iexists db'; iframe Hdbp Hgq
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
     iapply HΦ
     iframe HY
@@ -247,8 +298,11 @@ theorem backend.backend.Close.wp_proofG
       iunfold cmtInvMH at Hcmt
       iunfold bModeTag at Htg0
       icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', %gout', -, -, #Hti⟩
-      wp_apply (hCloseC db' γ P W Pk Pkh' Pr Hk' _ KB IC Out gic gout γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
+      wp_auto
+      wp_apply (hCloseC db' γ P W Pk Pkh' Pr Hk' _ KB IC Out gic gout γt path2 nm C hns) $$ [$Hown $Hcmt $Hhalf $Hti $Hlc4]
         as %err ⟨%He, Hf⟩
+      ihave Hdbp : bmGuard γ.db b 1 $$ [Hdbp Hgq]
+      · unfold bmGuard; iexists db'; iframe Hdbp Hgq
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
       iapply HΦ
       iframe HY

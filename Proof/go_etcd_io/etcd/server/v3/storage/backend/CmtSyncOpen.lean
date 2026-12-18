@@ -71,6 +71,8 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
   · isimp only [backend.dbCrashHole, onFs_some hfs] at Hhole
     isimp only [backend.dbCrashHole, onFs_some hfs]
     inext
+    icases Hhole with ⟨Hhole, #Hi⟩
+    iframe Hi
     iapply bbolt.boltCrashHole_synced γ.db i0 Dl D ν $$ [$Hhole $Hsy]
   iunfold kbSyncI at Hsync
   icases Hsync with #Hsync
