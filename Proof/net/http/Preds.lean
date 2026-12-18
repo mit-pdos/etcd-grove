@@ -42,7 +42,7 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
   respReadAnyRaw : GoInterface → IProp GF
   reqRestRaw : Loc → GoString → GoString → GoString → List w8 → IProp GF
   reqCtxRaw : Loc → GoInterfaceOk → IProp GF
-  reqStreamRaw : Loc → (List w8 → Prop) → (List w8 → Prop) → IProp GF
+  reqStreamRaw : Loc → Body → IProp GF
   srvHandedRaw : Loc → IProp GF
   srvReqCtxRaw : GoInterfaceOk → IProp GF
   muxOwn : Loc → List (GoString × GoInterface) → IProp GF
@@ -111,9 +111,7 @@ instance reqCtxBgP_persistent (Q : HttpPreds GF) (r : Loc) : Persistent (reqCtxB
   unfold reqCtxBgP; infer_instance
 
 /-- `reqStream` over `Q`. -/
-@[reducible] def reqStreamP (Q : HttpPreds GF) (r : Loc) : Body → IProp GF
-  | .fixed _ => iprop(True)
-  | .stream Pre Φ => Q.reqStreamRaw r Pre Φ
+@[reducible] def reqStreamP (Q : HttpPreds GF) (r : Loc) (K : Body) : IProp GF := Q.reqStreamRaw r K
 
 /-- `respReader` over `Q`. -/
 def respReaderP (Q : HttpPreds GF) (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
@@ -291,8 +289,7 @@ theorem reqOwnP_lit (r : Loc) (R : HReq) : reqOwnP (httpPredsLit : HttpPreds GF)
 theorem reqRestP_lit (r : Loc) (R : HReq) : reqRestP (httpPredsLit : HttpPreds GF) r R = reqRest r R := rfl
 theorem reqCtxP_lit (r : Loc) (ctx : GoInterfaceOk) : reqCtxP (httpPredsLit : HttpPreds GF) r ctx = reqCtx r ctx := rfl
 theorem reqCtxBgP_lit (r : Loc) : reqCtxBgP (httpPredsLit : HttpPreds GF) r = reqCtxBg r := rfl
-theorem reqStreamP_lit (r : Loc) (K : Body) : reqStreamP (httpPredsLit : HttpPreds GF) r K = reqStream r K := by
-  cases K <;> rfl
+theorem reqStreamP_lit (r : Loc) (K : Body) : reqStreamP (httpPredsLit : HttpPreds GF) r K = reqStream r K := rfl
 theorem respReaderP_lit (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) :
     respReaderP (httpPredsLit : HttpPreds GF) H rd R γk st r = respReader H rd R γk st r := rfl
 theorem respCloserP_lit (rd : GoInterface) : respCloserP (httpPredsLit : HttpPreds GF) rd = respCloser rd := rfl

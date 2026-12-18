@@ -111,8 +111,37 @@ passes on `parent`'s): `propagateCancel` writes `c.Context = parent` first (`:47
 nothing writes it again. `ctxValueFrom` is the theorem `v3rpc.withTimeoutWeak_valueFrom`.
 
 Not claimed: anything of `parent` beyond `srvCtxWeak`; the child's `Err` before `Done` is not
-claimed nil (its timer or a cancel may have stored the error first). -/
+claimed nil (its timer or a cancel may have stored the error first).
+
+For the literal Background parent (#92), there is no parent Done
+channel or deadline. The child can only time out or be canceled by
+the returned function. Background has no values. Neither lending
+nor returning the weak parent's error token is needed in that case. -/
 axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
+    (timeout : time.Duration) (bg : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
+       (if bg then iprop(⌜parent = _root_.Perennial.context.backgroundCtxVal ∧ pd.Values = ∅⌝)
+        else iprop(srvCtxWeak parent pd ∗ levelTok v3rpc.ctxErrLvl ∗ v3rpc.ctxCauseOk parent)) }}
+      (App (App (Val (@! _root_.Perennial.context.WithTimeout)) (Val #(interface.ok parent)))
+        (Val #(timeout)))
+    {{ (ctx' : GoInterfaceOk) (γ' : context.ContextNames) (cancel : GoFunc) (d : time.Time),
+        RET (PairV #(interface.ok ctx') #cancel);
+        ⌜ctx'.ty = go.GoType.PointerType _root_.Perennial.context.timerCtx.ty ∨
+          ctx'.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
+        (if bg then iprop(True) else levelTok v3rpc.ctxErrLvl) ∗
+        □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗
+          WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
+        v3rpc.ctxChildErr ctx'
+          { pd with Deadline := some d, PDone := iprop(True), Done_gn := γ' } ∗
+        ((∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.timerCtx.ty) #c⌝ ∗
+            _root_.Perennial.context.ctxField (_root_.Perennial.context.tcc c) ↦□
+              (interface.ok parent : GoInterface)) ∨
+          (∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c⌝ ∗
+            _root_.Perennial.context.ctxField c ↦□ (interface.ok parent : GoInterface))) ∗
+        v3rpc.ctxCauseOk ctx' }}
+
+/-- The original weak-parent rule used by lease renewal. -/
+theorem v3rpc.wp_WithTimeout_parent [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
     (timeout : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ srvCtxWeak parent pd ∗
         levelTok v3rpc.ctxErrLvl ∗ v3rpc.ctxCauseOk parent }}
@@ -132,7 +161,8 @@ axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent :
               (interface.ok parent : GoInterface)) ∨
           (∃ c : Loc, ⌜ctx' = interface.mk (go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty) #c⌝ ∗
             _root_.Perennial.context.ctxField c ↦□ (interface.ok parent : GoInterface))) ∗
-        v3rpc.ctxCauseOk ctx' }}
+        v3rpc.ctxCauseOk ctx' }} :=
+  v3rpc.wp_WithTimeout_weak parent pd timeout false
 
 /-- **`ctxValueFrom parent ctx'` of `v3rpc.wp_WithTimeout_weak`'s child** (#94 `dyn`, pinS ctx): from
 its `Context` field (Perennial's `ctxValueFrom_timer`/`ctxValueFrom_cancel`). -/

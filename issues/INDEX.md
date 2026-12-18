@@ -149,7 +149,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (39)
+## Reported by others (40)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -159,6 +159,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [mvcc: HashKV differs between members while one is still compacting a key space with no live key, and the periodic corruption check raises a false CORRUPT alarm](etcd-hashkv-compaction-no-live-key-false-corrupt.md) | yes | etcd-io/etcd#22517 issue open; etcd-io/etcd#22515 pr open; etcd-io/etcd#23017 issue open; etcd-io/etcd#15919 issue closed |
 | [clientv3: after a keep-alive stream loses its leader, canceling one `KeepAlive` closes another caller's channel](etcd-lease-close-require-leader-ctx-misaligned.md) | yes | etcd-io/etcd#22081 issue open; etcd-io/etcd#22087 pr open; etcd-io/etcd#21872 pr closed; etcd-io/etcd#22094 issue open |
 | [etcdserver: a leader that resumes after a stall revokes leases the client renewed through the new leader](etcd-lease-revoke-stale-leader.md) | yes | etcd-io/etcd#22714 issue open; etcd-io/etcd#22850 pr open; etcd-io/etcd#22730 pr open; etcd-io/etcd#15247 issue closed; etcd-io/etcd#16822 pr merged; etcd-io/etcd#18428 pr merged; etcd-io/etcd#18069 issue closed; etcd-io/etcd#16285 pr closed; etcd-io/raft#73 issue open |
+| [etcdserver races on the backend during periodic corruption checking and snapshot installation](etcd-monitor-kv-hash-backend-race.md) | yes | etcd-io/etcd#21873 pr closed |
 | [etcdserver: keys-only ranges return lease 0 unless sorted by value (regression in v3.7)](etcd-range-keys-only-lease.md) | yes | etcd-io/etcd#22209 issue open; etcd-io/etcd#22550 pr open; etcd-io/etcd#22212 pr closed; etcd-io/etcd#21791 pr merged |
 | [etcdserver: a follower that receives two snapshots in quick succession panics with "failed to open snapshot backend"](etcd-release-snapdb-before-open.md) | yes | etcd-io/etcd#18055 issue open; etcd-io/etcd#20133 issue closed; etcd-io/etcd#20657 issue closed; etcd-io/etcd#21082 pr closed; etcd-io/etcd#22046 pr open |
 | [etcdserver: a txn may put a key in one nested txn and delete it in a later sibling, though it may not modify a key twice](etcd-txn-check-intervals-sibling.md) | yes | etcd-io/etcd#16380 issue closed; etcd-io/etcd#16395 pr closed; etcd-io/etcd#22395 pr open |

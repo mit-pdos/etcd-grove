@@ -22,8 +22,8 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 10324195384783904055
-axiom EtcdServer.rangeStream.implOk 18107465369836640865
+axiom EtcdServer.leaseTimeToLive.implOk 1797363531021653834
+axiom EtcdServer.rangeStream.implOk 16271734671172213848
 axiom RangeRequest.String.implOk 7398795719732340372
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom context.WithValue.wp_core 8582682164233571869
@@ -62,10 +62,10 @@ axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 3789658038496240017
+axiom v3rpc.logUnaryRequestStats.implOk 6253697624222865836
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
-axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
+axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

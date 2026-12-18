@@ -280,8 +280,7 @@ theorem NewRequest_implOk_witness [_root_.Perennial.net.http.Assumptions] :
       · iexact Hreq
       · iexact Hu
     · ipureintro; exact hdrsCanon_nil
-  · cases K <;> simp only [reqStreamP] <;> (try itrivial)
-    dsimp only [reqStreamRaw.interp]
+  · dsimp only [reqStreamP, reqStreamRaw.interp]
     itrivial
 
 /-- **`WithContext_implOk` under the reading**, of `withContextModel` (Go's body). -/
@@ -300,31 +299,65 @@ theorem WithContext_implOk_witness [_root_.Perennial.net.http.Assumptions] :
   unfold withContextModel
   iapply wp_fupd
   wp_auto
-  imod typedPointsto_persist' $$ r2 with #Hr2
-  ihave #Hhf2 := req_Header_field _ _ $$ Hr2
+  -- The copy is fresh. Expose only its Cancel cell for writing, keeping
+  -- the other fields for the one-shot return of the read-only request.
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ r2
+  iStructNamedPrefix r2 "c"
+  ipersist cHeader
   imodintro
   iapply HΦ
-  isplitl [Hhdr]
-  · iunfold reqOwnP
-    iexists hm
-    isplitr
-    · rw [Heq]
-      iexact Hhf2
-    iframe Hhdr
-    isplitr
-    · dsimp only [reqRestP, reqRestRaw.interp]
-      iexists _, u
-      isplitr
-      · iexact Hr2
-      · iexact Hu
-    · ipureintro; exact Hcanon
   isplitl [Hstr]
-  · cases K <;> simp only [reqStreamP] <;> (try itrivial)
-    dsimp only [reqStreamRaw.interp]
+  · dsimp only [reqStreamP, reqStreamRaw.interp]
     itrivial
+  isplitr
   · dsimp only [reqCtxP, reqCtxRaw.interp]
     iintro !>
     itrivial
+  iexists hm, v.Cancel'
+  isplitr
+  · rw [Heq]
+    iexact cHeader
+  iframe Hhdr
+  isplitr
+  · ipureintro; exact Hcanon
+  isplitl [cCancel]
+  · iexact cCancel
+  iintro %ch Hch -
+  -- The interpretation accepts any returned channel. The URL witness
+  -- remains valid because WithContext shallow-copies the URL pointer.
+  ipersist Hch
+  ipersist cMethod
+  ipersist cURL
+  ipersist cProto
+  ipersist cProtoMajor
+  ipersist cProtoMinor
+  ipersist cBody
+  ipersist cGetBody
+  ipersist cContentLength
+  ipersist cTransferEncoding
+  ipersist cClose
+  ipersist cHost
+  ipersist cForm
+  ipersist cPostForm
+  ipersist cMultipartForm
+  ipersist cTrailer
+  ipersist cRemoteAddr
+  ipersist cRequestURI
+  ipersist cTLS
+  ipersist cResponse
+  ipersist cPattern
+  ipersist cctx
+  ipersist cpat
+  ipersist cmatches'
+  ipersist cotherValues
+  imodintro
+  dsimp only [reqRestP, reqRestRaw.interp]
+  iexists { v with ctx' := GoInterface.ok ctx, Cancel' := ch }, u
+  isplitr
+  · iapply typedPointsto_combine _ _ _ Hnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe #
+  · iexact Hu
 
 end witnesses
 

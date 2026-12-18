@@ -180,7 +180,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) rv.electionTicks rv.tickMs as %tmo -
   · iframe #
   (try wp_auto)
-  wp_apply v3rpc.wp_WithTimeout_weak ctx1 cd tmo $$ [Hetok]
+  wp_apply v3rpc.wp_WithTimeout_parent ctx1 cd tmo $$ [Hetok]
     as %cctx %γc %cancel %dl ⟨-, Hetok, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
   · iframe #; iframe Hetok; try iPkgInit
   ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom ctx1 cctx $$ Hcfld
