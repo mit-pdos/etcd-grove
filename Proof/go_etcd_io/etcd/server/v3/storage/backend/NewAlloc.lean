@@ -924,8 +924,8 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
     -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
@@ -982,7 +982,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     with #Hgtag
   imod dghostVar_alloc ((gregm, gregc, gtag) : GName × GName × GName) with ⟨%gtxb, Hgtxb⟩
   imod dghostVar_persist gtxb 1 ((gregm, gregc, gtag) : GName × GName × GName) $$ Hgtxb with #Hgtxb
-  imod ghostVar_alloc ((rv0 D, false) : RView × Bool) with ⟨%grvs, Hrvs⟩
+  imod ghostVar_alloc ((rv0 D, false, γd) : RView × Bool × DBNames) with ⟨%grvs, Hrvs⟩
   imod ghostVar_alloc () with ⟨%gcvw, Hcvw⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gwbc, Hwbc, -⟩
   imod ghostVar_alloc (0 : Nat) with ⟨%gused, Hused⟩
@@ -1232,6 +1232,8 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     iapply batchFree_initG (G γ) γ P (W γ) (Pk γ) b t db wtx D hP (Pr γ)
     ihave Hrbkb := rbSide_mono γ P _ _ (tkI P (st0 D wtx γd)) (fun _ _ _ => Or.inl rfl) $$ Hrbkb
     unfold trkSide trkHalf
+    have hS0 : (st0 D wtx γd).S = D := rfl
+    rw [hS0]
     iframe
     iframe #
   -- the guards of `readTx.mu` and `txMu`
@@ -1353,8 +1355,8 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
     -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
@@ -1400,8 +1402,8 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗
@@ -1449,8 +1451,8 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗
@@ -1478,7 +1480,7 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, Hpre⟩
   ihave #Hhooks := hooksOkG_true P W Pk h Pr Hk $$ Hhk
   imod backend_initGuardedIn (fun _ _ => iprop(True)) P W Pk K h b t rt tm wg db lg wtx rtx
-    m cm γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
+    m cm γv γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
     with ⟨%γ, %hγ, #Hfile, Hpost, #Hstop, Hrest⟩
   · iframe Hti Hvoff Hhooks Hpre
     iintro %γ' Hfresh
@@ -1516,8 +1518,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
     -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
@@ -1546,7 +1548,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, Hpre⟩
   ihave #Hhooks := hooksOkG_true P W Pk h Pr Hk $$ Hhk
   imod backend_initGuarded (fun _ _ => iprop(True)) P W Pk K h b t rt tm wg db lg wtx rtx
-    m cm γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
+    m cm γv γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
     with ⟨%γ, %hγ, #Hfile, Hpost, #Hstop, Hrest⟩
   · iframe Hti Hvoff Hhooks Hpre
     iintro %γ' Hfresh
