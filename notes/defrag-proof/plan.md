@@ -553,3 +553,41 @@ The generation is allocated in the open glues.**
 - **Allocation in the open glues** (`bbolt.kvGlue_Open` and the crash-mode one), not at `NewAlloc.lean:1012`. The
   wrappers are needed from `Open`'s post onward, before `BNames` exists. This is still inside the proved `New`, and
   `wp_core`'s `hOpen` gains the guard's `genCur` quarter.
+
+**Amendment 3 (coordinator-E, #92, 2026-12-18): landing 2 is split; the crash swap's design.**
+
+Landing 2's first attempt stopped on the crash-mode swap, for three reasons:
+- **The commit invariant fixes the file's inode for the backend's whole life.**
+  - `BMode.crash i0 …` passes the inode into `cmtBodyK`/`cmtBodyLast`, and every case of them is at `i0` (`dbCrashKeep γ.db i0 …`, `dbFileDurC i0 …`).
+  - `bModeTag γ (some i0)` is discarded ghost state.
+  - After the rename, the new generation's record is on the temporary file's inode.
+- **m1's extraction is pinned to `i0` from m1's own state.** `dataBk_crash` and `dataRec_crash` (`robust/DataCrash.lean`) read it from the open's pin `dataPinK … (γt, i0, o)` and from m1's half of the name `db`, `dataDbName J i0` (`DataRep.lean`); `CrashImageK`, `MemberBackendF0I` and `DataLeftCrash` do the same.
+- **The swap's crash content needs the name `db`.** That name is the caller's, and m1 keeps its crash promise on it. `OpenSnapshotBackend` takes a caller `renStep` for exactly this reason.
+
+**The split (approved).**
+- **2a**, plain mode:
+  - the safe-range delete right, the mark and the append premise;
+  - `syncParentDir`, over the existing fileutil specs;
+  - the plain `swapping` case and the swap stop;
+  - `finishDefrag`, `defragNonBlocking`, `defrag` and `Defrag`.
+
+  `Defrag`'s spec takes the plain tag `bModeTag γ none` as a premise. This is **interim** (ledger), and 2b removes it: the robust deployment's servers run in crash mode, so the target needs crash-mode `Defrag`. Crash code is untouched in 2a.
+- **2b**, the crash swap, follows the design below. It starts only after the m1 owners agree on #92, or raise no objection.
+
+**The crash swap's design (approved in principle).**
+- **(a) The inode moves into the generation.**
+  - `BMode.crash` and `cmtBodyK`/`cmtBodyLast` lose `i0`.
+  - `bModeTag γ t` keeps only the crash flag and its names `gk gic gout`.
+  - Each crash case is `∃ i, inoCur γ.db ¼ i ∗ dbCrashKeep γ.db i …`, and likewise `dbFileDurC i …`.
+  - `dbRestF` keeps `inoCur ¼` instead of ½.
+  - This reaches the 94 `tagIno` uses and about 60 crash-mode files.
+- **(b) `swapping` keeps the old record until `Close`.**
+  - bbolt's `Close` at its `.inv` holder turns the record into `dbFileDurC i Dc` inside the invariant.
+  - The temporary file, synced, holds `Dc` durably before the rename.
+  - From the rename's commit point on, the durable directory names either file, and both hold `Dc`. This is `RenStep`'s shape.
+- **(c) `Defrag`'s crash-mode spec takes a caller `renStep`-style hook for the rename onto `db`,** as `OpenSnapshotBackend` does. The caller's crash promise on the name `db` (m1's) is updated at the rename's commit point. This is a text change of `Defrag`'s spec (proved; its only planned caller is the server's `Defragment`, row 6).
+- **(d) m1's body keeps an `inoCur γ.db` share beside `dataDbName`.**
+  - `dataBk_crash`/`dataRec_crash` and the other extraction lemmas take the share and agree it with the invariant's quarter, so the record they open is at the inode m1's name promises.
+  - m1's row definitions (`DataRep.lean`) and their upkeep across the open, restart and install lemmas change.
+  - **Open (fractions):** with `dbRestF` ¼, the invariant ¼ and the path ½, m1's share comes out of the path's half. Handing `Defrag` the whole path claim then needs row 6 to lend m1's share too.
+  - Posted to the m1 owners on #92.
