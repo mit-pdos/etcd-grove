@@ -1029,3 +1029,34 @@ reachability check.
 | **Total** | **1800–2900, about 2400–2800** |
 
 This is at or above the 2,500-line bound, so it is reported before building.
+
+**Phase 2 re-estimate (2026-12-18, after coordinator-E's go-ahead with a 3,200-line stop; nothing built).** The
+estimate above priced only `finishDefrag`'s crash path. Dropping `bModeTag γ none` from `Defrag` needs the whole chain
+in crash mode, and none of it exists:
+- `defragBlocking`/`defragNonBlocking` (647 + 788 lines) take the plain tag and open `cmtInv` (`cmtInvMH_plain`).
+- The swap laws (`SwapLaws.lean`, 374 lines: `swap_enter_inv`, `swap_back_own`, `swap_advance`) are over the plain
+  `cmtInv`. `cmtBodyK` has no swap case.
+- The mark and the delete variable (`dmark`, `dpd`; `DefragMark.lean`, 567 lines) live only in the plain commit
+  invariant.
+- The keep-open stop `unsafeCommit(true)` has no crash-mode swap entry. In crash mode the database is bbolt's crash
+  record (`dbCrashKeep`), not `boltState`, so entering the swap takes it out of a different form.
+- `finishDefrag`'s crash path reopens through bbolt's crash-mode `Open`, with its record handoff (`recInv`'s pattern),
+  besides the caller's rename hook.
+
+Revised estimate:
+
+| Part | Lines |
+|---|---|
+| The quarter's rewiring | 700–1100 |
+| The crash swap case and its laws, with the mark and `dpd` in `cmtBodyK` | 800–1500 |
+| The crash-mode keep-open stop | 200–400 |
+| `finishDefrag`'s crash path, with crash `Close`/`Open` and the hook | 900–1500 |
+| `defragBlocking`/`defragNonBlocking`/`defrag`/`Defrag` generalized over the mode, and (c) | 500–900 |
+| Notes | 100 |
+| **Total** | **3200–5500, about 4000** |
+
+This is above the 3,200 stop, so phase 2 was not started. Options for coordinator-E:
+- (i) Land 2b-1 with phase 1's module and do the crash chain as its own landing 2b-3: first the quarter rewiring
+  (700–1100, which removes 2b-1's parked quarter and its deviation), then the swap laws and stop, then
+  `finishDefrag`/`Defrag`.
+- (ii) Authorize the full size.
