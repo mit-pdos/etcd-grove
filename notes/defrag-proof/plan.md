@@ -1116,3 +1116,27 @@ with these differences:
   A per-generation name was considered and rejected: a snapshot install runs the old and the new backend's crash laws
   together (`applySnapshot` holds both), so one token per generation is likely unsound. Until step 0, a born backend
   parked at `γt` cannot be swapped, so 2b-3's swap must not be stated over one.
+
+**Stage 1 landed with 2b-1: checks (2026-12-18).**
+- **Build.** The full VM build is green (79085 jobs).
+- **Gates.** All gates pass except two kinds of expected failure:
+  - the tcb fingerprint checks, because `--update` is not run;
+  - the four VM-only gates (ufwrite, iris-premise, models, premisefix), which pass when run locally.
+- **Other checks.**
+  - tier and api: pass.
+  - The goose, gen-init and copy-part checks: pass inside the gates.
+  - The diff adds no `sorry` and no `axiom`.
+- **`axdiff`** (`70f82a52d63` → HEAD): no axiom's text changed, and no `.spec` an axiom names changed (590 axioms).
+  - No axiom text, nor any `.spec` an axiom names, mentions `srvMemberDir`, `srvKeyF`, `SrvKN`, `BMode`/`BModeF`,
+    `bkRecAt`/`newFileM`, `newOutM(H)`/`openOutM(H)`, `isStopChansM(G)`, `bClosedM`, `bModeTag`, `inoPark`/`inoHold` or
+    `bootstrapContractK`.
+  - The only text hit is the false positive `bridge.New.wp_proof`, which states `bridge.New.spec`.
+- **Fingerprints.** Against `70f82a52d63` and against `origin/lean`, the lists are identical: 15 axioms CHANGED, no NEW,
+  no GONE.
+  - `EtcdServer.leaseTimeToLive.implOk`, `EtcdServer.monitorStorageVersion.implOk`, `EtcdServer.rangeStream.implOk`;
+  - `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`;
+  - `etcd_dist.RequestProgress_dist.wp_proof`, `Serve_dist.wp_proof`, `Watch_dist.wp_proof`;
+  - `etcd_dist.authd.Lease_GrantOn_dist.wp_proof`, `Lease_LeasesOn_dist.wp_proof`, `Lease_RevokeOn_dist.wp_proof`,
+    `Lease_TimeToLiveOn_dist.wp_proof`, `WatchOn_dist.wp_proof`.
+
+  Not re-recorded: coordinator-E runs the polarity walk and re-records.
