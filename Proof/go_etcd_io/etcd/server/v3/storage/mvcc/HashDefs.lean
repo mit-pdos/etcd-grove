@@ -138,6 +138,9 @@ def mvcc.bucketKeyOk (k : GoString) : Prop :=
   ∃ (r : mvcc.Rev) (rest : List w8), k = mvcc.revBytes r false ++ rest ∧ rest.length ≤ 1 ∧
     0 ≤ sint.Z r.main ∧ 0 ≤ sint.Z r.sub
 
+section hashw
+variable [GooseExts]
+
 /-- **`kvHasher.WriteKeyValue` writes the entry at the key `revBytes r false ++ rest`** (`hash.go`, read
 literally; #92 row 5a-0): the key's revision is below `Revision{Main: h.revision + 1}`; when it is below
 `Revision{Main: h.compactRevision + 1}` and the filter is on (`h.exactKeep || len(h.keep) > 0`, the keep map
@@ -172,6 +175,8 @@ open Classical in
 /-- **The bytes `WriteKeyValue(k, v)` digests**: `k ++ v` if it writes the entry, nothing otherwise. -/
 def mvcc.kvHashOut (h : kvHasher) (K : GMap Revision Unit) (k v : GoString) : List w8 :=
   if mvcc.kvHashWk h K k then k ++ v else []
+
+end hashw
 
 /-- A revision key of a nonnegative revision, tombstoned or not, is a key of the `key` bucket. -/
 theorem mvcc.bucketKeyOk_revBytes (r : mvcc.Rev) (t : Bool) (h0 : 0 ≤ sint.Z r.main)

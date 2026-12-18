@@ -547,3 +547,33 @@ no axiom, no `InvStore`), then **5a-1** the rest (1,050-2,400).
 proof) 100-150; `store.hashByRev` linearized (callback, walk = cut, `hashCut`) 300-600; `hashStorage.HashByRev`
 (the stored branch's certificate, A5's restore fraction) 150-350; API (`hashOk`, laws, `hashStoreOk`) 250-450; peer
 handler 50-150; `HashModel`'s `hashAnswerAt` lemmas 100-200; total **1,180-2,350**.
+
+### The resume, settled on paper (2026-12-19, before building 5a-1)
+
+The question: a store restored from an image that resumes a compaction (`rc.resumes`: `fin < sched`) has its bucket
+cut at `rc.crev = schedRev`, while `cmpTrack_image` (`NewStoreImage.lean:133`) starts the job's cursor at
+`(r.finRev, ⟨0, 0⟩)`. The new conjunct `entsCutAt L jc.1 ents` is false there. It closes as follows.
+
+1. **Start the cursor at the image's cut**: `cmpTrack_image`'s `ghostVar γ.jc ½ (r.crev, ⟨0, 0⟩)`. `cmpOk`'s other
+   conjuncts hold (`r.finRev ≤ r.crev ≤ r.crev`; `jobPast L r.crev ⟨0, 0⟩ ents` is vacuous, as it is today at
+   `finRev`, no entry being below revision `⟨0, 0⟩`), and the conjunct is the image's cut itself (`hcut :
+   entsCutAt L r.crev ents`). For an image that does not resume, `r.crev = r.finRev`: nothing changes.
+2. **The token's level**: the cursor's other half is in the compaction token, whose level bounds `jc.1`
+   (`compactTok γ c`: `jc.1 ≤ c`). At a resume the token is used by `compactLockfree(sched)`, whose spec already
+   takes `compactRightR s γ (sint.Z rev)` at `rev = schedRev = r.crev` (`store__compactLockfree.lean`): the bound
+   `r.crev ≤ r.crev` holds. Without a resume the token is at `r.crev = r.finRev`, as today. (To check while building:
+   the token is made at `r.crev` in `NewStoreR`/`RestoreCmp`/`store__Restore`, not at `finRev`.)
+3. **No false claim at the resumed job**: the resumed job runs at `(sched, prev = fin)` with its token at `sched >
+   fin`, so the nil arm's claim (`c₀ ≤ prev → hash = hashOfLog L prev rev`) gives nothing; `compact`'s premise
+   `pcc = true → c₀ ≤ prev` needs `pcc = false` there. `checkPrevCompactionCompleted.spec` gains its meaning from
+   the record reads' posts, which already take the known records (`UnsafeRead{Scheduled,Finished}Compact.spec`'s `rs
+   : Option CmpRecs`): with `rs = some r`, `b = true → r.fin = r.sched` (both found and equal, or both absent). A
+   resuming `r` has `r.fin ≠ r.sched` (`schedRev ≠ 0` and `finRev < schedRev`), so `b = false` at the resume.
+4. **The normal path needs no meaning of `pcc`**: `store.Compact`'s right is at `compactMainRev = prev`
+   (`compactRightR`'s `crevUB ½ c` and `compactQueue γ c` at one level), so handing the job its token at `prev`
+   (`updateCompactRev`'s success post keeps the queue at its old level; `compact` takes `compactQueue γ cq` with
+   `pcc = true → cq ≤ prev` and gives it back at `rev`) gives `c₀ ≤ prev` whatever `pcc` is.
+
+So the resume closes with one changed initial value (`NewStoreImage`), the strengthened
+`checkPrevCompactionCompleted.spec` (used only by `compactLockfree`), and the queue level threaded through
+`updateCompactRev`/`compact`.
