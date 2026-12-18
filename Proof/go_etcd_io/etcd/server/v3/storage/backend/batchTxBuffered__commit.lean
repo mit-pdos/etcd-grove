@@ -34,7 +34,7 @@ theorem backend.batchTxBuffered.commit.wp_proofG
     (hUC : backend.batchTxBuffered.unsafeCommit.specG (GF := GF) (hG := hG))
     (hUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.commit.specG (GF := GF) (hG := hG) := by
-  intro G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
+  intro G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm
   wp_start as ⟨#HbS, #Ht, #Hrt, Hl, HG, HWR, HPr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   ihave #Hb := isBackendSG_isBackendG G γ P W Pk Pkh Sv b Pr $$ HbS
   icases isBackendG_bt G γ P W Pk b t Pr $$ [Hb Ht] with
@@ -46,7 +46,7 @@ theorem backend.batchTxBuffered.commit.wp_proofG
   subst Heq
   wp_auto
   wp_apply (hLock γ P rt) $$ [$Hrg] as ⟨Hwl, Hrr⟩
-  wp_apply (hUC G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE)
+  wp_apply (hUC G γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm)
       $$ [$Hl $HG $HWR $HPr $Hrr $Hpre $Hpay $HX $HRr $Hlb $HWc]
     as ⟨HY, HRr, Hrr, HWR, HPr, Hpo, Hpost, Hcnt⟩
   · iframe HbS Hrq
@@ -62,7 +62,7 @@ theorem backend.batchTxBuffered.commit.wp_proof
     (hUC : backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG))
     (hUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
+  intro γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm
   wp_start as ⟨#HbS, #Ht, #Hrt, Hl, HWR, HPr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
@@ -74,7 +74,7 @@ theorem backend.batchTxBuffered.commit.wp_proof
   subst Heq
   wp_auto
   wp_apply (hLock γ P rt) $$ [$Hrg] as ⟨Hwl, Hrr⟩
-  wp_apply (hUC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE)
+  wp_apply (hUC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE hm)
       $$ [$Hl $HWR $HPr $Hrr $Hpre $Hpay $HX $HRr $Hlb $HWc]
     as ⟨HY, HRr, Hrr, HWR, HPr, Hpo, Hpost, Hcnt⟩
   · iframe HbS Hrq

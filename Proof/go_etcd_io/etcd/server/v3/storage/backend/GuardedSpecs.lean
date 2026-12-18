@@ -834,14 +834,14 @@ abbrev backend.batchTx.Unlock.specG : Prop :=
 abbrev backend.batchTx.commit.specG : Prop :=
   ∀ (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t db : Loc) (st : BSess)
-    (stop : Bool) (n : Nat) (F : IProp GF) (md : BMode hlc GF),
+    (stop : Bool) (n : Nat) (F : IProp GF) (md : BMode hlc GF) (kp : Bool),
   armStep γ P W Pk γ.db.ns F st.S n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
       bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
       sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-      (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
+      (if stop then (if kp then iprop(F ∗ cntLb γ n) else iprop(stopPay γ ∗ F)) else iprop(F ∗ cntLb γ n)) ∗
       cmtCertR γ P W Pkh Pr F st.C st.S md Hk ∗ fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
       ⌜st.pend = W64 0 → st.S = st.C⌝ }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
@@ -850,7 +850,8 @@ abbrev backend.batchTx.commit.specG : Prop :=
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
        (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
-          (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
+          (if stop then (if kp then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ wrTok st.nm)
+              else iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F))
            else iprop(ownWTx tx' st.nm st.S st.S ∗ txDB tx' st.nm db ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }}
 
@@ -859,7 +860,7 @@ abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess)
     (win stop : Bool) (m u : Nat) (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool)
     (Sc : List GoString) (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
-  ↑rbClaimN ⊆ E →
+  ↑rbClaimN ⊆ E → (stop = true → m = 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗ rtRes γ P rt 1 ∗
@@ -889,7 +890,7 @@ abbrev backend.batchTxBuffered.commit.specG : Prop :=
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess)
     (win stop : Bool) (m u : Nat) (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool)
     (Sc : List GoString) (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
-  ↑rbClaimN ⊆ E →
+  ↑rbClaimN ⊆ E → (stop = true → m = 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
       batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗

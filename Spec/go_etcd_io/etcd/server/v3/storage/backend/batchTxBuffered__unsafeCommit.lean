@@ -34,7 +34,7 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess) (win stop : Bool) (m u : Nat)
     (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool) (Sc : List GoString) (Rr : IProp GF) (E : CoPset)
     (n : Nat) (Qw : IProp GF),
-  ↑rbClaimN ⊆ E →
+  ↑rbClaimN ⊆ E → (stop = true → m = 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ batchLockedW γ P b st win c ∗ Pk ∗ Pr (rbData P st.S) ∗ rtRes γ P rt 1 ∗
       ⌜sint.Z st.pend + P.hookMax < 2 ^ 58 ∧ st.cnt.p0 = sint.nat st.pend ∧ (∀ nm i, P.BT.lookup nm = some i → P.HB nm = false → bkOf st.W.bks i = []) ∧
         (∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del)⌝ ∗

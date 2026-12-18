@@ -1878,10 +1878,14 @@ leftovers it keeps in the write buffer: a write-back's token (`m = 0`: `Commit`)
 goroutine's unpaid commit (`m = 1`: its half of `γ.used` at `u`, and a write-back since: `u + 1`
 of them), or none right after a write-back (`m ≥ 2`: `c = 0`, `Unlock`; D22 receiver epochs, S8a,
 2026-10-24: with the write-back's lower bound). The hooks see it (`hooksSpec`): every commit that
-runs them is paid by something a fresh backend's creator holds (`hook_fresh_false`). -/
+runs them is paid by something a fresh backend's creator holds (`hook_fresh_false`).
+(#92 landing 2a) A stop with `m ≠ 0` is a **keep-open stop** (`defragNonBlocking`'s and `defragBlocking`'s
+`unsafeCommit(true)`: the transactions committed and not begun again, the backend left open), paid with a write-back
+token, as `Commit`. -/
 def payIn (γ : BNames) (st : BSess) (stop : Bool) (m u : Nat) : IProp GF :=
-  if stop then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗
-    dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false)
+  if stop then
+    (if m = 0 then iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false) else wbTok γ)
   else if m = 0 then wbTok γ
   else if m = 1 then iprop(ghostVar γ.used (1 : Qp).half u ∗ monoNatLbOwn γ.wbc (u + 1))
   else iprop(⌜st.cnt.c = 0⌝ ∗ monoNatLbOwn γ.wbc 1)

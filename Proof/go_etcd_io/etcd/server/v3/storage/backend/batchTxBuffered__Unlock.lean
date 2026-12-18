@@ -134,7 +134,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
     ihave HGS : G ($S).S $$ [HG]
     · iapply (show G st.S ⊢ G ($S).S from .rfl)
       iexact HG
-    wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HGS HPk HPr Hpc HRr HWc] as ⟨-, HRr, HPk, HPr, -, Hpost, Hcnt⟩
+    wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE (fun h => absurd h (by decide))) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HGS HPk HPr Hpc HRr HWc] as ⟨-, HRr, HPk, HPr, -, Hpost, Hcnt⟩
     · iframe #
       unfold batchLockedW batchGhostW batchPhys
       isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh]
@@ -224,7 +224,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
       (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess) (win stop : Bool) (m u : Nat)
       (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool) (Sc : List GoString)
       (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
-      ↑rbClaimN ⊆ E →
+      ↑rbClaimN ⊆ E → (stop = true → m = 0) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
           isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
           batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗
@@ -577,9 +577,9 @@ theorem backend.batchTxBuffered.Unlock.wp_proof
   iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, Htok, Hrb, Hrc, HRr, #Hacc, Hcf, Hcase⟩ HΦ
   icases batchLocked_rbPartR_RB γ P b st true _ rc $$ [$Hl $Hrc] with ⟨Hl, Hrc, %HScRB⟩
   iapply (unlock_coreCG (fun _ => iprop(True)) hRLock hWB hRUnlock
-      (fun γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE => by
+      (fun γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE hm => by
         iintro %Ψ ⟨#Hp, #HbS, #Ht, #Hrt, Hl, -, HWR, HPr, %Hc, Hpre, %Hd, %Hh, Hpay, HX, #Hrq, %Hs, HRr, #Ha, #Hlb, HWc⟩ HΨ
-        iapply (hC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE)
+        iapply (hC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE hm)
           $$ [Hl HWR HPr Hpre Hpay HX HRr HWc]
         · iframe Hp Ht Hrt Hl HWR HPr Hpre Hpay HX HRr Ha Hlb HWc
           isplitr

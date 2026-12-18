@@ -174,12 +174,21 @@ theorem hook_fresh_false (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (sto
       exfalso
       omega
   · simp only [↓reduceIte]
-    icases Hpay with ⟨Hp1, Hp2⟩
-    icombine Hp1 Hop as Hf
-    icombine Hf Hp2 gives %Hv2
-    exfalso
-    have := DFrac.valid_own_op Hv2.1
-    exact absurd this (by simp)
+    by_cases hm0 : m = 0
+    · rw [if_pos hm0]
+      icases Hpay with ⟨Hp1, Hp2⟩
+      icombine Hp1 Hop as Hf
+      icombine Hf Hp2 gives %Hv2
+      exfalso
+      have := DFrac.valid_own_op Hv2.1
+      exact absurd this (by simp)
+    · -- (#92 landing 2a) a keep-open stop: a write-back token too many
+      rw [if_neg hm0]
+      iunfold wbTok at Hpay
+      icombine Htoks Hpay as Ht
+      icombine Ha Ht gives %Hle2
+      exfalso
+      omega
 
 /-- `hook_fresh_false` with the payment rights of any backend with the same write-back and open
 names. -/
