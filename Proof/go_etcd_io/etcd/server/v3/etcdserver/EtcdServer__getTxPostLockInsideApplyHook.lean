@@ -54,7 +54,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   isplitr
   · ipureintro; simp [func.nil]
   iunfold hookSpec
-  iintro %q %st %i %t %rt %b %bl %rtx %rv
+  iintro %q %st %i %t %rt %b %bl %rtx %nm %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []

@@ -458,7 +458,7 @@ open's names `m` with the payload `dataKB m cl Ds Ds` at the floor `j` (`dataLiv
 the rename's committed record (`dataRenRec`, in the arm's `dataFloorLR`), the abstract state to the rename in flight
 (`dataRenPend d Ds`) and the body to `live j false m`; code gets `dataLQr`. -/
 theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γd : DBNames) (j : w64) (Ds : backend.Data) (x0 : Nat)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γd : VDB) (j : w64) (Ds : backend.Data) (x0 : Nat)
     (dsn : GoString) (F : Fs.Ino → IProp GF)
     (hdst : dataBkPath cfg = child dsn go!"db") (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds)
     (hRok : RootsOk c.R) :
@@ -481,7 +481,7 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   simp only [onFs_eq, fracPlus, srvRowShare]
   iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hrc⟩
   iright
-  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
@@ -689,7 +689,7 @@ def dataLQrM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs
 mode family `bm` is fixed before the call, and the live open's mode `dataMdO m …` names `m`. The rename's update takes
 the new open's payload, its tie half and its liveness in place of `cl.KBc Ds Ds`; the rest is `dataLive_ren`'s. -/
 theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γd : DBNames) (j : w64) (Ds : backend.Data) (x0 : Nat)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γd : VDB) (j : w64) (Ds : backend.Data) (x0 : Nat)
     (dsn : GoString) (F : Fs.Ino → IProp GF) (m : DataO)
     (hdst : dataBkPath cfg = child dsn go!"db") (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds)
     (hRok : RootsOk c.R) :
@@ -713,7 +713,7 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   simp only [onFs_eq, fracPlus, srvRowShare]
   iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hrc⟩
   iright
-  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)

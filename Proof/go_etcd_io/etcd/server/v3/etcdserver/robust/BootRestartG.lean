@@ -107,7 +107,7 @@ def bootFwL {Ph : Type} (Wt : Ph → IProp GF) (Sl : IProp GF) (o0 : Ph) (a0 : W
 
 /-- **The backend path's row of the restart's record** at the open's tag `t` (`bootOkRK`'s `Hpath`, word for word):
 plain the whole claim, crash mode code's half (`srvRowShare`) in some directory. -/
-def bootPathRow (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : DBNames) (t : Option Fs.Ino) :
+def bootPathRow (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : VDB) (t : Option Fs.Ino) :
     IProp GF :=
   match t with
   | none => backend.bPath γd (config.backendPathOf cfg.DataDir')
@@ -497,7 +497,7 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
       hL.ho hL.hdrop hL.hPd (fun w qp _ => hL.hstep w qp) cfg bkl (DFrac.own 1) bk (DFrac.own 1)
       (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) qp (⊤ \ ↑applyN)
       (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
-      iprop(metaBL γA d.γB d.P d.be Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      iprop(metaBL γA d.γB d.P d.be Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) hL.hNk hf hns hdir hdne hia hca hpf Hci)
     $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt]
     as %bw %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, ⟨Hslot, Hat⟩, Hrt, Hpr, Hmp, Hhs, Hrest⟩

@@ -95,7 +95,7 @@ theorem ApplyLeasePrimary.bt_claimRange
       iintro !> Hl
       ihave Hc := Hcap $$ %vsl %v %st Hrv1 Hl
       ihave Hc2 := Hc $$ []
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, rfl⟩
       icases Hc2 with ⟨%dq, Hs, Hcl⟩
       iexists dq, v
       iframe Hs

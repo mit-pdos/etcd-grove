@@ -46,7 +46,7 @@ theorem srvRowShare_fracRest : fracRest srvRowShare (some srvRowShare) := by
 /-- **Code's half of the backend path's claim, as `rsbRecPreM` takes it** ((P1), 2026-12-06): the crash-mode open's
 persistent inode tag (`newPostKM … (some B.i0)`'s `tagIno`) and code's half of the claim on the name, which
 `srvOpen0Lent`'s commit hands back in its `Qc`, are `bPathQ` at the rows' share in the rows' directory. -/
-theorem srvBPathQ_of_open0 (γd : DBNames) (path : GoString) (i0 J : Fs.Ino) :
+theorem srvBPathQ_of_open0 (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
     tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [tagIno, bPathQ, onFs_none hfs]
@@ -73,7 +73,7 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
     (w : WalPh) (j : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc)
     (md : SnapshotMetadataM) (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (IC0 : Data → Data → IProp GF)
-    (Out0 : Data → IProp GF) (gic0 gout0 : GName) (P : BParams) (Ds : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (Out0 : Data → IProp GF) (gic0 gout0 : GName) (P : BParams) (Ds : Data) (W Pk K : BNames → IProp GF) (γd : VDB) (R' : IProp GF)
     (gic gout : GName) (dsn : GoString) (c : w64)
     {Pkh0 Sv0 : IProp GF}
     (hdst : config.backendPathOf cfg.DataDir' = child dsn go!"db")

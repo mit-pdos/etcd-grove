@@ -865,8 +865,8 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
           iright
           isimp only [onFs_eq] at Hr
           isimp only [onFs_eq]
-          iintro %R1 %d1 %bs %bt %i1 %old %h1 %hd1 %l1 %l2 %hp #Hb1 Hsrc Hdst HF
-          ihave Hau := Hr $$ %R1 %d1 %bs %bt %i1 %old %h1 %hd1 %l1 %l2 %hp Hb1 Hsrc Hdst HF
+          iintro %R1 %d1 %bs %bt %i1 %old %h1 %hd1 %l1 %l2 %hp Hsrc Hdst HF
+          ihave Hau := Hr $$ %R1 %d1 %bs %bt %i1 %old %h1 %hd1 %l1 %l2 %hp Hsrc Hdst HF
           let A := iprop(osNames (L := atCtxD L) J0 (.only [bs]) (.own (fracPlus l1 (some (1 : Qp).half))) h1 ∗
             osNames (L := atCtxD L) J0 (.only [bt]) (.own (fracPlus l2 (some (1 : Qp).half))) hd1)
           let B := renFileOut (hG := hG) J0 J0 i1 (.only [bs]) (.only [bt]) bs bt h1 hd1

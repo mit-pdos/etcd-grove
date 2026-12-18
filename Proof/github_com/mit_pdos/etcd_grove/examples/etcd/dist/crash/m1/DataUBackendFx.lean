@@ -428,7 +428,7 @@ theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : 
   iexact Ht
 
 /-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
-theorem dataBPathQU (γd : DBNames) (path : GoString) (i0 J : Ino) :
+theorem dataBPathQU (γd : VDB) (path : GoString) (i0 J : Ino) :
     tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [tagIno, bPathQ, onFs_none hfs]

@@ -1270,7 +1270,8 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
     icases dataKBTie_agree o cl x D0 Dl' Dn' $$ Hγ HT with %hw
-    imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γb.db i0 Dl' Dn' hQ Dx hi V'
+    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γr i0 Dl' Dn' hQ Dx hi V'
         ⟨J, hent⟩ ⊤ $$ Hrec Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
     imodintro
     iexists D'

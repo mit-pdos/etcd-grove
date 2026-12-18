@@ -538,18 +538,18 @@ instance savedServer_persistent (g : GName) (s : Loc) (γ : ApplyNames) (ci : Lo
 /-- I-L. `hookSpec` at `srvCITriple` (additive, leaving `hookSpec` untouched). -/
 def savedHook (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) :
     IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ srvCITriple cl i t rt ∗
         ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
+        rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved` and `srvCITriple`. -/
 theorem wp_postlock_saved (g : GName)
@@ -575,7 +575,7 @@ theorem wp_postlock_saved (g : GName)
   isplitr
   · ipureintro; simp [func.nil]
   iunfold savedHook
-  iintro %st %i %t %rt %b %bl %rtx %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -689,18 +689,18 @@ theorem wp_ci_advance_savedOpt (g : GName) [go_etcd_io.etcd.server.v3.etcdserver
 /-- I-L. Quarter-share (`q`) twin of `savedHook` at `applyThreadQ γ q` and `srvCITriple`. -/
 def savedHookQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) :
     IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ srvCITriple cl i t rt ∗
         ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
+        rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved`, `applyThreadQ γ q`, and `srvCITriple`. -/
 theorem wp_postlock_savedQ (g : GName) (q : Qp)
@@ -728,7 +728,7 @@ theorem wp_postlock_savedQ (g : GName) (q : Qp)
   isplitr
   · ipureintro; simp [func.nil]
   iunfold savedHookQ
-  iintro %st %i %t %rt %b %bl %rtx %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []

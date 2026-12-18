@@ -618,10 +618,10 @@ theorem ciKitOk_savedFresh (g lw : GName) (q : Qp) :
     iintro #H
     iunfold savedHookQ at H
     iunfold hookAt
-    iintro %st %i %t %rt %b %bl %rtx %rv %Φ !> ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #Htrip, %Hb, Hrd⟩ HΦ
+    iintro %st %i %t %rt %b %bl %rtx %nm %rv %Φ !> ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #Htrip, %Hb, Hrd⟩ HΦ
     iunfold freshCITriple at Htrip
     icases Htrip with ⟨#Htr, -⟩
-    ihave #Hh := H $$ %st %i %t %rt %b %bl %rtx %rv
+    ihave #Hh := H $$ %st %i %t %rt %b %bl %rtx %nm %rv
     iapply Hh $$ [HL Hst Happ Hrt Hbe Hlh Hrd] HΦ
     iframe HL Hst Happ Hrt Hbe Hlh Htr Hrd
     ipureintro; exact ⟨Hpre, Hb⟩
@@ -809,16 +809,16 @@ theorem wp_ci_get_unloaded_freshZero (g lw : GName) [go_etcd_io.etcd.server.v3.e
     (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
     (qo : Option Qp) (γ : ApplyNames) (cl : Cluster) (ci : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
     (hp : st.pending = false) (hz : γ.m0.1 = W64 0) (hk0 : st.k = W64 0)
-    (bl rtx : Loc) (rv : backend.RView)
+    (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView)
     (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl)
     (Lk : TLink GF) (hM : lkMoveK γ Lk iprop(True)) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci (ciSavedFresh g lw cl γ) ∗ inv applyN (consInv γ TRow.triv Lk) ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗
-      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv) -∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv) -∗
       (applyThreadOpt γ qo (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗
-        token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+        token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, Htok, Hrd⟩ HΦ
@@ -882,7 +882,7 @@ theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
   isplitr
   · ipureintro; simp [func.nil]
   iunfold savedHookQ
-  iintro %st %i %t %rt %b %bl %rtx %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   icases lendRead_latePublished lw false $$ Hlh with ⟨Hlh, #Hpub⟩

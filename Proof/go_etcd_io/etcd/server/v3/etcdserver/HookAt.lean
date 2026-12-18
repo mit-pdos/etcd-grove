@@ -29,18 +29,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- I-L. The post-lock hook's contract at the share `q` and the triple predicate `Trip`. -/
 def hookAt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ Trip i t rt ∗
         ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
+        rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
 
 instance hookAt_persistent (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (γw : GName) (f : val) : Persistent (hookAt (GF := GF) Trip q γ ci cl TM γw f) := by
@@ -52,8 +52,8 @@ theorem hookSpec_hookAt (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
   iintro #H
   iunfold hookSpec at H
   iunfold hookAt
-  iintro %st %i %t %rt %b %bl %rtx %rv
-  ihave #H2 := H $$ %q %st %i %t %rt %b %bl %rtx %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv
+  ihave #H2 := H $$ %q %st %i %t %rt %b %bl %rtx %nm %rv
   iexact H2
 
 /-- I-L. **The hook's run at the share `q` and the triple `Trip`** (`hookSpec_runOpt` at `hookAt`): for a
@@ -76,8 +76,8 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold hookAt at Hhook
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
-    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ hr]
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
@@ -97,13 +97,17 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
     iintro #Hhook
     iunfold hookAt at Hhook
     iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩, Hbl⟩ HΦ
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %rv
-    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx rv hr, hn, hp]
+    iunfold apply.bkRd at Hbl
+    iunfold backend.rtHeldBL at Hbl
+    icases Hbl with ⟨%nm, Hbl⟩
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %nm %rv
+    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
       ipureintro; exact ⟨Hf, fun _ => hb⟩
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
+    ihave Hbl := backend.rtHeldBL_intro d.γB d.P d.be rtx rv $$ Hbl
     iapply HΦ
     iframe Hdone Hst Happ Hrtm Hbe Hl Hu Hbl
 

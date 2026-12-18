@@ -180,7 +180,7 @@ abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
       (∀ (p : w64 × w64) (md : SnapshotMetadataM),
         ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1⌝ -∗
         Tk p.1 -∗ PostPair p -∗ Rh -∗ £ 1 -∗
-        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
           (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF)
           (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
           (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -213,7 +213,7 @@ abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
-              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
+              ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : VDB)
                 (R1 K1 : IProp GF)
                 (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
                 (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -806,7 +806,7 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
     ihave ⟨HRpre, HstF⟩ : iprop((if beExist then
           iprop(isMetaBackend (rsbBe bo) (⊤ \ ↑applyN) (pureMeta γA.m0)
               iprop(metaSlot γo Po bo ∗ applyThread γA s)
-              iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s) ∗
+              iprop(metaBL γA γo Po bo Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s) ∗
             iprop(metaSlot γo Po bo ∗ applyThread γA s) ∗
             □ (|={⊤, ⊤ \ ↑applyN}=> ∃ m : MetaCI, pureMeta γA.m0 m ∗ ⌜m.1 = γA.m0.1⌝ ∗
               (pureMeta γA.m0 m ={⊤ \ ↑applyN, ⊤}=∗ True)))
@@ -820,7 +820,7 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
         ihave #Hg := bootMetaAt_gate γA γo Po bo (rsbBe bo) s hws (Lk := Lk) $$ Hinv HbM
         iframe Hg Hslot Hst Hview
     ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
-        (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+        (γd1 : VDB) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
         (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
         (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
         (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF)
@@ -878,7 +878,7 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
         (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))
         (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
         iprop(metaSlot γo Po bo ∗ applyThread γA s)
-        iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s)
+        iprop(metaBL γA γo Po bo Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s)
         γo P0 W0 Pk0 X Y t Pn D1 W1
         (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
         (snapOpenKR cl γA π1 Pn D1 Ir1 Qm1 Pr1) γd1 R1

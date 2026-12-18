@@ -1024,8 +1024,8 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
       have h1 := cf.ne; rw [hS] at h1; exact h1
     isimp only [onFs_eq, hdd, srvRowShare] at Hren
     isimp only [onFs_eq, hdd, srvRowShare]
-    iintro %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp #Hb Hsrc Hdst HF
-    ihave Hau := Hren $$ %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hb Hsrc Hdst HF
+    iintro %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
+    ihave Hau := Hren $$ %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
     iapply osAUnc_coiter (L := atCtxD L) _ _ _ _ _ $$ [] Hau
     iintro !> Hau
     ihave Hp := osAUnc_unfold (L := atCtxD L) _ _ _ _ $$ Hau

@@ -1202,7 +1202,7 @@ theorem bornRestartRec_renStep_sel [HasExt idIssueExt]
   iunfold renStep
   iright
   isimp only [onFs_eq, fracPlus, srvRowShare]
-  iintro %R' %dd %bs %bt %i %old %h %hd %l1 %l2 %hp - Hsrc Hdst HF
+  iintro %R' %dd %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
   obtain ⟨hsrc, hdst', hbs, hbt, hs, ht⟩ := hp
   rw [bootSnap.snapDBPath_child] at hsrc
   have eb := (snapCrash.child_inj (snap.snapDBName_nameOk j) hbs hsrc).2
@@ -1626,8 +1626,8 @@ theorem bornRestartRec_bundle_sel [HasExt idIssueExt]
       have h1 := cf.ne; rw [hS] at h1; exact h1
     isimp only [onFs_eq, hdd, srvRowShare] at Hren
     isimp only [onFs_eq, hdd, srvRowShare]
-    iintro %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp #Hb Hsrc Hdst HF
-    ihave Hau := Hren $$ %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hb Hsrc Hdst HF
+    iintro %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
+    ihave Hau := Hren $$ %R %d %bs %bt %i %old %h %hd %l1 %l2 %hp Hsrc Hdst HF
     iapply osAUnc_coiter (L := atCtxD L) _ _ _ _ _ $$ [] Hau
     iintro !> Hau
     ihave Hp := osAUnc_unfold (L := atCtxD L) _ _ _ _ $$ Hau

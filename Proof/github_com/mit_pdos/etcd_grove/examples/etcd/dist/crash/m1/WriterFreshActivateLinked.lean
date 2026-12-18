@@ -28,21 +28,26 @@ theorem cmtK_sync_updateWH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (i0
     (KB : Data → Data → IProp GF) [hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)]
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout γt : GName) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (tx : Loc) (D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
+    (tx db : Loc) (nm : DBNames) (C D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    ⊢ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗ bOpen γ q -∗
-        ownWTx tx γ.db D D -∗ notCrashed -∗ R ={E}=∗
-      bOpen γ q ∗ ownWTx tx γ.db D D ∗ notCrashed ∗ Q := by
+    ⊢ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
+        ownWTx tx nm D D -∗ notCrashed -∗ R ={E}=∗
+      bOpen γ q ∗ ownDBN db γ.db nm C ∗ ownWTx tx nm D D ∗ notCrashed ∗ Q := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [ownWTx, ownWTxG, txLive, onFs_none hfs]
-    iintro - - ⟨%G, H, -⟩
+    iintro - - - ⟨%G, H, -⟩
     iexfalso; iexact H
   · simp only [ownWTx, ownWTxG]
-    iintro #Hinv Ho ⟨%G, Hl, #Hw⟩ Hnc HR
-    imod cmtK_sync_update nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt tx D D G q E hE R Q hupd
-      $$ [$Hinv $Ho $Hl $HR $Hnc] with ⟨Ho, Hl, Hnc, HQ⟩
+    iintro #Hinv Ho Hown ⟨%G, Hl, #Hw⟩ Hnc HR
+    icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+    obtain ⟨hgn, -, -⟩ := hgd
+    subst hgn
+    imod cmtK_sync_update nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt tx D D G q E hE R Q hupd
+      $$ [$Hinv $Ho $Hgc $Hl $HR $Hnc] with ⟨Ho, Hgc, Hl, Hnc, HQ⟩
     imodintro
     iframe Hnc Ho HQ
+    isplitl [Hback Hgc Hs]
+    · iapply Hback $$ Hgc Hs
     iexists G; iframe Hl Hw
 end proof
 end backend
@@ -246,7 +251,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF) (i0 : Ino) (r : Option Nat)
     (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (q : Qp) (tx : Loc) (D : backend.Data) (γk : KVNames)
+    (q : Qp) (tx db : Loc) (nm : DBNames) (D : backend.Data) (γk : KVNames)
     (hfresh : letI : GooseLocalGS GF := atCtxD L;
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; mvcc.api.mvccImage_fresh.law (GF := GF))
     (hpin : kvPin c.γ γk)
@@ -260,17 +265,17 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
       monoNatLbOwn g.γb 2 -∗ freshRestHot gr -∗
       cmtInvKcH γB P W Pk Pkh Pr i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk -∗
-      bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ ownWTx tx γB.db D D -∗
+      bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ ownDBN db γB.db nm D -∗ ownWTx tx nm D D -∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none u rp false (some ρ)) ∗ bOpen γB q ∗
-      notCrashed (hC := (atCtxD L).goose_crashGS) ∗ ownWTx tx γB.db D D ∗ bootClosed g.γb := by
+      notCrashed (hC := (atCtxD L).goose_crashGS) ∗ ownDBN db γB.db nm D ∗ ownWTx tx nm D D ∗ bootClosed g.γb := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hsubCmt : (↑cmtN : CoPset) ⊆ ⊤ \ ↑dataBN := by
     intro x hx
     rw [Iris.Std.LawfulSet.mem_diff]
     exact ⟨CoPset.mem_full, fun h => dataBN_disj_cmtN x ⟨h, hx⟩⟩
-  iintro #HDS Hv #Hlb2 #Hhot #Hci Ho Hnc Htx #Hi
+  iintro #HDS Hv #Hlb2 #Hhot #Hci Ho Hnc Hdb Htx #Hi
   iunfold dataStoreB at HDS
   icases HDS with ⟨#Hinv, -, -⟩
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
@@ -289,7 +294,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
     isimp only [runPinB] at Hpin
     icases Hpin with ⟨Hlive, HpinR⟩
     imod backend.cmtK_sync_updateWH γB P W Pk Pkh i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
-        (pendingOut ρ γc) gic gout γt Hk Pr tx D q
+        (pendingOut ρ γc) gic gout γt Hk Pr tx db nm D D q
         (⊤ \ ↑dataBN) hsubCmt
         iprop(srvLive ρ ∗ monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ srvRLogLb ⟨c.γ, [], W64 0⟩ [] ∗ freshRestHot gr)
         iprop(srvLive ρ ∗ monoNatAuthOwn g.γb (1 : Qp).half 3 ∗ bootClosed g.γb)
@@ -306,7 +311,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
           · iunfold freshPendingKB; iright; iframe HG
             iapply freshKBStage_hot gr c γc g.γb r D D $$ [$Hhot $HK]
           iframe Hlive Hbit Hcl)
-        $$ Hci Ho Htx Hnc [Hlive Hbit] with ⟨Ho, Htx, Hnc, Hlive, Hbit, #Hcl⟩
+        $$ Hci Ho Hdb Htx Hnc [Hlive Hbit] with ⟨Ho, Hdb, Htx, Hnc, Hlive, Hbit, #Hcl⟩
     · iframe Hlive Hbit Hi Hhot
     ihave Hpf3 : preFinB g.γpf g.γb 3 $$ [Hpf]
     · iunfold preFinB at Hpf
@@ -332,7 +337,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
       · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
       isimp only [runPinB]; iframe Hlive HpinR
     imodintro
-    iframe Hv Ho Hnc Htx Hcl
+    iframe Hv Ho Hnc Hdb Htx Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]
     · iapply monoNatLbOwn_get g.γb (1 : Qp).half n $$ Hbit
     ihave #Hcl : bootClosed g.γb $$ []
@@ -348,7 +353,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
       iexists (BornPh.running none none u rp false (some ρ))
       iframe Hv2 Htr Hbody
     imodintro
-    iframe Hv Ho Hnc Htx Hcl
+    iframe Hv Ho Hnc Hdb Htx Hcl
 
 theorem fresh_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (g : DataGB)
@@ -401,8 +406,8 @@ theorem fresh_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   imod fresh_narrow_synced c img eqD L γd γf x.2.2.2 ρ gr g 0 x γA γA.ph (1 : Qp).half.half WLb
       d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))))
-      Pkh x.2.1 x.2.2.1 gic gout γt Hk (freshRestPr γr k0 γA.ph.ls lw gr) q st.tx st.C γr.kv hfresh hpin hm hr ha
-      $$ HDS Hv Hlb2 Hhot Hci Ho Hnc Hwtx HL with ⟨Hv, Ho, Hnc, Hwtx, #Hcl⟩
+      Pkh x.2.1 x.2.2.1 gic gout γt Hk (freshRestPr γr k0 γA.ph.ls lw gr) q st.tx db st.nm st.C γr.kv hfresh hpin hm hr ha
+      $$ HDS Hv Hlb2 Hhot Hci Ho Hnc Hdb Hwtx HL with ⟨Hv, Ho, Hnc, Hdb, Hwtx, #Hcl⟩
   imodintro
   iframe Hg HW HPk HPr Ho Hnc Hrb Hauth Hv Hcl Hhot Hlease
   iunfold batchPhys

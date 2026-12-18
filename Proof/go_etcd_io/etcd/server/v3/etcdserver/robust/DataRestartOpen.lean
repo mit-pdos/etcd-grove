@@ -1038,7 +1038,7 @@ theorem dataStop (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Data
   iframe H Hnc
 
 /-- The tag's inode and code's half of the claim give the record's path row (`crashK.srvBPathQ_of_open0`). -/
-theorem dataBPathQ (γd : DBNames) (path : GoString) (i0 J : Fs.Ino) :
+theorem dataBPathQ (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
     tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [tagIno, bPathQ, onFs_none hfs]
@@ -1291,7 +1291,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iright
   iunfold dataROpenW at HW
   icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
-  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 HF
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
@@ -1532,7 +1532,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   iright
   iunfold dataROpenW at HW
   icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
-  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
@@ -1961,7 +1961,7 @@ theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   iapply H
 
 /-- (local copy of CORE's `bootPathRow`, `BootRestartG.lean`, the same text: defeq) The record's path row at the tag. -/
-def dataPathRow (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : DBNames) (t : Option Fs.Ino) : IProp GF :=
+def dataPathRow (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : VDB) (t : Option Fs.Ino) : IProp GF :=
   match t with
   | none => backend.bPath γd (config.backendPathOf cfg.DataDir')
   | some _ => iprop(∃ J : Fs.Ino, backend.bPathQ γd (config.backendPathOf cfg.DataDir') srvRowShare J)

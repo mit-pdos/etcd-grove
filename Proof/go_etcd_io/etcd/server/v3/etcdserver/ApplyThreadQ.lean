@@ -307,9 +307,9 @@ theorem wp_ci_getAtQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0, HM⟩ HΦ
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
-  ihave #Hmb0 := Hmb $$ %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+  ihave #Hmb0 := Hmb $$ %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
   iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
-      (metaBL γ γB Pb bl Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)))) $$ [Hown Hrt Hslot] [HΦ Hst HM]
+      (metaBL γ γB Pb bl Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)))) $$ [Hown Hrt Hslot] [HΦ Hst HM]
   · iframe Hpkg Hci Hown Hmb0 Hrt Hslot
   iapply ci_get_auQ (Lk := Lk) (M := M) (hM := hM) P γ q ci b rt st hp
     (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst HM
@@ -445,14 +445,15 @@ theorem bootLendQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs
 /-- `bootMetaAt_gate` at any fraction `q` of `γ.cur`. -/
 theorem bootMetaAt_gateQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (γB : backend.BNames) (P : backend.BParams)
     (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv)
-    (rtx : Loc := Loc.null) (rv : backend.RView := ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))) :
+    (rtx : Loc := Loc.null) (nm : backend.DBNames := default)
+    (rv : backend.RView := ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))) :
     inv applyN (consInv γ Rw Lk) ⊢ bootMetaAt γ γB P bl b -∗
       isMetaBackend b (⊤ \ ↑applyN) (pureMeta γ.m0) iprop(metaSlot γB P bl ∗ applyThreadQ γ q s)
-        iprop(metaBL γ γB P bl rtx rv ∗ applyThreadQ γ q s) := by
+        iprop(metaBL γ γB P bl rtx nm rv ∗ applyThreadQ γ q s) := by
   iintro #Hinv Hm
   iunfold bootMetaAt at Hm
   icases Hm with ⟨-, #Hmb⟩
-  ihave #Hmb0 := Hmb $$ %rtx %rv
+  ihave #Hmb0 := Hmb $$ %rtx %nm %rv
   ihave #HL := bootLendQ (Lk := Lk) γ q s hs $$ Hinv
   iapply isMetaBackend_gate $$ HL Hmb0
 
@@ -1199,7 +1200,7 @@ theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backe
     (st : ApplyState) (hp : st.pending = false)
     -- (D67 lead 8; the scratch's `wp_ci_unsafeGet3c`) the batch lock holder's lent read at the names' mode, of the
     -- backend `b` is at
-    (blr rtx : Loc) (rv : backend.RView)
+    (blr rtx : Loc) (nm : backend.DBNames) (rv : backend.RView)
     (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #blr)
     (Lk : TLink GF := TLink.triv)
@@ -1208,9 +1209,9 @@ theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backe
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ applyBackend γ ci b ∗
       ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
-      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv) -∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx nm rv) -∗
       (applyThreadQ γ q (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
-        rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+        rdHeld γ γ.ph.bn γ.ph.bP blr rtx nm rv -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0, Htok, Hrd⟩ HΦ
@@ -1225,17 +1226,17 @@ theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backe
   subst hγB hPb
   have hbl : γ.rd = true → blr = bl := fun hr =>
     go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 ((hb hr).symm.trans Hb)).2
-  rw [rdHeld_congr γ γ.ph.bn γ.ph.bP blr bl rtx rv hbl] at *
-  ihave #HmbR := Hmb $$ %rtx %rv
+  rw [rdHeld_congr γ γ.ph.bn γ.ph.bP blr bl rtx nm rv hbl] at *
+  ihave #HmbR := Hmb $$ %rtx %nm %rv
   iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γ.ph.bn γ.ph.bP bl)
-      (metaBL γ γ.ph.bn γ.ph.bP bl rtx rv)) $$ [Hown Hrt Htok Hslot Hrd] [HΦ Hst]
+      (metaBL γ γ.ph.bn γ.ph.bP bl rtx nm rv)) $$ [Hown Hrt Htok Hslot Hrd] [HΦ Hst]
   · iframe Hpkg Hci Hown HmbR Hrt
     iunfold metaBL
     iframe Htok Hslot Hrd
   ihave HM : (iprop(True) : IProp GF) $$ []
   · itrivial
   iapply ci_get_auQ P γ q ci b rt st hp
-    (fun v => iprop(metaBL γ γ.ph.bn γ.ph.bP bl rtx rv -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
+    (fun v => iprop(metaBL γ γ.ph.bn γ.ph.bP bl rtx nm rv -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
   iintro Hst - Hown Hrt HBL
   iunfold metaBL at HBL
   icases HBL with ⟨Htok, Hslot, Hrd⟩
@@ -1258,7 +1259,7 @@ theorem wp_ci_unsafeGetOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.bac
     (st : ApplyState) (hp : st.pending = false)
     -- (D67 lead 8; the scratch's `wp_ci_unsafeGet3c`) the batch lock holder's lent read at the names' mode, of the
     -- backend `b` is at
-    (blr rtx : Loc) (rv : backend.RView)
+    (blr rtx : Loc) (nm : backend.DBNames) (rv : backend.RView)
     (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #blr)
     (Lk : TLink GF := TLink.triv)
@@ -1267,13 +1268,13 @@ theorem wp_ci_unsafeGetOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.bac
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
       ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
-      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv) -∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx nm rv) -∗
       (applyThreadOpt γ qo (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
-        rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+        rdHeld γ γ.ph.bn γ.ph.bP blr rtx nm rv -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
   simp only [applyThreadOpt_eq_Q]
-  exact wp_ci_unsafeGetQ hU P (qo.getD (1 : Qp).half) γ ci b rt st hp blr rtx rv hb Lk hM
+  exact wp_ci_unsafeGetQ hU P (qo.getD (1 : Qp).half) γ ci b rt st hp blr rtx nm rv hb Lk hM
 
 /-- **`bootBackendRows` at split `applyThreadQ γA q`** (selected first-start row; plain `bootBackendRows`
 stays unchanged at `applyThread`, and `bootBackendRowsQ ... (1/2)` coincides with it). -/

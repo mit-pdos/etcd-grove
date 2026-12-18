@@ -344,7 +344,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
     (w : WalPh) (j : w64) (γo : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
-    (γd : DBNames) (src dst dsn : GoString) (Ds : Data) (hdst : dst = child dsn go!"db") :
+    (γd : VDB) (src dst dsn : GoString) (Ds : Data) (hdst : dst = child dsn go!"db") :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
       cmtInvKc γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt ∗ recClosed γo ∗
@@ -364,7 +364,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   iintro ⟨#Hlent, #Hinv, #Hrc, #HI, %hI, #HqS, HW⟩
   iunfold srvFilesLent at Hlent
   iright
-  iintro %R %d %bs %bt %is %i0 %h %h' %l1 %l2 %hp #_ H1 H2 HF
+  iintro %R %d %bs %bt %is %i0 %h %h' %l1 %l2 %hp H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
@@ -975,7 +975,7 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
     (w : WalPh) (j : w64) (γo : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (IC0 : Data → Data → IProp GF)
     (Out0 : Data → IProp GF) (gic0 gout0 : GName)
-    (γd : DBNames) (src dst dsn : GoString) (Ds : Data) (c jx : w64) (nf : Bool)
+    (γd : VDB) (src dst dsn : GoString) (Ds : Data) (c jx : w64) (nf : Bool)
     (P : BParams) (W Pk : BNames → IProp GF) (gic gout : GName)
     (hdst : dst = child dsn go!"db")
     (hNk1 : (↑Nk : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)

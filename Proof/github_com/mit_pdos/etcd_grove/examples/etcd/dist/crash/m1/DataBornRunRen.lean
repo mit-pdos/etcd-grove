@@ -305,7 +305,7 @@ theorem bornInstall_renStepAt [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iunfold renStep
   iright
   isimp only [onFs_eq, fracPlus, srvRowShare]
-  iintro %R' %dd %bs %bt %i %i0 %h %hd %l1 %l2 %hp - Hsrc Hdst HF
+  iintro %R' %dd %bs %bt %i %i0 %h %hd %l1 %l2 %hp Hsrc Hdst HF
   obtain ⟨hsrc, hdst', hbs, hbt, hs, ht⟩ := hp
   rw [bootSnap.snapDBPath_child] at hsrc
   have eb := (snapCrash.child_inj (snap.snapDBName_nameOk j) hbs hsrc).2

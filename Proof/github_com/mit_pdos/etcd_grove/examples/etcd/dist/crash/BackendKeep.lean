@@ -621,7 +621,8 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
     icases Hbody with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
     · rw [hγ]
-      imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
+      icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+      imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γr k.i0
           Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
       ihave HK := srvKBF_at k Dl Dn D' hD' $$ HK
       ihave HK := srvKBF_shot k D' D' $$ Hγi HK
@@ -730,7 +731,8 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   icases Hbody with (⟨%Dl, %Dn, Hrec, -⟩ | ⟨%Dl, %Dn, Hfd, -⟩)
   · rw [hγ]
-    imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
+    icases backend.dbCrashKeep_R _ _ _ _ $$ Hrec with ⟨%γr, Hrec, -⟩
+    imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') γr k.i0
         Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', -, Hf', Hrest⟩
     imodintro
     iexists k.i0, D'

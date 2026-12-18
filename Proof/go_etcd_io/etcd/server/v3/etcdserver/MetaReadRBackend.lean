@@ -245,7 +245,8 @@ theorem readMembersFromBackend_slot
       (schema.kb_RB d _ (by decide)) ⊤ CoPset.subseteq_top) $$ [$Hh $HRBr $Hclr] with ⟨Hh, HRBr, Hclr, %Hrvr⟩
   imodintro
   icases backend.rtHeldN_wf d.γB d.P d.be rtx rv $$ Hh with ⟨Hh, %Hwf⟩
-  rw [backend.rtHeldN_eq]
+  ihave Hh := backend.rtHeld_intro d.γB d.P d.be rtx rv $$ Hh
+  rw [backend.rtHeld_eq]
   (try wp_auto)
   -- `UnsafeReadMembers(s.lg, tx)`: no error
   wp_apply (hURM lg d.γB d.P W Pk Pr d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
@@ -264,7 +265,9 @@ theorem readMembersFromBackend_slot
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  iunfold backend.rtHeldF at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx (nm := nm) rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]

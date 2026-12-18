@@ -136,7 +136,7 @@ def recSnapPreMPrSelTMGH (G1 : BNames → Data → IProp GF)
     (TM : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (TMh : ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (γd : VDB) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -197,7 +197,7 @@ abbrev recoverSnapshot.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.Se
         ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
         dghostVar γA.bt (DFrac.own (1 : Qp).half) false -∗ £ 1 -∗
         |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (G1 : BNames → Data → IProp GF)
-          (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : DBNames)
+          (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : VDB)
           (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF)
           (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
           (Qc1 Qo1 Qo1' : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -250,7 +250,7 @@ abbrev recoverSnapshot.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.Se
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
               ∃ (π1 : ApplyPhys) (D1 : Data) (G1 : BNames → Data → IProp GF)
-                (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : DBNames)
+                (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : VDB)
                 (R1 K1 : IProp GF)
                 (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
                 (Qc1 Qo1' : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -975,7 +975,7 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
     ihave ⟨HRpre, HstF⟩ : iprop((if beExist then
           iprop(isMetaBackend (rsbBe bo) (⊤ \ ↑applyN) (pureMeta γA.m0)
               iprop(metaSlot γo Po bo ∗ applyThreadQ γA (1 : Qp).half.half.half s)
-              iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗
+              iprop(metaBL γA γo Po bo Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗
                 applyThreadQ γA (1 : Qp).half.half.half s) ∗
             iprop(metaSlot γo Po bo ∗ applyThreadQ γA (1 : Qp).half.half.half s) ∗
             □ (|={⊤, ⊤ \ ↑applyN}=> ∃ m : MetaCI, pureMeta γA.m0 m ∗ ⌜m.1 = γA.m0.1⌝ ∗
@@ -991,7 +991,7 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
         iframe Hg Hslot Hst8 Hview
     ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (G1 : BNames → Data → IProp GF)
         (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF)
-        (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+        (γd1 : VDB) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
         (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
         (Qc1 Qo1 Qo1' : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
         (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF)
@@ -1076,7 +1076,7 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
         (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))
         (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
         iprop(metaSlot γo Po bo ∗ applyThreadQ γA (1 : Qp).half.half.half s)
-        iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗
+        iprop(metaBL γA γo Po bo Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗
           applyThreadQ γA (1 : Qp).half.half.half s)
         γo P0 W0 Pk0 X Y t Pn D1 W1
         (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (TM1 p.1 (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))

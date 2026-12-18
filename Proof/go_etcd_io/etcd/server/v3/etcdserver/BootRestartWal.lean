@@ -163,7 +163,7 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
   wp_apply (hBW cfg bkl (DFrac.own 1) bk (DFrac.own 1)
       (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) a id cid σ Hs qp (⊤ \ ↑applyN)
       (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
-      iprop(metaBL γA d.γB d.P d.be Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
+      iprop(metaBL γA d.γB d.P d.be Loc.null (default : backend.DBNames) ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) hf hns hdir hdne hia hca hpf Hci)
     $$ [Hbk Hsnap Hfs Harea Hslot Hat Hrt]
     as %bw %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, ⟨Hslot, Hat⟩, Hrt, Hpr, Hmp, Hhs, Hrest⟩
