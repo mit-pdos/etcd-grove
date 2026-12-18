@@ -794,3 +794,27 @@ bboltEntryMax` (a file bbolt opens may hold longer keys, `Spec/go_etcd_io/bbolt/
 **Not built:** B4 (b) (`defragFldOk` in `isBackend*`'s file conjunct, produced by `New`/`newBackend`), B4 (c)
 (`defragKeysOk` premise), B6 (the alternative: `defragdb`'s `Put`-error path), `defragBlocking`/`defragNonBlocking`,
 linking `defrag`/`Defrag`/`createDefragTmpDB`. See `HANDOFF-2abis.md` (the job's scripts directory).
+
+## Landing 2a-bis, third session (branch `defrag-2abis/2026-12-18`, 2026-12-18)
+
+**Built** (ledger 2026-12-18, "B4 (b) and (c)"):
+- **B4 (b).** `defragFldOk γ b` (`InvBackend.lean`): `b.nonBlockingDefrag ↦□ nb`, `safeRangeDeleteMu`'s guard at
+  `srdRight γ b`, `b.bopts ↦□ bo`, `bbolt.optsAtNoErr bo DFrac.discard o`, `⌜o.ok⌝`, the logger nil or the backend's
+  `boltLogger` (no `onFs`: `New` is generic in the file extension's instances), beside `defragMuOk` in the file conjunct
+  of `isBackendX`, `isBackendXH`, `isBackendS` and `HooksLaws`/`HooksLoeb`'s copies; `isBackend(S)_defragFldOk`.
+  Produced by `backend_initGuardedInH` (and its four wrappers) from `defragFldPre b` (the γ-free part) and the guard
+  `rep_guard` gives at `safeRangeDeleteMu`'s init. `newBackend` keeps `Open`'s returned options: `optsAt_bolt`,
+  `optsAtS_bolt`, `optsAtS_boltS` and the internal `hOpen` posts now return `InitialMmapSize`'s bound, and
+  `optsAt_keep` persists the options as bbolt's.
+- **B4 (c).** `defragKeysOk γ P` (`DefragOk.lean`) a premise of `defragNonBlocking`, `defrag`, `Defrag`; `defragOk`
+  gone from the four specs and deleted (`defragOptsOk_of_ok` in its place).
+- **Linked:** `createDefragTmpDB` (`os.CreateTemp`'s linked proof passed as a term).
+
+**Not built, blocked** (ledger 2026-12-18, "finding, B6's alternative fails"): B6's alternative cannot be proved:
+`defragdb`'s deferred `tx.Rollback()` of the live read transaction runs before the temporary writer's, which still
+holds `putLoan`s of shares of `boltTx tx` that only `txDone tmptx` returns (`putLoan_done`). And `defragNonBlocking`'s
+`catchUpDefrag` call needs `catchUpOk`'s bucket-name bound of the swapped data, which nothing produces. Options for
+coordinator-E: (a) B6's conjunct `⌜defragFits Dc⌝` in the plain commit invariant (serves both proofs); (b) keep
+`defragBlocking` blocked and drop `catchUpOk`'s name clause by proving `catchUpDefrag`'s `CreateBucketIfNotExists`
+error path (its defers run the writer's rollback first). `defragBlocking`, `defragNonBlocking` unproved; `defrag`,
+`Defrag` unlinked.

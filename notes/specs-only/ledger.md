@@ -60865,3 +60865,49 @@ Decision: approved (coordinator-E, #92, 2026-12-18: B4 (a)); applied, untrusted.
   bound whole).
 
 Decision: approved (coordinator-E, #92, 2026-12-18: "B4 approved … (b) … (c)"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: finding, B6's alternative fails (`defragdb`'s `Put`-error path cannot give the live read transaction back), and `defragNonBlocking` needs a bucket-name bound of the swapped data too; NOT applied (branch `defrag-2abis/2026-12-18`, third session; for coordinator-E)
+
+- **Specs concerned.** `backend.defragdb.spec`'s premise `∀ D, Pd D → defragFits D` (`DefragDefs.lean`), which
+  `defragBlocking` must meet at the swap's data `Dc`; `backend.catchUpDefrag.spec`'s premise `catchUpOk D Dt lk`, whose
+  first clause is `∀ n md, D.lookup n = some md → n.length ≤ bbolt.maxKeySize`, which `defragNonBlocking` must meet at
+  the swap's `Dc` (`catchUpOk_of_mark`'s `hn`, "a fact of `Dc` alone, the caller's").
+- **B6's alternative (drop `defragFits`, prove the error path) fails.** Go (`backend.go:805-823`): the deferred
+  `tmptx.Rollback()` is registered before `tx, _ := odb.Begin(false)`'s `defer tx.Rollback()`, so on any error the
+  live read transaction `tx` is rolled back FIRST, while the temporary writer `tmptx` is still live. The definitions:
+  - `bbolt.Tx.Rollback.spec` (`c = false`) takes `boltTx tx γ 1 T`, the whole read transaction;
+  - every value the copy `Put`s into `tmptx` is lent from `tx`: `Bucket.Put.spec`'s success arm gives `putLoan tmptx γt
+    value dv vb`, and `dv` comes from `txBytes_lend`/`txBytes_acc` of a share of `boltTx tx` (the proof's `ddPool`:
+    `∃ p, boltTx tx γ p T ∗ (txDone t -∗ boltTx tx γ p T ={⊤}=∗ boltTx tx γ ½ T)`);
+  - a loan comes back only through `putLoan_done : txDone tmptx ∗ putLoan tmptx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb`
+    (`Spec/go_etcd_io/bbolt/Api.lean`), and `txDone tmptx` only from `tmptx`'s `Commit` or `Rollback`;
+  - `Put`'s error arm (`kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length`) returns the
+    current value and `boltTx tmptx γt 1 T` unchanged, but the earlier `Put`s since the last commit keep their loans.
+  So at the deferred `tx.Rollback()` the shares of `boltTx tx` lent to the still-live `tmptx` cannot be recovered, and
+  the call cannot be made. The same holds of `CreateBucketIfNotExists`'s error (a bucket name over `MaxKeySize`),
+  reached with loans of the previous buckets outstanding. `bbolt.boltTx_fit` gives `0 < |k|` and `|k| + |v| ≤
+  bboltEntryMax` of the live data, not `|k| ≤ maxKeySize` nor a name bound, so the error is reachable in the model
+  (a key longer than 32768 bytes in a file bbolt opened). What would make the alternative provable: a bbolt law that
+  releases a live writer's loans in exchange for a writer that can only be rolled back (a new `boltTx` state and a
+  `Rollback.spec` arm, proved in bbolt's transaction invariant), not attempted (a bbolt API change). `catchUpDefrag`
+  (`backend.go:969-986`) registers the defers in the other order (its `tmptx.Rollback()` runs first), so its error
+  paths are provable; `defragdbAndTrackLastKeys` has `defragdb`'s order (hence its `bulkFits` premise, which
+  `defragKeysOk` now produces).
+- **`defragNonBlocking` needs a bound too.** `catchUpOk`'s first clause, the bucket names of the committed data at
+  the swap within `MaxKeySize`, has no producer: the commit invariant says nothing of `Dc`'s bucket names
+  (`UnsafeCreateBucket`'s premise bounds the names the backend creates, not those of the opened file), and
+  `defragKeysOk` (B4 (c)) is about `key`'s entries. Two ways: (a) B6's conjunct (`⌜defragFits Dc⌝` in the plain commit
+  invariant's open-or-swap case, which bounds names too) serves both defragmentations; (b) without it, `defragBlocking`
+  stays blocked and `catchUpDefrag` could be re-proved with its `CreateBucketIfNotExists`-error path (its defer order
+  allows it) and `catchUpOk`'s first clause dropped, which makes `defragNonBlocking` provable from `defragKeysOk` and
+  the mark alone.
+- **Go.** Not a bug: bbolt's writer `Rollback` drops its nodes without reading the borrowed values, so rolling back
+  `tx` first is harmless in Go (even in the non-blocking bulk copy, where a concurrent writer may remap `odb` after
+  `tx` releases the mmap lock); the proof's obstacle is the spec's ownership of the loans.
+- **Proposed change.** Coordinator's choice between (a) and (b) above (B6 was ruled "the alternative first … stop
+  and report"). Nothing applied: `defragdb.spec`, `catchUpDefrag.spec`, `cmtBody` unchanged.
+- **Also this session.** `createDefragTmpDB` linked (`etc/link-lean-first-backend.txt`: over `filepath.Dir`, the
+  linked `os.CreateTemp`, `os.File.Name`, bbolt's `Open`). `defragBlocking`, `defragNonBlocking` not proved;
+  `defrag`, `Defrag` not linked (they need both).
+
+Decision: pending (coordinator-E).
