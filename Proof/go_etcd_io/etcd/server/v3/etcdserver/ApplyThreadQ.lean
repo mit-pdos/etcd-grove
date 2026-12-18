@@ -594,17 +594,19 @@ theorem bootstrapBackend.metaRT0Q_real
   icases Hsl with ⟨Hrd, Ho⟩
   iapply wp_fupd
   wp_apply (hRL γB P W Pk Pr b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
-  icases rtHeld_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  icases rtHeldN_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %HhR := fkRd_hkRdV γB P rv $$ Hfk
-  imod (rt_curQ (Rw := Rw) γA q γB P rv.1 s hhkc hrs (rtHeld γB P b rtx rv)
-      (fun d => rtHeld_hkc γB P b rtx rv d) Lk) $$ Hinv Hthr Hrt0 Hh with ⟨Hthr, Hrt0, Hh, %Hrk⟩
+  imod (rt_curQ (Rw := Rw) γA q γB P rv.1 s hhkc hrs (rtHeldN γB P b rtx nm rv)
+      (fun d => rtHeldN_hkc γB P b rtx rv d) Lk) $$ Hinv Hthr Hrt0 Hh with ⟨Hthr, Hrt0, Hh, %Hrk⟩
   have hrk : metaRaftTermOf rv.1 = γA.ph.rk0 := by rw [← hkRk_hkData hci]; exact Hrk
   have hv : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes =
       dget rv.1 go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes :=
     HhR _ _ (ciKeys_hk_rt hci) (BParams.ok_of_not_okKey (by decide))
   iapply HΦ'
-  iexists iprop(iprop(mvcc.rtTok γB P b rtx rv rdOpen ∗ ciRaftTerm γA.ci (W64 0)) ∗
+  iexists iprop(iprop(mvcc.rtTok γB P b rtx nm rv rdOpen ∗ ciRaftTerm γA.ci (W64 0)) ∗
     applyThreadQ γA q s)
   isplitl [Hh Ho Hrt0 Hthr]
   · iunfold mvcc.rtTok; iframe Hh Ho Hrt0 Hthr
@@ -635,6 +637,7 @@ theorem bootstrapBackend.metaRT0Q_real
   · iintro !> %Φ'' !> !> ⟨⟨Ht, Hrt0⟩, Hthr⟩ HΦ''
     iunfold mvcc.rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
+    ihave Hh := rtHeld_intro γB P b rtx rv $$ Hh
     wp_apply (hRU γB P W Pk Pr b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
     iapply HΦ''
     iunfold metaSlot

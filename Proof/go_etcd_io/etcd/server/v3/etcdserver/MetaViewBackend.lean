@@ -100,14 +100,14 @@ theorem rt_metaView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γ : ApplyNames) (γB : BNames) (P : BParams) (hci : ciKeys P) (hhkc : γ.ph.hkc = γB.hkc)
-    (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (kn : GoString) (sel : MetaCI → w64) (hks : keySel kn sel) (E : CoPset) (Acc : MetaCI → IProp GF)
     (Fr : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γB P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       metaRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ kn sel E
-        (bootView γ) Acc iprop(mvcc.rtTok γB P b rtx rv qo ∗ Fr) := by
+        (bootView γ) Acc iprop(mvcc.rtTok γB P b rtx nm rv qo ∗ Fr) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpec
   iintro %bk %key %Φ #HM #Hkey ⟨Ht, HFr⟩ HAU
@@ -120,13 +120,13 @@ theorem rt_metaView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   wp_apply (mvcc.rtUR_held hUR γB P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil kn []
       DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hci.1 Pr)
       $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
-  icases rtHeld_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  icases rtHeldN_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldN_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %HhR := fkRd_hkRdV γB P rv $$ Hfk
   -- the linearization point: the loan
   unfold readAU
   imod HAU with ⟨%m, Hv, Hcl⟩
-  icases bootView_agree γ γB P hhkc m (rtHeld γB P b rtx rv) rv.1 (fun d => rtHeld_hkc γB P b rtx rv d)
+  icases bootView_agree γ γB P hhkc m (rtHeldN γB P b rtx nm rv) rv.1 (fun d => rtHeldN_hkc γB P b rtx rv d)
     $$ [$Hh $Hv] with ⟨Hh, Hv, %Hm⟩
   have hv := vOf_meta_sel hci hks HhR Hm
   -- the return
@@ -137,14 +137,14 @@ theorem rt_metaView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
   by_cases h0 : sel m = W64 0
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hvs⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨-, #Hvs⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho HFr]
     · unfold metaValsA; rw [if_pos rfl]; iexact Hvs
     · iunfold mvcc.rtTok; iframe
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_single _ γB.db rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
+    imod kvsOutRd_single _ nm rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho HFr]
     · unfold metaValsA
@@ -156,7 +156,7 @@ theorem rt_metaView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
       iintro ⟨HA, Ht, HFr⟩
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
-      icases rtHeld_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
+      icases rtHeldN_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
       iexists dq
       iframe Hs
       iintro Hs
@@ -167,31 +167,31 @@ theorem rt_metaView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG)
     · iunfold mvcc.rtTok; iframe
 
 /-- The batch lock holder's read: well formed. -/
-theorem rtHeldBL_wf (γB : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :
-    rtHeldBL (GF := GF) γB P b rtx rv ⊢ rtHeldBL γB P b rtx rv ∗ ⌜rv.2.Wf⌝ := by
-  unfold rtHeldBL rtPhB
-  iintro ⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu⟩
+theorem rtHeldBLN_wf (γB : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) :
+    rtHeldBLN (GF := GF) γB P b rtx nm rv ⊢ rtHeldBLN γB P b rtx nm rv ∗ ⌜rv.2.Wf⌝ := by
+  unfold rtHeldBLN rtPhB
+  iintro ⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu, Hinm⟩
   isplitl
   · iexists rt, tm
-    iframe Hrt Htm Hmu
+    iframe Hrt Htm Hmu Hinm
     iexists m, Pb, cm
     iframe Hrb Hcm Htx Hl Hi Hhkc
     ipureintro; exact Hf
   ipureintro; exact Hf.2.1
 
 /-- The batch lock holder's read: a slice its range returned, read with its share of bbolt's transaction. -/
-theorem rtHeldBL_read (γB : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (s : GoSlice) (v : GoString) :
-    rtHeldBL (GF := GF) γB P b rtx rv ∗ rdB γB.db rtx s v ⊢
-      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldBL γB P b rtx rv) := by
-  unfold rtHeldBL rtPhB
-  iintro ⟨⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu⟩, #Hs⟩
-  icases rdB_acc γB.db rtx s v _ _ $$ [$Hs $Hl] with ⟨%dq, Hsl, Hback⟩
+theorem rtHeldBLN_read (γB : BNames) (P : BParams) (b rtx : Loc) {nm : DBNames} (rv : RView) (s : GoSlice) (v : GoString) :
+    rtHeldBLN (GF := GF) γB P b rtx nm rv ∗ rdB nm rtx s v ⊢
+      ∃ dq : DFrac, s ↦*{dq} v ∗ (s ↦*{dq} v -∗ rtHeldBLN γB P b rtx nm rv) := by
+  unfold rtHeldBLN rtPhB
+  iintro ⟨⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu, Hinm⟩, #Hs⟩
+  icases rdB_acc nm rtx s v _ _ $$ [$Hs $Hl] with ⟨%dq, Hsl, Hback⟩
   iexists dq
   iframe Hsl
   iintro Hsl
   ihave Hl := Hback $$ Hsl
   iexists rt, tm
-  iframe Hrt Htm Hmu
+  iframe Hrt Htm Hmu Hinm
   iexists m, Pb, cm
   iframe Hrb Hcm Htx Hl Hi Hhkc
   ipureintro; exact Hf
@@ -203,14 +203,14 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γ : ApplyNames) (γB : BNames) (P : BParams) (hci : ciKeys P) (hhkc : γ.ph.hkc = γB.hkc)
-    (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) (rv : RView)
+    (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView)
     (kn : GoString) (sel : MetaCI → w64) (hks : keySel kn sel) (E : CoPset) (Acc : MetaCI → IProp GF)
     (Fr : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γB P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       metaRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ kn sel E
-        (bootView γ) Acc iprop(rtHeldBL γB P b rtx rv ∗ Fr) := by
+        (bootView γ) Acc iprop(rtHeldBLN γB P b rtx nm rv ∗ Fr) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpec
   iintro %bk %key %Φ #HM #Hkey ⟨Hh, HFr⟩ HAU
@@ -221,15 +221,15 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
   wp_apply (hURB γB P W Pk Pr b rt rtx rv bk mvcc.metaBI key slice.nil kn [] DFrac.discard DFrac.discard (W64 0)
       (by simp) (Or.inl (by simp [rangeLimit])) hci.1)
       $$ [$Hpkg $Hb $Hrt $Hh $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, -, -, Hout⟩
-  icases rtHeldBL_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldBLN_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   unfold readAU
   imod HAU with ⟨%m, Hv, Hcl⟩
-  -- the loan: `rtHeldBL_hkc` gives the agreement and `hkRdV`
+  -- the loan: `rtHeldBLN_hkc` gives the agreement and `hkRdV`
   iunfold bootView at Hv
   icases Hv with ⟨Hv, %d, Hd, %Hm, #Hrr⟩
   ihave Hd : hkcOwn γB d $$ [Hd]
   · iunfold hkcOwn; rw [← hhkc]; iexact Hd
-  icases rtHeldBL_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %Hag⟩
+  icases rtHeldBLN_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %Hag⟩
   obtain ⟨rfl, HhR⟩ := Hag
   have hv := vOf_meta_sel hci hks HhR Hm
   -- the return
@@ -248,14 +248,14 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
   by_cases h0 : sel m = W64 0
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hvs⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨-, #Hvs⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh HFr]
     · unfold metaValsA; rw [if_pos rfl]; iexact Hvs
     · iframe
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_single _ γB.db rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
+    imod kvsOutRd_single _ nm rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh HFr]
     · unfold metaValsA
@@ -265,7 +265,7 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
       imodintro
       imodintro
       iintro ⟨HA, Hh, HFr⟩
-      icases rtHeldBL_read γB P b rtx rv vsl (u64Be (sel m)) $$ [$Hh $Hrv1] with ⟨%dq, Hs, Hback⟩
+      icases rtHeldBLN_read γB P b rtx rv vsl (u64Be (sel m)) $$ [$Hh $Hrv1] with ⟨%dq, Hs, Hback⟩
       iexists dq
       iframe Hs
       iintro Hs

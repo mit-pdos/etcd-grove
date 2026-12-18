@@ -63,7 +63,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γB : BNames) (P : BParams) (hci : ciKeys P) (W Pk : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (D : backend.Data) (Frame : IProp GF)
     (hv : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes =
       dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -74,7 +74,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
       metaRangeSpecR
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
         (fun x => iprop(⌜x = metaRaftTermOf D⌝))
-        iprop(mvcc.rtTok γB P b rtx rv qo ∗ Frame) := by
+        iprop(mvcc.rtTok γB P b rtx nm rv qo ∗ Frame) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpecR
   iintro %bk %key %Φ #HM #Hkey ⟨Ht, HFr⟩ HΦ
@@ -88,14 +88,14 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
       go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes [] DFrac.discard DFrac.discard (W64 0) (by simp)
       (Or.inl (by simp [rangeLimit])) hci.1 Pr)
       $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldN_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
   rw [rtRange_single P rv mvcc.metaBI go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes (W64 0) hci.1 HrW]
   cases hvo : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes with
   | none =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨-, #Hv⟩
     imodintro
     have hmr : metaRaftTermOf D = none := by
       unfold metaRaftTermOf; rw [← hv, hvo]
@@ -107,7 +107,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
   | some v =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_single _ γB.db rtx ks vs go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v $$ Hout
+    imod kvsOutRd_single _ nm rtx ks vs go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v $$ Hout
       with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
     imodintro
     by_cases h16 : v.length = 16
@@ -129,7 +129,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
         iintro !> ⟨Ht, HFr⟩
         iunfold mvcc.rtTok at Ht
         icases Ht with ⟨Hh, Ho⟩
-        icases rtHeld_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+        icases rtHeldN_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
         iexists dq
         rw [hv_eq]
         iframe Hs
@@ -150,7 +150,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
         iintro !> ⟨Ht, HFr⟩
         iunfold mvcc.rtTok at Ht
         icases Ht with ⟨Hh, Ho⟩
-        icases rtHeld_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+        icases rtHeldN_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
         iexists dq, v
         isplitr; · ipureintro; exact h16
         iframe Hs
@@ -177,7 +177,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 2000000 in
 /-- **`readMembersFromBackend` over a single reader slot** (I-B, I-CU, W68):
 replaces `bkRPool ∗ threadTok ∗ rbNoClaim` with `rdTok ∗ bOpen qo ∗ rbClaimToks`, returning ALL of
-them intact. Uses `readTx.RLock` / `RUnlock` directly and `rtHeld_rbOwnIn_idle`. -/
+them intact. Uses `readTx.RLock` / `RUnlock` directly and `rtHeldN_rbOwnIn_idle`. -/
 theorem readMembersFromBackend_slot
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
@@ -235,15 +235,17 @@ theorem readMembersFromBackend_slot
   wp_auto
   -- `tx.RLock()` directly with the single reader slot `Hrd ∗ Ho` (no `rdPool`, no `threadTok`!)
   wp_apply (hRL d.γB d.P W Pk Pr d.be rt qo) $$ [$Hbpkg $HB $Hrt $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
-  -- Both membership buckets read as `bk`'s via `rtHeld_rbOwnIn_idle` (returns `Hclm`/`Hclr` intact!)
+  iunfold backend.rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  -- Both membership buckets read as `bk`'s via `rtHeldN_rbOwnIn_idle` (returns `Hclm`/`Hclr` intact!)
   iapply fupd_wp
-  imod (backend.rtHeld_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members" bk ⟨_, hm⟩
+  imod (backend.rtHeldN_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members" bk ⟨_, hm⟩
       (schema.kb_RB d _ (by decide)) ⊤ CoPset.subseteq_top) $$ [$Hh $HRBm $Hclm] with ⟨Hh, HRBm, Hclm, %Hrvm⟩
-  imod (backend.rtHeld_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members_removed" bk ⟨_, hmr⟩
+  imod (backend.rtHeldN_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members_removed" bk ⟨_, hmr⟩
       (schema.kb_RB d _ (by decide)) ⊤ CoPset.subseteq_top) $$ [$Hh $HRBr $Hclr] with ⟨Hh, HRBr, Hclr, %Hrvr⟩
   imodintro
-  icases backend.rtHeld_wf d.γB d.P d.be rtx rv $$ Hh with ⟨Hh, %Hwf⟩
-  rw [backend.rtHeld_eq]
+  icases backend.rtHeldN_wf d.γB d.P d.be rtx rv $$ Hh with ⟨Hh, %Hwf⟩
+  rw [backend.rtHeldN_eq]
   (try wp_auto)
   -- `UnsafeReadMembers(s.lg, tx)`: no error
   wp_apply (hURM lg d.γB d.P W Pk Pr d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
@@ -279,7 +281,7 @@ theorem readMembersFromBackend_slot
     wp_start as ⟨HJ, Hl, #Hk, #Hv⟩
     icases HJ with ⟨Hs, Hrc, %m, Hm, %Hdom⟩
     wp_auto
-    icases backend.rdB_acc d.γB.db rtx k (apply.memberKey id) _ _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
+    icases backend.rdB_acc nm rtx k (apply.memberKey id) _ _ $$ [$Hk $Hl] with ⟨%dq, Hks, Hlb⟩
     ihave Hks : k ↦*{dq} types.idStr id $$ [Hks]
     · rw [show types.idStr id = apply.memberKey id from rfl]; iexact Hks
     wp_apply (hP lg k dq id) $$ [$Hpkg $Hks] as Hks
@@ -344,7 +346,8 @@ theorem readMembersFromBackend_slot
       simp [this]
   subst hmeq
   wp_auto
-  rw [← backend.rtHeld_eq]
+  rw [← backend.rtHeldN_eq]
+  ihave Hh := backend.rtHeld_intro d.γB d.P d.be rtx rv $$ Hh
   wp_apply (hRU d.γB d.P W Pk Pr d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
   (try wp_auto)
   iapply HΦ

@@ -34,7 +34,7 @@ theorem storage.OpenBackend.spec_plain (hOB : storage.OpenBackend.spec (GF := GF
       newPostK γ P W Pk K b D ∗ hooksAt b h ∗
       bFile γ (config.backendPathOf cfg.DataDir') ∗
       bPath γ.db (config.backendPathOf cfg.DataDir') ∗
-      (⌜cfg.UnsafeNoFsync' = false⌝ -∗ backend.dbOpts γ.db) }} := by
+      (⌜cfg.UnsafeNoFsync' = false⌝ -∗ backend.dbOptsV γ.db) }} := by
   have h' := hOB cfg h P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
     (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
   simp only [newFileM, openOutM, BModeF.at, BMode.tagOf] at h'

@@ -261,13 +261,13 @@ private theorem rt_hardView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (h
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (γB : BNames) (P : BParams) (hci : ciKeys P) (m0 : MetaCI)
-    (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (kn : GoString) (sel : MetaCI → w64) (hks : keySel kn sel) (Acc : MetaCI → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γB P W Pk b (fun _ => iprop(True)) ∗ bF go!"readTx" b ↦□ rt ⊢
       metaRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ kn sel
-        (⊤ \ ↑bhHkcN) (hardView γB m0) Acc (mvcc.rtTok γB P b rtx rv qo) := by
+        (⊤ \ ↑bhHkcN) (hardView γB m0) Acc (mvcc.rtTok γB P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpec
   iintro %bk %key %Φ #HM #Hkey Ht HAU
@@ -280,15 +280,15 @@ private theorem rt_hardView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (h
   wp_apply (mvcc.rtUR_held hUR γB P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil kn []
       DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hci.1 (fun _ => iprop(True)))
       $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
-  icases rtHeld_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  icases rtHeldN_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldN_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %HhR := fkRd_hkRdV γB P rv $$ Hfk
   unfold readAU
   imod HAU with ⟨%m, Hv, Hcl⟩
   iunfold hardView at Hv
   icases Hv with ⟨%em, %d, Hd, %hkm⟩
   subst em
-  icases rtHeld_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %ed⟩
+  icases rtHeldN_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %ed⟩
   subst ed
   have hv := vOf_meta_sel hci hks HhR hkm
   imod Hcl $$ [Hd] with HΨ
@@ -300,14 +300,14 @@ private theorem rt_hardView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (h
   by_cases h0 : sel m = W64 0
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hvs⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨-, #Hvs⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho]
     · simp only [metaValsA, ↓reduceIte]; iexact Hvs
     · iunfold mvcc.rtTok; iframe
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_single _ γB.db rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
+    imod kvsOutRd_single _ nm rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho]
     · simp only [metaValsA, h0, ↓reduceIte]
@@ -317,7 +317,7 @@ private theorem rt_hardView (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (h
       iintro ⟨HA, Ht⟩
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
-      icases rtHeld_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
+      icases rtHeldN_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
       iexists dq
       iframe Hs
       iintro Hs
@@ -351,8 +351,10 @@ private theorem hardMetaBackend (hRT : backend.backend.ReadTx.spec (GF := GF) (h
     iunfold metaSlot at HRT
     icases HRT with ⟨Hrd, Ho⟩
     wp_apply (hRL γB P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+    iunfold rtHeld at Hh
+    icases Hh with ⟨%nm, Hh⟩
     iapply HΦ'
-    iexists (mvcc.rtTok γB P b rtx rv rdOpen)
+    iexists (mvcc.rtTok γB P b rtx nm rv rdOpen)
     isplitl [Hh Ho]; · iunfold mvcc.rtTok; iframe
     isplitr
     · iunfold metaReader
@@ -1796,13 +1798,13 @@ private theorem rt_hardViewG (hUR : backend.readTx.UnsafeRange.specG (GF := GF) 
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (G : Data → IProp GF) (γB : BNames) (P : BParams) (hci : ciKeys P) (m0 : MetaCI)
-    (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (W Pk : IProp GF) (b rt rtx : Loc) {nm : DBNames} (rv : RView) (qo : Qp)
     (kn : GoString) (sel : MetaCI → w64) (hks : keySel kn sel) (Acc : MetaCI → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackendG G γB P W Pk b (fun _ => iprop(True)) ∗ bF go!"readTx" b ↦□ rt ⊢
       metaRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩ kn sel
-        (⊤ \ ↑bhHkcN) (hardView γB m0) Acc (mvcc.rtTok γB P b rtx rv qo) := by
+        (⊤ \ ↑bhHkcN) (hardView γB m0) Acc (mvcc.rtTok γB P b rtx nm rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpec
   iintro %bk %key %Φ #HM #Hkey Ht HAU
@@ -1815,15 +1817,15 @@ private theorem rt_hardViewG (hUR : backend.readTx.UnsafeRange.specG (GF := GF) 
   wp_apply (rtUR_heldG hUR G γB P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil kn []
       DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit])) hci.1 (fun _ => iprop(True)))
       $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
-  icases rtHeld_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  icases rtHeldN_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeldN_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %HhR := fkRd_hkRdV γB P rv $$ Hfk
   unfold readAU
   imod HAU with ⟨%m, Hv, Hcl⟩
   iunfold hardView at Hv
   icases Hv with ⟨%em, %d, Hd, %hkm⟩
   subst em
-  icases rtHeld_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %ed⟩
+  icases rtHeldN_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %ed⟩
   subst ed
   have hv := vOf_meta_sel hci hks HhR hkm
   imod Hcl $$ [Hd] with HΨ
@@ -1835,14 +1837,14 @@ private theorem rt_hardViewG (hUR : backend.readTx.UnsafeRange.specG (GF := GF) 
   by_cases h0 : sel m = W64 0
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hvs⟩
+    imod kvsOutRd_nil _ nm rtx ks vs $$ Hout with ⟨-, #Hvs⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho]
     · simp only [metaValsA, ↓reduceIte]; iexact Hvs
     · iunfold mvcc.rtTok; iframe
   · simp only [h0, ↓reduceIte]
     iintro Hout
-    imod kvsOutRd_single _ γB.db rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
+    imod kvsOutRd_single _ nm rtx ks vs kn (u64Be (sel m)) $$ Hout with ⟨%ksl, %vsl, -, -, #Hvs, #Hrv1⟩
     iapply HΨ $$ %ks %vs
     isplitr [Hh Ho]
     · simp only [metaValsA, h0, ↓reduceIte]
@@ -1852,7 +1854,7 @@ private theorem rt_hardViewG (hUR : backend.readTx.UnsafeRange.specG (GF := GF) 
       iintro ⟨HA, Ht⟩
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
-      icases rtHeld_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
+      icases rtHeldN_read γB P b rtx rv qo vsl (u64Be (sel m)) $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hback⟩
       iexists dq
       iframe Hs
       iintro Hs
@@ -1889,7 +1891,7 @@ private theorem hardMetaBackendG (hRT : backend.backend.ReadTx.specG (GF := GF) 
     wp_apply (hRL G γB P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho]
       as ⟨%rtx, %rv, Hh, Ho⟩
     iapply HΦ'
-    iexists (mvcc.rtTok γB P b rtx rv rdOpen)
+    iexists (mvcc.rtTok γB P b rtx nm rv rdOpen)
     isplitl [Hh Ho]; · iunfold mvcc.rtTok; iframe
     isplitr
     · iunfold metaReader
