@@ -1186,3 +1186,11 @@ files (plus the notes).
 The upper end is above the 2,000-line stage bound, so stage 2 is reported before building. Stage 3 (`finishDefrag`'s
 crash path 900–1500, the mode-generic `defrag*`/`Defrag` 500–900) is unchanged from the plan. Whole 2b-3, with step 0 as
 built: about 250 + 1700 + 1900 ≈ 3850 lines (range 2750–4950).
+
+**Step 0's checks (2026-12-19).** Full VM build green (79085 jobs). Gates: all pass except the four VM-only ones
+(ufwrite, iris-premise, models-stuck, premisefix), which pass locally. tier, api, gen-init, copy-part, goose `--check`:
+pass. No `sorry` or `axiom` added. `axdiff` (`19ec78b4f3d` → HEAD): no axiom text and no axiom-named `.spec` changed
+(590 axioms); none mentions a changed definition (`openSeedMd`, `pendingMd`, `restartPendingMd`, `freshPendingMd`,
+`runHB(At)`, `runCrashB`, `recHB`, `recSlotB`, `dataBodyB`, `bornROpenF`, `backendB`, `runPinB`, `ropenPinB`) or the new
+`gqOf`/`tokQ`. **Fingerprints: none changed** (tcb: matches `etc/tcb-baseline.txt`, 310 axioms; no CHANGED/NEW/GONE),
+so nothing to re-record.
