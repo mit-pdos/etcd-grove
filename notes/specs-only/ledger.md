@@ -60786,3 +60786,38 @@ Decision: approved (coordinator-E, #92, 2026-12-18: "B3 … fine"); applied, unt
 
 Decision: approved (coordinator-E, #92, 2026-12-18: "bbolt `Open` with a caller's `OpenFile` … fine … generalized
 without weakening: the `func.nil` case stays exactly as it is"); applied, untrusted.
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B5 built: `createDefragTmpDB` takes any share of the call permission; `os.OpenFile.specCreateExclS(nc)`'s and `os.CreateTemp.spec`'s success arms give the path's fitting (`PathFits`) (branch `defrag-2abis/2026-12-18`; proposal B5 of "2a-bis proposals B4–B6")
+
+- **Specs.** `backend.backend.createDefragTmpDB.spec` (pre and post: `osCallPerm (callKey R d) qc`, a new binder `qc`;
+  success post: `PathFits (child d bn)`); `os.OpenFile.specCreateExclS`, `os.OpenFile.specCreateExclSnc`
+  (`Spec/os/OpenFileExclS.lean`) and `os.CreateTemp.spec` (`Spec/os/CreateTemp.lean`): the success arm's pure conjunct
+  gains `PathFits (child d b)` (`PathFits (child dir (os.tmpName pattern k))`). Internal (untrusted): the file
+  extension's proved lemmas `openCreateStep_cases` (its created-and-opened arm), `wp_osOpenCreateSQX` (its created
+  arm: `e = 0 → PathFits (child d b)`) and `wp_osOpenExclAbsentS` (the same), `GooseLang/Ext/Fs/TreeSharedCreate.lean`;
+  `wp_osOpenCreateSQ`'s statement unchanged (it drops the fact).
+- **Defect.** (share) `createDefragTmpDB.spec` took the whole call permission (`1`) of the directory, which its callers
+  hold only a share of (`dfgDir`'s `qr`, `bPath`'s `nameAtFQJ` share); every call it makes takes any share.
+  (`PathFits`) The defragmentation needs `PathFits tdbp` for `finishDefrag.spec`'s `nameAtFQ tdbp 1 it`, and nothing
+  stated it: the file system's open succeeds only on a path that fits (`GooseLang/Ext/Fs/Impl.lean`, `"Open"`: the
+  success arm's `PathFits p`), so the proved specs can say so.
+- **Change.** As above; each proof reads the fact off the semantics' open step (`openCreateStep_cases`), threaded
+  through the shared-mode step's result predicate `W` (`wp_osOpenCreateSQX`).
+- **Also on `createDefragTmpDB.spec`, found by its proof** (same entry, same approval scope; untrusted): (i) the binder
+  `[FsNoErrAll]` (as `finishDefrag.spec`'s; its callers hold the backend's instances through `onFs`): with it, the
+  name holding the file and `PathFits`, bbolt's `Open` cannot fail, so the error path's `temp.Close()` on a file `Open`
+  already closed is never reached; (ii) the success post's claim on the other temporary names is at some history
+  (`∃ h2, tmpNames j [bn] 1 h2`), not at `h`'s restriction: `os.CreateTemp`'s failed attempts may have created files
+  at other temporary names (its spec says so), so `h`'s restriction was unprovable. Its callers need only some
+  history (`defragBlocking`/`defragNonBlocking` return `∃ h', dfgDir path j h'`).
+- **Proof.** `createDefragTmpDB` proved (`backend__createDefragTmpDB.lean`), over `filepath.Dir`, `os.CreateTemp`,
+  `os.File.Name` and bbolt's `Open.spec` at the holder `file` (the closure's `ofRet` proved from `temp`'s persistent
+  points-to).
+- **Polarity.** Post-side strengthenings of proved specs: every consumer of the specs gets one more fact. No axiom
+  states or assumes `specCreateExclS(nc)` or `os.CreateTemp.spec` (they are proved, `Proof/os/OpenFileExclS.lean`,
+  `Proof/os/CreateTemp.lean`, and taken as hypotheses only by proofs: `CreateTempAttempt`, etcdapi's
+  `server.snapshot`/`SnapLemmas`, the backend). The semantics (`Impl.lean`) is unchanged.
+- **Crash and m1 files.** None touched.
+
+Decision: approved (coordinator-E, #92, 2026-12-18: "B5 approved … proved from the file-system semantics … not
+assumed"); applied, untrusted.

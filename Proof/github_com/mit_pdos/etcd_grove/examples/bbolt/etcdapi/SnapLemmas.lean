@@ -510,7 +510,7 @@ theorem wp_createSnap
   ihave Ho := os.crOut_join j snapName h1 oc $$ [$Ho1 $Ho2]
   rcases oc with _ | ⟨x, s0, i⟩
   · icases Hr with (⟨%fd, %x, %s0, %i, %hres, -, -, -⟩ | ⟨%herr, -⟩)
-    · obtain ⟨-, -, hc⟩ := hres
+    · obtain ⟨-, -, hc, -⟩ := hres
       cases hc
     iapply HΦ
     iframe Hp Hperm
@@ -526,7 +526,7 @@ theorem wp_createSnap
       some (.file i) := by
     simp [NamesH.log]
   icases Hr with (⟨%fd, %x', %s', %i', %hres, Hf, Hoff, Hfd⟩ | ⟨%herr, -⟩)
-  · obtain ⟨rfl, hfd0, hc⟩ := hres
+  · obtain ⟨rfl, hfd0, hc, -⟩ := hres
     cases hc
     iapply HΦ
     iframe Hp Hperm

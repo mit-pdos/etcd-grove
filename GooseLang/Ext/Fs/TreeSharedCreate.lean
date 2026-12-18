@@ -148,7 +148,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
         fds := <[fd := openFd i fl]> (st.metaEnd k).proc.fds }) ∨
     (st.tree.entry j b = none ∧ PathFits b ∧ ∃ e : w64, e ≠ 0 ∧ e' = osRes (#(-1 : w64)) e ∧
       st' = createdSt st k j b s0) ∨
-    (st.tree.entry j b = none ∧ PathFits b ∧ ∃ fd, FdFree st fd ∧ e' = osRes (#fd) 0 ∧
+    (st.tree.entry j b = none ∧ PathFits b ∧ PathFits (child d b) ∧ ∃ fd, FdFree st fd ∧ e' = osRes (#fd) 0 ∧
       st' = (createdSt st k j b s0).setProc { (createdSt st k j b s0).proc with
         fds := <[fd := openFd st.fs.nextIno fl]> (createdSt st k j b s0).proc.fds }) := by
   simp only [IsFsStep] at Hst
@@ -170,7 +170,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
       obtain ⟨-, j', b', hp', rfl, rfl⟩ := heff
       rw [hpar] at hp'; cases hp'
       right; right; right
-      refine ⟨rfl, pathFits_of_parent hfp hpar, fd, hfree, rfl, ?_⟩
+      refine ⟨rfl, pathFits_of_parent hfp hpar, hfp, fd, hfree, rfl, ?_⟩
       rw [hst]; rfl
     | some n =>
       rw [hen] at heff
@@ -275,7 +275,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
       (∀ fd : w64, ∀ e : w64, ⌜e ≠ 0 → Pe e⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
         ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
-         (⌜h.cur !! b = none⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
+         (⌜h.cur !! b = none ∧ (e = 0 → PathFits (child d b))⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
             osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
             osMeta (L := L) i (DFrac.own 1) newMeta ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
@@ -289,7 +289,8 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
   let cl : List ClaimW := [(j, .only [b], h, ∅)]
   let curF : Nat → ClaimW → Ents := fun n _ => <[b := .file n]> h.cur
   let W : val → Bool → Prop := fun w lg =>
-    ∃ fd e : w64, w = PairV (#fd) (#e) ∧ (lg = true → h.cur !! b = none) ∧ (e ≠ 0 → Pe e)
+    ∃ fd e : w64, w = PairV (#fd) (#e) ∧ (lg = true → h.cur !! b = none) ∧ (e ≠ 0 → Pe e) ∧
+      (lg = true → e = 0 → PathFits (child d b))
   have hentE : ∀ st, ClaimsAt st cl → st.tree.entry j b = h.cur !! b := fun st hat =>
     hat.ent _ (List.mem_singleton_self _) b hbN
   have hndE : ∀ st, ClaimsAt st cl → ∀ J, st.tree.entry j b ≠ some (.dir J) := by
@@ -322,18 +323,20 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
     intro st e' st' hw _ hcall _ hp hat Hst Hsem
     have hPe := hpe st e' st' hw hcall hp (hentE st hat) Hst Hsem
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, hfb, e, -, rfl, rfl⟩ | ⟨hen, hfb, fd, hfree, rfl, rfl⟩
+      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, hfb, e, he0, rfl, rfl⟩ |
+        ⟨hen, hfb, hfit, fd, hfree, rfl, rfl⟩
     · exact ⟨_, rfl, fsTreeWf_metaEnd hw k,
-        .inl ⟨endedT_metaEnd st k, _, _, rfl, (fun h => by cases h), hPe _ _ rfl⟩⟩
+        .inl ⟨endedT_metaEnd st k, _, _, rfl, (fun h => by cases h), hPe _ _ rfl, fun h => by cases h⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_metaEnd hw k) hfree.2.2.1,
-        .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, (fun h => by cases h), fun h => absurd rfl h⟩⟩
+        .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, (fun h => by cases h), fun h => absurd rfl h,
+          fun h => by cases h⟩⟩
     · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb,
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
-          hPe _ _ rfl⟩⟩
+          hPe _ _ rfl, fun _ h => absurd h he0⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb)
           (createdSt_dfds_none hfree.2.2.1),
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
-          fun h => absurd rfl h⟩⟩
+          fun h => absurd rfl h, fun _ _ => hfit⟩⟩
   have hworld : ∀ st e' st' (hh hh' : GMap Loc (NonAtomic val)) Γb Γm Γf Γt w lg, FsTreeWf st →
       st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
       (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R (child d b) → k' = k) →
@@ -346,7 +349,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
         osWorld (L := L) st' Γb' Γm' Γf' Γt' hh' ∗ ocGift (L := L) fl h.cur b st.fs.nextIno w lg := by
     intro st e' st' hh hh' Γb Γm Γf Γt w lg hw _ hcall _ hp hat Hst hew _ hend hlog Hr Hfr
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, -, e, he, rfl, rfl⟩ | ⟨hen, -, fd, hfree, rfl, rfl⟩
+      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, -, e, he, rfl, rfl⟩ | ⟨hen, -, -, fd, hfree, rfl, rfl⟩
     · cases lg with
       | true => exact absurd (hlog rfl) (fun h' => not_loggedT_same h' rfl)
       | false =>
@@ -499,7 +502,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
   · iapply (BigSepL.bigSepL_singleton).2; iexact Hn
   iintro %w Hq Hp Hpost
   icases Hpost with (⟨%hW, ⟨%n, HG⟩, Hl⟩ | ⟨%hW, %n, %x, HG, Hlg, Hl, -⟩)
-  · obtain ⟨fd, e, rfl, -, hPe⟩ := hW
+  · obtain ⟨fd, e, rfl, -, hPe, -⟩ := hW
     unfold ocGift
     icases HG with ⟨%fd', %e', %hfe, HG⟩
     injection hfe with h1 h2
@@ -521,7 +524,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
       isplitr
       · ipureintro; exact hf
       iapply (BigSepL.bigSepL_singleton).1 $$ Hl
-  · obtain ⟨fd, e, rfl, hnone, hPe⟩ := hW
+  · obtain ⟨fd, e, rfl, hnone, hPe, hfit⟩ := hW
     unfold ocGift
     icases HG with ⟨%fd', %e', %hfe, HG⟩
     injection hfe with h1 h2
@@ -532,7 +535,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
       iapply HΦ $$ %fd %e %hPe Hq Hp
       iright; ileft
       isplitr
-      · ipureintro; exact hnone rfl
+      · ipureintro; exact ⟨hnone rfl, hfit rfl⟩
       iexists x, n
       isplitl [Hlg]
       · iexact Hlg
@@ -567,8 +570,16 @@ theorem wp_osOpenCreateSQ (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h
          (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h)) -∗
         Φ (PairV (#fd) (#e))) -∗
       WP (ExternalOp fsExt.name "Open" (Val (PairV (osTokV k) (PairV (#(child d b)) (#fl)))))
-        @ s; E {{ Φ }} :=
-  wp_osOpenCreateSQX R d b j dq h k s0 q fl (.inl hfl) hcr htr hb hnd hs hE hE' Φ Pe hpe
+        @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_osOpenCreateSQX R d b j dq h k s0 q fl (.inl hfl) hcr htr hb hnd hs hE hE' Φ Pe hpe
+    $$ Hinv Hsi Hp Hn Hk
+  iintro %fd %e %hpe' Hq Hp Hr
+  iapply HΦ $$ %fd %e %hpe' Hq Hp
+  icases Hr with (H1 | ⟨⟨%hn, -⟩, H2⟩ | H3)
+  · ileft; iexact H1
+  · iright; ileft; iframe H2; ipureintro; exact hn
+  · iright; iright; iexact H3
 
 /-- **`open(2)` with `O_CREAT|O_EXCL` of `d/b`, `b` holding nothing** (shared mode, the claim whole;
 `OpenExclOk`): as `wp_osOpenCreateS'`, the name absent. -/
@@ -579,7 +590,7 @@ theorem wp_osOpenExclAbsentS (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac)
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
       osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
       (∀ fd : w64, ∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
-        ((∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
+        ((∃ x i, ⌜e = 0 → PathFits (child d b)⌝ ∗ osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
             osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
             osMeta (L := L) i (DFrac.own 1) newMeta ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
@@ -593,9 +604,9 @@ theorem wp_osOpenExclAbsentS (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac)
     (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) $$ Hinv Hsi Hp Hn Hk
   iintro %fd %e - Hq Hp Hr
   iapply HΦ $$ %fd %e Hq Hp
-  icases Hr with (⟨%i, %hi, -⟩ | ⟨-, Hr⟩ | Hr)
+  icases Hr with (⟨%i, %hi, -⟩ | ⟨⟨-, %hfit⟩, %x, %i, Hr⟩ | Hr)
   · rw [hn] at hi; cases hi
-  · ileft; iexact Hr
+  · ileft; iexists x, i; iframe Hr; ipureintro; exact hfit
   · iright; iexact Hr
 
 theorem wp_osOpenCreateS' (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
