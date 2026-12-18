@@ -686,6 +686,8 @@ REUSES = {"--server": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link"],
 # The modules a mode imports beside its proofs (its package's translation, through its `Base`,
 # while no proof of the package is linked yet: the v3rpc package's unit 0).
 EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
+                 # (#92 landing 2a) the file extension's `os.RemoveAll` (`cleanupTmpDB`, an `=` callee)
+                 "--backend": ["Proof.os.RemoveAllSub"],
                  # (etcd-dist D2) Perennial's results the member ids' proofs take (`=` callees), net/http's
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
@@ -858,6 +860,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSn
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
+# (defrag landing 2a, 2026-12-18) the backend's `syncParentDir`: the same callees, as terms (`=`)
+EXTRA_IMPORTS.setdefault("--backend", []).extend(["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
+                              "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"])
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
 # (#37 IRR step 2a-ii, 2026-12-05) `proto.Unmarshal` at `InternalRaftRequest` over the instance's linked decoder

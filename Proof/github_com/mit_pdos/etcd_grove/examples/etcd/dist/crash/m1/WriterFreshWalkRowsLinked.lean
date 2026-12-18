@@ -71,7 +71,7 @@ def freshWalkRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     plHook d.γB func.nil ∗ rbOwnIn d.γB (fun _ => True)
       (if fin then schema.withMemBkts (rbData d.P D) else rbData d.P D) ∗
     backendReaderTokens rdSlotsN d.γB d.P d.be ∗ dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗
-    srSlot d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗ okCl d.γB d.P D ∗
+    srSlot d.γB d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗ okCl d.γB d.P D ∗
     (if fin then monoNatLbOwn g.γb 2 else backend.wbTok d.γB))
 
 /-- These two extra linear resources travel to the open with the initial link. -/

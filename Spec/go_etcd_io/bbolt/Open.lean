@@ -45,6 +45,8 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   (`boltIno γ i`, `crIno b h oc i`: the file the name held, or the one `os.OpenFile` created, outcome `oc`),
   and `openGot`; on an error, when the name held no directory, `¬ FsNoErr ∨ ¬ PathFits (child d b)` (a step of the file model failed in a
   way `NoIoErr`/`NoMapLockErr` exclude, `Fs.fsNoErr_of`; or the path does not fit, wal-fsfix 2026-11-20).
+  (2026-12-18, #92 landing 2a) The database's name records the path it was opened at (`γ.path = d/b`),
+  which `DB.Path` returns (`DB.Path.spec`).
   The bounds the owner needs (`notes/bounds-plan.md`, B1): fewer than `2 ^ 30 - 1` live threads
   (`mmaplock` admits `2 ^ 30 - 1` readers: a slot for each read transaction, lent for the reader's
   level-`l` token, and the writer's spare for `freepages`' read transaction), and a receipt bound of at
@@ -112,7 +114,8 @@ abbrev Open.spec : Prop :=
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       (∃ oc : Option (Nat × Nat × Ino), openOut hd j b h oc ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
-            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i ∧ openFits hd (child d b)⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D) ∨
+            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i ∧ openFits hd (child d b) ∧ γ.path = child d b⌝ ∗
+            isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D) ∨
          ⌜err ≠ GoInterface.nil ∧
            ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}
 

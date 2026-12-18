@@ -341,17 +341,30 @@ def safeRv (P : BParams) (rv : RView) : Prop :=
   ∀ n i, P.BT.lookup n = some i → P.SB n = true → ∀ (kc vc : GoString) (e : Ent),
     (bktOf rv.1 n).lookup kc = some vc → e ∈ bkOf rv.2.bks i → strLt kc e.1
 
+/-- (#92 landing 2a, ledger 2026-12-18) **The writer's contents keep and append to the committed safe-range
+buckets**: on each safe-range bucket, a committed entry is in the writer's contents with its value, or was deleted
+since the open (`dl`); an entry of the writer's contents that is not committed is above every committed key (each
+put was: `UnsafePut`/`UnsafeSeqPut`'s premise). A commit makes both trivial. What a commit with the defragmentation
+mark set needs (`markFacts`). -/
+def sbKeep (P : BParams) (st : BSess) : Prop :=
+  ∀ n, P.SB n = true →
+    (∀ k v, (bktOf st.C n).lookup k = some v → (bktOf st.S n).lookup k = some v ∨ st.dl.lookup (n, k) ≠ none) ∧
+    (∀ k v, (bktOf st.S n).lookup k = some v → (bktOf st.C n).lookup k = none →
+      ∀ kc vc, (bktOf st.C n).lookup kc = some vc → strLt kc k)
+
 /-- The safe-range discipline on the batch state, for every safe-range bucket (name `n`, id
 `i`): the readers' state is safe (`safeRv`), and every committed key is below every key of the
-write buffer (each put was above the committed keys: `UnsafeSeqPut`'s premise). Until the
+write buffer (each put was above the committed keys: `UnsafeSeqPut`'s premise); and (#92 landing 2a) the writer's
+contents keep and append to the committed safe-range buckets (`sbKeep`). Until the
 backend-compaction stage (its thin-view Draft round, 2026-10-29) also "every committed key is in the
 writer's contents" (no deletes in safe-range buckets): compaction deletes committed keys of `Key`,
 so the put's premise names the committed keys itself. -/
 def safeSt (P : BParams) (st : BSess) : Prop :=
   safeRv P (st.C, st.R) ∧
-  ∀ n i, P.BT.lookup n = some i → P.SB n = true →
+  (∀ n i, P.BT.lookup n = some i → P.SB n = true →
     ∀ (kc vc : GoString) (e : Ent), (bktOf st.C n).lookup kc = some vc →
-      e ∈ bkOf st.W.bks i → strLt kc e.1
+      e ∈ bkOf st.W.bks i → strLt kc e.1) ∧
+  sbKeep P st
 
 /-- (I-L) **The write buffer's hook keys hold the writer's values**: every entry of a hook's own key
 (`P.hk`) in the write buffer is the writer's contents' value of that key (a put writes both at once; a

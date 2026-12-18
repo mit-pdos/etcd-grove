@@ -56,7 +56,7 @@ def mvccPreOpenWand (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data) (L : mvcc.Log)
     (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
   iprop(□ (∀ γ b', mvcc.keySized γ bk.P b') ∗ mvcc.api.mvccImage D L c u ∗
     isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk bk.be Pr ∗ rdPool bk.γB bk.P bk.be ∗
-    rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
+    rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.γB bk.be ∗
     mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
     □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ mvcc.api.storageRest (mvcc.api.etcdStorage bk) ={⊤}=∗
     mvcc.prStamp bk.gx Pr ∗ mvcc.api.mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)

@@ -143,7 +143,7 @@ def bnsOf (gs : List GName) (l : Nat) : BNs :=
    gs.getD 24 default, gs.getD 25 default, gs.getD 26 default, gs.getD 27 default,
    ⟨gs.getD 28 default, gs.getD 29 default, gs.getD 30 default, gs.getD 31 default⟩, l⟩
 
-/-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl⟩` is the database's `BoltName`). -/
+/-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl, path⟩` is the database's `BoltName`). -/
 def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
     B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn, B.wr, B.wtk, B.wq,

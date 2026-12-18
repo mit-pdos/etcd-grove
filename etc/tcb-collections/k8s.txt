@@ -9,12 +9,12 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 10853233041461387869
+axiom Client.Close.implOk 8520184614700237474
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 89589163676561964
-axiom grpc.WithKeepaliveParams.wp_proof 4274059205784453095
+axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
+axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
 axiom klog.Verbose.Infof.implOk 11012820727328690850
@@ -36,8 +36,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 3842283346121893238
-axiom pbTxnResponseT_reg 1878831828882872173
+axiom pbTxnRequestT_reg 10937605886888505431
+axiom pbTxnResponseT_reg 4744793367167775268
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 16798034495821441373

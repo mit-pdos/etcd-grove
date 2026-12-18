@@ -100,12 +100,13 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   · rw [schema.rbPut_tracked _ _ _ _ hRBm]
     iapply (backend.rbPart_congr _ _ (backend.rbData d.P st.S) bk (fun n hn => Hag n hn)).2 $$ Hm
   ihave Hdlp := backend.dlPut_other (GF := GF) d.γB d.P mvcc.membersBI.name hSBm
-  have hDel' := hDel d.γB d.P W P Pr d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
+  ihave Hsrd := backend.srdPut_other (GF := GF) d.γB d.P d.be mvcc.membersBI.name 1 hSBm
+  have hDel' := hDel d.γB d.P W P Pr d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true 1
     hm (by omega) (schema.kb_hk d _ _ (by decide))
     (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
     (fun h => absurd h (by rw [hSBm]; decide)) false false (_hkc := by decide)
   simp only [↓reduceIte] at hDel'
-  wp_apply hDel' $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hm $Hdlp] as ⟨Hl, -, Hm, -⟩
+  wp_apply hDel' $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hm $Hdlp $Hsrd] as ⟨Hl, -, Hm, -⟩
   -- the part of `members`, at the entry deleted
   have hl1 : ∀ n, n = mvcc.membersBI.name →
       (backend.rbData d.P (st.del mvcc.membersBI (types.idStr id) false).S).lookup n =

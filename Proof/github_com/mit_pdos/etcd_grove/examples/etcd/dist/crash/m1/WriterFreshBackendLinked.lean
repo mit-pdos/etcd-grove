@@ -199,7 +199,7 @@ def freshStorageReserve (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data)
     (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
   iprop(∀ (L : mvcc.Log) (c : Int) (u : Bool), □ (∀ γ b', mvcc.keySized γ bk.P b') ∗ mvccImage D L c u ∗
     backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ rdPool bk.γB bk.P bk.be ∗
-    rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
+    rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.γB bk.be ∗
     mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
     □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
     mvcc.prStamp bk.gx Pr ∗ mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
@@ -271,7 +271,7 @@ def freshBootBackendNew (G : BNames → Data → IProp GF)
     isStopChansMG (G d.γB) d.γB d.P (mvccW d.gx) Pk d.be t Pr ∗ bootLeft N d.γB ∗
     freshStorageReserve {d with cm := true} Pk D Pr ∗ plHook d.γB func.nil ∗
     rbOwnIn d.γB (fun _ => True) (rbData d.P D) ∗ backendReaderTokens rdSlotsN d.γB d.P d.be ∗
-    dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗ srSlot d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗
+    dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗ srSlot d.γB d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗
     okCl d.γB d.P D ∗ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
 
 end etcd_dist.Skel

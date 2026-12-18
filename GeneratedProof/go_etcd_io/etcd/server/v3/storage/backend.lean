@@ -10,6 +10,7 @@ public import GeneratedProof.github_com.dustin.go_humanize
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.go_etcd_io.bbolt
 public import GeneratedProof.go_etcd_io.bbolt.errors
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.verify
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.hash.crc32

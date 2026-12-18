@@ -1,0 +1,65 @@
+/-
+`os.CreateTemp(dir, pattern)` (`os/tempfile.go:35`, Go's own code, translated since 2026-12-18 over the
+model of `OpenFile`; etcd's `backend.createDefragTmpDB`, `CreateTemp(filepath.Dir(path), "db.tmp.*")`, and
+snap's `SaveDBFrom`, `CreateTemp(s.dir, "tmp")`), in the tree's shared mode
+(`GooseLang/Ext/Fs/TreeShared.lean`), of a directory `dir` (not empty, not ending with `/`: `TempDir` and
+`dir + name` are not covered) and a pattern without `/` (whose error `errPatternHasSeparator` is not
+covered) or NUL. It tries `dir/tmpName pattern k` (`os.tmpName`: the pattern's prefix and suffix around
+the decimal digits of `nextRandom`'s `k < 2^32`) with `OpenFile(name, O_RDWR|O_CREATE|O_EXCL, 0600)`
+(`os.OpenFile.specCreateExclS`, one attempt at a time: `os.wp_openExclIn`) until an attempt fails with
+something else than `EEXIST`/`ENOTEMPTY` (`IsExist`), or 10000 retries.
+
+The caller holds the whole claim on names `N` of `dir`'s directory `j`, `N` holding every name the call
+may try; it gets it back at a state `h'` whose names other than those are as in `h`. On success, a fresh
+`*os.File` on a fresh fd, at offset 0, read-write (`openFd` of `O_RDWR|O_CREATE|O_EXCL|O_CLOEXEC`), on a
+new empty file `i` (`osMeta i … newMeta`) at one of the names (`tmpName pattern k`), whose create is
+logged (`osLogged x (crEnt …)`). On failure, an error `fmt` formats (the last attempt's `*PathError`, or
+`&PathError{"createtemp", prefix+"*"+suffix, ErrExist}` after 10000 retries). **A failure does not mean that
+nothing was created**: as `specCreateExclS`'s, an attempt may have created its file and failed (an `EINTR`
+and a failing retry), and earlier attempts may have; `h'` records what they did. Proved in
+`Proof/os/CreateTemp.lean`. Lean-first.
+-/
+module
+
+public import Spec.os.OpenFileExclS
+public import Spec.os.prefixAndSuffix
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+open Fs
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [os.Assumptions]
+
+/-- See the file header. -/
+abbrev os.CreateTemp.spec : Prop :=
+  ∀ (dir pattern : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet) (h : NamesH),
+  dir ≠ [] → dir.getLast? ≠ some slashB → slashB ∉ pattern → nulB ∉ pattern →
+  (∀ k : w64, k.toNat < 2 ^ 32 → N.Mem (os.tmpName pattern k)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R dir dq j ∗
+      osCallPerm (callKey R dir) qc ∗ osNames j N (DFrac.own 1) h }}
+    (App (App (Val (@! os.CreateTemp)) (Val #dir)) (Val #pattern))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗
+      ∃ h', osNames j N (DFrac.own 1) h' ∗
+        ⌜∀ b, (∀ k : w64, k.toNat < 2 ^ 32 → b ≠ os.tmpName pattern k) → h'.cur !! b = h.cur !! b⌝ ∗
+        ((∃ (k fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ k.toNat < 2 ^ 32 ∧ 0 ≤ fd.toInt ∧
+              h'.cur !! os.tmpName pattern k = some (.file i)⌝ ∗
+            osLogged x (crEnt j (os.tmpName pattern k) i s) ∗ osMeta i (DFrac.own 1) newMeta ∗
+            os.ownFile f fd (child dir (os.tmpName pattern k)) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
+            osFd fd (DFrac.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

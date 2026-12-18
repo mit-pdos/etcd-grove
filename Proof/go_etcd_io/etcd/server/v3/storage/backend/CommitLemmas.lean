@@ -298,7 +298,14 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
       · exact h.symm
       · rw [h]; exact hpc' hp
     have hsafe : safeSt P (commitSt st' C' tx' cnt') := by
-      refine ⟨?_, fun n i hn hsb => ?_⟩
+      refine ⟨?_, fun n i hn hsb => ?_, ?_⟩
+      rotate_left 2
+      · -- (#92 landing 2a) the writer's contents are the committed data
+        intro n _
+        show (∀ k v, (bktOf C' n).lookup k = some v → (bktOf st'.S n).lookup k = some v ∨ _) ∧
+          (∀ k v, (bktOf st'.S n).lookup k = some v → (bktOf C' n).lookup k = none → _)
+        rw [hSC']
+        exact ⟨fun k v hv => Or.inl hv, fun k v hv hn => by rw [hv] at hn; cases hn⟩
       · intro n i _ _ kc vc e _ he
         exact absurd he (by show e ∉ bkOf (bksReset st'.R.bks) i; rw [bkOf_bksResetC]; simp)
       · intro kc vc e _ he

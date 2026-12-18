@@ -55,6 +55,7 @@ strings_ToLower:
 verify_Verify: verify_IsVerificationEnabled
 zap_Error:
 zap_Logger__Fatal: pool_Pool__Get os_Exit
+zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 zap_Logger__Panic: pool_Pool__Get
 zap_NewNop:
 zap_String:
@@ -199,3 +200,25 @@ verifyBulkCopyConsistency: verify_Verify
 # (defrag plan step 2, 2026-12-17) the stop-the-world catch-up (the live `Begin(false)` is a parameter of its spec)
 catchUpDefrag: verifyBulkCopyConsistency bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket isRegisteredSafeRangeBucket bbolt_Bucket__Cursor bbolt_Cursor__Seek =_root_.Perennial.bytes.wp_Equal bbolt_Tx__Commit bbolt_Bucket__Put bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Tx__Rollback
 defragdbAndTrackLastKeys: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket isRegisteredSafeRangeBucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit bbolt_Tx__Rollback =_root_.Perennial.bytes.wp_Clone bbolt_DB__Sync
+# (defrag landing 2a, 2026-12-18) the parent directory's fsync after the swap's rename (`fileutil.syncDir`'s code, of
+# `filepath.Dir(path)`): `filepath.Dir` (the part's translation, its chain linked here as in the server's list),
+# `fileutil.OpenDir` and `Fsync`'s directory spec (the os proofs taken as terms: their specs bind the file extension's
+# instances)
+filepathlite_IsPathSeparator:
+filepathlite_volumeNameLen:
+filepathlite_FromSlash:
+filepathlite_lazybuf__index:
+filepathlite_lazybuf__append:
+filepathlite_lazybuf__string:
+filepathlite_postClean:
+filepathlite_Clean: filepathlite_lazybuf__index filepathlite_lazybuf__append filepathlite_lazybuf__string filepathlite_IsPathSeparator filepathlite_volumeNameLen filepathlite_postClean filepathlite_FromSlash
+filepathlite_VolumeName: filepathlite_volumeNameLen filepathlite_FromSlash
+filepathlite_Dir: filepathlite_VolumeName filepathlite_IsPathSeparator filepathlite_Clean
+filepath_Dir: filepathlite_Dir
+syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
+defragdb: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit bbolt_Tx__Rollback
+backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap_String zap_Error zap_Logger__Error
+zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+time_Duration__Seconds_ptr:
+os_Rename:
+backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since time_Duration__Seconds_ptr zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes

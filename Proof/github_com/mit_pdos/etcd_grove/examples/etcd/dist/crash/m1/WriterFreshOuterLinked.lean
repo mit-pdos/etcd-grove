@@ -76,7 +76,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       (freshRestPr γr k0 γA.ph.ls lw gr) ∗
     plHook d.γB func.nil ∗ rbOwnIn d.γB (fun _ => True) (rbData d.P D) ∗
     backendReaderTokens rdSlotsN d.γB d.P d.be ∗ dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗
-    srSlot d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗ okCl d.γB d.P D ∗ backend.wbTok d.γB)
+    srSlot d.γB d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗ okCl d.γB d.P D ∗ backend.wbTok d.γB)
 
 /-- Establish the selected owner's running file state for either an
 existing pre-create file or an absent file created by this invocation. -/

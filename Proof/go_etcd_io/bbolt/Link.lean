@@ -72,6 +72,7 @@ public import Proof.go_etcd_io.bbolt.DB__Begin
 public import Proof.go_etcd_io.bbolt.DB__Begin_err
 public import Proof.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.DB__Info
+public import Proof.go_etcd_io.bbolt.DB__Path
 public import Proof.go_etcd_io.bbolt.DB__Stats
 public import Proof.go_etcd_io.bbolt.DB__Sync
 public import Proof.go_etcd_io.bbolt.DB__View
@@ -1146,13 +1147,21 @@ theorem wp_fdatasync :
     _root_.Perennial.EtcdGrove.bbolt.fdatasync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Fdatasync _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
 
+theorem DB.wp_close_closed :
+    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
+
 theorem DB.wp_Close :
     _root_.Perennial.EtcdGrove.bbolt.DB.Close.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_ownedNoErrM _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
+  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_ownedNoErrM _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_closed
 
 theorem DB.wp_Info :
     _root_.Perennial.EtcdGrove.bbolt.DB.Info.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Info.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert
+
+theorem DB.wp_Path :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Path.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Path.wp_proof
 
 theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=
@@ -1181,10 +1190,6 @@ theorem DB.wp_View [HasExt reflectExt] :
 theorem DB.wp_beginTx_s :
     _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
-
-theorem DB.wp_close_closed :
-    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
 
 theorem Tx.wp_forEachPage_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.forEachPage_r.spec (GF := GF) (hG := hG) :=

@@ -50,7 +50,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proofG
   ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
   ihave #Hreq := commitReqD_of_commitReqG G γ P Pk Pkh Sv b X Y $$ Hreq
   wp_apply (hC G γ P W Pk Pkh Sv Pr Hk b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-      CoPset.subseteq_top) $$ [$Hl $HG $HWR $HPr Ho Hq HX HWv]
+      CoPset.subseteq_top (fun _ => rfl)) $$ [$Hl $HG $HWR $HPr Ho Hq HX HWv]
     as ⟨HY, -, HWR, -, -, Hpost, HWv⟩
   · iframe #
     isplitr
@@ -66,6 +66,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proofG
     · ipureintro; exact Hfo.1.2.2.2.2.1
     unfold payIn
     simp only [↓reduceIte]
+    try rw [if_pos rfl]
     isplitl [Ho Hq]
     · isplitl [Ho]
       · iexact Ho
@@ -115,7 +116,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
   ihave #Hreq := commitReqD_of_commitReq γ P Pk Pkh Sv b X Y $$ Hreq
   -- (D11 (b) layer 2) the stop's commit reads the lock's `Pr`; the stop's `Unlock` drops it (packet §10.2)
   wp_apply (hC γ P W Pk Pkh Sv Pr Hk b t rt st false true 0 0 X (fun _ => Y) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-      CoPset.subseteq_top) $$ [$Hl $HWR $HPr Ho Hq HX HWv]
+      CoPset.subseteq_top (fun _ => rfl)) $$ [$Hl $HWR $HPr Ho Hq HX HWv]
     as ⟨HY, -, HWR, -, -, Hpost, HWv⟩
   · iframe #
     isplitr
@@ -131,6 +132,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     · ipureintro; exact Hfo.1.2.2.2.2.1
     unfold payIn
     simp only [↓reduceIte]
+    try rw [if_pos rfl]
     isplitl [Ho Hq]
     · isplitl [Ho]
       · iexact Ho

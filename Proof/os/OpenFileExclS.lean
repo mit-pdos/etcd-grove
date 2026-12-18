@@ -105,7 +105,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           try wp_auto
           wp_apply os.wp_modelErrno
           try wp_auto
-          wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -115,9 +115,12 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           isplitr
           · ipureintro; intro hne; exact absurd rfl hne
           iright
+          ihave %hne := os.errnoPathErr_ne _ _ $$ Hok
           isplitr
-          · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          · ipureintro; exact ⟨hne, rfl⟩
+          iexists e
+          iframe Hok
+          ipureintro; exact he0
         · obtain ⟨rfl, hfd0⟩ := he
           try wp_auto
           os_newfile
@@ -178,7 +181,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           try wp_auto
           wp_apply os.wp_modelErrno
           try wp_auto
-          wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -190,9 +193,12 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           isplitr
           · ipureintro; intro _; rfl
           iright
+          ihave %hne := os.errnoPathErr_ne _ _ $$ Hok
           isplitr
-          · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          · ipureintro; exact ⟨hne, rfl⟩
+          iexists e
+          iframe Hok
+          ipureintro; exact he0
     | some n =>
       iapply wp_osOpenExclSN_exists R d b j (.only [b]) dq (DFrac.own 1) h t s0 qc fl hfl hb hbN
         (by rw [hcur]; nofun) osN_sub_au osShN_sub_au $$ Hos Hsi Hp Hw Hk
@@ -222,7 +228,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
         try wp_auto
         wp_apply os.wp_modelErrno
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -234,9 +240,12 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
         isplitr
         · ipureintro; intro _; rfl
         iright
+        ihave %hne := os.errnoPathErr_ne _ _ $$ Hok
         isplitr
-        · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        · ipureintro; exact ⟨hne, rfl⟩
+        iexists e
+        iframe Hok
+        ipureintro; exact he0
   · -- the file was created by an earlier attempt: the retry fails
     obtain ⟨x, sx, i⟩ := xs
     have hi : (h.log x (crEnt j b i sx) (<[b := .file i]> h.cur)).cur !! b = some (.file i) := by
@@ -264,7 +273,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
     try wp_auto
     wp_apply os.wp_modelErrno
     try wp_auto
-    wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+    wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
     try wp_auto
     wp_for_post
     iapply HΦ
@@ -274,9 +283,12 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
     isplitr
     · ipureintro; intro hne; exact absurd hc.1 hne
     iright
+    ihave %hne := os.errnoPathErr_ne _ _ $$ Hok
     isplitr
-    · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-    iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+    · ipureintro; exact ⟨hne, rfl⟩
+    iexists e
+    iframe Hok
+    ipureintro; exact he0
 
 /-- **`specCreateExclS`**: `specCreateExclSnc`, an `osAU` being an `osAUnc` (`osAU_osAUnc`). -/
 theorem os.OpenFile.wp_proofCreateExclS : os.OpenFile.specCreateExclS (GF := GF) (hG := hG) := by

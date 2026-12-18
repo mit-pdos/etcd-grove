@@ -1,0 +1,53 @@
+/-
+`b.defragBlocking()` (`backend.go:646`; #92 landing 2a, plain mode): under the batch lock, `b.mu`'s write lock
+and `readTx`'s, it creates the temporary database, commits and stops the interval (`unsafeCommit(true)`, the
+keep-open stop), copies the live data (`defragdb`) and finishes (`finishDefrag`), or on the copy's error removes the
+temporary database and begins the transactions again. Called by `defrag` holding `b.defragMu`, whose resource
+`defragRes` (the locks' slots) it holds and gives back. Statement only: its proof waits on the open items of the
+ledger entry of 2026-12-18, "`finishDefrag`'s spec; the defragmentation's specs".
+
+Pre: the backend at its held resources (`isBackendS`), a share of the open flag (`bOpen`) and a write-back
+token (`wbTok`: the keep-open stop's payment, back after the defragmentation's `Unlock`), the defragmentation's
+facts (`defragOk`), the path claim on the database's file `bPath γ.db path` (the rename moves it to the new file), the
+plain mode's tag `bModeTag γ none` (**interim**, plain mode only: landing 2b removes it, the crash swap; ledger
+2026-12-18) and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
+back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
+readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
+counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Fs go_etcd_io.etcd.server.v3.storage.backend backend
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- See the file header. -/
+abbrev backend.backend.defragBlocking.spec : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
+    (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (Hk : Data → IProp GF) (b : Loc) (qo : Qp) (path : GoString) (j : Ino) (h : NamesH),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ bOpen γ qo ∗ wbTok γ ∗ defragOk γ P b ∗ defragRes γ P b ∗
+      bPath γ.db path ∗ bModeTag γ none ∗ dfgDir path j h }}
+    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragBlocking")) (Val #()))
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ wbTok γ ∗ defragRes γ P b ∗ bPath γ.db path ∗
+      ∃ h' : NamesH, dfgDir path j h' }}
+
+end spec
+
+end EtcdGrove
+end Perennial

@@ -75,15 +75,17 @@ translate = ["!*",
   "safeRangeBucketNames", "RegisterSafeRangeBucket", "isRegisteredSafeRangeBucket",
   "backend.Defrag", "backend.defrag", "backend.createDefragTmpDB", "backend.cleanupTmpDB",
   "backend.finishDefrag", "backend.defragBlocking", "backend.defragNonBlocking", "defragdb",
-  "defragdbAndTrackLastKeys", "catchUpDefrag", "verifyBulkCopyConsistency", "hashBucketUpToKey"]
+  "defragdbAndTrackLastKeys", "catchUpDefrag", "verifyBulkCopyConsistency", "hashBucketUpToKey",
+  # (defrag landing 2a, 2026-12-18) the parent directory's fsync after the swap's rename, over `fileutil`
+  "syncParentDir"]
 imports = ["!*", "bytes", "encoding/hex", "errors", "fmt", "io", "math", "sort", "sync", "sync/atomic", "syscall", "time",
   "go.uber.org/zap", "go.etcd.io/bbolt", "go.etcd.io/bbolt/errors",
   "go.etcd.io/etcd/client/pkg/v3/verify",
   "github.com/prometheus/client_golang/prometheus", "github.com/dustin/go-humanize",
   # (defrag plan step 2, 2026-12-17) the defragmentation's: the temporary file and the swap
-  # (`os`, `path/filepath`; `syncParentDir`, over `fileutil`, stays names only), `hashBucketUpToKey`'s
-  # checksum (`hash`, `hash/crc32`)
-  "os", "path/filepath", "hash", "hash/crc32"]
+  # (`os`, `path/filepath`), `hashBucketUpToKey`'s checksum (`hash`, `hash/crc32`); (defrag landing 2a,
+  # 2026-12-18) `syncParentDir`'s `fileutil` (`OpenDir`, `Fsync`)
+  "os", "path/filepath", "hash", "hash/crc32", "go.etcd.io/etcd/client/pkg/v3/fileutil"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

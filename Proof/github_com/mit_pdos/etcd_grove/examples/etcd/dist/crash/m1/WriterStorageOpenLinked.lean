@@ -31,7 +31,7 @@ theorem incomingPool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
         isStopChansM γ P (W γ) (Pk γ) b t (Pr γ)) ∗
       plHook γ func.nil ∗ rbOwnIn γ (fun _ => True) (rbData P D) ∗ rdAuth γ P b ∗
       bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ rdStock γ P b ∗
-      dlInit γ ∗ fkCl γ P D ∗ srSlot b := by
+      dlInit γ ∗ fkCl γ P D ∗ srSlot γ b := by
   unfold newPostKMGInH
   iintro ⟨#Hb, #Hsc, HK, Hv, Hh, Hrb, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
   imod rdToks_poolM hT E γ P b $$ Hrd with ⟨#Hp, Ha, Hst, H1⟩

@@ -228,7 +228,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.rabia.examples.rabianet (getIs
   have h28 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h3, h19, h12, h21, h11, h24, h25, h27, h6, h7, h15, True.intro⟩
+    exact ⟨h3, h17, h19, h12, h21, h11, h24, h25, h27, h6, h7, h15, h23, True.intro⟩
   have h29 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

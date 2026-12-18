@@ -21,7 +21,7 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom os.Getpagesize.implOk 3604972496480441888
+axiom os.Getpagesize.implOk 7272034589610022841
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.golang_org.x.sys.unix.Mlock.impl

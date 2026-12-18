@@ -94,20 +94,20 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       iinv Hinv with Hb Hclose
       try exact hE
       iunfold cmtBody at Hb
-      icases Hb with (⟨%Dc, >Hh, >#Hfk, Hregs⟩ | >#Hst)
+      icases Hb with (⟨%Dc, %dbm, >Hh, >#Hfk, Hregs, >Hdm⟩ | ⟨>#Hst, -⟩)
       rotate_left
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
-      iunfold dbHalf at Hh
-      icases Hh with ⟨%nm', Hh⟩
-      iunfold dbHalfN at Hh
-      icases Hh with ⟨%gd', Hc', %hgd', Hh⟩
+      -- (#92 landing 2a) not swapping: the reader's share of the current generation is at `some gd`
+      icases Hh with (Hh | ⟨Hsw, -, -⟩)
+      rotate_left
+      · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+        exact absurd Hag (Option.some_ne_none gd)
+      iunfold dbHalfAt at Hh
+      icases Hh with ⟨Hc', %hgd', Hh⟩
       icases genCur_agree' γ.db _ _ _ _ $$ [$Hgc $Hc'] with ⟨Hgc, Hc', %Hag⟩
-      have hge : gd' = gd := (Option.some.inj Hag).symm
-      rw [hge] at hgd'
+      have hge : dbm = gd := (Option.some.inj Hag).symm
       rw [hge]
-      obtain ⟨hn1, -⟩ := hgd'
-      rw [← hn1]
       isimp only [onFs_some hfs] at Hh
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
@@ -117,17 +117,17 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       isplit
       · iintro Hh
         imod Hcl with -
-        imod Hclose $$ [Hh Hc' Hregs] with -
+        imod Hclose $$ [Hh Hc' Hregs Hdm] with -
         · inext
           iunfold cmtBody
           ileft
-          iexists Dc
-          iframe Hregs Hfk
-          unfold dbHalf dbHalfN
-          iexists gd.names, gd
+          iexists Dc, gd
+          iframe Hregs Hfk Hdm
+          ileft
+          unfold dbHalfAt
           iframe Hc'
           isplitr
-          · ipureintro; exact ⟨rfl, hnsg⟩
+          · ipureintro; exact hnsg
           rw [onFs_some hfs]; iexact Hh
         imodintro
         iframe Hgc Hopen Hrg Hlc1 Hlc2
@@ -136,17 +136,17 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
         imod (reg_take γ P W Pk i n R Q Dc _) $$ [$Hrg $Hlb $Hlc1 $Hlc2 $Hregs] with ⟨Hregs, HR, %HQ⟩
         ihave HuD := Hu $$ %Dc
         imod HuD with HB
-        imod Hclose $$ [Hh Hc' Hregs] with -
+        imod Hclose $$ [Hh Hc' Hregs Hdm] with -
         · inext
           iunfold cmtBody
           ileft
-          iexists Dc
-          iframe Hregs Hfk
-          unfold dbHalf dbHalfN
-          iexists gd.names, gd
+          iexists Dc, gd
+          iframe Hregs Hfk Hdm
+          ileft
+          unfold dbHalfAt
           iframe Hc'
           isplitr
-          · ipureintro; exact ⟨rfl, hnsg⟩
+          · ipureintro; exact hnsg
           rw [onFs_some hfs]; iexact Hh
         imodintro
         iframe Hgc Hopen HR Hfk HB

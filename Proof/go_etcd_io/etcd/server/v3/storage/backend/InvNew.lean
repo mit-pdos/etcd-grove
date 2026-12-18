@@ -75,7 +75,7 @@ def newPost (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (
     -- (question 5's wiring, Q5-2, 2026-10-29) the safe-range slot (one reader's slot of
     -- `safeRangeDeleteMu`, from its zero value): what the compaction job's
     -- `LockForSafeRangeDelete` takes
-    srSlot b)
+    srSlot γ b)
 
 end preds
 
@@ -174,12 +174,21 @@ theorem hook_fresh_false (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (sto
       exfalso
       omega
   · simp only [↓reduceIte]
-    icases Hpay with ⟨Hp1, Hp2⟩
-    icombine Hp1 Hop as Hf
-    icombine Hf Hp2 gives %Hv2
-    exfalso
-    have := DFrac.valid_own_op Hv2.1
-    exact absurd this (by simp)
+    by_cases hm0 : m = 0
+    · rw [if_pos hm0]
+      icases Hpay with ⟨Hp1, Hp2⟩
+      icombine Hp1 Hop as Hf
+      icombine Hf Hp2 gives %Hv2
+      exfalso
+      have := DFrac.valid_own_op Hv2.1
+      exact absurd this (by simp)
+    · -- (#92 landing 2a) a keep-open stop: a write-back token too many
+      rw [if_neg hm0]
+      iunfold wbTok at Hpay
+      icombine Htoks Hpay as Ht
+      icombine Ha Ht gives %Hle2
+      exfalso
+      omega
 
 /-- `hook_fresh_false` with the payment rights of any backend with the same write-back and open
 names. -/
@@ -225,7 +234,7 @@ def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
   iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag, at `0`,
     -- with the open's record
     okCl γ P D)
@@ -256,7 +265,7 @@ def newPostKMIn (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : 
   iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     okCl γ P D)
 
 theorem newPostKMIn_to_KM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)

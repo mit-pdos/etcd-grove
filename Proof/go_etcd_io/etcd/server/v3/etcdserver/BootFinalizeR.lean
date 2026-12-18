@@ -96,7 +96,7 @@ def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
     ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
-    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot γ b ∗
     backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag
     backend.okCl γ P D)

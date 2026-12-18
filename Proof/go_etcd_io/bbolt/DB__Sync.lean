@@ -70,14 +70,14 @@ private theorem wdbOwn_sync (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Na
       osFd w.fd (DFrac.own (1 : Qp).half) (dbFd p.ino) ∗
       metaOsBytes p (DFrac.own 1) w.C ∗ wBytesX p w.W (flxS w.C w.fl w.wb) w.wb w.m.size ∗
       ghostVar B.cur (1 : Qp).half.half w.C ∗ ghostVar B.fl (1 : Qp).half w.fl ∗
-      db.[DB, go!"path"] ↦ p.path ∗
+      db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path ∗
       (∀ m' : OsMeta, ⌜m'.size = w.m.size⌝ -∗ bMeta p w.C [] m' -∗
         db.[DB, go!"file"] ↦{DFrac.own (1 : Qp).half} w.f -∗
         fileOwn w.f w.fd p.path (DFrac.own (1 : Qp).half) -∗
         osFd w.fd (DFrac.own (1 : Qp).half) (dbFd p.ino) -∗
         metaOsBytes p (DFrac.own 1) w.C -∗ wBytesX p w.W (flxS w.C w.fl w.wb) w.wb w.m.size -∗
         ghostVar B.cur (1 : Qp).half.half w.C -∗ ghostVar B.fl (1 : Qp).half w.fl -∗
-        db.[DB, go!"path"] ↦ p.path -∗
+        db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path -∗
         wdbOwn B db p sp t0 { w with m := m' }) := by
   unfold wdbOwn wdbCore wdbCoreG dbPathLk
   iintro ⟨⟨Hcur, Hfl, Hmap, Hout, Hwv, Hfli, Hop, Hwa, Hrw, Hfile, ⟨Hpath, Hlk, Hsy⟩, Hdsz, Hmf,
@@ -199,12 +199,12 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
           osFd w.fd (DFrac.own (1 : Qp).half) (dbFd p.ino) -∗
           metaOsBytes p (DFrac.own 1) w.C -∗ wBytesX p w.W (flxS w.C w.fl w.wb) w.wb w.m.size -∗
           ghostVar B.cur (1 : Qp).half.half w.C -∗ ghostVar B.fl (1 : Qp).half w.fl -∗
-          db.[DB, go!"path"] ↦ p.path -∗
+          db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path -∗
           wdbOwn B db p sp t0 { w with m := m' }) }}
       (App (Val #(functions fdatasync [])) (Val #db))
     {{ (err : GoInterface), RET #err; ghostVar B.clo (1 : Qp).half () ∗
         ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
-        ∃ (ok : Bool) (w' : WDb), (db.[DB, go!"path"] ↦ p.path -∗ wdbOwn B db p sp t0 w') ∗
+        ∃ (ok : Bool) (w' : WDb), (db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path -∗ wdbOwn B db p sp t0 w') ∗
           ⌜wdbOK w' ∧ (ok = true → p.cs = none → FsNoErr → wSynced w')⌝ ∗
           ((⌜ok = true ∧ err = interface.nil⌝) ∨
            (⌜ok = false ∧ err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err)) }} := by
@@ -343,6 +343,7 @@ theorem DB.Sync.wp_proof
   icases Hfix' with ⟨-, -, ⟨%lg, #Hlg, #Hlgok⟩, -⟩
   ihave %Hlgty := dbFixed_logPtrTyped _ _ db sp lg $$ Hfix Hlg
   unfold boltCloser boltWr
+  icases Hclo with ⟨Hclo, Hph⟩
   imod wr_sync_begin (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Hclo Hwr]
     with ⟨%w, Hwo, Hc1, Hc2, Hc3, Hr, %Hwok⟩
   · iframe; iframe #
@@ -422,8 +423,8 @@ theorem DB.Sync.wp_proof
       · iexact Hwo
     try wp_auto
     iapply HΦ
-    isplitl [Hclo]
-    · iexact Hclo
+    isplitl [Hclo Hph]
+    · iframe Hclo Hph
     icases Hres with (⟨%hok, %he⟩ | ⟨%hok, #Hfe⟩)
     · subst hok he
       ileft
@@ -523,8 +524,8 @@ theorem DB.Sync.wp_proof
       imodintro
       try wp_auto
       iapply HΦ
-      isplitl [Hclo]
-      · iexact Hclo
+      isplitl [Hclo Hph]
+      · iframe Hclo Hph
       ileft
       isplitr
       · ipureintro; rfl
@@ -567,8 +568,8 @@ theorem DB.Sync.wp_proof
       imodintro
       try wp_auto
       iapply HΦ
-      isplitl [Hclo]
-      · iexact Hclo
+      isplitl [Hclo Hph]
+      · iframe Hclo Hph
       iright
       isplitr
       · ipureintro; exact he

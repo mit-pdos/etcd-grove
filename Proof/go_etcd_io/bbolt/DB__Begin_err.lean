@@ -123,6 +123,26 @@ private theorem logArgOk_bool [go.bool ↓u go.bool] (R : IProp GF) (v : w8) (b 
   · exact hb hi
   · rw [go.is_underlying] at hi; exact hb hi
 
+/-- (2026-12-18, #92 landing 2a) The closer token, if lent, as its ghost (what `beginRWTx` takes) and the
+rest (its half of the `path` field), given back with the ghost. -/
+private theorem closer_split (γ : BoltName) (cl : Bool) :
+    (if cl then boltCloser (GF := GF) γ else emp) ⊢
+      (if cl then ghostVar (bnsOf γ.gs γ.lvl).clo 1 () else emp) ∗
+      ((if cl then ghostVar (γ.gs.getD 22 default) 1 () else emp) -∗ (if cl then boltCloser γ else emp)) := by
+  cases cl
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro -
+    isplitr
+    · iempintro
+    iintro -; iempintro
+  · simp only [↓reduceIte]
+    unfold boltCloser
+    simp only [bnsOf]
+    iintro ⟨H1, H2⟩
+    iframe H1
+    iintro H1
+    iframe H1 H2
+
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
@@ -154,7 +174,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
   · unfold BC.full; iexact HbP
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
-  unfold boltStateV txDB boltTx boltWr boltWrM boltCloser txWr
+  unfold boltStateV txDB boltTx boltWr boltWrM txWr
   cases bl
   · -- the logger is `discardLogger`: no logging
     wp_auto
@@ -190,11 +210,14 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         all_goals try (iframe #; ipureintro; exact Hnm)
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s m cl $$ [Hpre] as %tx %err Hpost
+      icases Hpre with ⟨Hwr0, Hcl0⟩
+      icases closer_split γ cl $$ Hcl0 with ⟨Hcl0, Hback⟩
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s m cl $$ [Hwr0 Hcl0] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       iapply HΦ
-      icases Hpost with (⟨%He, Hcl, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre, Hcl, %Hnm⟩)
+      icases Hpost with (⟨%He, Hcl, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre, Hcl, %Hnm⟩) <;>
+        (ihave Hcl := Hback $$ [Hcl]; iexact Hcl)
       · ileft
         isplitr
         · ipureintro; exact He
@@ -303,10 +326,13 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         all_goals try (iframe #; ipureintro; exact Hnm)
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s m cl $$ [Hpre] as %tx %err Hpost
+      icases Hpre with ⟨Hwr0, Hcl0⟩
+      icases closer_split γ cl $$ Hcl0 with ⟨Hcl0, Hback⟩
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s m cl $$ [Hwr0 Hcl0] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
-      icases Hpost with (⟨%He, Hcl, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre, Hcl, %Hnm⟩)
+      icases Hpost with (⟨%He, Hcl, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre, Hcl, %Hnm⟩) <;>
+        (ihave Hcl := Hback $$ [Hcl]; iexact Hcl)
       · -- success: the debug line
         subst He
         wp_auto

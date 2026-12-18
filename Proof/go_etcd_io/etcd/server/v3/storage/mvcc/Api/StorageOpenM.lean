@@ -44,7 +44,7 @@ theorem etcdStorage_openM.of_partsForStamped (bk : KBReal) (Pk : IProp GF)
       backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
       backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
       backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
-      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
+      backend.srSlot bk.γB bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
       backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
       storageRest (etcdStorage bk) ={⊤}=∗
       prStamp bk.gx Pr ∗ mvccStorageFor (etcdStorage bk) Pk L c u ∗
@@ -79,7 +79,7 @@ theorem etcdStorage_openM.of_partsFor (bk : KBReal) (Pk : IProp GF)
       backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
       backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
       backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
-      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
+      backend.srSlot bk.γB bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
       backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
       storageRest (etcdStorage bk) ={⊤}=∗
       mvccStorageFor (etcdStorage bk) Pk L c u ∗
@@ -96,7 +96,7 @@ theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
       backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
       backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
       backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
-      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗
+      backend.srSlot bk.γB bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗
       backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
       storageRest (etcdStorage bk) ={⊤}=∗
       mvccStorageFor (etcdStorage bk) Pk L c u ∗

@@ -165,7 +165,7 @@ theorem open_alloc_idle (N : Namespace) (lv : Nat) (path : GoString) (i : Ino) (
         bMeta { path := path, ino := i, cs := some c } C [] m ∗
         bBytes { path := path, ino := i, cs := some c } 0 (DFrac.own 1) (bs.map durB) ∗
         openNames B C ∗ boltStateDef B (1 : Qp).half (treeData C) ∗
-        boltCrashRec ⟨mkGs B, N, B.lvl⟩ i D D := by
+        boltCrashRec ⟨mkGs B, N, B.lvl, path⟩ i D D := by
   iintro #HrcC Hm Hb
   have hxl : (bs.map durB).length = m.size := by rw [List.length_map, hsz]
   have hdur : ∀ y ∈ bs.map durB, y = durB y.1 := by
@@ -202,7 +202,7 @@ theorem open_alloc_idle (N : Namespace) (lv : Nat) (path : GoString) (i : Ino) (
       csInvIR c.N i c.g c.ga c.gc bCsOk (bR c.cg) from by unfold bCsInv; exact .rfl) $$ Hci
   -- the record at `(D, D)`, version `C.txid`, its evidence the synced mark
   have hC8 : treeData C = D := hok.2.2.2.2.2.2.2
-  ihave Hrec : boltCrashRec (GF := GF) ⟨mkGs B, N, B.lvl⟩ i D D $$ [Hst1 Hbq1 Hcv1]
+  ihave Hrec : boltCrashRec (GF := GF) ⟨mkGs B, N, B.lvl, path⟩ i D D $$ [Hst1 Hbq1 Hcv1]
   · unfold boltCrashRec boltStateV boltStateVDef cRecDef
     rw [bnsOf_mkGs]
     iexists C.txid, c

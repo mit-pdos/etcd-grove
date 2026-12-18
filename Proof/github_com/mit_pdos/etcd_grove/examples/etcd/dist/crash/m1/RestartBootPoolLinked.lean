@@ -37,7 +37,7 @@ def bootRestPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) 
   iprop(isBackendS γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b (Pr γ) (Hk γ) ∗
     isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     plHook γ func.nil ∗ rbOwnIn γ (fun _ => True) (rbData P D) ∗
-    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot b ∗
+    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot γ b ∗
     rbClaimToks γ P (fun _ => True) ∗ okCl γ P D)
 
 /-- Post-`Finalize` (restart arm) distinct-`Pkh` backend resources (twin of `bootNewPostIn` minus
@@ -49,7 +49,7 @@ def bootRestPostPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp 
   iprop(isBackendS γ P (W γ) (Pk γ) (Pkh γ) iprop(True) b (Pr γ) (Hk γ) ∗
     isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     plHook γ func.nil ∗ rbOwnIn γ (fun _ => True) (rbData P D) ∗
-    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot b ∗
+    backendReaderTokens rdSlotsN γ P b ∗ dlInit γ ∗ srSlot γ b ∗
     rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ okCl γ P D)
 
 /-- Post-`confState` reader-pool distinct-`Pkh` backend resources (twin of `bootNewPoolM` minus
@@ -62,7 +62,7 @@ def bootPoolPreH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) 
     isStopChansM γ P (W γ) (Pk γ) b t Pr ∗ K γ ∗
     plHook γ func.nil ∗ rbOwn γ (rbData P D) ∗
     rdPool γ P b ∗ rdTok γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
-    dlInit γ ∗ srSlot b ∗
+    dlInit γ ∗ srSlot γ b ∗
     rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ rbNoClaim γ P membership.memberBkts ∗
     okCl γ P D)
 

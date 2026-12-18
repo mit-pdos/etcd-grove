@@ -97,7 +97,7 @@ theorem backend.backend.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasE
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
       wp_apply (hC G γ P W Pk Pkh Sv Pr HkC b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-          CoPset.subseteq_top) $$ [$Hl $HG $HWR $HPr Hus HWv]
+          CoPset.subseteq_top (fun h => absurd h (by decide))) $$ [$Hl $HG $HWR $HPr Hus HWv]
         as ⟨-, -, HWR, HPr, Hpo, Hpost, Hcnt⟩
       · iframe #
         isplitr
@@ -254,7 +254,7 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
       ihave #Hlb0 := backend.cntLb_zero (GF := GF) γ
       wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt st false false 1 u iprop(True) (fun _ => iprop(True)) (vData P (st.C, st.R)) false [] iprop(True) ⊤ 0 iprop(True)
-          CoPset.subseteq_top) $$ [$Hl $HWR $HPr Hus HWv]
+          CoPset.subseteq_top (fun h => absurd h (by decide))) $$ [$Hl $HWR $HPr Hus HWv]
         as ⟨-, -, HWR, HPr, Hpo, Hpost, Hcnt⟩
       · iframe #
         isplitr

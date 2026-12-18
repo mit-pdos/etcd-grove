@@ -38,6 +38,8 @@ public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 -- (defrag plan step 2, 2026-12-17) the defragmentation's imports
 public import Proof.os.PkgInit
 public import Proof.path.filepath.PkgInit
+-- (defrag landing 2a, 2026-12-18) `syncParentDir`'s `fileutil`
+public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.hash.PkgInit
 public import Proof.hash.crc32.PkgInit
 

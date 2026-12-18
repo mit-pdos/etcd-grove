@@ -236,7 +236,7 @@ theorem wf_internal_poll : GetIsPkgInitProp pkg_id.internal.poll (getIsPkgInit (
 theorem wf_os : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_internal_gomodel, wf_internal_filepathlite, wf_io, wf_io_fs, wf_sync, wf_syscall, wf_internal_testlog, wf_internal_poll, wf_errors, wf_sync_atomic, wf_time, True.intro⟩
+  exact ⟨wf_internal_gomodel, wf_internal_bytealg, wf_internal_filepathlite, wf_io, wf_io_fs, wf_sync, wf_syscall, wf_internal_testlog, wf_internal_poll, wf_errors, wf_sync_atomic, wf_time, wf_internal_strconv, True.intro⟩
 
 theorem wf_net : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -651,7 +651,7 @@ theorem wfNo_internal_poll : GetIsPkgInitProp pkg_id.internal.poll (gNo (getIsPk
 theorem wfNo_os : GetIsPkgInitProp pkg_id.os (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_gomodel, wfNo_internal_filepathlite, wfNo_io, wfNo_io_fs, wfNo_sync, wfNo_syscall, wfNo_internal_testlog, wfNo_internal_poll, wfNo_errors, wfNo_sync_atomic, wfNo_time, True.intro⟩
+  exact ⟨wfNo_internal_gomodel, wfNo_internal_bytealg, wfNo_internal_filepathlite, wfNo_io, wfNo_io_fs, wfNo_sync, wfNo_syscall, wfNo_internal_testlog, wfNo_internal_poll, wfNo_errors, wfNo_sync_atomic, wfNo_time, wfNo_internal_strconv, True.intro⟩
 
 theorem wfNo_net : GetIsPkgInitProp pkg_id.net (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1056,7 +1056,7 @@ theorem wfS2_internal_poll : GetIsPkgInitProp pkg_id.internal.poll (gEx noPkgsS2
 theorem wfS2_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_gomodel, wfS2_internal_filepathlite, wfS2_io, wfS2_io_fs, wfS2_sync, wfS2_syscall, wfS2_internal_testlog, wfS2_internal_poll, wfS2_errors, wfS2_sync_atomic, wfS2_time, True.intro⟩
+  exact ⟨wfS2_internal_gomodel, wfS2_internal_bytealg, wfS2_internal_filepathlite, wfS2_io, wfS2_io_fs, wfS2_sync, wfS2_syscall, wfS2_internal_testlog, wfS2_internal_poll, wfS2_errors, wfS2_sync_atomic, wfS2_time, wfS2_internal_strconv, True.intro⟩
 
 theorem wfS2_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1456,7 +1456,7 @@ theorem wfS1_internal_poll : GetIsPkgInitProp pkg_id.internal.poll (gEx noPkgsS1
 theorem wfS1_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_gomodel, wfS1_internal_filepathlite, wfS1_io, wfS1_io_fs, wfS1_sync, wfS1_syscall, wfS1_internal_testlog, wfS1_internal_poll, wfS1_errors, wfS1_sync_atomic, wfS1_time, True.intro⟩
+  exact ⟨wfS1_internal_gomodel, wfS1_internal_bytealg, wfS1_internal_filepathlite, wfS1_io, wfS1_io_fs, wfS1_sync, wfS1_syscall, wfS1_internal_testlog, wfS1_internal_poll, wfS1_errors, wfS1_sync_atomic, wfS1_time, wfS1_internal_strconv, True.intro⟩
 
 theorem wfS1_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1846,7 +1846,7 @@ theorem wfS0_internal_poll : GetIsPkgInitProp pkg_id.internal.poll (gEx noPkgsS0
 theorem wfS0_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_gomodel, wfS0_internal_filepathlite, wfS0_io, wfS0_io_fs, wfS0_sync, wfS0_syscall, wfS0_internal_testlog, wfS0_internal_poll, wfS0_errors, wfS0_sync_atomic, wfS0_time, True.intro⟩
+  exact ⟨wfS0_internal_gomodel, wfS0_internal_bytealg, wfS0_internal_filepathlite, wfS0_io, wfS0_io_fs, wfS0_sync, wfS0_syscall, wfS0_internal_testlog, wfS0_internal_poll, wfS0_errors, wfS0_sync_atomic, wfS0_time, wfS0_internal_strconv, True.intro⟩
 
 theorem wfS0_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

@@ -38,7 +38,7 @@ def newPostKPM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : L
   iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b)
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b)
 
 /-- The plain pooled post is the tag `none`'s (`isStopChans` is `isStopChansM … none`). -/
 theorem newPostKP_eq_M (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
@@ -56,7 +56,7 @@ theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp 
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗
         "HnRT" ∷ rdStock γ P b ∗
-        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot b) := by
+        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot γ b) := by
   unfold newPostKPM; exact .rfl
 
 end poolLC

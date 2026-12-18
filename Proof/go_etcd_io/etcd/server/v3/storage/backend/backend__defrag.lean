@@ -1,0 +1,68 @@
+/-
+Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__defrag.lean` (#92 landing 2a, plain mode):
+`b.defragMu.Lock()` (`defragOk`'s mutex, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
+`b.nonBlockingDefrag` (`defragOk`'s value) to `defragNonBlocking` or `defragBlocking`, through their specs.
+Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defrag
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defragBlocking
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defragNonBlocking
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.iris.dupNamespace false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode Fs go_etcd_io.etcd.server.v3.storage.backend backend
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- `b.defrag()`: see the file header. -/
+theorem backend.backend.defrag.wp_proof
+    (hB : backend.backend.defragBlocking.spec (GF := GF) (hG := hG))
+    (hNB : backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG)) :
+    backend.backend.defrag.spec (GF := GF) (hG := hG) := by
+  intro hT hR γ P W Pk Pkh Sv Pr Hk b qo path j h
+  wp_start as ⟨#Hb, Hopen, Hwb, #Hok, Hpath, #Htag, Hdir⟩
+  ihave #Hok' := Hok
+  iunfold defragOk at Hok'
+  icases Hok' with ⟨%γm, %nb, %bo, %o, #Hnb, #Hmx, -⟩
+  try wp_auto
+  wp_apply wp_with_defer as %defer defer
+  try wp_auto
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmx] as ⟨Hown, Hres⟩
+  try wp_auto
+  cases nb
+  · try wp_auto
+    wp_apply (hB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
+      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    try wp_auto
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
+    try wp_auto
+    iapply HΦ
+    iframe
+  · try wp_auto
+    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hok $Hres $Hpath $Htag $Hdir]
+      as %err ⟨Hopen, Hwb, Hres, Hpath, Hdir⟩
+    try wp_auto
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
+    try wp_auto
+    iapply HΦ
+    iframe
+
+end proof
+
+end EtcdGrove
+end Perennial

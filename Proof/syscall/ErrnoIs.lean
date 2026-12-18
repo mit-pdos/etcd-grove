@@ -204,6 +204,32 @@ theorem wp_Errno_Is [syscall.Assumptions] (e : w64) (t : GoInterface) (xPe xEx x
     refine ⟨fun h => ?_, fun _ _ _ _ => rfl⟩
     cases h
 
+/-- **`Errno(e).Is(oserror.ErrExist)`** (2026-12-18, `os.IsExist.spec`): `e == EEXIST || e == ENOTEMPTY`
+(17, 39). -/
+theorem wp_Errno_Is_exist [syscall.Assumptions] (e : w64) (xPe xEx xNE xUn : Loc) :
+    errnoIsVars (GF := GF) xPe xEx xNE xUn ⊢
+    {{ True }}
+      (App (Val #(methods syscall.Errno.ty go!"Is" #e)) (Val #(esErr xEx)))
+    {{ (b : Bool), RET #b; ⌜b = decide (e = W64 17 ∨ e = W64 39)⌝ }} := by
+  iintro #Hv
+  iunfold errnoIsVars at Hv
+  icases Hv with ⟨#OPe, #OEx, #ONE, #OUn, #SPe, #SEx, #SNE, #SUn⟩
+  ihave %h1 := _root_.Perennial.errors.errorString_ne xEx xPe _ _ (by decide) $$ SEx SPe
+  iintro !> %Φ - HΦ
+  wp_method_call
+  wp_call
+  simp only [esErr, interface.mkOk]
+  wp_auto
+  wp_if_destruct
+  · revert Hif; intro hPe
+    exact absurd hPe h1
+  revert Hif; intro hPe
+  repeat' (first | wp_if_destruct | wp_auto)
+  all_goals
+    iapply HΦ
+    ipureintro
+    simp_all
+
 end wps
 
 end EtcdGrove
