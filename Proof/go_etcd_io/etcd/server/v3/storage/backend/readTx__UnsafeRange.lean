@@ -36,7 +36,8 @@ theorem backend.readTx.UnsafeRange.wp_proofG
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
-  obtain ⟨Hrtx, Hnn⟩ := Hrtx
+  obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
+  subst Hnm
   subst Hrtx
   iunfold isBackendG at Hb
   icases Hb with ⟨%Pkh, %Sv, %HkC, #Hb⟩

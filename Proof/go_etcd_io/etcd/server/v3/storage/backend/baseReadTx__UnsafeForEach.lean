@@ -127,7 +127,7 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
   wp_auto
   -- bbolt's entries not in the buffer, under `txMu`
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hwl, Hta⟩
-  wp_apply (hfe rtx γ.db q (bbolt.TxView.ro rv.1) bk bi _
+  wp_apply (hfe rtx nm q (bbolt.TxView.ro rv.1) bk bi _
       (fun j => iprop(visitor_ptr ↦ fn ∗ dups_ptr ↦ dm ∗ dm ↦$ M ∗
         I (((es.take j).filter (fun e => !decide (e.1 ∈ bf.map Prod.fst))).length)))
       (fun _ err => iprop(∃ i : Nat,

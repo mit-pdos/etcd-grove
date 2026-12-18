@@ -281,10 +281,10 @@ record independently of the hook predicate, so this link hides `Pkh` together wi
 the record is never in a local frame, and from the commit point on a crash finds it through this invariant. -/
 def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) (P : BParams)
     (W Pk : BNames → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
-  inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨
+  inv (bN.@"rec") iprop((dbCrashKeepR γd i0 D D ∗ KB D D) ∨
     -- (backend-il item (i), ledger 2026-12-12) at the opener's `Hk` and `Pr`, whatever they are
     (ghostVar gh 1 () ∗ ∃ (γ : BNames) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-        (Pkh : IProp GF), ⌜γ.db = γd⌝ ∗ cmtInvKcH γ P (W γ) (Pk γ) Pkh Pr i0 KB IC Out gic gout γt Hk) ∨
+        (Pkh : IProp GF), ⌜γ.db.ns = γd.ns⌝ ∗ cmtInvKcH γ P (W γ) (Pk γ) Pkh Pr i0 KB IC Out gic gout γt Hk) ∨
     (crashed ∗ token γt))
 
 instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
@@ -313,7 +313,7 @@ closed on their crashed sides (the commit invariant's with the token, the handof
 theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
     bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
-      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn) ∨
+      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecAt
   iintro ⟨⟨%γd, %gh, #Hri⟩, Htok, #Hcr, Hlc1, Hlc2⟩
@@ -345,13 +345,15 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
-      iexists γ.db, Dl, Dc
+      icases dbCrashKeep_R γ.db i0 Dl Dc $$ Hrec with ⟨%γr, Hrec, -⟩
+      iexists γr, Dl, Dc
       iframe Hrec HK
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
       ileft
-      iexists γ.db, Dl, Dn
+      icases dbCrashKeep_R γ.db i0 Dl Dn $$ Hrec with ⟨%γr, Hrec, -⟩
+      iexists γr, Dl, Dn
       iframe Hrec HK
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -375,7 +377,7 @@ def bkRecTok (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt : G
 the durable file the crash-mode `Close` left with the payload. -/
 theorem bkRecTok_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt : GName) :
     bkRecTok i0 D KB γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
-      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn) ∨
+      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeepR γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecTok
   iintro ⟨⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hr, Htok⟩, #Hcr, Hlc1, Hlc2⟩
@@ -621,7 +623,7 @@ def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IPr
     (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
-  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
+  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 
@@ -631,7 +633,7 @@ def newOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames �
     (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
-  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
+  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 

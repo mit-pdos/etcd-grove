@@ -35,7 +35,8 @@ theorem backend.readTx.UnsafeForEach.wp_proof
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
-  obtain ⟨Hrtx, Hnn⟩ := Hrtx
+  obtain ⟨Hrtx, Hnn, Hnm⟩ := Hrtx
+  subst Hnm
   subst Hrtx
   unfold isBackend isBackendXH
   icases Hb with ⟨%t, %rt2, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, -, #Hg, -, -, -, -, -, %HPwf, -⟩
@@ -56,7 +57,7 @@ theorem backend.readTx.UnsafeForEach.wp_proof
     exact absurd Hnull Hnn
   simp only [↓reduceIte]
   icases Hiv with ⟨Hlive, #Hintv, #Hwgi, Hwo⟩
-  wp_apply hbase γ P (baseOf rt) (DFrac.own sync.rfrac.half) rd.rtx rv p bk bi fn I E
+  wp_apply hbase γ P (baseOf rt) (DFrac.own sync.rfrac.half) rd.rtx (nm := rd.nm) rv p bk bi fn I E
       $$ [Hrb Hrtxf Hcm Hown Hlive $HI]
     as %err ⟨Hbr, Hres⟩
   · isplitl [Hrb Hrtxf Hcm Hown Hlive]
@@ -80,7 +81,7 @@ theorem backend.readTx.UnsafeForEach.wp_proof
   rw [hl]
   simp only [↓reduceIte]
   iframe; iframe #
-  ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn⟩
+  ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn, trivial⟩
 
 
 end proof

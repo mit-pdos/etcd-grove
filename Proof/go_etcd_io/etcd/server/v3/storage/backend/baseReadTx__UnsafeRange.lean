@@ -151,12 +151,12 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
     wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hwl, Hta⟩
     unfold tmTok
     wp_apply Hname as %sn #Hsn
-    wp_apply (hBucket rtx γ.db q rv.1) $$ [$Hlive $Hsn] as %bkv ⟨Hlive, -, #Hbf⟩
+    wp_apply (hBucket rtx nm q rv.1) $$ [$Hlive $Hsn] as %bkv ⟨Hlive, -, #Hbf⟩
     imod intv_borrow γ P rtx cm rv.1 1 ⊤ (by solve_ndisj) $$ [$Hintv $Hta]
       with ⟨%M', HM, #Hf'⟩
     wp_apply +noauto wp_mapInsert $$ HM as HM
     ihave #Hf'' := cmFacts_insert γ P rtx rv.1 M' bi bkv Hhas $$ [Hf' Hbf]
-    · iframe #; unfold bktFact; iexact nm Hbf
+    · iframe #; unfold bktFact; iexact Hbf
     imod intv_return γ P rtx cm rv.1 1 _ ⊤ (by solve_ndisj) $$ [$Hintv $HM $Hf''] with Hta
     wp_auto
     isplitr
@@ -214,7 +214,7 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
       icases Hlh with ⟨Hwl, Hta⟩
       wp_auto
       wp_join_done
-  wp_apply (hCursor rtx γ.db q rv.1 bkv bi.name mb Hsome.1) $$ [$Hrb' $Hlive] as %c ⟨Hc, Hlive⟩
+  wp_apply (hCursor rtx nm q rv.1 bkv bi.name mb Hsome.1) $$ [$Hrb' $Hlive] as %c ⟨Hc, Hlive⟩
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hta]
   · unfold tmTok; iframe
   have hkl : keys.len = W64 ((bbRange (bkOf rv.2.bks bi.id) kb eb (rangeLimit eb limit)).length : Int) := by

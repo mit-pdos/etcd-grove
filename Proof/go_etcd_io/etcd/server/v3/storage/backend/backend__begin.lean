@@ -151,11 +151,12 @@ theorem backend.backend.begin.wp_proof
   iunfold beginCtx at Hc
   icases Hc with ⟨%lg, #Hlg, #Hlgn, #Hmi⟩
   wp_auto
-  wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hrl, >Hdbp⟩
-  wp_apply (hUB γd b db sync.rfrac D w) $$ [$Hdbp $Hown $Hwr] as %tx ⟨Hdbp, Hown, #Hisdb, #Htxdb, Htx⟩
+  wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hrl, HP⟩
+  imod bmGuard_ownDBN γv b sync.rfrac db γd D $$ [$HP $Hown] with ⟨Hdbp, Hown, Hgb⟩
+  wp_apply (hUB γv γd b db sync.rfrac D w) $$ [$Hdbp $Hown $Hwr] as %tx ⟨Hdbp, Hown, #Hisdb, #Htxdb, Htx⟩
   · iframe #
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hdbp] as Hmu
-  · inext; iexact Hdbp
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hdbp Hgb] as Hmu
+  · iapply Hgb $$ Hdbp
   ihave Hl : (∃ T, txLive tx γd 1 T ∗ (txLive tx γd 1 T -∗ (if w then ownWTx tx γd D D else
       txLive tx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd))) $$ [Htx]
   · cases w

@@ -501,6 +501,82 @@ theorem ownDBN_names (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
   · iexists gd; iframe Hc Ha Hr; ipureintro; exact h
   ipureintro; rw [← h.2]; exact ⟨hf.2.1, hf.2.2⟩
 
+/-- The batch lock's database is a generation's (its history entry). -/
+theorem ownDBN_genAt (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
+    ownDBN (GF := GF) db γv nm D ⊢ ownDBN db γv nm D ∗
+      ∃ (k : Nat) (gd : Gen), genAt γv k gd ∗ ⌜gd.db = db ∧ gd.names = nm⌝ := by
+  unfold ownDBN
+  iintro ⟨%gd, Hc, #Ha, %h, Hr⟩
+  isplitl [Hc Hr]
+  · iexists gd; iframe Hc Ha Hr; ipureintro; exact h
+  iexists gd.k, gd
+  iframe Ha
+  ipureintro; exact h
+
+/-- **Generation 0 allocated** (#92 landing 1; in the open glues of the proved `New`, right after bbolt's `Open`):
+the virtual name of a database `db` just opened at the names `nm` (level `0`, its file the inode `i`), its
+history `0 ↦ gd`, the current generation `gd` whole (the batch lock's quarter in `ownDBN`, the commit invariant's
+half, `b.mu`'s guard's quarter) and the current file whole (half in `ownDBN`'s `dbRestF`, half for the path claim). -/
+theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
+    (db : Loc) (nm : DBNames) (D : Data) (i : Fs.Ino) :
+    bbolt.isBolt (GF := GF) db nm ∗ bbolt.boltState nm (1 : Qp).half D ∗ bbolt.boltIno nm i ∗
+      bbolt.boltCloser nm ∗ ⌜nm.lvl = 0⌝ ⊢
+    |==> ∃ (γv : VDB) (gd : Gen), ⌜γv.ns = nm.ns ∧ γv.lvl = nm.lvl ∧ gd.names = nm ∧ gd.db = db ∧ gd.k = 0⌝ ∗
+      ownDBN db γv nm D ∗ genCur γv (1 : Qp).half (some gd) ∗ genCurAt γv (1 : Qp).half.half db ∗
+      inoCur γv (1 : Qp).half i ∗ genAt γv 0 gd := by
+  iintro ⟨#Hb, Hs, #Hino, Hcl, %hl⟩
+  imod ghostVar_alloc (GF := GF) (some (⟨0, db, nm⟩ : Gen)) with ⟨%gc, Hc⟩
+  imod ghostVar_alloc (GF := GF) i with ⟨%gi, Hi⟩
+  imod ghost_map_alloc_empty (K := Nat) (V := Gen) (GF := GF) with ⟨%gh, Hh⟩
+  imod ghost_map_insert_persist (0 : Nat) (⟨0, db, nm⟩ : Gen) (by rfl) $$ Hh with ⟨Hh, #He⟩
+  ihave Hc : ghostVar gc ((1 : Qp).half + ((1 : Qp).half.half + (1 : Qp).half.half)) (some (⟨0, db, nm⟩ : Gen)) $$ [Hc]
+  · rw [Qp.half_add_half, Qp.half_add_half]; iexact Hc
+  icases ghostVar_split gc _ _ _ $$ Hc with ⟨Hc1, Hc2⟩
+  icases ghostVar_split gc _ _ _ $$ Hc2 with ⟨Hc2, Hc3⟩
+  ihave Hi : ghostVar gi ((1 : Qp).half + (1 : Qp).half) i $$ [Hi]
+  · rw [Qp.half_add_half]; iexact Hi
+  icases ghostVar_split gi _ _ _ $$ Hi with ⟨Hi1, Hi2⟩
+  ihave #Ha : genAt (⟨gc, gh, gi, nm.ns, nm.lvl⟩ : VDB) 0 (⟨0, db, nm⟩ : Gen) $$ []
+  · unfold genAt
+    rw [onFs_eq]
+    iframe He Hb
+    ipureintro; exact ⟨rfl, rfl, rfl⟩
+  imodintro
+  iexists ⟨gc, gh, gi, nm.ns, nm.lvl⟩, ⟨0, db, nm⟩
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  iframe Ha
+  isplitl [Hc2 Hs Hi1 Hcl Hh]
+  · unfold ownDBN
+    iexists ⟨0, db, nm⟩
+    iframe Ha
+    isplitl [Hc2]
+    · unfold genCur; iexact Hc2
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    rw [onFs_eq]
+    iframe Hs
+    unfold dbRestF
+    iexists i
+    iframe Hino Hcl
+    isplitl [Hi1]
+    · unfold inoCur; iexact Hi1
+    isplitr
+    · ipureintro; exact hl
+    unfold genHist
+    iexists _
+    iexact Hh
+  isplitl [Hc1]
+  · unfold genCur; iexact Hc1
+  isplitl [Hc3]
+  · unfold genCurAt
+    iexists ⟨0, db, nm⟩
+    iframe Ha
+    isplitl [Hc3]
+    · unfold genCur; iexact Hc3
+    ipureintro; rfl
+  unfold inoCur; iexact Hi2
+
 /-- **The claim on the name `path`, which names the inode `i`** (S5), at the instances: `path` is
 `d/b`, with the path of `d`, a share of the call permission, and the whole claim on `b`, whose
 current entry is the file `i` (`fileHoldsF` without the file's contents). -/

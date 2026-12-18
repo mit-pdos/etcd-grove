@@ -122,7 +122,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     iframe
     iexists (fun x => if x = bi.name then G bi.name + 1 else G x)
     iframe
-    rw [show (st.delBucket bi).tx = st.tx from rfl]; iexact Hwr
+    rw [show (st.delBucket bi).tx = st.tx from rfl, show (st.delBucket bi).nm = st.nm from rfl]; iexact Hwr
 
 end proof
 

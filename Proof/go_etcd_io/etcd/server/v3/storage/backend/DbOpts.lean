@@ -49,6 +49,15 @@ def dbOpts [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) : IProp GF :
 instance dbOpts_persistent [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) : Persistent (dbOpts (GF := GF) γ) := by
   unfold dbOpts; infer_instance
 
+/-- (#92 landing 1) **The backend's database syncs** (persistent), at its virtual name: its generation `0`, the
+database `New` opened, syncs (`dbOpts` of its bbolt names). -/
+def dbOptsV [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) : IProp GF :=
+  iprop(∃ gd : Gen, genAt γv 0 gd ∗ dbOpts gd.names)
+
+instance dbOptsV_persistent [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) :
+    Persistent (dbOptsV (GF := GF) γv) := by
+  unfold dbOptsV; infer_instance
+
 end preds
 
 end backend

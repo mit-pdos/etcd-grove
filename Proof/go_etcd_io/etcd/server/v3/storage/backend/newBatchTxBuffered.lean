@@ -81,13 +81,13 @@ theorem backend.newBatchTxBuffered.wp_proof
   wp_method_call
   wp_call
   try wp_auto
-  wp_apply (hBegin γd b db D true) $$ [$Hmu $Hown Hwr] as %wtx ⟨Hmu, Hown, #Hwdb, Hwtx⟩
+  wp_apply (hBegin γv γd b db D true) $$ [$Hmu $Hown Hwr] as %wtx ⟨Hmu, Hown, #Hwdb, Hwtx⟩
   · iframe #
     simp only [↓reduceIte]
     iexact Hwr
   try wp_auto
   -- `b.readTx.tx = b.begin(false)`
-  wp_apply (hBegin γd b db D false) $$ [$Hmu $Hown Htok] as %rtx ⟨Hmu, Hown, #Hrdb, Hrd⟩
+  wp_apply (hBegin γv γd b db D false) $$ [$Hmu $Hown Htok] as %rtx ⟨Hmu, Hown, #Hrdb, Hrd⟩
   · iframe #
     simp only [Bool.false_eq_true, ↓reduceIte]
     iexact Htok

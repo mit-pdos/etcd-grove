@@ -81,17 +81,17 @@ private theorem bbolt.kvGlue_Open
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
       (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
-      ⌜err = GoInterface.nil⌝ ∗ ∃ γ : DBNames, (⌜u = false⌝ -∗ dbOpts γ) ∗
-          ownDB db γ D ∗ dbHalf γ D ∗ wrTok γ ∗ isDB db γ ∗
-          dbFile db γ path ∗ bPath γ path }} := by
+      ⌜err = GoInterface.nil⌝ ∗ ∃ (γv : VDB) (γ : DBNames), (⌜u = false⌝ -∗ dbOptsV γv) ∗
+          ownDBN db γv γ D ∗ dbHalfN γv γ D ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗ isDB db γ ∗
+          dbFile db γv path ∗ bPath γv path }} := by
   intro hT hR path mode opts dq o u D hpm
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.fileHolds, onFs_none hfs]
     iintro %Φ ⟨-, H, -⟩ HΦ
     iexfalso; iexact H
   · have h' := h
-    simp only [backend.fileHolds, backend.ownDB, backend.dbHalf, backend.isDB, backend.boltLogger,
-      backend.bPath, backend.dbOpts, backend.dbOptsRaw, hfs, onFs_some hfs]
+    simp only [backend.fileHolds, backend.isDB, backend.boltLogger,
+      backend.bPath, hfs, onFs_some hfs]
     obtain ⟨Sio, hino, hpath, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath
     iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
@@ -124,33 +124,43 @@ private theorem bbolt.kvGlue_Open
     obtain ⟨hns, hl0, hci, -⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
+    icases (backend.boltState_halves γ D).1 $$ Hst with ⟨Hst, Hsh⟩
+    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
+    · iframe Hdb Hst Hino Hcl
+      ipureintro; exact hl0
+    obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
     iapply HΦ
     iframe Hbo
     isplitr
     · ipureintro; exact He
-    iexists γ
+    iexists γv, γ
     -- (KC-15) the database syncs when the options do (`UnsafeNoFsync` off)
     isplitl [Hsy]
     · iintro %hu
       subst hu
       ihave #Hs := Hsy $$ []
       · ipureintro; rfl
+      unfold dbOptsV dbOpts dbOptsRaw
+      iexists gd
+      iframe Ha
+      rw [hv3, onFs_some hfs]
       imodintro
       iexact Hs
-    icases (backend.boltState_halves γ D).1 $$ Hst with ⟨Hst, Hsh⟩
-    iframe Hdb Hst Hsh
-    isplitl [Hcl]
-    · unfold dbRestF
-      iexists i
-      iframe Hino Hcl
-      ipureintro; exact hl0
+    iframe Hown Hgq Hdb
+    isplitl [Hc2 Hsh]
+    · unfold dbHalfN
+      iexists gd
+      iframe Hc2
+      isplitr
+      · ipureintro; exact ⟨hv3, hv1.symm⟩
+      rw [onFs_some hfs]; iexact Hsh
     unfold wrTok dbFile
     isplitl [Hwr]
     · rw [onFs_some hfs]; iexact Hwr
     isplitr
-    · ipureintro; exact hns
+    · ipureintro; rw [hv1]; exact hns
     iexists i
-    iframe Hino
+    iframe Hi2
     unfold nameAtF
     iexists R, d, b, dqp, j, qc, h''
     iframe Hinv Hsh Hpath Hcp Hnm

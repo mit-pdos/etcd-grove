@@ -838,7 +838,7 @@ abbrev backend.batchTx.commit.specG : Prop :=
   armStep γ P W Pk γ.db.ns F st.S n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendG G γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
-      bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
+      bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
       sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗
@@ -846,12 +846,12 @@ abbrev backend.batchTx.commit.specG : Prop :=
       ⌜st.pend = W64 0 → st.S = st.C⌝ }}
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗
-      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx st.nm db ∗
+      ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDBN db γ.db st.nm st.C ∗ txDB st.tx st.nm db ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
-       (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
+       (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDBN db γ.db st.nm st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
           (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
-           else iprop(ownWTx tx' nm st.S st.S ∗ txDB tx' nm db ∗
+           else iprop(ownWTx tx' st.nm st.S st.S ∗ txDB tx' st.nm db ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }}
 
 abbrev backend.batchTxBuffered.unsafeCommit.specG : Prop :=

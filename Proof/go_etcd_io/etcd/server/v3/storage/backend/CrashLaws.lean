@@ -62,9 +62,35 @@ variable {hlc : HasLC} {GF : BundledGFunctors}
 committed data `Dn` (with the commit invariant's half) and the data `Dl` its file falls back to; it claims
 no name (`notes/axiom-review/c-i1-nopath.md`). bbolt's `boltCrashRec` at the program's file-extension
 instances. -/
+def dbCrashKeepR [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
+  onFs (GF := GF) iprop(bbolt.boltCrashRec γ i0 Dl Dn)
+
+/-- (#92 landing 1) **The crash record of the backend's database `γv`'s current generation** (the commit
+invariant's, in crash mode, in place of `dbHalf`): the commit invariant's half of `genCur`, and the record
+(`dbCrashKeepR`) at the generation's names. -/
 def dbCrashKeep [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) : IProp GF :=
   iprop(∃ gd : Gen, genCur γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗
     onFs (GF := GF) iprop(bbolt.boltCrashRec gd.names i0 Dl Dn))
+
+/-- (#92 landing 1) The record of the current generation is a record at its names. -/
+theorem dbCrashKeep_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (i0 : Fs.Ino) (Dl Dn : Data) :
+    dbCrashKeep (GF := GF) γv i0 Dl Dn ⊢ ∃ γ : DBNames, dbCrashKeepR γ i0 Dl Dn ∗ ⌜γ.ns = γv.ns⌝ := by
+  unfold dbCrashKeep dbCrashKeepR
+  iintro ⟨%gd, -, %h, H⟩
+  iexists gd.names
+  iframe H
+  ipureintro; exact h
+
+/-- (#92 landing 1) A record at the names of the current generation, with the commit invariant's half of
+`genCur`, is the current generation's record. -/
+theorem dbCrashKeep_of_R [hG : HeapGS hlc GF] [sem : go.Semantics] (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) :
+    genCur (GF := GF) γv (1 : Qp).half (some gd) ∗ ⌜gd.names.ns = γv.ns⌝ ∗ dbCrashKeepR gd.names i0 Dl Dn ⊢
+      dbCrashKeep γv i0 Dl Dn := by
+  unfold dbCrashKeep dbCrashKeepR
+  iintro ⟨Hc, %h, H⟩
+  iexists gd
+  iframe Hc H
+  ipureintro; exact h
 
 /-- (K-20) **The closed crash-mode database's file `i0`, durable at `D`** (bbolt's `fileHoldsMDurC`, what the
 crash-mode `DB.Close` leaves, W5) at the program's file-extension instances: the commit invariant's stopped side
@@ -220,27 +246,25 @@ crash-mode `Open` (`Open.spec` (crash mode)) takes it (`bbolt.fileHoldsMDurC`; `
 `boltCrashRec_crash`, the record's instances being the program's (`HasExt.sem_eq`). -/
 theorem dbCrash {tt : Bool} [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
-    [sem : @go.Semantics _ L.goose_go_local_context _] (γ : VDB)
+    [sem : @go.Semantics _ L.goose_go_local_context _] (γ : DBNames)
     (i0 : Fs.Ino) (Dl Dn : Data)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : bbolt.DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(bbolt.crashN γ.ns) : CoPset) ⊆ E := by simp) :
-    ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
+    ⊢ dbCrashKeepR (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
-  unfold dbCrashKeep
-  rcases hfs : theFs GF with _ | c
-  · simp only [onFs_none hfs]
-    iintro ⟨%gd, -, -, %h⟩; exact h.elim
-  · simp only [onFs_some hfs]
-    obtain ⟨cS, cok, chas, -⟩ := c
+  unfold dbCrashKeepR onFs
+  split
+  · rename_i c _
+    obtain ⟨cS, cok, chas, -, -, -⟩ := c
     have e : cS = S := chas.sem_eq.symm.trans has.sem_eq
     subst e
-    iintro ⟨%gd, -, %hns, H⟩ -
-    have hE' : (↑(bbolt.crashN gd.names.ns) : CoPset) ⊆ E := by rw [hns]; exact hE
-    iapply bbolt.boltCrashRec_crash Q L L' gd.names i0 Dl Dn hQ Dx hi V' hN E hE' $$ H
+    iintro H -
+    iapply bbolt.boltCrashRec_crash Q L L' γ i0 Dl Dn hQ Dx hi V' hN E hE $$ H
+  · iintro %h; exact h.elim
 
 end laws
 

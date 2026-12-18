@@ -142,7 +142,7 @@ theorem backend.batchTx.unsafePut.wp_proof
   wp_if_destruct
   · exact absurd rfl Hnn
   wp_join with [Hwtx bucket]
-  · icases ownWTxG_fill st.tx bkt γ.db st.C st.S G bi.name (G bi.name) $$ [$Hwtx $Hwb] with ⟨%f, Hf, Hback⟩
+  · icases ownWTxG_fill st.tx bkt st.nm st.C st.S G bi.name (G bi.name) $$ [$Hwtx $Hwb] with ⟨%f, Hf, Hback⟩
     wp_auto
     ispecialize Hback $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf
     wp_join_done

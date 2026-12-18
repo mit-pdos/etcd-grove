@@ -136,7 +136,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
   wp_apply (hCursor st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m rfl Hm) $$ [$Hwtx $Hwb]
     as %c ⟨Hcur, Hwtx⟩
   iunfold ownWTxG at Hwtx
-  wp_apply (hRange st.tx c γ.db (wView st.C st.S G) (bktEnts m) none 1 key endKey kb eb dk de limit)
+  wp_apply (hRange st.tx c st.nm (wView st.C st.S G) (bktEnts m) none 1 key endKey kb eb dk de limit)
     $$ [$Hcur $Hwtx $Hkey $HendKey] as %keys %vals ⟨⟨%pos', -⟩, Hwtx, Hkey, HendKey, Hout⟩
   iapply HΦ
   unfold bktOf

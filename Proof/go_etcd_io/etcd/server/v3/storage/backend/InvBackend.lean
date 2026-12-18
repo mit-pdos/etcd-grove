@@ -291,6 +291,35 @@ theorem bmGuard_split (γv : VDB) (b : Loc) (q1 q2 : Qp) :
 instance bmGuard_fractional (γv : VDB) (b : Loc) : Fractional (bmGuard (GF := GF) γv b) where
   fractional q1 q2 := bmGuard_split γv b q1 q2
 
+/-- **A reader's share of `b.mu`'s guard, beside the batch lock's database** (#92 landing 1): they name one
+generation, so the guard's `b.db` is the batch lock's database `db`; the share back from the field. -/
+theorem bmGuard_ownDBN (γv : VDB) (b : Loc) (q : Qp) (db : Loc) (nm : DBNames) (D : Data) :
+    ▷ bmGuard (GF := GF) γv b q ∗ ownDBN db γv nm D ⊢
+      ◇ (bF go!"db" b ↦{DFrac.own q} db ∗ ownDBN db γv nm D ∗
+        (bF go!"db" b ↦{DFrac.own q} db -∗ ▷ bmGuard γv b q)) := by
+  iintro ⟨HP, Hown⟩
+  unfold bmGuard genCurAt ownDBN
+  icases HP with ⟨%db', >Hdbp, %gd', >Hgc', Hga', >%hgd'⟩
+  icases Hown with ⟨%gd, Hgc, #Hga, %hg, Hown⟩
+  icases genCur_agree' γv _ _ _ _ $$ [$Hgc $Hgc'] with ⟨Hgc, Hgc', %Hag⟩
+  injection Hag with Hag
+  subst Hag
+  have hdb : db = db' := hg.1.symm.trans hgd'
+  subst hdb
+  imodintro
+  iframe Hdbp
+  isplitl [Hgc Hown]
+  · iexists gd
+    iframe Hgc Hga Hown
+    ipureintro; exact hg
+  iintro Hdbp
+  inext
+  iexists db
+  iframe Hdbp
+  iexists gd
+  iframe Hgc' Hga'
+  ipureintro; exact hgd'
+
 /-- `bmGuard_split` as `isRWMutexGuard` takes it. -/
 theorem bmGuard_frac (γv : VDB) (b : Loc) :
     ⊢ □ (∀ q1 q2, bmGuard (GF := GF) γv b (q1 + q2) ∗-∗ bmGuard γv b q1 ∗ bmGuard γv b q2) := by

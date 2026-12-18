@@ -41,25 +41,25 @@ theorem rep_one_slots (A : IProp GF) :
 reader's token, as one opaque resource: irreducible, so that framing in `newBackend` (whose context
 holds other lists of `actualMaxReaders` slots) never unifies it with them (a replicated list of about
 `2 ^ 30` elements: 61 GB, 2026-11-21). -/
-@[irreducible] def bmStock (b db : Loc) : IProp GF :=
+@[irreducible] def bmStock (b : Loc) (γv : VDB) : IProp GF :=
   iprop([∗list] _x ∈ List.replicate rdSlotsN (),
-    sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db))
+    sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b))
 
-theorem bmStock_unfold (b db : Loc) :
-    bmStock (GF := GF) b db ⊣⊢ [∗list] _x ∈ List.replicate rdSlotsN (),
-      sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) := by
+theorem bmStock_unfold (b : Loc) (γv : VDB) :
+    bmStock (GF := GF) b γv ⊣⊢ [∗list] _x ∈ List.replicate rdSlotsN (),
+      sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) := by
   unfold bmStock; exact .rfl
 
 /-- `b.mu`'s slots from its initialization: the batch transaction's and the stock. -/
-theorem bm_slots_split (b db : Loc) :
+theorem bm_slots_split (b : Loc) (γv : VDB) :
     ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-      sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db)) ⊢
-    sync.ownRWMutex (GF := GF) (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-      bmStock b db := by
+      sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b)) ⊢
+    sync.ownRWMutex (GF := GF) (bF go!"mu" b) (bmGuard γv b) ∗
+      bmStock b γv := by
   refine (rep_one_slots _).trans ?_
   iintro ⟨H1, H⟩
   iframe H1
-  iapply (bmStock_unfold b db).2
+  iapply (bmStock_unfold b γv).2
   iexact H
 
 end stock
