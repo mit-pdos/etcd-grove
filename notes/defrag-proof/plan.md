@@ -1140,3 +1140,49 @@ with these differences:
     `Lease_TimeToLiveOn_dist.wp_proof`, `WatchOn_dist.wp_proof`.
 
   Not re-recorded: coordinator-E runs the polarity walk and re-records.
+
+## Landing 2b-3 (branch `defrag-crash3/2026-12-19`, off lean `19ec78b4f3d`): the crash-mode defragmentation chain
+
+### Step 0: DataBorn's opens get their own exchange-token name (built; ledger 2026-12-19 "landing 2b-3 step 0")
+
+**Estimate before building.** The ruling's mechanism (a sixth component threaded through `γK`'s `(γt, i, p, γc)`,
+`γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views) was priced at 400–700 lines. A name derived from the open's own
+`γt` is per open just the same and needs none of the tuple changes; estimated 150–350 lines. As built: +252/−202 in 26
+files (plus the notes).
+
+**As built (proof choice; untrusted).**
+- `gqOf γt` (`m1/DataURunBCrash.lean`, beside `runCrashB`): `c` when `γt = gnEnc c k`. `token_alloc_q` allocates
+  `token gq` and then `token γt` at some `gnEnc gq k` (`token_alloc_strong` over the infinite set `gnEnc_infinite`), so
+  `gqOf γt = gq` (`gqOf_gnEnc`). `tokQ γt := token γt ∗ token (gqOf γt)`, `tokQ_alloc`.
+- Every born open's mode is `.crash … γt (gqOf γt)`: `openSeedMd`, `pendingMd`, `restartPendingMd`, `freshPendingKB`'s
+  mode (`WriterFreshInitLinked`), `bornInstall_openCommit`'s `bm`, and the 30 call sites (`dataOpenUpdC`, the bootstrap
+  spec's instances, `bkRecAt`).
+- The handles park at `gqOf x.1`: `runHB`, `runHBAt`, `runCrashB`, the born store's `backendB` (`DataBornFreshUI`);
+  `recHB`/`recSlotB`'s records at `(γt, gqOf γt)`.
+- The holders hold `tokQ`: the representation's `ropen` arm (`tokQ γo`), `running` arm (`tokQ γt`), `bornROpenF`; the
+  open laws' and glue's pre (`bornOpenGlue.law`, `bornOpenAt`, the selected and restart-selected opens, the install's
+  `Kp`, `selectedStore_open`, `bornInstall_openCommit`'s `S`). The allocations of `γo`/`γo'`/`γt` at born opens are
+  `tokQ_alloc`.
+- The crash laws are the two-token ones: `runCrashB_file`, `bkRec_crashF` and the born crash laws take `tokQ`;
+  `bkKc_crash` and `cmtKc_takeAt_hk` take a separate `gq` (the exchange token agrees the file, the crashed-side token is
+  deposited); the writer accesses that need `token γt` alone split `tokQ` around the access. `bkRecAt_crash_self`
+  (`InvNew.lean`) has no user left and is deleted.
+- So no crash-mode backend of the m1 crash directory parks against its crashed-side token any more: 2b-3's swap may be
+  stated over any of them.
+
+### Stage 2 estimate (before building; not started)
+
+| Part | Lines |
+|---|---|
+| A `swapping` case in `cmtBodyK`/`cmtBodyLast` (the old crash record kept until `Close`, `genCur ½ none`, `swpTok ½ Dc`, the registrations) and the mark `dmarkOk`/`dmarkStop` in the crash cases; `cmtBodyLast_forget` | 60–120 |
+| The 58 destructurings of `cmtBodyK`/`cmtBodyLast` (20 files: `CommitK` 10, `InvNew` 6, `backend__Close` 5, `DataBornRestartBackend` 5, `SrvLentPending`/`SrvLentInstall`/`DataBornSel` 4 each, …): a new arm each, refuted or carried | 200–450 |
+| The crash-case builders gain the mark (`newBackend`'s crash arm, `CommitK`'s re-closes, the stop, `Close`) | 150–300 |
+| Crash forms of `swap_enter_inv`/`swap_back_own`/`swap_advance` (`SwapLaws.lean` is 374 lines in plain mode), with `dmark`/`dpd` in crash mode (`DefragMark.lean`'s crash share) | 350–700 |
+| The quarter's exchange (`inoHold_swap`) lent through `dfInv` | 100–200 |
+| `unsafeCommit(true)`'s crash-mode swap entry (`KeepOpen.lean`; the database is bbolt's crash record, not `boltState`) | 200–400 |
+| Notes | 50–100 |
+| **Total** | **1100–2300, about 1700** |
+
+The upper end is above the 2,000-line stage bound, so stage 2 is reported before building. Stage 3 (`finishDefrag`'s
+crash path 900–1500, the mode-generic `defrag*`/`Defrag` 500–900) is unchanged from the plan. Whole 2b-3, with step 0 as
+built: about 250 + 1700 + 1900 ≈ 3850 lines (range 2750–4950).
