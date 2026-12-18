@@ -61802,3 +61802,24 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
   Maintenance dispatch).
 - **Decision:** (1), (2) and the obligations agreed (codex-1, coordinator-E, #92). (3) the builder's, recorded before
   building; trusted text unchanged (all untrusted specs; fingerprints as the row 5 entry says).
+
+### 2026-12-19, #92 row 5, landing 5a-0: the hasher's digested bytes (RECORD before the edits; branch `mvcc-hash-5a0/2026-12-19`; coordinator-E approved the 5a split, #92)
+
+- **Spec.** `mvcc.newKVHasher.spec`, `mvcc.kvHasher.WriteKeyValue.spec`, `mvcc.kvHasher.Hash.spec` (all proved); the defs
+  `mvcc.kvHasherOk` and new `mvcc.kvHasherAt`, `mvcc.kvHashW` (`HashDefs.lean`). SpecPlan: `newKVHasher.contract`,
+  `kvHasher.WriteKeyValue.contract` (no content claim).
+- **Defect.** The hasher's specs track no content: `kvHasherOk h` holds a digest at some checksum, `WriteKeyValue` keeps
+  it, `Hash` returns any hash. No spec above it (`scheduleCompaction`'s stored hash, row 5a-1; `store.hashByRev`, 5b) can
+  state which hash it computes.
+- **Proposed change.** `kvHasherAt h bs`: the digest's checksum is `crc32c 0 ("key" ++ bs)` (the bucket's name, then the
+  bytes written). `newKVHasher`: `kvHasherAt h []`. `WriteKeyValue`, at `kvHasherAt h bs` and the key `k = revBytes r
+  false ++ rest` (`bucketKeyOk`): `kvHasherAt h (bs ++ if kvHashW h K r rest then k ++ v else [])`, `kvHashW` the Go's
+  three tests read literally (`upper.GreaterThan(kr)`; `lower.GreaterThan(kr) && (exactKeep || len(keep) > 0)` needs
+  `kr ∈ keep`; not `kr.Main == compactRevision && tombstone`), stated through a key-level `kvHashWk h K k` (the unique
+  split of `k`). `Hash`: at `kvHasherAt h bs`, `r.Hash = crc32c 0 ("key" ++ bs)`, `r.CompactRevision =
+  h.compactRevision`, `r.Revision = h.revision`. `kvHasherOk h := ∃ bs, kvHasherAt h bs` stays for the callers that
+  do not track the bytes yet (`unsafeHashByRev`, `scheduleCompaction`: they open and close it around the calls). The
+  link from `kvHashW` to `HashModel.hashWrites` is 5a-1's (pure).
+- **Axioms.** None reaches these definitions (`kvHasherOk` is in no axiom's deep fingerprint as of the 2026-12-19
+  report; checked again on the build, `etc/tcb-report.py --check`). Untrusted: proved specs and proof definitions.
+- **Decision:** approved as part of the 5a split (coordinator-E, #92, 2026-12-19); the builder's text.
