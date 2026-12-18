@@ -347,7 +347,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (γd : VDB) (src dst dsn : GoString) (Ds : Data) (hdst : dst = child dsn go!"db") :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
-      cmtInvKc γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt ∗ recClosed γo ∗
+      cmtInvKc γo P W Pk (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt ∗ recClosed γo ∗
       □ bkImgAny γ B.ρo Ds ∗ ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
       monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ Wt ⟨w, .stopped⟩ ⊢
     renStep src dst γd none (some srvRowShare) B.J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
@@ -982,7 +982,7 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (hnf : nf = false) (hc : metaIdxOf B.Dn = c) (hj : metaIdxOf Ds = jx) (hlt : uint.Z c < uint.Z jx) :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn)) ∗
-      cmtInvKc γo P0 W0 Pk0 B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt ∗
+      cmtInvKc γo P0 W0 Pk0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt ∗
       □ bkImgAny γ B.ρo Ds ∗ monoNatLbOwn B.γq (uint.nat (metaIdxOf Ds)) ∗ Wt ⟨w, .stopped⟩ ∗ token B.γt1 ∗
       savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.γq B.Dn p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (fun D : Data => monoNatLbOwn B.γpf (uint.nat (metaIdxOf D))) ⊢

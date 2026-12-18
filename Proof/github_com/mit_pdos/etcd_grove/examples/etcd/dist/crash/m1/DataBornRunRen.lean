@@ -580,7 +580,7 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
       takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d);
     ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
       ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
-      cmtInvLastR γB B W Pk Pkh Pr old K γt Hk -∗ bootClosed g.γb -∗
+      cmtInvLastR γB B W Pk Pkh Pr K γt Hk -∗ bootClosed g.γb -∗
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗ S -∗ notCrashed ={E, ∅}=∗
       N Qp.threeQuarters ∗ bbolt.openFileC h go!"db" D ∗ K' ∗ notCrashed ∗
       ((N Qp.threeQuarters -∗ bbolt.openFileC h go!"db" D -∗ K' ={∅, E}=∗ S) ∧

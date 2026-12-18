@@ -62,7 +62,7 @@ theorem bornInstall_open_restartFirst [HasExt idIssueExt]
         bornInstallReceipt c L γd j);
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
       finish -∗ (∀ i : Ino, M -∗ onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J) -∗ Z i) -∗
-      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 i0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
+      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
       srvLive ρ1 -∗ pendingGuard γA πJ (1 : Qp).half.half -∗
       ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗

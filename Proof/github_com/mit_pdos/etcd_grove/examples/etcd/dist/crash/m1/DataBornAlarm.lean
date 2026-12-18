@@ -263,7 +263,7 @@ theorem dataBorn_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → b
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       monoNatLbOwn g.γb 2 -∗
-      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+      cmtInvKc γB P W Pk (kbStageB c γc g.γb r) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ ownDBN db γB.db nm D -∗ ownWTx tx nm D D -∗ srvRLogLb ⟨c.γ, [], W64 0⟩ [] ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
@@ -356,7 +356,7 @@ theorem dataBorn_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) -∗ monoNatLbOwn g.γb 2 -∗
-      cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P Ir)) x.2.1
+      cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P Ir))
         (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] -∗

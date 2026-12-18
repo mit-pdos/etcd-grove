@@ -183,7 +183,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
+  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
       regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))

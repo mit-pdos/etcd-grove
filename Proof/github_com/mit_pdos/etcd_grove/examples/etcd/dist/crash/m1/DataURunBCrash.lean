@@ -92,7 +92,7 @@ def runCrashB (L : GooseLocalGS GF) (i : Ino) (KB : backend.Data → backend.Dat
   iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF)
       (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-      cmtInvKc γb P W Pk i KB IC Out gic gout γt Hk Pr) ∨
+      cmtInvKc γb P W Pk KB IC Out gic gout γt Hk Pr) ∨
     ∃ (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
       (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
       ∃ K : backend.Data → backend.Data → IProp GF,

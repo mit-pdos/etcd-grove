@@ -46,7 +46,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState gd.names (1 : Qp).half D ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState gd.names (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F S Hk ∗ £ 1 ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV gd.names 1 D' ν }> @ ⊤ \ ↑gd.names.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced gd.names ν ∗ bbolt.boltStateV gd.names 1 S (ν + 1),
@@ -166,7 +166,7 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γt : GName) (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half C ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half C ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
       |NC={⊤}=> genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         F ∗ cntLb γ (n + 1) := by
@@ -241,7 +241,7 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
     (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         txLive tx gd.names 1 (wView D S G) ⊢
       |NC={⊤}=> genCur γ.db (1 : Qp).half.half (some gd) ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ txLive tx gd.names 1 (wView D S G) ∗
         □ Out D := by
@@ -324,7 +324,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data)
     (F : IProp GF) (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half D ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F S Hk ∗ £ 1 ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV gd.names 1 D' ν }> @ ⊤ \ ↑gd.names.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced gd.names ν ∗ bbolt.boltStateV gd.names 1 S (ν + 1),

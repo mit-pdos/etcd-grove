@@ -72,7 +72,7 @@ theorem dataBorn_restoreAlarms [HasExt reflectExt] (c : DataNU) (img : GooseLoca
       srvAlarmStoreAddr s ↦ a0 ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ ∗
       dataStoreB c img eqD L g γd γf WLb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ monoNatLbOwn g.γb 2 ∗
-      cmtInvKc d.γB d.P W Pk x.2.1
+      cmtInvKc d.γB d.P W Pk
         (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk Pr ∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] ∗ authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD }}

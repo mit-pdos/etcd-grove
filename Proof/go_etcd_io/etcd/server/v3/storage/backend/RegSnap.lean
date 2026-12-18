@@ -141,7 +141,7 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
     (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ)
     {Hk : Data → IProp GF} :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   iintro ⟨#Hinv, Hopen, HR, #Hw⟩ Hnc
   iunfold cmtInvKcH at Hinv

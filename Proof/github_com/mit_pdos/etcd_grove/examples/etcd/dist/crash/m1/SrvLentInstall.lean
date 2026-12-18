@@ -37,7 +37,7 @@ theorem writer_payload_update (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (γt : GName) (Hk : Data → IProp GF) (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E)
     (R Q : IProp GF) (hu : ∀ Dl Dn, KB Dl Dn ∗ R ⊢ |==> (KB Dl Dn ∗ Q)) :
-    cmtInvLastR γB P W Pk Pkh Pr i0 KB γt Hk ∗ token γt ∗ notCrashed ∗ R ⊢
+    cmtInvLastR γB P W Pk Pkh Pr KB γt Hk ∗ token γt ∗ notCrashed ∗ R ⊢
       |={E}=> token γt ∗ notCrashed ∗ Q := by
   iintro ⟨#Hi, Ht, Hnc, HR⟩
   iunfold cmtInvLastR at Hi
@@ -79,7 +79,7 @@ theorem writer_install_sync (c : DataNU) (γf γc γb ρ : GName) (r : Option Na
     (gic gout γt : GName) (Hk : Data → IProp GF)
     (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ kbStageB c γc γb r Dl Dn)
-    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvKcH γB P W Pk Pkh Pr K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ srvRetired ρ ∗
         ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗

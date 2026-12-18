@@ -112,7 +112,7 @@ def selectedRestartWriterB (c : DataNU) (γb : GName) (r : GName × Ino × Optio
     (γB : BNames) (ρ : GName) (γ : ApplyNames) : IProp GF :=
   iprop(∃ (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
-    cmtInvKcH γB P W Pk Pkh Pr r.2.1
+    cmtInvKcH γB P W Pk Pkh Pr
       (restartPendingKB c r.2.2.2 γb ρ r.2.2.1 γ γ.ph (1 : Qp).half.half)
       IC (pendingOut ρ r.2.2.2) gic gout r.1 Hk)
 
@@ -195,7 +195,7 @@ theorem writer_restartPending_access_tok (γ : ApplyNames) (s : ApplyState) (π 
     (he : ↑cmtN ⊆ E) (ha : ↑applyN ⊆ E ∖ ↑cmtN) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ restartPendingGuard γ π q ∗ KB Dl Dn);
     inv applyN (consInv γ Rw Lk) ∗ applyThread γ s ∗ srvLive ρ ∗
-      cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ⊢
+      cmtInvLastR γB P W Pk Pkh Pr K γt Hk ∗ token γt ⊢
       |={E, E ∖ ↑cmtN}=>
         applyThread γ s ∗
         dghostVar π.wr (DFrac.own 1) false ∗
@@ -513,7 +513,7 @@ theorem bornROpen_swap0_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backe
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKc at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pk γB) (Pr γB) io
+  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pk γB) (Pr γB)
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ restartPendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
@@ -601,7 +601,7 @@ theorem bornROpen_swap0_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → back
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKcH at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io
+  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pkh γB) (Pr γB)
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ restartPendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
@@ -686,7 +686,7 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
         bornInstallReceipt c L γd j);
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
       finish -∗ (∀ i : Ino, M -∗ onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i J) -∗ Z i) -∗
-      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 i0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
+      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
       srvLive ρ1 -∗ restartPendingGuard γA πJ (1 : Qp).half.half -∗
       ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗
@@ -976,7 +976,7 @@ theorem bornRestartRec_bundle_selRt [HasExt idIssueExt]
       ghostVar πJ.mt (1 : Qp).half.half πJ.m0.1 -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc) false (some ρ0)) -∗
       bornMember c L γd -∗
-      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 i0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
+      cmtInvLastR γoB P0 W0 Pk0 Pkh0 Pr0 (restartPendingKB c γc g.γb ρ0 r0 γA γA.ph (1 : Qp).half.half) γo Hk0 -∗
       bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
@@ -1127,7 +1127,7 @@ theorem bornRun_swap_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKc at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB2 P (W γB2) (Pk γB2) (Pk γB2) (Pr γB2) i1
+  ihave #Hlast' : cmtInvLastR γB2 P (W γB2) (Pk γB2) (Pk γB2) (Pr γB2)
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ restartPendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl
@@ -1257,7 +1257,7 @@ theorem bornRun_swap_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKcH at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB2 P (W γB2) (Pk γB2) (Pkh γB2) (Pr γB2) i1
+  ihave #Hlast' : cmtInvLastR γB2 P (W γB2) (Pk γB2) (Pkh γB2) (Pr γB2)
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ restartPendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl

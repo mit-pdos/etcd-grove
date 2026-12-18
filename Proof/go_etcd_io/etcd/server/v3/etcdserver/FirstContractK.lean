@@ -106,7 +106,7 @@ def srvOpenKbLaw (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF) (KB : Data → Dat
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   iprop(□ ∀ (k : SrvKN GF) (γB : BNames) (P : BParams) (W Pk : IProp GF),
     ⌜srvKPayEq k kp ∧ γB.db = k.γb⌝ -∗
-    cmtInvKc γB P W Pk k.i0 KB IC Out gic gout γt -∗ token γt -∗ £ 1 -∗ bkImage.srvDbName k -∗ Kb k)
+    cmtInvKc γB P W Pk KB IC Out gic gout γt -∗ token γt -∗ £ 1 -∗ bkImage.srvDbName k -∗ Kb k)
 
 /-- (O2) **The keep across `wal.Create`'s handle**: the witness's WAL handle replaced by the created WAL's, over the
 same area (`h.toWalA = k.h.toWalA`), with its cluster id, keeps the keep. (dist/crash: `KeepB` reads `k.h` only through
@@ -210,7 +210,7 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
             bootOkK cfg γ id ctxs N dir b (some k.i0) (Lk := Lk) (Ir := Ir) (hw := some h) (Q := Q) ∗
             -- the open's commit invariant at the caller's mode (the boot window's commits move its payload)
             (∃ (γB : BNames) (P : BParams) (W Pk : IProp GF),
-              ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk k.i0 KB IC Out gic gout γt) ∗
+              ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk KB IC Out gic gout γt) ∗
             -- (T2, Q3) `γc` shot at `wal.Create`'s step, recording the witness's open-fixed key
             dghostVar kp.γc DFrac.discard (some (srvOpenKey k)) ∗
             srvKeepPh γph (1 : Qp).half (.first false false true)) }}))

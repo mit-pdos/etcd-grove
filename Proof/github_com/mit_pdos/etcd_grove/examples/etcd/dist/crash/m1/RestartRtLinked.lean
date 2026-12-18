@@ -829,7 +829,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
       iintro %πJ ⟨%hπm, %hπrk, -, %hπrs⟩ HwrJ Hcu8 Hnc
       imod ghostVar_update i0 $$ Hi0pin with Hi0pin
       icases ghostVar_halves γi0 i0 $$ Hi0pin with ⟨Hi0a, Hi0b⟩
-      ihave #Hlast0A : cmtInvLastR γoB P0 (W0 γoB) (Pk0 γoB) (Pk0 γoB) (PrI γA) i0
+      ihave #Hlast0A : cmtInvLastR γoB P0 (W0 γoB) (Pk0 γoB) (Pk0 γoB) (PrI γA)
           (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) γo (Hk0 γoB) $$ []
       · iExactEq Hlast0; rfl
       imod bornRestartRec_bundle_sel c img eqD L cfg g γd γf (WLb L γf) (hWlbMono γf) hdd hnf hImgEq

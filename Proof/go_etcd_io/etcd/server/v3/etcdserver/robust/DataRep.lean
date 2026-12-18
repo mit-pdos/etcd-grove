@@ -1243,7 +1243,7 @@ instance recHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : Ino 
 /-- The backend's commit invariant at `(γt, i0)` (`KeepB`'s `cmtInvKc`). -/
 def bkHandle (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 (dataKB x.2.2 cl) IC Out gic gout x.1)
+      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk (dataKB x.2.2 cl) IC Out gic gout x.1)
 
 instance bkHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino × DataO) :
     Persistent (bkHandle (GF := GF) c cl g x) := by

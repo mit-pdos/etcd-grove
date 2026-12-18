@@ -457,7 +457,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
+    icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -

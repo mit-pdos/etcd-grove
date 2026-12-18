@@ -1111,7 +1111,7 @@ instance dataKBRen_persistent (cl : DataCl GF) (Ds : backend.Data) : Persistent 
 /-- (D10 R1) **The resync law of a commit invariant** (`cmtInvKc`'s second conjunct). -/
 theorem cmtInvKc_sync (γB : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (i0 : Fs.Ino)
     (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName) :
-    cmtInvKc γB P0 W0 Pk0 i0 KB IC Out gic gout γo ⊢ kbSyncI KB Out := by
+    cmtInvKc γB P0 W0 Pk0 KB IC Out gic gout γo ⊢ kbSyncI KB Out := by
   unfold cmtInvKc
   iintro ⟨-, #Hs, -⟩
   iexact Hs
@@ -1280,7 +1280,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j)
     (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
-    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
+    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosedAt γB D0 ∗ dataKBRen cl Ds ⊢
     renStep src (dataBkPath cfg) γB.db none (some srvRowShare) J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
       (dataQrJ c cl g γt d J j Ds) := by
@@ -1521,7 +1521,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j)
     (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
-    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
+    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosedAt γB D0 ∗ dataKBRen cl Ds ∗ dataTakeMark g j J Ds ⊢
     renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γB.db (some (1 : Qp).half)
       (some srvRowShare) J F (dataQrJ c cl g γt d J j Ds) := by

@@ -104,7 +104,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
         iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
@@ -192,7 +192,7 @@ theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
       iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr
   imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩

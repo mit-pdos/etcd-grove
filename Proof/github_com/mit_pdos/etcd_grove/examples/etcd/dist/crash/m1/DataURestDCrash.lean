@@ -224,7 +224,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token (GF := GF) γt ={⊤}=∗
+      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk KB IC Out gic gout γt Hk Pr -∗ token (GF := GF) γt ={⊤}=∗
       ∃ Dl Dn : backend.Data, KB Dl Dn ∗
         ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
@@ -246,7 +246,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
+    icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -

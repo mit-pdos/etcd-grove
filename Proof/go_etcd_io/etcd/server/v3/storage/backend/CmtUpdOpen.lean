@@ -38,7 +38,7 @@ theorem cmtInvKcH_updKB_open (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Hk : Data → IProp GF)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ∀ Dl Dn : Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
-    ⊢ cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗
+    ⊢ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
       bOpen γ q -∗ notCrashed -∗ R ={E}=∗ bOpen γ q ∗ notCrashed ∗ Q := by
   iintro #Hci Ho Hnc HR
   iunfold cmtInvKcH at Hci
@@ -73,7 +73,7 @@ theorem cmtInvKc_updKB_open (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : 
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ∀ Dl Dn : Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
-    ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr -∗
+    ⊢ cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr -∗
       bOpen γ q -∗ notCrashed -∗ R ={E}=∗ bOpen γ q ∗ notCrashed ∗ Q := by
   iintro #Hci
   iapply cmtInvKcH_updKB_open γ P W Pk Pk Pr i0 KB IC Out gic gout γt Hk q E hE R Q hupd

@@ -261,7 +261,7 @@ theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
           (bootGo.withMemBkts D) (some x.2.1) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
         srvHkRow γA d.P γr k0 Hk ∗
         cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) x.2.1
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
           (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ x.2.2.2) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
@@ -635,7 +635,7 @@ theorem dataBorn.finalize_wp_selG (c : DataNU) (img : GooseLocalGS GF → w64 �
   · iapply hHkRel $$ Hlb2
   ihave Hrows : bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
           (pendingKB c γc0 g.γb ρ r0 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc0) gic1 gout1 γt1 Hk1 (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) $$ [HrowsG]
@@ -922,7 +922,7 @@ theorem dataBorn.finalize_wp_selGFreshRt (c : DataNU) (img : GooseLocalGS GF →
   ihave Hrows : bootBackendRowsQTM cfg bk γA (1 : Qp).half.half cil d p.cl (ciSavedFreshAt gBoot lw p.cl)
       (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) i0
+          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True))))
           (pendingKB c γc0 g.γb ρ r0 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc0) gic1 gout1 γt1 Hk1 (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) $$ [HrowsG]
@@ -1018,7 +1018,7 @@ theorem dataBorn.serverRows_selFreshRt (c : DataNU) (img : GooseLocalGS GF → w
           (bootLeft p.N) d.be (bootGo.withMemBkts D) (some x.2.1) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
         srvHkRow γA d.P γr k0 Hk ∗
         cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) x.2.1
+          (batchLockInv γA (freshRtMeta p.cl none lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True))))
           (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ x.2.2.2) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗

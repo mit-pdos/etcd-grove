@@ -398,7 +398,7 @@ mode's sync output is the payload's, `srvOutK k` (until then existential): what 
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
+    cmtInvKc γ P W Pk (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
 
 end keeps
 
@@ -587,7 +587,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
+    icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
@@ -701,7 +701,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
+    icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -

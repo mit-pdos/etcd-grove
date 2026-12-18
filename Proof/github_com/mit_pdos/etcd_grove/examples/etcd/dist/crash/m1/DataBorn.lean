@@ -514,7 +514,7 @@ def runHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+    cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr)
 
 instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) :
@@ -619,7 +619,7 @@ def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × I
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (P : BParams) (W Pk : IProp GF) (gic gout : GName)
       (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+    cmtInvKc γb P W Pk (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr)
 
 instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)

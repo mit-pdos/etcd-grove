@@ -293,7 +293,7 @@ def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IPro
   inv (bN.@"rec") iprop((dbCrashKeepR γd i0 D D ∗ KB D D) ∨
     -- (backend-il item (i), ledger 2026-12-12) at the opener's `Hk` and `Pr`, whatever they are
     (ghostVar gh 1 () ∗ ∃ (γ : BNames) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-        (Pkh : IProp GF), ⌜γ.db.ns = γd.ns⌝ ∗ cmtInvKcH γ P (W γ) (Pk γ) Pkh Pr i0 KB IC Out gic gout γt Hk) ∨
+        (Pkh : IProp GF), ⌜γ.db.ns = γd.ns⌝ ∗ cmtInvKcH γ P (W γ) (Pk γ) Pkh Pr KB IC Out gic gout γt Hk) ∨
     (crashed ∗ token γt))
 
 instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
@@ -402,7 +402,7 @@ closed side's data (`recClosedAt_agree`); the token refutes the taken arm; `notC
 theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (D : Data)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
@@ -451,7 +451,7 @@ with the witness `recClosedAt γ Dn` that the untake needs. -/
 theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (hE : (↑cmtN : CoPset) ⊆ E) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn ∗ recClosedAt γ Dn := by
   iintro ⟨#Hinv, #Hrc, Htok, Hnc⟩
   iunfold recClosed at Hrc
@@ -488,7 +488,7 @@ the file and payload back, recovering the token. The witness refutes the running
 theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (Dl Dn : Data)
     (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
       |={E}=> token γt := by
   iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩
   ihave #Hrc := recClosed_of_at γ Dn $$ Hra
@@ -636,7 +636,7 @@ def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IPr
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗
       inoCur γ.db (1 : Qp).half i0)
 
@@ -647,7 +647,7 @@ def newOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames �
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) KB IC Out gic gout γt (Hk γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗
       inoCur γ.db (1 : Qp).half i0)
 

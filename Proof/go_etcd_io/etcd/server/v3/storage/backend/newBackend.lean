@@ -574,7 +574,7 @@ private theorem bbolt.kvGlue_OpenC
         icases Hcl with ⟨-, Hcommit⟩
         imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeepR γ i D D ∗ KB D D) ∨
             (ghostVar gh 1 () ∗ ∃ (γ' : BNames) (Hk' : Data → IProp GF) (Pr' : GMap GoString BktData → IProp GF)
-              (Pkh : IProp GF), ⌜γ'.db.ns = γ.ns⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' i KB IC Out gic gout γt Hk') ∨
+              (Pkh : IProp GF), ⌜γ'.db.ns = γ.ns⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' KB IC Out gic gout γt Hk') ∨
             (crashed ∗ token γt))
           $$ [Hrec HKB] with #Hri
         · inext

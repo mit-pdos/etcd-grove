@@ -2168,7 +2168,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
             (TM0 (futPhys π0 γoB) γoB (bootP (storage.openLimit cfg)) (Ir γoB) (fun _ => iprop(True))))
           (batchLockInv (γ0.withPh (futPhys π0 γoB))
             (TM0h (γ0.withPh (futPhys π0 γoB)) (futPhys π0 γoB) γoB (bootP (storage.openLimit cfg)) (Ir γoB) (fun _ => iprop(True))))
-          (PrI γA) i0 (restartPendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) γo (Hk0 γoB) $$ []
+          (PrI γA) (restartPendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) γo (Hk0 γoB) $$ []
       · iExactEq Hlast0; rfl
       imod bornRestartRec_bundle_selRt c img eqD L cfg g γd γf (WLb L γf) (hWlbMono γf) hdd hnf hImgEq
           γA πJ Lk γo γc ρ0 r i0 js js' isrc (uint.nat (metaIdx D0))

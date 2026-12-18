@@ -37,7 +37,7 @@ theorem cmtK_sync_update [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasEx
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat)
     (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ q ∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ q ∗
         genCur γ.db (1 : Qp).half.half (some gd) ∗ txLive tx gd.names 1 (wView D S G) ∗ R ∗ notCrashed ⊢
       |={E}=> bOpen γ q ∗ genCur γ.db (1 : Qp).half.half (some gd) ∗ txLive tx gd.names 1 (wView D S G) ∗
         notCrashed ∗ Q := by
@@ -114,7 +114,7 @@ theorem cmtK_sync_updateW (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs
     (gic gout γt : GName) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (tx db : Loc) (nm : DBNames) (C D : Data) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
     (hupd : ⊢ KB D D -∗ R ={E \ ↑cmtN}=∗ KB D D ∗ Q) :
-    ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
+    ⊢ cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr -∗ bOpen γ q -∗ ownDBN db γ.db nm C -∗
         ownWTx tx nm D D -∗ notCrashed -∗ R ={E}=∗
       bOpen γ q ∗ ownDBN db γ.db nm C ∗ ownWTx tx nm D D ∗ notCrashed ∗ Q := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -123,7 +123,7 @@ theorem cmtK_sync_updateW (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs
     iexfalso; iexact H
   · simp only [ownWTx, ownWTxG]
     iintro #Hinv Ho Hown ⟨%G, Hl, #Hw⟩ Hnc HR
-    ihave #Hkh : cmtInvKcH γ P W Pk Pk Pr i0 KB IC Out gic gout γt Hk $$ []
+    ihave #Hkh : cmtInvKcH γ P W Pk Pk Pr KB IC Out gic gout γt Hk $$ []
     · iunfold cmtInvKc at Hinv; iunfold cmtInvKcH; iexact Hinv
     icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
     obtain ⟨hgn, -, -⟩ := hgd

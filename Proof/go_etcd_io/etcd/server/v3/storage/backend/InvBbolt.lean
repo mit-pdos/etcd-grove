@@ -373,7 +373,7 @@ transactions' reader slots are `levelTok 0`, `rdRest`). The claim on the file's 
 gives it to its caller (`bPath`), so that a client may rename another file onto the name while the
 database is open (the server's snapshot install). -/
 def dbRestF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (gd : Gen) : IProp GF :=
-  iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
+  iprop(∃ i : Ino, inoCur γv (1 : Qp).half.half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
     ⌜gd.names.lvl = 0⌝ ∗ genHist γv ∗
     -- (#92 landing 2a) the swap's data, whole (the swap stop takes it out)
     (∃ X : Data, swpTok γv 1 X))
@@ -580,14 +580,15 @@ theorem ownDBN_genAt (db : Loc) (γv : VDB) (nm : DBNames) (D : Data) :
 the virtual name of a database `db` just opened at the names `nm` (level `0`, its file the inode `i`), its
 history `0 ↦ gd`, the current generation `gd` whole (the batch lock's quarter in `ownDBN`, the commit invariant's
 half, `b.mu`'s guard's quarter) and the current file whole (half in `ownDBN`'s `dbRestF`, half for the path claim); the
-other half of the closer token, for `dfInv` (gap 6). -/
+other half of the closer token, for `dfInv` (gap 6). (#92 landing 2b-1) The current file in three pieces: a quarter
+in `dbRestF`, half for the path claim, a quarter for the commit invariant (crash mode: its cases; plain: `inoInvP`). -/
 theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
     (db : Loc) (nm : DBNames) (D : Data) (i : Fs.Ino) (hpath : nm.ns = dbNs nm.path) :
     bbolt.isBolt (GF := GF) db nm ∗ bbolt.boltState nm (1 : Qp).half D ∗ bbolt.boltIno nm i ∗
       bbolt.boltCloser nm ∗ ⌜nm.lvl = 0⌝ ⊢
     |==> ∃ (γv : VDB) (gd : Gen), ⌜γv.ns = nm.ns ∧ γv.lvl = nm.lvl ∧ gd.names = nm ∧ gd.db = db ∧ gd.k = 0⌝ ∗
       ownDBN db γv nm D ∗ genCur γv (1 : Qp).half (some gd) ∗ genCurAt γv (1 : Qp).half.half db ∗
-      inoCur γv (1 : Qp).half i ∗ genAt γv 0 gd ∗ bbolt.boltCloserQ nm (1 : Qp).half := by
+      inoCur γv (1 : Qp).half i ∗ inoCur γv (1 : Qp).half.half i ∗ genAt γv 0 gd ∗ bbolt.boltCloserQ nm (1 : Qp).half := by
   iintro ⟨#Hb, Hs, #Hino, Hcl, %hl⟩
   icases (bbolt.boltCloser_halves nm).1 $$ Hcl with ⟨Hcl, Hcl2⟩
   imod ghostVar_alloc (GF := GF) (some (⟨0, db, nm⟩ : Gen)) with ⟨%gc, Hc⟩
@@ -602,6 +603,9 @@ theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [
   ihave Hi : ghostVar gi ((1 : Qp).half + (1 : Qp).half) i $$ [Hi]
   · rw [Qp.half_add_half]; iexact Hi
   icases ghostVar_split gi _ _ _ $$ Hi with ⟨Hi1, Hi2⟩
+  ihave Hi1 : ghostVar gi ((1 : Qp).half.half + (1 : Qp).half.half) i $$ [Hi1]
+  · rw [Qp.half_add_half]; iexact Hi1
+  icases ghostVar_split gi _ _ _ $$ Hi1 with ⟨Hi1, Hi3⟩
   ihave #Ha : genAt (⟨gc, gh, gi, nm.ns, nm.lvl, gs⟩ : VDB) 0 (⟨0, db, nm⟩ : Gen) $$ []
   · unfold genAt
     rw [onFs_eq]
@@ -645,7 +649,9 @@ theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [
     · unfold genCur; iexact Hc3
     ipureintro; rfl
   iframe Hcl2
-  unfold inoCur; iexact Hi2
+  isplitl [Hi2]
+  · unfold inoCur; iexact Hi2
+  unfold inoCur; iexact Hi3
 
 /-- **The claim on the name `path`, which names the inode `i`** (S5), at the instances: `path` is
 `d/b`, with the path of `d`, a share of the call permission, and the whole claim on `b`, whose
@@ -710,7 +716,7 @@ def bPath (γv : VDB) (path : GoString) : IProp GF :=
 /-- **The closed database `γ`'s file holds `D`** (S5): its inode (`boltIno γ i`) holds a database
 with the data `D` (`fileHoldsM`), named or not: what `Close` gives back. -/
 def bClosed (γv : VDB) (D : Data) : IProp GF :=
-  onFs iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.fileHoldsM i D)
+  onFs iprop(∃ i : Ino, inoCur γv (1 : Qp).half.half i ∗ bbolt.fileHoldsM i D)
 
 /-- The right to begin the write transaction: bbolt's whole writer right, unsynced (`boltWr γ 1 false`, R4-A,
 2026-12-07: `Open` gives it, `Begin(true)` takes it, the writer's `Commit` gives it back; `Begin(true)` still waits

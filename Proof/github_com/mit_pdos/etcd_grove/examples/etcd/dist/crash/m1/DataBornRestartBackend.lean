@@ -660,7 +660,7 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (D : Data)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : (↑cmtN : CoPset) ⊆ E) (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ recClosedAt γ D ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl : Data, dbFileDurC i0 D ∗ KB Dl D := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
@@ -694,7 +694,7 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (E : CoPset) (Dl Dn : Data)
     (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) (L : GooseLocalGS GF) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+    cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr ∗ bStopped γ ∗ recClosedAt γ Dn ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
       |={E}=> token γt := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩

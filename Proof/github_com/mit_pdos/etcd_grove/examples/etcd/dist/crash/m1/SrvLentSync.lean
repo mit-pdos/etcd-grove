@@ -26,7 +26,7 @@ theorem writer_sync_cap (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
     let K := fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ kbStageB c γc γb r Dl Dn)
     let Out := fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)));
     srvKVSyncedAt E ai ∗ isStopChansM d.γB d.P (mvccW d.gx) Pk d.be (some i) Pr ∗
-      cmtInvKcH d.γB d.P (mvccW d.gx) Pk Pkh Pr i K (kbStageIC c γb) Out gic gout γt Hk ⊢
+      cmtInvKcH d.γB d.P (mvccW d.gx) Pk Pkh Pr K (kbStageIC c γb) Out gic gout γt Hk ⊢
       |={F}=> (srvRetired ρ ∨ monoNatLbOwn γc (uint.nat ai)) := by
   intro K Out
   iintro ⟨Hsync, Hch, #Hi⟩

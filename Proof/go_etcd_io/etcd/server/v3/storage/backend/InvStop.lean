@@ -176,7 +176,7 @@ abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
   isStopChansM γ P W Pk b none Pr
 
 /-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
-database with the data `D`), or in crash mode the database's inode `i0` only (K-20, option (a) decided by
+database with the data `D`), or in crash mode nothing of the file (K-20, option (a) decided by
 etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the commit invariant's stopped side
 (`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. (T1, B4-R R4
 point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`, which the take needs
@@ -184,7 +184,7 @@ point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`,
 The witness at the data `D` (`recClosedAt γ D`): the file `Close` left in the invariant holds `D` (`cmtKc_takeAt`). -/
 def bClosedM (γ : BNames) : Option Fs.Ino → Data → IProp GF
   | none, D => bClosed γ.db D
-  | some i0, D => iprop(tagIno γ.db (some i0) ∗ recClosedAt γ D)
+  | some _, D => recClosedAt γ D
 
 /-- (T1, 2026-12-05) **`Close`'s commit witness at the mode tag `t`** (persistent): nothing for a plain backend,
 `recClosed γ` in crash mode. -/
@@ -205,11 +205,9 @@ theorem bClosedM_recClosedM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
     iframe H
   | some i0 =>
     simp only [bClosedM, recClosedM]
-    iintro ⟨Hi, #Hrc⟩
-    isplitl [Hi]
-    · isplitl [Hi]
-      · iexact Hi
-      · iexact Hrc
+    iintro #Hrc
+    isplitl
+    · iexact Hrc
     · iapply recClosed_of_at γ D $$ Hrc
 
 /-- (B1, H7-D10e 2026-12-09) **`Close`'s commit witness at the data it closed** (persistent): nothing for a plain
@@ -232,9 +230,9 @@ theorem bClosedM_recClosedAtM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
     iframe H
   | some i0 =>
     simp only [bClosedM, recClosedAtM]
-    iintro ⟨Hi, #Hrc⟩
-    isplitl [Hi]
-    · iframe Hi Hrc
+    iintro #Hrc
+    isplitl
+    · iexact Hrc
     · iexact Hrc
 
 /-- (B1) The witness at the data gives the witness. -/

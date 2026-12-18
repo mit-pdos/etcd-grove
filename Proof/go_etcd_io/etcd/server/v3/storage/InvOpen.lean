@@ -216,7 +216,7 @@ def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IP
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half i0)
 
 /-- The crash-mode commit invariant gets the post-hook lock resource `Pkh`.
@@ -227,7 +227,7 @@ def openOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames �
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗ (∃ oc, Qo (oc, i0)) ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) KB IC Out gic gout γt (Hk γ) ∗ (∃ oc, Qo (oc, i0)) ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half i0)
 
 end preds

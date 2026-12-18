@@ -57,7 +57,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       (Hp := iprop(cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
           (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
-          (freshRestPr γr k0 γA.ph.ls lw gr) i0
+          (freshRestPr γr k0 γA.ph.ls lw gr)
           (freshPendingKB gr c γc g.γb ρ r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
           (pendingOut ρ γc) gic gout γo Hk ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
@@ -407,7 +407,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
   · iframe HinoP; iExactEq Hn; rfl
-  ihave #HciA : cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx) Pk Pkh Pr i0
+  ihave #HciA : cmtInvKcH d.γB d.P (mvcc.api.mvccW d.gx) Pk Pkh Pr
       (freshPendingKB gr c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) $$ []
   · iExactEq Hci; dsimp only [Pk, Pkh, Pr]; rw [hγA] <;> rfl

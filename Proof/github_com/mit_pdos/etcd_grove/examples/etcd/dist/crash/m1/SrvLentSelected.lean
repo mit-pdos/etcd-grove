@@ -144,7 +144,7 @@ theorem writer_selected_sync (c : DataNU) (γf γc γb ρ : GName) (r : Option N
     (gic gout γt : GName) (Hk : Data → IProp GF)
     (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ ghostVar γ.cur q γ.ph ∗ kbStageB c γc γb r Dl Dn)
-    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvKcH γB P W Pk Pkh Pr K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ ghostVar γ.cur q γ.ph ∗ srvRetired ρ ∗
         ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗

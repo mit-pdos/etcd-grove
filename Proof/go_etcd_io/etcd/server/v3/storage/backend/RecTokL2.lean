@@ -99,7 +99,7 @@ theorem recTokF_new_to_l2 (γ : BNames) : recTokF (GF := GF) γ ==∗ recTokF_l2
 sides (both hold `bStopped γ`), so the l2 body is on its running side, and its whole token retypes. -/
 theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt ==∗ bOpen γ q ∗ cmtBodyK γ P W Pk i0 KB γt := by
+    bOpen (GF := GF) γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt ==∗ bOpen γ q ∗ cmtBodyK γ P W Pk KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
   iintro ⟨Ho, (⟨%Dc, %Dl, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
   · imod recTokF_l2_to_new γ $$ Htk with Htk
@@ -114,7 +114,7 @@ theorem cmtBodyK_l2_to_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : F
 /-- **The body, T+B1 to l2, while the backend is open** (the converse). -/
 theorem cmtBodyK_new_to_l2 (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (γt : GName) (q : Qp) :
-    bOpen (GF := GF) γ q ∗ cmtBodyK γ P W Pk i0 KB γt ==∗ bOpen γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt := by
+    bOpen (GF := GF) γ q ∗ cmtBodyK γ P W Pk KB γt ==∗ bOpen γ q ∗ cmtBodyK_l2 γ P W Pk i0 KB γt := by
   unfold cmtBodyK_l2 cmtBodyK
   iintro ⟨Ho, (⟨%Dc, %Dl, Hk, HK, Hf, Hr, Htk⟩ | ⟨#Hs, -⟩)⟩
   · imod recTokF_new_to_l2 γ $$ Htk with Htk

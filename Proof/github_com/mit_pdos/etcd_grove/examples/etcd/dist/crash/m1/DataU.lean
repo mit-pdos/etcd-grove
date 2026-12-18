@@ -107,7 +107,7 @@ instance recHandleU_persistent (γpf : GName) (x : Ino × backend.Data × GName 
 D3-16). -/
 def bkHandleU (γpf : GName) (x : GName × Ino × DataO) : IProp GF :=
   iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk x.2.1 (KBp γpf) IC Out gic gout x.1)
+      (Out : backend.Data → IProp GF) (gic gout : GName), cmtInvKc γb P W Pk (KBp γpf) IC Out gic gout x.1)
 
 instance bkHandleU_persistent (γpf : GName) (x : GName × Ino × DataO) : Persistent (bkHandleU (GF := GF) γpf x) := by
   unfold bkHandleU; infer_instance

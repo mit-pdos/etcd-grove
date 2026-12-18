@@ -674,11 +674,11 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data) :
     (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
     cmtFresh γ P D ∗ (▷ (dbCrashKeep γ.db i0 D D ∗ KB D D) ∨ ▷ (crashed ∗ token γt)) ⊢
-      |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr i0 KB γt Hk := by
+      |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk := by
   iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
-  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyLast γ P W Pk i0 KB γt Last ∨ (crashed ∗ token γt))
+  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyLast γ P W Pk KB γt Last ∨ (crashed ∗ token γt))
     $$ [Hb Hregm Hregc Hrt HL] with #Hinv
   rotate_left
   · imodintro

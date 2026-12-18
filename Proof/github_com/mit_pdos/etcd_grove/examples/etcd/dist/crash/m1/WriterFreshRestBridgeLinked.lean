@@ -55,9 +55,9 @@ variable (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
 private Last witness and the original commit invariant. -/
 theorem cmtInvKcH_rest (i0 : Fs.Ino) (KB IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt : GName) :
-    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk -∗
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
     □ (∀ v, Pr v -∗ Pr' v) -∗ □ (∀ v, Pr' v -∗ Pr v) -∗
-    cmtInvKcH γ P W Pk Pkh Pr' i0 KB IC Out gic gout γt Hk := by
+    cmtInvKcH γ P W Pk Pkh Pr' KB IC Out gic gout γt Hk := by
   unfold cmtInvKcH cmtInvLastR
   iintro ⟨#H1,#H2,#Hg,#Hs,#Hgo,#Hso,%Last,%ht,#Hl,#Hi⟩ #Hto #Hfrom
   iframe H1 H2 Hg Hs Hgo Hso

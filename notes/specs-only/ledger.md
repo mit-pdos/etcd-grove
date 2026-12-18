@@ -61320,3 +61320,55 @@ Decision: approved (coordinator-E, #92, 2026-12-18, gap 10); applied, untrusted.
 - **Crash and m1 files.** About 80 (167 mention the crash names or `i0`); none edited yet.
 
 Decision: pending (coordinator-E): the window fix above.
+
+### 2026-12-18, #92 landing 2b-1: the open window's fix as built: `newFileM`, `recInv`, `bkRecAt` and the flag `gq` (RECORD, before the edit)
+
+- **Approved** (coordinator-E, #92, 2026-12-18): the previous entry's fix (the flag `gq`, the quarter parked in
+  `recInv`'s moved case, the take at `ropen → run true` and `opened → moved`), the plain mode's `inoN` invariant,
+  m1's share in `dataBkOpen` with `g.γpk` recording its ghost name. Not allocating `inoCur` inside bbolt's commit.
+- **Where `gq` comes from (proof choice).** `New` allocates it at the commit point, with the record's handoff
+  `recInv` (bbolt's commit inside `bolt.Open`), and gives one half to the opener in the update's post, beside
+  `bkRecAt`: the opener's `Qc` receives `∃ gq, bkRecAt … gq ∗ ghostVar gq ½ false`. So the mode (`BMode`) and its
+  72 construction sites are unchanged. m1 records `gq` in the record's pin `γpr` (`(i0, D, γo, gq, o)`), so the
+  body's half and the registered handle name the same flag.
+- **Text changes (untrusted; proved specs and proof definitions).**
+  - `newFileM`'s crash arm (the opener's resource in the pre of `backend.New.spec`, `newBackend.spec`,
+    `storage.OpenBackend`/`OpenSnapshotBackend`/`RecoverSnapshotBackend`'s specs): its update's post at the commit
+    gives `∃ gq, bkRecAt … gq ∗ ghostVar gq ½ false` (was `bkRecAt …`).
+  - `recInv γd i0 D KB gh P W Pk IC Out gic gout γt gq`: the moved case gains
+    `∗ ((ghostVar gq ½ false ∗ inoCur γ.db ¼ i0) ∨ ghostVar gq ½ true)`.
+  - `bkRecAt … γt P W Pk gq` (the extra name), `bkRecTok … γt gq`; `bkRecAt_crash`/`bkRecTok_crash` take
+    `ghostVar gq ½ false` (kept) and give the record at `i0` in every arm.
+  - A take law `recInv_take`: `bkRecAt … gq ∗ ghostVar gq ½ false ∗ (the opened commit invariant at γ)` ⊢
+    `|={⊤}=> ghostVar gq ½ true ∗ inoCur γ.db ¼ i0`.
+  - `newOutM` (crash): `inoCur γ.db ¼ i0` (was ½), code's quarter for `bPathQ`.
+- **Go order.** `newFileM`'s update fires at bbolt's commit inside `bolt.Open`, inside `backend.New`
+  (`backend.go` `newBackend` → `bolt.Open`), so `New` holds the opener's `gq` half and the quarter it parks from that
+  point; the take needs `dataBkOpen`'s pin `γpk`, which registers the commit invariant `New` returns (`newOutM`'s
+  `cmtInvKc`, `dataPin_addPk`), so it is after `New` returns, in both the restart (`ropen → run true`) and the first
+  start (`opened → moved`).
+- **Axiom check (2026-12-18).** No axiom's statement text, nor the text of a `.spec` an axiom names, mentions
+  `newFileM`, `recInv` or `bkRecAt` (`scripts/axtext.py` over the branch: only the false positive
+  `bridge.New.wp_proof`, which names `bridge.New.spec`). The bootstrap axioms reach them only through definitions.
+- **Crash and m1 files.** Every opener of a crash-mode backend threads `gq` from its update's post into what it
+  keeps: m1's restart and first start (`robust/DataRestartOpen`, `DataBootF`, `DataFirstOpen`, m1's `DataBorn*`), the
+  server's crash image slot (`InvCrashImage`) and `DataLeftCrash`.
+
+- **Refinement while building (proof choices; 2026-12-18).**
+  - *The mode keeps its inode, vestigial.* `BMode.crash`'s `i0` and the tag's `some i0` stay (the file the open
+    opened, a historical fact nothing reads as the current file); `tagIno` is deleted, `bModeTag` holds no file fact,
+    and the tag means the crash flag. This keeps ~190 tag binders and ~400 `none`/`some` matches over the tag in 64
+    files unchanged (a `Bool` tag would touch them all). Cleanup task in the plan: the tag a `Bool`, `BModeF` the mode.
+  - *The flag records the share's ghost name.* `gq : ghostVar (Option GName)`, `none` until the take, `some γi` after
+    it, `γi` the ghost name of the taken quarter (`γ.db.ino`). `recInv`'s record case holds `gq ½ none`; its moved case
+    `(gq ½ none ∗ inoCur γ.db ¼ i0) ∨ gq ½ (some γ.db.ino)`. The opener's side is `recFlag gq i0 := gq ½ none ∨ ∃ γi,
+    gq ½ (some γi) ∗ ghostVar γi ¼ i0`: with it, `bkRecAt_crash` agrees the record's inode with `i0` whether or not the
+    quarter was taken (the moved case's `γ` is existential, so the flag's value is what ties the taken quarter to it).
+  - *m1 reaches the record through the record's pin in every open phase.* `dataBk_crash` goes through `recInv`
+    (`bkRecAt_crash`), as `dataRec_crash` does, so the body keeps the record pin `γpr` (now with `gq`) and
+    `recFlag` in `moved`, `run true` and `live _ false` (`dataBkOpen`); the commit invariant's pin `γpk` keeps its type.
+    The take (`recInv_take`) is best effort in 2b-1 (`recFlag` in, `recFlag` out); 2b-2's swap needs it taken and adds a
+    persistent "moved" witness to `New`'s post.
+  - *Closed files.* `cmtKc_take`/`cmtKc_takeAt`/`cmtKc_untake` give and take `∃ i, inoCur γ.db ¼ i ∗ dbFileDurC i D`.
+
+Decision: approved in substance (coordinator-E, 2026-12-18); the placement of `gq` in the mode is a proof choice.

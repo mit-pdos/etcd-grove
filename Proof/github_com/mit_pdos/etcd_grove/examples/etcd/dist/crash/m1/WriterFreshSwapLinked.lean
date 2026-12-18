@@ -70,7 +70,7 @@ theorem bornROpen_swap0H (gr : GName) (c : DataNU) (img : GooseLocalGS GF → w6
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKcH at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
-  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io
+  ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pkh γB) (Pr γB)
       (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ freshKBStage gr c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl

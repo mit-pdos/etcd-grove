@@ -36,7 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **What an open database keeps of its file, but the swap's data** (`dbRestF` without its `swpTok`): what the swap
 stop gives the swapper of the batch lock's database beside bbolt's state. -/
 def dbRestS [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γv : VDB) (gd : Gen) : IProp GF :=
-  iprop(∃ i : Fs.Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
+  iprop(∃ i : Fs.Ino, inoCur γv (1 : Qp).half.half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloserQ gd.names (1 : Qp).half ∗
     ⌜gd.names.lvl = 0⌝ ∗ genHist γv)
 
 /-- `dbRestF` is `dbRestS` and the swap's data, whole. -/

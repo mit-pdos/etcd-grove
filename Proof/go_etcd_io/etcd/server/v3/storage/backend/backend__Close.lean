@@ -102,7 +102,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString)
     (nm : DBNames) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γ.db nm C ∗
-      cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 ∗
+      cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 ∗
       dfInv γ γL }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by

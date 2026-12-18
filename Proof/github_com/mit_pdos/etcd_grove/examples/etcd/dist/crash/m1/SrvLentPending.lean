@@ -94,7 +94,7 @@ theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (γt : GName) (Hk : Data → IProp GF) (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
-    cmtInvLastR γB P W Pk Pkh Pr i0 KB γt Hk ∗ token γt ∗ notCrashed ⊢
+    cmtInvLastR γB P W Pk Pkh Pr KB γt Hk ∗ token γt ∗ notCrashed ⊢
       |={E, E ∖ ↑cmtN}=> notCrashed ∗ ∃ Dl Dn : Data, KB Dl Dn ∗
         (KB Dl Dn ={E ∖ ↑cmtN, E}=∗ token γt) := by
   iintro ⟨#Hi, Ht, Hnc⟩
@@ -139,7 +139,7 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
     let K' := iprop(srvRetired ρ' ∨ G' ∗ kbStageB c γc' γb (some j) D D)
     let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
-    cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvLastR γB P W Pk Pkh Pr K γt Hk ∗ token γt ∗ notCrashed ∗
       bootClosed γb ∗ □ (⌜0 < j⌝ → floorNz γf) ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
         (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
           ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
@@ -205,7 +205,7 @@ theorem writer_pending_access (γ : ApplyNames) (s : ApplyState) (π : ApplyPhys
       (dghostVar π.wr (DFrac.own 1) false ∨
         ∃ πs : ApplyPhys, ⌜πs.mt = π.mt⌝ ∗ ghostVar γ.cur q πs) ∗ KB Dl Dn);
     inv applyN (consInv γ Rw Lk) ∗ applyThread γ s ∗ srvLive ρ ∗
-      cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ⊢
+      cmtInvLastR γB P W Pk Pkh Pr K γt Hk ∗ token γt ∗ notCrashed ⊢
       |={E, E ∖ ↑cmtN}=> applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
         (ghostVar γ.cur q π ={E ∖ ↑cmtN, E}=∗ srvLive ρ ∗ token γt ∗ notCrashed) := by
   intro K
@@ -312,7 +312,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
         ∃ πs : ApplyPhys, ⌜πs.mt = γ.ph.mt⌝ ∗ ghostVar γ.cur (1 : Qp).half.half πs) ∗ kbStageB c γc γb r Dl Dn);
     inv applyN (consInv γ Rw Lk) ∗
       (ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur (1 : Qp).half.half γ.ph) ∗
-      cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+      cmtInvKcH γB P W Pk Pkh Pr K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
       srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ applyThread γ s ∗ srvRetired ρ ∗
