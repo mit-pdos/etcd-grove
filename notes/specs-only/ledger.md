@@ -60280,3 +60280,39 @@ Decision: new untrusted spec (proved, linked); the closed case left for `finishD
   producer: the proved `New` and etcd's proved `BackendHooks`).
 
 Decision: proposed (defrag-proof lead, landing 2a); untrusted definitions, internal specs.
+
+### 2026-12-18, #92 landing 2a, defrag-proof lead: `safeRangeDeleteMu`'s resource is the delete right; `srSlot γ b`; `b.mu`'s guard at three quarters of `b.db` (branch `defrag-2a-slot/2026-12-18`; item (1) of the entry above, "the safe-range delete right in Lean")
+
+- **Specs.** `backend.backend.LockForSafeRangeDelete.spec`, `backend.backend.UnlockForSafeRangeDelete.spec`,
+  `backend.batchTxBuffered.UnsafeDelete.spec` (and `specCell`), `backend.batchTx.UnsafeDelete.spec`; mvcc's
+  `Spec/.../mvcc/Api.lean` (the text `srSlot bk.be` → `srSlot bk.γB bk.be`); the definitions `srSlot`/`srHeld`
+  (`DelKeys.lean`), `bmGuard` (`InvBackend.lean`), mvcc's `kbSR`/`kbSRh` and `batchTxSpecG`/`isBatchTxG` (the compacting
+  range's delete lent the contract's `SRh`).
+- **Defect.** `safeRangeDeleteMu`'s resource was `fun _ => True`, fixed when `sync.init_RWMutex` ran in `newBackend`,
+  before the backend's ghost names exist; and `srSlot b` named only the location, while two `ownRWMutex` of one location
+  do not agree on their names (`RWMutexGuard.lean`), so no reader could hold a share of anything of `γ`, and the
+  defragmentation's writer (`defragNonBlocking`: `b.safeRangeDeleteMu.Lock()`) could not get the whole delete right.
+- **Change.** (1) The `init_RWMutex` of `safeRangeDeleteMu` moves into `backend_initGuardedInH` (after `γ`), with the
+  resource `fun q => srdRight γ b q` and the initial `srdRight γ b 1`: the mark's half at `(db, none)` and a quarter of
+  `b.db`; `srSlot γ b := sync.ownRWMutex (bF "safeRangeDeleteMu" b) (srdRight γ b)`, `srHeld γ b :=
+  sync.ownRWMutexRLocked (…) (srdRight γ b) ∗ srdRight γ b sync.rfrac` (the read lock with the share it gave). (2)
+  `bmGuard γv b q := ∃ db, bF "db" b ↦{bmQ q} db ∗ genCurAt γv (q/4) db`, `bmQ q := q/2 + q/4` (three quarters; the
+  other quarter is in the lock's resource, `bmQ_one_quarter`); its readers read their fraction. (3)
+  `LockForSafeRangeDelete`: pre `sync.ownRWMutex (…) (srdRight γ b)`, post `sync.ownRWMutexRLocked (…) (srdRight γ b) ∗
+  srdRight γ b sync.rfrac` (the brief's `∃ q, srdRight γ b q` at the read lock's own fraction, so that `Unlock` can give
+  it back); `UnlockForSafeRangeDelete` the converse. (4) `UnsafeDelete` (both) takes and gives back `srdPut γ P b
+  bi.name q` (`srdRight γ b q` in a safe-range bucket, else nothing, as `dlPut`), any `q`: a pass-through for now (the
+  next sub-task clears `dpd` with it). (5) mvcc: the compaction job holds `kbSRh` (the bridge's `srHeld γ b`, with the
+  share) for the whole job (`kvstore_compaction.go:31,73`), and the compacting range's delete triple borrows the
+  contract's `SRh` (a new last parameter `SD` of `batchTxSpecG`/`isBatchTxG`, default `True`, `SRh` in
+  `isKeyBackendG`). (6) The writer's side: `srSlot_Lock`/`srSlot_Unlock` (`DelKeys.lean`): `Lock` from the slot gives
+  `srdRight γ b 1`, `Unlock` takes it back.
+- **Crash files** (text only, `srSlot b` → `srSlot γ b` / `srSlot bk.be` → `srSlot bk.γB bk.be` / `srSlot d.be` →
+  `srSlot d.γB d.be`, per the coordinator's exception; nothing else): `dist/crash/m1/{RestartBootPoolLinked,
+  RestartBootWiredDefsLinked, WriterFreshBackendLinked, WriterFreshOuterLinked, WriterFreshWalkRowsLinked,
+  WriterStorageOpenLinked}.lean`. Also the spec texts `mvcc.SetScheduledCompact.{plain,loan}`,
+  `mvcc.SetFinishedCompact.spec` gain a last binder `SD` (the batch transaction's `(SD := SD)`), untrusted.
+- **Axioms.** None touched (no axiom's statement mentions `srSlot`, `bmGuard`, `LockForSafeRangeDelete` or
+  `UnsafeDelete`; `storage.NewBackendQuota`'s `quotaBackend` is `metricsInv` only).
+- **Decision:** (1) and the resource approved (coordinator-E, #92, 2026-12-18, the entry above); (2)-(6) untrusted
+  (proved specs, `Proof/` definitions), reported for review.

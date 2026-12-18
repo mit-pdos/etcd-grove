@@ -127,7 +127,7 @@ theorem bootBackend_of_bootLeft
       -- (M2, the storage side) the compaction keys' values tracked, for a compacting store
       backend.fkV γ true ∗
       -- (question 5's core stage, part (1)) the safe-range slot, for a compacting store (M2's)
-      backend.srSlot b ∗
+      backend.srSlot γ b ∗
       -- (the backend-auth-split stage) the backend's pool of readers
       backend.bkRPool γ P b ∗
       -- (the auth-on snapshot plan's P1) the auth store's share of the reader slots
@@ -172,7 +172,7 @@ def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : b
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
-    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot γ b ∗
     backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts ∗
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag
     backend.okCl γ P D)

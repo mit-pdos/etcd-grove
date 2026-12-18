@@ -278,19 +278,34 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- (#92 landing 1) **`b.mu`'s guard**: `b.db` at `q` (until then all of it), and a quarter of `q` of the
-current generation, whose pointer `b.db` holds (`genCurAt`): the guard's quarter of `genCur`. -/
+/-- (#92 landing 2a) **Three quarters of `q`**: `b.mu`'s guard's share of `b.db` at `q` (the other quarter is
+the safe-range delete right's, `srdRight`). -/
+def bmQ (q : Qp) : Qp := q.half + q.half.half
+
+theorem bmQ_add (q1 q2 : Qp) : bmQ (q1 + q2) = bmQ q1 + bmQ q2 := by
+  unfold bmQ
+  rw [Qp_half_add, Qp_half_add]
+  apply Subtype.ext
+  simp only [Qp.val_add]; grind
+
+/-- The guard's three quarters and the delete right's quarter make the whole field. -/
+theorem bmQ_one_quarter : bmQ 1 + (1 : Qp).half.half = 1 :=
+  Subtype.ext (by simp only [bmQ, Qp.val_add, Qp.val_half, Qp.val_one]; grind)
+
+/-- (#92 landing 1; landing 2a, ledger 2026-12-18) **`b.mu`'s guard**: `b.db` at three quarters of `q` (`bmQ`; the
+other quarter is the safe-range delete right's, `srdRight`), and a quarter of `q` of the current generation, whose
+pointer `b.db` holds (`genCurAt`): the guard's quarter of `genCur`. -/
 def bmGuard (γv : VDB) (b : Loc) (q : Qp) : IProp GF :=
-  iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own q} db ∗ genCurAt γv q.half.half db)
+  iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own (bmQ q)} db ∗ genCurAt γv q.half.half db)
 
 /-- `b.mu`'s guard splits and joins. -/
 theorem bmGuard_split (γv : VDB) (b : Loc) (q1 q2 : Qp) :
     bmGuard (GF := GF) γv b (q1 + q2) ⊣⊢ bmGuard γv b q1 ∗ bmGuard γv b q2 := by
   unfold bmGuard
-  rw [Qp_half_add, Qp_half_add]
+  rw [bmQ_add, Qp_half_add, Qp_half_add]
   constructor
   · iintro ⟨%db, H, Hg⟩
-    icases (typedPointsto_frac_add _ db q1 q2).1 $$ H with ⟨H1, H2⟩
+    icases (typedPointsto_frac_add _ db (bmQ q1) (bmQ q2)).1 $$ H with ⟨H1, H2⟩
     icases (genCurAt_split γv q1.half.half q2.half.half db).1 $$ Hg with ⟨G1, G2⟩
     isplitl [H1 G1]
     · iexists db; iframe H1 G1
@@ -300,7 +315,7 @@ theorem bmGuard_split (γv : VDB) (b : Loc) (q1 q2 : Qp) :
     subst he
     iexists db
     isplitl [H1 H2]
-    · iapply (typedPointsto_frac_add _ db q1 q2).2; iframe H1 H2
+    · iapply (typedPointsto_frac_add _ db (bmQ q1) (bmQ q2)).2; iframe H1 H2
     iapply (genCurAt_split γv q1.half.half q2.half.half db).2
     iframe G1 G2
 
@@ -338,12 +353,15 @@ theorem srdRight_split (γ : BNames) (b : Loc) (q1 q2 : Qp) :
 instance srdRight_fractional (γ : BNames) (b : Loc) : Fractional (srdRight (GF := GF) γ b) where
   fractional q1 q2 := srdRight_split γ b q1 q2
 
+instance srdRight_timeless (γ : BNames) (b : Loc) (q : Qp) : Timeless (srdRight (GF := GF) γ b q) := by
+  unfold srdRight; infer_instance
+
 /-- **A reader's share of `b.mu`'s guard, beside the batch lock's database** (#92 landing 1): they name one
 generation, so the guard's `b.db` is the batch lock's database `db`; the share back from the field. -/
 theorem bmGuard_ownDBN (γv : VDB) (b : Loc) (q : Qp) (db : Loc) (nm : DBNames) (D : Data) :
     ▷ bmGuard (GF := GF) γv b q ∗ ownDBN db γv nm D ⊢
-      ◇ (bF go!"db" b ↦{DFrac.own q} db ∗ ownDBN db γv nm D ∗
-        (bF go!"db" b ↦{DFrac.own q} db -∗ ▷ bmGuard γv b q)) := by
+      ◇ (bF go!"db" b ↦{DFrac.own (bmQ q)} db ∗ ownDBN db γv nm D ∗
+        (bF go!"db" b ↦{DFrac.own (bmQ q)} db -∗ ▷ bmGuard γv b q)) := by
   iintro ⟨HP, Hown⟩
   unfold bmGuard genCurAt ownDBN
   icases HP with ⟨%db', >Hdbp, %gd', >Hgc', Hga', >%hgd'⟩
@@ -1106,6 +1124,22 @@ theorem dlPut_sb_intro (γ : BNames) (P : BParams) (n : GoString) (h : P.SB n = 
 theorem dlPut_other (γ : BNames) (P : BParams) (n : GoString) (h : P.SB n = false) :
     ⊢ dlPut (GF := GF) γ P n := by
   unfold dlPut; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; iintro; itrivial
+
+/-- (#92 landing 2a, ledger 2026-12-18) **What a delete from bucket `n` needs and gives back of the safe-range
+delete right** (`srdRight`, at any share `q`): in a safe-range bucket, a share of it (the compaction job's, from
+`LockForSafeRangeDelete`); else nothing. -/
+def srdPut (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) : IProp GF :=
+  if P.SB n then srdRight γ b q else iprop(True)
+
+/-- In a safe-range bucket, a share of the delete right. -/
+theorem srdPut_sb (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) (h : P.SB n = true) :
+    srdPut (GF := GF) γ P b n q = srdRight γ b q := by
+  unfold srdPut; rw [h]; rfl
+
+/-- A delete off the safe-range buckets needs nothing of the delete right. -/
+theorem srdPut_other (γ : BNames) (P : BParams) (b : Loc) (n : GoString) (q : Qp) (h : P.SB n = false) :
+    ⊢ srdPut (GF := GF) γ P b n q := by
+  unfold srdPut; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; iintro; itrivial
 
 /-- A put of a key that is not a compaction key needs nothing of the flag. -/
 theorem fkPut_other (γ : BNames) (n k : GoString) (h : ¬ fkKey n k) : ⊢ fkPut (GF := GF) γ n k := by

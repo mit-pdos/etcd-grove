@@ -126,7 +126,7 @@ theorem etcdStorage_openM.reserve_preForStamped (bk : KBReal) (Pk : IProp GF)
     mvcc.preNewImageWit bk D ∗
       (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
-        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         prStamp bk.gx Pr ∗ mvccStorageForPre bk Pk L c u D ∗
@@ -191,7 +191,7 @@ theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
     mvcc.preNewImageWit bk D ∗
       (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
-        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         mvccStorageForPre bk Pk L c u D ∗
@@ -212,7 +212,7 @@ theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
     mvcc.preNewImageWit bk D ∗
       (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
-        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAll Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         mvccStorageForPre bk Pk L c u D ∗
@@ -233,7 +233,7 @@ theorem etcdStorage_openM.of_parts_preFor (bk : KBReal) (Pk : IProp GF)
     mvcc.preNewImageWit bk D ∗
       (□ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
-        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         mvccStorageForPre bk Pk L c u D ∗
@@ -252,7 +252,7 @@ theorem etcdStorage_openM.of_parts_pre (bk : KBReal) (Pk : IProp GF)
     mvcc.preNewImageWit bk D ∗
       (□ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
-        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
         mvccWReg bk.gx ∗ rbUpdAll Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         mvccStorageForPre bk Pk L c u D ∗

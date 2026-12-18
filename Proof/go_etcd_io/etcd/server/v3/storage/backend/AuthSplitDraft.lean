@@ -123,7 +123,7 @@ def BksDraft.backend.newPostK (γ : BNames) (P : BParams) (W Pk K : BNames → I
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗
     backend.rdPool γ P b ∗ backend.rdStock γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b)
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b)
 
 /-- **`New(bcfg)`, restated** (the pool built by the constructor, which owns `readTx.mu`; the
 thread bound it needs as an instance, B1's form, at J8a's `2 ^ 28`). -/

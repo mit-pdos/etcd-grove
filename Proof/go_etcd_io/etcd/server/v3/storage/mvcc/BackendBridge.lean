@@ -2251,11 +2251,12 @@ theorem bt_leaseDelOpenCell (secured : Bool)
     iapply (rbCell_congr secured γ leaseName (rbData P st.S) r (Hr _ rfl)).2 $$ Hrb
   have hsbL : P.SB leaseBI.name = false := by
     rw [hP.2.2.2.1]; exact decide_eq_false (by decide)
-  have hDel' := hDel γ P W Pk Pr b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
+  have hDel' := hDel γ P W Pk Pr b t st bk leaseBI key k dq true 1 hhas hroom (hhk k) (lease_not_fk k)
     (fun h => absurd h (by rw [hsbL]; decide))
   simp only [↓reduceIte] at hDel'
   ihave Hdlp := dlPut_other (GF := GF) γ P leaseBI.name hsbL
-  wp_apply hDel' $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrb $Hdlp] as ⟨Hl, Hkey, Hrb, -⟩
+  ihave Hsrd := srdPut_other (GF := GF) γ P b leaseBI.name 1 hsbL
+  wp_apply hDel' $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrb $Hdlp $Hsrd] as ⟨Hl, Hkey, Hrb, -⟩
   ihave Hrb : rbCell secured γ leaseName (rbDel r leaseName k) $$ [Hrb]
   · ihave Hrb : rbPutCell secured γ P leaseName (st.S.insert leaseName ((bktOf st.S leaseName).delete k)) false
         $$ [Hrb]
@@ -3307,11 +3308,11 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
               □ (∀ (key : GoSlice) (k : GoString) (n : Nat),
                 ∀ (w : FkVals) (X : VData),
                 {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Key ↦□ bk ∗ U (n + 1) ∗
-                    bkDel γ k ∗ □ Rd key k ∗ ⌜(m'.lookup k).isSome⌝ ∗ bkMW γ w X }}
+                    bkDel γ k ∗ □ Rd key k ∗ ⌜(m'.lookup k).isSome⌝ ∗ bkMW γ w X ∗ backend.srHeld γ b }}
                   (App (App (Val #(methods (go.GoType.PointerType
                     go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete"
                     #t)) (Val #bk)) (Val #key))
-                {{ RET #(); U n ∗ ∃ X' : VData, bkMW γ w X' ∗ ⌜dlStep X X' k⌝ }}) ∗
+                {{ RET #(); U n ∗ backend.srHeld γ b ∗ ∃ X' : VData, bkMW γ w X' ∗ ⌜dlStep X X' k⌝ }}) ∗
               (□ ∀ (n : Nat) (w : FkVals) (X : VData), metaPutCap ⟨go.GoType.PointerType
                 go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩
                 iprop(U (n + 1) ∗ bkMW γ w X) (fun k v => iprop(U n ∗ bkMW γ (fkPutV w k v) X))) ∗
@@ -3458,7 +3459,10 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   · iexact Hkv
   -- a delete of a registered key the range returned
   isplitr
-  · iintro !> %key %k %n %w %X %Φ' !> ⟨#HK', HU, Hd, #HRd, %Hmk, Hmw⟩ HΦ'
+  · iintro !> %key %k %n %w %X %Φ' !> ⟨#HK', HU, Hd, #HRd, %Hmk, Hmw, Hsh⟩ HΦ'
+    -- (#92 landing 2a) the job's share of the safe-range delete right, from its read-locked slot
+    iunfold backend.srHeld at Hsh
+    icases Hsh with ⟨Hshl, Hsrd⟩
     iunfold bkLockedC at HU
     icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc, HPr'⟩
     ihave %Hsub' := thinV_sub γ _ _ $$ Hth'
@@ -3484,12 +3488,16 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
         rw [htx, hnm]
         iexact Hks
     icases Harg with ⟨%own, Harg⟩
-    wp_apply (hDel γ P W Pk Pr b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
+    ihave Hsrd : srdPut γ P b keyBI.name sync.rfrac $$ [Hsrd]
+    · rw [srdPut_sb (GF := GF) γ P b keyBI.name sync.rfrac hsbK]; iexact Hsrd
+    wp_apply (hDel γ P W Pk Pr b t st' bk keyBI key k DFrac.discard own sync.rfrac hP.1 hpend (key_not_hk hP k)
         (key_not_fk k) (fun _ hs => by
           cases hq : (sData P st'.S).lookup (keyBI.name, k) with
           | none => exact absurd hq hs
           | some v => rw [Hsub' _ v hq]; simp))
-      $$ [$Hb $Ht $Hl' $Hbk $Harg $Hrb $Hdlp] as ⟨Hl', -, -, Hdlp⟩
+      $$ [$Hb $Ht $Hl' $Hbk $Harg $Hrb $Hdlp $Hsrd] as ⟨Hl', -, -, Hdlp, Hsrd⟩
+    ihave Hsrd : srdRight γ b sync.rfrac $$ [Hsrd]
+    · rw [← srdPut_sb (GF := GF) γ P b go_etcd_io.etcd.server.v3.storage.schema.keyName sync.rfrac hsbK]; iexact Hsrd
     ihave Hmw := dlPut_sb_elim (GF := GF) γ P go_etcd_io.etcd.server.v3.storage.schema.keyName hsbK $$ Hdlp
     icases Hmw with ⟨%f', Hmw⟩
     icases fkOwn_bkMW γ f' $$ Hmw with ⟨%w', %X', Hmw⟩
@@ -3498,9 +3506,11 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     have he : fkVals (st'.del keyBI k).S = fkVals st'.S := fkVals_delKey st'.S k
     rw [he]
     iapply HΦ'
-    isplitr [Hmw]
+    isplitr [Hmw Hshl Hsrd]
     rotate_left
-    · iexists _
+    · isplitl [Hshl Hsrd]
+      · iunfold backend.srHeld; iframe Hshl Hsrd
+      iexists _
       iframe Hmw
       ipureintro; exact dlStep_del hP (hK k Hmk)
     iunfold bkLockedC
@@ -3707,7 +3717,7 @@ theorem isKeyBackendG_of_backendCI
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBtWith b Op) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
+        (bkBtWith b Op) (backend.srSlot γ b) (backend.srHeld γ b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv, #HUw, #Hop⟩
   iunfold isKeyBackendG
@@ -3847,7 +3857,8 @@ theorem isKeyBackendG_of_backendCI
   isplitr
   · iintro !> %Φ !> Hh HΦ
     iunfold backend.srHeld at Hh
-    wp_apply (hUSR hc γ P W Pk Pr b) $$ [$Hb $Hh] as Hs
+    icases Hh with ⟨Hh1, Hh2⟩
+    wp_apply (hUSR hc γ P W Pk Pr b) $$ [$Hb $Hh1 $Hh2] as Hs
     iapply HΦ
     iunfold backend.srSlot
     iexact Hs
@@ -3942,7 +3953,7 @@ theorem isKeyBackendG_of_backendC
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBtWith b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
+        (bkBtWith b) (backend.srSlot γ b) (backend.srHeld γ b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
   iapply isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
@@ -4236,8 +4247,8 @@ theorem storeBackendT_of_backendC
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
   have hbt := storeBtWith_some (GF := GF) hk
-  have hsr : kbSR (GF := GF) γ.kb = srSlot d.be := by unfold kbSR; rw [hk]
-  have hsrh : kbSRh (GF := GF) γ.kb = srHeld d.be := by unfold kbSRh; rw [hk]
+  have hsr : kbSR (GF := GF) γ.kb = srSlot d.γB d.be := by unfold kbSR; rw [hk]
+  have hsrh : kbSRh (GF := GF) γ.kb = srHeld d.γB d.be := by unfold kbSRh; rw [hk]
   have hmw : kbMWv (GF := GF) γ.kb γ.bucket = bkMW d.γB := by unfold kbMWv; rw [hk]
   have hnc : kbNoCmpF (GF := GF) γ.kb γ.bucket = bkNoCmpF d.γB := by unfold kbNoCmpF; rw [hk]
   have hwi : kbWi (GF := GF) γ.kb = lateW d.gx := by unfold kbWi; rw [hk]

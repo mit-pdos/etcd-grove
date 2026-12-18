@@ -474,7 +474,7 @@ compaction mode, `keySized`), and the payment rights. -/
     □ backend.rdPool bk.γB bk.P bk.be ∗
     □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
-    backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗ backend.srSlot bk.be ∗
+    backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗ backend.srSlot bk.γB bk.be ∗
     ([∗list] _x ∈ List.replicate nReaders (), backend.rdTok bk.γB bk.P bk.be) ∗ lateReg bk.gx ∗
     backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
     ([∗list] _x ∈ List.replicate nReaders (), backend.bOpen bk.γB backend.rdOpen))

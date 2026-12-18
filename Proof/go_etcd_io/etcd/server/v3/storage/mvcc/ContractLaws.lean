@@ -67,14 +67,14 @@ theorem keyReadSnap_monoDel (View : Qp → Bucket → IProp GF) (RT NC : IProp G
 
 /-- A batch transaction with compaction over `Del` is one without compaction over any `Del'` that
 `Del` implies, at any right `MW'` (it occurs only under `⌜Cmp⌝`). -/
-theorem batchTxSpecG_weaken {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem batchTxSpecG_weaken {BL : Loc → backend.RView → IProp GF} {SD SD' : IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Dep : IProp GF) (Cmp Cmp' : Prop) (Locked : Puts → IProp GF) (P : IProp GF)
     (HF : val → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF) (MW MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (hC : ¬ Cmp') :
-    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) ∗
+    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) (SD := SD) ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp' Locked P HF Rb MW' HN (BL := BL) := by
+    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp' Locked P HF Rb MW' HN (BL := BL) (SD := SD') := by
   iintro ⟨#H, #Hd⟩
   iunfold batchTxSpecG at H
   iunfold batchTxSpecG
@@ -98,21 +98,21 @@ theorem batchTxSpecG_weaken {BL : Loc → backend.RView → IProp GF} (bt : GoIn
   iintro !> %hc; exact (hC hc).elim
 
 /-- `batchTxSpecG_weaken` for the batch transaction with its init clauses. -/
-theorem isBatchTxG_weaken {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem isBatchTxG_weaken {BL : Loc → backend.RView → IProp GF} {SD SD' : IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF)
     (MW MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) ∗
+    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) (SD := SD) ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp' P HF Rb Bt MW' HN (BL := BL) := by
+    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp' P HF Rb Bt MW' HN (BL := BL) (SD := SD') := by
   iintro ⟨#H, #Hd⟩
   iunfold isBatchTxG at H
   iunfold isBatchTxG
   icases H with ⟨%Locked, %LockedO, #Hs, #Hi, #Hbt⟩
   iexists Locked, LockedO
   iframe Hi Hbt
-  iapply batchTxSpecG_weaken bt View RT WT PutOk Del Del' W Dep Cmp Cmp' Locked P HF Rb MW MW' HN hC
+  iapply batchTxSpecG_weaken (SD := SD) (SD' := SD') bt View RT WT PutOk Del Del' W Dep Cmp Cmp' Locked P HF Rb MW MW' HN hC
   isplitl
   · iexact Hs
   iintro !>
@@ -263,14 +263,14 @@ theorem keyReadSnap_congrDel (View : Qp → Bucket → IProp GF) (RT NC : IProp 
 
 /-- A batch transaction over `Del` is one over any `Del'` that each `Del k` gives up to `◇`, and that
 gives `Del k` back where the compaction deletes (`Cmp`; review round 17). -/
-theorem batchTxSpecG_congrDel {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
+theorem batchTxSpecG_congrDel {BL : Loc → backend.RView → IProp GF} {SD : IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Dep : IProp GF) (Cmp : Prop) (Locked : Puts → IProp GF)
     (P : IProp GF) (HF : val → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) ∗
+    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) (SD := SD) ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp Locked P HF Rb MW HN (BL := BL) := by
+    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp Locked P HF Rb MW HN (BL := BL) (SD := SD) := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold batchTxSpecG at H
   iunfold batchTxSpecG
@@ -321,21 +321,21 @@ theorem batchTxSpecG_congrDel {BL : Loc → backend.RView → IProp GF} (bt : Go
   ipureintro; exact Hm
 
 /-- `batchTxSpecG_congrDel` for the batch transaction with its init clauses. -/
-theorem isBatchTxG_congrDel {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem isBatchTxG_congrDel {BL : Loc → backend.RView → IProp GF} {SD : IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF)
     (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) ∗
+    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) (SD := SD) ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) := by
+    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) (SD := SD) := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold isBatchTxG at H
   iunfold isBatchTxG
   icases H with ⟨%Locked, %LockedO, #Hs, #Hi, #Hbt⟩
   iexists Locked, LockedO
   iframe Hi Hbt
-  iapply batchTxSpecG_congrDel bt View RT WT PutOk Del Del' W Dep Cmp Locked P HF Rb MW HN
+  iapply batchTxSpecG_congrDel (SD := SD) bt View RT WT PutOk Del Del' W Dep Cmp Locked P HF Rb MW HN
   iframe Hs Hf Hb
 
 /-- **The store's deletable keys through the backend's registration** (review round 1's F7; the

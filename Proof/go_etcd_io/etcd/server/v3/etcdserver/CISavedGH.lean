@@ -48,7 +48,7 @@ def newPostKMInH (γ : BNames) (P : BParams) (W Pk Pkh K : BNames → IProp GF) 
     isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b ∗ rbClaimToks γ P (fun _ => True) ∗
     okCl γ P D)
 
 /-- Release `newPostKMGInH G` into `newPostKMInH` under `□ (∀ S, G γ S)`. -/

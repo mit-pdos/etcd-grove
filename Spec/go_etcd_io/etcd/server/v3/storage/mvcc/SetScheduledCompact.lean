@@ -43,10 +43,10 @@ abbrev mvcc.SetScheduledCompact.plain : Prop :=
     (PutOk : mvcc.Bucket → mvcc.Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Dep : IProp GF) (Locked : mvcc.Puts → IProp GF) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : IProp GF) (hk : Option val)
-    (value : w64) (Pre Q Post Ql : IProp GF) (BL : Loc → backend.RView → IProp GF),
+    (value : w64) (Pre Q Post Ql : IProp GF) (BL : Loc → backend.RView → IProp GF) (SD : IProp GF),
   0 ≤ sint.Z value →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.batchTxSpecG bt View RT WT PutOk Del W Dep True Locked P HF Rb MW (BL := BL) ∗
+      mvcc.batchTxSpecG bt View RT WT PutOk Del W Dep True Locked P HF Rb MW (BL := BL) (SD := SD) ∗
       mvcc.mwLend W MW (fun w => mvcc.fkPutV w mvcc.schedKeyBytes (mvcc.revBytes ⟨value, W64 0⟩ false)) Ql ∗
       RT ∗ WT ∗ Pre ∗ mvcc.lockArmS bt RT WT W P HF Locked HN hk Pre Q Post BL }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.SetScheduledCompact)) (Val #(GoInterface.ok bt)))
@@ -60,10 +60,10 @@ abbrev mvcc.SetScheduledCompact.loan : Prop :=
     (PutOk : mvcc.Bucket → mvcc.Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Dep : IProp GF) (Locked : mvcc.Puts → IProp GF) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : IProp GF) (hk : Option val)
-    (value : w64) (Pre Q Post Qi Ql : IProp GF) (BL : Loc → backend.RView → IProp GF),
+    (value : w64) (Pre Q Post Qi Ql : IProp GF) (BL : Loc → backend.RView → IProp GF) (SD : IProp GF),
   0 ≤ sint.Z value →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.batchTxSpecG bt View RT WT PutOk Del W Dep True Locked P HF Rb MW (BL := BL) ∗
+      mvcc.batchTxSpecG bt View RT WT PutOk Del W Dep True Locked P HF Rb MW (BL := BL) (SD := SD) ∗
       (Q -∗ mvcc.mwLend W MW (fun w => mvcc.fkPutV w mvcc.schedKeyBytes (mvcc.revBytes ⟨value, W64 0⟩ false)) Qi) ∗
       RT ∗ WT ∗ Pre ∗ mvcc.lockArmLoan bt RT WT W P HF Locked HN hk Pre Q Post Qi Ql BL }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.SetScheduledCompact)) (Val #(GoInterface.ok bt)))

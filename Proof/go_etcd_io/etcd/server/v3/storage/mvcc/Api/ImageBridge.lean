@@ -64,7 +64,7 @@ def mvccStorageForPre (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Boo
     ghostVar bk.γB.dls (1 : Qp).half.half (∅ : backend.VData) ∗
     backend.fkVR bk.γB ((backend.fkWInit bk.P D, backend.hvWInit bk.P D),
       backend.fkInit D, backend.fkVals D) ∗
-    backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+    backend.dlInit bk.γB ∗ backend.srSlot bk.γB bk.be ∗
     ([∗list] _x ∈ List.replicate nReaders (), backend.rdTok bk.γB bk.P bk.be) ∗
     lateReg bk.gx ∗
     backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗

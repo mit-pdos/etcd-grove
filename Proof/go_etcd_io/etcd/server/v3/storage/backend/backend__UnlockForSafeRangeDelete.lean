@@ -27,11 +27,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.backend.UnlockForSafeRangeDelete.wp_proof :
     backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b
-  wp_start as ⟨#Hb, Hmu⟩
+  wp_start as ⟨#Hb, Hmu, Hs⟩
   wp_auto
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hmu] as Hmu
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hmu Hs] as Hmu
   · inext
-    itrivial
+    iexact Hs
   iapply HΦ
   iexact Hmu
 

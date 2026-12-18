@@ -153,7 +153,7 @@ theorem backend.backend.begin.wp_proof
   wp_auto
   wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hrl, HP⟩
   imod bmGuard_ownDBN γv b sync.rfrac db γd D $$ [$HP $Hown] with ⟨Hdbp, Hown, Hgb⟩
-  wp_apply (hUB γv γd b db sync.rfrac D w) $$ [$Hdbp $Hown $Hwr] as %tx ⟨Hdbp, Hown, #Hisdb, #Htxdb, Htx⟩
+  wp_apply (hUB γv γd b db (bmQ sync.rfrac) D w) $$ [$Hdbp $Hown $Hwr] as %tx ⟨Hdbp, Hown, #Hisdb, #Htxdb, Htx⟩
   · iframe #
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hdbp Hgb] as Hmu
   · iapply Hgb $$ Hdbp

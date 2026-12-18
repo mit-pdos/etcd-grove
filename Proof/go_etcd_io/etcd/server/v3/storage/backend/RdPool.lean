@@ -307,7 +307,7 @@ def newPostP (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) 
     ([∗list] _x ∈ List.replicate rdStockN (), bOpen γ rdOpen) ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗ ownToks γ.wb wbInit ∗
     rbOwn γ (rbData P D) ∗ bkRPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b)
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b)
 
 /-- **`newPostK` with its reader slots pooled** (2026-11-02, the backend-auth-split stage): the
 slots as the pool (`rdPool`) and the counted stock (`rdStock`). The pool's open shares are not
@@ -318,7 +318,7 @@ def newPostKP (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
   iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b)
+    dlInit γ ∗ fkCl γ P D ∗ srSlot γ b)
 
 /-- **`newPostKP`, by name** (2026-11-02, the backend-auth-split stage; as `newPostK_named`):
 `HnPool` the pool, `HnRT` the counted stock's slots, the others `newPostK_named`'s. -/
@@ -329,7 +329,7 @@ theorem newPostKP_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp G
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdStockN (), rdTok γ P b) ∗
-        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot b) := by
+        "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot γ b) := by
   unfold newPostKP rdStock; exact .rfl
 
 /-- A pooled reader's resource from the pool and its slots' open shares. -/
