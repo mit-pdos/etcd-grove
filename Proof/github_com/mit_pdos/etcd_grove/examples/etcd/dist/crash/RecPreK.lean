@@ -43,19 +43,26 @@ theorem srvRowShare_fracRest : fracRest srvRowShare (some srvRowShare) := by
   unfold srvRowShare
   exact Qp.half_add_half 1
 
-/-- **Code's half of the backend path's claim, as `rsbRecPreM` takes it** ((P1), 2026-12-06): the crash-mode open's
-persistent inode tag (`newPostKM … (some B.i0)`'s `tagIno`) and code's half of the claim on the name, which
-`srvOpen0Lent`'s commit hands back in its `Qc`, are `bPathQ` at the rows' share in the rows' directory. -/
+/-- **Code's half of the backend path's claim, as `rsbRecPreM` takes it** ((P1), 2026-12-06): the path side's half of
+the generation's inode (the crash-mode open's output, `openOutM`'s `inoCur`; landing 1, 2026-12-18: until then the
+persistent inode tag, which cannot give the fractional ghost variable) and code's half of the claim on the name, which
+`srvOpen0Lent`'s commit hands back in its `Qc`, are `bPathQ` at the rows' share in the rows' directory (the store's
+quarter of the inode left). -/
 theorem srvBPathQ_of_open0 (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
-    tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
-  · simp only [tagIno, bPathQ, onFs_none hfs]
-    iintro ⟨H, -⟩
+  · simp only [bPathQ, onFs_none hfs]
+    iintro ⟨-, H⟩
     iexact H
-  simp only [tagIno, bPathQ, onFs_some hfs]
-  iintro ⟨#Ht, Hn⟩
+  simp only [bPathQ, onFs_some hfs]
+  iintro ⟨Hi, Hn⟩
+  ihave Hi : ghostVar γd.ino (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
+  · unfold inoCur at Hi; rw [Qp.half_add_half]; iexact Hi
+  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
-  iframe Ht Hn
+  iframe Hn
+  unfold inoCur
+  iexact Hi
 
 open Classical in
 /-- **`RecoverSnapshotBackend`'s bundle in crash mode** (task 4): the old backend's `Close` premises (opened in crash
@@ -91,7 +98,7 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) ∗ isStopChansM γo P0 W0 Pk0 bo (some B.i0) ∗ bOpen γo 1 ∗ X ∗
       commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y ∗
       snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') Ds R' ∗
-      tagIno γd (some B.i0) ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J) ∗
+      inoCur γd (1 : Qp).half B.i0 ∗ onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare B.i0 B.J) ∗
       (∀ is : Fs.Ino, openPre cfg
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P Ds W Pk K (srvRecMode γ B gic gout is)) ⊢
@@ -99,9 +106,9 @@ theorem srvRsbRecPreK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       (srvRecMode γ B gic gout) (srvCodeQc Wt ⟨w, .open1 j⟩ B.J)
         (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
       (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)) := by
-  iintro ⟨#Hlent, #Hinv, #HI, #HqS, HW, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, #Htag, Hname, Hopre⟩
-  ihave Hpath := srvBPathQ_of_open0 γd (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Htag Hname]
-  · iframe Htag Hname
+  iintro ⟨#Hlent, #Hinv, #HI, #HqS, HW, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, Hino, Hname, Hopre⟩
+  ihave Hpath := srvBPathQ_of_open0 γd (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Hino Hname]
+  · iframe Hino Hname
   ihave ⟨Hst, Hkn⟩ := srvRecLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 Out0 gic0 gout0 γd
       (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') dsn Ds c
       md.Index' cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]
@@ -160,7 +167,7 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
         (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)) := by
   simp only [openOutM]
-  iintro ⟨#Hlent, ⟨#Hinv, ⟨%_, HW, Hname⟩, -⟩, #Htag, Hnc, #HI, #HqS, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre⟩
+  iintro ⟨#Hlent, ⟨#Hinv, ⟨%_, HW, Hname⟩, -, Hino⟩, #Htag, Hnc, #HI, #HqS, Htok, #Hsv, #Hso, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre⟩
   imod srvStopLent Nk Wt id dd B KT KP (fun g => srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf g B.Dn) w E hE $$ [Hlent HW Hnc]
     with ⟨Hnc, HW⟩
   · iframe Hlent HW Hnc
@@ -168,7 +175,7 @@ theorem srvRecBundleK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   iframe Hnc
   iapply srvRsbRecPreK Nk hNk hcmt Wt γ id dd B KT KP w j cfg bo hk md γo P0 (W0 γo) (Pk0 γo) X Y IC0 Out0 gic0 gout0 P Ds W
     Pk K γo.db R' gic gout dsn c hdst hNk1 hnf hc hj hlt
-  iframe Hlent Hinv HI HqS HW Htok Hsv Hso HB HSC Hopen HX Hreq Hheld Htag Hname Hopre
+  iframe Hlent Hinv HI HqS HW Htok Hsv Hso HB HSC Hopen HX Hreq Hheld Hino Hname Hopre
 
 open Classical in
 /-- (B4-R R7, task 3) **`bootstrapBackend.specRestartAtM`'s recovery law in crash mode**: at the crash-mode open over
@@ -203,9 +210,9 @@ theorem srvRecLawK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         (fun _ => srvOpen1Qc Wt B w j (config.backendPathOf cfg.DataDir'))
       (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Dj)) P W Pk := by
   simp only [openOutM]
-  iintro ⟨#Hlent, #HI, #HqS, #Hsv, #Hso, Htok, #Htag, ⟨#Hinv, ⟨%_, HW, Hname⟩, -⟩⟩
-  ihave Hpath := srvBPathQ_of_open0 γo.db (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Hname]
-  · iframe Htag Hname
+  iintro ⟨#Hlent, #HI, #HqS, #Hsv, #Hso, Htok, #Htag, ⟨#Hinv, ⟨%_, HW, Hname⟩, -, Hino⟩⟩
+  ihave Hpath := srvBPathQ_of_open0 γo.db (config.backendPathOf cfg.DataDir') B.i0 B.J $$ [Hino Hname]
+  · iframe Hino Hname
   ihave ⟨Hst, Hkn⟩ := srvRecLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 (W0 γo) (Pk0 γo) IC0 Out0 gic0 gout0 γo.db
       (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') dsn Dj c
       j cfg.UnsafeNoFsync' P W Pk gic gout hdst hNk1 hnf hc hj hlt $$ [HW Htok]

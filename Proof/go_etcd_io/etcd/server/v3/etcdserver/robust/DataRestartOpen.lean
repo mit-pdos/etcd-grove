@@ -1037,17 +1037,24 @@ theorem dataStop (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Data
   imodintro
   iframe H Hnc
 
-/-- The tag's inode and code's half of the claim give the record's path row (`crashK.srvBPathQ_of_open0`). -/
+/-- The path side's half of the generation's inode (the crash-mode open's output, `openOutM`) and code's half of the
+claim give the record's path row (`crashK.srvBPathQ_of_open0`; the other quarter of the inode, the store's share's, is
+left). -/
 theorem dataBPathQ (γd : VDB) (path : GoString) (i0 J : Fs.Ino) :
-    tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
-  · simp only [tagIno, bPathQ, onFs_none hfs]
-    iintro ⟨H, -⟩
+  · simp only [bPathQ, onFs_none hfs]
+    iintro ⟨-, H⟩
     iexact H
-  simp only [tagIno, bPathQ, onFs_some hfs]
-  iintro ⟨#Ht, Hn⟩
+  simp only [bPathQ, onFs_some hfs]
+  iintro ⟨Hi, Hn⟩
+  ihave Hi : ghostVar γd.ino (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
+  · unfold inoCur at Hi; rw [Qp.half_add_half]; iexact Hi
+  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
-  iframe Ht Hn
+  iframe Hn
+  unfold inoCur
+  iexact Hi
 
 /-! ## The recovery (`ropen → ren j → run false → ropen`) -/
 
@@ -1894,14 +1901,14 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
           (dataQrJ c cl g γt d J j Ds) P W Pk) := by
   iintro #Hmv !> %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
   simp only [dataMd, dataMdO, BModeF.at, BMode.tagOf, openOutM, bkRecParts, bkRecPartsQ, recClosedAtM]
-  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -, Hino⟩
   iunfold dataQc0 at Hq
   icases Hq with ⟨HW, Hn⟩
   iintro %_
   iexists J
-  isplitl [Hn]
+  isplitl [Hn Hino]
   · iapply dataBPathQ
-    iframe Htag Hn
+    iframe Hino Hn
   isplitl [HW]
   · iintro %D0 #Hrc %hD0 %_
     iapply dataRen_step cfg c cl g γt d J i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn _ hdst hdb
@@ -1938,13 +1945,13 @@ theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
           (dataQcJ cfg c cl g γt d J γo1 j) (dataQrJ c cl g γt d J j Ds) P W Pk) := by
   iintro ⟨#Hmv, #Hmk⟩ !> %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
   simp only [dataMd, dataMdO, BModeF.at, BMode.tagOf, openOutM, bkRecPartsQ, recClosedAtM]
-  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -, Hino⟩
   iunfold dataQc0 at Hq
   icases Hq with ⟨HW, Hn⟩
   iexists J
-  isplitl [Hn]
+  isplitl [Hn Hino]
   · iapply dataBPathQ
-    iframe Htag Hn
+    iframe Hino Hn
   isplitl [HW]
   · iintro %D0 #Hrc %hD0 %hjs
     subst hjs
@@ -1985,14 +1992,14 @@ theorem dataPathLaw0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iunfold dataPathLaw
   iintro !> %γB %P %W %Pk Ho #Ht
   simp only [dataMd, dataMdO, BModeF.at, BMode.tagOf, openOutM, dataPathRow]
-  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -, Hino⟩
   iunfold dataQc0 at Hq
   icases Hq with ⟨Hw, Hn⟩
   imodintro
-  isplitl [Hn]
+  isplitl [Hn Hino]
   · iexists J
     iapply dataBPathQ
-    iframe Ht Hn
+    iframe Hino Hn
   iunfold dataKeptK
   iframe Hw
   iunfold bkHandle
@@ -2009,14 +2016,14 @@ theorem dataPathLawJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iunfold dataPathLaw
   iintro !> %γB %P %W %Pk Ho #Ht
   simp only [dataMd, dataMdO, BModeF.at, BMode.tagOf, openOutM, dataPathRow]
-  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -, Hino⟩
   iunfold dataQcJ at Hq
   icases Hq with ⟨%Ds, Hw, Hn⟩
   imodintro
-  isplitl [Hn]
+  isplitl [Hn Hino]
   · iexists J
     iapply dataBPathQ
-    iframe Ht Hn
+    iframe Hino Hn
   iunfold dataRecK
   iexists i1, Ds
   iunfold dataKeptK

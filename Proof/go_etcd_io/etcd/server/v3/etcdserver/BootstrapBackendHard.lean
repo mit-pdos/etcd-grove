@@ -372,6 +372,7 @@ private theorem hardMetaBackend (hRT : backend.backend.ReadTx.spec (GF := GF) (h
     · iintro !> %Φ'' !> Ht HΦ''
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
+      ihave Hh := rtHeld_intro γB P b rtx rv $$ Hh
       wp_apply (hRU γB P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
       iapply HΦ''
       iunfold metaSlot; iframe Hrd Ho
@@ -1890,6 +1891,8 @@ private theorem hardMetaBackendG (hRT : backend.backend.ReadTx.specG (GF := GF) 
     icases HRT with ⟨Hrd, Ho⟩
     wp_apply (hRL G γB P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho]
       as ⟨%rtx, %rv, Hh, Ho⟩
+    iunfold rtHeld at Hh
+    icases Hh with ⟨%nm, Hh⟩
     iapply HΦ'
     iexists (mvcc.rtTok γB P b rtx nm rv rdOpen)
     isplitl [Hh Ho]; · iunfold mvcc.rtTok; iframe
@@ -1909,6 +1912,7 @@ private theorem hardMetaBackendG (hRT : backend.backend.ReadTx.specG (GF := GF) 
     · iintro !> %Φ'' !> Ht HΦ''
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
+      ihave Hh := rtHeld_intro γB P b rtx rv $$ Hh
       wp_apply (hRU G γB P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
       iapply HΦ''
       iunfold metaSlot; iframe Hrd Ho

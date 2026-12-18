@@ -2064,7 +2064,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
           ⊤ (CoPset.subseteq_top) $$ [$Hgate0 $Hpre0b $Hcl0b $HnV $HnFk $HnCk1] with ⟨#Hpre0Disc, Hcl0b⟩
       icases dghostVar_halves γpre1 false $$ Hpre1Full with ⟨Hpre1a, Hpre1b⟩
       isimp only [storage.openOutMH, md0, restartPendingMd] at Hout
-      icases Hout with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -⟩
+      icases Hout with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP⟩
       iunfold cmtInvKcH at Hci
       icases Hci with ⟨-, -, -, -, -, -, #Hlast0⟩
       have hltN : uint.nat (metaIdx D0) < uint.nat p.1 := by
@@ -2076,8 +2076,8 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
         with ⟨Hnc, Hname, -, #HdirJ, %Dj, %js', %isrc, Hv, #Hip, #Hlit, #HimgJ, #HsvJ, Hheld⟩
       · iExactEq Hname; rfl
       isimp only [md0, restartPendingMd, BModeF.at, BMode.tagOf] at Htag
-      ihave Hbp := dataBPathQU γoB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname]
-      · iframe Htag; iExactEq Hname; rfl
+      ihave Hbp := dataBPathQU γoB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
+      · iframe HinoP; iExactEq Hname; rfl
       ihave #HsrvJ : srvImageM c.γ p.1 Dj $$ []
       · rw [← hImgEq]; iexact HimgJ
       ihave #HonJ : srvImageOn c.γ p.1 Dj $$ []
@@ -2299,7 +2299,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     icases Hrows with ⟨%Hci, #HisCI, #HbtEnd, #Hseal, #Hseal0, #Hcons, #Hbh, Hthr, Happ, Hown, Hrt, HmetaB,
       #HbootM, #HbootRT0, %HγB, #HmetaSnap, %Hbe, #HhkAt, Hlate, Hpath, #Hbfile⟩
     isimp only [hbeTrue, cond, storage.openOutMH, md0, restartPendingMd] at Hpath
-    icases Hpath with ⟨#HciH, ⟨%oc, Hv, Hpc, Hname⟩, -⟩
+    icases Hpath with ⟨#HciH, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP⟩
     ihave #Hguard : selectedRestartWriterB c g.γb (γo, i0, r, γc) d.γB ρ0 γA $$ []
     · iunfold selectedRestartWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
@@ -2326,8 +2326,8 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iunfold backend.bModeTag at Hmt
       icases Hmt with ⟨%gt, %gk, %gic0, %gout0, %gic1, %gout1, -, -, #Ht⟩
       iexact Ht
-    ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname]
-    · iframe Htag; iExactEq Hname; rfl
+    ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hname HinoP]
+    · iframe HinoP; iExactEq Hname; rfl
     ihave #Hdb0' : RestartTmp.dbCert γ r0 D0 $$ []
     · iunfold RestartTmp.dbCert at Hdb0
       icases Hdb0 with ⟨#Ha0, #Hb0, #Hc0⟩
@@ -2409,7 +2409,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     icases Hrows with ⟨%Hci, #HisCI, #HbtEnd, #Hseal, #Hseal0, #Hcons, #Hbh, Hthr, Happ, Hown, Hrt, HmetaB,
       #HbootM, #HbootRT0, %HγB, #HmetaSnap, %Hbe, #HhkAt, Hlate, Hpath, #Hbfile⟩
     isimp only [storage.openOutMH, bmJ, restartPendingMd] at Hpath
-    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hret0, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -⟩
+    icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hret0, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -, HinoP⟩
     -- Retire old `ρ0`'s `restartOpenGateInv` with `#Hret0` to reclaim `Hlw1 : dghostVar lw (1/8) none`!
     imod restartOpenGateInv_retire γr' γ0old π0old γoold (bootP (storage.openLimit cfg)) gx0old ρ0 γpre0 γcl0 lw D0 A0
         ⊤ (CoPset.subseteq_top) $$ [$Hgate0old $Hcl0b $Hret0] with Hlw1
@@ -2442,8 +2442,8 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iunfold backend.bModeTag at Hmt
       icases Hmt with ⟨%gt, %gk, %gic0, %gout0, %gic1, %gout1, -, -, #Ht⟩
       iexact Ht
-    ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i1 J1 $$ [Hname1]
-    · iframe Htag1; iExactEq Hname1; rfl
+    ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i1 J1 $$ [Hname1 HinoP]
+    · iframe HinoP; iExactEq Hname1; rfl
     imodintro
     iframe Hnc
     iapply HΦ

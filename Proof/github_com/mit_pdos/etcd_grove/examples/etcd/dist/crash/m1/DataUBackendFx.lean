@@ -429,15 +429,20 @@ theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : 
 
 /-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
 theorem dataBPathQU (γd : VDB) (path : GoString) (i0 J : Ino) :
-    tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+    inoCur (GF := GF) γd (1 : Qp).half i0 ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
-  · simp only [tagIno, bPathQ, onFs_none hfs]
-    iintro ⟨H, -⟩
+  · simp only [bPathQ, onFs_none hfs]
+    iintro ⟨-, H⟩
     iexact H
-  simp only [tagIno, bPathQ, onFs_some hfs]
-  iintro ⟨#Ht, Hn⟩
+  simp only [bPathQ, onFs_some hfs]
+  iintro ⟨Hi, Hn⟩
+  ihave Hi : ghostVar γd.ino (srvRowShare.half + srvRowShare.half) i0 $$ [Hi]
+  · unfold inoCur at Hi; rw [Qp.half_add_half]; iexact Hi
+  icases ghostVar_split γd.ino i0 _ _ $$ Hi with ⟨Hi, -⟩
   iexists i0
-  iframe Ht Hn
+  iframe Hn
+  unfold inoCur
+  iexact Hi
 
 theorem mfU_tagOf (g : DataGU) (i0 : Ino) : ((mfU (GF := GF) g).at i0).tagOf = some i0 := by
   simp [mfU, BModeF.at, BMode.tagOf]
@@ -525,9 +530,6 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
     iframe HB HSC
   icases HB with ⟨#HBS, #HSC⟩
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HBS
-  -- the record's path row
-  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 J $$ [Hn]
-  · iframe Htag Hn
   -- `Finalize`'s stage: unset, at the open token's names, split ½ / ¼ / ¼
   imod ghostVar_update ((false, some (bOpenNames d.γB)) : Bool × Option (GName × GName)) g.γfin _ $$ Hfin with Hfin
   icases (ghostVar_split_half g.γfin 1 _).1 $$ Hfin with ⟨Hfc, Hfin⟩
@@ -558,7 +560,7 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
   iexists bk, γA, cil, d, D, (fun _ => iprop(True)), (fun _ => iprop(True))
   iframe Hbk Hck Hrm Hhalf Hfin2
   isplitr; · ipureintro; exact ⟨rfl, rfl, hsn, hD⟩
-  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17 Hci Hdir Hbp]
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17 Hci Hdir Hn]
   · iunfold bootBackendRows
     iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17
     isplitr; · ipureintro; exact hbe
@@ -568,7 +570,7 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
       iexists oc
       simp only [bootQoS]
       split <;> itrivial
-    · iexists J; iexact Hbp
+    · iexists J; iexact Hn
   isimp only [Bool.false_eq_true, ↓reduceIte]
   rw [mfU_tagOf]
   iframe Hnk Hwb

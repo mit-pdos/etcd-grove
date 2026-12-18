@@ -933,7 +933,9 @@ backend's rows `bootBackendRows` with the open's output `openOutM` in the path r
   idle (`bootNewPostIn`), the members buckets' claim tokens, and the backend `be` the cluster is tied to
   (`SetBackend`, `:588`).
 At both stages (the data helper's decisions (A), (C), D30, 2026-12-11, for `dataU.serverRows.law`): code's share of the
-backend path's claim (`bPathQ` at `srvRowShare`, beside the open's output), code's half of the snapshot removal counter's
+backend path's name (`nameAtFQJ` at `srvRowShare`, beside the open's output, whose half of the generation's inode makes
+it the path row `bPathQ`, `dataBPathQU`; landing 1, 2026-12-18: until then the row `bPathQ` itself, which with the
+open's output would need more of the inode than the path side holds), code's half of the snapshot removal counter's
 authority at 0 (the body holds the other, `dataRestU`), and code's share of the data and member directories with the
 spine (`dataHalfKA`, route (A)): what `bootstrapBackend` moves out of code's pre-open side, and the server takes. -/
 def backendRowsU (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (g : DataGU) (bkl : Loc)
@@ -945,7 +947,7 @@ def backendRowsU (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       (Hp := iprop(storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
-        ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        ∃ J : Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare i0 J))) ∗
     -- (base bump to origin/lean 436a8909a5, lead 2026-12-11: the claim tie) the apply side's half of the backend's
     -- claim-key number at 0, from the open's post (`bootBackendNewM`'s `dghostVar ck ½`, `claimOfP_none`)
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗

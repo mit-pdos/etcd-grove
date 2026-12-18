@@ -649,7 +649,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   icombine Hlc4 Hlc5 as Hlc45
-  imod Hout $$ %iN %d'.γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
+  imod Hout $$ %iN %d'.γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, HinoN, #HRmF⟩
   imodintro
   iframe Hnc
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
@@ -1707,11 +1707,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) d'.be (some iN) $$ []
   · rw [hP']; iexact HnSC
   -- (M6b-6) the new backend's path claim at code's share (from the open's tag), the ticket back at the new open
-  ihave HnBP : backend.bPathQ (GF := GF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm]
+  ihave HnBP : backend.bPathQ (GF := GF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm HinoN]
   · iapply Robust.dataBPathQ
-    iframe Hnm
-    iapply isStopChansM_tagIno'
-    iexact HnSC
+    iframe Hnm HinoN
   iunfold snapWalkPostCrash
   rw [hlb]
   isplitr [HwT]

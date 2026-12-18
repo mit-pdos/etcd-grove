@@ -83,7 +83,7 @@ commit obligation and the ticket in flight (with the client's payload at the ima
 the new open's mode `bm` (a crash mode: at an inode `i` it is tagged `i`), its file input from the durable rename (`newFileM`), the mode's
 commit law at the apply protocol's lock (`kbIcM`, `OpenBackend`'s create), and, from the open's output at the new
 backend's names `γB` and inode `is`, the ticket back at `(γB, is, J, j)`, code's name row for the backend path at `J`
-(`dataBPathQ`'s input) and the removal facts up to `j` using the WAL receipt supplied before the rename. -/
+and the path side's half of the new generation's inode (the open output's, landing 1, 2026-12-18) (`dataBPathQ`'s input) and the removal facts up to `j` using the WAL receipt supplied before the rename. -/
 abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
   ∀ (cl : Cluster) (γ : ApplyNames) (π0 : ApplyPhys) (P : BParams) (gx : GName) (i0 J : Fs.Ino) (j : w64)
     (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
@@ -109,7 +109,7 @@ abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
             false Qo i bm -∗
           £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
             notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
-            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
             □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
 /-- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") **The live install at the new generation's batch-lock data family
@@ -142,7 +142,7 @@ def SrvStore.installTM.law (S : SrvStore GF) (cl : Cluster) (TMn : TMFam GF) : P
             false Qo i bm -∗
           £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
             notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
-            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
             □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
 theorem SrvStore.installTM_default (S : SrvStore GF) (cl : Cluster) :

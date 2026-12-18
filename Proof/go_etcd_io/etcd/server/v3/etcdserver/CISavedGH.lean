@@ -583,6 +583,7 @@ theorem bootstrapBackend.metaRT0Q_realG
   · iintro !> %Φ'' !> !> ⟨⟨Ht, Hrt0⟩, Hthr⟩ HΦ''
     iunfold mvcc.rtTok at Ht
     icases Ht with ⟨Hh, Ho⟩
+    ihave Hh := rtHeld_intro γB P b rtx rv $$ Hh
     wp_apply (hRU G γB P W Pk Pr b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
     iapply HΦ''
     iunfold metaSlot

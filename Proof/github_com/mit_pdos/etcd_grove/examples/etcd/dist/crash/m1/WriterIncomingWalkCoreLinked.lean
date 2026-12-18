@@ -415,7 +415,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (δ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar δ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               ((applyRegd (δ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ S.Tk γB i J j) ∗
-              onFs (nameAtFQJ path srvRowShare i J) ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k)))),
     walkPinnedGoal L fresh cn dep bl i γf p γil gBoot δ S := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -711,7 +711,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     { srvApi.srvChan γ ρ.lw with loan := true } (γA := γ) (lw := ρ.lw)).1 $$ HKV
   icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   let RIn : IProp etcdDistGF := iprop(backend.onFs (backend.nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare iN J) ∗
-    □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat sv.Metadata'.Index'⌝ -∗ S.Rm k))
+    backend.inoCur γB.db (1 : Qp).half iN ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat sv.Metadata'.Index'⌝ -∗ S.Rm k))
   ispecialize Hout $$ %iN %γB %d.P %WIn %PkIn %PkhIn %PrIn %HkIn %γ.ph %Lk %st
   have heIn : δ.withPh γ.ph = γ := hγ.symm
   isimp only [heIn] at Hout
@@ -722,7 +722,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
       hstart rfl rfl p ρ0 ρIn (S.Tk γB iN J sv.Metadata'.Index') RIn (config.backendPathOf cfg.DataDir')
       TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm')
     $$ [Hown Hrtm Hnew Hls' Hlast Hbo Hpin0 HwReg Hoo Hst Hout] as
-      ⟨Hcur, #Hreg', Hown, Hrtm, HTk, ⟨Hnm, #HRmF⟩, Hpin, #HshO, HrQ, Hback, Hswap, HnCk, HmB',
+      ⟨Hcur, #Hreg', Hown, Hrtm, HTk, ⟨Hnm, HinoN, #HRmF⟩, Hpin, #HshO, HrQ, Hback, Hswap, HnCk, HmB',
        #HnBS, #HnSC, HnTok, HnOk, #Hhv0, HnH, HnRB, HnRA, HnPl, HnOh, HnOB, HrtA, HrtM, #HnS, Hnwb,
        %AIn, %uIn, %gIn, #HAIn, %himgIn, #HmvIn, HsF, HinState, Hphase⟩
   · isplitr; · iExactEq Hisci; rfl
@@ -1613,11 +1613,9 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   ihave #HnSCE : backend.isStopChansM (GF := etcdDistGF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
       PkClose d'.be (some iN) PrClose $$ []
   · first | iexact HnSC | rw [hP']; iexact HnSC
-  ihave HnBP : backend.bPathQ (GF := etcdDistGF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm]
+  ihave HnBP : backend.bPathQ (GF := etcdDistGF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm HinoN]
   · iapply Robust.dataBPathQ
-    iframe Hnm
-    iapply isStopChansM_tagIno' (Pr := PrClose)
-    iexact HnSCE
+    iframe Hnm HinoN
   iunfold incomingWalkPost
   rw [hlb]
   isplitr [HwT]

@@ -439,7 +439,7 @@ theorem dataU.bootstrapBackend_holdsB
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, md, openSeedMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
   icases takeFrame cfg js A bk.beExist' odb hprior (oc, i0) $$ Hq with ⟨⟨Hv, Hpc, HQ⟩, Hname⟩
   isimp only [BQ, Out] at Hci
   let Pk := batchLockInv γA (metaTMR c.cl γA.ph d.γB d.P (Ir d.γB))
@@ -463,8 +463,8 @@ theorem dataU.bootstrapBackend_holdsB
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
   ihave #Htag := bornTag d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
-  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn]
-  · iframe Htag; iExactEq Hn; rfl
+  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
+  · iframe HinoP; iExactEq Hn; rfl
   imodintro
   iframe Hnc
   iapply HΦ

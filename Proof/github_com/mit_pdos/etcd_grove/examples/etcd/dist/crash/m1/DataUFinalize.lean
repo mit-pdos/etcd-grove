@@ -107,7 +107,7 @@ theorem dataU.finalize_rows (p : BackendPU GF) (γd : GName) (bkl : Loc) (Lk : T
       (Hp := iprop(storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
-        ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        ∃ J : Ino, onFs (nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare i0 J))) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA cfg.DataDir' ∗
     ghostVar g.γfin ((1 : Qp).half.half) (true, some (bOpenNames d.γB)) ∗

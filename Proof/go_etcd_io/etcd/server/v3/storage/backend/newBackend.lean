@@ -489,7 +489,7 @@ private theorem bbolt.kvGlue_OpenC
           genCur γv (1 : Qp).half (some gd) ∗ onFs iprop(bbolt.boltIno nm i0)) ∗ Z) ∗
         tagIno γv (some i0) ∗ genCurAt γv (1 : Qp).half.half db ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γv path ∗ ((∃ oc, Qo (oc, i0)) ∗
-        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b)) }} := by
+        onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗ inoCur γv (1 : Qp).half i0) }} := by
   intro mode opts dq o hpm
   subst hu
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -597,7 +597,7 @@ private theorem bbolt.kvGlue_OpenC
     obtain ⟨hns, hl0, hci⟩ := hg
     ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
-    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, -, #Ha⟩
+    imod vdb_alloc db γ D i $$ [Hdb Hst Hino Hcl] with ⟨%γv, %gd, %hv, Hown, Hc2, Hgq, Hi2, #Ha⟩
     · iframe Hdb Hst Hino Hcl
       ipureintro; exact hl0
     obtain ⟨hv1, hv2, hv3, hv4, hv5⟩ := hv
@@ -624,6 +624,7 @@ private theorem bbolt.kvGlue_OpenC
     · ipureintro; rw [hv1]; exact hns
     isplitl [HQo]
     · iexists oc; iexact HQo
+    iframe Hi2
     iexists j, b
     unfold nameDirF
     iexists R, d, dqp, qc

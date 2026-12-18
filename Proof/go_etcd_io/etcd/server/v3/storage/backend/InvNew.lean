@@ -616,7 +616,10 @@ then nothing); in crash mode the
 commit invariant holding bbolt's crash record and the payload (`cmtInvKc`, for the opener's keep), the caller's
 `Qc`, and the directory's side of the name (`nameDirF`; B4-R N1, 2026-12-05: the claim itself stays in the
 caller's invariant, where `newFileM`'s update put it back; what persists of the file is `newPostKM`'s
-`tagIno γ (some i0)`). -/
+`tagIno γ (some i0)`). (Landing 1, 2026-12-18) And the path side's half of the generation's inode (`inoCur γ.db ½ i0`,
+at the inode the tag names), which `vdb_alloc` gives after bbolt's commit: a persistent tag cannot give a
+fractional ghost variable, so the server's crash rows take it from here to rebuild code's share of the path claim
+(`bPathQ`). -/
 def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
     (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the commit invariant at the opener's `Pr` and `Hk`
@@ -625,7 +628,8 @@ def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IPr
   match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
-      (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
+      (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗
+      inoCur γ.db (1 : Qp).half i0)
 
 /-- A successful open retains the exact post-hook predicate in crash mode. -/
 def newOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames → IProp GF) (noFsync : Bool)
@@ -635,7 +639,8 @@ def newOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames �
   match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOptsV γ.db))
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗
-      (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
+      (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) ∗
+      inoCur γ.db (1 : Qp).half i0)
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/
 theorem newPost_of_K (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :

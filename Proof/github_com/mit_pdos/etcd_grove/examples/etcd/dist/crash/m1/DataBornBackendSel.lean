@@ -957,7 +957,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   iunfold bootBackendRowsQ at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
   -- Unpack `bootQoS bk.beExist' Qo0Out Qs0Out`
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
@@ -984,8 +984,8 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
   ihave #Htag := bornTagSel L d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HBS
-  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn]
-  · iframe Htag; iExactEq Hn; rfl
+  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
+  · iframe HinoP; iExactEq Hn; rfl
   -- Transport `cmtInvKc` from `(γ0, π0)` to `(γA, γA.ph)` using `hγA : γA = γ0.withPh (futPhys π0 d.γB)`
   ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
@@ -1657,7 +1657,7 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   iunfold bootBackendRowsQG at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -1682,8 +1682,8 @@ theorem dataU.bootstrapBackend_holdsB_SelG
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
   ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
-  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn]
-  · iframe Htag; iExactEq Hn; rfl
+  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
+  · iframe HinoP; iExactEq Hn; rfl
   ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) Pr $$ []
@@ -2571,7 +2571,7 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   iunfold bootBackendRowsQGTM at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
   isimp only [storage.openOutM, mf, pendingMd] at Hpath
-  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
+  icases Hpath with ⟨#Hci, ⟨%oc, Hq⟩, -, HinoP⟩
   have hTake : bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0) (oc, i0) ⊢
       A_out ∗ (onFs (nameAtFQJD (dataBkPath cfg) srvRowShare i0 js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 js))) := by
@@ -2596,8 +2596,8 @@ theorem dataU.bootstrapBackend_holdsB_SelGFreshRt
   icases Hnk with ⟨#HBS, #HSC, Hnk⟩
   ihave #Htag := bornTagSelG L (G_f γ0 π0 d.γB) d.γB d.P _ _ d.be (some i0) Pr $$ HSC
   ihave #HB := isBackendSG_isBackendG (G_f γ0 π0 d.γB) d.γB d.P _ _ _ _ d.be Pr $$ HBS
-  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn]
-  · iframe Htag; iExactEq Hn; rfl
+  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 js $$ [Hn HinoP]
+  · iframe HinoP; iExactEq Hn; rfl
   ihave #HciA : cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx) Pk i0
       (pendingKB c γc g.γb ρ0 r γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
       (pendingOut ρ0 γc) gic gout γo (Hk d.γB) Pr $$ []
