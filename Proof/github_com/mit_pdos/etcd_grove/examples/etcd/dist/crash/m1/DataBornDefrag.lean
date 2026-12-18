@@ -160,6 +160,55 @@ theorem runDefragB_crash (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : D
   iexists Dl
   iframe HK Hfile
 
+/-- Keep the exact copied image available on both sides of the rename.
+Only the new file needs the commit invariant, after the registry closes. -/
+theorem runDefragB_closed (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (ρ : GName)
+    (old cur : Ino) (Dc : Data) (gd : Gen) (qo qg qs : Qp) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    runDefragCrashB c L γf g r ρ old cur Dc gd qo qg qs ⊢
+      dbFileDurCI old Dc ∗
+        (£ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
+          ∃ Dl : Data, kbStageB c r.2.2.2 g.γb r.2.2.1 Dl Dc ∗ dbFileDurCI cur Dc) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold runDefragCrashB
+  iintro ⟨%B, #Hw, Hrow⟩
+  iunfold runDefragB at Hrow
+  icases Hrow with ⟨-, Hpin, Ho, Hg, Hs, Hold⟩
+  iframe Hold
+  iintro Hlc #Hcr
+  iapply runDefragB_crash c L γf g r B ρ cur Dc gd qo qg qs $$ [$Hlc $Hcr $Hw $Hpin $Ho $Hg $Hs]
+
+/-- The inputs to dataRunB for a defrag in flight. Return the registry
+immediately and leave the choice of inode to runB_crash's joint cut. -/
+theorem runDefragB_crashRow (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName)
+    (J old cur : Ino) (x : Nat) (e : Fs.LogEntry) (Dc : Data) (gd : Gen) (qo qg qs : Qp) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗ Robust.dataRenName J old cur x e ∗
+      runDefragB L g r γB ρ old cur Dc gd qo qg qs ⊢
+      Robust.dataReg g.γK (runSlotB c L γf g.γb) ∗ ∃ (hs : NamesH) (nl : Nat),
+        ⌜CrashLeaves hs J go!"db" (durOldNew old cur) nl ∧ hs.cur !! go!"db" = some (.file cur)⌝ ∗
+        osNames (L := atCtxD L) J (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+        commitLbOr L nl ∗ runFilesB L old cur (kbStageB c r.2.2.2 g.γb r.2.2.1) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold Robust.dataRenName
+  iintro ⟨Hk, ⟨-, %h, Hn, #Hboth, %h0, %cd, %hc, -⟩, Hrow⟩
+  icases runDefragB_lookup c L γf g r γB ρ old cur Dc gd qo qg qs $$ [$Hk $Hrow] with ⟨Hk, Hread⟩
+  iunfold nameCrash at Hboth
+  icases Hboth with ⟨%nl, #Hlb, %hleaves⟩
+  iframe Hk
+  iexists h, nl
+  iframe Hn
+  isplitr
+  · ipureintro; exact ⟨hleaves, by rw [hc.1]; exact hc.2.1⟩
+  isplitr
+  · iunfold commitLbOr; iright; iexact Hlb
+  iunfold runFilesB
+  iright
+  iexists Dc
+  iapply runDefragB_closed c L γf g r ρ old cur Dc gd qo qg qs $$ Hread
+
 /-- Use the same durable image regardless of the directory entry that
 survives. Only the surviving inode is consumed from crashRest. -/
 theorem runDefragB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
@@ -178,12 +227,9 @@ theorem runDefragB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i :: Dx) tt V' := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  unfold runDefragCrashB
-  iintro ⟨Hlc, #Hcr, %B, #Hw, Hrow⟩
-  iunfold runDefragB at Hrow
-  icases Hrow with ⟨-, Hpin, Ho, Hg, Hs, Hold⟩
-  imod runDefragB_crash c L γf g r B ρ cur Dc gd qo qg qs
-    $$ [$Hlc $Hcr $Hw $Hpin $Ho $Hg $Hs] with ⟨%Dl, HK, Hcur⟩
+  iintro ⟨Hlc, #Hcr, Hrow⟩
+  icases runDefragB_closed c L γf g r ρ old cur Dc gd qo qg qs $$ Hrow with ⟨Hold, Hnew⟩
+  imod Hnew $$ Hlc Hcr with ⟨%Dl, HK, Hcur⟩
   imodintro
   iexists Dl
   iframe HK

@@ -212,10 +212,60 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     isplitr; · ipureintro; exact .inr rfl
     iexact Hf'
 
+/-- The running member may be between a defrag rename and directory
+sync. A settled row has one file. During the rename, the old file and
+the commit invariant's replacement supply the same committed image. -/
+def runFilesB (L : GooseLocalGS GF) (old cur : Ino) (KB : Data → Data → IProp GF) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop((⌜old = cur⌝ ∗ ∃ γt : GName, runCrashB L cur KB γt ∗ token γt) ∨
+    ∃ Dc : Data, dbFileDurCI old Dc ∗
+      (£ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
+        ∃ Dl : Data, KB Dl Dc ∗ dbFileDurCI cur Dc))
+
+/-- The joint filesystem cut chooses the surviving inode. Keep the
+choice outside the separate snapshot and directory recovery proofs. -/
+theorem runFilesB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
+    (V' : Hist) (old cur i J : Ino) (KB : Data → Data → IProp GF)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
+    (hn : i = old ∨ i = cur) (he : V'.now.entry J go!"db" = some (.file i))
+    (Dx : List Ino) (hi : i ∉ Dx) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    £ 1 ∗ crashed (hC := (atCtxD L).goose_crashGS) ∗ runFilesB L old cur KB ∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ⊢
+      |={⊤}=> ∃ Dl Dn D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D' ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i :: Dx) tt V' := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold runFilesB
+  iintro ⟨Hlc, #Hcr, Hfiles, Hr⟩
+  icases Hfiles with (⟨%ha, %γt, Hci, Htk⟩ | ⟨%Dc, Hold, Hswap⟩)
+  · have h : cur = i := (hn.elim (·.trans ha) id).symm
+    isimp only [h] at Hci
+    imod runCrashB_file Q L L' tt V' i J KB γt hQ nec
+      $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hfile⟩
+    imod Hfile $$ %Dx %he %hi Hr with ⟨%D', %hd, Hf, Hr⟩
+    imodintro
+    iexists Dl, Dn, D'
+    iframe HK Hf Hr
+    ipureintro; exact hd
+  imod Hswap $$ Hlc Hcr with ⟨%Dl, HK, Hcur⟩
+  ihave Hf : dbFileDurCI i Dc $$ [Hold Hcur]
+  · rcases hn with rfl | rfl
+    · iexact Hold
+    · iexact Hcur
+  have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  isimp only [dbFileDurCI, backend.onFs_some hfs] at Hf
+  icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i hi ⟨J, go!"db", he⟩ Dc
+    $$ Hr Hf with ⟨Hf, Hr⟩
+  imodintro
+  iexists Dl, Dc, Dc
+  iframe HK Hf Hr
+  ipureintro; exact .inr rfl
+
 /-- **A born store's running rows** (I-B, I-L, I-S, I-F; the `.run true` arm's durable part, see the module docstring):
-no pending data and no rename; the data root's rights, the durable spine and the first start's probes as `RestDB`'s;
-`db` naming the file `i0` of the **open** backend, whose commit invariant at the payload `KB` (I-L: `dsKB` for the store)
-and its token and later credit the body holds (`dataBkOpen`'s, `backend.dbCrash`'s), and (ledger 2026-12-11,
+no pending data or snapshot rename; the data root's rights, the durable spine and the first start's probes as `RestDB`'s;
+`db` at the current file or its predecessor during defrag, with the recovery resources at payload `KB`
+and the later credit (`dataBkOpen`'s, `backend.dbCrash`'s), and (ledger 2026-12-11,
 "`RestDB`/`RestDR`/`dataRunB` take the provenance `r`") the payload's image certificates at `r` at the boot-window guard `o` (`dbCertP`; Data/K1 P2, 2026-12-12: the commit owner's stage share decides it, so the born store states it beside the crashed WAL, `kbStageB_atLaw`, where until then it was strict, `dbCertS`, ledger c8397ab880); the snapshot directory's invariant
 at the removal facts `Rm` and its later credit (`snapDirKeep`), and (ledger "the live install's lend", data-r5 lead 4)
 what the store keeps of an image a live install took (`lendRB … ko`); for each received image `j ∈ d.snaps`, its index saved
@@ -228,8 +278,8 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     (ko : Option (w64 × backend.Data)) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
-    (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt : GName) (nl : Nat),
-      ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ CrashLeaves hs js go!"db" (durNamed i0) nl ∧
+    (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (old : Ino) (nl : Nat),
+      ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ CrashLeaves hs js go!"db" (durOldNew old i0) nl ∧
         hs.cur !! go!"db" = some (.file i0)⌝ ∗
       linkCopy L jd go!"member" (some go!"snap") (jm, hm) ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
@@ -237,7 +287,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-      £ 1 ∗ runCrashB L i0 KB γt ∗ token γt ∗
+      £ 1 ∗ runFilesB L old i0 KB ∗
       □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertP c.γ o r Dl ∗ dbCertP c.γ o r Dn) ∗
       £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
       dataRootU c L R) ∗
@@ -305,8 +355,8 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro #Himg #Hdet #Hcr HW #Hnr HF0 HR Hin Hic
   iunfold dataRunB at HR
-  icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γt, %nl,
-    ⟨%hrd, %hown, %sss, %hi⟩, Hcpy, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, #Hnl, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
+  icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %cur, %hd, %hm, %hs, %old, %nl,
+    ⟨%hrd, %hown, %sss, %hi⟩, Hcpy, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, #Hnl, Hlc1, Hfiles, #HKc, Hlc2, Hkeep,
     Hlend, Hroot⟩, #Hsv, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -363,11 +413,15 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember
   have eM : V'.now.entry jm go!".touch" = hm.valAfter jm K go!".touch" :=
     hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap
-  have hdbV : V'.now.entry js go!"db" = some (.file i) :=
-    (hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])).trans
-      (sss K (by
-        rintro ⟨y, e, E⟩ hm hy
-        exact hK2 (js, NameSet.only [go!"db"], hs) (by simp) y e E hm hy))
+  have hdb : durOldNew old cur (V'.now.entry js go!"db") := by
+    rw [hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])]
+    apply sss K
+    rintro ⟨y, e, E⟩ hm hy
+    exact hK2 (js, NameSet.only [go!"db"], hs) (by simp) y e E hm hy
+  obtain ⟨i, hdbV, hn⟩ : ∃ i, V'.now.entry js go!"db" = some (.file i) ∧ (i = old ∨ i = cur) := by
+    rcases hdb with h | h
+    · exact ⟨old, h, .inl rfl⟩
+    · exact ⟨cur, h, .inr rfl⟩
   have htd : touchP (V'.now.entry jd) := by
     simp only [touchP]; rw [eD]; exact (ssd K).2
   -- The discarded member link and both probes were read at the same cut.
@@ -383,21 +437,20 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))) hfm.2.2⟩
   -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
-      iprop(£ 1 ∗ runCrashB L i KB γt ∗ token γt)
+      iprop(£ 1 ∗ runFilesB L old cur KB)
       iprop(∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D')
       iprop(∃ (M' : GMap w64 backend.Data) (E : GMap w64 Unit),
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm' M' E)
       hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd] at h3
-  imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp [Hlc1 Hci Htk] [] [Hlc2 Hkeep Hlend HW]
+  imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp [Hlc1 Hfiles] [] [Hlc2 Hkeep Hlend HW]
     with ⟨%D', HP, Hf', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
-  · iframe Hlc1 Hci Htk
-  · iintro %Dx %hDx Hr ⟨Hlc, Hci, Htk⟩
+  · iframe Hlc1 Hfiles
+  · iintro %Dx %hDx Hr ⟨Hlc, Hfiles⟩
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
-    imod runCrashB_file Q L L' true V' i js KB γt hQ nec
-      $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hfile⟩
-    imod Hfile $$ %Dx %hdbV %hiD Hr with ⟨%D2, %hD2, Hf, Hr⟩
+    imod runFilesB_file Q L L' true V' old cur i js KB hQ nec hn hdbV Dx hiD
+      $$ [$Hlc $Hcr $Hfiles $Hr] with ⟨%Dl, %Dn, %D2, %hD2, HK, Hf, Hr⟩
     imodintro
     iexists [i]
     simp only [List.singleton_append]

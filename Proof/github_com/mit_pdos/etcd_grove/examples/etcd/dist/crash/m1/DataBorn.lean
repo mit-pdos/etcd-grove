@@ -2071,11 +2071,17 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iframe Hid
   isplitr; · ipureintro; exact ⟨hpr.1, hren⟩
   isplitl [Hcd Htd Hcm Hsc Hdbn Hci Htok Hc1 Hc2 Hkeep Hlend Hroot]
-  · iexists R, jd, jm, js, i0, hd, hm, hs, γt, nl
+  · iexists R, jd, jm, js, i0, hd, hm, hs, i0, nl
     have ed : runDbB c L g R WLb js i0 hs x none (renImageB none d.snaps) = osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs := by cases x <;> rfl
     isimp only [ed] at Hdbn
-    iframe Hcpy H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
-    isplitr; · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1⟩
+    iframe Hcpy H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hc1 Hc2 Hkeep Hlend Hroot
+    isplitr
+    · ipureintro
+      exact ⟨hf.1, hf.2.1, crashLeaves_mono hf.2.2.1 (fun _ hv => Or.inr hv), hf.2.2.2.1⟩
+    isplitl [Hci Htok]
+    · iunfold runFilesB; ileft
+      isplitr; · ipureintro; rfl
+      iexists γt; iframe Hci Htok
     iintro !> %Dl %Dn HK
     icases kbStageB_atLaw c γc g.γb d.prov w' $$ Hgd with #Hlaw
     icases Hlaw $$ %Dl %Dn HK with ⟨HK, #Hl, #Hn, -⟩
