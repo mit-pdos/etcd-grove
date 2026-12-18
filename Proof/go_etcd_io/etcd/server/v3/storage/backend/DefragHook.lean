@@ -14,7 +14,9 @@ as `OpenSnapshotBackend` does at its rename (`renStep`):
   given back unchanged (the name holds a file, so `Open` creates nothing).
 
 `dfPath γ md dbp J` is what `finishDefrag.spec` takes of the path claim and the hook, by the backend's mode, and
-`dfPathOut` what it gives back.
+`dfPathOut` what it gives back. (#92 landing 2b-3 stage 3b) `dfPathC` is `dfPath` for the `defrag*` specs, which take
+no file-extension instances (the hook under `onFs`; `dfPathC_eq`), with its laws (`dfPathC_claim`, `dfPathC_out`,
+`dfPathC_plain`), and `defragFld_opts` gives `finishDefrag` the backend's options at the mode's sync index.
 
 The laws (crash mode): `swap_reopenK` builds `Open`'s update (`OpenHold.inv`) from the commit invariant's swapping case
 and the caller's open step (the record into the case's record arm at a generation carrying `Open`'s names, the payload
@@ -129,6 +131,73 @@ def dfPathOut (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) : IPr
 
 end hook
 
+section hookC
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- (#92 landing 2b-3 stage 3b) **`dfPath` for a caller without the file extension's instances** (the `defrag*`
+specs'): the crash mode's hook at the program's instances (`onFs`); `dfPath` once they are in scope (`dfPathC_eq`). -/
+def dfPathC (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) : IProp GF :=
+  match md with
+  | .plain => bPathQ γ.db dbp 1 J
+  | .crash i0 _ _ _ _ _ _ gq _ _ => iprop(bPathQ γ.db dbp (1 : Qp).half J ∗ onFs iprop(dfHookK γ i0 gq dbp J))
+
+theorem dfPathC_eq [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [FsNoErrAll] (γ : BNames) (md : BMode hlc GF)
+    (dbp : GoString) (J : Ino) : dfPathC (GF := GF) γ md dbp J = dfPath γ md dbp J := by
+  cases md <;> simp only [dfPathC, dfPath, onFs_eq]
+
+/-- **The path claim out of `dfPathC`, by the mode's fraction**, and back (the hook kept aside). -/
+theorem dfPathC_claim (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) :
+    dfPathC (GF := GF) γ md dbp J ⊢ ∃ q : Qp, bPathQ γ.db dbp q J ∗ (bPathQ γ.db dbp q J -∗ dfPathC γ md dbp J) := by
+  cases md with
+  | plain =>
+    simp only [dfPathC]
+    iintro H
+    iexists 1
+    iframe H
+    iintro H; iexact H
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
+    simp only [dfPathC]
+    iintro ⟨H, Hk⟩
+    iexists (1 : Qp).half
+    iframe H
+    iintro H; iframe H Hk
+
+/-- **The path claim given back without the hook** (an error path: `finishDefrag` not run). -/
+theorem dfPathC_out (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) :
+    dfPathC (GF := GF) γ md dbp J ⊢ dfPathOut γ md dbp J := by
+  cases md with
+  | plain => simp only [dfPathC, dfPathOut]; exact .rfl
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
+    simp only [dfPathC, dfPathOut]
+    iintro ⟨H, -⟩; iexact H
+
+/-- **The plain instance**: `bPath` is `dfPathC` at the plain mode (at some directory inode). -/
+theorem dfPathC_plain (γ : BNames) (dbp : GoString) :
+    bPath (GF := GF) γ.db dbp ⊣⊢ ∃ J : Ino, dfPathC γ (BMode.plain (hlc := hlc) (GF := GF)) dbp J := by
+  simp only [dfPathC]; exact bPath_bPathQ γ.db dbp
+
+/-- **The options for `finishDefrag` in the backend's mode**: `defragFldOk`'s options at their sync bit, which is set
+unless the backend is plain, with the mode's tag: at the mode's sync index. -/
+theorem defragFld_opts (γ : BNames) (md : BMode hlc GF) (bo : Loc) (o : bbolt.OptsM) (sy : Bool) :
+    bbolt.optsAtNoErrS (GF := GF) bo DFrac.discard o sy ∗ (⌜sy = true⌝ ∨ bModeTag γ none) ∗ bModeTag γ md.tagOf ⊢
+      bbolt.optsAtNoErrS bo DFrac.discard o md.tagOf.isSome := by
+  cases md with
+  | plain =>
+    simp only [BMode.tagOf, Option.isSome_none]
+    unfold bbolt.optsAtNoErrS
+    iintro ⟨⟨%v, Hv, %hv⟩, -, -⟩
+    iexists v; iframe Hv; ipureintro; exact ⟨hv.1, hv.2.1, fun h => by cases h⟩
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
+    iintro ⟨H, (%hs | #Hn), #Ht⟩
+    · subst hs; simp only [BMode.tagOf, Option.isSome_some]; iexact H
+    · ihave %he := bModeTag_agree γ none (BMode.tagOf (.crash i0 KB IC Out gic gout γt gq hh hKBt)) $$ [$Hn $Ht]
+      simp [BMode.tagOf] at he
+
+end hookC
+
 section plainPre
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -141,32 +210,6 @@ claim at a fresh `inoCur` name, `finishDefrag`). -/
 theorem renStep_vdb (src dst : GoString) (γ γ' : VDB) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF) :
     renStep (GF := GF) src dst γ s1 s2 j' F Qr ⊢ renStep src dst γ' s1 s2 j' F Qr := by
   unfold renStep; exact .rfl
-
-/-- **`finishDefrag`'s pre at the plain mode** (its plain callers, `defragBlocking`/`defragNonBlocking` until 3b): the
-plain commit invariant and quarter, the swapper's half of the swap's data and bbolt's whole state, the whole path claim
-and the options, in the mode-generic spec's form. -/
-theorem dfPlainPre [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [FsNoErrAll] (γ : BNames) (P : BParams)
-    (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (gd : Gen) (Dc : Data)
-    (dbp : GoString) (J : Ino) (bo : Loc) (dq : DFrac) (o : bbolt.OptsM) :
-    cmtInv γ P W Pk ∗ inoInvP γ.db ∗ swpTok γ.db (1 : Qp).half Dc ∗ bbolt.boltState gd.names 1 Dc ∗
-      bPathQ γ.db dbp 1 J ∗ bbolt.optsAtNoErr bo dq o ⊢
-    cmtInvMH γ P W Pk Pkh Pr (BMode.plain (hlc := hlc) (GF := GF)) Hk ∗
-      swpHeld γ (BMode.plain (hlc := hlc) (GF := GF)) gd Dc ∗ bbolt.boltState gd.names (1 : Qp).half Dc ∗
-      dfPath γ (BMode.plain (hlc := hlc) (GF := GF)) dbp J ∗
-      bbolt.optsAtNoErrS bo dq o (BMode.tagOf (BMode.plain (hlc := hlc) (GF := GF))).isSome := by
-  iintro ⟨Hc, Hi, Hs, Hst, Hp, Ho⟩
-  icases (backend.boltState_halves gd.names Dc).1 $$ Hst with ⟨Hst1, Hst2⟩
-  simp only [cmtInvMH, swpHeld, dfPath, BMode.tagOf, Option.isSome_none]
-  iframe Hc Hi Hs Hst1 Hp
-  isplitl [Hst2]
-  · rw [onFs_eq]; iexact Hst2
-  iapply bbolt.optsAtNoErr_S; iexact Ho
-
-/-- The plain commit invariant in the mode's form. -/
-theorem cmtInvMH_of_plain (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) :
-    cmtInv γ P W Pk ∗ inoInvP γ.db ⊢ cmtInvMH γ P W Pk Pkh Pr (BMode.plain (hlc := hlc) (GF := GF)) Hk := by
-  unfold cmtInvMH; exact .rfl
 
 end plainPre
 

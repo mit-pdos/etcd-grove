@@ -714,7 +714,11 @@ PROJECTS = [
         # revision and compaction revision by a member that has not applied the compaction
         # (issues/etcd-hashkv-stored-compaction-hash-differs.md). The test is 1caa77dfa
         # (`TestStoredCompactionHashMatchesFreshHash`, server/storage/mvcc: fails on 1caa77dfa, passes on 3677461a6).
-        rev="3677461a6303517b5fe50d486fffcb7414027579",
+        # Then a49521940 (2026-12-18, #92, approved by coordinator-E), branch
+        # fix/monitor-kv-hash-bemu-codex1. Hold bemu.RLock across monitorKVHash's
+        # VerifyBackendConsistency call during snapshot installation. The monitor-enabled
+        # TestConcurrentApplyAndSnapshotV3 passes under -race (issues/etcd-monitor-kv-hash-backend-race.md).
+        rev="a495219401b07b42ab3b6c76d08e424bfe5a8636",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

@@ -18,8 +18,8 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustnes
 # M1 `etcd_kv_safe_nocrash` (etcd_safe_nocrash at kv-only, auth-off deployments; notes/etcd-dist-plan.md §21):
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/TopLevelRobustness\.lean$
 axiom Client.Close.implOk 8520184614700237474
-axiom EtcdServer.monitorClusterVersions.implOk 4282035544992159806
-axiom EtcdServer.monitorStorageVersion.implOk 5787785457851292276
+axiom EtcdServer.monitorClusterVersions.implOk 294170579118251099
+axiom EtcdServer.monitorStorageVersion.implOk 15420825488736488578
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -51,17 +51,17 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 5867597428605445174
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proof_dist 1017663263534434261
+axiom bootstrap.wp_proof_dist 5108173949054364155
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.RequestProgress_dist.wp_proof 10709629148647851451
-axiom etcd_dist.Serve_dist.wp_proof 14601109484255777302
-axiom etcd_dist.Watch_dist.wp_proof 15446715626206066635
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17338359705998170593
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 15507941326476915371
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 10214069553934840400
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 13081005605416059615
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1021500104434404315
+axiom etcd_dist.RequestProgress_dist.wp_proof 10843647257647522133
+axiom etcd_dist.Serve_dist.wp_proof 3272377491305595080
+axiom etcd_dist.Watch_dist.wp_proof 11770584445053594797
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 10548215736043559399
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12824531984806065089
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 12426542208486386814
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 9448743544881963865
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 11426120742906191569
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
