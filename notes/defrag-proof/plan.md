@@ -1262,3 +1262,48 @@ Built on `defrag-crash3/2026-12-19` in three commits (`86d345a88eb` steps 1–2,
 - **Not built (stage 3).** The reopen's step of `swap_advance` (the case back to live with crash `Open`'s new record at
   `i1`): it needs `Open`'s record handoff at its commit point (`recInv`'s pattern), part of `finishDefrag`'s crash path.
   No stage 3 caller exists yet for `swap_back_ownK`, `swap_closeK`, `swap_renameK`, `swap_enter_invM`.
+
+### Stage 3 estimate (2026-12-19, before building; not started; branch `defrag-crash4/2026-12-19`, off `94b18981d9a`)
+
+Read before building: `backend__finishDefrag.lean` (521), `backend__defragBlocking.lean` (647),
+`backend__defragNonBlocking.lean` (788), `SwapLawsK.lean`, `DefragMark.lean`, `RenStep.lean`, bbolt's `Open.spec` at
+`.inv` (`ApiOpen.lean`), `newFileM`/`newOutM` (`InvNew.lean`), `BeginGlue.lean`.
+
+**Findings that the plan's stage 3 estimate (1400–2400) did not price.**
+1. **The mark's laws are plain only.** `defragBlocking`/`defragNonBlocking` call `dmark_armObs`, `dmark_begin`,
+   `dmark_clear` (3 sites), `dmark_swapFacts`, all over the plain `cmtInv` (`DefragMark.lean`; `dmark_armObs` also
+   takes `bModeTag γ none`). Stage 2 (A) put the mark into the crash commit invariant but did not give these laws crash
+   forms. `dmark_begin`'s crash form is a read `Begin` through bbolt's crash record (the `_putSame` trick of
+   `beginGlue_DBBeginK`, ~170 lines there). Mode-generic forms: 400–600 lines.
+2. **The reopen needs the caller's share of the claim on `db`.** In crash mode the opener's claim on the name lives in
+   the caller's crash invariant (`newFileM`: the update puts it back at `Open`'s commit; `newOutM` gives code only
+   `nameDirF` and `inoCur ¼`), so the backend holds the path claim at `½` (`bPathQ γ.db path ½ J`, `inoCur ¼`). Crash
+   `Open` (`OpenHold.inv Nb (some ½) ½ Q`) needs the other `½` inside its update. So the crash spec's hook has two
+   parts: the rename's `renStep` (at `s2 = some ½`) and an open step, an `osAUnc` over the caller's `½` of `db`'s claim
+   that gives it back as `Open`'s outcome left it (`crOut`). Packaged as one hook predicate; no spec weakened.
+3. **The old file stays crash-reachable until the directory sync.** After the rename's commit and before
+   `syncParentDir`, a crash may find `db` naming either file (both durable at `Dc`). `swap_renameK` gives the swapper
+   the old file (`dbFileDurC i Dc`); it goes to the caller through the rename hook's moved-file predicate (`F`), which
+   also carries code's half of the exchange (`swap_renameK` at the hook's mask: the caller supplies `inoHold`, gets it
+   back at the renamed file).
+4. **The reopened record exists before the new generation.** `Open`'s commit point is inside `Open`, before the new
+   `*DB` is returned, so the new generation (a `Gen` names its pointer) cannot be the live case's yet. The record goes
+   into `cmtSwapL`'s first disjunct at a generation carrying the new bbolt names (`dbSwapRec` reads only `gd.names`;
+   `swpGen` back to `false`); after `Open` returns, `swap_liveK` allocates the generation and moves the case to live
+   (`dbCrashKeep_join`, `recTok_join`, `swpGen` retyped to `swpTok`, `KB` synced by `kbSyncI`). No definition changes.
+
+**Estimate.**
+
+| Part | Lines |
+|---|---|
+| The hook (rename + open step) and its laws: the moved file with code's exchange, the old file to the caller, the open step composed with the commit invariant into `Open`'s `osAUnc` | 250–400 |
+| Swap laws: `swap_renameK` at a mask, `swap_reopenK` (`Open`'s commit: the record into the case), `swap_liveK` (after `Open`: the new generation, back to live, `ownDBN` rebuilt), `swap_back_ownM` (either mode) | 430–670 |
+| `finishDefrag`: the mode-generic spec, and the proof with per-step mode lemmas (Close, rename, Open, advance) and the shared tail | 510–850 |
+| The mark's laws in either mode (finding 1) | 400–600 |
+| `defragBlocking`/`defragNonBlocking`/`defrag`/`Defrag`: specs (the plain tag dropped, the hook in crash mode) and proofs over `cmtInvMH` | 250–450 |
+| Notes | 100–150 |
+| **Total** | **1940–3120, about 2500** |
+
+About 2,500 in the middle and above it at the upper end, so stage 3 is reported before building (the order's rule).
+Option: split it, (3a) `finishDefrag`'s crash path and its spec (hook, swap laws: 1200–1900), then (3b) the mark's laws
+and the mode-generic `defrag*`/`Defrag` (750–1200).
