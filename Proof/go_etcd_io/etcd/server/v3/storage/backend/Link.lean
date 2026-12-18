@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__SizeInUse
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__UnlockForSafeRangeDelete
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__cleanupTmpDB
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__run
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBackend
@@ -137,6 +138,7 @@ public import Proof.go_uber_org.zap.AddCallerSkip
 public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Int64
+public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Fatal
 public import Proof.go_uber_org.zap.Logger__Named
 public import Proof.go_uber_org.zap.Logger__Panic
@@ -154,6 +156,7 @@ public import Proof.go_uber_org.zap.SugaredLogger__Infof
 public import Proof.go_uber_org.zap.SugaredLogger__Warnf
 public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.os.RemoveAllSub
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -504,6 +507,14 @@ theorem zap.Logger.wp_Warn :
 theorem backend.wp_UnlockForSafeRangeDelete :
     EtcdGrove.backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.UnlockForSafeRangeDelete.wp_proof
+
+theorem zap.Logger.wp_Error :
+    EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem backend.wp_cleanupTmpDB :
+    EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofSubS zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
 theorem bucketBuffer.wp_ForEach :
     EtcdGrove.backend.bucketBuffer.ForEach.spec (GF := GF) (hG := hG) :=
