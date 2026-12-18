@@ -14,6 +14,10 @@ public import QuePaxa.Proof.raxos.Hyp
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 1.4s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 variable [Perennial.raxos.QpCfg]
 
 noncomputable section

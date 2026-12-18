@@ -20,6 +20,10 @@ public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 

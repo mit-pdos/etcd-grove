@@ -30,6 +30,10 @@ public import GeneratedProof.go_etcd_io.raft.v3
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 1.1s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000

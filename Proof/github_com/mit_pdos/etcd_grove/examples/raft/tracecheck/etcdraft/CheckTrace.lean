@@ -12,6 +12,10 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdr
 
 @[expose] public section
 
+-- Build speed: the unused-variables linter cost 1.1s of this module's CPU (2026-12-18; notes/STATUS.md,
+-- "Build performance (2026-12-18)").
+set_option linter.unusedVariables false
+
 noncomputable section
 
 namespace Perennial
