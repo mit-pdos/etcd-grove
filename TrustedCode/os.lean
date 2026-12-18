@@ -3,7 +3,7 @@ Trusted code of `os` (namespace of the generated package; project bboltfs of `et
 `Code/os.toml`): the GooseLang models of the primitive stubs of `os`'s Go model
 (`models/os/stubs.go`; the model itself, `models/os/model.go`, is Go, translated), each one
 operation of the Linux file extension of `GooseLang.Ext.Fs.Impl` (`Fs.fsExt`), or one call's two
-steps; `runtime_args`, a linkname into the runtime with no Go body; and the initializers of the
+steps; `runtime_args` and `runtime_rand`, linknames into the runtime with no Go body; and the initializers of the
 standard streams. linux/amd64, Go 1.27.3. Perennial's own
 translation of `os` (`Perennial.Code.os`) must not be in the same import closure.
 
@@ -167,6 +167,16 @@ argument list. (2026-11-24, Go-model overlays: a local equivalent, to become
 `internal.gomodel.ChooseStrings`, Perennial's translated Go, at the integration pin bump.) -/
 noncomputable def runtime_args.impl : val :=
   syscall.arbitraryStrings
+
+/-- `runtime_rand() uint64` (`os/tempfile.go:19-20`: `//go:linkname runtime_rand runtime.rand`, no Go
+body), which `nextRandom` calls: the runtime's `rand` (`runtime/rand.go`, "a random uint64 from the per-m
+chacha8 state"); it takes no lock and cannot fail. The model: an arbitrary `uint64` (`ArbitraryInt`), and
+cannot panic either: every result of the runtime's is one of the model's (the distribution is not
+modelled). As Perennial's `math.rand.runtime_rand.impl`. A primitive, not a Go model: a model body
+(`gomodel.ChooseUint64()`, 0 in Go) would replace the runtime's in gc builds, where every `CreateTemp`
+would then draw the same name. -/
+def runtime_rand.impl : val :=
+  λ: <>, ArbitraryInt
 
 /-- `runtime_beforeExit(exitCode int)` (`proc.go`: `func runtime_beforeExit(exitCode int) // implemented
 in runtime`; zap-z2, 2026-11-23, as Perennial's `TrustedCode/os.lean` since `ca6df841b`), which `Exit`

@@ -4,6 +4,7 @@ module
 public import GeneratedProof.os
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.internal.gomodel.Base
+public import Perennial.Proof.internal.bytealg.Base
 public import SpecPlan.Spec.PkgInit.internal.filepathlite
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.io.fs
@@ -14,6 +15,7 @@ public import SpecPlan.Spec.PkgInit.internal.poll
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Proof.time.Base
+public import Perennial.Proof.internal.strconv.Base
 
 @[expose] public section
 noncomputable section

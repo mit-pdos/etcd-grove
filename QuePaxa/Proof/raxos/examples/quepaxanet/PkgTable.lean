@@ -304,7 +304,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (get
   have h37 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h1, h30, h15, h32, h14, h33, h34, h36, h9, h10, h18, True.intro⟩
+    exact ⟨h1, h2, h30, h15, h32, h14, h33, h34, h36, h9, h10, h18, h25, True.intro⟩
   have h38 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

@@ -60173,3 +60173,43 @@ Decision: approved, coordinator-E, #92 (both changes).
 - **Axioms.** None of these is an axiom or in an axiom's statement text; the definitions changed are `Proof/`'s.
 
 Decision: applied with the landing-1 port (untrusted; coordinator-E approved the inoCur design, #92).
+
+### 2026-12-18, #92 option (a), defrag-proof lead: `os.CreateTemp` translated and proved; `specCreateExclS`'s error arm (branch `os-createtemp/2026-12-18`)
+
+- **Specs.** `os.OpenFile.specCreateExclS` and `specCreateExclSnc` (`Spec/os/OpenFileExclS.lean`), and the new
+  `os.CreateTemp.spec` (`Spec/os/CreateTemp.lean`) with its callees' `os.prefixAndSuffix.spec`, `os.joinPath.spec`,
+  `os.nextRandom.spec`, `os.runtime_rand.spec`, `os.IsExist.spec`. `os`'s and `io/fs`'s package facts
+  (`Proof/os/PkgInit.lean`): `ErrExist` was "some non-nil error".
+- **Defect.** `CreateTemp` (Go's `tempfile.go`, now translated) retries while `IsExist(err)`, and `IsExist` loads the
+  `*PathError`'s `Err` field (`underlyingError`): `specCreateExclS`'s error arm, `fmtErrorOkOrNil err`, says nothing
+  of it, so no proof of `CreateTemp` could pass the loop's test. `IsExist` then compares the `Errno` with
+  `os.ErrExist`, which the package fact did not tie to internal/oserror's `ErrExist` (`Errno.Is`'s target), and the
+  exhausted-retries error wraps `os.ErrExist`, of which `fmt` had no fact.
+- **Evidence.** The model's `OpenFile` returns `modelPathError(op, name, Errno(e))` on every failure (`e ≠ 0`):
+  `os.errnoPathErr err e` (already used by `RemoveN`, `RemoveAbsentS`, `File__Stat`). Go's `io/fs.ErrExist =
+  errExist()` returns `oserror.ErrExist` (`io/fs/fs.go`), `os.ErrExist = fs.ErrExist` (`os/error.go`), an
+  `errors.New` error; `Errno.Is(oserror.ErrExist)` is `e == EEXIST || e == ENOTEMPTY` (`syscall_unix.go:124`).
+- **Change.**
+  - `specCreateExclS`/`Snc`'s error arm: `∃ e, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e` (it implies the old
+    `fmtErrorOkOrNil err`, `errnoPathErr_fmtErrorOkOrNil`). Post side only, stronger; the one caller,
+    etcdapi's `wp_createSnap`, discards the arm.
+  - `os`'s and `io/fs`'s fact: `ErrExist` holds internal/oserror's `ErrExist`, an `*errorString` `fmt` formats
+    (`os.errExist_oserror_of_pkgInit`); `etc/gen-init.py`'s initializers prove it.
+  - `os.CreateTemp.spec`: of a directory `dir` (not empty, not ending with `/`) and a pattern with no `/` and no
+    NUL, the caller's whole claim on names `N` holding every `os.tmpName pattern k` (`k < 2^32`), given back at a
+    state equal on every other name; on success a fresh read-write file at one of them, its create logged, its
+    meta new; on failure a non-nil error `fmt` formats, which does not mean nothing was created. Deviation from
+    the proposal's sketch: the premise `slashB ∉ pattern` instead of `slashB ∉ pattern → …`, since the separator
+    arm returns `errPatternHasSeparator`, a variable `os`'s fact says nothing of (both callers' patterns, `"tmp"` and
+    `"db.tmp.*"`, have no `/`).
+- **Axioms.** No axiom's statement text names `specCreateExclS`, `IsExist`, `CreateTemp` or the new definitions.
+  The package fact `isPkgInit pkg_id.os`/`pkg_id.io.fs` and the class `os.Assumptions` (new `.impl` unfold fields,
+  generated) change, so the fingerprints of the axioms stated over them move (premise side: `isPkgInit` and
+  `Assumptions` instances are in preconditions and class arguments).
+- **Trusted text.** One trusted GooseLang model of a bodiless primitive (the `TrustedCode` layer, as
+  `runtime_args.impl`; no operational semantics and no trusted CSL spec): `os.runtime_rand.impl`
+  (`TrustedCode/os.lean`, `ArbitraryInt`, as Perennial's `math.rand.runtime_rand.impl`), and the `Code/os.toml`
+  configuration that translates `CreateTemp`, `prefixAndSuffix`, `nextRandom`, `joinPath`, `IsExist`,
+  `underlyingErrorIs`, `underlyingError` and trusts `runtime_rand`.
+
+Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; runtime_rand a primitive model)

@@ -235,7 +235,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h24 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h8, h14, h17, h13, h20, h21, h23, h5, h9, h15, True.intro⟩
+    exact ⟨h2, h6, h8, h14, h17, h13, h20, h21, h23, h5, h9, h15, h19, True.intro⟩
   have h25 : GetIsPkgInitProp pkg_id.unicode.utf8 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

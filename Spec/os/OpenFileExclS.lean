@@ -15,8 +15,10 @@ effect aborts it. An attempt that created the file and returned `EINTR` is retri
 * `os.OpenFile.specCreateExclS`: `b` holds anything in `d`'s directory `j` (nothing, a file or a
   directory). Where it holds something, the outcome is `none` and the error non-nil. On success, the
   outcome is a create (`some (x, s, i)`) and the caller gets a fresh `*os.File` on a fresh fd, at offset
-  0 (`os.ownOff`), with the access mode of `flag` (`openFd`), on the new file `i`. A failure's errno is
-  not pinned (Linux's is `EEXIST` for an existing name; the semantics allows any nonzero errno but
+  0 (`os.ownOff`), with the access mode of `flag` (`openFd`), on the new file `i`. A failure is a
+  `*PathError` of a nonzero errno (`os.errnoPathErr`, what the model's `modelPathError` returns; since
+  2026-12-18, `os.CreateTemp`'s proof reads it with `IsExist`: until then only `fmtErrorOkOrNil`), whose
+  errno is not pinned (Linux's is `EEXIST` for an existing name; the semantics allows any nonzero errno but
   `ENOENT`), and the error carries no witness that the file system failed (unlike `specCreateS`: under
   `NoMapLockErr` an attempt may create the file and return `EINTR`, and its retry then fails).
   **So a non-nil error does not mean that nothing was created**: the outcome may be `some` (the model
@@ -32,6 +34,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.os.OpenFileS
+public import Proof.os.ErrnoPathErr
 
 @[expose] public section
 
@@ -64,7 +67,7 @@ abbrev os.OpenFile.specCreateExclS : Prop :=
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ o = some (x, s, i)⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) }}
 
 /-- `specCreateExclS` with `osAUnc` (`Proof/os/SharedAu.lean`): its opening gets the generation's
 `notCrashed`; it gives `specCreateExclS` (`osAU_osAUnc`). -/
@@ -81,7 +84,7 @@ abbrev os.OpenFile.specCreateExclSnc : Prop :=
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ o = some (x, s, i)⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) }}
 
 end spec
 

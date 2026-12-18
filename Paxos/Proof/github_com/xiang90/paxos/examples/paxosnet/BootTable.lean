@@ -278,7 +278,7 @@ theorem wf_internal_poll {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_os {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.os G :=
-  And.intro h.e_os ⟨wf_internal_gomodel h, wf_internal_filepathlite h, wf_io h, wf_io_fs h, wf_sync h, wf_syscall h, wf_internal_testlog h, wf_internal_poll h, wf_errors h, wf_sync_atomic h, wf_time h, True.intro⟩
+  And.intro h.e_os ⟨wf_internal_gomodel h, wf_internal_bytealg h, wf_internal_filepathlite h, wf_io h, wf_io_fs h, wf_sync h, wf_syscall h, wf_internal_testlog h, wf_internal_poll h, wf_errors h, wf_sync_atomic h, wf_time h, wf_internal_strconv h, True.intro⟩
 
 theorem wf_net {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net G :=
@@ -525,7 +525,7 @@ theorem wfO_internal_poll {G : GoString → IProp GF} (h : BootG G) (S : List Go
 theorem wfO_os {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.os (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.os ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_os) ⟨wfO_internal_gomodel h S hS, wfO_internal_filepathlite h S hS, wfO_io h S hS, wfO_io_fs h S hS, wfO_sync h S hS, wfO_syscall h S hS, wfO_internal_testlog h S hS, wfO_internal_poll h S hS, wfO_errors h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, True.intro⟩
+    h.e_os) ⟨wfO_internal_gomodel h S hS, wfO_internal_bytealg h S hS, wfO_internal_filepathlite h S hS, wfO_io h S hS, wfO_io_fs h S hS, wfO_sync h S hS, wfO_syscall h S hS, wfO_internal_testlog h S hS, wfO_internal_poll h S hS, wfO_errors h S hS, wfO_sync_atomic h S hS, wfO_time h S hS, wfO_internal_strconv h S hS, True.intro⟩
 
 theorem wfO_net {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net (gOff S G) :=
