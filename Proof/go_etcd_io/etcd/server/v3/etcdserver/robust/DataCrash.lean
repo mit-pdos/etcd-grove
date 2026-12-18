@@ -1233,7 +1233,7 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   iunfold bkHandle at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
   ihave Hbody : iprop(|={⊤}=> token o.γq ∗ ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ dataKB o cl Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ dataKB o cl Dl Dn))) $$ [Htok Hlc Hq]
+      (∃ Dl Dn : backend.Data, dbFileDurCI i0 Dn ∗ dataKB o cl Dl Dn))) $$ [Htok Hlc Hq]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -1284,7 +1284,8 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       iframe Hq
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with ⟨Hq, Hbody⟩
@@ -1305,16 +1306,15 @@ theorem dataBk_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
     icases dataKBTie_agree o cl x D0 Dl' Dn' $$ Hγ HT with %hw
-    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dn'
     iframe Hr
     isplitr; · ipureintro; exact tie_out hw (.inr rfl)
     isplitl [Hf']
-    · unfold bbolt.fileHoldsMDurCI
-      ileft; iexact Hf'
+    · iexact Hf'
     iapply cl.KBat Dl' Dn' Dn' (.inr rfl) $$ HKc
 
 /-- (ps2-f0e) **The crash-mode open's record at a crash, from its pinned handle** (`DataLeftCrash.lean`'s
@@ -1366,16 +1366,15 @@ theorem dataRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   · ihave ⟨-, -, HKc, HT⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
     · iframe Hlive HK
     icases dataKBTie_agree o cl x D0 Dl' Dn' $$ Hγ HT with %hw
-    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dn'
     iframe Hr
     isplitr; · ipureintro; exact tie_out hw (.inr rfl)
     isplitl [Hf']
-    · unfold bbolt.fileHoldsMDurCI
-      ileft; iexact Hf'
+    · iexact Hf'
     iapply cl.KBat _ _ Dn' (.inr rfl) $$ HKc
 
 /-- (hKBnone) **What a crash reads of the opened record without its name**: the pin, its token and two credits. -/

@@ -446,7 +446,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iunfold bkHandleU at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ KBp (GF := GF) γpf Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hq Hlc]
+      (∃ Dl Dn : backend.Data, dbFileDurCI i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hq Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -493,7 +493,8 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       imodintro
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
@@ -517,8 +518,8 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       · iright; ipureintro; exact hp.2
   · iunfold KBp at HK
     icases HK with ⟨%hK, Hpf⟩
-    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dn'
@@ -528,8 +529,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     · icases Hpf with (#Hs | %hp)
       · ileft; iexact Hs
       · iright; ipureintro; exact hp.2
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    iexact Hf'
 
 /-- **The crash-mode open's record across the crash** (I-B, I-F; `Robust.dataRec_crash` at `KBp γpf`): the record and
 the body's token make `bkRecTok`, whose crash law (the body's two credits) leaves bbolt's crash record or the durable
@@ -570,8 +570,8 @@ theorem dataRecU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       · iright; ipureintro; exact hp.2
   · iunfold KBp at HK
     icases HK with ⟨%hK, Hpf⟩
-    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dn'
@@ -581,8 +581,7 @@ theorem dataRecU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     · icases Hpf with (#Hs | %hp)
       · ileft; iexact Hs
       · iright; ipureintro; exact hp.2
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    iexact Hf'
 
 /-- **The durable spine keeps the snapshot directory once** (`dataKeptW` from `osSpineDur`): the crashed tree resolves
 the snapshot directory's path to the spine's end, and every path of the old generation to it names that directory. -/

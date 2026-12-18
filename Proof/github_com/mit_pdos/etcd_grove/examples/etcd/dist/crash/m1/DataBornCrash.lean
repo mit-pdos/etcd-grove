@@ -1473,15 +1473,14 @@ theorem bkRec_crashF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     iexists Dl', Dn', D'
     iframe HK Hf' Hr
     ipureintro; exact hD'
-  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+  · isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
       with ⟨Hf', Hr⟩
     imodintro
     iexists Dl', Dn', Dn'
     iframe HK Hr
     isplitr; · ipureintro; exact .inr rfl
-    unfold bbolt.fileHoldsMDurCI
-    ileft; iexact Hf'
+    iexact Hf'
 
 /-- **The `ropen` arm crosses a crash** (D10 between the open and the handover; `dcur = daCur d Dl Dn`,
 `d' = daRest d Dl D'`): the open's record leaves `D' ∈ {Dl, Dn}` (`bkRec_crashF`) and the directory crosses with it

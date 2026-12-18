@@ -2,7 +2,8 @@
 **The swap's laws in crash mode** (#92 landing 2b-3 stage 2, `notes/defrag-proof/plan.md`, "Landing 2b-3", "Stage 2's
 design point", amendments 1 and 2): the crash commit invariant's swapping case (`cmtSwapL`: the current generation at
 `none`, the swapped generation's record kept without its share of it, `dbSwapRec`, or after the swap's `Close` the old
-file durable, `dbFileDurC`, with the swap's data `swpGen` pinning the data, the generation and the closed bit) is
+file in its crash-left form, `dbFileDurCI`, with the swap's data `swpGen` pinning the data, the generation and the
+closed bit) is
 entered by `swap_enter_invK` (the ghost step after the keep-open stop, `unsafeCommit(true)`, as `swap_enter_inv` in
 plain mode), left back to the live case before `Close` by `swap_back_ownK`, its record closed by `swap_closeK` (bbolt's
 `DB.Close` at `.inv`, its update through the case) and its file moved to the renamed one by `swap_renameK` (the
@@ -63,8 +64,7 @@ theorem dbSwapRec_putSame (γv : VDB) (gd : Gen) (i0 : Fs.Ino) (Dl Dn : Data) (�
     iexfalso; iexact H
   · simp only [onFs_some hfs]
     letI := c.S; letI := c.ok; letI := c.has
-    iintro ⟨⟨Hho, #Hi⟩, Hh⟩
-    iframe Hi
+    iintro ⟨⟨Hho, -⟩, Hh⟩
     isplitr
     · ipureintro; exact hns
     iapply bbolt.boltCrashRec_putSame gd.names i0 Dl Dn ν $$ [$Hho $Hh]
@@ -184,6 +184,26 @@ theorem swap_enter_invK [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : Has
   iexists ν'
   iexact Hst
 
+/-- (#92 landing 2b-3 stage 3a) **`dbRestS`'s file is a quarter's**: its quarter of `inoCur` agrees with any other
+quarter at `i`, so its `boltIno` is at `i` (what the swap's laws join the case's record with, `dbSwapRec` carrying no
+`boltIno`). -/
+theorem dbRestS_ino [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [FsNoErrAll]
+    (γv : VDB) (gd : Gen) (i : Fs.Ino) :
+    dbRestS (GF := GF) γv gd ∗ inoCur γv (1 : Qp).half.half i ⊢
+      dbRestS γv gd ∗ inoCur γv (1 : Qp).half.half i ∗ onFs (GF := GF) iprop(bbolt.boltIno gd.names i) := by
+  unfold dbRestS
+  iintro ⟨⟨%i', Hq', #Hino, Hcl, %hl, Hh⟩, Hq⟩
+  unfold inoCur
+  icombine Hq' Hq gives %h
+  obtain ⟨-, rfl⟩ := h
+  isplitl [Hq' Hcl Hh]
+  · iexists i'
+    iframe Hq' Hino Hcl Hh
+    ipureintro; exact hl
+  isplitl [Hq]
+  · iexact Hq
+  rw [onFs_eq]; iexact Hino
+
 /-- **Back from the swap before its `Close`, in crash mode** (`swap_back_own`'s crash form; the catch-up's error
 path): from what `swap_enter_invK` gave (the swap's data at `(D, gd, false)`: the case still holds the record), under
 the crash token, the commit invariant back to its live case at `D` (the record's share of the generation and the two
@@ -232,7 +252,9 @@ theorem swap_back_ownK [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasE
     iframe Hs Hs'
   imod ghostVar_retype γ.db.swp ((D, gd, false) : Data × Gen × Bool) D $$ Hsw with Hsw
   ihave Hrt := recTok_join γ $$ [$Hr $Hr']
-  imod Hclose $$ [Hcn Hrec Hq HK Hlast Hfk Hregs Hdm Hrt] with -
+  icases Hq with >Hq
+  icases dbRestS_ino γ.db gd i $$ [$Hrs $Hq] with ⟨Hrs, Hq, Hino⟩
+  imod Hclose $$ [Hcn Hrec Hq HK Hlast Hfk Hregs Hdm Hrt Hino] with -
   · inext
     ileft
     iunfold cmtBodyLast
@@ -240,7 +262,7 @@ theorem swap_back_ownK [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasE
     iexists D, Dl, i
     iframe Hq HK Hlast Hfk Hregs Hrt Hdm
     iapply dbCrashKeep_join γ.db gd i Dl D
-    iframe Hcn Hrec
+    iframe Hcn Hrec Hino
   -- (gap 6) the lend given back at `gd`
   icases (genCur_quarter γ.db (some gd)).1 $$ Hm with ⟨Hm8, Hm16, Hmi⟩
   ihave Hcl : onFs (GF := GF) (bbolt.boltCloserQ gd.names (1 : Qp).half) $$ [Hcl]
@@ -299,7 +321,8 @@ theorem swap_closeK (h : bbolt.DB.Close.spec (GF := GF) (hG := hG))
   -- the update, through the commit invariant's swapping case
   ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec gd.names i Dl Dn }> @ ⊤ \ ↑gd.names.ns, ∅
       <{ ⌜Dn = D⌝ ∗ bbolt.fileHoldsMDurC i D, COMM notCrashed ∗ (dghostVar γ.opn (DFrac.own qn) false ∗
-        genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true) }>) $$ [Hopn Hb Hs]
+        genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true ∗ inoCur γ.db (1 : Qp).half.half i) }>)
+      $$ [Hopn Hb Hs Hic]
   · iintro Hnc
     iauintro
     unfold atomic_acc
@@ -328,12 +351,13 @@ theorem swap_closeK (h : bbolt.DB.Close.spec (GF := GF) (hG := hG))
     icases swpGen_agree γ.db _ _ _ _ _ _ $$ [$Hs $Hs'] with ⟨Hs, Hs', %h⟩
     obtain ⟨rfl, rfl, -⟩ := h
     iunfold dbSwapRec at Hrec
-    icases Hrec with ⟨>%hns', Hrec, Hi0⟩
+    icases Hrec with ⟨>%hns', Hrec⟩
     isimp only [onFs_eq] at Hrec
-    isimp only [onFs_eq] at Hi0
-    icases Hi0 with >#Hi0
-    ihave %hi := bbolt.boltIno_agree gd.names i i' $$ [Hino Hi0]
-    · iframe Hino Hi0
+    icases Hq with >Hq
+    ihave %hi : ⌜i = i'⌝ $$ [Hic Hq]
+    · unfold inoCur
+      icombine Hic Hq gives %h
+      ipureintro; exact h.2
     subst i'
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hcl
@@ -359,9 +383,9 @@ theorem swap_closeK (h : bbolt.DB.Close.spec (GF := GF) (hG := hG))
         isplitr
         · ipureintro; exact hns'
         isimp only [onFs_eq]
-        iframe Hrec Hi0
+        iframe Hrec
       imodintro
-      iframe Hnc Hopn Hb Hs
+      iframe Hnc Hopn Hb Hs Hic
     · -- commit: the record taken, the durable file in its place, the swap's data closed
       iintro ⟨-, Hf⟩
       imod Hcl with -
@@ -381,16 +405,18 @@ theorem swap_closeK (h : bbolt.DB.Close.spec (GF := GF) (hG := hG))
         iright
         isplitl [Hs']
         · unfold swpGen; iexact Hs'
-        isimp only [dbFileDurC, onFs_eq]
-        iexact Hf
+        isimp only [dbFileDurCI, onFs_eq]
+        unfold bbolt.fileHoldsMDurCI
+        ileft; iexact Hf
       imodintro
-      iframe Hnc Hopn Hb
+      iframe Hnc Hopn Hb Hic
       unfold swpGen; iexact Hs
   have h' := h (bbolt.CloseHold.inv true iprop(dghostVar γ.opn (DFrac.own qn) false ∗
-    genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true)) gd.db gd.names i D
+    genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true ∗ inoCur γ.db (1 : Qp).half.half i))
+    gd.db gd.names i D
   simp only [bbolt.closeTok, bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
   wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err ⟨-, Hres⟩
-  icases Hres with (⟨%He, Hopn, Hb, Hs⟩ | %Hbad)
+  icases Hres with (⟨%He, Hopn, Hb, Hs, Hic⟩ | %Hbad)
   rotate_left
   · exact absurd hne Hbad
   iapply HΦ
@@ -401,27 +427,29 @@ theorem swap_closeK (h : bbolt.DB.Close.spec (GF := GF) (hG := hG))
   iframe Hic Hino
 
 /-- **The rename's step of the swap, in crash mode** (`swap_advance`'s first part; `finishDefrag`'s crash path at the
-rename's commit point, with the caller's hook): after the swap's `Close` (the swap's data at `(D, gd, true)`: the case
-holds the old file `i`, durable at `D`), the opener's share of the current file (`inoHold`, lent through the hook) and
-the two other quarters (`dbRestS`'s, the path claim's) exchanged with the case's by `inoHold_swap` to the renamed file
-`i1`, which the synced temporary database left durable at `D` (`dbFileDurC i1 D`, into the case); the old file comes
-out. The reopen's step (the case back to live, crash `Open`'s new record at `i1`) is stage 3's. -/
+rename's commit point, inside the caller's hook, at any mask `E` holding the commit invariant's and the quarters'
+namespaces): after the swap's `Close` (the swap's data at `(D, gd, true)`: the case holds the old file `i`), the opener's
+share of the current file (`inoHold`, the caller's) and the two other quarters (`dbRestS`'s, the path claim's)
+exchanged with the case's by `inoHold_swap` to the renamed file `i1`, which the synced temporary database left durable at
+`D` (`dbFileDurC i1 D`, into the case in its crash-left form); the old file comes out (`dbFileDurCI i D`). (#92 landing
+2b-3 stage 3a) At a mask; the files in the crash-left form. -/
 theorem swap_renameK
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (Hk : Data → IProp GF) (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName)
-    (qn : Qp) (gd : Gen) (D : Data) (i0 : Fs.Ino) (gq : GName) (i b c i1 : Fs.Ino) :
+    (qn : Qp) (gd : Gen) (D : Data) (i0 : Fs.Ino) (gq : GName) (i b c i1 : Fs.Ino) (E : CoPset)
+    (hE : (↑cmtN : CoPset) ⊆ E ∧ (↑inoMN : CoPset) ⊆ E) :
     cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true ∗ inoHold γ.db i0 gq i ∗
       inoCur γ.db (1 : Qp).half.half b ∗ inoCur γ.db (1 : Qp).half.half c ∗ dbFileDurC i1 D ⊢
-    |NC={⊤}=> (⌜b = i ∧ c = i⌝ ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
+    |NC={E}=> (⌜b = i ∧ c = i⌝ ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
       swpGen γ.db (1 : Qp).half D gd true ∗ inoHold γ.db i0 gq i1 ∗ inoCur γ.db (1 : Qp).half.half i1 ∗
-      inoCur γ.db (1 : Qp).half.half i1 ∗ dbFileDurC i D) := by
+      inoCur γ.db (1 : Qp).half.half i1 ∗ dbFileDurCI i D) := by
   iintro ⟨#Hinv, Hopn, Hb, Hs, Hho, Hqb, Hqc, Hf1⟩ Hnc
   iunfold cmtInvKcH at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
-  iinv Hci with Hbody Hclose
+  iinv Hci with Hbody Hclose <;> try exact hE.1
   imod notCrashed_or_crashed $$ [$Hnc $Hbody] with ⟨Hnc, Hbody⟩
   iunfold cmtBodyLast at Hbody
   icases Hbody with (⟨%Dc, %Dl, %i', -, Hk, -⟩ | Hsw | ⟨>#Hstp, -⟩)
@@ -440,9 +468,10 @@ theorem swap_renameK
     exact absurd h.2.2 (by decide)
   icases swpGen_agree γ.db _ _ _ _ _ _ $$ [$Hs $Hs'] with ⟨Hs, Hs', %h⟩
   obtain ⟨rfl, rfl, -⟩ := h
-  imod inoHold_swap γ.db i0 gq i i' b c i1 _ inoMN_sub_cmt $$ [$Hho $Hq $Hqb $Hqc] with
+  imod inoHold_swap γ.db i0 gq i i' b c i1 _ (inoMN_sub_diff_cmt E hE.2) $$ [$Hho $Hq $Hqb $Hqc] with
     ⟨%hab, Hho, Hq, Hqb, Hqc⟩
   obtain ⟨rfl, rfl, rfl⟩ := hab
+  ihave Hf1 := dbFileDurC_CI i1 D $$ Hf1
   imod Hclose $$ [Hcn Hr' Hs' Hf1 Hq HK Hrest] with -
   · inext
     ileft
@@ -458,14 +487,31 @@ theorem swap_renameK
   iframe Hnc Hopn Hb Hs Hho Hqb Hqc Hf
   ipureintro; exact ⟨rfl, rfl⟩
 
+end swapK
+
+section swpHeldS
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
 /-- **What the swapper holds of the swap, by the mode**: in plain mode its half of the swap's data and the commit
 invariant's half of bbolt's state, which the swap stop took out (`swap_enter_inv`); in crash mode its half of the swap's
 data with the generation and the closed bit, and half the record's token (`swap_enter_invK`: bbolt's other half stays in
 the record, in the swapping case). -/
-def swpHeld (γ : BNames) (md : BMode HasLC.hasLC GF) (gd : Gen) (D : Data) : IProp GF :=
+def swpHeld (γ : BNames) (md : BMode hlc GF) (gd : Gen) (D : Data) : IProp GF :=
   match md with
   | .plain => iprop(swpTok γ.db (1 : Qp).half D ∗ onFs (GF := GF) (bbolt.boltState gd.names (1 : Qp).half D))
   | .crash _ _ _ _ _ _ _ _ _ _ => iprop(swpGen γ.db (1 : Qp).half D gd false ∗ recTok γ)
+
+end swpHeldS
+
+section swapK2
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **The swap entered, in the backend's mode** (#92 landing 2b-3 stage 2, the keep-open stop's crash entry): after
 `unsafeCommit(true)`'s keep-open stop (`kpOut`, mode-generic: in crash mode an ordinary commit point), the batch lock's
@@ -510,7 +556,7 @@ theorem swap_enter_invM [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : Has
     iframe Ha Hopn Hb Hm Hs Hrt Hst Hr Hlt Hcl
     ipureintro; exact hg
 
-end swapK
+end swapK2
 
 end backend
 end EtcdGrove

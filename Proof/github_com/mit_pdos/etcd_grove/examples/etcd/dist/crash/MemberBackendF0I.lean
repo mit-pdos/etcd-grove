@@ -122,7 +122,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeepA γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
-      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
+      (∃ Dl Dn : Data, dbFileDurCI k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Htag Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -169,7 +169,8 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       imodintro
       iright
       iexists Dl, Dn
-      iframe Hfd HK
+      iframe HK
+      iapply backend.dbFileDurC_CI _ _ $$ Hfd
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
@@ -192,16 +193,20 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     · iright
       iapply srvKBF_tie_dbLeft L L' k blank D' k.i0 $$ HK Ht Hf'
     · ileft; iexact Hi
-  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+  · -- (#92 landing 2b-3 stage 3a) the file in its crash-left form (the swap's reopen)
+    isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
         ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
     ihave HK := srvKBF_at k Dl Dn Dn (Or.inr rfl) $$ HK
     imodintro
     iexists k.i0
     isplitr; · ipureintro; exact hdb
     iframe Hrest
-    iright
-    iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
+    unfold bbolt.fileHoldsMDurCI
+    icases Hf' with (Hf' | ⟨-, Hi⟩)
+    · iright
+      iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
+    · ileft; iexact Hi
 
 /-- (hF0e S3d, 2026-12-06) **`memberBackendF0.law` at `KeepB`'s body over `srvKBF`** (`KeepB` with `srvKBF` in
 place of `srvKB`, the hF0e plan's D1, wired 2026-12-07: `memberBackendF0_law_KeepB`): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s

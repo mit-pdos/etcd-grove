@@ -342,8 +342,8 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
     · iexists D', Dl, Dn; iframe Hf' HK; ipureintro; exact hD'
     iframe Hrest Hsh
     iexists _, h; iexact Hn
-  · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
+  · isimp only [dbFileDurCI, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurCI_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
     imodintro
     isplitr; · ipureintro; exact hdb
@@ -352,8 +352,7 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
       iframe HK
       isplitr
       · ipureintro; exact Or.inr rfl
-      unfold bbolt.fileHoldsMDurCI
-      ileft; iexact Hf'
+      iexact Hf'
     iframe Hrest Hsh
     iexists _, h; iexact Hn
 
