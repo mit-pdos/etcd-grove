@@ -553,7 +553,7 @@ theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
   · icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh, %Hk, %md, #Hc, #Ht⟩, -⟩
     ihave %htag := dpdPlain_tag γ md.tagOf $$ [$Hpl $Ht]
     cases md with
-    | crash i0 KB IC Out gic gout γt hh hK => simp [BMode.tagOf] at htag
+    | crash i0 KB IC Out gic gout γt gq hh hK => simp [BMode.tagOf] at htag
     | plain =>
       icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hc with ⟨#Hc, -⟩
       iunfold cmtInv at Hc

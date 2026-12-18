@@ -396,7 +396,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) st'.C st'.S md Hk $$ []
   · cases md with
     | plain => simp only [cmtCertR]; itrivial
-    | crash i0 KB IC Out gic gout γt hh hKBt =>
+    | crash i0 KB IC Out gic gout γt gq hh hKBt =>
       simp only [cmtCertR]
       unfold certKR
       iexists (dlR P st'.dl), iprop(Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')

@@ -208,7 +208,8 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
 claim on the file's name `path` (`bPath`) and the crash laws' token when the database syncs (`dbOpts`, as
 before); in crash mode, the commit invariant holding bbolt's crash record and the payload (`cmtInvKc`), the
 caller's `Qc` and the directory's side of the name (`nameDirF`) (`backend.New.spec`'s `newOutM`), and the path side's
-half of the generation's inode (`inoCur γ.db ½ i0`, landing 1, 2026-12-18). -/
+half of the generation's inode (`inoCur γ.db ½ i0`, landing 1, 2026-12-18), and the opener's parked quarter
+(`inoPark γ.db i0 gq`, #92 landing 2b-2 stage 1). -/
 def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
     (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the commit invariant at the opener's `Pr` and `Hk`
@@ -216,8 +217,9 @@ def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IP
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
-      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half.half i0)
+  | .crash KB IC Out gic gout γt gq _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half.half i0 ∗
+      backend.inoPark γ.db i0 gq)
 
 /-- The crash-mode commit invariant gets the post-hook lock resource `Pkh`.
 The caller takes the same file and directory resources as for `openOutM`. -/
@@ -227,8 +229,9 @@ def openOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames �
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOptsV γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) KB IC Out gic gout γt (Hk γ) ∗ (∃ oc, Qo (oc, i0)) ∗
-      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half.half i0)
+  | .crash KB IC Out gic gout γt gq _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) KB IC Out gic gout γt (Hk γ) ∗ (∃ oc, Qo (oc, i0)) ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b) ∗ backend.inoCur γ.db (1 : Qp).half.half i0 ∗
+      backend.inoPark γ.db i0 gq)
 
 end preds
 

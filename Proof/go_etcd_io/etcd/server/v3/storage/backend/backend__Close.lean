@@ -92,7 +92,7 @@ private theorem bbolt.kvGlue_DB__Close
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1 (β)) bbolt's crash-mode `DB.Close.spec` (W5: at `inv true (recClosed γ)`) in the backend's vocabulary: the stopped crash backend's
 database closed with the record's token (`recTok`, from the stop's escrow), its commit invariant (which keeps
-the record beside `bStopped` and the token's other half) and the tag's inode (the record's file is the database's):
+the record beside `bStopped` and the token's other half) and (#92 landing 2b-2 stage 1: no longer the tag's inode):
 the update takes the record out of the invariant, the durable file in its place (K-20: the file stays in the
 invariant, the closer gets the inode) and the token's halves discarded at `true` (T1, 2026-12-05: `recClosed γ`,
 beside the inode in `bClosedM`). -/
@@ -102,7 +102,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString)
     (nm : DBNames) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γ.db nm C ∗
-      cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 ∗
+      cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ recTok γ ∗ £ 1 ∗
       dfInv γ γL }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
@@ -116,7 +116,7 @@ private theorem bbolt.kvGlue_DB__CloseK
   · simp only [bClosedM, onFs_some hfs]
     obtain ⟨Sio, hino, hpath', hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath'
-    iintro %Φ ⟨-, Hown, #Hinv, Htok, #Hti, Hlc, #Hdfi⟩ HΦ
+    iintro %Φ ⟨-, Hown, #Hinv, Htok, Hlc, #Hdfi⟩ HΦ
     iunfold ownDBN at Hown
     icases Hown with ⟨%gd, Hgc, #Ha, %hg, Hown⟩
     isimp only [onFs_some hfs] at Hown
@@ -253,7 +253,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     iapply HΦ
     isplitr
     · ipureintro; exact He
-    iframe Hti Hrc
+    iexact Hrc
 
 theorem backend.backend.Close.wp_proofG
     (hClose :
@@ -315,7 +315,7 @@ theorem backend.backend.Close.wp_proofG
     ihave %Htg := bModeTag_agree γ md.tagOf none $$ [Htag Htg0]
     · iframe Htag Htg0
     cases md with
-    | crash i0' KB IC Out gic gout γt hh hKBt => simp [BMode.tagOf] at Htg
+    | crash i0' KB IC Out gic gout γt gq hh hKBt => simp [BMode.tagOf] at Htg
     | plain =>
     icases cmtInvMH_plain γ P W Pk Pkh' Pr Hk' $$ Hcmt with ⟨#Hcmt, -⟩
     imod cmtInv_stopped γ P W Pk C _ _ $$ [$Hcmt $Hhalf $Hgq] with ⟨#Hstp, Hhalf, Hgq⟩
@@ -338,15 +338,13 @@ theorem backend.backend.Close.wp_proofG
     · iframe Htag Htg0
     cases md with
     | plain => simp [BMode.tagOf] at Htg
-    | crash i0' KB IC Out gic gout γt hh hKBt =>
+    | crash i0' KB IC Out gic gout γt gq hh hKBt =>
       simp only [BMode.tagOf, Option.some.injEq] at Htg
       subst Htg
       iunfold cmtInvMH at Hcmt
-      iunfold bModeTag at Htg0
-      icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', %gout', -, -, #Hti⟩
       wp_auto
-      wp_apply (hCloseC db' γ γL P W Pk Pkh' Pr Hk' _ KB IC Out gic gout γt path2 nm C hns)
-        $$ [$Hown $Hcmt $Hhalf $Hti $Hlc4 $Hdfi]
+      wp_apply (hCloseC db' γ γL P W Pk Pkh' Pr Hk' i0' KB IC Out gic gout γt path2 nm C hns)
+        $$ [$Hown $Hcmt $Hhalf $Hlc4 $Hdfi]
         as %err ⟨%He, Hf⟩
       ihave Hdbp : bmGuard γ.db b 1 $$ [Hdbp Hgq]
       · unfold bmGuard; iexists db'; iframe Hdbp Hgq

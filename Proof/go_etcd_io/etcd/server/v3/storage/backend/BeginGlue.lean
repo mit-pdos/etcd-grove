@@ -362,7 +362,7 @@ theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.beginGlue_DBBegin h B db γ P W Pk
-  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginK h B KB IC Out gic gout γt Hk
+  | crash i0 KB IC Out gic gout γt gq _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginK h B KB IC Out gic gout γt Hk
 
 end proof
 

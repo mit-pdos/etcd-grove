@@ -429,7 +429,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         iframe Hdp
         ipureintro; intro X hX; cases hX; rfl
       · iright; ipureintro; exact He
-  | crash i0 KB IC Out gic gout γt hh hKBt =>
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR, Option.isNone_some, Bool.false_eq_true, ↓reduceIte]
     subst hh
     intro db tx γ P W Pk Pkh Pr Hk path stop nm D S n F hA hns o' X' hb hs
@@ -508,7 +508,7 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     iintro ⟨⟨#Hc, -⟩, Ho, Hd, HF, Hl⟩
     iapply (cmt_arm_noop γ P W Pk db path nm C n F hA hns).trans ncfupd_of_fupd
     iframe Hc Ho Hd HF Hl
-  | crash i0 KB IC Out gic gout γt hh hKBt =>
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
     simp only [cmtInvMH]
     subst hh
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -547,7 +547,7 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     iframe Hopn Hown Hw
     unfold bSynced
     ileft; iexact Htag
-  | crash i0 KB IC Out gic gout γt hh hKBt =>
+  | crash i0 KB IC Out gic gout γt gq hh hKBt =>
     simp only [cmtInvMH, BMode.tagOf]
     subst hh
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩

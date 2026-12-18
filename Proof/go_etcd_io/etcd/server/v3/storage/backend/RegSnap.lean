@@ -207,7 +207,7 @@ theorem reg_registerM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GM
     iintro ⟨⟨#Hc, -⟩, Ho, HR, #Hw⟩
     iapply (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
     iframe Hc Ho HR Hw
-  | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q (Hk := Hk)
+  | crash i0 KB IC Out gic gout γt gq _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q (Hk := Hk)
 
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the
 committed data `Dc` (under the commit invariant's later): with the registrant's element and a lower

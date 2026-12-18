@@ -2457,22 +2457,8 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
     Persistent (cmtNames (GF := GF) γ gm gc) := by
   unfold cmtNames; infer_instance
 
-/-- The namespace of the opener's quarter of a crash-mode backend's current file, parked (`tagIno`). -/
+/-- The namespace of the opener's quarter of a crash-mode backend's current file, parked (`inoPark`). -/
 abbrev inoMN : Namespace := bN.@"inom"
-
-/-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or (#92 landing 2b-1, 2026-12-18; until
-then that the crash record's file `i0` was the database's inode, `boltIno`, now inside the commit invariant's record,
-`dbCrashKeep`) that the opener's quarter of the database's current file (`inoCur γd ¼`, Amendment 3 (d)) is parked
-at `i0`, the file the crash-mode open opened, in an invariant of its own: so whoever holds another share of the
-current file, or the commit invariant's crash cases (each with its quarter), learns that the file is `i0`
-(`tagIno_agree`). In 2b-1 nothing renames a crash-mode backend's file, so the quarter stays parked for the backend's
-life; 2b-2's crash swap replaces this with a quarter the opener takes (Amendment 3 (b)). -/
-def tagIno (γd : VDB) : Option Fs.Ino → IProp GF
-  | none => iprop(True)
-  | some i0 => iprop(inv inoMN (inoCur γd (1 : Qp).half.half i0))
-
-instance tagIno_persistent (γd : VDB) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
-  cases t <;> unfold tagIno <;> infer_instance
 
 omit package_sem in
 /-- Two shares of the current file agree, kept. -/
@@ -2490,29 +2476,167 @@ theorem inoCur_split_half (γv : VDB) (q : Qp) (i : Fs.Ino) :
     inoCur (GF := GF) γv q i ⊣⊢ inoCur γv q.half i ∗ inoCur γv q.half i := by
   unfold inoCur; exact ghostVar_split_half _ _ _
 
+/-! ### The opener's takeable quarter (#92 landing 2b-2; `notes/defrag-proof/plan.md`, "Landing 2b-2")
+
+The opener's quarter of a crash-mode backend's current file (`inoCur γv ¼`, Amendment 3 (d)) is parked at the opened
+file `i0` against an exchange token `gq` that the opener allocates and keeps (as it does `γt`, K-10): `inoPark`.
+The opener's share is `inoHold`: the token (the quarter still parked, so the current file is `i0`) or the quarter
+itself. The holder agrees any other share of the current file (`inoHold_agree`; with the token alone,
+`inoPark_agree`); the swap exchanges the token for the quarter (`inoHold_swap`). -/
+
+/-- **The opener's quarter of the current file, parked at the opened file `i0` against the token `gq`**
+(persistent): the quarter, or, once the token's holder took it, the token. -/
+def inoPark (γv : VDB) (i0 : Fs.Ino) (gq : GName) : IProp GF :=
+  iprop(inv inoMN iprop(inoCur γv (1 : Qp).half.half i0 ∨ token gq))
+
+instance inoPark_persistent (γv : VDB) (i0 : Fs.Ino) (gq : GName) :
+    Persistent (inoPark (GF := GF) γv i0 gq) := by
+  unfold inoPark; infer_instance
+
+/-- **The opener's share of the current file, at `i`**: the parked quarter's invariant, and the token (the quarter
+still parked, so `i` is the opened file `i0`) or the quarter itself. -/
+def inoHold (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino) : IProp GF :=
+  iprop(inoPark γv i0 gq ∗ ((token gq ∗ ⌜i = i0⌝) ∨ inoCur γv (1 : Qp).half.half i))
+
 omit package_sem in
-/-- (#92 landing 2b-1) **The parked quarter agrees**: with the tag at `i0`, any share of the current file is at `i0`. -/
-theorem tagIno_agree (γd : VDB) (i0 i : Fs.Ino) (q : Qp) (E : CoPset) (hE : (↑inoMN : CoPset) ⊆ E) :
-    tagIno (GF := GF) γd (some i0) ∗ inoCur γd q i ⊢ |={E}=> inoCur γd q i ∗ ⌜i = i0⌝ := by
-  unfold tagIno
-  iintro ⟨#Hinv, Hi⟩
-  iinv Hinv with Hb Hclose <;> try exact hE
-  icases Hb with >Hb
-  icases inoCur_agree' γd _ _ i i0 $$ [$Hi $Hb] with ⟨Hi, Hb, %h⟩
-  imod Hclose $$ [Hb] with -
-  · inext; iexact Hb
+/-- **Parking**: `New`, after `vdb_alloc`, parks the opener's quarter at the opened file, against the token name the
+opener chose (the opener keeps the token). -/
+theorem inoPark_alloc (γv : VDB) (i0 : Fs.Ino) (gq : GName) (E : CoPset) :
+    inoCur (GF := GF) γv (1 : Qp).half.half i0 ⊢ |={E}=> inoPark γv i0 gq := by
+  unfold inoPark
+  iintro H
+  imod (inv_alloc inoMN E iprop(inoCur γv (1 : Qp).half.half i0 ∨ token gq)) $$ [H] with #Hinv
+  · inext; ileft; iexact H
   imodintro
-  iframe Hi
-  ipureintro; exact h
+  iexact Hinv
+
+omit package_sem in
+/-- The opener's share at the opened file, from the parked quarter and the token. -/
+theorem inoHold_init (γv : VDB) (i0 : Fs.Ino) (gq : GName) :
+    inoPark (GF := GF) γv i0 gq ∗ token gq ⊢ inoHold γv i0 gq i0 := by
+  unfold inoHold
+  iintro ⟨#Hp, Ht⟩
+  iframe Hp
+  ileft
+  iframe Ht
+  ipureintro; rfl
+
+omit package_sem in
+/-- The opener's share from a quarter of the current file (after a take, or the swap). -/
+theorem inoHold_of_cur (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino) :
+    inoPark (GF := GF) γv i0 gq ∗ inoCur γv (1 : Qp).half.half i ⊢ inoHold γv i0 gq i := by
+  unfold inoHold
+  iintro ⟨#Hp, Hi⟩
+  iframe Hp
+  iright
+  iexact Hi
+
+omit package_sem in
+/-- **The token agrees** (the record's crash law before `New` returns: the opener holds only the token): with the
+token, the parked quarter is still in the invariant, so any share of the current file is at `i0`. -/
+theorem inoPark_agree (γv : VDB) (i0 : Fs.Ino) (gq : GName) (q : Qp) (i : Fs.Ino) (E : CoPset)
+    (hE : (↑inoMN : CoPset) ⊆ E) :
+    inoPark (GF := GF) γv i0 gq ∗ token gq ∗ inoCur γv q i ⊢ |={E}=> token gq ∗ inoCur γv q i ∗ ⌜i = i0⌝ := by
+  unfold inoPark
+  iintro ⟨#Hinv, Ht, Hi⟩
+  iinv Hinv with Hb Hclose
+  icases Hb with >(Hb | Ht')
+  · icases inoCur_agree' γv _ _ i i0 $$ [$Hi $Hb] with ⟨Hi, Hb, %h⟩
+    imod Hclose $$ [Hb] with -
+    · inext; ileft; iexact Hb
+    imodintro
+    iframe Ht Hi
+    ipureintro; exact h
+  · iexfalso
+    iapply token_exclusive gq $$ Ht Ht'
+
+omit package_sem in
+/-- **The holder agrees**: any other share of the current file is at the holder's file. -/
+theorem inoHold_agree (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino) (q : Qp) (j : Fs.Ino) (E : CoPset)
+    (hE : (↑inoMN : CoPset) ⊆ E) :
+    inoHold (GF := GF) γv i0 gq i ∗ inoCur γv q j ⊢ |={E}=> inoHold γv i0 gq i ∗ inoCur γv q j ∗ ⌜j = i⌝ := by
+  unfold inoHold
+  iintro ⟨⟨#Hp, Hh⟩, Hj⟩
+  icases Hh with (⟨Ht, %hi⟩ | Hi)
+  · subst hi
+    imod inoPark_agree γv i gq q j E hE $$ [$Hp $Ht $Hj] with ⟨Ht, Hj, %h⟩
+    imodintro
+    iframe Hp Hj
+    isplitl [Ht]
+    · ileft; iframe Ht; ipureintro; rfl
+    · ipureintro; exact h
+  · icases inoCur_agree' γv _ _ i j $$ [$Hi $Hj] with ⟨Hi, Hj, %h⟩
+    imodintro
+    iframe Hp Hj
+    isplitl [Hi]
+    · iright; iexact Hi
+    · ipureintro; exact h.symm
+
+omit package_sem in
+/-- **The take**: the holder's quarter, out of the parked invariant if it is still there (the token goes in its
+place). `inoHold_of_cur` gives the share back, at whatever file the quarter is then. -/
+theorem inoHold_take (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i : Fs.Ino) (E : CoPset)
+    (hE : (↑inoMN : CoPset) ⊆ E) :
+    inoHold (GF := GF) γv i0 gq i ⊢ |={E}=> inoPark γv i0 gq ∗ inoCur γv (1 : Qp).half.half i := by
+  unfold inoHold
+  iintro ⟨#Hp, Hh⟩
+  icases Hh with (⟨Ht, %hi⟩ | Hi)
+  · subst hi
+    iunfold inoPark at Hp
+    iinv Hp with Hb Hclose
+    icases Hb with >(Hb | Ht')
+    · imod Hclose $$ [Ht] with -
+      · inext; iright; iexact Ht
+      imodintro
+      iframe Hb
+      iunfold inoPark
+      iexact Hp
+    · iexfalso
+      iapply token_exclusive gq $$ Ht Ht'
+  · imodintro
+    iframe Hp Hi
+
+omit package_sem in
+/-- **The swap's exchange** (Amendment 3 (b), (c): `finishDefrag`'s crash path at the rename's commit point, holding
+the batch lock (`dbRestF`'s quarter), `b.mu`'s writer side and the commit invariant (its crash case's quarter), code's
+`bPathQ` quarter, and the opener's share lent through the caller's hook): the four quarters agree (the old file is
+the holder's `i`), the current file moves to the renamed file `i1`, and each piece goes back at `i1`, the holder's
+share included. Any other share of `inoCur` is one of these four, so agreement holds for every holder after the
+swap as before. -/
+theorem inoHold_swap (γv : VDB) (i0 : Fs.Ino) (gq : GName) (i a b c i1 : Fs.Ino) (E : CoPset)
+    (hE : (↑inoMN : CoPset) ⊆ E) :
+    inoHold (GF := GF) γv i0 gq i ∗ inoCur γv (1 : Qp).half.half a ∗ inoCur γv (1 : Qp).half.half b ∗
+        inoCur γv (1 : Qp).half.half c ⊢
+      |={E}=> ⌜a = i ∧ b = i ∧ c = i⌝ ∗ inoHold γv i0 gq i1 ∗ inoCur γv (1 : Qp).half.half i1 ∗
+        inoCur γv (1 : Qp).half.half i1 ∗ inoCur γv (1 : Qp).half.half i1 := by
+  iintro ⟨Hh, Ha, Hb, Hc⟩
+  imod inoHold_take γv i0 gq i E hE $$ Hh with ⟨#Hp, Hi⟩
+  icases inoCur_agree' γv _ _ i a $$ [$Hi $Ha] with ⟨Hi, Ha, %ha⟩
+  icases inoCur_agree' γv _ _ i b $$ [$Hi $Hb] with ⟨Hi, Hb, %hb⟩
+  icases inoCur_agree' γv _ _ i c $$ [$Hi $Hc] with ⟨Hi, Hc, %hc⟩
+  subst ha hb hc
+  unfold inoCur
+  ihave H1 := (ghostVar_split_half γv.ino (1 : Qp).half i).2 $$ [Hi Ha]
+  · iframe Hi Ha
+  ihave H2 := (ghostVar_split_half γv.ino (1 : Qp).half i).2 $$ [Hb Hc]
+  · iframe Hb Hc
+  imod ghostVar_update_halves (GF := GF) i1 γv.ino i i $$ H1 H2 with ⟨H1, H2⟩
+  icases (ghostVar_split_half γv.ino (1 : Qp).half i1).1 $$ H1 with ⟨Hi, Ha⟩
+  icases (ghostVar_split_half γv.ino (1 : Qp).half i1).1 $$ H2 with ⟨Hb, Hc⟩
+  ihave Hh := inoHold_of_cur γv i0 gq i1 $$ [Hp Hi]
+  · iframe Hp; unfold inoCur; iexact Hi
+  imodintro
+  iframe Hh Ha Hb Hc
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 /-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
-over the file `i0` (the file the open opened: see `BModeF.at`; #92 landing 2b-1: the opener's quarter of the current
-file parked at it, `tagIno`); read-only under the name `γ.txb` names, beside the name `gk` of the crash record's token
+(the crash flag: the inode is vestigial, see `BModeF.at`); read-only under the name `γ.txb` names, beside the name `gk`
+of the crash record's token
 (`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
 tags of one backend agree (`bModeTag_agree`). -/
 def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
   iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName) ∗ tagIno γ.db t)
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
 
 instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
   unfold bModeTag; infer_instance
@@ -2521,7 +2645,7 @@ instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bMo
 theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
     bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
   unfold bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -2533,7 +2657,7 @@ theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
 theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
     dpdPlain (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t = none⌝ := by
   unfold dpdPlain bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -2544,14 +2668,14 @@ theorem dpdPlain_tag (γ : BNames) (t : Option Fs.Ino) :
 /-- (#92 landing 2a) The plain tag gives the plain marker. -/
 theorem bModeTag_dpdPlain (γ : BNames) : bModeTag (GF := GF) γ none ⊢ dpdPlain γ := by
   unfold bModeTag dpdPlain
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
   iexists gm, gc, gt, gk, gic, gout
   iframe Hn Ht
 
 /-- (#92 landing 2a) A crash tag gives the crash marker. -/
 theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (some i) ⊢ dpdCrash γ := by
   unfold bModeTag dpdCrash
-  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩
+  iintro ⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht⟩
   iexists gm, gc, gt, gk, gic, gout, i
   iframe Hn Ht
 
@@ -2559,7 +2683,7 @@ theorem bModeTag_dpdCrash (γ : BNames) (i : Fs.Ino) : bModeTag (GF := GF) γ (s
 theorem dpdCrash_tag (γ : BNames) (t : Option Fs.Ino) :
     dpdCrash (GF := GF) γ ∗ bModeTag γ t ⊢ ⌜t.isSome⌝ := by
   unfold dpdCrash bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, %i, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, %i, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -3481,7 +3605,7 @@ the client's sync output `Out` (`kbSyncI`) saved at `gout`. -/
 inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
   | plain : BMode hlc GF
   | crash (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
-      (gic gout : GName) (γt : GName)
+      (gic gout : GName) (γt : GName) (gq : GName)
       (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) : BMode hlc GF
 
 /-- (hNS H7, N4, 2026-12-08) **A backend open's mode before the file's inode is known**: `BMode` without the crash
@@ -3490,20 +3614,20 @@ the inode. -/
 inductive BModeF (hlc : HasLC) (GF : BundledGFunctors) where
   | plain : BModeF hlc GF
   | crash (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
-      (gic gout : GName) (γt : GName) (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) :
-      BModeF hlc GF
+      (gic gout : GName) (γt : GName) (gq : GName) (hlc_eq : hlc = HasLC.hasLC)
+      (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) : BModeF hlc GF
 
 /-- The mode at the inode `i0`. (#92 landing 2b-1, 2026-12-18) **The inode is vestigial in the mode**: `BMode.crash`'s
 `i0` is the file the open opened, which nothing in the mode or the commit invariant reads as the backend's current file
 any more. Until 2b-1 the commit invariant's crash cases were at this inode for the backend's whole life
 (`cmtBodyK … i0`); the current file is now the generation's (`inoCur`, Amendment 3 (a)). The field and the argument
-are kept only so that the ~270 `md.at i0` sites keep their text. What still names the opened file is the tag's
-`some i0` (`bModeTag`'s `tagIno`: the opener's quarter of the current file parked at it, which the crash law and the
-closed file's take need, as the name the open opened names it). Cleanup task (`notes/defrag-proof/plan.md`, "Landing
-2b-1"): remove the mode's field (`BModeF` the mode) once 2b-2's take replaces the parked quarter. -/
+are kept only so that the ~270 `md.at i0` sites keep their text. (#92 landing 2b-2 stage 1) What names the opened
+file is the opener's parked quarter (`inoPark γ.db i0 gq`, at the mode's token name `gq`), which the opener's share
+(`inoHold`) agrees with. Cleanup task (`notes/defrag-proof/plan.md`, "Landing 2b-1"): remove the mode's field
+(`BModeF` the mode). -/
 def BModeF.at : BModeF hlc GF → Fs.Ino → BMode hlc GF
   | .plain, _ => .plain
-  | .crash KB IC Out gic gout γt h hK, i0 => .crash i0 KB IC Out gic gout γt h hK
+  | .crash KB IC Out gic gout γt gq h hK, i0 => .crash i0 KB IC Out gic gout γt gq h hK
 
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
@@ -3674,7 +3798,7 @@ def cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) (H
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(cmtInv γ P W Pk ∗ inoInvP γ.db)
-  | .crash _ KB IC Out gic gout γt _ _ => cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr
+  | .crash _ KB IC Out gic gout γt _ _ _ => cmtInvKc γ P W Pk KB IC Out gic gout γt Hk Pr
 
 instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF)
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) : Persistent (cmtInvM γ P W Pk md Hk Pr) := by
@@ -3723,7 +3847,7 @@ def cmtInvMH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoStri
     (md : BMode hlc GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(cmtInv γ P W Pk ∗ inoInvP γ.db)
-  | .crash _ KB IC Out gic gout γt _ _ => cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk
+  | .crash _ KB IC Out gic gout γt _ _ _ => cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk
 
 instance cmtInvMH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (md : BMode hlc GF) (Hk : Data → IProp GF) :
@@ -3747,7 +3871,7 @@ theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoS
     cmtInvM (GF := GF) γ P W Pk md Hk ⊢ cmtInvMH γ P W Pk Pk Pr md Hk := by
   cases md with
   | plain => exact .rfl
-  | crash _ KB IC Out gic gout γt _ _ => exact cmtInvKcH_Pk γ P W Pk Pr KB IC Out gic gout γt
+  | crash _ KB IC Out gic gout γt _ _ _ => exact cmtInvKcH_Pk γ P W Pk Pr KB IC Out gic gout γt
 
 /-- (backend-il item (i); I-B, I-L) **The commit invariant at the lock's `Pr` is the held one at that `Pr`**
 (`cmtInvMH_Pk` at a non-trivial `Pr`: the private row's law is already at `Pr`). -/
@@ -3756,7 +3880,7 @@ theorem cmtInvMH_PkR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
     cmtInvM (GF := GF) γ P W Pk md Hk Pr ⊢ cmtInvMH γ P W Pk Pk Pr md Hk := by
   cases md with
   | plain => exact .rfl
-  | crash _ KB IC Out gic gout γt _ _ => exact .rfl
+  | crash _ KB IC Out gic gout γt _ _ _ => exact .rfl
 
 /-- (D11 (b) layer 2) **The commit invariant held at `Pkh := Pk` and the trivial `Pr` is the plain one**
 (`cmtInvMH_Pk`'s converse there: `kbIcLaw_of_R_true`). -/
@@ -3764,13 +3888,13 @@ theorem cmtInvM_of_MH_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : B
     cmtInvMH (GF := GF) γ P W Pk Pk (fun _ => iprop(True)) md Hk ⊢ cmtInvM γ P W Pk md Hk := by
   cases md with
   | plain => exact .rfl
-  | crash _ KB IC Out gic gout γt _ _ => exact cmtInvKc_of_H_true γ P W Pk KB IC Out gic gout γt
+  | crash _ KB IC Out gic gout γt _ _ _ => exact cmtInvKc_of_H_true γ P W Pk KB IC Out gic gout γt
 
 /-- (G1 (β)) **The mode's tag**: `none` plain, `some i0` in crash mode (#92 landing 2b-1: the inode vestigial, see
 `BModeF.at`; the tag is the crash flag). -/
 def BMode.tagOf : BMode hlc GF → Option Fs.Ino
   | .plain => none
-  | .crash i0 _ _ _ _ _ _ _ _ => some i0
+  | .crash i0 _ _ _ _ _ _ _ _ _ => some i0
 
 /-- (#92 landing 2a) **The batch lock's half of the delete variable, for a commit in the mode `md`**: in plain mode
 its half at `o'` (the commit point moves it with the commit invariant's), in crash mode nothing (the batch lock holds
@@ -3817,13 +3941,13 @@ theorem dpdHalf_open (γ : BNames) (P : BParams) (st : BSess) (md : BMode hlc GF
 default `g` (the constructor passes the record token's name: nothing reads it). -/
 def BMode.gicOr : BMode hlc GF → GName → GName
   | .plain, g => g
-  | .crash _ _ _ _ gic _ _ _ _, _ => gic
+  | .crash _ _ _ _ gic _ _ _ _ _, _ => gic
 
 /-- (d6 (3b)) **The mode's sync output's name** (`bModeGout`): the crash mode's `gout`; in plain mode the default `g`
 (nothing reads it). -/
 def BMode.goutOr : BMode hlc GF → GName → GName
   | .plain, g => g
-  | .crash _ _ _ _ _ gout _ _ _, _ => gout
+  | .crash _ _ _ _ _ gout _ _ _ _, _ => gout
 
 /-- (K-15; B1, 2026-12-05, d6 §13.4; backend-il lead 12, #92) **A commit point's certificate input in crash mode**, for
 the new committed data `S` with the frame `F`: the frame splits into the batch lock's inputs at `S` (with the deleted
@@ -3933,7 +4057,7 @@ def cmtCertR (γ : BNames) (P : BParams) (W Pkh : IProp GF) (Pr : GMap GoString 
     (Dn S : Data) (md : BMode hlc GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ _ _ _ _ _ _ _ => certKR γ P W Pkh Pr F S Hk
+  | .crash _ _ _ _ _ _ _ _ _ _ => certKR γ P W Pkh Pr F S Hk
 
 /-- (K-15) **What the opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, in the mode `md`**: nothing in
 plain mode, the client's one-update commit law at the backend's names in crash mode (`kbCmtLaw`, lead 12; `cmtInvKc`
@@ -3941,7 +4065,7 @@ keeps it). -/
 def kbIcM (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(emp)
-  | .crash _ KB _ _ _ _ _ _ _ => kbCmtLaw γ P (W γ) (Pk γ) KB Hk
+  | .crash _ KB _ _ _ _ _ _ _ _ => kbCmtLaw γ P (W γ) (Pk γ) KB Hk
 
 /-- (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B, I-L) **What the
 opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, at the lock's view-indexed resource `Pr` and the hook's
@@ -3951,7 +4075,7 @@ def kbIcMR (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : 
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
   match md with
   | .plain => iprop(emp)
-  | .crash _ KB _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
+  | .crash _ KB _ _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
       □ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawRLC γ P (W γ) (Pk γ) Pr KB Hk Last))
 
 /-- The crash opener provides its commit law for the state after the hook.
@@ -3966,7 +4090,7 @@ theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (
     kbIcM (GF := GF) P W Pk md γ Hk ⊢ kbIcMR P W Pk md γ D Pr Hk := by
   cases md with
   | plain => exact .rfl
-  | crash i0 KB IC Out gic gout γt _ _ =>
+  | crash i0 KB IC Out gic gout γt _ _ _ =>
     simp only [kbIcM, kbIcMR]
     iintro #Hl
     iexists (fun _ : Data => (iprop(True) : IProp GF))
@@ -3986,7 +4110,7 @@ def cmtCert (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S :
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ _ _ _ _ _ _ _ => certK γ P W Pk F S Hk
+  | .crash _ _ _ _ _ _ _ _ _ _ => certK γ P W Pk F S Hk
 
 /-- (d6 (3b), 2026-12-07) **The data `D` synced, as the backend's mode says** (persistent): nothing at the plain tag;
 the client's output `Out D` in crash mode (`kbSyncI`), at the output saved at the tag's `gout`. -/
