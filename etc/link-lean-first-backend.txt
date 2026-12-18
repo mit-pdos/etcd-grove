@@ -26,6 +26,7 @@ bbolt_Bucket__Put: @
 bbolt_Cursor__Next: @
 bbolt_Cursor__Seek: @
 bbolt_DB__Begin: @
+bbolt_DB__Path: @
 bbolt_DB__Sync: @
 bbolt_DB__Info: @
 bbolt_DB__Stats: @
@@ -227,3 +228,5 @@ os_Rename:
 os_File__Name:
 backend__createDefragTmpDB: filepath_Dir =_root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os_File__Name bbolt_Open
 backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since time_Duration__Seconds_ptr zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes
+# (#92 landing 2a-bis, 2026-12-18) the blocking defragmentation
+backend__defragBlocking: verify_Assert =_root_.Perennial.time.wp_Now batchTxBuffered__LockOutsideApply readTx__Lock readTx__Unlock backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info batchTxBuffered__unsafeCommit defragdb bbolt_DB__Begin backend__cleanupTmpDB backend__unsafeBegin backend__finishDefrag batchTxBuffered__Unlock

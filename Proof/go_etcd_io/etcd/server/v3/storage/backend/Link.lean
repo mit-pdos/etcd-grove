@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__UnlockFor
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__cleanupTmpDB
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__defragBlocking
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__run
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
@@ -590,6 +591,22 @@ theorem backend.wp_createDefragTmpDB [ExtSemantics clockExt] [ClockSemOk] [HasEx
     EtcdGrove.backend.backend.createDefragTmpDB.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.createDefragTmpDB.wp_proof filepath.wp_Dir _root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os.File.wp_Name bbolt.wp_Open
 
+theorem batchTx.wp_LockOutsideApply :
+    EtcdGrove.backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.batchTx.LockOutsideApply.wp_proof wp_ValidateCalledOutSideApply batchTx.wp_lock
+
+theorem batchTxBuffered.wp_LockOutsideApply :
+    EtcdGrove.backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.batchTxBuffered.LockOutsideApply.wp_proof batchTx.wp_LockOutsideApply
+
+theorem zap.Logger.wp_Info :
+    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback
+
 theorem os.wp_Rename :
     EtcdGrove.os.Rename.spec (GF := GF) (hG := hG) :=
   EtcdGrove.os.Rename.wp_proof
@@ -602,13 +619,13 @@ theorem time.Duration.wp_Seconds_ptr :
     EtcdGrove.time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.time.Duration.Seconds_ptr.wp_proof
 
-theorem zap.Logger.wp_Info :
-    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
 theorem backend.wp_finishDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.finishDefrag.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.finishDefrag.wp_proof bbolt.DB.wp_Close bbolt.DB.wp_Sync os.wp_Rename wp_syncParentDir bbolt.wp_Open backend.wp_unsafeBegin readTx.wp_reset bbolt.Tx.wp_Size bbolt.Tx.wp_DB bbolt.DB.wp_Stats bbolt.DB.wp_Info backend.wp_Size backend.wp_SizeInUse _root_.Perennial.time.wp_Since time.Duration.wp_Seconds_ptr zap.wp_Error zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_String zap.wp_Int64 zap.wp_Duration go_humanize.wp_Bytes
+
+theorem backend.wp_defragBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.backend.defragBlocking.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.defragBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info batchTxBuffered.wp_unsafeCommit wp_defragdb bbolt.DB.wp_Begin backend.wp_cleanupTmpDB backend.wp_unsafeBegin backend.wp_finishDefrag batchTxBuffered.wp_Unlock
 
 theorem bucketBuffer.wp_ForEach :
     EtcdGrove.backend.bucketBuffer.ForEach.spec (GF := GF) (hG := hG) :=
@@ -657,14 +674,6 @@ theorem batchTx.wp_LockInsideApply :
 theorem batchTxBuffered.wp_LockInsideApply :
     EtcdGrove.backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.LockInsideApply.wp_proof batchTx.wp_LockInsideApply
-
-theorem batchTx.wp_LockOutsideApply :
-    EtcdGrove.backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTx.LockOutsideApply.wp_proof wp_ValidateCalledOutSideApply batchTx.wp_lock
-
-theorem batchTxBuffered.wp_LockOutsideApply :
-    EtcdGrove.backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTxBuffered.LockOutsideApply.wp_proof batchTx.wp_LockOutsideApply
 
 theorem zap.wp_Stringer :
     EtcdGrove.zap.Stringer.spec (GF := GF) (hG := hG) :=
@@ -777,10 +786,6 @@ theorem concurrentReadTx.wp_Unlock :
 theorem concurrentReadTx.wp_UnsafeRange :
     EtcdGrove.backend.concurrentReadTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.concurrentReadTx.UnsafeRange.wp_proof baseReadTx.wp_UnsafeRange
-
-theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback
 
 theorem readTx.wp_RLock :
     EtcdGrove.backend.readTx.RLock.spec (GF := GF) (hG := hG) :=
