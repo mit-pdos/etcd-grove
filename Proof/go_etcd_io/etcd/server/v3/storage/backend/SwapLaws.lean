@@ -220,6 +220,60 @@ theorem genCurAt_split' (γv : VDB) (q : Qp) (db : Loc) :
   iintro H
   iexact H
 
+/-- **The swap entered** (plain mode; the ghost step after the swap stop, `finishDefrag`'s step 1): the batch lock's
+database at its generation `gd` (`ownDBN`, at the committed data `D`), `b.mu`'s writer's quarter of the current
+generation (`genCurAt`, the whole guard's) and the batch lock's quarter of the open flag (which rules out the stopped
+case): the commit invariant goes to its swap case at `D` (its half of the current generation at `none`, half the swap's
+data), and the swapper gets the generation `gd` whole (both halves of bbolt's state at `D`, `dbRestS`), its two quarters
+at `none` and its half of the swap's data. -/
+theorem swap_enter_inv [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [FsNoErrAll]
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (db db' : Loc) (nm : DBNames) (D : Data) :
+    cmtInv γ P W Pk ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownDBN db γ.db nm D ∗
+      genCurAt γ.db (1 : Qp).half.half db' ⊢
+    |={⊤}=> ∃ gd : Gen, ⌜gd.db = db ∧ gd.names = nm ∧ db' = db⌝ ∗ genAt γ.db gd.k gd ∗
+      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+      genCur γ.db (1 : Qp).half.half none ∗ genCur γ.db (1 : Qp).half.half none ∗ swpTok γ.db (1 : Qp).half D ∗
+      bbolt.boltState nm 1 D ∗ dbRestS γ.db gd := by
+  iintro ⟨#Hinv, Hopn, Hown, Hg⟩
+  icases ownDBN_split db γ.db nm D $$ Hown with ⟨%gd, %hgd, Hc, #Ha, Hst, Hr, %X, Hs⟩
+  obtain ⟨hdb, hnm⟩ := hgd
+  subst hnm
+  icases genCurAt_split' γ.db _ db' $$ Hg with ⟨%gd2, Hm, -, %hdb2⟩
+  icases genCur_agree' γ.db _ _ _ _ $$ [$Hc $Hm] with ⟨Hc, Hm, %Hag⟩
+  have hg2 : gd = gd2 := Option.some.inj Hag
+  subst hg2
+  iunfold cmtInv at Hinv
+  iinv Hinv with Hbody Hclose
+  iunfold cmtBody at Hbody
+  icases Hbody with (⟨%Dc, >Hh, #Hfk, Hregs⟩ | >#Hstp)
+  rotate_left
+  · unfold bStopped
+    icombine Hopn Hstp gives %Hcb
+    exact absurd Hcb.2 (by decide)
+  icases Hh with (Hh | ⟨Hc', -⟩)
+  rotate_left
+  · ihave %Hag' := genCur_agree γ.db _ _ _ _ $$ [$Hc $Hc']
+    exact absurd Hag' (Option.some_ne_none gd)
+  imod swap_enter γ.db gd Dc X $$ [$Hh $Hc $Hm $Hs] with ⟨⟨Hci, Hsi⟩, Hst2, Hc, Hm, Hs⟩
+  ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hst Hst2]
+  · iframe Hst Hst2
+  subst HD
+  imod Hclose $$ [Hci Hsi Hregs] with -
+  · inext
+    iunfold cmtBody
+    ileft
+    iexists D
+    iframe Hfk Hregs
+    iright
+    iframe Hci Hsi
+  imodintro
+  iexists gd
+  iframe Ha Hopn Hc Hm Hs Hr
+  isplitr
+  · ipureintro; exact ⟨hdb, rfl, hdb2.symm.trans hdb⟩
+  iapply (backend.boltState_halves gd.names D).2
+  iframe Hst Hst2
+
 /-- **`swap_back` at the swapper's state** (the catch-up's error path): from what the swap stop gave (the batch lock's
 generation `gd` whole: both halves of bbolt's state at `Dc`, `dbRestS`, the two quarters at `none`, the swap's data's
 half), the batch lock's database at `gd` again (`ownDBN`, bbolt's other half back in the commit invariant) and
