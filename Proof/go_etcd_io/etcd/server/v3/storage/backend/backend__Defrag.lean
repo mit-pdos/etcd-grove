@@ -31,10 +31,10 @@ theorem backend.backend.Defrag.wp_proof
     (hD : backend.backend.defrag.spec (GF := GF) (hG := hG)) :
     backend.backend.Defrag.spec (GF := GF) (hG := hG) := by
   intro hT hR γ P W Pk Pkh Sv Pr Hk b qo path j h
-  wp_start as ⟨#Hb, Hopen, Hwb, Hwb2, Hwb3, #Hok, Hpath, #Hbf, #Htag, Hdir⟩
+  wp_start as ⟨#Hb, Hopen, Hwb, Hwb2, Hwb3, Hlt, #Hok, Hpath, #Hbf, #Htag, Hdir⟩
   try wp_auto
-  wp_apply (hD γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hwb3 $Hok $Hpath $Hbf $Htag $Hdir]
-    as %err ⟨Hopen, Hpath, Hdir⟩
+  wp_apply (hD γ P W Pk Pkh Sv Pr Hk b qo path j h) $$ [$Hb $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hok $Hpath $Hbf $Htag $Hdir]
+    as %err ⟨Hopen, Hlt, Hpath, Hdir⟩
   try wp_auto
   iapply HΦ
   iframe

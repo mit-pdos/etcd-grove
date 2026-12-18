@@ -10,7 +10,7 @@
   premise of `defragNonBlocking`, `defrag` and `Defrag` (facts of mvcc's parameters and of the data the store
   restored). Until B4 the defragmentation's fields were a premise `defragOk` here; they are `isBackend`'s since
   (`defragFldOk`, `InvBackend.lean`), its histograms the package fact (`backendInit`).
-- `dfgDir path j h`: the directory of the database's file `path`, `d` (its shared path and a share of its call
+- `dfgDir path j h`: the directory of the database's file `path = d/bn` (`bn` a valid name), `d` (its shared path and a share of its call
   permission) and the claim on every temporary name `tmpNames j [] 1 h` (`createDefragTmpDB`'s), at the file
   extension's instances.
 Lean-first (no Rocq counterpart).
@@ -56,7 +56,7 @@ theorem defragOptsOk_of_ok (o : bbolt.OptsM) (h : o.ok) : defragOptsOk o := by
 
 /-- **The database file's directory and the free temporary names** (see the file header). -/
 def dfgDir (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
-  onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn⌝ ∗ osInv ∗ osSharedInv R ∗
+  onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn ∧ NameOk bn⌝ ∗ osInv ∗ osSharedInv R ∗
     osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qr ∗ tmpNames j [] 1 h)
 
 end defs

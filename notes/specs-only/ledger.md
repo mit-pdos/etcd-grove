@@ -61127,8 +61127,26 @@ Decision: applied, untrusted (coordinator-E's delegate, #92, 2026-12-18: fix 4).
 - **Change.** (1) The four pres gain `bFile γ path` (persistent; what `New`'s callers hold beside `bPath γ.db path`: the
   bootstrap's POS `bFile`, the polarity table of "`finishDefrag`: the generation-indexed backend"). (2) `backendInit`
   gains `globalAddr defragLimit ↦□ (W64 10000)` (persisted from the translated initializer, as `defaultBatchLimit`).
+  (3) `dfgDir path j h` (`DefragOk.lean`) records that `path = d/bn` with `bn` a valid name (`⌜path = child d bn ∧
+  NameOk bn⌝`): `createDefragTmpDB` takes `NameOk bn0` (its `filepath.Dir`), which the path alone does not give
+  (`bPath`'s `NameOk` is of its own split of `path`, and `child_eq` needs both names valid). Producer: row 6 (the
+  database file `member/snap/db`).
 - **Polarity.** (1) Pres strengthened by a persistent fact the caller holds; no axiom states or reaches the four
   specs. (2) The package fact claims more, proved by the generated initializer (no axiom).
 - **Crash and m1 files.** None.
 
 Decision: applied, untrusted (coordinator-E's delegate's brief: a spec found wrong, minimal untrusted change).
+
+### 2026-12-18, #92 landing 2a-bis, defrag-proof (`defragNonBlocking`): a reader slot `levelTok 0` in `defragNonBlocking`, `defrag` and `Defrag` (gap 7; branch `defrag-2abis/2026-12-18`)
+
+- **Specs.** `backend.backend.defragNonBlocking.spec`, `backend.backend.defrag.spec`, `backend.backend.Defrag.spec`:
+  `levelTok 0` in the pre (after the write-back tokens) and in the post (after `bOpen γ qo`).
+- **Defect.** The bulk copy's `odb.Begin(false)` (`dmark_begin`'s pre) and the catch-up's `b.db.Begin(false)` take a
+  reader slot of the database's level, `levelTok gd.names.lvl` (`= levelTok 0`: `bFile`, `genAt`), which both callees
+  give back (`defragdbAndTrackLastKeys.spec`, `catchUpDefrag.spec`); the specs had none to give.
+- **Change.** The slot in and out; row 6's caller supplies it, as any bbolt reader does. `defrag`'s blocking branch
+  keeps it aside.
+- **Polarity.** Proved specs' pres strengthened, posts give it back; no axiom states them.
+- **Crash and m1 files.** None.
+
+Decision: approved (coordinator-E, #92, 2026-12-18, gap 7); applied, untrusted.
