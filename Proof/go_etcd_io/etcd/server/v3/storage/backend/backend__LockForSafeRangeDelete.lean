@@ -30,7 +30,6 @@ theorem backend.backend.LockForSafeRangeDelete.wp_proof :
   wp_start as ⟨#Hb, Hmu⟩
   wp_auto
   wp_apply sync.RWMutex.wp_RLock $$ [$Hmu] as ⟨Hl, Hs⟩
-  icases Hs with >Hs
   iapply HΦ
   iframe Hl Hs
 

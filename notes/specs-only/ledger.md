@@ -60271,7 +60271,11 @@ Decision: new untrusted spec (proved, linked); the closed case left for `finishD
   contract's `SRh` (a new last parameter `SD` of `batchTxSpecG`/`isBatchTxG`, default `True`, `SRh` in
   `isKeyBackendG`). (6) The writer's side: `srSlot_Lock`/`srSlot_Unlock` (`DelKeys.lean`): `Lock` from the slot gives
   `srdRight γ b 1`, `Unlock` takes it back.
-- **Crash files** (text only, `srSlot b` → `srSlot γ b`, per the coordinator's exception): see the landing's report.
+- **Crash files** (text only, `srSlot b` → `srSlot γ b` / `srSlot bk.be` → `srSlot bk.γB bk.be` / `srSlot d.be` →
+  `srSlot d.γB d.be`, per the coordinator's exception; nothing else): `dist/crash/m1/{RestartBootPoolLinked,
+  RestartBootWiredDefsLinked, WriterFreshBackendLinked, WriterFreshOuterLinked, WriterFreshWalkRowsLinked,
+  WriterStorageOpenLinked}.lean`. Also the spec texts `mvcc.SetScheduledCompact.{plain,loan}`,
+  `mvcc.SetFinishedCompact.spec` gain a last binder `SD` (the batch transaction's `(SD := SD)`), untrusted.
 - **Axioms.** None touched (no axiom's statement mentions `srSlot`, `bmGuard`, `LockForSafeRangeDelete` or
   `UnsafeDelete`; `storage.NewBackendQuota`'s `quotaBackend` is `metricsInv` only).
 - **Decision:** (1) and the resource approved (coordinator-E, #92, 2026-12-18, the entry above); (2)-(6) untrusted

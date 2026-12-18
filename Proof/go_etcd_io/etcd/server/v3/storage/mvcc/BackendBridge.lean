@@ -3497,7 +3497,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
           | some v => rw [Hsub' _ v hq]; simp))
       $$ [$Hb $Ht $Hl' $Hbk $Harg $Hrb $Hdlp $Hsrd] as ⟨Hl', -, -, Hdlp, Hsrd⟩
     ihave Hsrd : srdRight γ b sync.rfrac $$ [Hsrd]
-    · rw [← srdPut_sb (GF := GF) γ P b keyBI.name sync.rfrac hsbK]; iexact Hsrd
+    · rw [← srdPut_sb (GF := GF) γ P b go_etcd_io.etcd.server.v3.storage.schema.keyName sync.rfrac hsbK]; iexact Hsrd
     ihave Hmw := dlPut_sb_elim (GF := GF) γ P go_etcd_io.etcd.server.v3.storage.schema.keyName hsbK $$ Hdlp
     icases Hmw with ⟨%f', Hmw⟩
     icases fkOwn_bkMW γ f' $$ Hmw with ⟨%w', %X', Hmw⟩

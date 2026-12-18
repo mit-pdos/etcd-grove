@@ -161,12 +161,6 @@ reader's share of the delete right the read lock gave (at `sync.rfrac`, what `RU
 def srHeld (γ : BNames) (b : Loc) : IProp GF :=
   iprop(sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (srdRight γ b) ∗ srdRight γ b sync.rfrac)
 
-/-- A slot gives the lock's guard (persistent: what a writer holding no slot locks through). -/
-theorem srSlot_guard (γ : BNames) (b : Loc) :
-    srSlot (GF := GF) γ b ⊢ srSlot γ b ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) := by
-  unfold srSlot
-  exact sync.ownRWMutex_guard _ _
-
 end slot
 
 section slotW
@@ -175,6 +169,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem_sync : sync.Assumptions]
+include package_sem_sync
+
+/-- A slot gives the lock's guard (persistent: what a writer holding no slot locks through). -/
+theorem srSlot_guard (γ : BNames) (b : Loc) :
+    srSlot (GF := GF) γ b ⊢ srSlot γ b ∗ sync.isRWMutexGuard (bF go!"safeRangeDeleteMu" b) (srdRight γ b) := by
+  unfold srSlot
+  exact sync.ownRWMutex_guard _ _
 
 /-- (#92 landing 2a) **The writer's side of `safeRangeDeleteMu`** (`defragNonBlocking`'s
 `b.safeRangeDeleteMu.Lock()`): from the slot, `Lock` gives the whole delete right, `srdRight γ b 1` (no reader
