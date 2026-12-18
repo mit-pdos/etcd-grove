@@ -392,7 +392,7 @@ theorem dataU.bootstrapBackend_holdsB
     ihave #Hsy := syncCap (GF := GF) c γc g.γb r
     dsimp only [md, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qo (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   have hp0 := bootKB_P Classical.ofNonempty null γd (storage.openLimit cfg) hcfg.2.1 hcfg.2.2.1

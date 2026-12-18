@@ -41,7 +41,7 @@ def bornOpenGlue.law : Prop :=
             ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
           (fun d _ => dataAbsU γd (1 : Qp).half (openStep d)) Q dataMB) ∨
        (⌜isRestart = true ∧ odb ≠ none⌝ ∗ □ bootClosed g.γb))
-    ⊢ dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo Qu
+    ⊢ dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo γo Qu
         (fun _ => iprop(True)))
 
 end glue

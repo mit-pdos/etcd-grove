@@ -1104,6 +1104,8 @@ with these differences:
 - Item 4's holders, as built: the keep `KeepB` holds `inoHold`; the server's rows (`SrvRowsB.γgq`, `γgq1`), the first
   start's row (`SrvKN.γoq`, `dbOpenF`) and m1's body (`DataO.γq`, in `dataLive`) hold the token, the park sitting in the
   open's output, the handles (`bkHandle`, `recHandle`) or the record. m1's `dataBkOpen` itself is unchanged.
-- The m1 crash directory's own opens (DataU's `mfU`, DataBorn's `openSeedMd`/`dataOpenUpdC`) use `gq := γt`
-  (`bkRecAt_crash_self`); 2b-3 gives them a name of their own if it swaps them.
+- The m1 crash directory's own opens (the server's own backend, which 2b-3 swaps; deviation withdrawn): DataU's `mfU`
+  has its own name (`DataGU.γcq`). DataBorn's opens (`openSeedMd`, the `*PendingMd`, `dataOpenUpdC`'s born callers)
+  still use `gq := γt` (`bkRecAt_crash_self`): their per-open names need the `γK`/`γO`/`BornPh` tuples threaded
+  (estimate 400-700 lines), stopped at the size bound.
 - `bootstrapContractK` (an open law of the per-machine crash-safety theorem) gains `token gq` and `gq = kp.γoq`.

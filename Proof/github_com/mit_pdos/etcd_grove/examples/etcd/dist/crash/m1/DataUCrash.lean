@@ -436,17 +436,17 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ bkHandleU (hG := ⟨G, atCtxD L⟩) γpf (γt, i0, o) -∗
-      token (GF := GF) γt -∗
+      token (GF := GF) γt -∗ token (GF := GF) o.γq -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜bootStageB D'⌝ ∗ (finShotG γpf ∨ ⌜bkPreImageU D'⌝) ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  iintro Hlc #Hcr #Hbk Htok Hr
+  iintro Hlc #Hcr #Hbk Htok Hq Hr
   iunfold bkHandleU at Hbk
   icases Hbk with ⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, #Hinv, #Htag⟩
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KBp (GF := GF) γpf Dl Dn) ∨
-      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hlc]
+      (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hq Hlc]
   · iunfold cmtInvKc at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
@@ -460,7 +460,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -468,7 +468,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       ileft
       iexists Dl, Dc
       iframe Hrec HK
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -476,7 +476,7 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       ileft
       iexists Dl, Dn
       iframe Hrec HK
-    · imod backend.inoPark_agree γb.db i0 γt _ i _ backend.inoMN_sub_cmt $$ [$Htag $Htok $Hi] with ⟨Htok, -, %hi⟩
+    · imod backend.inoPark_agree γb.db i0 o.γq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -529,18 +529,18 @@ theorem dataRecU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      recHandleU (hG := ⟨G, atCtxD L⟩) γpf (i0, Dd, γo, o) -∗ token (GF := GF) γo -∗
+      recHandleU (hG := ⟨G, atCtxD L⟩) γpf (i0, Dd, γo, o) -∗ token (GF := GF) γo -∗ token (GF := GF) o.γq -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ D' : backend.Data, ⌜bootStageB D'⌝ ∗ (finShotG γpf ∨ ⌜bkPreImageU D'⌝) ∗ bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  iintro Hl1 Hl2 #Hcr #Hrh Htok Hr
+  iintro Hl1 Hl2 #Hcr #Hrh Htok Hq Hr
   iunfold recHandleU at Hrh
   icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
   subst hKB
-  imod backend.bkRecAt_crash_self i0 Dd (KBp γpf) IC Out gic gout γo P W Pk $$ [Htok Hl1 Hl2] with Hbody
-  · iframe Hra Htok Hcr Hl1 Hl2
+  imod backend.bkRecAt_crash i0 Dd (KBp γpf) IC Out gic gout γo o.γq P W Pk $$ [Htok Hq Hl1 Hl2] with ⟨-, Hbody⟩
+  · iframe Hra Htok Hq Hcr Hl1 Hl2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hrec, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
   · iunfold KBp at HK
     icases HK with ⟨%hK, Hpf⟩
@@ -637,7 +637,7 @@ theorem dataMovedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro Hr #Hcr #Hsi' HJs #Hos Hcp Hc1 Hc2 #HH Ha Hb Hpfb
   isimp only [dataBodyU] at Hb
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %hdbt, Hdirs, #Hsp, Hdn, Hbo, -, Hsnaps⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %hdbt, Hdirs, #Hsp, Hdn, Hbo, Hcq, -, Hsnaps⟩
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsub, #Hlb, -⟩
   obtain ⟨hrd, -, -, -, hH⟩ := hdirs
@@ -721,11 +721,11 @@ theorem dataMovedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
     (fun o => ∃ Db, o = some Db ∧ bootStageB Db ∧ (b = true → bkPreImageU Db)) jd jm J true iprop(emp) hrd hfs hV2 hw h1' h2 htd htm
     hn1' hn2' (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd, DataNU.toN_γd] at hmd
-  imod hmd $$ Hr Hsi' HJs Hown [Hlc Htok Hc2 Ha Hkept Htk Hpfb]
+  imod hmd $$ Hr Hsi' HJs Hown [Hlc Htok Hcq Hc2 Ha Hkept Htk Hpfb]
     with ⟨%D', %o, %hΦ, Hidle, -, #Hsp', Hr⟩
   · iintro %Dx %hDx Hr Hdo Hslots
     have hi0 : i0 ∉ Dx := fun hm => hDx i0 hm go!"db" hdb
-    imod dataBkU_crash Q L L' Dx true V' g.γpf γt i0 J g.toG.o hQ nec hdb hi0 $$ Hlc Hcr Hbk Htok Hr
+    imod dataBkU_crash Q L L' Dx true V' g.γpf γt i0 J g.toG.o hQ nec hdb hi0 $$ Hlc Hcr Hbk Htok Hcq Hr
       with ⟨%Db, %hb, Hpf, Hfile, Hr⟩
     ihave %hpre := bFinU_pre b g.γpf (bkPreImageU Db) $$ [Hpfb Hpf]
     · iframe Hpfb Hpf
@@ -800,9 +800,9 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro Hr #Hcr #Hsi' HJs #Hos Hcp Hc1 Hc2 #HH Ha Hb Hpfb
   isimp only [dataBodyU] at Hb
-  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %htie, Hdirs, Hop, Hsnaps⟩ |
+  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %htie, Hdirs, Hop, Hcq, Hsnaps⟩ |
     ⟨%jd, %jm, %js, %hd, %hm, %hs, %n, %i0, %Dsp, %Dl, %Dc, %hsp, #Hlb, #Hsp, #Hsdm, #Hsm, Hcd, Hcm, Hdbn, -, Hop,
-      Hsnaps⟩)
+      Hcq, Hsnaps⟩)
   rotate_left
   · -- (D3-17) the open over a crashed first start's spine: the spine arm's crash (`dataFirstLeftU_crash`'s claims and
     -- spine) with the record's (`dataRecU_crash`, as the `dataDirs` arm)
@@ -870,7 +870,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
       (fun o => o = none ∨ ∃ Db, o = some Db ∧ bootStageB Db ∧ (b = true → bkPreImageU Db)) jd jm js true iprop(emp)
       hrd hfs hV2 hw h1m h2m htd htm hnms.1 hnms.2 (hJs jd hrd) hsd hfit (hD jd hrd)
     simp only [DataNU.toN_R, DataNU.toN_dd, DataNU.toN_γd] at hmd
-    imod hmd $$ Hr Hsi' HJs Hown [Hl1 Hl2 Htok Hc2 Ha Hkept Htk Hpfb]
+    imod hmd $$ Hr Hsi' HJs Hown [Hl1 Hl2 Htok Hcq Hc2 Ha Hkept Htk Hpfb]
       with ⟨%D', %o, %hΦ, Hidle, -, #Hsp', Hr⟩
     · iintro %Dx %hDx Hr Hdo Hslots
       have hDt0 : ∀ x ∈ Dx, V'.now.entry js go!".touch" ≠ some (.file x) := fun x hx => hDx x hx _
@@ -889,7 +889,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
         iexact Hr
       have hdb : V'.now.entry js go!"db" = some (.file i0) := by rw [eS]; exact hf0
       have hi0 : i0 ∉ Dx := fun hm => hDx i0 hm go!"db" hdb
-      imod dataRecU_crash Q L L' Dx true V' g.γpf i0 js Dsp γo g.toG.o hQ nec hdb hi0 $$ Hl1 Hl2 Hcr Hrh Htok Hr
+      imod dataRecU_crash Q L L' Dx true V' g.γpf i0 js Dsp γo g.toG.o hQ nec hdb hi0 $$ Hl1 Hl2 Hcr Hrh Htok Hcq Hr
         with ⟨%Db, %hb, Hpf, Hfile, Hr⟩
       ihave %hpre := bFinU_pre b g.γpf (bkPreImageU Db) $$ [Hpfb Hpf]
       · iframe Hpfb Hpf
@@ -1015,7 +1015,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
     (fun o => o = none ∨ ∃ Db, o = some Db ∧ bootStageB Db ∧ (b = true → bkPreImageU Db)) jd jm js true iprop(emp) hrd hfs hV2 hw hem hes htd htm
     hn1' hn2' (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd, DataNU.toN_γd] at hmd
-  imod hmd $$ Hr Hsi' HJs Hown [Hl1 Hl2 Htok Hc2 Ha Hkept Htk Hpfb]
+  imod hmd $$ Hr Hsi' HJs Hown [Hl1 Hl2 Htok Hcq Hc2 Ha Hkept Htk Hpfb]
     with ⟨%D', %o, %hΦ, Hidle, -, #Hsp', Hr⟩
   · iintro %Dx %hDx Hr Hdo Hslots
     have hDt0 : ∀ x ∈ Dx, V'.now.entry js go!".touch" ≠ some (.file x) := fun x hx => hDx x hx _
@@ -1034,7 +1034,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
       iexact Hr
     have hdb : V'.now.entry js go!"db" = some (.file i0) := by rw [eS]; exact hf0
     have hi0 : i0 ∉ Dx := fun hm => hDx i0 hm go!"db" hdb
-    imod dataRecU_crash Q L L' Dx true V' g.γpf i0 js Dd γo g.toG.o hQ nec hdb hi0 $$ Hl1 Hl2 Hcr Hrh Htok Hr
+    imod dataRecU_crash Q L L' Dx true V' g.γpf i0 js Dd γo g.toG.o hQ nec hdb hi0 $$ Hl1 Hl2 Hcr Hrh Htok Hcq Hr
       with ⟨%Db, %hb, Hpf, Hfile, Hr⟩
     ihave %hpre := bFinU_pre b g.γpf (bkPreImageU Db) $$ [Hpfb Hpf]
     · iframe Hpfb Hpf

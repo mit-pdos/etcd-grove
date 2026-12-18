@@ -300,7 +300,7 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (restartPendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   let path := dataBkPath cfg

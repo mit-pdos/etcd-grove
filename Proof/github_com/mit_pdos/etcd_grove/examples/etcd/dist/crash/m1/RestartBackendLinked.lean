@@ -309,7 +309,7 @@ theorem dataR.bootstrapBackend_holdsB [HasExt reflectExt]
     ihave #Hsy := kbStageB_syncCap (GF := GF) c γc g.γb r
     dsimp only [md0, openSeedMd]
     iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
+      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl (fun _ => A)
       (fun _ => A) Qc0 (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hst Hsy Hgic Hgout Hupd
   ihave #Hlaw0 := hBootOpen γc g.γb r gic gout γo D0 Lk Ir

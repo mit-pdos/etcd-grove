@@ -161,7 +161,7 @@ theorem dataBodyU_spine (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, -, Hk', -⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)
@@ -383,7 +383,7 @@ def dataOpenInFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
   iprop(dataStoreInvU c img g γd ∗ dataView g.toG (.run false, J0, i1) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
     ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) ∗
-    ghostVar g.γwin ((1 : Qp).half) false ∗ token g.γct ∗ £ 3 ∗
+    ghostVar g.γwin ((1 : Qp).half) false ∗ token g.γct ∗ token g.γcq ∗ £ 3 ∗
     osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
       (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU)
 
@@ -403,7 +403,7 @@ theorem dataOpenGlueFSU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
     (hQu : ∀ (y : Option (Nat × Nat × Ino) × Ino) (x' : Ino × DirCl × DataSub × backend.Data),
       dataOpenWU c img g γd x' js y.2 Q ⊢ Qu y) :
     dataOpenInFSU c img g γd js hs jm hm jd hd Dd J0 i1 Pα Q ⊢
-      dataOpenUpdC (dataBkPath cfg) js hs Dd (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct Qu
+      dataOpenUpdC (dataBkPath cfg) js hs Dd (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γcq Qu
         (fun _ => iprop(True)) := by
   obtain ⟨cf, hcf0⟩ := hfs
   haveI hneF : FsNoErrAll := by
@@ -419,7 +419,7 @@ theorem dataOpenGlueFSU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
   unfold Fs.osAUncPre
   iintro Hnc
   iunfold dataOpenInFSU at Hin
-  icases Hin with ⟨#Hs, Hvw, Hk, Hdr, Hwin0, Ht, Hlc, Hau⟩
+  icases Hin with ⟨#Hs, Hvw, Hk, Hdr, Hwin0, Ht, Htq, Hlc, Hau⟩
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨#Hinv, #HH, -, -⟩
@@ -505,7 +505,7 @@ theorem dataOpenGlueFSU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
     imodintro
     try simp only
     iunfold dataOpenInFSU
-    iframe Hs Hvw Hk Hdr Hwin0 Ht Hlc Hau
+    iframe Hs Hvw Hk Hdr Hwin0 Ht Htq Hlc Hau
   · -- commit: the record registered, the body at `opened`'s spine disjunct, the client's `openStep`
     iintro %xx
     rcases xx with ⟨oc, i'⟩
@@ -543,7 +543,7 @@ theorem dataOpenGlueFSU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
       with ⟨Hdr, Hdr2⟩
     have hN := crOutHA_pendS js hs n oc i' hset hcr hnone'
     obtain ⟨Dl, Dc, hdt⟩ := dataDbTie_openStep d0
-    imod Hclose $$ [Hw Hrm Hnd Hnm Hn Hdr2 Hvb Ht Hl2 Hl3 Hsnaps] with -
+    imod Hclose $$ [Hw Hrm Hnd Hnm Hn Hdr2 Hvb Ht Htq Hl2 Hl3 Hsnaps] with -
     · inext; ileft
       iunfold dataRepU; iexists openStep d0
       isplitl [Hw]; · iunfold dataAbsU; iexact Hw
@@ -555,7 +555,7 @@ theorem dataOpenGlueFSU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
       iright
       iexists jd, jm, js, hd, hm, crOutHA js hs oc, n, i', Dd, Dl, Dc
       isplitr; · ipureintro; exact ⟨hdt, hR, hrw, hcl, hlen, hph⟩
-      iframe Hlb Hsp Hsp1 Hsp2 Hnd Hnm Hn Hdr2 Hsnaps
+      iframe Hlb Hsp Hsp1 Hsp2 Hnd Hnm Hn Hdr2 Hsnaps Htq
       isimp only [dataDbOpened]
       isplitr
       · ipureintro; exact ⟨hfs, hN⟩
@@ -595,7 +595,7 @@ theorem dataBkNewFileFSU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Se
   ihave #Hsy := KBp_sync (GF := GF) g.γpf
   unfold mfU
   iapply dataOpen0KC cfg js hs Dd (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic
-    g.γgout g.γct (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js)
+    g.γgout g.γct g.γcq (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js)
     (bkQoU cfg c img g γd Q js) (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl)
     (fun _ => iprop(True))
   iframe Hn0 Hst Hsy Hgic Hgout Hupd
@@ -627,7 +627,7 @@ theorem dataBkFS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
         dataStoreInvU c img g γd ∗ dataCodeFSUT c img g (dataFSTouchUS c img g) ∗
-        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
         monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
         (□ ∀ lim : w64, openCertDefU p.cl lim g) ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -637,7 +637,7 @@ theorem dataBkFS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
         (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hrm, Hwin, #Hcert, HLB, HIr, Hau⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hcq, Hrm, Hwin, #Hcert, HLB, HIr, Hau⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfn⟩
@@ -698,10 +698,10 @@ theorem dataBkFS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   ihave HFx := existHalfPre_ofU cfg g.R js qc hs (by rw [← hdd]; exact hfit) hnd $$ [HpS Hcp Hdbc]
   · iframe Hos Hsi HpS Hcp Hdbc
   ihave Hwand := dataBkNewFileFSU cfg c img g γd js hs jm hm jd hd Dd Jv iv Pα Q hfile hpre ⟨cf, hcf⟩ hnf
-    $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
+    $$ [Hvw Hk Hdr Hwin Hct Hcq Hlc Hau]
   · iframe Hs
     iunfold dataOpenInFSU
-    iframe Hs Hvw Hk Hdr Hwin Hct Hlc Hau
+    iframe Hs Hvw Hk Hdr Hwin Hct Hcq Hlc Hau
   ihave #Hcert' := Hcert $$ %(storage.openLimit cfg)
   iunfold openCertDefU at Hcert'
   ihave #Hsy := bkSyncLawU cfg c img g γd Q js ⟨cf, hcf⟩
@@ -764,22 +764,22 @@ theorem dataBkUSFull_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   have h2 := gnAt_agree hg hg2
   subst h2
   iunfold dataCodePreUS at Hpre
-  icases Hpre with ⟨(⟨%x, %hmade, Hfx⟩ | Hfs), Hfin, Hct, Hrm, Hwin⟩
+  icases Hpre with ⟨(⟨%x, %hmade, Hfx⟩ | Hfs), Hfin, Hct, Hcq, Hrm, Hwin⟩
   · obtain ⟨jd, cd, ms, Dd⟩ := x
     rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
     · simp [Robust.DataSub.snapMade] at hmade
     · simp [Robust.DataSub.snapMade] at hmade
     wp_apply (dataBkFx_wp hspec hEx c img p g γd γk0 cfg hdd hg hcfg hwb hdbo (jd, cd, some (jm, cm, some (js, hs)), Dd)
-        jm cm js hs rfl Pα hPα Lk Ir Q) $$ [Hfg Hvoff Hlc Hfx Hfin Hct Hrm Hwin HLB HIr Hau] as %bkl %err Hr
-    · iframe Hfg Hvoff Hlc Hfx Hfin Hct Hrm Hwin HLB HIr Hau
+        jm cm js hs rfl Pα hPα Lk Ir Q) $$ [Hfg Hvoff Hlc Hfx Hfin Hct Hcq Hrm Hwin HLB HIr Hau] as %bkl %err Hr
+    · iframe Hfg Hvoff Hlc Hfx Hfin Hct Hcq Hrm Hwin HLB HIr Hau
       iframe #
     iapply HΦ
     icases Hr with (⟨%he, HO, HU, HQ⟩ | %he)
     · ileft; iframe HO HU HQ Hsn; ipureintro; exact he
     · iright; ipureintro; exact he
   · wp_apply (dataBkFS_wp hspec hEx c img p g γd cfg hdd hg hcfg hwb hdbo Pα hPα Lk Ir Q)
-        $$ [Hfg Hvoff Hlc Hfs Hfin Hct Hrm Hwin HLB HIr Hau] as %bkl %err Hr
-    · iframe Hfg Hvoff Hlc Hfs Hfin Hct Hrm Hwin HLB HIr Hau
+        $$ [Hfg Hvoff Hlc Hfs Hfin Hct Hcq Hrm Hwin HLB HIr Hau] as %bkl %err Hr
+    · iframe Hfg Hvoff Hlc Hfs Hfin Hct Hcq Hrm Hwin HLB HIr Hau
       iframe #
     iapply HΦ
     icases Hr with (⟨%he, HO, HU, HQ⟩ | %he)

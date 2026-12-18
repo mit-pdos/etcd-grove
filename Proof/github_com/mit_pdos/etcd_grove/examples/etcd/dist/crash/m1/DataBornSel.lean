@@ -519,7 +519,7 @@ theorem bornOpenGlue_selStage (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 π0 (1 : Qp).half.half ∗ S Dl Dn))
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   let path := dataBkPath cfg
@@ -705,7 +705,7 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
         (pendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
-        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo Qu (fun _ => iprop(True)) := by
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo γo Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs #Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap #Htie Hau

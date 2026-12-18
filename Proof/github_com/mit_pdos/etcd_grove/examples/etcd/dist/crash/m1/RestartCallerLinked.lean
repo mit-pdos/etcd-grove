@@ -1829,7 +1829,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     icases Hlaws with ⟨#Hst, #Hsy⟩
     dsimp only [md0, restartPendingMd]
     iapply dataOpen0KC cfg js hs D0 (restartPendingKB c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half) (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out0 gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out0 gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc (some D0) (some ρ0)) ∗
         ghostVar γ0.cur (1 : Qp).half γ0.ph ∗ ghostVar g.γpv (1 : Qp).half (r, some D0)))
       (Qu0 γ0 π0) (Qc0 γ0 π0) (fun _ => .rfl)

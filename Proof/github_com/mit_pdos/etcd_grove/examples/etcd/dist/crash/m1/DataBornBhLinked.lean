@@ -626,7 +626,7 @@ private theorem bornOpenGlueHard
     □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
     (if hard then iprop(⌜odb = some D⌝ ∗ bootOpened g.γb) else iprop(⌜preCreateB D⌝)) ∗
     au ⊢
-    dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo
+    dataOpenUpdC (dataBkPath cfg) js hs D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo γo
       (fun _ => iprop(True)) (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -1107,7 +1107,7 @@ theorem walU_backendHard_FDB
         imodintro; itrivial
       dsimp only [md, openSeedMd]
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1178,7 +1178,7 @@ theorem walU_backendHard_FDB
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1346,7 +1346,7 @@ theorem walU_backendHard_FDBP
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd
@@ -1396,7 +1396,7 @@ theorem walU_backendHard_FDBP
       · isplitl [Hpre]; · iexact Hpre
         imodintro; itrivial
       iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
-        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
       iframe Hn0 HstK HsyK Hgic Hgout Hupd

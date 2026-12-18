@@ -183,7 +183,7 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
   ihave #Hst := KBp_step (GF := GF) g.γpf
   ihave #Hsy := KBp_sync (GF := GF) g.γpf
   unfold mfU
-  iapply dataOpen0KC cfg js hs D0 (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct
+  iapply dataOpen0KC cfg js hs D0 (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γcq
     (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
     (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl) (dataFPn js)
   iframe Hn0 Hst Hsy Hgic Hgout Hupd
@@ -241,7 +241,7 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, -, Hk', -⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)
@@ -586,7 +586,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
         dataStoreInvU c img g γd ∗ dataCodeFxU c img g x ∗
-        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗ token g.γcq ∗
         monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
         Robust.dataPin g.γps γk0 ∗ (□ ∀ lim : w64, openCertDefU p.cl lim g) ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -596,7 +596,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
         (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hrm, Hwin, #Hpin, #Hcert, HLB, HIr, Hau⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hcq, Hrm, Hwin, #Hpin, #Hcert, HLB, HIr, Hau⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfn⟩
@@ -655,10 +655,10 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   ihave HFx := existHalfPre_ofU cfg g.R js qc hs (by rw [← hdd]; exact hfit) hnd $$ [HpS Hcp Hdbc]
   · iframe Hos Hsi HpS Hcp Hdbc
   ihave Hwand := dataBkNewFileU cfg c img g γd γk0 x Jv iv jm cm js hs (bkD0U hs x.2.2.2) Pα Q hx hcd hfile
-    hD0n hD0f hpre0 ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
-  · isplitl [Hvw Hk Hdr Hwin Hct Hlc Hau]
+    hD0n hD0f hpre0 ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hcq Hlc Hau]
+  · isplitl [Hvw Hk Hdr Hwin Hct Hcq Hlc Hau]
     · iunfold dataOpenInU
-      iframe Hs Hvw Hk Hdr Hwin Hct Hlc Hpin Hau
+      iframe Hs Hvw Hk Hdr Hwin Hct Hcq Hlc Hpin Hau
     iframe Hs
     iunfold dataFPn
     isplitr; · ipureintro; exact hcoh

@@ -68,11 +68,13 @@ structure DataGU where
   γwin : GName
   /-- (D3-16) `Finalize`'s one-shot (`preFinG`/`finShotG`; I-F, `bootstrap.go:126`). -/
   γpf : GName
+  /-- (#92 landing 2b-2 stage 1) the open's exchange token name (`mfU`'s `gq`, `inoPark`), held beside `γct` -/
+  γcq : GName
   R : Fs.Roots
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
-  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm, g.γwin, g.γpf]
+  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm, g.γwin, g.γpf, g.γcq]
 
 theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) (hR : g.R = g'.R) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]
@@ -235,7 +237,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 /-- **The crash-mode open of a first start's backend** (`bootstrap.go:325` `OpenBackend`, I-B): the boot-stage payload,
 its certificate and output, at the generation's names. -/
 def mfU (g : DataGU) : BModeF HasLC.hasLC GF :=
-  .crash (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γct rfl (fun Dl Dc => KBp_timeless g.γpf Dl Dc)
+  .crash (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct g.γcq rfl (fun Dl Dc => KBp_timeless g.γpf Dl Dc)
 
 /-- **The open's certificate premise** (row D5; `bootstrapBackend.spec`'s `□ ∀ i0, bootIcLaw …`, at the boot-stage
 mode): every commit of the backend the first start opens is a boot stage, certified at the server's batch-lock resource.

@@ -317,7 +317,7 @@ theorem dataBodyU_first_of_k (c : DataNU) (img : w64 → backend.Data → IProp 
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
   · simp only [dataBodyU]
-    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %_, -, -, -, -, Hk', -⟩, Hk⟩
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %_, -, -, -, -, -, Hk', -⟩, Hk⟩
     icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
     cases he
   all_goals (simp only [dataBodyU]; iintro ⟨%hf, -⟩; exact hf.elim)

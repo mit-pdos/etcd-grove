@@ -61541,3 +61541,15 @@ Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.
   - The single-token crash laws (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`) become the two-token forms.
   - This threads the name through DataGU's and DataGB's registries' tuples (the 88 + 66 sites the as-built note
     avoided), so that 2b-3 does not redo the m1 structures.
+- **As built, part 1 (2026-12-18; full build green).** DataU's open has its own name: `DataGU.γcq`, allocated with
+  `γct` (`DataUAlloc`), held beside `token g.γct` in code's pre-open rows (`dataCodePreU*`, `dataOpenInU`,
+  `dataOpenInFSU`) and beside the body's `dataDbOpened`/`dataBkOpen` in the `opened`/`moved` arms; `mfU`'s
+  `gq := g.γcq`; `DataGU.toG`'s `γq := g.γcq`, so the handles (`bkHandleU`, `recHandleU`, pinned at `g.toG.o`) park at
+  the pinned open's `γq`; `dataBkU_crash`/`dataRecU_crash` take the second token (the general `bkRecAt_crash`).
+  `dataOpenUpdC`/`dataOpen0KC` take the mode's `gq`.
+- **Not built yet: DataBorn** (`openSeedMd`, `pendingMd`, `restartPendingMd`, `freshPendingMd`, `dataOpenUpdC`'s born
+  callers): still `gq := γt` (`bkRecAt_crash_self`, `bkKc_crash`, `cmtKc_takeAt_hk`). Its opens' token names are per
+  open (code allocates `γo`/`γt` at each open, pinned in `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s
+  `ropen`/`running` views), so a name of their own needs the tuples threaded (the 66 + 3 type mentions, 265 tuple
+  constructions, `BornPh`'s code), estimated 400-700 lines; stopped at the size bound (report to coordinator-E).
+

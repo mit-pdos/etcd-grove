@@ -259,7 +259,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     dsimp only [mf, freshPendingMd]
     iapply dataOpen0KC cfg js hs D0 (freshPendingKB gr c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half)
       (fun _ _ => inferInstance)
-      (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+      (kbStageIC c g.γb) Out gic gout γo γo (config.snapDirOf cfg.DataDir') hnf rfl
       (fun _ => A_in γ0) (fun _ => A_in γ0) (Qo0 γ0 π0) (fun _ => .rfl) (fun _ => .rfl) (fun _ => iprop(True))
     iframe Hn0 Hgic Hgout
     isplitl [Hst]; · iExactEq Hst; rfl
