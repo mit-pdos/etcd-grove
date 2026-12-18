@@ -319,24 +319,6 @@ theorem optsAt_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noE
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
 
-/-- (#92 landing 2a-bis, B4 (b)) **The options `Open` gave back, kept** (`defragFldPre`): with `Open`'s bound on
-`InitialMmapSize`, persisted as bbolt's `optsAtNoErr` at options its `Open` accepts, with the same logger. -/
-theorem optsAt_keep (l : Loc) (o : OptsM) (x : w64) (hx : sint.Z x ≤ 0xFFFFFFFFFFFF) :
-    optsAt (GF := GF) l (DFrac.own 1) { o with initialMmapSize := x } ∗
-      ⌜o.ok ∧ o.timeout = W64 0 ∧ o.noFreelistSync = true⌝ ⊢ |==> ∃ ob : bbolt.OptsM,
-      bbolt.optsAtNoErr l DFrac.discard ob ∗ ⌜ob.ok ∧ ob.logger = o.logger⌝ := by
-  iintro ⟨Ho, %h⟩
-  obtain ⟨hok, h1, h2⟩ := h
-  icases optsAt_bolt l (DFrac.own 1) { o with initialMmapSize := x } hok ⟨h1, h2, hx⟩ $$ Ho
-    with ⟨%f, %hb, Ho, -⟩
-  unfold bbolt.optsAtNoErr
-  icases Ho with ⟨%v, Hv, %hv⟩
-  ipersist Hv
-  imodintro
-  iexists (({ o with initialMmapSize := x } : OptsM).toBolt false f)
-  isplitl
-  · iexists v; iframe Hv; ipureintro; exact hv
-  ipureintro; exact ⟨hb, rfl⟩
 
 
 /-! ### (G1 (β), the crash-mode `New`) The options with their sync fields known -/
@@ -345,6 +327,13 @@ theorem optsAt_keep (l : Loc) (o : OptsM) (x : w64) (hx : sint.Z x ≤ 0xFFFFFFF
 (`Open.spec` (crash mode), its `optsAtSyncs`) needs, which `optsAt` forgets. -/
 def optsAtS (l : Loc) (dq : DFrac) (o : OptsM) (ns ngs : Bool) : IProp GF :=
   iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ v.NoSync' = ns ∧ v.NoGrowSync' = ngs⌝)
+
+/-- (#92 landing 2b-3 stage 3b) **`optsAt` with the sync bit `sy`**: when `sy`, `NoSync` and `NoGrowSync` off (what a
+syncing `Open` gives back, `optsAtS_bolt`/`optsAtS_boltS`; kept by the backend, `optsAtSy_keep`, for the
+defragmentation's crash-mode reopen). -/
+def optsAtSy (l : Loc) (dq : DFrac) (o : OptsM) (sy : Bool) : IProp GF :=
+  iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗
+    ⌜optsVal v o ∧ (sy = true → v.NoSync' = false ∧ v.NoGrowSync' = false)⌝)
 
 theorem optsAtS_optsAt (l : Loc) (dq : DFrac) (o : OptsM) (ns ngs : Bool) :
     optsAtS (GF := GF) l dq o ns ngs ⊢ optsAt l dq o := by
@@ -437,7 +426,7 @@ theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.no
     optsAtS (GF := GF) l dq o false false ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtSyncs l dq (o.toBolt false f) ∗
       (bbolt.optsAtSyncs l dq (o.toBolt false f) -∗
-        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAt l dq { o with initialMmapSize := x }) := by
+        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAtSy l dq { o with initialMmapSize := x } true) := by
   unfold optsAtS bbolt.optsAtSyncs
   iintro ⟨%v, Hv, %hv⟩
   obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
@@ -454,13 +443,13 @@ theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.no
     · rw [h2]; exact n2
     · rw [h3]; exact n3
   iintro ⟨%v', Hv', %hv'⟩
-  obtain ⟨hb', ⟨n1', n2', n3'⟩, -⟩ := hv'
+  obtain ⟨hb', ⟨n1', n2', n3'⟩, s1', s2'⟩ := hv'
   iexists v'.InitialMmapSize'
   isplitr
   · ipureintro; exact n3'
-  unfold optsAt
+  unfold optsAtSy
   iexists v'; iframe Hv'; ipureintro
-  exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
+  exact ⟨⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩, fun _ => ⟨s1', s2'⟩⟩
 
 /-- (KC-15) **The options with both sync fields `u`, as bbolt's** `optsAtNoErrS` at the sync index `!u`
 (`Open.spec`'s: when `u` is `false` the database syncs). -/
@@ -468,7 +457,7 @@ theorem optsAtS_boltS (l : Loc) (dq : DFrac) (o : OptsM) (u : Bool) (hok : o.ok)
     optsAtS (GF := GF) l dq o u u ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) ∗
       (bbolt.optsAtNoErrS l dq (o.toBolt false f) (!u) -∗
-        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAt l dq { o with initialMmapSize := x }) := by
+        ∃ x : w64, ⌜sint.Z x ≤ 0xFFFFFFFFFFFF⌝ ∗ optsAtSy l dq { o with initialMmapSize := x } (!u)) := by
   unfold optsAtS bbolt.optsAtNoErrS
   iintro ⟨%v, Hv, %hv⟩
   obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
@@ -486,13 +475,53 @@ theorem optsAtS_boltS (l : Loc) (dq : DFrac) (o : OptsM) (u : Bool) (hok : o.ok)
     · rw [h3]; exact n3
     · cases u <;> simp_all
   iintro ⟨%v', Hv', %hv'⟩
-  obtain ⟨hb', ⟨n1', n2', n3'⟩, -⟩ := hv'
+  obtain ⟨hb', ⟨n1', n2', n3'⟩, hs'⟩ := hv'
   iexists v'.InitialMmapSize'
   isplitr
   · ipureintro; exact n3'
-  unfold optsAt
+  unfold optsAtSy
   iexists v'; iframe Hv'; ipureintro
-  exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
+  exact ⟨⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩, hs'⟩
+
+/-- `optsAtNoErrS` at a weaker sync bit. -/
+theorem optsAtNoErrS_weak (l : Loc) (dq : DFrac) (o : bbolt.OptsM) (s s' : Bool) (h : s' = true → s = true) :
+    bbolt.optsAtNoErrS (GF := GF) l dq o s ⊢ bbolt.optsAtNoErrS l dq o s' := by
+  unfold bbolt.optsAtNoErrS
+  iintro ⟨%v, Hv, %hv⟩
+  iexists v; iframe Hv; ipureintro; exact ⟨hv.1, hv.2.1, fun h' => hv.2.2 (h h')⟩
+
+/-- `optsAtSy` forgets its sync bit. -/
+theorem optsAtSy_optsAt (l : Loc) (dq : DFrac) (o : OptsM) (sy : Bool) :
+    optsAtSy (GF := GF) l dq o sy ⊢ optsAt l dq o := by
+  unfold optsAtSy optsAt
+  iintro ⟨%v, Hv, %hv⟩
+  iexists v; iframe Hv; ipureintro; exact hv.1
+
+/-- (#92 landing 2a-bis, B4 (b); landing 2b-3 stage 3b, the sync bit kept) **The options `Open` gave back, kept**
+(`defragFldPre`): with `Open`'s bound on `InitialMmapSize`, persisted as bbolt's `optsAtNoErrS` at options its `Open`
+accepts, at the sync bit `sy`, with the same logger. -/
+theorem optsAtSy_keep (l : Loc) (o : OptsM) (x : w64) (sy : Bool) (hx : sint.Z x ≤ 0xFFFFFFFFFFFF) :
+    optsAtSy (GF := GF) l (DFrac.own 1) { o with initialMmapSize := x } sy ∗
+      ⌜o.ok ∧ o.timeout = W64 0 ∧ o.noFreelistSync = true⌝ ⊢ |==> ∃ ob : bbolt.OptsM,
+      bbolt.optsAtNoErrS l DFrac.discard ob sy ∗ ⌜ob.ok ∧ ob.logger = o.logger⌝ := by
+  iintro ⟨Ho, %h⟩
+  obtain ⟨hok, h1, h2⟩ := h
+  unfold optsAtSy
+  icases Ho with ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨f, hf, hb, e1, e2, e3⟩, hs⟩ := hv
+  ipersist Hv
+  imodintro
+  iexists (({ o with initialMmapSize := x } : OptsM).toBolt false f)
+  isplitl
+  · unfold bbolt.optsAtNoErrS
+    iexists v; iframe Hv; ipureintro
+    refine ⟨hb, ⟨?_, ?_, ?_⟩, hs⟩
+    · rw [e1]; exact h1
+    · rw [e2]; exact h2
+    · rw [e3]; exact hx
+  ipureintro
+  obtain ⟨k1, k2, k3, k4⟩ := hok
+  exact ⟨⟨k1, k2, k3, rfl, hf, k4⟩, rfl⟩
 
 end preds
 

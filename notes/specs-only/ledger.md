@@ -61796,3 +61796,57 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
     crash `Open` (`OpenHold.inv {b} (some ¼) ¾`), which takes the name without changing it (the name holds a file).
 - `Defrag`/`defrag`/`defragBlocking`/`defragNonBlocking` stay plain-only in 3a (they call `finishDefrag` at
   `.plain`); 3b makes them mode-generic.
+
+### 2026-12-19, #92 landing 2b-3 stage 3b: `defrag*`/`Defrag` mode-generic with the caller's hook; the backend records its options' sync bit (RECORD, before the edits; branch `defrag-crash4/2026-12-19`)
+
+Ordered by coordinator-E (#92, 2026-12-19; plan "Stage 3b estimate": option (C) of finding 1, finding 2 as described,
+the spec shape as decided; bound ~1,900 lines). Proof definitions and proved specs only: no `Spec/` statement of an
+axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used as they are.
+
+- **`Defrag.spec`, `defrag.spec`, `defragBlocking.spec`, `defragNonBlocking.spec`, mode-generic** (proved specs; the
+  plain instance is the old spec): they quantify the backend's mode `md` and take its commit invariant
+  `cmtInvMH γ P W Pk Pkh Pr md Hk` (persistent, at `isBackendS`'s `Pkh`/`Hk`, as `batchTx.commit.spec` takes it), its tag
+  `bModeTag γ md.tagOf`, and `dfPath γ md path J` (`DefragHook.lean`: plain, the whole path claim `bPathQ γ.db path 1 J`;
+  crash, code's half and the caller's hook `dfHookK`), in place of `bPath γ.db path ∗ bModeTag γ none` (the interim
+  premise of 2026-12-18 removed); the post gives `dfPathOut γ md path J` (plain `bPathQ … 1 J`; crash `bPathQ … ½ J`) in
+  place of `bPath γ.db path`. Plain instance: from `isBackendS ∗ bModeTag γ none`, `isBackendS`'s own mode is plain
+  (`bModeTag_agree`) at the same `Pkh`/`Hk`, and `bPath_bPathQ` turns `bPath` into `bPathQ … 1 J` and back.
+- **Finding (the reason for the definition change).** `finishDefrag`'s crash path needs the backend's options to sync
+  (`optsAtNoErrS bo dqo o md.tagOf.isSome`: bbolt's crash `Open`), and `isBackendS` recorded only `optsAtNoErr` of
+  `b.bopts` (`defragFldOk`). The bit was lost in our glue: `Open.spec` gives `openOpts` back unchanged, while
+  `kvGlue_Open`/`kvGlue_OpenC` and `newBackend.wp_core*`'s `hOpen` post returned `optsAt`, which has no sync fields.
+- **Change (option (C)): the backend records the sync bit.**
+  - `BboltOptions.optsAtSy l dq o sy` (new): `optsAt` with `sy → NoSync, NoGrowSync off`. `optsAtS_boltS`'s and
+    `optsAtS_bolt`'s give-back gives it (at `!u`, at `true`); `optsAtSy_keep` (in place of `optsAt_keep`) keeps
+    `optsAtNoErrS bo DFrac.discard ob sy`.
+  - `kvGlue_Open`/`kvGlue_OpenC`/`kvGlue_OpenP` and `newBackend.wp_core`, `wp_coreGH`, `wp_coreG`: `hOpen`'s post holds
+    `optsAtSy opts dq {o with initialMmapSize := x} (!cfg.UnsafeNoFsync')`; `wp_core*` take `hsy : ∀ i0,
+    (md.at i0).tagOf.isSome → cfg.UnsafeNoFsync' = false`. Every caller has it: the plain arms vacuously (`tagOf` is
+    `none`); the crash arms of `wp_proofIn` and `wp_proofInGH` from `newFileM`'s crash arm (`hu`, the same fact they
+    pass to `kvGlue_OpenC`).
+  - `InvBackend.defragFldPre b sy` (its options `optsAtNoErrS … sy`) and `defragFldOk γ b` (`∃ … sy, optsAtNoErrS bo
+    DFrac.discard o sy ∗ (⌜sy = true⌝ ∨ bModeTag γ none)`); `defragFldOk_intro` takes the tag (`NewAlloc`, at
+    `md.tagOf.isSome`). A new positive conjunct of `isBackendS`, and so of the bootstrap posts, produced by the proved
+    `New` only.
+- **The swap's read in either mode (`swap_readBeginM`, finding 2).** During the swap, the copy's read `Begin`
+  (`defragdb`'s, `catchUpDefrag`'s) in crash mode reads through the commit invariant's swapping case (bbolt's other half
+  in its record, `dbSwapRec`), under `notCrashed`, as `beginGlue_DBBeginK` does in the live case; in plain mode the
+  swapper's whole state as before. Its error post gives the state back under `|NC={⊤}=>`.
+- **The mark's laws in either mode** (`DefragMark.lean`): `dmark_armObs`, `dmark_begin`, `dmark_clear`,
+  `dmark_swapFacts` over `cmtInvMH … md` (crash forms open the crash commit invariant under `notCrashed`, the record's
+  data by `dbCrashKeep_take`/`_putSame`); `dmark_begin`'s error post under `|NC={⊤}=>`; `dmark_swapFacts` over
+  `swpHeld`. Internal (no spec of a Go function).
+- **As built (two differences from the record above, neither a spec change beyond it):**
+  - The specs take the path claim as `dfPathC γ md path J`, `dfPath` with the crash hook under `onFs` (`DefragHook`):
+    the `defrag*` specs take no file-extension instances, and `dfPath` is stated at them. `dfPathC_eq` makes it
+    `dfPath` once the instances are in scope (the proofs get them from `theFs`, as before).
+  - `swap_readBeginM` was not written: during the swap the swapper holds its own half of bbolt's state in either mode
+    (`swap_enter_invM`), and bbolt's read `Begin` at `nc = false` takes any fraction, so the copy's and the catch-up's
+    `Begin` are lent that half and open no invariant.
+  - (coordinator-E, #92, 2026-12-19) `defragFldOk`'s new conjunct `⌜sy = true⌝ ∨ bModeTag γ none` is a new positive
+    conjunct of `isBackendS`, which the bootstrap axioms' posts now hand out. It is acceptable because its only
+    producer is the proved `New`, from `hsy`. Every crash caller already supplies `hsy` from `newFileM`'s crash arm (the
+    same `hu` already passed to `kvGlue_OpenC`). So the axioms claim nothing new about the program, only what their
+    callers already establish.
+
+Decision: approved, coordinator-E, #92 (option (C); the 15 fingerprints; `dfPathC`).
