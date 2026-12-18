@@ -31,6 +31,7 @@ import Proof.go_etcd_io.bbolt.Inv.TxSize
 import Proof.go_etcd_io.bbolt.Inv.TxFit
 import Proof.go_etcd_io.bbolt.Inv.TxLe
 import Proof.go_etcd_io.bbolt.Inv.Loan
+import Proof.go_etcd_io.bbolt.Inv.LoanRb
 import Proof.go_etcd_io.bbolt.Inv.WrSlot
 
 @[expose] public section
@@ -668,6 +669,32 @@ theorem putLoan_done (E : CoPset) (tx : Loc) (γ : BoltName) (v : GoSlice) (dv :
     (vb : GoString) (hE : ↑γ.ns ⊆ E) :
     txDone (GF := GF) tx ∗ putLoan tx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb := by
   unfold txDone putLoan; exact putLoanDef_done _ _ E tx v dv vb hE
+
+/-- **A write transaction that can only be rolled back** (2026-12-18, #92; ledger "bbolt's loan
+law"): a whole writer whose loans may have come back to their lenders (`putLoan_rb`) before its
+`Rollback` (`Tx.Rollback.spec`'s `rb` arm), as etcd's `defragdb` does (its deferred `tx.Rollback()`
+of the transaction the values were read from runs before the writer's): bbolt's writer `Rollback`
+drops its nodes without reading the borrowed values. No other operation takes it. -/
+@[no_expose] def boltTxRb [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName)
+    (T : TxView) : IProp GF :=
+  boltTxRbDef (bnsOf γ.gs γ.lvl) γ.ns tx T
+
+/-- **A whole writer becomes rollback-only.** -/
+theorem boltTx_rb (tx : Loc) (γ : BoltName) (T : TxView) (hrw : T.rw = true) :
+    boltTx (GF := GF) tx γ 1 T ⊢ boltTxRb tx γ T := by
+  unfold boltTx boltTxRb; exact boltTxDef_rb _ _ tx T hrw
+
+/-- A rollback-only transaction is a writer. -/
+theorem boltTxRb_rw (tx : Loc) (γ : BoltName) (T : TxView) :
+    boltTxRb (GF := GF) tx γ T ⊢ ⌜T.rw = true⌝ := by
+  unfold boltTxRb; exact boltTxRbDef_rw _ _ tx T
+
+/-- **A `Put`'s value comes back from a rollback-only writer** (its loans can be given back one by
+one, before its `Rollback`). -/
+theorem putLoan_rb (tx : Loc) (γ : BoltName) (T : TxView) (v : GoSlice) (dv : DFrac)
+    (vb : GoString) :
+    boltTxRb (GF := GF) tx γ T ∗ putLoan tx γ v dv vb ⊢ v ↦*{dv} vb ∗ boltTxRb tx γ T := by
+  unfold boltTxRb putLoan; exact putLoanDef_rb _ _ tx T v dv vb
 
 /-- **A bucket handle's `FillPercent` field** (exported, written by clients: the backend's
 `0.9`), of any handle the transaction gave out, current or not, with the whole transaction: read,

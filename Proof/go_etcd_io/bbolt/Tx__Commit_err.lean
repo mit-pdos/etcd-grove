@@ -1082,7 +1082,8 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
                 ⟨Xt.v, _, true, true, rfl, Or.inl rfl,
                   ⟨fun _ => by show wg.ms ≠ none; rw [hms]; simp, fun _ => rfl⟩, fun _ => rfl⟩
                 $$ [Hw Hwl Hrwl Hcls Hagr Hstq] as ⟨Hdone, Hcld, Hch5, Hwrq⟩
-              · unfold wtxEnd
+              · iapply wtxEnd_rb
+                unfold wtxEnd
                 iframe #
                 isplitl [Hw]
                 · ileft; iexact Hw

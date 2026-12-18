@@ -6,6 +6,7 @@ cross-unit contract). Proved by U5; used by U5 (`Rollback`), U10 (`Commit`, `rol
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
+public import Proof.go_etcd_io.bbolt.Inv.LoanRb
 public import Proof.go_etcd_io.bbolt.Inv.WrSlot
 
 @[expose] public section
@@ -37,13 +38,15 @@ database's under `statlock`; the transaction is done. The `commitHandlers` field
 (maintainer 12, item 2: `close` never writes it, and `Commit`'s handler loop reads it after
 `close`). R4-A: the writer's share `q` of the writer right is given back (`boltWrDef K.B q false`),
 with its record (`txWrDef`); (2026-12-17, the mapping flag) the flag set iff the mapping is intact (`wl`) and
-the share whole. -/
+the share whole. (2026-12-18, #92) The writer's loan ledger given back (`wtxEndRb`: `close` never reads
+the borrowed values; `wtxEnd_rb` from `wtxEnd`), so that a writer whose loans came back before its
+`Rollback` (`boltTxRb`) closes too. -/
 abbrev Tx.close_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (X : WX) (ws : WSt) (w : WDb),
   (∃ v wt pb wl, ws = (some v, some wt, pb, wl) ∧
     (pb = true ∨ w.fl.pending !! W64 (wt : Int) = none) ∧ (wl = true ↔ w.ms ≠ none) ∧
     (wl = true → v = X.v)) →
-  {{ wtxEnd (GF := GF) K tx r X ws w }}
+  {{ wtxEndRb (GF := GF) K tx r X ws w }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"close")) (Val #()))
   {{ RET #(); txDoneDef tx ∗ txClosedDef tx ∗ tx.[Tx, go!"commitHandlers"] ↦ X.t.t.commitHandlers' ∗
       ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false (ws.2.2.2 && decide (q = 1)) }}

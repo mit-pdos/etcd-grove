@@ -34,10 +34,12 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- `tx.Rollback()` of a live transaction (all of it): closed, nothing committed; a read
 transaction gives back the caller's `levelTok γ.lvl`, a writer its share of the writer right, unsynced (`txWr`,
 `boltWr γ q false`, R4-A). (2026-12-17, `c = true`) Of a writer already closed by its `Commit` (`txClosed`):
-it returns an error (`ErrTxClosed`) and changes nothing. -/
+it returns an error (`ErrTxClosed`) and changes nothing. (2026-12-18, `rb = true`) Of a rollback-only
+writer (`boltTxRb`: its loans given back, `putLoan_rb`): as a writer's. -/
 abbrev Tx.Rollback.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView) (c : Bool),
-  {{ if c then txClosed (GF := GF) tx else boltTx (GF := GF) tx γ 1 T }}
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView) (c rb : Bool),
+  {{ if c then txClosed (GF := GF) tx
+     else if rb then boltTxRb (GF := GF) tx γ T else boltTx (GF := GF) tx γ 1 T }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
   {{ (err : GoInterface), RET #err;
       if c then txClosed tx
