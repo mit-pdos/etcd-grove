@@ -274,8 +274,9 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
       iframe Hl
       iexists D
       iframe Hp HpinLc
+    icases runFileB_init g γo i d.prov γc ρ $$ [$Hpin $Htok] with ⟨Hpin, Htok⟩
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpin Hps Htok Htk Hc1 Hc2 Hc3 Hroot
-    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => hn1 h hpre⟩
+    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, rfl, fun h => hn1 h hpre⟩
     isplitl [Hfr]
     · rw [← hD0]; iexact Hfr
     iexists (d.prov, some D); iexact Hpv
@@ -367,11 +368,11 @@ theorem dataBorn_finalize_stage_sel (c : DataNU) (img : GooseLocalGS GF → w64 
   icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
     #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
     Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-  isimp only [runPinB] at Hpin
+  isimp only [runFileB] at Hpin
   icases Hpin with ⟨Hlive, HpinR⟩
   have hreq := hf.2.2.2.2.1
-  obtain ⟨rfl, rfl, hprov, rfl⟩ : γt = γt' ∧ i0 = i0' ∧ r = d.prov ∧ γc = γc' := by
-    simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.1, hreq.2.2.1, hreq.2.2.2⟩
+  obtain ⟨rfl, hprov, rfl⟩ : γt = γt' ∧ r = d.prov ∧ γc = γc' := by
+    simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.2.1, hreq.2.2.2⟩
   imod backend.cmtInvKc_updKB_open γB P W Pk i0 (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
       (pendingOut ρ γc) gic gout γt Hk Pr q
       (⊤ \ ↑dataBN) hsubCmt
@@ -404,11 +405,11 @@ theorem dataBorn_finalize_stage_sel (c : DataNU) (img : GooseLocalGS GF → w64 
     isimp only [dataBodyB]
     iframe Hv2 Htr Hsn Hfl
     isplitr; · ipureintro; exact hpr
-    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+    iexists R, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
     isplitr
-    · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov], by decide⟩
-    isimp only [runPinB]; iframe Hlive HpinR
+    · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov]; rfl, by decide⟩
+    isimp only [runFileB]; iframe Hlive HpinR
   imodintro
   iframe Hv Ho Hnc Hlb2
 
@@ -460,11 +461,11 @@ theorem dataBorn_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-    isimp only [runPinB] at Hpin
+    isimp only [runFileB] at Hpin
     icases Hpin with ⟨Hlive, HpinR⟩
     have hreq := hf.2.2.2.2.1
-    obtain ⟨rfl, rfl, hprov, rfl⟩ : γt = γt' ∧ i0 = i0' ∧ r = d.prov ∧ γc = γc' := by
-      simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.1, hreq.2.2.1, hreq.2.2.2⟩
+    obtain ⟨rfl, hprov, rfl⟩ : γt = γt' ∧ r = d.prov ∧ γc = γc' := by
+      simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.2.1, hreq.2.2.2⟩
     imod backend.cmtInvKc_updKB_open γB P W Pk i0 (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk Pr q
         (⊤ \ ↑dataBN) hsubCmt
@@ -501,11 +502,11 @@ theorem dataBorn_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
       isimp only [dataBodyB]
       iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
-      iexists R0, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+      iexists R0, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl
       iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
       isplitr
-      · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov], by decide⟩
-      isimp only [runPinB]; iframe Hlive HpinR
+      · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov]; rfl, by decide⟩
+      isimp only [runFileB]; iframe Hlive HpinR
     imodintro
     iframe Hv Ho Hnc HR Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]

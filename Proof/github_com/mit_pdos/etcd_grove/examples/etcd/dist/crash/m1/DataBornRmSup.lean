@@ -59,16 +59,16 @@ instance runCapB_persistent [HeapGS .hasLC GF] (owner : Option GName) (γc : GNa
     Persistent (runCapB (GF := GF) owner γc a) := by
   cases owner <;> simp only [runCapB] <;> infer_instance
 
-private theorem runCapB_read (L : GooseLocalGS GF) (g : DataGB) (γt : GName) (i : Ino)
+private theorem runCapB_read (L : GooseLocalGS GF) (g : DataGB) (opened : Ino) (γt : GName) (i : Ino)
     (p : Option Nat) (γc : GName) (owner : Option GName) (a : Nat) :
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    runPinB (GF := GF) g γt i p γc owner ∗ runCapB owner γc a ⊢
-      runPinB g γt i p γc owner ∗ monoNatLbOwn γc a := by
+    runFileB (GF := GF) g opened γt i p γc owner ∗ runCapB owner γc a ⊢
+      runFileB g opened γt i p γc owner ∗ monoNatLbOwn γc a := by
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
   cases owner with
   | none => exact .rfl
   | some ρ =>
-    simp only [runPinB, runCapB]
+    simp only [runFileB, runCapB]
     iintro ⟨⟨Hl, Hp⟩, H⟩
     icases H with (#Hr | #Hlb)
     · iunfold srvLive at Hl
@@ -102,7 +102,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
     Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   have hr : r.2.2.2 = γc := by rw [hf.2.2.2.2.1]
   rw [hr]
-  icases runCapB_read L g γt i0 d.prov γc owner a $$ [Hpk $Hlb] with ⟨Hpk, #Hcap⟩
+  icases runCapB_read L g r.2.1 γt i0 d.prov γc owner a $$ [Hpk $Hlb] with ⟨Hpk, #Hcap⟩
   · iexact Hpk
   ihave Hfr := floorCeilB_mono γf γc u (max u a) (Nat.le_max_left u a) $$ Hfr
   imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hfr Hcap Hnz with ⟨Hfr, #Hf⟩

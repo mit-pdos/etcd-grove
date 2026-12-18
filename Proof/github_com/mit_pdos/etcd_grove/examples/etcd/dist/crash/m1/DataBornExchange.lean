@@ -101,6 +101,50 @@ theorem runMovedPinB_for_move (g : DataGB) (r : GName × Ino × Option Nat × GN
   imodintro
   iapply Hback $$ %next Hi
 
+/-- The running state can be closed at the replacement inode without
+changing the phase in the ticket or recovering an exchange token. -/
+theorem runFileB_moved (g : DataGB) (r : GName × Ino × Option Nat × GName)
+    (ρ γi : GName) (cur : Ino) (L : GooseLocalGS GF) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    runMovedPinB (GF := GF) g r ρ γi cur ⊢
+    runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  simp only [runMovedPinB, runFileB, runTokenB]
+  iintro ⟨#Hp, Hi, Hl, Ht⟩
+  iframe Hl Ht
+  iright
+  iexists γi
+  iframe Hi
+  iExactEq Hp; rfl
+
+/-- Prepare the selected row for defrag. An original record funds the
+exchange. An exchanged record already holds its share under its registered
+name, which the caller must match to the installed backend. -/
+theorem runFileB_select (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (ρ : GName) (cur : Ino)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (WLb : Nat → IProp GF)
+    (E : CoPset) (hE : (↑backend.inoMN : CoPset) ⊆ E) (hH : (↑dataHNB : CoPset) ⊆ E) :
+    letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+    dataHandB c img L γf WLb g ∗ runWriterB c L γf g.γb r γB (some ρ) ∗
+      backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
+      runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) ⊢
+    |={E}=> ∃ γi : GName, runMovedPinB g r ρ γi cur := by
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  simp only [runFileB, runTokenB]
+  iintro ⟨#Hhand, #Hw, #Hp, ⟨Hl, Hpin⟩, Ht⟩
+  icases Hpin with (⟨%he, Hq, Hrec⟩ | ⟨%γi, #Hpin, Hi⟩)
+  · subst cur
+    imod runWriterB_exchange c L γf g r γB ρ img WLb E hE hH $$ [Hl Hq Hrec Ht] with Hm
+    · isimp only [runPinB, tokQ]; iframe Hhand Hw Hp Hl Hq Hrec Ht
+    imodintro
+    iexists γB.db.ino
+    iexact Hm
+  imodintro
+  iexists γi
+  iunfold runMovedPinB
+  iframe Hi Hl Ht
+  iExactEq Hpin; rfl
+
 end mode
 
 end Skel
