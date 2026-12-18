@@ -1007,6 +1007,37 @@ theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
 instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
   unfold srvBeRO; infer_instance
 
+/-- (#92 row 6b-1, ledger 2026-12-19 "row 6 stage 6b-1") **The namespace of the server's defragmentation cell.** -/
+def srvDfN : Namespace := nroot .@ "srvDefrag"
+
+/-- (#92 row 6b-1) **The server's defragmentation cell, closed to defragmentation** (persistent): the cell's quarter of
+the current backend's ghost variable `γbe`, at the current backend. What every `NewServer*` allocates at `bemu`'s
+`init_RWMutex` in 6b-1 (crash mode keeps it until 6d); `applySnapshot`'s swap takes the quarter and puts it back at
+the new backend. The cell open to defragmentation, `srvDfCell` (`SrvDfCell.lean`), comes to plain mode in 6b-2. -/
+def srvDfOff (γbe : GName) : IProp GF :=
+  inv srvDfN iprop(∃ d : mvcc.KBReal, dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey d))
+
+instance srvDfOff_persistent (γbe : GName) : Persistent (srvDfOff (GF := GF) γbe) := by
+  unfold srvDfOff; infer_instance
+
+/-- (#92 row 6b-1) **The server's defragmentation cell, as `bemuP` holds it** (persistent): in 6b-1 the closed cell
+(`srvDfOff`); 6b-2 adds the plain cell `srvDfCell` as an alternative. Kept in `bemuP` so that a reader after `RLock`
+and a writer after `Lock` have it without a carrier. -/
+def srvDfIn (_s : Loc) (γbe _γlv : GName) : IProp GF := srvDfOff γbe
+
+instance srvDfIn_persistent (s : Loc) (γbe γlv : GName) : Persistent (srvDfIn (GF := GF) s γbe γlv) := by
+  unfold srvDfIn; infer_instance
+
+/-- (#92 row 6b-1) **The closed cell, allocated** from the cell's quarter of `γbe`. -/
+theorem srvDfIn_alloc (s : Loc) (γbe γlv : GName) (d : mvcc.KBReal) (Eu : CoPset) :
+    dghostVar (GF := GF) γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ={Eu}=∗ srvDfIn s γbe γlv := by
+  iintro Hg
+  unfold srvDfIn srvDfOff
+  imod inv_alloc srvDfN Eu iprop(∃ d : mvcc.KBReal, dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey d))
+    $$ [Hg] with #Hi
+  · inext; iexists d; iexact Hg
+  imodintro; iexact Hi
+
 /-- `s.bemu`'s lock invariant at fraction `q`: `s.be` at half the fraction, holding the real
 backend `d`, the current backend's ghost variable `γbe` at `d` at half the fraction, and
 `d`'s persistent facts (`srvBeRO`). (D22 receiver epochs, S7b, 2026-10-23: the other half of `s.be`
@@ -1019,11 +1050,13 @@ variable at its key `bkKey d`, as `srvBeOwn`.) (2026-12-05, `/version`'s item 1,
 `bkRPool_intro`'s), for a reader's read transaction (`StorageVersion`'s, stage C); or, once `Cleanup` closed `d`
 under the write side, the closed case: the live flag `γlv` at `true` (persistent), which a part of the flag at
 `false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
-callers). The option B of coordinator-E's #85 7434609142. -/
+callers). The option B of coordinator-E's #85 7434609142. (#92 row 6b-1, ledger 2026-12-19 "row 6 stage 6b-1") The
+ghost variable at a quarter of the fraction (until then half): the other quarter is the server's defragmentation
+cell's, whose persistent fact (`srvDfIn`) is here too. -/
 def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
-    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗
-    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true))
+    dghostVar γbe (DFrac.own q.half.half) (bkKey d) ∗ srvBeRO d ∗
+    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true) ∗ srvDfIn s γbe γlv)
 
 /-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
 `γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
@@ -2168,6 +2201,10 @@ theorem idClaim_agree_entry (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ
 /-! ### The write budget backed by time receipts (D19b) -/
 
 def srvWTN : Namespace := nroot .@ "srvWT"
+
+/-- (#92 row 6b-1) The defragmentation cell's namespace is outside the write budget's. -/
+theorem srvDfN_srvWTN : (↑srvDfN : CoPset) ⊆ ⊤ \ ↑srvWTN :=
+  mask_ndot_ne' nroot "srvDefrag" "srvWT" (by decide)
 
 -- (S7b) for a later over an existential backend in the budget's invariant
 -- (S1) `backend.DBNames` is bbolt's `BoltName`, which derives `Inhabited` (`backend.BNames`'s instance: `InvApply.lean`)

@@ -1936,9 +1936,14 @@ theorem NewServer.wp_proofRCore
   icases (typedPointsto_dfractional (GF := GF) (srvBeAddr s) (srvBeIface d.be)).dfractional
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) |>.1 $$ [be] with ⟨be, beA⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact be
+  -- (#92 row 6b-1) `bemu`'s half of `γbe`: a quarter `bemuP`'s, a quarter the defragmentation cell's (closed)
+  icases (dghostVar_split (GF := GF) γbe (bkKey ({ d with cm := true } : mvcc.KBReal))
+      (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)) $$ [Hγbm] with ⟨Hγbm, HγbD⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbm
+  imod srvDfIn_alloc s γbe γlv ({ d with cm := true } : mvcc.KBReal) ⊤ $$ HγbD with #HdfIn
   imod sync.init_RWMutex (bemuP s γbe γlv) (E := ⊤) (srvBemuAddr s) $$ [be Hγbm HoB] bemu with Hbmslots
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
-    iframe be Hγbm
+    iframe be Hγbm HdfIn
     isplitr [HoB]
     · iunfold srvBeRO
       iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), (fun _ => iprop(True))

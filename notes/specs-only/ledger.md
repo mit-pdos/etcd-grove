@@ -61889,3 +61889,59 @@ GONE, through `backend.BNames` (the new field `dfk`): `bootstrap.wp_proofOne`/`w
 (not re-recorded). No crash or m1 file touched.
 
 Decision: built as approved; the fingerprints await coordinator-E's re-record approval.
+
+### 2026-12-19, #92 row 6 stage 6b-1: `bemuP`'s quarter, the cell `srvDfCell`, `dfLend` keeping the key (RECORD, before the edits; branch `defrag-6b/2026-12-19`)
+
+Approved by coordinator-E (#92, 2026-12-19): 6b split; 6b-1 is `bemuP`'s quarter, the cell with four states and an
+internal ghost variable `γs`, writers refuting the lent state through `s.be`, `dfLend` keeping the key, and
+`srvDfCell_lend`. The temporary-name carve (`snapDirOwnAt` excluding `defragTmpNames`) is audited separately and is
+NOT applied here. Proof definitions and proved specs only; no `Spec/` statement of an axiom changes, no trusted text.
+The untrusted choices, each before its edit:
+
+- **`bemuP`'s quarter.** `bemuP s γbe γlv q` holds `γbe` at `q.half.half` (was `q.half`). The freed quarter is the
+  cell's: `applySnapshot`'s swap gathers `bemuP 1`'s ¼, `srvBeOwn`'s ¼, `srvWTPool`'s ¼ and the cell's ¼.
+- **Where the cell's persistent fact lives: in `bemuP` itself** (a conjunct `srvDfIn s γbe γlv`, persistent), not in
+  `isServerReadM` as §6.2 proposed. Every holder of `bemu` (a reader after `RLock`, a writer after `Lock`) then has the
+  cell without a new carrier: no walk, `applyAll`, `run` or `Cleanup` spec text has to carry it (the B5/B6 ripple for
+  the cell disappears), and 6c's `Defragment` reads it from `bemuP rfrac`. Two cells cannot coexist (each holds a
+  quarter of `γbe`), so the existential is harmless.
+- **6b-1's `srvDfIn` is the closed-to-defragmentation cell only**: `srvDfOff γbe := inv srvDfN (∃ d, dghostVar γbe ¼
+  (bkKey d))`, allocated at `bemu`'s `init_RWMutex` by every `NewServer*` (plain and crash, through one shared lemma
+  `srvDfIn_alloc`). Reason: 6b-1 changes no writer's protocol, and the swap can keep a cell only if it can close it at
+  the new backend; the plain cell's free state needs the new backend's `srvBeDf` and pieces, which the writers give
+  in 6b-2. 6b-2 widens `srvDfIn` to `srvDfOff γbe ∨ ∃ path γs, srvDfCell …` and the plain producers allocate the plain
+  cell. Crash mode keeps the closed cell until 6d (as approved).
+- **The cell `srvDfCell s γbe γlv γs path Tn`** (new defs module `SrvDfCell`, beside `InvApplier`):
+  `inv srvDfN (∃ d, dghostVar γbe ¼ (bkKey d) ∗ (A ∨ L ∨ W ∨ C))`, `γs` a ghost variable of `Bool`:
+  - **A, free:** `srvBeDf d path ∗ dghostVar γs 1 false ∗ (∃ J, bPathQ d.γB.db path 1 J) ∗ Tn`;
+  - **L, lent:** `srvBeDf d path ∗ dghostVar γs ½ true ∗ dfKey d.γB ∗ srvBeAddr s ↦{rfrac/2} srvBeIface d.be` (the
+    reader's whole share of `s.be`: `RLock` gives `bemuP rfrac`, a fixed fraction, so the lent state needs no
+    existential fraction);
+  - **W, writing:** `dghostVar γs ½ false ∗ ∃ v, srvBeAddr s ↦ v` (the whole field; the writer holds the other half
+    of `γs` and the pieces);
+  - **C, closed:** `dghostVar γlv DFrac.discard true`.
+  `srvBeDf d path` (persistent): `isBackendS`, `cmtInvMH … .plain`, `bModeTag d.γB none`, `defragKeysOk`, `bFile`
+  at `mvccW gx`, in A and L (a second `Defragment` while one is lent still needs `Defrag`'s facts; W and C need none, so
+  a writer's swap does not need the new backend's facts until it frees the cell).
+  - `Tn : IProp GF` is the slot for the `db.tmp.*` names, a parameter: 6b-2 fills it after the audit.
+    `srvDfCell_lend` takes its two conversion laws as premises (`Tn ⊢ ∃ j h, dfgDir path j h`,
+    `∀ j h, dfgDir path j h ⊢ Tn`).
+- **Exclusion.** Lender against lender: the key (two `token`s). Lender against a writer: `s.be` (W holds all of it,
+  the lender a part; a writer under `Lock` holds both halves against L's part), never `γbe` (`Cleanup.spec` holds an
+  arbitrary `dq` of it). Lender against closed: the lender's share of the live flag at `false`. The return step
+  recognises its own lend by `γs`: its half at `true` refutes A (whole `γs`) and W (`false`), and its live-flag share
+  refutes C.
+- **`dfLend` keeps the key** (`DefragOk`): `□ (dfKey γ -∗ L ={⊤}=∗ ∃ J j h, dfPathC γ md path J ∗ dfgDir path j h ∗
+  (dfPathOut γ md path J -∗ (∃ h', dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L))`. The first step consumes the key and the
+  return step gives it back, so a lent cell can hold it. Old `dfLend` ⊢ new (the old return's key argument is captured
+  by the new return), so `defrag.spec`/`Defrag.spec`, whose text is unchanged, ask less of the caller: stronger.
+- **`srvDfCell_lend`**: for the cell's reader with `L := srvBeAddr s ↦{rfrac/2} srvBeIface d.be ∗ dghostVar γbe qg
+  (bkKey d) ∗ dghostVar γlv ql false`, `srvDfCell … ⊢ dfLend d.γB .plain path L`. The `γbe` part agrees the reader's
+  `d` with the cell's; it and the live-flag part stay in the lender's return closure with `γs`'s half.
+- **Polarity.** `bemuP` is reached by `monitorStorageVersion.implOk` (through `srvSVRes`) and `Serve_dist`
+  (`memberUpL`, negative), inside `ownRWMutex`'s invariant (mixed): a reader gets and returns a quarter of `γbe` in
+  place of a half, and a persistent fact of the cell. The producer of every `bemuP` is `NewServer*`'s proof
+  (`init_RWMutex`), which allocates the cell; the monitor's code only returns what `RLock` gave.
+
+Decision: approved (coordinator-E, #92; 6b-1 as split), the placement of the cell's fact in `bemuP` and 6b-1's closed
+cell being this record's untrusted choices.

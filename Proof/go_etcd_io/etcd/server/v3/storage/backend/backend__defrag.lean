@@ -50,13 +50,13 @@ theorem backend.backend.defrag.wp_proof
   wp_apply sync.Mutex.wp_Lock $$ [$Hmx] as ⟨Hown, Hres, Hkey⟩
   -- (#92 row 6a) the caller's lend, at `defragMu`'s key: the path claim and the temporary names
   iunfold dfLend at Hlend
-  imod Hlend $$ Hkey HL with ⟨Hkey, %J, %j, %h, Hpath, Hdir, Hback⟩
+  imod Hlend $$ Hkey HL with ⟨%J, %j, %h, Hpath, Hdir, Hback⟩
   try wp_auto
   cases nb
   · try wp_auto
     wp_apply (hB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Hdir]
       as %err ⟨Hopen, Hres, Hpath, Hdir⟩
-    imod Hback $$ Hkey Hpath Hdir with ⟨Hkey, HL⟩
+    imod Hback $$ Hpath Hdir with ⟨Hkey, HL⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
     try wp_auto
@@ -65,7 +65,7 @@ theorem backend.backend.defrag.wp_proof
   · try wp_auto
     wp_apply (hNB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hres $Hpath $Hbf $Hdir]
       as %err ⟨Hopen, Hlt, Hres, Hpath, Hdir⟩
-    imod Hback $$ Hkey Hpath Hdir with ⟨Hkey, HL⟩
+    imod Hback $$ Hpath Hdir with ⟨Hkey, HL⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
     try wp_auto

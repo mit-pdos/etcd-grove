@@ -2318,9 +2318,14 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HmB, HmrB⟩
     ipureintro; exact Hci0
+  -- (#92 row 6b-1) `bemu`'s half of `γbe`: a quarter `bemuP`'s, a quarter the defragmentation cell's (closed)
+  icases (dghostVar_split (GF := etcdDistGF) γbe (bkKey ({ d with cm := true } : mvcc.KBReal))
+      (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)) $$ [Hγbm] with ⟨Hγbm, HγbD⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbm
+  imod srvDfIn_alloc s γbe γlv ({ d with cm := true } : mvcc.KBReal) ⊤ $$ HγbD with #HdfIn
   imod sync.init_RWMutex (bemuP s γbe γlv) (E := ⊤) (srvBemuAddr s) $$ [be Hγbm HoB] bemu with Hbmslots
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
-    iframe be Hγbm
+    iframe be Hγbm HdfIn
     isplitr [HoB]
     · iexact HroR
     -- (2026-12-05, `/version`'s item 1) `bemu`'s open share, the pool's freed one (`boot_storage`'s)

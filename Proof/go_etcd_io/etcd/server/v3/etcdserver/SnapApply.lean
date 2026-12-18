@@ -133,7 +133,7 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
   iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
+  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1, #Hdf⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -, Hlh, Hub⟩
   icombine Hg1 Hg2 gives %Hag
@@ -159,7 +159,19 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   icombine Hg2 Hg3 as Hg23
   rw [← Hk2]
   icombine Hg1 Hg23 as Hg
-  imod lc_fupd_elim_later (E := ⊤ \ ↑srvWTN) $$ Hlc Hrt with Hrt
+  -- (#92 row 6b-1) the defragmentation cell's quarter of `γbe` (`bemuP` holds a quarter since)
+  iunfold srvDfIn at Hdf
+  iunfold srvDfOff at Hdf
+  have Hdisj := srvDfN_srvWTN
+  iinv Hdf with ⟨%d4, >Hg4⟩ Hclose4
+  icombine Hg Hg4 gives %Hag4
+  obtain ⟨-, Hk4⟩ := Hag4
+  rw [← Hk4]
+  icombine Hg Hg4 as Hg
+  have hq1 : (1 : Qp).half.half + (1 : Qp).half + (1 : Qp).half.half = 1 :=
+    Subtype.ext (by simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind)
+  rw [hq1]
+  imod lc_fupd_elim_later (E := (⊤ \ ↑srvWTN) \ ↑srvDfN) $$ Hlc Hrt with Hrt
   icases Hrt with (Hrt | ⟨%q, Hq, -⟩)
   rotate_left
   · iexfalso
@@ -175,6 +187,11 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   icases (dghostVar_split (GF := GF) E.γbe (bkKey d') (DFrac.own (1 : Qp).half.half)
       (DFrac.own (1 : Qp).half.half)) $$ [Hg] with ⟨HgA, HgW⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hg
+  icases (dghostVar_split (GF := GF) E.γbe (bkKey d') (DFrac.own (1 : Qp).half.half)
+      (DFrac.own (1 : Qp).half.half)) $$ [Hgm] with ⟨Hgm, HgD⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hgm
+  imod Hclose4 $$ [HgD] with -
+  · inext; iexists d'; iexact HgD
   imod Hclose $$ [Ha HgW Hc Hrt'] with -
   · inext
     iexists a, d'
@@ -195,7 +212,9 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   iunfold bemuP
   iexists d'
   iframe Hb1 Hgm Hro'
-  ileft; rw [bemuP_QpMul_one]; iexact HoN
+  isplitl [HoN]
+  · ileft; rw [bemuP_QpMul_one]; iexact HoN
+  iunfold srvDfIn; iunfold srvDfOff; iexact Hdf
 
 /-- A caller retaining both quarters recovers the original full loan. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
