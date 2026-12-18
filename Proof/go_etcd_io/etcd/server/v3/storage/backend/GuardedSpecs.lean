@@ -194,7 +194,7 @@ theorem isBackendG_dbFile (G : Data → IProp GF) (γ : BNames) (P : BParams) (W
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %HkC, #Hb⟩
   iunfold isBackendSG at Hb
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf, -⟩, -⟩
   iexists db, path
   iframe #
 
@@ -234,7 +234,7 @@ theorem isBackendG_cmtInvE (G : Data → IProp GF) (γ : BNames) (P : BParams) (
   unfold isBackendG
   iintro ⟨%Pkh, %Sv, %Hk, #Hb⟩
   iunfold isBackendSG at Hb
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf⟩, -, -, #Hc⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%path, -, #Hf, -⟩, -, -, #Hc⟩
   isplitr
   · iexists Pkh, Hk
     iexact Hc
@@ -251,7 +251,7 @@ theorem isBackendSG_cmt (G : Data → IProp GF) (γ : BNames) (P : BParams) (W P
   iintro ⟨#Hb, #Ht⟩
   iunfold isBackendSG at Hb
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', -, -, -, -, #Hh, -, -, #Hhs, #Hgb, -, -, -, -, -, -, -, -, -,
-    ⟨%path, -, #Hf⟩, -, -, #Hc⟩
+    ⟨%path, -, #Hf, -⟩, -, -, #Hc⟩
   icombine Ht Ht' gives %Heq
   subst Heq
   iexists h

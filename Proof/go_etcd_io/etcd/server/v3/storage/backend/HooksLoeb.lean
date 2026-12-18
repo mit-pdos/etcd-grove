@@ -49,7 +49,7 @@ def isBackendNH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (h : GoI
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γ.db b) ∗
-    bDB γ db ∗ ⌜P.Wf⌝ ∗ (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path) ∗
+    bDB γ db ∗ ⌜P.Wf⌝ ∗ (∃ path : GoString, bFile γ path ∗ dbFile db γ.db path ∗ defragMuOk γ P b) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
     -- (I-B; D67 step 1b) the client's law of the committed hook keys

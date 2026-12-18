@@ -390,7 +390,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   -- (7) the swap's advance: the new generation, the commit invariant open again
   have hl0' : γn.lvl = 0 := by rw [hnl, ← hgf.2.2]; exact hl0
   imod swap_advance γ P W Pk db' γn inew Dc hnns hnl hl0' $$ [$Hcmt $Hopn $Hc1 $Hc2 $Hsw $Hhist $Hdb' $Hnst
-    Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq, %mk, Hmk⟩
+    Hino1 $Hinon $Hncl] with ⟨%gd', %hgd', #Hga', Hopn, Hown, Hgq⟩
   · iexact Hino1
   -- `b.db`, whole, for the store
   ihave Hdbw : bF go!"db" b ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} gd.db $$ [Hdb1 Hdb2]
@@ -479,11 +479,13 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   iframe HQ Hopts Hopn Hpath Hfree
   isplitr
   · ipureintro; rfl
-  iexists db'
-  iframe Hdb1 Hgq Hdb2
-  iexists gd', mk
-  iframe Hmk
-  ipureintro; exact hgd'.1
+  -- (2a-bis B1) `b.mu`'s guard and `defragMu`'s resource at the new generation, an eighth of `genCur` each
+  ihave Hgq2 : genCurAt γ.db ((1 : Qp).half.half.half + (1 : Qp).half.half.half) db' $$ [Hgq]
+  · rw [eighth_add_eighth]; iexact Hgq
+  icases (genCurAt_split γ.db (1 : Qp).half.half.half (1 : Qp).half.half.half db').1 $$ Hgq2 with ⟨Hg1, Hg2⟩
+  isplitl [Hdb1 Hg1]
+  · unfold bmGuard; iexists db'; iframe Hdb1 Hg1
+  unfold defragRes; iexists db'; iframe Hdb2 Hg2
 
 end proof
 

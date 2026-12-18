@@ -332,11 +332,15 @@ theorem backend.newBackend.wp_core
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
   -- `b.mu`'s guard and a reader's slot
-  -- (#92 landing 2a) `b.db`: three quarters to `b.mu`'s guard, a quarter to `safeRangeDeleteMu`'s resource (the
-  -- safe-range delete right, initialized with the backend's names: `backend_initGuardedInH`)
+  -- (#92 landing 2a; 2a-bis B1) `b.db`: three quarters to `b.mu`'s guard, a quarter to `defragMu`'s resource
+  -- (`defragRes`, initialized with the backend's names: `backend_initGuardedInH`); the guard's quarter of the
+  -- current generation, an eighth each
   ihave Hdb2 : bF go!"db" «$r0_ptr» ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} db $$ [db]
   · rw [bmQ_one_quarter]; iexact db
   icases (typedPointsto_frac_add _ db (bmQ 1) (1 : Qp).half.half).1 $$ Hdb2 with ⟨Hdbg, Hdbs⟩
+  ihave Hgq2 : genCurAt γv ((1 : Qp).half.half.half + (1 : Qp).half.half.half) db $$ [Hgq]
+  · rw [eighth_add_eighth]; iexact Hgq
+  icases (genCurAt_split γv (1 : Qp).half.half.half (1 : Qp).half.half.half db).1 $$ Hgq2 with ⟨Hgq, Hdfg⟩
   imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
     (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [Hdbg Hgq] mu with Hmus
   · inext; unfold bmGuard; iexists db; iframe Hdbg Hgq
@@ -368,7 +372,7 @@ theorem backend.newBackend.wp_core
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g gd hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu Hdbs]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe
@@ -890,11 +894,15 @@ theorem backend.newBackend.wp_coreGH
     iframe
   ihave #Hmi' : metricsInv «$r0_ptr» $$ []
   · unfold metricsInv; iexact Hmi
-  -- (#92 landing 2a) `b.db`: three quarters to `b.mu`'s guard, a quarter to `safeRangeDeleteMu`'s resource (the
-  -- safe-range delete right, initialized with the backend's names: `backend_initGuardedInH`)
+  -- (#92 landing 2a; 2a-bis B1) `b.db`: three quarters to `b.mu`'s guard, a quarter to `defragMu`'s resource
+  -- (`defragRes`, initialized with the backend's names: `backend_initGuardedInH`); the guard's quarter of the
+  -- current generation, an eighth each
   ihave Hdb2 : bF go!"db" «$r0_ptr» ↦{DFrac.own (bmQ 1 + (1 : Qp).half.half)} db $$ [db]
   · rw [bmQ_one_quarter]; iexact db
   icases (typedPointsto_frac_add _ db (bmQ 1) (1 : Qp).half.half).1 $$ Hdb2 with ⟨Hdbg, Hdbs⟩
+  ihave Hgq2 : genCurAt γv ((1 : Qp).half.half.half + (1 : Qp).half.half.half) db $$ [Hgq]
+  · rw [eighth_add_eighth]; iexact Hgq
+  icases (genCurAt_split γv (1 : Qp).half.half.half (1 : Qp).half.half.half db).1 $$ Hgq2 with ⟨Hgq, Hdfg⟩
   imod sync.init_RWMutex (bmGuard γv «$r0_ptr») (E := ⊤)
     (bF go!"mu" «$r0_ptr») (HPfrac := bmGuard_fractional γv _) $$ [Hdbg Hgq] mu with Hmus
   · inext; unfold bmGuard; iexists db; iframe Hdbg Hgq
@@ -923,7 +931,7 @@ theorem backend.newBackend.wp_coreGH
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g gd hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
-      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu Hdbs]
+      cbuf cbufVersion Hsco Hdco safeRangeDeleteMu defragMu Hdbs Hdfg]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe

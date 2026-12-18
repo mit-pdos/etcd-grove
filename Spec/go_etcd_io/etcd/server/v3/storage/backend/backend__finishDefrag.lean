@@ -15,8 +15,9 @@ Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the ba
 - the swap state `swap_enter_inv` leaves (the old generation `gd`: its history entry, bbolt's state whole at
   `Dc`, `dbRestS`; the batch lock's and `b.mu`'s quarters of `genCur` at `none`, the swapper's half of `swpTok`
   at `Dc`; the batch lock's quarter of the open flag);
-- `b.db` whole at `gd.db`: `b.mu`'s guard's three quarters (`bmQ 1`) and the other quarter (the safe-range
-  delete right's in `defragNonBlocking`; see the ledger, 2026-12-18, "`finishDefrag`");
+- `b.db` whole at `gd.db`: `b.mu`'s guard's three quarters (`bmQ 1`) and the other quarter (`defragMu`'s resource's,
+  `defragRes`: landing 2a-bis, B1; the batch lock's and `b.mu`'s writer's quarters of `genCur` at `none` are, the
+  latter, the guard's eighth and `defragRes`'s eighth, joined by the caller);
 - the path claim on `dbp` (`bPathQ γ.db dbp 1 J`, with `inoCur`'s other half);
 - the temporary database, closed by no one else, its whole writer right, its committed data `Dc` (the copy's
   post), its file `it` at `tdbp` (`nameAtFQ`: the whole claim, the name fits), `tdbp`'s directory `dbp`'s;
@@ -27,10 +28,10 @@ Pre, in plain mode, at the file extension's instances (with `FsNoErrAll`, the ba
   `bDB`, `isDB`), the write transaction `txw` and the read transaction `txr` begun on it at `Dc` and stored, and
   the shared read transaction's fields reset, `Q` (the keep-open stop's resume, `kpOut`, extended by the reset
   fields: what the caller's lock state is rebuilt from).
-Post: `nil`, `Q`, the options back, `b.db` at the new generation `db'` (`b.mu`'s guard re-established: its three
-quarters and its quarter of `genCur` at `db'`; the other quarter at `db'`), the open flag's quarter, the path claim
-on `dbp` (now naming the renamed file), the free name `tdbp`, and the mark's swapper half at the new generation
-(`swap_advance`'s, the mark sub-task's: `swap_enter_inv` took the swapper's half into the commit invariant). Lean-first (no Rocq counterpart).
+Post: `nil`, `Q`, the options back, `b.db` at the new generation: `b.mu`'s whole guard (`bmGuard γ.db b 1`) and
+`defragMu`'s resource (`defragRes`) re-established at it (2a-bis, B1; the mark is not the swap's since B2), the open
+flag's quarter, the path claim on `dbp` (now naming the renamed file) and the free name `tdbp`. Lean-first (no Rocq
+counterpart).
 -/
 module
 
@@ -105,9 +106,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
       (Val #tmpdb)) (Val #tdbp)) (Val #dbp)) (Val #now)) (Val #size1)) (Val #sizeInUse1))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErr bo dqo o ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ bPathQ γ.db dbp 1 J ∗ fileFreeQ tdbp 1 ∗
-      ∃ db' : Loc, bF go!"db" b ↦{DFrac.own (bmQ 1)} db' ∗ genCurAt γ.db (1 : Qp).half.half db' ∗
-        bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db' ∗
-        ∃ (gd' : Gen) (m : Option Data), ⌜gd'.db = db'⌝ ∗ ghostVar γ.dmark (1 : Qp).half ((gd', m) : Gen × Option Data) }}
+      bmGuard γ.db b 1 ∗ defragRes γ P b }}
 
 end spec
 

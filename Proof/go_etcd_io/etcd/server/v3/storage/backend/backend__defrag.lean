@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__defrag.lean` (#92 landing 2a, plain mode):
-`b.defragMu.Lock()` (`defragOk`'s mutex, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
+`b.defragMu.Lock()` (`isBackend`'s mutex, `defragMuOk`, its resource `defragRes`), `b.defragMu.Unlock()` deferred, and the call by
 `b.nonBlockingDefrag` (`defragOk`'s value) to `defragNonBlocking` or `defragBlocking`, through their specs.
 Lean-first (no Rocq counterpart).
 -/
@@ -38,7 +38,11 @@ theorem backend.backend.defrag.wp_proof
   wp_start as ⟨#Hb, Hopen, Hwb, #Hok, Hpath, #Htag, Hdir⟩
   ihave #Hok' := Hok
   iunfold defragOk at Hok'
-  icases Hok' with ⟨%γm, %nb, %bo, %o, #Hnb, #Hmx, -⟩
+  icases Hok' with ⟨%nb, %bo, %o, #Hnb, -⟩
+  -- (#92 landing 2a-bis, B1) `defragMu`'s mutex is `isBackend`'s
+  ihave #Hdm := isBackendS_defragMuOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
+  iunfold defragMuOk at Hdm
+  icases Hdm with ⟨%γm, #Hmx⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto

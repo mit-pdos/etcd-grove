@@ -73,7 +73,7 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         bDB γ db ∗ bFile γ path ∗ dbFile db γ.db path := by
   iintro #Hb
   unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf, -⟩, -⟩
   iexists db, path
   iframe #
 
@@ -540,7 +540,7 @@ theorem fkHalfF_dl (γ : BNames) (P : BParams) {st st' : BSess}
 
 /-- (#92 landing 2a, ledger 2026-12-18) **A safe-range delete sets the batch lock's delete variable to `none`**: in
 crash mode the batch lock holds both halves; in plain mode (`dpdPlain`, agreeing with the backend's tag) the other
-half is the commit invariant's, opened here, where the delete right's share proves the mark unset (`dmarkOkAt_del`,
+half is the commit invariant's, opened here, where the delete right's share proves the mark unset (`dmarkOk_del`,
 or the stopped halves, `dmarkStop_del`). -/
 theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF) (q : Qp) {st st' : BSess} :
@@ -560,7 +560,7 @@ theorem dpdHalf_del (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
       iinv Hc with Hbody Hclose
       iunfold cmtBody at Hbody
       icases Hbody with (⟨%Dc, %dbm, Hh, Hfk0, Hregs, >Hdm⟩ | ⟨>#Hst, >Hds⟩)
-      · imod dmarkOkAt_del γ P dbm Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
+      · imod dmarkOk_del γ P Dc b q o $$ Hdm Hs Hd1 with ⟨Hdm, Hs, Hd1⟩
         imod Hclose $$ [Hh Hfk0 Hregs Hdm] with -
         · inext
           iunfold cmtBody
