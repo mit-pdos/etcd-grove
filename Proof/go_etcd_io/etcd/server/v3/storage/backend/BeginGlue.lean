@@ -98,6 +98,11 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       rotate_left
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
+      -- (#92 landing 2a) not swapping: the reader's share of the current generation is at `some gd`
+      icases Hh with (Hh | ⟨Hsw, -⟩)
+      rotate_left
+      · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+        exact absurd Hag (Option.some_ne_none gd)
       iunfold dbHalf at Hh
       icases Hh with ⟨%nm', Hh⟩
       iunfold dbHalfN at Hh
@@ -123,6 +128,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
           ileft
           iexists Dc
           iframe Hregs Hfk
+          ileft
           unfold dbHalf dbHalfN
           iexists gd.names, gd
           iframe Hc'
@@ -142,6 +148,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
           ileft
           iexists Dc
           iframe Hregs Hfk
+          ileft
           unfold dbHalf dbHalfN
           iexists gd.names, gd
           iframe Hc'

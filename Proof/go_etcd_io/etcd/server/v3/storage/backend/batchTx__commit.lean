@@ -128,6 +128,11 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         · unfold bStopped
           icombine Hopn Hst gives %Hcb
           exact absurd Hcb.2 (by decide)
+        -- (#92 landing 2a) not swapping: the batch lock's share of the current generation is at `some gd`
+        icases Hh with (Hh | ⟨Hsw, -⟩)
+        rotate_left
+        · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+          exact absurd Hag (Option.some_ne_none gd)
         icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
         ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
@@ -149,7 +154,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             ileft
             iexists D
             isplitl [Hh Hhb]
-            · iapply Hhb $$ Hh
+            · ileft; iapply Hhb $$ Hh
             iframe Hregs
             iframe #
           imodintro
@@ -165,7 +170,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             ileft
             iexists S
             isplitl [Hh Hhb]
-            · iapply Hhb $$ Hh
+            · ileft; iapply Hhb $$ Hh
             iframe Hregs
             iframe #
           imodintro
@@ -202,6 +207,11 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         · unfold bStopped
           icombine Hopn Hst gives %Hcb
           exact absurd Hcb.2 (by decide)
+        -- (#92 landing 2a) not swapping: the batch lock's share of the current generation is at `some gd`
+        icases Hh with (Hh | ⟨Hsw, -⟩)
+        rotate_left
+        · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+          exact absurd Hag (Option.some_ne_none gd)
         icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
         ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
@@ -223,7 +233,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             ileft
             iexists D
             isplitl [Hh Hhb]
-            · iapply Hhb $$ Hh
+            · ileft; iapply Hhb $$ Hh
             iframe Hregs
             iframe #
           imodintro
@@ -311,6 +321,10 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
     · unfold bStopped
       icombine Hopn Hst gives %Hcb
       exact absurd Hcb.2 (by decide)
+    icases Hh with (Hh | ⟨Hsw, -⟩)
+    rotate_left
+    · ihave %Hag := genCur_agree γ.db _ _ _ _ $$ [$Hgc $Hsw]
+      exact absurd Hag (Option.some_ne_none gd)
     icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
     ihave %HD := bbolt.boltState_agree gd.names _ _ C Dc $$ [Hs Hh]
     · iframe Hs Hh
@@ -326,7 +340,7 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
       ileft
       iexists C
       isplitl [Hh Hhb]
-      · iapply Hhb $$ Hh
+      · ileft; iapply Hhb $$ Hh
       iframe Hregs
       iframe #
     imodintro

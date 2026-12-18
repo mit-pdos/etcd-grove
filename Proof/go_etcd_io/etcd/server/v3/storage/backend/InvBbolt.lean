@@ -144,18 +144,21 @@ instance gen_countable : Pos.Countable Gen :=
 /-- **The backend's database's virtual name** (#92, landing 1): the ghost names of the current generation
 (`genCur`, a ghost variable of `Option Gen`), the history of the generations (`genAt`, a ghost map
 `k ↦ Gen` of discarded elements), the current file's inode (`inoCur`), and the namespace and level every
-generation's bbolt names have (`Open` is called with them: the path does not change). -/
+generation's bbolt names have (`Open` is called with them: the path does not change). (#92 landing 2a) With
+the swap's data (`swpTok`, a ghost variable of `Data`): the committed data the commit invariant was left at by
+`finishDefrag`'s swap stop, half the invariant's swap case, half the swapper's (whole in `dbRestF` otherwise). -/
 structure VDB where
   cur : GName
   hist : GName
   ino : GName
   ns : Namespace
   lvl : Nat
+  swp : GName
   deriving Inhabited, DecidableEq
 
 instance vdb_countable : Pos.Countable VDB :=
-  countableOfLeftInverse (fun x : VDB => (x.cur, x.hist, x.ino, x.ns, x.lvl))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩) (fun _ => rfl)
+  countableOfLeftInverse (fun x : VDB => (x.cur, x.hist, x.ino, x.ns, x.lvl, x.swp))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 /-! ## The file extension's instances (D-I1) -/
 
@@ -265,6 +268,14 @@ def genAt (γv : VDB) (k : Nat) (gd : Gen) : IProp GF :=
 half in what the open database keeps of its file (`dbRestF`). -/
 def inoCur (γv : VDB) (q : Qp) (i : Fs.Ino) : IProp GF := ghostVar γv.ino q i
 
+/-- (#92 landing 2a) **The swap's data is `D`**, at the share `q` (a ghost variable): whole in `dbRestF` (the batch
+lock's) while the backend is not swapping; during `finishDefrag`'s swap, half in the commit invariant's swap case and
+half the swapper's, so that the invariant is put back (`swap_back`, `swap_advance`) at the data it was left at. -/
+def swpTok (γv : VDB) (q : Qp) (D : Data) : IProp GF := ghostVar γv.swp q D
+
+instance swpTok_timeless (γv : VDB) (q : Qp) (D : Data) : Timeless (swpTok (GF := GF) γv q D) := by
+  unfold swpTok; infer_instance
+
 /-- The history's authority (in `dbRestF`: the batch lock's). -/
 def genHist (γv : VDB) : IProp GF := iprop(∃ m : GMap Nat Gen, ghostMapAuth γv.hist 1 m)
 
@@ -344,7 +355,9 @@ gives it to its caller (`bPath`), so that a client may rename another file onto 
 database is open (the server's snapshot install). -/
 def dbRestF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (gd : Gen) : IProp GF :=
   iprop(∃ i : Ino, inoCur γv (1 : Qp).half i ∗ bbolt.boltIno gd.names i ∗ bbolt.boltCloser gd.names ∗
-    ⌜gd.names.lvl = 0⌝ ∗ genHist γv)
+    ⌜gd.names.lvl = 0⌝ ∗ genHist γv ∗
+    -- (#92 landing 2a) the swap's data, whole (the swap stop takes it out)
+    (∃ X : Data, swpTok γv 1 X))
 
 /-- `db` is the open database `γ` with committed data `D`: half of bbolt's `boltState` (the other
 half is the backend's commit invariant's, `cmtInv`, through which a commit fires bbolt's update and a
@@ -529,6 +542,7 @@ theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [
   imod ghostVar_alloc (GF := GF) i with ⟨%gi, Hi⟩
   imod ghost_map_alloc_empty (K := Nat) (V := Gen) (GF := GF) with ⟨%gh, Hh⟩
   imod ghost_map_insert_persist (0 : Nat) (⟨0, db, nm⟩ : Gen) (by rfl) $$ Hh with ⟨Hh, #He⟩
+  imod ghostVar_alloc (GF := GF) D with ⟨%gs, Hsw⟩
   ihave Hc : ghostVar gc ((1 : Qp).half + ((1 : Qp).half.half + (1 : Qp).half.half)) (some (⟨0, db, nm⟩ : Gen)) $$ [Hc]
   · rw [Qp.half_add_half, Qp.half_add_half]; iexact Hc
   icases ghostVar_split gc _ _ _ $$ Hc with ⟨Hc1, Hc2⟩
@@ -536,17 +550,17 @@ theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [
   ihave Hi : ghostVar gi ((1 : Qp).half + (1 : Qp).half) i $$ [Hi]
   · rw [Qp.half_add_half]; iexact Hi
   icases ghostVar_split gi _ _ _ $$ Hi with ⟨Hi1, Hi2⟩
-  ihave #Ha : genAt (⟨gc, gh, gi, nm.ns, nm.lvl⟩ : VDB) 0 (⟨0, db, nm⟩ : Gen) $$ []
+  ihave #Ha : genAt (⟨gc, gh, gi, nm.ns, nm.lvl, gs⟩ : VDB) 0 (⟨0, db, nm⟩ : Gen) $$ []
   · unfold genAt
     rw [onFs_eq]
     iframe He Hb
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   imodintro
-  iexists ⟨gc, gh, gi, nm.ns, nm.lvl⟩, ⟨0, db, nm⟩
+  iexists ⟨gc, gh, gi, nm.ns, nm.lvl, gs⟩, ⟨0, db, nm⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   iframe Ha
-  isplitl [Hc2 Hs Hi1 Hcl Hh]
+  isplitl [Hc2 Hs Hi1 Hcl Hh Hsw]
   · unfold ownDBN
     iexists ⟨0, db, nm⟩
     iframe Ha
@@ -563,9 +577,12 @@ theorem vdb_alloc [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [
     · unfold inoCur; iexact Hi1
     isplitr
     · ipureintro; exact hl
-    unfold genHist
-    iexists _
-    iexact Hh
+    isplitl [Hh]
+    · unfold genHist
+      iexists _
+      iexact Hh
+    iexists D
+    unfold swpTok; iexact Hsw
   isplitl [Hc1]
   · unfold genCur; iexact Hc1
   isplitl [Hc3]
@@ -807,10 +824,10 @@ theorem txLive_agree (tx : Loc) (γ : DBNames) (q1 q2 : Qp) (T1 T2 : bbolt.TxVie
 theorem dbRestF_lvl [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γv : VDB) (gd : Gen) :
     dbRestF (GF := GF) γv gd ⊢ dbRestF γv gd ∗ ⌜gd.names.lvl = 0⌝ := by
   unfold dbRestF
-  iintro ⟨%i, Hc0, Hi, Hc, %h, Hh⟩
-  isplitl [Hc0 Hi Hc Hh]
+  iintro ⟨%i, Hc0, Hi, Hc, %h, Hh, Hs⟩
+  isplitl [Hc0 Hi Hc Hh Hs]
   · iexists i
-    iframe Hc0 Hi Hc Hh
+    iframe Hc0 Hi Hc Hh Hs
     try (ipureintro; exact h)
   · ipureintro; exact h
 

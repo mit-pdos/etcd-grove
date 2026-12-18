@@ -2462,9 +2462,16 @@ def cmtRegs (γ : BNames) (P : BParams) (W Pk : IProp GF) (Dc : Data) : IProp GF
 /-- **The commit invariant's content**: the committed data's other half (`dbHalf`) with the
 registrations at it, or the backend stopped (`Close` has taken the half). (B4, 2026-11-21) With a
 reader's lower bound of the compaction keys' flag at the committed data, with no read buffer (`fkRd`, what
-a snapshot's read transaction gets). -/
+a snapshot's read transaction gets).
+(#92 landing 2a) **The swap case**: in place of the half, the backend swapping its database (`finishDefrag`, between
+its swap stop and `swap_back`/`swap_advance`): the commit invariant's half of the current generation at `none`, and
+half of the swap's data at `Dc` (`swpTok`), the registrations and the readers' lower bound as in the open case (they
+are data only: a snapshot may register during the swap). Every other opener holds a share of the current generation
+at `some _` (the batch lock's, `b.mu`'s guard's), which refutes it (`genCur_agree`); a registration works on it as
+on the open case. -/
 def cmtBody (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
-  iprop((∃ Dc : Data, dbHalf γ.db Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc) ∨ bStopped γ)
+  iprop((∃ Dc : Data, (dbHalf γ.db Dc ∨ (genCur γ.db (1 : Qp).half none ∗ swpTok γ.db (1 : Qp).half Dc)) ∗
+    fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs γ P W Pk Dc) ∨ bStopped γ)
 
 /-- **A commit point came after the count `n`** (persistent): a lower bound of the commit counter. -/
 def cntLb (γ : BNames) (n : Nat) : IProp GF :=
