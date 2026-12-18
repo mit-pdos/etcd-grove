@@ -60683,8 +60683,13 @@ laws `*VecOk_of` (from the method's spec, `vecLabels v ls → *VecOk v ls`). Eac
 etcdserver's own) derive it from the constructor's post by the law at the method's proved spec; the consumers call the fact
 where they called the spec with `vecLabels`. `addPeerToProber`'s premise `vecLabels h ["To"]` becomes `histVecOk h ["To"]`
 (spec, implSpec, witness; `Transport.AddPeer_core` passes the fact's). Polarity: the facts are implied by the old ones under the
-methods' specs (the laws), and occur in preconditions, so every axiom taking them claims at most what it claimed (more, where
-the premise is weaker): true of Go, the facts being what client_golang's vectors do (the methods' specs, `vec.go`, `counter.go:283`,
+methods' specs (the laws). `*VecOk` occurs only inside package facts (the bodies of the packages' `isPkgInit` instances)
+and `addPeerToProber`'s premise. `isPkgInit` does occur positively in axioms (18 by the mechanical walk on os-createtemp:
+`bootstrap` through `bootOk`→`wal.bootOk`→`walOpenedH`→`storage.walOpen`→`WalFs.walShPers`, the `*_dist` client structures,
+`rangeStream`/`leaseTimeToLive` through `isServerReadM`→`isMvcc`), but a positive `isPkgInit` asserts only what the proved
+generated `wp_initialize'` (`InitLinked`) establishes, here through the `*VecOk_of` laws at the methods' proved specs; so no
+axiom produces a `*VecOk` fact that no proof does (the producer argument; an earlier textual walk claiming no positive
+`isPkgInit` was wrong, coordinator-E #94 7844774936): true of Go, the facts being what client_golang's vectors do (the methods' specs, `vec.go`, `counter.go:283`,
 `gauge.go:237,249`, `histogram.go:1263`); `addPeerToProber` (etcd `server/etcdserver/api/rafthttp/probing_status.go:41-58`) hands `rttSecProm` only to the
 `monitorProbingStatus` goroutine (`:57`), which only calls `rttSecProm.WithLabelValues(id).Observe(s.SRTT().Seconds())`
 (`:92`): one value for the one label, then `Observe`, what `histVecOk h ["To"]` gives. No axiom, `sorry` or top-level statement added or changed (the axioms'
@@ -60692,4 +60697,5 @@ statements change only through the facts). The 4 grpc rows (`Invoke`/`Serve` × 
 #94 7843968665.
 
 Decision: design approved, coordinator-E on #94 7844001254 (with: the `axiom` skill's check of the new
-`addPeerToProber` text; the review lists the CHANGED fingerprints and the walk of the positive `*VecOk` occurrences).
+`addPeerToProber` text; the review lists the CHANGED fingerprints and the walk of the positive `*VecOk` occurrences). Fingerprints (16) and the 7 stale pin lines approved,
+coordinator-E #94 7844774936, with the producer argument above in place of the textual walk.
