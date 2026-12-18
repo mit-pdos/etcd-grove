@@ -28,6 +28,7 @@ public import Spec.go_etcd_io.bbolt.Data
 public import Perennial.Ghost.DGhostVar
 import Proof.go_etcd_io.bbolt.Inv.FileHolds
 import Proof.go_etcd_io.bbolt.Inv.TxSize
+import Proof.go_etcd_io.bbolt.Inv.TxFit
 import Proof.go_etcd_io.bbolt.Inv.TxLe
 import Proof.go_etcd_io.bbolt.Inv.Loan
 import Proof.go_etcd_io.bbolt.Inv.WrSlot
@@ -552,6 +553,22 @@ theorem boltTx_size (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
     boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
       ⌜∀ (n : GoString) (m : BktData), D.lookup n = some m → m.size < 2 ^ 61⌝ := by
   unfold boltTx; exact boltTxDef_size_ro _ _ _ _ _
+
+/-- **A read transaction's entries fit bbolt's entry bound**: every entry `k ↦ x` of a bucket of
+the snapshot has a non-empty key, and its key and value together are at most `bboltEntryMax`
+bytes (what `Bucket.Put` admits, so a client may copy the snapshot's entries into another
+database by `Put`s that never refuse one for its size: `defrag`). Every such entry is an element
+of a leaf page of the bucket (its inline page, or a leaf of its tree), and `fileHolds`' tree
+clauses (`rootShape`, kept by every commit) record of every element of those leaves a non-empty
+key and `entryBytesFit` of its key and value sizes, whose second conjunct is this bound; the page's
+well-formedness makes the key and value read those sizes in full. No `maxKeySize` bound on the key:
+the file layout admits keys up to the branch-separator share (`branchKeyMax`), as legacy files may
+hold. For a read transaction only, as `boltTx_size`. -/
+theorem boltTx_fit (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      ⌜∀ (n : GoString) (m : BktData) (k x : GoString), D.lookup n = some m →
+        m.lookup k = some x → 0 < k.length ∧ k.length + x.length ≤ bboltEntryMax⌝ := by
+  unfold boltTx; exact boltTxDef_fit_ro _ _ _ _ _
 
 @[instance] theorem txDB_persistent (tx : Loc) (γ : BoltName) (db : Loc) :
     Persistent (txDB (GF := GF) tx γ db) := by
