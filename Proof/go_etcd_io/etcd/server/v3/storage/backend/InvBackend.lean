@@ -2700,6 +2700,10 @@ theorem dlAbsent_of_dlsS {P : BParams} {st : BSess} (h : dlsS P st) : dlAbsent (
     rw [← dget_bktOf]; exact h'
   · exact absurd rfl hnk
 
+/-- The session's `sbKeep` (`safeSt`'s). -/
+theorem sessWf_sbKeep {P : BParams} {st : BSess} (h : sessWf P st) : sbKeep P st :=
+  h.2.2.2.2.2.2.2.2.2.2.1.2.2
+
 /-- A commit's step of the mark from the session: `sbKeep` and `dlsS`. -/
 theorem mkStep_of_sess {P : BParams} {st : BSess} (hP : P.Wf) (hk : sbKeep P st) (hS : dlsS P st) :
     mkStep P st.C st.S (dlR P st.dl) :=
