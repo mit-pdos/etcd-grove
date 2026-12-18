@@ -456,11 +456,11 @@ theorem DB.Close.wp_closed
   iunfold closedR at Hcl
   icases Hcl with ⟨Hcls, Hclo, %C, %fl, %ms, Hcur, Hst, Hgfl, Hgmap, Hmf, Hgout, Hgwv, Hop, Hfli, Hwa⟩
   try wp_auto
-  wp_apply hClosed db (DFrac.own (1 : Qp).half) $$ [Hop] as Hop
+  wp_apply hClosed db (DFrac.own (1 : Qp).half) $$ [$Hop] as Hop
   try wp_auto
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml HP]
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml $HP]
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk HR]
+  wp_apply sync.Mutex.wp_Unlock _ _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk $HR]
   try wp_auto
   rw [show (⟨γ.gs.getD 28 default, γ.gs.getD 29 default, γ.gs.getD 30 default,
     γ.gs.getD 31 default⟩ : internal.sync.LockNames) = (bnsOf γ.gs γ.lvl).rwl from rfl]
