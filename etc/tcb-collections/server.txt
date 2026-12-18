@@ -24,15 +24,15 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 4704149736385901469
-axiom EtcdServer.monitorClusterVersions.implOk 11660078671733071047
-axiom EtcdServer.monitorStorageVersion.implOk 10351300454194769605
-axiom EtcdServer.rangeStream.implOk 1133574657640932951
-axiom RangeRequest.String.implOk 6785211814919376463
-axiom auth.authStore.AuthInfoFromTLS.implOk 2621303944128607860
-axiom auth.newTokenProviderJWT.implOk 5352209619072746051
-axiom auth.redactToken.implOk 13808741019798705357
-axiom auth.tokenSimple.genTokenPrefix.implOk 17457728065273387412
+axiom EtcdServer.leaseTimeToLive.implOk 11433593548338174547
+axiom EtcdServer.monitorClusterVersions.implOk 2055433279445244665
+axiom EtcdServer.monitorStorageVersion.implOk 6351119829944439499
+axiom EtcdServer.rangeStream.implOk 2778764542533912469
+axiom RangeRequest.String.implOk 7398795719732340372
+axiom auth.authStore.AuthInfoFromTLS.implOk 11077521689310296739
+axiom auth.newTokenProviderJWT.implOk 572739719613899816
+axiom auth.redactToken.implOk 11068630578577630418
+axiom auth.tokenSimple.genTokenPrefix.implOk 5867597428605445174
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
@@ -73,10 +73,10 @@ axiom io.MultiReader.wp_proof 2059285610789810168
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom leasehttp.ClientDo.implOk 8805839845626081997
-axiom leasehttp.RenewHTTP.wp_proof 4006491785391866808
+axiom leasehttp.RenewHTTP.wp_proof 6183045027993402618
 axiom leasehttp.transportErr_notLeaseNotFoundP 12140076986151825823
-axiom membership.RaftCluster.String.implOk 5988718191538342731
-axiom netutil.normalizeHost.implOk 10942773460739503696
+axiom membership.RaftCluster.String.implOk 15609499420394181784
+axiom netutil.normalizeHost.implOk 4336121414906202367
 axiom probing.NewHandler.implOk 5769298873039023772
 axiom probing.NewProber.implOk 11785064470289415449
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -92,25 +92,25 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
-axiom rafthttp.addPeerToProber.implOk 3264989448457146553
+axiom rafthttp.addPeerToProber.implOk 481583207484019478
 axiom rafthttp.netErrNotRemoved_okP 12503082675414194565
 axiom raftpb.ConfState.String.implOk 15674548523563661114
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom snap.NewMessage.implOk 13035268563975083923
-axiom snap.Snapshotter.DBFilePath.implOk 4226885971657377583
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 12173795927830481844
-axiom snap.Snapshotter.SaveDBFrom.implOk 9923325181275088831
-axiom storage.NewBackendQuota.wp_proof 15329378197675505101
+axiom snap.NewMessage.implOk 6811573617361277166
+axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11829550707972304359
+axiom snap.Snapshotter.SaveDBFrom.implOk 6658186350099412322
+axiom storage.NewBackendQuota.wp_proof 14242941295075428207
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom transport.NewTimeoutTransport.implOk 12845634431082257971
-axiom txn.WarnOfExpensiveRequest.implOk 15987512247926815120
-axiom txn.WarnOfFailedRequest.implOk 4196158027576531858
-axiom txnRequestStringer.String.implOk 10704976405887205912
+axiom transport.NewTimeoutTransport.implOk 10426685823945393824
+axiom txn.WarnOfExpensiveRequest.implOk 17744023184076056226
+axiom txn.WarnOfFailedRequest.implOk 1330708638668702836
+axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.wp_WithTimeout_weak 7357728731070952221
-axiom zap.Stack.implOk 9221018875979401598
+axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl

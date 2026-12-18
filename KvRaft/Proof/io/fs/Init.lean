@@ -3,8 +3,8 @@ Package initialization of `io.fs`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
 Its fact (`Proof/os/PkgInit.lean`): its five error variables, which `os`'s initializer
-copies, hold some error for good, `ErrExist` a non-nil one, `ErrNotExist` an `*errorString`, `ErrClosed` one `fmt`
-formats. Its initializer copies internal/oserror's errors into them
+copies, hold some error for good, `ErrExist` internal/oserror's (an `*errorString` `fmt` formats), `ErrNotExist` an
+`*errorString`, `ErrClosed` one `fmt` formats. Its initializer copies internal/oserror's errors into them
 (`errInvalid()`, ...) and makes `SkipDir` and `SkipAll` (`errors.New`).
 -/
 module
@@ -109,7 +109,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HErrClosed
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xSD ⟨#_, #ESD⟩
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xSA ⟨#_, #ESA⟩
-  ihave #HClOk := EtcdGrove.errorString_fmtErrorOk xCl _ $$ ECl
+  ihave #HEx : (iprop(∃ x : Loc, typedPointsto (globalAddr _root_.Perennial.io.fs.ErrExist) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard ∗ typedPointsto (globalAddr _root_.Perennial.internal.oserror.ErrExist) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard ∗ EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)) : IProp GF) $$ []
+  · iexists xEx
+    ihave #HExOk := EtcdGrove.errorString_fmtErrorOk xEx _ $$ EEx
+    iframe #
+  ihave #HCl : (iprop(∃ x : Loc, EtcdGrove.fmtErrorOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗ typedPointsto (globalAddr _root_.Perennial.io.fs.ErrClosed) (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) DFrac.discard) : IProp GF) $$ []
+  · iexists xCl
+    ihave #HClOk := EtcdGrove.errorString_fmtErrorOk xCl _ $$ ECl
+    iframe #
   iframe Hown
   is_pkg_init_finish
 

@@ -79,12 +79,22 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # the declarations the model replaces (its Go, translated)
   "file", "OpenFile", "File.Close", "File.ReadAt", "File.WriteAt", "File.Seek", "File.Write",
   "File.Read", "File.Stat", "File.Truncate", "File.Sync", "Rename", "File.Readdirnames", "Stat",
-  "Lstat", "RemoveAll", "File.copyFileRange"]
+  "Lstat", "RemoveAll", "File.copyFileRange",
+  # (2026-12-18, defrag: etcd-grove#92 option (a)) Go's `CreateTemp` (tempfile.go) and the helpers it
+  # calls, over the model of `OpenFile` (backend's `createDefragTmpDB`, snap's `SaveDBFrom`); its
+  # bodiless `runtime_rand` is trusted (below), `strconv.FormatUint` and `bytealg.LastIndexByteString`
+  # are Perennial's (internal/strconv, internal/bytealg); `IsExist` (error.go) and its helpers read
+  # the error `OpenFile` returns. `TempDir` and `MkdirTemp` stay names-only.
+  "CreateTemp", "prefixAndSuffix", "nextRandom", "joinPath",
+  "IsExist", "underlyingErrorIs", "underlyingError"]
 # what the models use: errors.New, io.EOF, fs.PathError and FileInfo, syscall.Errno
 imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "sync/atomic", "time",
   "internal/filepathlite", "internal/gomodel",
   # (zap-z2) what `Exit` calls (`testlog.PanicOnExit0`)
-  "internal/testlog"]
+  "internal/testlog",
+  # (2026-12-18, defrag) what `CreateTemp` calls (`nextRandom`'s `FormatUint`, `prefixAndSuffix`'s
+  # `LastIndexByteString`)
+  "internal/strconv", "internal/bytealg"]
 # (2026-11-24, Go-model overlays S5, perennial#692) The functions and methods minibolt, the WAL and
 # fileutil call are Go: Go's own code where it translates (above and below), and elsewhere the Go
 # model of the [model] table (models/os/model.go, each declaration's MODEL: comment says why it has at
@@ -106,6 +116,12 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need
   # the real arguments.
   "runtime_args",
+  # (2026-12-18, defrag) `runtime_rand` (tempfile.go:19-20), which `nextRandom` calls: a linkname
+  # into the runtime's `rand` with no Go body (goose: "unsupported: external function"): an
+  # arbitrary `uint64` (TrustedCode/os.lean), as Perennial's `math/rand`. A primitive, not a Go
+  # model: a model body would replace the runtime's in gc builds, where every `CreateTemp` would
+  # then draw the same name.
+  "runtime_rand",
   # (etcd-grove#94 pinP, 2026-12-16) `checkPidfd`: an `opaque` body (TrustedCode/os.lean); nothing is
   # claimed about it. The initializer only passes it to `sync.OnceValue` (`checkPidfdOnce`), which
   # does not call it; its body probes `pidfd_open`/`waitid`/`pidfd_send_signal` (raw system calls).

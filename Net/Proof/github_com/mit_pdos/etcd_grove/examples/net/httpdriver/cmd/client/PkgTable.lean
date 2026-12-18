@@ -219,7 +219,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h30 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h21, h11, h23, h10, h26, h27, h29, h5, h6, h19, True.intro⟩
+    exact ⟨h2, h13, h21, h11, h23, h10, h26, h27, h29, h5, h6, h19, h25, True.intro⟩
   have h31 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

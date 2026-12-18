@@ -220,7 +220,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.despreston.go_craq.
   have h27 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h18, h11, h20, h10, h23, h24, h26, h5, h6, h14, True.intro⟩
+    exact ⟨h2, h16, h18, h11, h20, h10, h23, h24, h26, h5, h6, h14, h22, True.intro⟩
   have h28 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

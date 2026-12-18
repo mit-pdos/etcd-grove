@@ -336,7 +336,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.imdea_software.swif
   have h49 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h42, h17, h44, h16, h45, h46, h48, h5, h12, h31, True.intro⟩
+    exact ⟨h2, h6, h42, h17, h44, h16, h45, h46, h48, h5, h12, h31, h9, True.intro⟩
   have h50 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

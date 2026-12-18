@@ -240,7 +240,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.tangledbytes.go_vsr
   have h35 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h2, h28, h16, h30, h15, h31, h32, h34, h10, h11, h26, True.intro⟩
+    exact ⟨h2, h3, h28, h16, h30, h15, h31, h32, h34, h10, h11, h26, h21, True.intro⟩
   have h36 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

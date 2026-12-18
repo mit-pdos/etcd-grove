@@ -213,7 +213,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
   have h26 : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h3, h17, h12, h19, h11, h22, h23, h25, h6, h7, h13, True.intro⟩
+    exact ⟨h3, h15, h17, h12, h19, h11, h22, h23, h25, h6, h7, h13, h21, True.intro⟩
   have h27 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
