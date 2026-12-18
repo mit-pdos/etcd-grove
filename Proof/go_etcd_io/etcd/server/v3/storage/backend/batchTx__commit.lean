@@ -69,6 +69,50 @@ private theorem bbolt.Tx.Commit.spec_upd (h : ∀ [ExtSemantics Fs.fsExt] [Fs.Fs
   iapply bbolt.boltWrM_boltWr; iexact Hb
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
+/-- (#92 landing 1) **The batch lock's database, opened at its generation**, at the instances: the generation `gd`
+(its names `nm`), the batch lock's quarter of `genCur`, half of the committed data's `boltState`, and the rest,
+which takes both back at any data. -/
+theorem ownDBN_open [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
+    (db : Loc) (γv : VDB) (nm : DBNames) (D : backend.Data) :
+    ownDBN (GF := GF) db γv nm D ⊢ ∃ gd : Gen, ⌜gd.names = nm ∧ gd.db = db ∧ nm.ns = γv.ns⌝ ∗
+      genCur γv (1 : Qp).half.half (some gd) ∗ bbolt.boltState nm (1 : Qp).half D ∗
+      (∀ D' : backend.Data, genCur γv (1 : Qp).half.half (some gd) -∗ bbolt.boltState nm (1 : Qp).half D' -∗
+        ownDBN db γv nm D') := by
+  unfold ownDBN
+  simp only [onFs_eq]
+  iintro ⟨%gd, Hc, #Ha, %hg, Hs, Hr⟩
+  icases genAt_facts γv gd.k gd $$ Ha with %hf
+  iexists gd
+  iframe Hc Hs
+  isplitr
+  · ipureintro; exact ⟨hg.2, hg.1, hg.2 ▸ hf.2.1⟩
+  iintro %D' Hc Hs
+  iexists gd
+  iframe Hc Ha Hs Hr
+  ipureintro; exact hg
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
+/-- (#92 landing 1) **The commit invariant's half, at the batch lock's generation**: the batch lock's share of
+`genCur` agrees with the invariant's, so its half of `boltState` is at the generation's names; and back. -/
+theorem dbHalf_agree [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
+    (γv : VDB) (gd : Gen) (q : Qp) (Dc : backend.Data) :
+    genCur (GF := GF) γv q (some gd) ∗ dbHalf γv Dc ⊢ genCur γv q (some gd) ∗
+      bbolt.boltState gd.names (1 : Qp).half Dc ∗
+      (∀ D' : backend.Data, bbolt.boltState gd.names (1 : Qp).half D' -∗ dbHalf γv D') := by
+  unfold dbHalf dbHalfN
+  simp only [onFs_eq]
+  iintro ⟨Hg, %nm', %gd', Hc', %h', Hs⟩
+  icases genCur_agree' γv _ _ _ _ $$ [$Hg $Hc'] with ⟨Hg, Hc', %Hag⟩
+  have hge : gd' = gd := (Option.some.inj Hag).symm
+  have hnm : nm' = gd.names := by rw [← h'.1, hge]
+  rw [hnm]
+  iframe Hg Hs
+  iintro %D' Hs'
+  iexists gd.names, gd'
+  iframe Hc' Hs'
+  ipureintro; exact ⟨h'.1.trans hnm, hnm ▸ h'.2⟩
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `Tx.Commit_kv`). (backend-snapshot B1/B2, 2026-11-20) The commit point: bbolt's update is
 fired through the backend's commit invariant (`cmtInv`), which holds the committed data's other
@@ -76,43 +120,48 @@ half and the snapshots' registrations; the batch lock's quarter of the open flag
 case. An ordinary commit arms every registration there with the batch lock's inputs at the new
 committed data `S` (`obsIn`, given back; `regs_arm`), the commit counter up by one (`cntLb`). A
 stopping commit (paid with the rest of the open flag, `stopPay`) stops the backend there and takes the
-invariant's half out (`dbHalf`, for `Close`), leaving `bStopped` in its place. -/
+invariant's half out (`dbHalf`, for `Close`), leaving `bStopped` in its place. (#92 landing 1) At the batch
+lock's generation, whose names `nm` the write transaction is at. -/
 private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Commit.spec (GF := GF) (hG := hG)) :
-  ∀ (db tx : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (stop : Bool)
+  ∀ (db tx : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (stop : Bool) (nm : DBNames)
     (D S : backend.Data) (n : Nat) (F : IProp GF),
   armStep γ P W Pk γ.db.ns F S n →
   γ.db.ns = dbNs path →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ.db D ∗ backend.txDB tx γ.db db ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γ.db nm D ∗ backend.txDB tx nm db ∗
       ownWTx tx nm D S ∗ cmtInv γ P W Pk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then stopPay γ else iprop(F ∗ cntLb γ n)) }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; backend.txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ownDB db γ.db S ∗ wrTok γ.db ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ownDBN db γ.db nm S ∗ wrTok nm ∗
         (if stop then iprop(bStopped γ ∗ dbHalf γ.db S)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
            cntLb γ (n + 1)))) ∨
         ⌜err ≠ GoInterface.nil⌝) }} := by
-  intro db tx γ P W Pk path stop D S n F hA hns
-  have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
+  intro db tx γ P W Pk path stop nm D S n F hA hns
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
+  · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
       backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, onFs_none hfs]
-    iintro %Φ ⟨-, ⟨H, -⟩⟩ HΦ
+    iintro %Φ ⟨-, -, H, -⟩ HΦ
     iexfalso; iexact H
-  · simp only [backend.ownDB, backend.dbHalf, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
+  · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
       backend.ownWTxG, backend.wTxWr, backend.wrTok, backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq,
       backend.bktEnts_eq, backend.seekIdx_eq, onFs_some hfs]
-    iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp⟩ HΦ
+    iintro %Φ ⟨-, Hown, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp⟩ HΦ
+    icases ownDBN_open db γ.db nm D $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+    obtain ⟨hgn, -, hns'⟩ := hgd
+    subst hgn
+    have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns := by rw [hns', hns]; exact cmtN_dbNs path
+    rw [← hns'] at hA
     cases stop
     · -- an ordinary commit: the invariant's half moves to `S`, every registration armed there
       simp only [Bool.false_eq_true, ↓reduceIte]
-      ihave Hau : AU <{ ∃∃ (D' : backend.Data), bbolt.boltState γ.db 1 D' }> @ ⊤ \ ↑γ.db.ns, ∅
-          <{ ⌜D' = D⌝ ∗ bbolt.boltState γ.db 1 S,
-             COMM bbolt.boltState γ.db (1 : Qp).half S ∗
+      ihave Hau : AU <{ ∃∃ (D' : backend.Data), bbolt.boltState gd.names 1 D' }> @ ⊤ \ ↑gd.names.ns, ∅
+          <{ ⌜D' = D⌝ ∗ bbolt.boltState gd.names 1 S,
+             COMM genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
                dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
-               cntLb γ (n + 1) }> $$ [Hs Hopn Hsp]
+               cntLb γ (n + 1) }> $$ [Hgc Hs Hopn Hsp]
       · iauintro
         unfold atomic_acc
         iunfold cmtInv at Hinv
@@ -123,11 +172,11 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         · unfold bStopped
           icombine Hopn Hst gives %Hcb
           exact absurd Hcb.2 (by decide)
-        isimp only [backend.dbHalf, onFs_some hfs] at Hh
-        ihave %HD := bbolt.boltState_agree γ.db _ _ D Dc $$ [Hs Hh]
+        icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
+        ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
         subst HD
-        ihave Hw := (backend.boltState_halves γ.db D).2 $$ [Hs Hh]
+        ihave Hw := (backend.boltState_halves gd.names D).2 $$ [Hs Hh]
         · iframe Hs Hh
         iapply fupd_mask_intro Std.LawfulSet.empty_subset
         iintro Hcl
@@ -137,50 +186,56 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         isplit
         · iintro Hw
           imod Hcl with -
-          icases (backend.boltState_halves γ.db D).1 $$ Hw with ⟨Hs, Hh⟩
-          imod Hclose $$ [Hh Hregs] with -
+          icases (backend.boltState_halves gd.names D).1 $$ Hw with ⟨Hs, Hh⟩
+          imod Hclose $$ [Hh Hhb Hregs] with -
           · inext
             iunfold cmtBody
             ileft
             iexists D
-            isimp only [backend.dbHalf, onFs_some hfs]
-            iframe Hh Hregs
+            isplitl [Hh Hhb]
+            · iapply Hhb $$ Hh
+            iframe Hregs
             iframe #
           imodintro
-          iframe Hs Hopn Hsp
+          iframe Hgc Hs Hopn Hsp
         · iintro ⟨-, Hw⟩
           imod Hcl with -
           icases Hsp with ⟨Hi, #Hlb⟩
           imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-          icases (backend.boltState_halves γ.db S).1 $$ Hw with ⟨Hs, Hh⟩
-          imod Hclose $$ [Hh Hregs] with -
+          icases (backend.boltState_halves gd.names S).1 $$ Hw with ⟨Hs, Hh⟩
+          imod Hclose $$ [Hh Hhb Hregs] with -
           · inext
             iunfold cmtBody
             ileft
             iexists S
-            isimp only [backend.dbHalf, onFs_some hfs]
-            iframe Hh Hregs
+            isplitl [Hh Hhb]
+            · iapply Hhb $$ Hh
+            iframe Hregs
             iframe #
           imodintro
-          iframe Hs Hopn Hi Hlb'
-      have h' := bbolt.Tx.Commit.spec_upd h false tx γ.db (wView D S G)
-        (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
+          iframe Hgc Hs Hopn Hi Hlb'
+      have h' := bbolt.Tx.Commit.spec_upd h false tx gd.names (wView D S G)
+        (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
       try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
-      ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
+      ihave Hau := bbolt.commitAU_of_unversioned gd.names D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, %νc, ⟨Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
       · ileft; isplitr; · ipureintro; exact He
-        iframe Hs Hdb Hrest Hopn Hi Hlb'
-        iapply (backend.boltWr_back tx γ.db) $$ Hw1 Hwq
+        iframe Hopn Hi Hlb'
+        isplitl [Hback Hgc Hs]
+        · iapply Hback $$ Hgc Hs
+        iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
       · iright; ipureintro; exact He
     · -- the stop's commit: the backend stopped there, the invariant's half taken out
       simp only [↓reduceIte]
-      ihave Hau : AU <{ ∃∃ (D' : backend.Data), bbolt.boltState γ.db 1 D' }> @ ⊤ \ ↑γ.db.ns, ∅
-          <{ ⌜D' = D⌝ ∗ bbolt.boltState γ.db 1 S,
-             COMM bbolt.boltState γ.db 1 S ∗ bStopped γ }> $$ [Hs Hopn Hsp]
+      ihave Hau : AU <{ ∃∃ (D' : backend.Data), bbolt.boltState gd.names 1 D' }> @ ⊤ \ ↑gd.names.ns, ∅
+          <{ ⌜D' = D⌝ ∗ bbolt.boltState gd.names 1 S,
+             COMM genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names 1 S ∗ bStopped γ ∗
+               (∀ D' : backend.Data, bbolt.boltState gd.names (1 : Qp).half D' -∗ dbHalf γ.db D') }> $$
+          [Hgc Hs Hopn Hsp]
       · iauintro
         unfold atomic_acc
         iunfold cmtInv at Hinv
@@ -191,11 +246,11 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         · unfold bStopped
           icombine Hopn Hst gives %Hcb
           exact absurd Hcb.2 (by decide)
-        isimp only [backend.dbHalf, onFs_some hfs] at Hh
-        ihave %HD := bbolt.boltState_agree γ.db _ _ D Dc $$ [Hs Hh]
+        icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
+        ihave %HD := bbolt.boltState_agree gd.names _ _ D Dc $$ [Hs Hh]
         · iframe Hs Hh
         subst HD
-        ihave Hw := (backend.boltState_halves γ.db D).2 $$ [Hs Hh]
+        ihave Hw := (backend.boltState_halves gd.names D).2 $$ [Hs Hh]
         · iframe Hs Hh
         iapply fupd_mask_intro Std.LawfulSet.empty_subset
         iintro Hcl
@@ -205,17 +260,18 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         isplit
         · iintro Hw
           imod Hcl with -
-          icases (backend.boltState_halves γ.db D).1 $$ Hw with ⟨Hs, Hh⟩
-          imod Hclose $$ [Hh Hregs] with -
+          icases (backend.boltState_halves gd.names D).1 $$ Hw with ⟨Hs, Hh⟩
+          imod Hclose $$ [Hh Hhb Hregs] with -
           · inext
             iunfold cmtBody
             ileft
             iexists D
-            isimp only [backend.dbHalf, onFs_some hfs]
-            iframe Hh Hregs
+            isplitl [Hh Hhb]
+            · iapply Hhb $$ Hh
+            iframe Hregs
             iframe #
           imodintro
-          iframe Hs Hopn Hsp
+          iframe Hgc Hs Hopn Hsp
         · iintro ⟨-, Hw⟩
           imod Hcl with -
           imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
@@ -225,18 +281,24 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
             iright
             iexact Hbs
           imodintro
-          iframe Hw Hbs
-      have h' := bbolt.Tx.Commit.spec_upd h false tx γ.db (wView D S G) (fun _ => iprop(bbolt.boltState γ.db 1 S ∗ bStopped γ))
+          iframe Hgc Hw Hbs Hhb
+      have h' := bbolt.Tx.Commit.spec_upd h false tx gd.names (wView D S G)
+        (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names 1 S ∗ bStopped γ ∗
+          (∀ D' : backend.Data, bbolt.boltState gd.names (1 : Qp).half D' -∗ dbHalf γ.db D')))
       try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
-      ihave Hau := bbolt.commitAU_of_unversioned γ.db D S _ $$ Hau
+      ihave Hau := bbolt.commitAU_of_unversioned gd.names D S _ $$ Hau
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, %νc, ⟨Hw, #Hbs⟩, -⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hgc, Hw, #Hbs, Hhb⟩, -⟩ | ⟨%He, -⟩)
       · ileft; isplitr; · ipureintro; exact He
-        icases (backend.boltState_halves γ.db S).1 $$ Hw with ⟨Hs, Hh⟩
-        iframe Hs Hh Hdb Hrest Hbs
-        iapply (backend.boltWr_back tx γ.db) $$ Hw1 Hwq
+        icases (backend.boltState_halves gd.names S).1 $$ Hw with ⟨Hs, Hh⟩
+        iframe Hbs
+        isplitl [Hback Hgc Hs]
+        · iapply Hback $$ Hgc Hs
+        isplitl [Hw1 Hwq]
+        · iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
+        iapply Hhb $$ Hh
       · iright; ipureintro; exact He
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
@@ -263,23 +325,28 @@ private theorem bbolt.kvGlue_Tx__Stats_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
     wp_apply h' $$ [$Hd] as %s -
     iapply HΦ; itrivial
 
+
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (backend-snapshot B2) **A no-op commit arms the registrations**: nothing pending, the writer's
 contents are the committed data `C` (`sessWf`), so the batch lock's inputs at it arm every
 registration there, the counter up by one (as at a commit point, without bbolt). -/
-private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db : Loc) (path : GoString)
+private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db : Loc) (path : GoString) (nm : DBNames)
     (C : backend.Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n)
     (hns : γ.db.ns = dbNs path) :
-    cmtInv γ P W Pk ∗ ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    cmtInv γ P W Pk ∗ ownDBN db γ.db nm C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ n ⊢
-    |={⊤}=> ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    |={⊤}=> ownDBN db γ.db nm C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ (n + 1) := by
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.ownDB, onFs_none hfs]
-    iintro ⟨-, H, -⟩
+  · iintro ⟨-, Hown, -⟩
+    iunfold ownDBN at Hown
+    icases Hown with ⟨%gd, -, -, -, H⟩
+    isimp only [onFs_none hfs] at H
     iexfalso; iexact H
-  · simp only [backend.ownDB, onFs_some hfs]
-    iintro ⟨#Hinv, ⟨#Hdb, Hs, Hrest⟩, Hopn, Hi, #Hlb⟩
+  · iintro ⟨#Hinv, Hown, Hopn, Hi, #Hlb⟩
+    icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+    obtain ⟨hgn, -, -⟩ := hgd
+    subst hgn
     iunfold cmtInv at Hinv
     iinv Hinv with Hb Hclose
     iunfold cmtBody at Hb
@@ -288,8 +355,8 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
     · unfold bStopped
       icombine Hopn Hst gives %Hcb
       exact absurd Hcb.2 (by decide)
-    isimp only [backend.dbHalf, onFs_some hfs] at Hh
-    ihave %HD := bbolt.boltState_agree γ.db _ _ C Dc $$ [Hs Hh]
+    icases dbHalf_agree γ.db gd _ Dc $$ [$Hgc $Hh] with ⟨Hgc, Hh, Hhb⟩
+    ihave %HD := bbolt.boltState_agree gd.names _ _ C Dc $$ [Hs Hh]
     · iframe Hs Hh
     subst HD
     have hsub : cmtMask γ.db.ns ⊆ ⊤ \ ↑cmtN := by
@@ -297,16 +364,18 @@ private theorem cmt_arm_noop (γ : BNames) (P : BParams) (W Pk : IProp GF) (db :
       rw [Iris.Std.LawfulSet.mem_diff] at hx ⊢
       exact ⟨CoPset.mem_full, hx.2⟩
     imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-    imod Hclose $$ [Hh Hregs] with -
+    imod Hclose $$ [Hh Hhb Hregs] with -
     · inext
       iunfold cmtBody
       ileft
       iexists C
-      isimp only [backend.dbHalf, onFs_some hfs]
-      iframe Hh Hregs
+      isplitl [Hh Hhb]
+      · iapply Hhb $$ Hh
+      iframe Hregs
       iframe #
     imodintro
-    iframe Hdb Hs Hrest Hopn Hi Hlb'
+    iframe Hopn Hi Hlb'
+    iapply Hback $$ Hgc Hs
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1, 2026-11-28) **`kvGlue_Tx__Commit_kv` in the backend's mode `md`**: the plain case is it; in crash mode
@@ -315,16 +384,16 @@ and a stopping commit hands nothing out (the record stays in the invariant). -/
 private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Commit.spec (GF := GF) (hG := hG)) (md : BMode hlc GF) :
   ∀ (db tx : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (path : GoString) (stop : Bool)
-    (D S : backend.Data) (n : Nat) (F : IProp GF),
+    (nm : DBNames) (D S : backend.Data) (n : Nat) (F : IProp GF),
   armStep γ P W Pk γ.db.ns F S n →
   γ.db.ns = dbNs path →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ.db D ∗ backend.txDB tx γ.db db ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γ.db nm D ∗ backend.txDB tx nm db ∗
       ownWTx tx nm D S ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCertR γ P W Pkh Pr F D S md Hk ∗ £ 1 }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; backend.txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ownDB db γ.db S ∗ wrTok γ.db ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ownDBN db γ.db nm S ∗ wrTok nm ∗
         (if stop then iprop(bStopped γ ∗ stopOutM γ md.tagOf S ∗ F)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
            cntLb γ (n + 1)))) ∨
@@ -332,18 +401,18 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   cases md with
   | plain =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR]
-    intro db tx γ P W Pk Pkh Pr Hk path stop D S n F hA hns
+    intro db tx γ P W Pk Pkh Pr Hk path stop nm D S n F hA hns
     iintro %Φ ⟨Hpkg, Hown, Htxdb, Hwtx, Hinv, Hfk, Hopn, Hsp, -, -⟩ HΦ
     cases stop
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path false D S n F hA hns
+      have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path false nm D S n F hA hns
       simp only [Bool.false_eq_true, ↓reduceIte] at h0
       iapply h0 $$
         [$Hpkg $Hown $Htxdb $Hwtx $Hinv $Hfk $Hopn $Hsp]
       iexact HΦ
     · simp only [↓reduceIte]
       icases Hsp with ⟨Hsp, HF⟩
-      have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path true D S n F hA hns
+      have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path true nm D S n F hA hns
       simp only [↓reduceIte] at h0
       iapply h0 $$
         [$Hpkg $Hown $Htxdb $Hwtx $Hinv $Hfk $Hopn $Hsp]
@@ -360,95 +429,111 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   | crash i0 KB IC Out gic gout γt hh hKBt =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR]
     subst hh
-    intro db tx γ P W Pk Pkh Pr Hk path stop D S n F hA hns
-    have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
+    intro db tx γ P W Pk Pkh Pr Hk path stop nm D S n F hA hns
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-    · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
+    · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
         backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, onFs_none hfs]
-      iintro %Φ ⟨-, ⟨H, -⟩⟩ HΦ
+      iintro %Φ ⟨-, -, H, -⟩ HΦ
       iexfalso; iexact H
-    · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
+    · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
         backend.ownWTxG, backend.wTxWr, backend.wrTok, backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq,
         backend.bktEnts_eq, backend.seekIdx_eq, onFs_some hfs]
-      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert, Hlc⟩ HΦ
+      iintro %Φ ⟨-, Hown, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert, Hlc⟩ HΦ
+      icases ownDBN_open db γ.db nm D $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+      obtain ⟨hgn, -, hns'⟩ := hgd
+      subst hgn
+      have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑gd.names.ns := by rw [hns', hns]; exact cmtN_dbNs path
       cases stop
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hsp with ⟨Hi, #Hlb⟩
-        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt D S n F hA hE $$
-          [$Hinv $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc]
-        have h' := bbolt.Tx.Commit.spec_upd h true tx γ.db (wView D S G)
-          (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
+        ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt D S n F hA hE $$
+          [$Hinv $Hgc $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc]
+        have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
+          (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
         try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb'⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
-          iframe Hs Hdb Hrest Hopn Hi Hlb'
-          iapply (backend.boltWr_back tx γ.db) $$ Hw1 Hwq
+          iframe Hopn Hi Hlb'
+          isplitl [Hback Hgc Hs]
+          · iapply Hback $$ Hgc Hs
+          iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
         · iright; ipureintro; exact He
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         icases Hsp with ⟨Hsp, HF⟩
-        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt D S F hE $$ [$Hinv $Hs $Hopn $Hsp $HF $Hcert $Hlc]
-        have h' := bbolt.Tx.Commit.spec_upd h true tx γ.db (wView D S G)
-          (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F))
+        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt D S F hE $$
+          [$Hinv $Hgc $Hs $Hopn $Hsp $HF $Hcert $Hlc]
+        have h' := bbolt.Tx.Commit.spec_upd h true tx gd.names (wView D S G)
+          (fun _ => iprop(genCur γ.db (1 : Qp).half.half (some gd) ∗ bbolt.boltState gd.names (1 : Qp).half S ∗
+            bStopped γ ∗ recTok γ ∗ F))
         try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hs, #Hbs, Hct, HF⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, #Hbs, Hct, HF⟩, -⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
-          iframe Hs Hdb Hrest Hbs Hct HF
-          iapply (backend.boltWr_back tx γ.db) $$ Hw1 Hwq
+          iframe Hbs Hct HF
+          isplitl [Hback Hgc Hs]
+          · iapply Hback $$ Hgc Hs
+          iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
         · iright; ipureintro; exact He
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`cmt_arm_noop` in the backend's mode `md`**. -/
 private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (db : Loc) (path : GoString)
+    (Pr : GMap GoString BktData → IProp GF) (db : Loc) (path : GoString) (nm : DBNames)
     (C : backend.Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n)
     (hns : γ.db.ns = dbNs path) (md : BMode hlc GF) {Hk : Data → IProp GF} :
-    cmtInvMH γ P W Pk Pkh Pr md Hk ∗ ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    cmtInvMH γ P W Pk Pkh Pr md Hk ∗ ownDBN db γ.db nm C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ n ⊢
-    |NC={⊤}=> ownDB db γ.db C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    |NC={⊤}=> ownDBN db γ.db nm C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       F ∗ cntLb γ (n + 1) := by
   cases md with
   | plain =>
     simp only [cmtInvMH]
-    exact (cmt_arm_noop γ P W Pk db path C n F hA hns).trans ncfupd_of_fupd
+    exact (cmt_arm_noop γ P W Pk db path nm C n F hA hns).trans ncfupd_of_fupd
   | crash i0 KB IC Out gic gout γt hh hKBt =>
     simp only [cmtInvMH]
     subst hh
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-    · simp only [backend.ownDB, onFs_none hfs]
-      iintro ⟨-, H, -⟩
+    · iintro ⟨-, Hown, -⟩
+      iunfold ownDBN at Hown
+      icases Hown with ⟨%gd, -, -, -, H⟩
+      isimp only [onFs_none hfs] at H
       iexfalso; iexact H
-    · simp only [backend.ownDB, onFs_some hfs]
-      iintro ⟨#Hinv, ⟨#Hdb, Hs, Hrest⟩, Hopn, Hi, #Hlb⟩ Hnc
-      imod cmtK_arm_noop nex hfs γ P W Pk Pkh Pr Hk i0 KB IC Out gic gout γt C n F hA $$ [$Hinv $Hs $Hopn $Hi $Hlb] Hnc with
-        ⟨Hnc, Hs, Hopn, Hi, #Hlb'⟩
+    · iintro ⟨#Hinv, Hown, Hopn, Hi, #Hlb⟩ Hnc
+      icases ownDBN_open db γ.db nm C $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+      obtain ⟨hgn, -, -⟩ := hgd
+      subst hgn
+      imod cmtK_arm_noop nex hfs γ P W Pk Pkh Pr Hk i0 gd KB IC Out gic gout γt C n F hA $$
+        [$Hinv $Hgc $Hs $Hopn $Hi $Hlb] Hnc with ⟨Hnc, Hgc, Hs, Hopn, Hi, #Hlb'⟩
       imodintro
-      iframe Hnc Hdb Hs Hrest Hopn Hi Hlb'
+      iframe Hnc Hopn Hi Hlb'
+      iapply Hback $$ Hgc Hs
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (d6 (3b), 2026-12-07) **The writer's base synced, in the backend's mode `md`**: plain, the tag `none`; crash,
-the record and the payload resynced by the live writer (`cmtK_sync`), the client's output `Out D` with its saved name. -/
+the record and the payload resynced by the live writer (`cmtK_sync`), the client's output `Out D` with its saved name.
+(#92 landing 1) The batch lock's database `db0` (at data `C0`) names the writer's generation. -/
 private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
-    (Pr : GMap GoString BktData → IProp GF) (tx : Loc) (D S : backend.Data)
+    (Pr : GMap GoString BktData → IProp GF) (tx db0 : Loc) (nm : DBNames) (C0 D S : backend.Data)
     (md : BMode hlc GF) {Hk : Data → IProp GF} :
     cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-      ownWTx tx nm D S ⊢
-    |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownWTx tx nm D S ∗ bSynced γ D := by
+      ownDBN db0 γ.db nm C0 ∗ ownWTx tx nm D S ⊢
+    |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ownDBN db0 γ.db nm C0 ∗ ownWTx tx nm D S ∗
+      bSynced γ D := by
   cases md with
   | plain =>
     simp only [cmtInvMH, BMode.tagOf]
     refine Entails.trans ?_ ncfupd_of_fupd
-    iintro ⟨-, #Htag, Hopn, Hw⟩
+    iintro ⟨-, #Htag, Hopn, Hown, Hw⟩
     imodintro
-    iframe Hopn Hw
+    iframe Hopn Hown Hw
     unfold bSynced
     ileft; iexact Htag
   | crash i0 KB IC Out gic gout γt hh hKBt =>
@@ -456,14 +541,19 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     subst hh
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · simp only [backend.ownWTx, backend.ownWTxG, backend.txLive, onFs_none hfs]
-      iintro ⟨-, -, -, %G, H, -⟩
+      iintro ⟨-, -, -, -, %G, H, -⟩
       iexfalso; iexact H
     · simp only [backend.ownWTx, backend.ownWTxG]
-      iintro ⟨#Hinv, #Htag, Hopn, %G, Hl, #Hw⟩ Hnc
-      imod cmtK_sync nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt tx D S G $$ [$Hinv $Hopn $Hl] Hnc with
-        ⟨Hnc, Hopn, Hl, #Hout⟩
+      iintro ⟨#Hinv, #Htag, Hopn, Hown, %G, Hl, #Hw⟩ Hnc
+      icases ownDBN_open db0 γ.db nm C0 $$ Hown with ⟨%gd, %hgd, Hgc, Hs, Hback⟩
+      obtain ⟨hgn, -, -⟩ := hgd
+      subst hgn
+      imod cmtK_sync nex hfs γ P W Pk Pkh Pr Hk i0 gd KB hKBt IC Out gic gout γt tx D S G $$ [$Hinv $Hgc $Hopn $Hl] Hnc with
+        ⟨Hnc, Hgc, Hopn, Hl, #Hout⟩
       imodintro
       iframe Hnc Hopn
+      isplitl [Hback Hgc Hs]
+      · iapply Hback $$ Hgc Hs
       isplitl [Hl]
       · iexists G; iframe Hl Hw
       unfold bSynced
@@ -516,8 +606,8 @@ theorem backend.batchTx.commit.wp_proofG
     rw [hSC']
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    imod cmt_arm_noopM γ P W Pk Pkh Pr db path st.C n F (by rw [← hSC']; exact hArm) hns md $$ [$Hcmt $Hown $Hopn $Hi $Hlb] Hnc with ⟨Hnc, Hown, Hopn, Hi, #Hlb'⟩
-    imod cmt_syncM γ P W Pk Pkh Pr st.tx st.C st.C md $$ [$Hcmt $Htag $Hopn $Hwtx] Hnc with ⟨Hnc, Hopn, Hwtx, #Hsyn⟩
+    imod cmt_arm_noopM γ P W Pk Pkh Pr db path st.nm st.C n F (by rw [← hSC']; exact hArm) hns md $$ [$Hcmt $Hown $Hopn $Hi $Hlb] Hnc with ⟨Hnc, Hown, Hopn, Hi, #Hlb'⟩
+    imod cmt_syncM γ P W Pk Pkh Pr st.tx db st.nm st.C st.C st.C md $$ [$Hcmt $Htag $Hopn $Hown $Hwtx] Hnc with ⟨Hnc, Hopn, Hown, Hwtx, #Hsyn⟩
     imodintro
     iframe Hnc
     rw [hA1]
@@ -535,7 +625,7 @@ theorem backend.batchTx.commit.wp_proofG
     · exact absurd ⟨Hif, rfl⟩ hA
     try wp_auto
     wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
-    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path true st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
+    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path true st.nm st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
     wp_apply hSeconds as %f1 -
@@ -581,7 +671,7 @@ theorem backend.batchTx.commit.wp_proofG
       · exact absurd rfl Herr
   · try wp_auto
     wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
-    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path stop st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
+    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path stop st.nm st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
     wp_apply hSeconds as %f1 -
@@ -604,12 +694,12 @@ theorem backend.batchTx.commit.wp_proofG
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hx with ⟨Hopn, HF, #Hlb'⟩
         iapply wp_ncfupd_post _ _ rfl
-        wp_apply (hBegin γ.db b db st.S true) $$ [$Hmu $Hown Hwr] as %tx' ⟨Hmu, Hown, #Htxdb', Hwtx'⟩
+        wp_apply (hBegin γ.db st.nm b db st.S true) $$ [$Hmu $Hown Hwr] as %tx' ⟨Hmu, Hown, #Htxdb', Hwtx'⟩
         · iframe #
           simp only [↓reduceIte]
           iexact Hwr
         iintro Hnc
-        imod cmt_syncM γ P W Pk Pkh Pr tx' st.S st.S md $$ [$Hcmt $Htag $Hopn $Hwtx'] Hnc with ⟨Hnc, Hopn, Hwtx', #Hsyn⟩
+        imod cmt_syncM γ P W Pk Pkh Pr tx' db st.nm st.S st.S st.S md $$ [$Hcmt $Htag $Hopn $Hown $Hwtx'] Hnc with ⟨Hnc, Hopn, Hown, Hwtx', #Hsyn⟩
         imodintro
         iframe Hnc
         iapply HΦ
