@@ -590,10 +590,6 @@ theorem batchTxBuffered.wp_Unlock [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     EtcdGrove.backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.Unlock.wp_proof readTx.wp_Lock txWriteBuffer.wp_writeback readTx.wp_Unlock batchTxBuffered.wp_commit batchTx.wp_Unlock
 
-theorem backend.wp_defragBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdGrove.backend.backend.defragBlocking.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.defragBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info batchTxBuffered.wp_unsafeCommit wp_defragdb bbolt.DB.wp_Begin backend.wp_cleanupTmpDB backend.wp_unsafeBegin backend.wp_finishDefrag batchTxBuffered.wp_Unlock
-
 theorem verify.wp_Verify :
     EtcdGrove.verify.Verify.spec (GF := GF) (hG := hG) :=
   EtcdGrove.verify.Verify.wp_proof verify.wp_IsVerificationEnabled
@@ -852,6 +848,10 @@ theorem wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt re
 theorem backend.wp_Close :
     EtcdGrove.backend.backend.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close
+
+theorem backend.wp_defragBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.backend.defragBlocking.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.backend.defragBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info batchTxBuffered.wp_unsafeCommit wp_defragdb bbolt.DB.wp_Begin backend.wp_cleanupTmpDB backend.wp_unsafeBegin backend.wp_finishDefrag batchTxBuffered.wp_Unlock
 
 theorem sync.Map.wp_Load :
     EtcdGrove.sync.Map.Load.spec (GF := GF) (hG := hG) :=
