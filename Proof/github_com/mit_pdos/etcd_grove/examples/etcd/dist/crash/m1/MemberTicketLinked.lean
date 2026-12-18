@@ -170,7 +170,9 @@ theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
     ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
-  · iframe Hm; iexists (); iexact Ht
+  · iframe Hm; iexists ()
+    icases Ht with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
+    iexists g, u, r; iframe Hx Hs Hv Hw
   imodintro
   iframe Hnc
   iexists D, js, src

@@ -476,7 +476,7 @@ theorem restartFirst_install [HasExt idIssueExt]
   have eg := gnAtB_agree hg0 hg
   subst g0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
-  imod tokQ_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod tokQ_alloc_cell L with ⟨%γt, Ht, Hbind⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩
@@ -499,7 +499,7 @@ theorem restartFirst_install [HasExt idIssueExt]
     iunfold srvLive; iexact Hl
   iintro %i %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %s Hreg Hi Hopen Hst
   ihave Hres := selectedStore_swap c img eqD L γd γf (WLb L γf) g hg j J γt γc ρ ρ0 gic gout γ π
-    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hreg Hi Hopen Hst
+    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hbind Hreg Hi Hopen Hst
   iExactEq Hres; rfl
 
 end restartFirstInstall

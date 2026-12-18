@@ -25,6 +25,7 @@ W06 selected-owner port, codex-1 #92 7685082831):
 Defs tier. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornExchange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRestartBackend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentPending
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
@@ -1952,7 +1953,8 @@ theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data
   omega
 
 /-- I-S. The active ticket with the writer chosen by this swap.
-The next take must preserve this particular name for retirement. -/
+Keep the binding under the same ticket as the writer. A defrag can change
+the current file without changing that ticket. Only a new open replaces both. -/
 def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
@@ -1960,7 +1962,7 @@ def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IP
   iprop((∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
-    selectedWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
+    selectedWriterB c g.γb r γB ρ γ ∗ runMoveCellB L r.1 r.2.1 γB) ∗ bornMember c L γd)
 
 theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
@@ -1969,8 +1971,9 @@ theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → 
   unfold selectedActiveAt selectedActive selectedRunCode
   iintro ⟨H, Hm⟩
   iframe Hm
-  iexists ρ
-  iexact H
+  icases H with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
+  iexists ρ, g, u, r
+  iframe Hx Hs Hv Hw
 
 /-- I-S, I-L. The receipt, including the same retirement name and token in
 the running phase and the commit invariant. The apply names are those
@@ -2102,6 +2105,8 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
       □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
     let Qo := selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
+      (∀ (B : BNames) (opened : Ino), backend.inoPark B.db opened (gqOf γt) -∗
+        |==> runMoveCellB L γt opened B) -∗
       applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
       openOutMH path γB P W Pk Pkh false Qo i md Pr Hk -∗
       applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
@@ -2111,7 +2116,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
           selectedActiveAt c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ρ ∗ R' i) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path u md R R' Qo
-  iintro #Hs #Hmem #Hreg #Hi Hout Hst Hnc
+  iintro #Hs #Hmem Hbind #Hreg #Hi Hout Hst Hnc
   iunfold openOutMH at Hout
   isimp only [md, pendingMd] at Hout
   isimp only [Qo, selectedOpenQo] at Hout
@@ -2137,7 +2142,9 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   imod Hclose $$ Hcu with Hout
   iunfold openOutMH at Hout
   isimp only [pendingMd] at Hout
-  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino, -⟩
+  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino, #Hpark⟩
+  -- Bind only the newly opened writer, after the authority swap has completed.
+  imod Hbind $$ %γB %i Hpark with #HmoveCell
   imodintro
   icases HR with ⟨HRn, #HRm⟩
   dsimp only [R']
@@ -2145,7 +2152,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iunfold selectedActiveAt
   iframe Hmem
   iexists g, u, (γt, i, some u, γc)
-  iframe Hs Hv
+  iframe Hs Hv HmoveCell
   isplitr; · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
   iunfold selectedWriterB
   iexists P, (W γB), (Pk γB), (Pkh γB), (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
@@ -2267,7 +2274,7 @@ theorem selectedStore_install [HasExt idIssueExt]
   have eg := gnAtB_agree hg0 hg
   subst g0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
-  imod tokQ_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod tokQ_alloc_cell L with ⟨%γt, Ht, Hbind⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩
@@ -2290,7 +2297,7 @@ theorem selectedStore_install [HasExt idIssueExt]
     iunfold srvLive; iexact Hl
   iintro %i %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %s Hreg Hi Hopen Hst
   ihave Hres := selectedStore_swap c img eqD L γd γf (WLb L γf) g hg j J γt γc ρ ρ0 gic gout γ π
-    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hreg Hi Hopen Hst
+    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hbind Hreg Hi Hopen Hst
   iExactEq Hres; rfl
 
 end modeSel
