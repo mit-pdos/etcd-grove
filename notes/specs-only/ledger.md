@@ -61831,3 +61831,46 @@ Design in `notes/defrag-proof/plan.md`, "Row 6 design (server `Defragment`), for
     `rangeStream.implOk` (`isBackend`) and `monitorStorageVersion.implOk` (`bemuP`, mixed).
 
 Decision: pending (coordinator-E).
+
+### 2026-12-19, #92 row 6 stage 6a: the backend key, the caller's lend, `rdPool`, and the crash hook's evidence (RECORD, before the edits; branch `defrag-6a/2026-12-19`)
+
+Approved by coordinator-E (#92, 2026-12-19): 6a as proposed in the row 6 entry above, with codex-1's crash-window review
+folded in (relayed by coordinator-E; codex-1 agreed M1–M5). Proof definitions and proved specs only. No `Spec/` statement
+of an axiom changes, and no trusted text is added.
+
+- **The key.** `BNames` gains `dfk : GName`, and `dfKey γ := token γ.dfk` (`InvBackend`). `defragMuOk`'s mutex guards
+  `defragRes γ P b ∗ dfKey γ`. The proved `New` allocates the token (`NewAlloc`). `bNames_countable` (mvcc
+  `InvStore`) gets one more field.
+- **The lend** (`DefragHook.dfLend γ md path L`, persistent):
+  `□ (dfKey γ -∗ L ={⊤}=∗ dfKey γ ∗ ∃ J j h, dfPathC γ md path J ∗ dfgDir path j h ∗ (dfKey γ -∗ dfPathOut γ md path J -∗
+  (∃ h', dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L))`.
+  - `defrag.spec`/`Defrag.spec` take `dfLend γ md path L ∗ L` in place of `dfPathC γ md path J ∗ dfgDir path j h`, and
+    give back `L` in place of `dfPathOut ∗ ∃ h', dfgDir`.
+  - `defrag`'s proof applies the lend right after `defragMu.Lock` (the key is `defragMu`'s) and returns it before the
+    deferred `Unlock`.
+  - `defragBlocking.spec` is unchanged.
+- **`rdPool` in place of `rdTok`** in `defragNonBlocking.spec`/`defrag.spec`/`Defrag.spec` (pre; the post drops `rdTok`).
+  `defragNonBlocking` borrows the slot with its level-0 token (`rdTok_borrowL0`, a later credit from the step) only
+  around `b.mu.RLock(); odb := b.db; b.mu.RUnlock()` (`backend.go:720`), and gives it back (`rdTok_giveBackL0`) before
+  the bulk copy's `Begin`, which uses the level-0 token again.
+- **The crash hook keeps the evidence** (codex-1's review; `DefragHook`, untrusted):
+  - *Defect:* `dfMoveLaw` handed the caller the old file as `∃ D, dbFileDurCI i D`, so the caller could not tie the old
+    file's data to the new file's. `finishDefrag`'s `fd_renamed` dropped the rename's log entry (`renameEntF`), and the
+    directory sync's `osCommitLb` was discarded before `dfOpenStep`. So the caller could not retire the "db names the
+    old file" alternative of its crash promise at the sync.
+  - *Change:* `dfMoveLaw γ i0 gq Dc gd Fm Qm` gives the old file at the same `Dc`, `dbFileDurCI i Dc`, and lends the
+    caller a quarter of the swap's data, `swpGen γ.db ¼ Dc gd true` (code's half split; the case keeps its half).
+  - `dfHookK`'s rename part quantifies `Dc gd`.
+  - `dfOpenStep γ dbp J` takes this attempt's evidence: `src`, `x`, `⌜dbp = child d b ∧ NameOk b⌝`,
+    `renameEntF src dbp x`, `osCommitLb (x + 1)` (the sync's), and code's other quarter `swpGen ¼ Dc gd true`. Under
+    `|NC={⊤}=>` it gives back the half `swpGen ½ Dc gd true` (so the caller returns its lent quarter) and the open AU.
+  - `finishDefrag` threads them: `fd_renamedE` keeps `renameEntF`, and `syncParentDir`'s post keeps `osCommitLb`.
+  - *Lean check* (`DefragHook`): `dfOpen_renamedDur` turns the step's receipts into `renamedDur src dbp`, the form
+    `OpenSnapshotBackend` gives the member's crash law. `swpGen_retired` shows that two halves and any further fraction
+    of the swap's data are inconsistent. So once the open step has returned code's half, no caller still holds the old
+    alternative's quarter when `swap_liveK` reopens the live case for later writes.
+- **Polarity.** `isBackend*` reaches `defragMuOk`. Its new conjunct `dfKey γ` sits inside the mutex's resource, and its
+  only producer is the proved `New` (as for B4 (b)). The hook and the lend appear only in proved specs (`defrag*`,
+  `Defrag`, `finishDefrag`), which no axiom names.
+
+Decision: approved (coordinator-E, #92; 6a as proposed, with codex-1's crash-window points).
