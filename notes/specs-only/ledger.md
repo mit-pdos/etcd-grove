@@ -61623,3 +61623,41 @@ commit invariant (`cmtInvKcH`'s stopped case, `recTok γ`) by the `.inv` atomic 
 **Spec impact.** No proved spec is weakened. `cmtBodyK`/`cmtBodyLast` gain a disjunct (proof definitions inside
 `isBackend`'s commit invariant, so fingerprints move: reported to coordinator-E before the landing, no `--update`).
 `bbolt.DB.Close.spec`'s `.inv` mode is used as is. A finding that contradicts this stops the stage and is reported.
+
+### 2026-12-19, #92 landing 2b-3 stage 2, amendment 1: the swapping case's record without its share of the generation, the generation pinned by the swap's data (RECORD, before building; branch `defrag-crash3/2026-12-19`)
+
+- **Finding (before building).** As written, the stage 2 design's swapping case holds both `dbCrashKeep γ.db i Dl Dc`
+  and `genCur γ.db ½ none`. `dbCrashKeep` is `∃ gd, genCur γ.db ½ (some gd) ∗ …` (`CrashLaws.lean`), so the two halves
+  of `genCur` would disagree and the case would be empty. The intent is clear: keep bbolt's record (`boltCrashRec`
+  at the generation's names, `boltIno`) and set the commit invariant's half of `genCur` to `none`, so that every holder
+  of a share at `some gd` refutes the case. That holds for the batch lock's quarter (`CommitK`, `CmtSyncOpen`, crash
+  `Close`) and for `b.mu`'s guard's share (`BeginGlue`). But with `genCur` at `none`, nothing in the case names the
+  generation whose record it is. The swap's `Close` (the swapping-case variant of `kvGlue_DB__CloseK`) needs the
+  record at the names of the database it closes, `gd.names`, from the swapper's `ownDBN`.
+- **Alternatives rejected.**
+  - (a) Keep `genCur ½ (some gd)` in the case. The batch lock's holders could not refute the case by their quarter.
+    Moving more of the generation into the case (⅞, the swapper keeping two sixteenths) refutes the batch lock's quarter,
+    but not a reader's arbitrarily small guard share (`BeginGlue`), which cannot read the record after the swap's
+    `Close` either.
+  - (b) A new ghost name in `VDB`/`BNames` or in the registry tuples. That changes `vdb_alloc`, the registries'
+    tuple type and their ~10 destructurings, for one fact.
+- **Change (proof choice; untrusted).** In crash mode the swap's data carries the generation. The whole `swpTok γv 1 X`
+  (a ghost variable of `Data`, `dbRestF`'s) is retyped at swap entry: a whole `ghostVar` may change its value's
+  type (`ghostVar_retype`, as `dghostVar_retype`), because its value is stored as its encoding. It becomes
+  `swpGen γv 1 (Dc, gd)` (`Data × Gen`), split in halves, one in the case and one with the swapper. It is retyped back
+  to `swpTok γv 1 Dc` when the swap ends. The swapping case (`cmtSwapL`/`cmtSwapK`, `InvBackend.lean`) is:
+  `genCur γ.db ½ none ∗ recTok γ ∗ ∃ Dc Dl i gd, swpGen γ.db ½ Dc gd ∗ inoCur γ.db ¼ i ∗
+  (dbSwapRec γ.db gd i Dl Dc ∨ dbFileDurC i Dc) ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ∅) ∗ cmtRegs γ P W Pk Dc ∗
+  dmarkOk γ P Dc`.
+  - `dbSwapRec γv gd i Dl Dc` (`CrashLaws.lean`) is `dbCrashKeep` at the generation `gd`, without its share of `genCur`.
+  - The right disjunct is the old file after the swap's `Close`, durable at `Dc`.
+  - `Last Dc` is the private row's certificate, kept for the way back to the live case. `cmtSwapK` is `cmtSwapL` at
+    `Last := True`.
+  - It sits between the live and the stopped cases: `cmtBodyK = live ∨ cmtSwapK ∨ stopped`.
+  - It differs from the design in two ways. It holds `swpGen ½ (Dc, gd)` where the design has `swpTok ½ Dc` (the
+    same data, with the generation). It holds `dbSwapRec` where the design has `dbCrashKeep`.
+- **Crash handlers.** A handler taking the content gets the swapping case's record, in bbolt's names
+  (`∃ γr, dbCrashKeepR γr i Dl Dc`, what `dbCrashKeep_R` gives), or its durable file, both with `KB Dl Dc`
+  (`cmtSwapK_crash`). Handlers whose local result names `dbCrashKeep` state it in the `R` form instead.
+- **No proved spec weakens.** `cmtBodyK`/`cmtBodyLast` are proof definitions inside `isBackend`'s crash commit
+  invariant. Their fingerprints move, and the move is reported to coordinator-E before landing.
