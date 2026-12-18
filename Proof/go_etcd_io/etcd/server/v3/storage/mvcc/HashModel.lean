@@ -40,7 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactIdx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndexRestore
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 public import Spec.hash.crc32.Model
 
 @[expose] public section

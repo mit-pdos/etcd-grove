@@ -285,10 +285,11 @@ theorem scalarL_ap_at (cs t : List w8) (e : Bool) (i : Nat) (h : (scalarL cs i e
 /-! ## The scanner's loop -/
 
 /-- **The scanner reads no further than a Done index**: a run with `eof` that is Done at `p`
-before the end of its input is the same run whatever follows. -/
-theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
+before the end of its input is the same run whatever follows. Inside an
+open container, the closing delimiter terminates the value even at EOF. -/
+theorem goL_ap_of_open : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
     ∀ (i : Nat) (stk : List w8) (st : Nat) (eOK : Bool) (t : List w8),
-    (goL cs i stk st eOK true).1 = 0 → (goL cs i stk st eOK true).2 < i + cs.length →
+    (goL cs i stk st eOK true).1 = 0 → (stk = [] → (goL cs i stk st eOK true).2 < i + cs.length) →
     goL (cs ++ t) i stk st eOK true = goL cs i stk st eOK true := by
   intro L
   induction L with
@@ -304,11 +305,12 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
     rw [List.cons_append]
     have step : ∀ (stk' : List w8) (st' : Nat) (eOK' : Bool),
         (∀ r' : List w8, goL (c :: r') i stk st eOK true = goL r' (i + 1) stk' st' eOK' true) →
+        (stk' = [] → stk = []) →
         goL (c :: (r ++ t)) i stk st eOK true = goL (c :: r) i stk st eOK true := by
-      intro stk' st' eOK' e
+      intro stk' st' eOK' e keep
       rw [e r] at h hp
       rw [e (r ++ t), e r]
-      exact ih r (by omega) (i + 1) stk' st' eOK' t h (by omega)
+      exact ih r (by omega) (i + 1) stk' st' eOK' t h (by intro hn; have := hp (keep hn); omega)
     have same : (∀ r' : List w8, goL (c :: r') i stk st eOK true = (0, i + 1)) →
         goL (c :: (r ++ t)) i stk st eOK true = goL (c :: r) i stk st eOK true := by
       intro e; rw [e, e]
@@ -316,7 +318,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
         goL (c :: (r ++ t)) i stk st eOK true = goL (c :: r) i stk st eOK true := by
       intro k e; rw [e r] at h; simp at h
     by_cases hsp : spB c = true
-    · exact step stk st eOK (fun r' => goL_space i stk st eOK true c r' hsp)
+    · exact step stk st eOK (fun r' => goL_space i stk st eOK true c r' hsp) (fun h => h)
     simp only [Bool.not_eq_true] at hsp
     by_cases hst0 : st = 0
     · subst hst0
@@ -326,7 +328,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
           intro r'
           rw [goL.eq_def]
           simp [hsp, ho, hd]
-        · exact step _ _ true (fun r' => goL_open i stk eOK true c r' ho (by omega))
+        · exact step _ _ true (fun r' => goL_open i stk eOK true c r' ho (by omega)) (by simp)
       have hc1 : c ≠ 91#8 := fun h' => ho (Or.inl h')
       have hc2 : c ≠ 123#8 := fun h' => ho (Or.inr h')
       by_cases hc3 : c = 93#8
@@ -340,7 +342,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
           by_cases hs : s = []
           · subst hs
             exact same (fun r' => by rw [goL_close0]; simp)
-          · exact step s 1 false (fun r' => by rw [goL_close0, if_neg hs])
+          · exact step s 1 false (fun r' => by rw [goL_close0, if_neg hs]) (fun h => (hs h).elim)
         · exact bad i (fun r' => goL_close_bad r' stk i eOK true h93)
       -- a scalar
       have e0 := fun r' => goL_scalar i stk eOK true c r' hsp hc1 hc2 hc3
@@ -356,11 +358,12 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
           · subst hstk
             simp only [hP, ne_eq, eq_self_iff_true, not_true_eq_false, if_false, ite_false,
               if_true, ite_true, ↓reduceIte] at hp
-            exact hp
+            exact hp trivial
           · simp only [hP, hstk, ne_eq, eq_self_iff_true, not_true_eq_false, if_false, ite_false,
               ↓reduceIte] at h hp
-            have := goL_lo true _ _ rfl _ stk 1 false h
-            omega
+            apply Classical.byContradiction; intro he
+            rw [List.drop_eq_nil_of_le (by omega), goL_nil] at h
+            simp at h
         have key : scalarL (c :: (r ++ t)) i stk.isEmpty = scalarL (c :: r) i stk.isEmpty :=
           scalarL_ap_at (c :: r) t stk.isEmpty i hP hcond
         rw [key]
@@ -373,7 +376,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
           have hlo2 := goL_lo true _ _ rfl _ stk 1 false h
           simp only [List.length_cons] at hbd
           rw [apL_drop r t _ (by omega)]
-          exact ih _ (by simp; omega) _ stk 1 false t h (by simp; omega)
+          exact ih _ (by simp; omega) _ stk 1 false t h (fun hn => (hstk hn).elim)
       · simp only [hP, ne_eq, not_false_eq_true, if_true, ite_true, ↓reduceIte] at h
     by_cases hst1 : st = 1
     · subst hst1
@@ -381,12 +384,12 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
       · exact bad i (fun r' => by rw [goL.eq_def]; simp [hsp])
       by_cases h44 : c = 44#8
       · subst h44
-        exact step (top :: s) _ eOK (fun r' => goL_comma i eOK true r' top s)
+        exact step (top :: s) _ eOK (fun r' => goL_comma i eOK true r' top s) (by simp)
       by_cases hcl : (c = 93#8 ∧ top = 91#8) ∨ (c = 125#8 ∧ top = 123#8)
       · by_cases hs : s = []
         · subst hs
           exact same (fun r' => by rw [goL_close1 i eOK true c r' top [] hcl]; simp)
-        · exact step s 1 eOK (fun r' => by rw [goL_close1 i eOK true c r' top s hcl, if_neg hs])
+        · exact step s 1 eOK (fun r' => by rw [goL_close1 i eOK true c r' top s hcl, if_neg hs]) (fun h => (hs h).elim)
       · exact bad i (fun r' => goL_bad1 c top r' s i eOK true hsp h44 hcl)
     by_cases hst2 : st = 2
     · subst hst2
@@ -397,7 +400,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
         by_cases hs : s = []
         · subst hs
           exact same (fun r' => by rw [goL_close2]; simp)
-        · exact step s 1 false (fun r' => by rw [goL_close2, if_neg hs])
+        · exact step s 1 false (fun r' => by rw [goL_close2, if_neg hs]) (fun h => (hs h).elim)
       by_cases h34 : c = 34#8
       · subst h34
         have e0 := fun r' => goL_key i stk eOK true r'
@@ -421,7 +424,7 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
           simp only [hQ, ne_eq, eq_self_iff_true, not_true_eq_false, if_false, ite_false,
             ↓reduceIte]
           rw [apL_drop r t _ (by omega)]
-          exact ih _ (by simp; omega) _ stk 3 false t h (by simp; omega)
+          exact ih _ (by simp; omega) _ stk 3 false t h (by intro hn; have := hp hn; simp; omega)
         · simp only [hQ, ne_eq, not_false_eq_true, if_true, ite_true, ↓reduceIte] at h
       · exact bad i (fun r' => goL_bad2 c r' stk i eOK true hsp hcl h34)
     -- state 3 (any other state behaves as 3)
@@ -431,8 +434,43 @@ theorem goL_ap : ∀ (L : Nat) (cs : List w8), cs.length ≤ L →
       rw [goL.eq_def]; simp [hsp, hst0, hst1, hst2]
     by_cases h58 : c = 58#8
     · subst h58
-      exact step stk 0 eOK (fun r' => by rw [e3 r']; simp)
+      exact step stk 0 eOK (fun r' => by rw [e3 r']; simp) (fun h => h)
     · exact bad i (fun r' => by rw [e3 r', if_pos h58])
+
+/-- The original strict-end form, including top-level numbers. -/
+theorem goL_ap (L : Nat) (cs : List w8) (hl : cs.length ≤ L)
+    (i : Nat) (stk : List w8) (st : Nat) (eOK : Bool) (t : List w8)
+    (h : (goL cs i stk st eOK true).1 = 0) (hp : (goL cs i stk st eOK true).2 < i + cs.length) :
+    goL (cs ++ t) i stk st eOK true = goL cs i stk st eOK true :=
+  goL_ap_of_open L cs hl i stk st eOK t h (fun _ => hp)
+
+/-- A response that starts with an object or array and ends exactly at
+its closing delimiter has no successfully scanned proper prefix. This
+lets a client use a prefix-only ReadAll contract without assuming EOF. -/
+theorem container_prefix_eq {c : w8} {rest bs : List w8}
+    (hc : c = 91#8 ∨ c = 123#8)
+    (hfull : scanL (c :: rest) true = (0, (c :: rest).length))
+    (hp : bs <+: c :: rest) (hok : (scanL bs true).1 = 0) :
+    bs = c :: rest := by
+  have hle := scanL_le bs true
+  obtain ⟨tail, he⟩ := hp
+  rw [← he] at hfull ⊢
+  cases bs with
+  | nil => simp [scanL, goL_nil] at hok
+  | cons hd xs =>
+    rw [List.cons_append] at he
+    obtain ⟨rfl, rfl⟩ := List.cons.inj he
+    have hs : scanL (hd :: xs ++ tail) true = scanL (hd :: xs) true := by
+      unfold scanL at hok ⊢
+      rw [List.cons_append, goL_open 0 [] false true hd _ hc (by decide),
+        goL_open 0 [] false true hd _ hc (by decide)]
+      rw [goL_open 0 [] false true hd _ hc (by decide)] at hok
+      exact goL_ap_of_open xs.length xs (Nat.le_refl _) _ _ _ _ tail hok (by simp)
+    rw [hs] at hfull
+    rw [hfull] at hle
+    simp only [List.length_append] at hle
+    have : tail = [] := List.eq_nil_of_length_eq_zero (by omega)
+    simp [this]
 
 /-- **A scan with `eof` Done before the end of its input is Done at the same index whatever
 follows.** -/
