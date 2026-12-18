@@ -61794,3 +61794,10 @@ axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used
   - `swap_readBeginM` was not written: during the swap the swapper holds its own half of bbolt's state in either mode
     (`swap_enter_invM`), and bbolt's read `Begin` at `nc = false` takes any fraction, so the copy's and the catch-up's
     `Begin` are lent that half and open no invariant.
+  - (coordinator-E, #92, 2026-12-19) `defragFldOk`'s new conjunct `⌜sy = true⌝ ∨ bModeTag γ none` is a new positive
+    conjunct of `isBackendS`, which the bootstrap axioms' posts now hand out. It is acceptable because its only
+    producer is the proved `New`, from `hsy`. Every crash caller already supplies `hsy` from `newFileM`'s crash arm (the
+    same `hu` already passed to `kvGlue_OpenC`). So the axioms claim nothing new about the program, only what their
+    callers already establish.
+
+Decision: approved, coordinator-E, #92 (option (C); the 15 fingerprints; `dfPathC`).
