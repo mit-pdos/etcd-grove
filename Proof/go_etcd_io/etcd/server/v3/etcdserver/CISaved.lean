@@ -587,7 +587,7 @@ theorem wp_postlock_saved (g : GName)
   (try wp_auto)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (ciSaved g cl γ) γ ci b rt st hp bl rtx rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (ciSaved g cl γ) γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld
@@ -740,7 +740,7 @@ theorem wp_postlock_savedQ (g : GName) (q : Qp)
   (try wp_auto)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSaved g cl γ) q γ ci b rt st hp bl rtx rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSaved g cl γ) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld
@@ -1055,7 +1055,7 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
   iunfold bootMetaAt
   isplitr
   · ipureintro; rfl
-  iintro !> %rtxL %rvL
+  iintro !> %rtxL %nmL %rvL
   iunfold isMetaBackend
   iexists #b
   isplitr
@@ -1069,8 +1069,10 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
     iunfold metaSlot at HRT
     icases HRT with ⟨Hrd, Ho⟩
     wp_apply (hRL γB P W _ Pr b rt backend.rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+    iunfold backend.rtHeld at Hh
+    icases Hh with ⟨%nm, Hh⟩
     iapply HΦ'
-    iexists iprop(mvcc.rtTok γB P b rtx rv backend.rdOpen ∗ True)
+    iexists iprop(mvcc.rtTok γB P b rtx nm rv backend.rdOpen ∗ True)
     isplitl [Hh Ho]
     · iunfold mvcc.rtTok; iframe
     isplitr
@@ -1089,12 +1091,13 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
     · iintro !> %Φ'' !> ⟨Ht, -⟩ HΦ''
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
+      ihave Hh := backend.rtHeld_intro γB P b rtx rv $$ Hh
       wp_apply (hRU γB P W _ Pr b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
       iapply HΦ''
       iunfold metaSlot
       iframe Hrd Ho
   isplitr
-  · iapply metaReader_rdTrue hURB hID hName hSafe (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
+  · iapply metaReader_rdTrue hURB hID hName hSafe (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL nmL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
   · ipureintro; rfl
 

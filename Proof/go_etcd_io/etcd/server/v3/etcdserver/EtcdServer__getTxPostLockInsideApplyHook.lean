@@ -68,7 +68,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
   -- (D67 lead 8) with the lent read at the names' mode (`rdHeld`), which the unlocked read uses and gives back
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) q γ ci b rt st hp bl rtx rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
