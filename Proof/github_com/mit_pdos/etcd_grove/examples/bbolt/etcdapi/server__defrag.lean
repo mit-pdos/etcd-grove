@@ -431,7 +431,7 @@ theorem server.defrag.wp_proof
       Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗
       ⌜hd.cur !! dbName = some (.file c.i)⌝)) c.γ c.i (stEnd evs) $$ [Hst Hau]
   · simp only [bbolt.closeHold]; iframe
-  wp_apply (hDBClose _ odb c.γ c.i (stEnd evs)) $$ [$Hodb $Hino $Hcl $Hch] as %ce ⟨-, Hcr⟩
+  wp_apply (hDBClose _ odb c.γ c.i (stEnd evs)) $$ [$Hodb $Hino $Hch $Hcl] as %ce ⟨-, Hcr⟩
   simp only [bbolt.closeGot, bbolt.closeErr]
   icases Hcr with (⟨%hce, Hcell, Hdq, %hdc⟩ | %hbad)
   rotate_left
