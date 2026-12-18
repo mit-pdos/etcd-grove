@@ -61553,3 +61553,10 @@ Decision: approved (coordinator-E, 2026-12-18); the details are proof choices.
   `ropen`/`running` views), so a name of their own needs the tuples threaded (the 66 + 3 type mentions, 265 tuple
   constructions, `BornPh`'s code), estimated 400-700 lines; stopped at the size bound (report to coordinator-E).
 
+
+- **Ruling (coordinator-E, #92, 2026-12-18): DataBorn's opens stay on `gq := γt` in this landing.** DataBorn's opens get
+  their own name at **2b-3 step 0** (estimate 400–700 lines, with the bound raised for that step). The step threads
+  their per-open name through `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views.
+  A per-generation name was considered and rejected: a snapshot install runs the old and the new backend's crash laws
+  together (`applySnapshot` holds both), so one token per generation is likely unsound. Until step 0, a born backend
+  parked at `γt` cannot be swapped, so 2b-3's swap must not be stated over one.

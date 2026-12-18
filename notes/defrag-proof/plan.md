@@ -1109,3 +1109,10 @@ with these differences:
   still use `gq := γt` (`bkRecAt_crash_self`): their per-open names need the `γK`/`γO`/`BornPh` tuples threaded
   (estimate 400-700 lines), stopped at the size bound.
 - `bootstrapContractK` (an open law of the per-machine crash-safety theorem) gains `token gq` and `gq = kp.γoq`.
+
+- **Ruling (coordinator-E, #92, 2026-12-18): DataBorn's opens stay on `gq := γt` in this landing.** DataBorn's opens get
+  their own name at **2b-3 step 0** (estimate 400–700 lines, with the bound raised for that step). The step threads
+  their per-open name through `γK`'s `(γt, i, p, γc)`, `γO`'s 6-tuple and `BornPh`'s `ropen`/`running` views.
+  A per-generation name was considered and rejected: a snapshot install runs the old and the new backend's crash laws
+  together (`applySnapshot` holds both), so one token per generation is likely unsound. Until step 0, a born backend
+  parked at `γt` cannot be swapped, so 2b-3's swap must not be stated over one.
