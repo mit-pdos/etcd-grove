@@ -1465,7 +1465,8 @@ mode-generic and linked; the plain instance of each is its old spec.
   `swap_back_ownM`, `dmark_*M`, `finishDefrag` at `md`, each crash-token step under `wp_ncfupd`; `db_name_ne` and
   `nb_names_excl` at any fraction of the path claim. `dfPlainPre`/`cmtInvMH_of_plain` deleted (no caller).
 - **No crash or m1 file is touched**: the definitions changed are the backend's (`defragFldPre`, `defragFldOk`) and
-  new ones; the Link's callee lists are unchanged (`etc/gen-link.py --backend` regenerates it identically).
+  new ones; the Link's callee lists are unchanged (`etc/gen-link.py --backend` moves `wp_defragBlocking` into the
+  `HasLC.hasLC` section: its proof is now at `HasLC.hasLC`, as `defragNonBlocking`'s was).
 - **Remaining: row 6**, the server's `Defragment`, over these specs. It supplies `isBackendS`, the mode's
   `cmtInvMH … md` and `bModeTag γ md.tagOf` (from its opener), `bOpen`, three `wbTok`, `levelTok 0`, `rdTok`,
   `defragKeysOk`, `dfPathC γ md path J` (plain the whole claim; crash code's half and the hook `dfHookK`: the rename's
