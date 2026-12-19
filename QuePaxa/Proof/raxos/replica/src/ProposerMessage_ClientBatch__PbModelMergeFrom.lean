@@ -191,11 +191,11 @@ theorem QpxProposerMessage_ClientBatch.PbModelMergeFrom.wp_proof
         simp only [qpPmBatchMergeAt, qpPmBatchMergeC, List.take_length, List.append_nil] at Hs1 ⊢
         first
           | (have hne : ¬ se = [] := by
-               have : se.length ≠ 0 := by word
+               have : se.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑se.length)›; word
                intro h; rw [h] at this; exact this rfl
              simp only [hne, ↓reduceIte])
           | (have he : se = [] := by
-               have : se.length = 0 := by word
+               have : se.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑se.length)›; word
                exact List.eq_nil_of_length_eq_zero this
              simp only [he, ↓reduceIte])
         iframe

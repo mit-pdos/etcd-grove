@@ -66,11 +66,11 @@ theorem raxos.proto.client.ClientBatch_SingleMessage.PbModelMergeFrom.wp_proof :
     simp only [List.append_nil]
     first
       | (have hne : ¬ str = [] := by
-           have : str.length ≠ 0 := by word
+           have : str.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑str.length)›; word
            intro h; rw [h] at this; exact this rfl
          simp only [hne, ite_false])
       | (have he : str = [] := by
-           have : str.length = 0 := by word
+           have : str.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑str.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          simp only [he, ite_true])
     iframe

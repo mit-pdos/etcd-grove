@@ -155,11 +155,11 @@ theorem raxos.proto.client.ClientBatch.PbModelMergeFrom.wp_proof
         simp only [cbMergeC, List.append_nil] at Hv1 ⊢
         first
           | (have hne : ¬ tid = [] := by
-               have : tid.length ≠ 0 := by word
+               have : tid.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑tid.length)›; word
                intro h; rw [h] at this; exact this rfl
              simp only [hne, ↓reduceIte])
           | (have he : tid = [] := by
-               have : tid.length = 0 := by word
+               have : tid.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑tid.length)›; word
                exact List.eq_nil_of_length_eq_zero this
              simp only [he, ↓reduceIte])
         iframe
@@ -258,11 +258,11 @@ theorem raxos.proto.client.ClientBatch.PbModelMergeFrom.wp_proof
         simp only [cbMergeC, List.append_nil] at Hv1 ⊢
         first
           | (have hne : ¬ tid = [] := by
-               have : tid.length ≠ 0 := by word
+               have : tid.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑tid.length)›; word
                intro h; rw [h] at this; exact this rfl
              simp only [hne, ↓reduceIte])
           | (have he : tid = [] := by
-               have : tid.length = 0 := by word
+               have : tid.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑tid.length)›; word
                exact List.eq_nil_of_length_eq_zero this
              simp only [he, ↓reduceIte])
         iframe

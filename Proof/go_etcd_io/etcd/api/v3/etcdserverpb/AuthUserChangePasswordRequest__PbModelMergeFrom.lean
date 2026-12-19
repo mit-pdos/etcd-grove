@@ -89,29 +89,29 @@ theorem AuthUserChangePasswordRequest.PbModelMergeFrom.wp_proof :
     simp only [List.append_nil, List.nil_append]
     first
       | (have hne : ¬ se = [] := by
-           have : se.length ≠ 0 := by word
+           have : se.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑se.length)›; word
            intro h; rw [h] at this; exact this rfl
          simp only [hne, ↓reduceIte])
       | (have he : se = [] := by
-           have : se.length = 0 := by word
+           have : se.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑se.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          simp only [he, ↓reduceIte])
     first
       | (have hne : ¬ sw = [] := by
-           have : sw.length ≠ 0 := by word
+           have : sw.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sw.length)›; word
            intro h; rw [h] at this; exact this rfl
          simp only [hne, ↓reduceIte])
       | (have he : sw = [] := by
-           have : sw.length = 0 := by word
+           have : sw.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sw.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          simp only [he, ↓reduceIte])
     first
       | (have hne : ¬ sx = [] := by
-           have : sx.length ≠ 0 := by word
+           have : sx.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sx.length)›; word
            intro h; rw [h] at this; exact this rfl
          simp only [hne, ↓reduceIte])
       | (have he : sx = [] := by
-           have : sx.length = 0 := by word
+           have : sx.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sx.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          simp only [he, ↓reduceIte])
     iframe

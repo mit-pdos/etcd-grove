@@ -95,11 +95,11 @@ theorem AuthRoleRevokePermissionRequest.PbModelAppend.wp_proof
     rw [authRoleRevokePermissionReqEnc_unfold]
     simp only []
     try (have he : ¬ e = [] := by
-           have : e.length ≠ 0 := by word
+           have : e.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
            intro h; rw [h] at this; exact this rfl
          rw [if_neg he])
     try (have he : e = [] := by
-           have : e.length = 0 := by word
+           have : e.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          rw [if_pos he])
     first
