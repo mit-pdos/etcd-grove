@@ -414,6 +414,27 @@ theorem sData_del_HB {P : BParams} {S : Data} {n k : GoString} (h : P.HB n = tru
   unfold dget
   rw [GMap.lookup_insert_ne _ _ this]
 
+/-- At writeback a put session has already published every non-hook
+write, even if Unlock will also commit. No free-lock premise is needed. -/
+theorem sessPuts.writeback_eq {P : BParams} {st : BSess} {l : Puts}
+    (hs : sessPuts P st l) (hwf : sessWf P st) :
+    vData P (st.C, writebackR st.W st.R) = sData P st.S := by
+  unfold sData
+  apply vData_eq_of_agree
+  rw [vOf_writeback, vOf_emptyR]
+  exact agreeOff_symm (hwf.2.2.2.2.2.2.2.2.2.1 hs.1)
+
+/-- A lessor deletion can force a commit but leaves the Key data at
+writeback unchanged. Only the session before the deletion has ndel = 0. -/
+theorem sessPuts.writeback_del_eq {P : BParams} {st : BSess} {l : Puts}
+    (hs : sessPuts P st l) (hwf : sessWf P st) {bi : BucketInfo} (k : GoString)
+    (hb : P.HB bi.name = true) :
+    let t := st.del bi k
+    vData P (t.C, writebackR t.W t.R) = sData P t.S := by
+  change vData P (st.C, writebackR st.W st.R) =
+    sData P (st.S.insert bi.name ((bktOf st.S bi.name).delete k))
+  rw [sData_del_HB hb, hs.writeback_eq hwf]
+
 /-- A delete from a hook's bucket changes nothing the readers see. -/
 theorem viewSame_del {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString} {cl : Bool}
     (hb : P.HB bi.name = true) (h : viewSame P st) : viewSame P (st.del bi k cl) := by
@@ -3086,6 +3107,36 @@ theorem keyView_thin (γ : backend.BNames) (P : BParams) (rv : RView) (vd : back
     · rename_i hc
       simpa using hc
 
+/-- Publication needs only the relation from the read buffer to the
+logical bucket. In particular, the caller's bView may be in cacheInv. -/
+theorem keyWalk_of_thin {P : BParams} (hP : bridgeParams P) (γ : BNames) (rv : RView)
+    (vd : VData) (m : Bucket) (hvd : keyView vd m) (hw : rv.2.Wf) (hs : safeRv P rv) :
+    thinV (GF := GF) γ (vData P rv) vd ⊢
+      ∃ phys : Bucket, snapThin m phys (bkDel γ) ∗
+        ⌜entsSorted (rtForEach rv keyBI) ∧
+          ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ phys.lookup k = some v⌝ := by
+  iintro #Hth
+  icases keyView_thin γ P rv vd m hvd $$ Hth with ⟨%phys, %hphys, #Hthin⟩
+  iexists phys
+  iframe Hthin
+  ipureintro; exact rtForEach_key hP hw hs hphys
+
+/-- Publish a logical bucket with all the new puts. This also covers a
+writeback followed by an immediate commit or by a lease-bucket deletion
+that leaves the same read buffer and the same non-hook data. -/
+theorem sessPuts.publish {P : BParams} (hP : bridgeParams P) (γ : BNames)
+    {st : BSess} {l : Puts} (hs : sessPuts P st l) (hwf : sessWf P st)
+    (vd : VData) (m : Bucket) (hvd : keyView vd m) :
+    thinV (GF := GF) γ (vData P (st.C, st.R)) vd ⊢
+      thinV γ (vData P (st.C, writebackR st.W st.R)) (relog P vd st) ∗
+      ⌜keyView (relog P vd st) (l.foldl (fun m p => GMap.insert p.1 p.2 m) m)⌝ := by
+  iintro #Hth
+  ihave %Hsub := thinV_sub γ _ _ $$ Hth
+  rw [hs.writeback_eq hwf]
+  isplitr
+  · iapply thinV_relog γ P vd st $$ Hth
+  ipureintro; exact keyView_relog hP hwf hs hvd Hsub
+
 /-- The entries lent to the hashing visitor are precisely the ordered
 physical bucket. Relate them to any coexisting share of the logical
 bucket before the reader gives up its transaction. -/
@@ -3101,13 +3152,10 @@ theorem rtHeld_keyWalk {P : BParams} (hP : bridgeParams P) (γ : BNames) (b rtx 
   icases rtHeld_view γ P b rtx rv q vd $$ [$Hh $Hv] with ⟨Hh, Hv, #Hth⟩
   icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %hw⟩
   icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %hs⟩
-  icases keyView_thin γ P rv vd m hvd $$ Hth with ⟨%phys, %hphys, #Hthin⟩
   iframe Hh
   isplitl [Hv]
   · iexists vd; iframe Hv; ipureintro; exact hvd
-  iexists phys
-  iframe Hthin
-  ipureintro; exact rtForEach_key hP hw hs hphys
+  iapply keyWalk_of_thin hP γ rv vd m hvd hw hs $$ Hth
 
 /-- **`ConcurrentReadTx()` as mvcc's contract states it, over the thin view** (the bridge with the
 compaction's first read case): the snapshot is the physical `Key` bucket, thinned from the logical
