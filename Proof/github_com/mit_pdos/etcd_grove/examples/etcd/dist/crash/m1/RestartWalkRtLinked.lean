@@ -299,6 +299,7 @@ theorem newServer_law_imageSelRt_linked [HasExt reflectExt] (a : Inputs) (Hd : d
     hBuiltSelRt
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i (pinInputs a)))
+    (fun L cfg hc => restart_wal_exist c d bl i (pinInputs a) L cfg hc)
     hFresh
 
 /-- I-M. **`ImgR.Hyps` at the saved-CI selected restart path** (twin of `RestartWalkSelLinked.hypsSelW`

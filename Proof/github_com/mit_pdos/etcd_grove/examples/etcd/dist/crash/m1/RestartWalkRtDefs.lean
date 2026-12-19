@@ -298,6 +298,11 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
     (hBuiltSelRt : builtR.selLawRt R KS tickets Inst)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
+    -- (#99 walx, 2026-12-19) `wal.Exist(cfg.WALDir())` before `NewServer` (`server.go` `MainLogger`) at the image:
+    -- code's WAL handle read and given back (`walR.Exist.spec`, as `bootstrap.go:77`'s; `X04.restart_wal_exist` at the
+    -- member)
+    (hEx : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), R.cfgOk cfg →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walR.Exist.spec R cfg)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i := by
   intro L γm ds cv lg hL h3
@@ -332,9 +337,9 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   generalize hcl' : cv.Cluster' = cl at Hcv
   subst Hcv
   iunfold server.MainLogger.nsStepB
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
@@ -342,6 +347,20 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
+  -- (#99 walx, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` (`hEx`): code's WAL handle read and given back, `true`;
+  -- then the old `NewServer` proof
+  simp only [codeImg]
+  icases Hcode with ⟨%γw0, %γd0, %γf0, HW0, HD0, HR0, Hrc0⟩
+  wp_apply (hEx ⟨fl, lctx, nh, gs, th, cr⟩ _ hCfgOk γw0 γf0) $$ [HW0] as %rb ⟨%hrb, HW0⟩
+  · iExactEq HW0; rfl
+  subst hrb
+  iapply HΦe
+  iintro %Φ' HΦ'
+  ihave Hcode : codeImg R ⟨fl, lctx, nh, gs, th, cr⟩ (.image x) $$ [HW0 HD0 HR0 Hrc0]
+  · simp only [codeImg]
+    iexists γw0, γd0, γf0
+    iframe HD0 HR0 Hrc0
+    iExactEq HW0; rfl
   have Hurls : urlsN (gmsD d) (gmOf m) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ :=
     ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
   obtain ⟨Hidr, HU⟩ := (BootGoD.of_wf Hd).go (gmOf m) (memberIdD d i)
@@ -499,7 +518,7 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %γil, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -512,6 +531,10 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hcg, trivial⟩
+  -- (#99) the initial check's checker at a restart (`rb = true`), with the row given back (`srvInitCheckOk srv ROW`):
+  -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
+  iright
+  iapply (show ∀ Q : IProp etcdDistGF, Q ⊢ srvInitCheckOk srv Q from fun _ => sorry)
   simp only [Robust.MemberDiskI.built, builtI]
   iapply (hBuiltSelRt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -522,17 +545,9 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
-    isplitr
-    · iExactEq Hmc; rfl
-    isplitr
-    · iExactEq Hmd; rfl
-    isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
-    iExactEq Hmw; rfl
+  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's `srvMonitorsOff`
+    -- becomes `srvMonitorsRun`'s running case (boot3, pending; WIP marker, never lands)
+    sorry
   iunfold builtRFRt
   iexists γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
   isplitr

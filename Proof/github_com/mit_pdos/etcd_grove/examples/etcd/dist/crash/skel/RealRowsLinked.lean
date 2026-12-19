@@ -923,6 +923,39 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
   · iExactEq Hwr; rfl
   iexact Hd'
 
+omit [π : NetProtoGS] in
+attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable in
+/-- I-W, I-F. WAL existence at an image. (#99 walx, 2026-12-19: moved here from `RestartWalLinked.lean`, unchanged,
+so that `hyps` passes it to `newServer_law_image`'s `hEx`.) -/
+theorem restart_wal_exist (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : (member c d bl i a).cfgOk cfg) :
+    walR.Exist.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) cfg := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γw γf
+  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra]
+  let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
+  letI : ∀ x, Timeless (sd x) := by
+    intro x
+    unfold sd bkImage.srvSnapSd snapSaved
+    infer_instance
+  iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
+  iunfold codeW at Hc
+  icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
+  wp_apply (WalKeepR.walKeepR_exist (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
+      (by intros; exact walfs.wal.wp_Exist walCodec walSrvMr)
+      (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
+      (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %b ⟨%h, Hc⟩
+  · iframe Hc
+  iapply HΦ
+  isplitr
+  · ipureintro; exact h
+  iunfold codeW
+  isimp only [memberClD, memberClOf]
+  iframe Hrest
+  iexists n
+  iexact Hc
+
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed
 at the actual member names. No claim about other choices of deployment is needed. -/
 theorem hyps (Hd : d.WellFormed)
@@ -953,7 +986,8 @@ theorem hyps (Hd : d.WellFormed)
     (builtR_law_of_E _ a.seams (by intros; rfl)
       (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     (by exact ⟨rfl, rfl⟩)
-    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
+    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
+    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hf
   start := hst
 end X04
 end member

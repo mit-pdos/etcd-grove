@@ -71,7 +71,8 @@ theorem hypsSel (Hd : d.WellFormed)
     mvcc.api.mvccApi_names_nonempty_law_holds (fun L => coreSel L) hns (memberTickets c d bl i a) (memberSelInst c d bl i) himg
     (by intros; rfl) hSnapSel
     (by exact ⟨rfl, rfl⟩)
-    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
+    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
+    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hf
   start := hst
 end X04
 end member

@@ -146,10 +146,13 @@ theorem newServer_law_imageSel_linked [HasExt reflectExt] (R : ImgR etcdDistGF) 
     (hSnapSel : snapSel.law KS tickets Inst)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
+    -- (#99 walx, 2026-12-19) the image's `wal.Exist` step (`newServer_law_imageSel`'s `hEx`)
+    (hEx : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), R.cfgOk cfg →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walR.Exist.spec R cfg)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
   newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets Inst hImgSel
-    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hFresh
+    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hEx hFresh
 
 end law4SelLinked
 
