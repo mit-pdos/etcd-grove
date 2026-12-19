@@ -33,6 +33,19 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.lea
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.gone
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.listed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.alarmCheck
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.defragOne
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.hashCheck
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintenance__AlarmList
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintenance__Defragment
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintenance__HashKV
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Defragment
+public import Proof.go_etcd_io.etcd.client.v3.retryMaintenanceClient__Defragment
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__HashKV
+public import Proof.go_etcd_io.etcd.client.v3.retryMaintenanceClient__HashKV
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Alarm
+public import Proof.go_etcd_io.etcd.client.v3.retryMaintenanceClient__Alarm
+public import Proof.google_golang_org.grpc.ClientConn__Close
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintRound
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.pickInt
@@ -108,6 +121,54 @@ theorem wp_RunMaint_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       wp_defrag wp_hash wp_alarm)
     wp_alarm ended.wp_proof Client.Close.wp_proof strconv.Itoa.wp_proof
     sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+
+open Iris.ProofMode go_etcd_io.etcd.api.v3 in
+/-- Run the translated workload against any cluster providing the three
+Maintenance entries and a shared agreement law. The six premises identify
+the gRPC message models for the opaque registries. -/
+theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] (H : w64 → w64 → w32 → IProp GF)
+    (hDefragmentRequest : grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF)))
+    (hDefragmentResponse : grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF)))
+    (hHashKVRequest : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF)))
+    (hHashKVResponse : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF)))
+    (hAlarmRequest : grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF)))
+    (hAlarmResponse : grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF)))
+    : RunMaint.spec (fun ep => iprop(maintService H ep ∗ maintHashAgree H)) := by
+  let Member := fun ep => iprop(maintService H ep ∗ maintHashAgree H)
+  let R := maintenanceReceiver Member
+  have svc : ∀ ep, Member ep ⊢ maintService H ep := fun _ => sep_elim_left
+  have agree : ∀ m ep, R m ep ⊢ maintHashAgree H := by
+    intro m ep
+    unfold R maintenanceReceiver Member
+    iintro ⟨%cl, %conn, -, -, -, -, -, #Ha⟩
+    iexact Ha
+  have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty :=
+    Or.inr (by go_type_set)
+  have wd := maintenance.Defragment.wp_proof Member H svc
+    (retryMaintenanceClient.Defragment.wp_proof
+      (maintenanceClient.Defragment.wp_proof hDefragmentRequest hDefragmentResponse
+        client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
+    client.v3.wp_ContextError grpc.ClientConn.Close.wp_proof
+  have wh := maintenance.HashKV.wp_proof Member H svc
+    (retryMaintenanceClient.HashKV.wp_proof client.v3.wp_withRepeatablePolicy
+      (maintenanceClient.HashKV.wp_proof hHashKVRequest hHashKVResponse
+        client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
+    client.v3.wp_ContextError grpc.ClientConn.Close.wp_proof
+  have wa := maintenance.AlarmList.wp_proof Member H svc
+    (retryMaintenanceClient.Alarm.wp_proof client.v3.wp_withRepeatablePolicy
+      (maintenanceClient.Alarm.wp_proof hAlarmRequest hAlarmResponse
+        client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
+    client.v3.wp_ContextError
+  exact wp_RunMaint_of Member (maintClient R) (maintClient_ready Member)
+    (defragOne.wp_proof R hAs (pickInt.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
+      context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny wd
+      sync.Mutex.wp_Lock sync.Mutex.wp_Unlock)
+    (hashCheck.wp_proof R H agree hAs (pickInt.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
+      github_com.goose_lang.primitive.wp_RandomUint64 context.wp_Background
+      context.WithTimeoutBackground.wp_proof context.wp_ErrAny wh sync.Mutex.wp_Lock sync.Mutex.wp_Unlock)
+    (alarmCheck.wp_proof R hAs context.wp_Background context.WithTimeoutBackground.wp_proof
+      context.wp_ErrAny wa sync.Mutex.wp_Lock sync.Mutex.wp_Unlock)
 
 /-- **`RunLeaseRead`, linked** (lease mode `none`), at `Client_LeaseLeases_dist` and
 `Client_LeaseTimeToLive_dist`. -/

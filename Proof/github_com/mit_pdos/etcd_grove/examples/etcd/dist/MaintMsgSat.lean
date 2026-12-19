@@ -1,0 +1,415 @@
+/- Store laws for the Maintenance RPC models. The request store establishes
+the complete frozen protobuf from the caller's literal. The response store
+decodes an optional header and lists of alarm members even when the caller
+only uses the alarm codes. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsg
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : etcdserverpb.Assumptions]
+
+theorem pbDefragmentRequestT_reqSat : (pbDefragmentRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.DefragmentRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.DefragmentRequest etcdserverpb.DefragmentRequest.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.DefragmentRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.DefragmentRequest etcdserverpb.DefragmentRequest.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    simp only [pbDefragmentRequestT, pbDefragmentRequest]
+    iintro ⟨%req, Hp, -⟩
+    ihave %H := typedPointsto_not_null $$ Hp
+    exact absurd rfl H
+  intro ls l m
+  simp only [pbDefragmentRequestT, pbDefragmentRequest]
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.DefragmentRequest)
+    (ty := etcdserverpb.DefragmentRequest.ty) l (zero_val etcdserverpb.DefragmentRequest))
+  simp only [defragReqTree, treeWp, treeWpL]
+  simp [litBody, strctKes, kesσ]
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨Hst, HU, HC, -⟩
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.DefragmentRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
+  imodintro
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold defragReqRoC
+  isplitr
+  · ipureintro; exact Hnn
+  iunfold defragReqCells
+  iunfold defragReqFields
+  isplitr
+  · itrivial
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
+
+omit package_sem in
+theorem pbDefragmentRequestT_wireLen_lt (m : DefragReqC) (hu : m.uf = []) :
+    (pbDefragmentRequestT (GF := GF)).wireLen m < grpcMsgMax := by
+  change defragReqSize m < grpcMsgMax
+  simp only [defragReqSize, hu, List.length_nil, grpcMsgMax]
+  decide
+
+omit package_sem in
+theorem pbDefragmentRequestT_wireLen_ok :
+    ∃ m, (pbDefragmentRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨[]⟩, pbDefragmentRequestT_wireLen_lt _ rfl⟩
+
+theorem pbHashKVRequestT_reqSat : (pbHashKVRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.HashKVRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.HashKVRequest etcdserverpb.HashKVRequest.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.HashKVRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.HashKVRequest etcdserverpb.HashKVRequest.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    simp only [pbHashKVRequestT, pbHashKVRequest]
+    iintro ⟨%req, Hp, -⟩
+    ihave %H := typedPointsto_not_null $$ Hp
+    exact absurd rfl H
+  intro ls l m
+  simp only [pbHashKVRequestT, pbHashKVRequest]
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.HashKVRequest)
+    (ty := etcdserverpb.HashKVRequest.ty) l (zero_val etcdserverpb.HashKVRequest))
+  simp only [hashKVReqTree, treeWp, treeWpL, isPanic_intoVal]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨Hst, HR, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.HashKVRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
+  imodintro
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold hashKVReqRoC
+  isplitr
+  · ipureintro; exact Hnn
+  iunfold hashKVReqCells
+  iunfold hashKVReqFields
+  isplitr
+  · iframe HR
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
+
+omit package_sem in
+theorem pbHashKVRequestT_wireLen_lt (m : HashKVReqC) (hu : m.uf = []) :
+    (pbHashKVRequestT (GF := GF)).wireLen m < grpcMsgMax := by
+  change hashKVReqSize m < grpcMsgMax
+  simp only [hashKVReqSize, hu, List.length_nil, grpcMsgMax]
+  have := varSize_le m.revision
+  omega
+
+omit package_sem in
+theorem pbHashKVRequestT_wireLen_ok :
+    ∃ m, (pbHashKVRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨W64 0, []⟩, pbHashKVRequestT_wireLen_lt _ rfl⟩
+
+theorem pbAlarmRequestT_reqSat : (pbAlarmRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.AlarmRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.AlarmRequest etcdserverpb.AlarmRequest.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.AlarmRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.AlarmRequest etcdserverpb.AlarmRequest.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    simp only [pbAlarmRequestT, pbAlarmRequest]
+    iintro ⟨%req, Hp, -⟩
+    ihave %H := typedPointsto_not_null $$ Hp
+    exact absurd rfl H
+  intro ls l m
+  simp only [pbAlarmRequestT, pbAlarmRequest]
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.AlarmRequest)
+    (ty := etcdserverpb.AlarmRequest.ty) l (zero_val etcdserverpb.AlarmRequest))
+  simp only [alarmReqTree, treeWp, treeWpL, isPanic_intoVal]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨Hst, HX, HI, HA, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HX with #HX
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HI with #HI
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HA with #HA
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AlarmRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
+  imodintro
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold alarmReqRoC
+  isplitr
+  · ipureintro; exact Hnn
+  iunfold alarmReqCells
+  iunfold alarmReqFields
+  isplitr
+  · iframe HX HI HA
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
+
+omit package_sem in
+theorem pbAlarmRequestT_wireLen_lt (m : AlarmReqC) (hu : m.uf = []) :
+    (pbAlarmRequestT (GF := GF)).wireLen m < grpcMsgMax := by
+  change alarmReqSize m < grpcMsgMax
+  simp only [alarmReqSize, hu, List.length_nil, grpcMsgMax]
+  have := varSize_le (W64 (sint.Z m.action))
+  have := varSize_le m.memberID
+  have := varSize_le (W64 (sint.Z m.alarm))
+  omega
+
+omit package_sem in
+theorem pbAlarmRequestT_wireLen_ok :
+    ∃ m, (pbAlarmRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨W32 0, W64 0, W32 0, []⟩, pbAlarmRequestT_wireLen_lt _ rfl⟩
+
+
+/-- Every header tree materializes a pointer. None of the three methods
+inspects the header, including HashKV, which reads HashRevision. -/
+private theorem treeWp_maintHeader (h : Option HdrC) (Φ : val → IProp GF) :
+    (∀ p : Loc, Φ #p) ⊢ treeWp (optHdrTree h) Φ := by
+  iintro H
+  cases h with
+  | none =>
+    simp only [optHdrTree, treeWp]
+    iapply H
+  | some h =>
+    simp only [optHdrTree, EtcdPb.hdrTree]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.ResponseHeader))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %p -
+    imodintro
+    iapply H
+
+private theorem treeWp_maintMember (a : AlarmMemC) (Φ : val → IProp GF) :
+    (∀ p : Loc, p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm -∗ Φ #p) ⊢
+      treeWp (.ptr etcdserverpb.AlarmMember.ty (alarmMemTree a)) Φ := by
+  iintro H
+  unfold alarmMemTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.AlarmMember))
+  simp only [treeWp, treeWpL, isPanic_intoVal]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨-, -, HA, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ a.alarm).dfractional_persist _ $$ HA with #HA
+  imodintro
+  iapply H
+  iexact HA
+
+theorem pbDefragmentResponseT_repSat : (pbDefragmentResponseT (GF := GF)).RepSat := by
+  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
+  refine ⟨⟨etcdserverpb.DefragmentResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.DefragmentResponse etcdserverpb.DefragmentResponse.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.DefragmentResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.DefragmentResponse etcdserverpb.DefragmentResponse.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    show defragRespRoC (GF := GF) null m ⊢ False
+    unfold defragRespRoC
+    iintro ⟨%H, -⟩
+    exact absurd rfl H
+  intro ls l (m : DefragRespC)
+  simp only [pbDefragmentResponseT, pbDefragmentResponse]
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.DefragmentResponse)
+    (ty := etcdserverpb.DefragmentResponse.ty) l v)
+  simp only [defragRespTree, treeWp, treeWpL]
+  iapply treeWp_maintHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
+  iframe Hs
+  ipureintro; exact Hnn
+
+theorem pbHashKVResponseT_repSat : (pbHashKVResponseT (GF := GF)).RepSat := by
+  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
+  refine ⟨⟨etcdserverpb.HashKVResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.HashKVResponse etcdserverpb.HashKVResponse.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.HashKVResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.HashKVResponse etcdserverpb.HashKVResponse.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    show hashKVRespRoC (GF := GF) null m ⊢ False
+    unfold hashKVRespRoC
+    iintro ⟨%H, -⟩
+    exact absurd rfl H
+  intro ls l (m : HashKVRespC)
+  simp only [pbHashKVResponseT, pbHashKVResponse]
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.HashKVResponse)
+    (ty := etcdserverpb.HashKVResponse.ty) l v)
+  simp only [hashKVRespTree, treeWp, treeWpL]
+  iapply treeWp_maintHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp only [isPanic_intoVal]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨-, -, HX, HC, HR, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HX with #HX
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HC with #HC
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
+  imodintro
+  iunfold maintHashRecv
+  iframe Hs HX HC HR
+  ipureintro; exact Hnn
+
+theorem pbAlarmResponseT_repSat : (pbAlarmResponseT (GF := GF)).RepSat := by
+  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
+  refine ⟨⟨etcdserverpb.AlarmResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.AlarmResponse etcdserverpb.AlarmResponse.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.AlarmResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.AlarmResponse etcdserverpb.AlarmResponse.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    show alarmRespRoC (GF := GF) null m ⊢ False
+    unfold alarmRespRoC
+    iintro ⟨%H, -⟩
+    exact absurd rfl H
+  intro ls l (m : AlarmRespC)
+  simp only [pbAlarmResponseT, pbAlarmResponse]
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.AlarmResponse)
+    (ty := etcdserverpb.AlarmResponse.ty) l v)
+  simp only [alarmRespTree, treeWp, treeWpL]
+  iapply treeWp_maintHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  iapply (treeWp_sliceMap (V := Loc) (fun a => .ptr etcdserverpb.AlarmMember.ty (alarmMemTree a))
+    (fun a p => iprop(p.[etcdserverpb.AlarmMember, go!"Alarm"] ↦□ a.alarm))
+    (fun a Φ => treeWp_maintMember a Φ))
+  iintro %ps %sl - Hmem Hsl -
+  isplitr
+  · ipureintro; exact isPanic_intoVal sl
+  simp [litBody, strctKes, kesσ, envσ]
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨-, -, HA, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HA with #HA
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  imodintro
+  iframe Hs
+  iunfold maintAlarmRecv
+  isplitr
+  · ipureintro; exact Hnn
+  iexists sl, ps
+  iframe HA Hsl Hmem
+
+end etcd_dist
+end EtcdGrove
+end Perennial
