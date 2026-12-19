@@ -62263,3 +62263,13 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Change.** Retain a second `entsCutAt` on the same entries at the actual job cursor's
   revision. Initialize from the restored cut, advance only on job start and preserve on
   each write and compaction step. Keep the original cut for the snapshot consumers.
+
+### 2026-12-19, #98 row 5, keep the incoming compaction queue bound (zeldovich-codex-1)
+
+- **Specs.** Internal MVCC updateCompactRev, compact and scheduleCompaction, plus sess_open.
+- **Defect.** Updating the metadata widened the FIFO token to the target before enqueue.
+  This loses the bound at the previous revision needed to justify a cached hash.
+- **Change.** Lend the incoming queue until the new job is enqueued. Carry its bound to
+  the first batch, where a cacheable job uses the previous revision as its physical cut.
+  A resumed job can use the restored cut because it skips cache publication. Return the
+  queue at the target on all paths, including cancellation. Leave the public API unchanged.
