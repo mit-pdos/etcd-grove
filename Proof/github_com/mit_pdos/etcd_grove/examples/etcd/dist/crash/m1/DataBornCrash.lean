@@ -2121,6 +2121,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hf
     ipureintro; exact hD2
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
+    ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
     imod snapCrash.snapDir_crashRawMK (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R js
         (config.snapDirOf c.dd) c.γsd img img' (rmTB γf WLb) rem ko hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)

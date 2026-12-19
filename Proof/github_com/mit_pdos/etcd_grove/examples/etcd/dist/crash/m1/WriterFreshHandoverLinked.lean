@@ -77,7 +77,7 @@ private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : �
   iunfold freshPinnedBackend at Hho
   icases Hho with ⟨%γf1, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hcl, %hi, #Hsw, #HmoveCell⟩
   iunfold PreDB at Hpre
-  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, %w0, #Hb0, %hw0⟩
+  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, %w0, #Hb0, %hw0⟩
   ihave %heqf := bornPinD_agree γd γf1 γf0 $$ Hbd Hbd0
   subst heqf
   ihave %heqp := bornPinD_agree γd γf γf1 $$ HP Hbd

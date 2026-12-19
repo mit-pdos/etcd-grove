@@ -28,8 +28,7 @@ without a file has its removal fact `Rm`.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
-public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CrashTakeNamed
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirTmp
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -209,53 +208,6 @@ instance snapDirKeptF_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (
   unfold snapDirKeptF; infer_instance
 
 end defs
-
-section roots
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
-
-/-- **The shared invariants of one generation have the crash's roots** (with its restart resources):
-two of them agree on their roots. What `old_dir`'s callers need to use `snapDirKeptF` at the law's roots (D-T7-1; T7's, moved here
-2026-11-25). -/
-theorem crashRest_roots (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
-    (tt : Bool) (V' : Hist) (R R0 : Roots) (E : CoPset) (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (L := L) R -∗ osSharedInv (L := L) R0 -∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' ={E}=∗
-      ⌜R0 = R⌝ ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' := by
-  iintro #Hsi #Hsi0 Hr
-  unfold crashRest
-  icases Hr with ⟨%Γb, %Γm, %F, %st, %st', %Γf, %Γt, %hrel, Hab, Ham, Hfs, HAt, Htok, Htl, Hcc⟩
-  unfold crashShared
-  icases Hcc with ⟨Has, %hsh, Hcm⟩
-  unfold osSharedInv
-  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
-  icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs with %hVs
-  simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs
-  obtain ⟨hR, rfl⟩ := hVs
-  imod Hclose $$ [Hs HAn Halen HAlog] with -
-  · inext; iexists _, Γn; iframe; ipureintro; exact hcoh
-  imod inv_acc hE $$ Hsi0 with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%Vs0, %Γn0, Hs0, HAn0, %hcoh0, Halen0, HAlog0⟩
-  icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs0 with %hVs0
-  simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs0
-  obtain ⟨hR0, rfl⟩ := hVs0
-  imod Hclose $$ [Hs0 HAn0 Halen0 HAlog0] with -
-  · inext; iexists _, Γn0; iframe; ipureintro; exact hcoh0
-  imodintro
-  isplitr
-  · ipureintro; rw [← hR0, hR]
-  iexists Γb, Γm, F, st, st', Γf, Γt
-  iframe Hab Ham Hfs HAt Htok Htl Has Hcm
-  isplitr
-  · ipureintro; exact hrel
-  ipureintro; exact hsh
-
-end roots
 
 /-! ### One index across the crash -/
 
@@ -652,6 +604,74 @@ variable [sem : go.Semantics]
 program's instances over `lctx` (`go.Semantics`, the file extension's `FsCtx`) apply at it. -/
 abbrev atC (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_context := lctx }
 
+/-- The crash token and the directory arm it protects. Reading the arm
+returns a way to close it with the very same fields. A pinned prefix
+covers all names, an open carved directory needs the member's reader. -/
+def keepInput (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  iprop(∃ (γk : GName) (P : IProp GF),
+    inv snapDirN iprop(P ∗ (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) ∗ token γk ∗
+    (P -∗ ∃ (J : Ino) (h : NamesH) (xs : List GoString),
+      onFs (dirFields L xs sd J h) ∗ (onFs (dirFields L xs sd J h) -∗ P) ∗
+      (⌜xs = snap.snapDirNames⌝ ∨ ⌜xs = snap.snapDirNames ++ defragTmpList⌝ ∗ tmpAccess L sd)))
+
+/-- The current whole-directory producer. Only this adapter depends on
+the layout of the snapshot invariant, independently of the crash law. -/
+theorem keepInput_whole (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm ⊢ keepInput L sd γd img Rm := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  unfold snapDirKeep keepInput snapDirInvK
+  iintro ⟨%γk, %γl, %γh, #Hi, Htok⟩
+  iexists γk, iprop(∃ (J : Ino) (h : NamesH), snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗
+    (ghostVar γh (1 : Qp).half (J, h) ∨ snapDirOpen γl))
+  iframe Hi Htok
+  iintro ⟨%J, %h, Hd, Hm⟩
+  iexists J, h, snap.snapDirNames
+  isplitl [Hd]; · iExactEq Hd; rfl
+  isplitl [Hm]
+  · iintro Hd
+    iexists J, h
+    iframe Hm
+    iExactEq Hd; rfl
+  ileft; ipureintro; rfl
+
+
+/-- Adapter for the two arms after cleanup is allowed to carve the
+temporary names. The gate is needed only after observing the open
+marker. In particular a crash during prefix cleanup needs no ticket. -/
+theorem keepInput_split (L : GooseLocalGS GF) (sd : GoString) (γd γk γl γh : GName)
+    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, L⟩
+    inv snapDirN iprop((∃ (J : Ino) (h : NamesH),
+      (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
+      (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl)) ∗
+      (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) ∗
+      token γk ∗ (snapDirOpen γl -∗ tmpAccess L sd) ⊢ keepInput L sd γd img Rm := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  unfold keepInput
+  iintro ⟨#Hi, Htok, Haccess⟩
+  iexists γk, iprop(∃ (J : Ino) (h : NamesH),
+    (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
+    (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl))
+  iframe Hi Htok
+  iintro ⟨%J, %h, Ha⟩
+  icases Ha with (⟨Hd, Hm⟩ | ⟨Hd, #Ho⟩)
+  · iexists J, h, snap.snapDirNames
+    isplitl [Hd]; · iExactEq Hd; rfl
+    isplitl [Hm]
+    · iintro Hd; iexists J, h; ileft; iframe Hm; iExactEq Hd; rfl
+    ileft; ipureintro; rfl
+  iexists J, h, snap.snapDirNames ++ defragTmpList
+  iframe Hd
+  isplitr
+  · iintro Hd; iexists J, h; iright; iframe Hd Ho
+  iright
+  isplitr; · ipureintro; rfl
+  iapply Haccess $$ Ho
+
+
 /-- **The snapshot directory's crash law** (D6-T6; see the file header). For the old generation `L` and the
 new `L'` of a crash (both at the statement's Go context, `atC`) whose crashed history is `V'` (nothing
 logged) under the roots `R`, at the program's file-extension instances (`c`, `c'`: the one `FsCtx`, seen
@@ -683,7 +703,7 @@ abbrev snapDir_crash.law : Prop :=
     V'.2 = [] → lookupH R V' sd = some (.dir J) →
     (∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x)) →
     (∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) →
-    ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, atC L⟩) sd γd img Rm -∗ crashed (hC := (atC L).goose_crashGS) -∗
+    ⊢ £ 1 -∗ keepInput (atC L) sd γd img Rm -∗ crashed (hC := (atC L).goose_crashGS) -∗
       □ (∀ j, Rm j -∗ Rm' j) -∗ □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
       snapDirKept (hG := ⟨G, atC L⟩) R V' sd -∗
       (letI := FsCtx.S c; letI := FsCtx.ok c
@@ -731,13 +751,57 @@ theorem namesOf_nil_valAfterN (V : Hist) (hV : V.2 = []) (j : Ino) (N : NameSet)
   rw [restrictN_lookup _ _ _ hb, entsOf_lookup]
   rfl
 
-/-- The file system's shared invariant is outside the snapshot directory's: its steps can be taken with the
-latter open. -/
-theorem osShN_snapDirN : (↑osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
-  unfold osShN snapDirN
-  intro p hp
-  rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h'⟩⟩
+section read
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
+
+theorem kept_readPath (L : GooseLocalGS GF) (R : Roots) (V : Hist) (sd : GoString) (E : CoPset) :
+    snapDirKeptF (hG := ⟨G, L⟩) R V sd ⊢ readPath L R V sd E := by
+  unfold snapDirKeptF readPath
+  iintro #Hk %dq %j Hp
+  ihave %h := Hk $$ Hp
+  imodintro; iframe Hp; ipureintro; exact h
+
+/-- All five crash rules open the directory once. The old directory
+claim is restored under the same pin or open marker. The new generation
+needs just the two facts about the crashed tree, never the old shares. -/
+theorem keep_crash_read (ne : FsNoErrAll) (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
+    (D : List Ino) (tt : Bool) (V : Hist) (R : Roots) (J : Ino) (sd : GoString)
+    (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF)
+    (hJ : lookupH R V sd = some (.dir J)) :
+    ⊢ £ 1 -∗ keepInput L sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
+      readPath L R V sd (⊤ \ ↑snapDirN) -∗ osSharedInv (L := L) R -∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V ={⊤}=∗
+      snapDirBody (hG := ⟨G, L⟩) sd γd img Rm ∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V ∗
+      osPathS (L := L) R sd DFrac.discard J ∗ ⌜namesSafeAt V J (.except snap.snapDirNames)⌝ := by
+  have hfs := theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := ne)
+  unfold keepInput
+  iintro Hlc ⟨%γk, %P, #Hi, Htok, Hread⟩ #Hcrd HK #Hsh Hcr
+  iinv Hi with Ha Hclose
+  imod lc_fupd_elim_later $$ Hlc Ha with Ha
+  icases Ha with ⟨Ha, Hb⟩
+  icases Hb with (Hb | ⟨-, Ht⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htok Ht
+  icases Hread $$ Ha with ⟨%J0, %h, %xs, Hd, Hback, Htmp⟩
+  isimp only [tmpAccess, onFs_some hfs] at Hd Hback Htmp
+  imod dirFields_crash Q L L' D tt V R J J0 sd h hJ _ osShN_snapDirN xs
+    $$ HK Hsh Hcr Hd [Htmp] with ⟨-, Hcr, Hd, #Hp, %hs⟩
+  · icases Htmp with (Hwhole | ⟨Hxs, Htmp⟩)
+    · ileft; iexact Hwhole
+    iright; iframe Hxs
+    ihave Hr := Htmp $$ %Q %L' %D %tt %V %R %J
+    iExactEq Hr; rfl
+  ihave Ha := Hback $$ Hd
+  imod Hclose $$ [Ha Htok] with -
+  · inext; iframe Ha
+    iright; iframe Hcrd Htok
+  imodintro
+  iframe Hb Hcr Hp
+  ipureintro; exact hs
+
+end read
+
 
 theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   classical
@@ -783,66 +847,9 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   unfold snap.snapDirOwnRaw
   rw [onFs_some hfs']
   iintro ⟨%R1, %q1, %qc1, #Hosi1, #Hsh1, Hp1, Hc1, Hn1⟩
-  -- the old invariant: its contents out, closed with the crash token
-  unfold snapDirKeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
-  iinv Hinv with Hi Hclose
-  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, atC L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
-  iunfold snapDirInvK at Hi
-  icases Hi with ⟨⟨%J0, %h0, Hown0, Harm0⟩, Hb⟩
-  -- (F1) the old generation's right: the crash leaves no name of its claim but `.touch` a directory
-  irevert Hown0
-  unfold snap.snapDirOwnAt
-  rw [onFs_some hfs]
-  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0, %hsh0⟩
-  have hsd0 : sd0 = sd := by
-    have h0' := congrFun hp0 0
-    unfold snap.snapDBPath at h0'
-    exact (List.append_cancel_right h0').symm
-  subst sd0
-  imod crashRest_roots Q (atC L) (atC L') D tt V' R R0 (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hsh0 Hcr
-    with ⟨%hR0, Hcr⟩
-  subst R0
-  irevert Hp0
-  rw [← Qp.half_add_half q0]
-  iintro Hp0
-  icases (osPathS_frac (L := atC L) R sd q0.half q0.half J0).1 $$ Hp0 with ⟨Hp0, Hp0'⟩
-  ihave #Hk' := Hk
-  iunfold snapDirKeptF at Hk'
-  ihave %hJ0 := Hk' $$ Hp0'
-  have hJJ : J0 = J := by rw [hJ] at hJ0; injection hJ0 with h; injection h with h; exact h.symm
-  subst J0
-  imod crashRest_region' Q (atC L) (atC L') D tt V' R [((J, .except snap.snapDirNames, h0), DFrac.own 1)] n0
-    (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hcr [Hn0] Hlb0 with ⟨%hrc, Hcr, Hcl⟩
-  · unfold osClaims; iapply BigSepL.bigSepL_singleton.2; iexact Hn0
-  unfold osClaims
-  icases BigSepL.bigSepL_singleton.1 $$ Hcl with Hn0
-  have hnodir : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
-      ∀ J' : Ino, V'.now.entry J b ≠ some (.dir J') := by
-    intro b hb ht J'
-    obtain ⟨K, -, hK, hv⟩ := hrc
-    have hmem : ((J, .except snap.snapDirNames, h0) : Claim) ∈ [((J, .except snap.snapDirNames, h0), DFrac.own 1)].map (·.1) := by
-      simp
-    rw [hv _ hmem b hb]
-    exact hnd0 b hb ht K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) J'
-  -- (F1, the name-length fact) the crash leaves no name of the claim longer than 255 bytes holding anything
-  have hshort : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → V'.now.entry J b ≠ none →
-      b.length ≤ 255 := by
-    intro b hb hne
-    obtain ⟨K, -, hK, hv⟩ := hrc
-    have hmem : ((J, .except snap.snapDirNames, h0) : Claim) ∈ [((J, .except snap.snapDirNames, h0), DFrac.own 1)].map (·.1) := by
-      simp
-    rw [hv _ hmem b hb] at hne
-    exact hsh0 b hb K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) hne
-  ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, atC L⟩) (snap.snapDBPath sd) J h0 $$ [Hp0 Hc0 Hn0]
-  · iunfold snap.snapDirOwnAt
-    rw [onFs_some hfs]
-    iexists sd, R, q0.half, qc0, n0
-    isplitr; · ipureintro; rfl
-    isplitr; · iexact Hosi0
-    isplitr; · iexact Hsh0
-    iframe Hp0 Hc0 Hn0 Hlb0
-    ipureintro; exact ⟨hnd0, hsh0⟩
+  ihave HK := kept_readPath (atC L) R V' sd (⊤ \ ↑snapDirN) $$ Hk
+  imod keep_crash_read ne Q (atC L) (atC L') D tt V' R J sd γd img Rm hJ
+    $$ Hlc Hkeep Hcrd HK Hsh Hcr with ⟨Hb, Hcr, -, %hsafe⟩
   -- (F1) the new generation's right, with the fact at `n = 0` (its claim has nothing logged)
   imod osCommitLb_zero (L := atC L') with #H0
   ihave Hown : snap.snapDirOwnAt (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) J
@@ -857,20 +864,9 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     ipureintro
     refine ⟨fun b hb ht K _ J' h => ?_, fun b hb K _ hne => ?_⟩
     · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at h
-      exact hnodir b hb ht J' h
+      exact (hsafe b hb).1 ht J' h
     · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
-      exact hshort b hb hne
-  icases Hb with (Hb | ⟨-, Ht⟩)
-  rotate_left
-  · iexfalso; iapply token_exclusive $$ Htok Ht
-  imod Hclose $$ [Hown0 Harm0 Htok] with -
-  · inext
-    iunfold snapDirInvK
-    isplitl [Hown0 Harm0]
-    · iexists J, h0
-      iframe Hown0 Harm0
-    iright
-    iframe Hcrd Htok
+      exact (hsafe b hb).2 hne
   iunfold snapDirBody at Hb
   icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
   -- every index's old resources and new slot, in one list
@@ -1018,7 +1014,8 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   rw [List.append_assoc]
   iframe Hcr
   isplitl [Htok']
-  · iexists γk', γl', γh'
+  · iunfold snapDirKeep
+    iexists γk', γl', γh'
     iframe Hinv' Htok'
   iunfold snapDirPre
   iexists γk', γl', γh', J, namesOf V' J (.except snap.snapDirNames)

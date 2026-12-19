@@ -4,7 +4,8 @@ the names `os.CreateTemp(dir, "db.tmp.*")` can give the temporary database (`cre
 `backend.go:520`), and the claim on them its caller provides (`tmpNames`). Untrusted: an honest claim the
 caller holds, which the backend's top-level proof (row 6) carves out of the snapshot directory's claim
 (`snap.snapDirOwn`: every name of `member/snap` but `db` and the canonical `%016x.snap.db` names), the
-temporary names being none of those. Lean-first (no Rocq counterpart).
+temporary names being none of those. `dfgDir` bundles the claim with the shared path and a share of
+the directory's call permission. Lean-first (no Rocq counterpart).
 
 `NameSet` admits only finite sets and their complements, and a prefix set (`db.tmp.` and anything) is
 neither; but `os.CreateTemp`'s names are finitely many: `db.tmp.` and the random part, a `uint32` in
@@ -14,6 +15,7 @@ names, which `defragTmpList` lists (chosen, as `snap.allW64`: the kernel then ne
 module
 
 public import GooseLang.Ext.Fs.TreeShared
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.internal.strconv.FormatBasics
 
@@ -68,6 +70,11 @@ it out of `snap.snapDirOwn`'s claim (`osNames_split` at `defragTmpList`, none of
 def tmpNames [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (j : Ino) (E : List GoString) (q : Qp)
     (h : NamesH) : IProp GF :=
   osNames j ((NameSet.only defragTmpList).diff E) (DFrac.own q) h
+
+/-- **The database file's directory and the free temporary names** for the defrag caller. -/
+def dfgDir (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
+  onFs iprop(∃ (R : Roots) (d bn : GoString) (qd qr : Qp), ⌜path = child d bn ∧ NameOk bn⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qr ∗ tmpNames j [] 1 h)
 
 end claim
 

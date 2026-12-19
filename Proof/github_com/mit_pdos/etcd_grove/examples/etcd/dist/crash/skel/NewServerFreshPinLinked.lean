@@ -57,7 +57,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
               (fun w' d' => RestDBwFN c img eqD (NR' L') w' L' d')⌝ ∗
         DS ∗ tokD ∗
         bornRunCode c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         -- (WAL lead 64) the born store at `γf` (its floor's membership, `bornStoreFloor.law`)
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -190,7 +190,7 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
       (fun _ _ _ _ => by dsimp only [nrBOf, memberNr]; iintro !> ⟨%w0, -, #Hn⟩; isplitr <;> iexact Hn)
-      $$ HP HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, Hpend, Hwb⟩
+      $$ HP HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, ⟨Hpend, -⟩, Hwb⟩
   imodintro
   iexists DS, tokD
   isplitr
