@@ -342,7 +342,7 @@ theorem slotNS_fresh
   simp only [dsStart] at HdsS
   obtain ⟨rfl, rfl⟩ := HdsS
   iunfold MemberDir.srvServed at Hserved
-  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
+  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, HCR, Hrc, #Hcca, -⟩
   iunfold MemberDir.netUp at Hnetup
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun

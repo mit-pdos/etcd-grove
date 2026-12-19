@@ -320,7 +320,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   subst Herr
   obtain ⟨HEa, HEam, HEl, -⟩ := HE
   iunfold MemberDir.srvServed at Hserved
-  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
+  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, HCR, Hrc, #Hcca, -⟩
   iunfold MemberDir.netUp at Hnetup
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun
@@ -651,7 +651,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   subst Herr
   obtain ⟨HEa, HEam, HEl, -⟩ := HE
   iunfold MemberDir.srvServed at Hserved
-  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
+  icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, HCR, Hrc, #Hcca, -⟩
   iunfold MemberDir.netUp at Hnetup
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun
