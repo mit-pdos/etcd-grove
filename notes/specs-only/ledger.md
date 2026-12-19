@@ -62307,3 +62307,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   the same job log. Use the strict advance proved by the ordinary caller to supply
   the existing storedHash predicate for a cacheable result on a real backend. Keep
   the identity callback for resume and preserve its false publication flag.
+
+### 2026-12-19, #98 row 5b, cache certificate retention (zeldovich-codex-1)
+
+- **Specs.** Internal MVCC hash cache predicate and the proofs supporting
+  hashStorage.Store and hashStorage.HashByRev.
+- **Defect.** The existing length bound survives sorting and trimming but
+  a reader cannot use it to justify a hash retrieved from the slice.
+- **Change.** Express the persistent certificate for every member of the
+  cached slice. Prove that an empty cache satisfies this, that adding a
+  certified hash and permuting the entries preserves it, and that slicing
+  and a successful index lookup retain the relevant certificates. Factor
+  the canonical hash definitions below the store invariant so that its
+  guard can use the existing storedHash predicate without a cycle.
