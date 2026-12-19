@@ -2717,7 +2717,7 @@ theorem txnCallOut_mono (Q Q' : TxnRespM → IProp GF) (resp : Loc) (err : GoInt
 theorem putCallOut_st (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc)
     (err : GoInterface) :
     putCallOut (putStOk γ o Q) resp err ⊢
-      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), client.putRespMsgK resp m ∗ Q σ ∗
         ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧
           m.prev = (if o.base.prevKV then (σ.store.lookup o.key).map (KVRec.toKv o.key) else none) ∧
           kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧ kvLogOk (kvOpStep (.put o) σ) ∧ ¬ putRefusedAt o σ⌝ ∗
@@ -2762,7 +2762,7 @@ theorem rangeCallOut_st (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (er
 
 theorem deleteCallOut_st (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
     deleteCallOut (delStOk o Q) resp err ⊢
-      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : DelRespM) (σ : KVState), delRespMsg resp m ∗ Q σ ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : DelRespM) (σ : KVState), client.delRespMsgK resp m ∗ Q σ ∗
         ⌜m.deleted = W64 ((rangeIn σ.kvs o).length : Int) ∧
           m.prevs = (if o.base.prevKV then rangeIn σ.kvs o else []) ∧
           m.hdr.revision = W64 ((kvOpStep (.deleteRange o) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
@@ -2785,7 +2785,7 @@ theorem deleteCallOut_st (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (e
 theorem txnCallOut_st (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (resp : Loc)
     (err : GoInterface) :
     txnCallOut (txnStOk γ t Q) resp err ⊢
-      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), client.txnRespMsgK resp m ∗
         (if txn.txnReadonly t then
           (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧

@@ -40,6 +40,7 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
+  iapply wp_fupd
   wp_apply (wp_DeleteG api conn (ms.map Prod.fst) ctx om cd key sl gs
     (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdDeleteSpecVOn (GF := GF) Γ))
     (fun r => iprop(∃ σ : KVState, Q σ ∗
@@ -94,9 +95,11 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
         iexact Hw
       iexact Hmids
     ipureintro; exact Hsz
+  imod deleteCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold deleteCallOut at Hout
+  iunfold deleteCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, Hc⟩ | ⟨%Herr, -⟩)
   · ileft
     isplitl []

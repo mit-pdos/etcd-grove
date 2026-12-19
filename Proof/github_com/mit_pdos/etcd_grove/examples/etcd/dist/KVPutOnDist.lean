@@ -42,6 +42,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
+  iapply wp_fupd
   wp_apply (wp_PutG api conn (ms.map Prod.fst) ctx om cd key val sl gs
     (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdPutSpecVOn (GF := GF) Γ))
     (fun r => iprop(∃ σ : KVState, Q σ ∗
@@ -89,9 +90,11 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
         iexact Hw
       iexact Hmids
     ipureintro; exact Hsz
+  imod putCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold putCallOut at Hout
+  iunfold putCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, Hc⟩ | ⟨%Herr, -⟩)
   · ileft
     isplitl []

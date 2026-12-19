@@ -977,6 +977,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
     · imodintro; iunfold txnUpdAt; iright; ileft; iframe Ha; ipureintro; exact H
     · imodintro; iunfold txnUpdAt; iright; iright; iframe Ha; ipureintro; exact H
   ihave #Hus := txnUpd_srvsAt addr E γr cid mid (txnWireOf b.model) Q $$ Hu
+  iapply wp_fupd
   iapply (v3.txn.wp_CommitM tp (srvsAt addr E γr cid mid) ci cd b (W64 0) F Q) $$ [Hlt Hobj]
   · rw [srvsAt_addr]
     iframe Hlt
@@ -995,9 +996,11 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
     iexact Hus
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold txnCallOut at Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, -⟩)
   · ihave Hq := txnAns_srvsAt addr E γr (W64 0) cid mid F _ Q m $$ Hq
     ileft

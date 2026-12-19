@@ -80,6 +80,7 @@ theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T 
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hreg, #HF, #Hom, #Hctx', #Hce, #Hopts, Hau⟩ HΦ
   have Hpm : ¬ (opPutModel key val gs).putPanics ∧ (opPutModel key val gs).t = W64 2 := ⟨hpn, ht⟩
+  iapply wp_fupd
   iapply (v3.kv.wp_PutG api conn [addr] ci om cd key val sl gs (etcdPutSpecOn T E ρ cid mid)
     (fun m => iprop(putReplied E ρ.rd F (putWireOf (opPutModel key val gs)) Q cid mid m ∗
       ∃ md, clientAttemptMd conn om md ∗
@@ -133,9 +134,11 @@ theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T 
       iexact Hau
   inext
   iintro %resp %err ⟨Hlt, -, Hout⟩
+  imod putCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold putCallOut at Hout
+  iunfold putCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -283,6 +286,7 @@ theorem client_delete_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) 
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hreg, #HF, #Hom, #Hctx', #Hce, #Hopts, Hau⟩ HΦ
   have hw : deleteWireOf (opDeleteModel key []) = txn.deleteOpOf key [] false := by
     simp [op_simps, deleteWireOf, txn.deleteOpOf]
+  iapply wp_fupd
   iapply (v3.kv.wp_DeleteG api conn [addr] ci om cd key sl [] (etcdDeleteSpecOn T E ρ cid mid)
     (fun m => iprop(deleteReplied E ρ.rd F (txn.deleteOpOf key [] false) Q cid mid m ∗
       ∃ md, clientAttemptMd conn om md ∗
@@ -340,9 +344,11 @@ theorem client_delete_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) 
       iexact Hau
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod deleteCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold deleteCallOut at Hout
+  iunfold deleteCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -414,6 +420,7 @@ theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) 
     iexists md
     iframe Ha
     iexact Hmd
+  iapply wp_fupd
   iapply (v3.txn.wp_CommitG tp api conn [addr] ci om cd b (etcdTxnSpecOn T E ρ γr cid mid)
     (fun m => iprop(txnReplied E ρ.rd γr c F (txnWireOf b.model) Q cid mid m ∗
       ∃ md, clientAttemptMd conn om md ∗
@@ -442,9 +449,11 @@ theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) 
       iexact Hu
   inext
   iintro %resp %err ⟨Hlt, -, Hout⟩
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold txnCallOut at Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []

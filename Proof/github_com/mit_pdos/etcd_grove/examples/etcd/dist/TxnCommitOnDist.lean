@@ -124,7 +124,8 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
         iexact Hw
       iexact Hmids
     ipureintro; exact Hsz
-  iunfold txnCallOut at Hout
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, -⟩)
   · imod Hq with ⟨%σ, HQ, %Hs, Hc⟩
     imodintro
