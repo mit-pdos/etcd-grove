@@ -239,6 +239,43 @@ theorem goPfxEnd_ok (p : GoString) (h : nsPfxOk p) : goPfxEnd p = prefixRangeEnd
     rw [ht]
     simp
 
+/-- `goPfxEnd` when the loop stops at `i`: the byte `b` there below `0xff`, only `0xff` after it. -/
+theorem goPfxEnd_of_lt (p : GoString) (i : Nat) (b : w8) (hi : p[i]? = some b) (hb : b ≠ W8 255)
+    (hafter : ∀ j, i < j → ∀ x, p[j]? = some x → x = W8 255) :
+    goPfxEnd p = p.take i ++ [b + W8 1] ++ List.replicate (p.length - 1 - i) (W8 0) := by
+  obtain ⟨hil, hib⟩ := List.getElem?_eq_some_iff.1 hi
+  have hp : p = p.take i ++ b :: p.drop (i + 1) := by
+    have h := List.take_append_drop i p
+    rw [List.drop_eq_getElem_cons hil, hib] at h
+    exact h.symm
+  have hall : ∀ a ∈ (p.drop (i + 1)).reverse, (a == W8 255) = true := by
+    intro a ha
+    rw [List.mem_reverse] at ha
+    obtain ⟨k, hk, hka⟩ := List.getElem_of_mem ha
+    have := hafter (i + 1 + k) (by omega) a (by
+      rw [← hka, List.getElem_drop]; exact List.getElem?_eq_getElem _)
+    simp [this]
+  have hrev : p.reverse = (p.drop (i + 1)).reverse ++ b :: (p.take i).reverse := by
+    have h : p.reverse = (p.take i ++ b :: p.drop (i + 1)).reverse := by rw [← hp]
+    rw [h]; simp
+  have hbf : (b == W8 255) = false := by simpa using hb
+  unfold goPfxEnd
+  rw [hrev, List.dropWhile_append_of_pos hall, List.takeWhile_append_of_pos hall]
+  simp only [List.dropWhile_cons, hbf, List.takeWhile_cons, Bool.false_eq_true, ↓reduceIte,
+    List.reverse_reverse, List.append_nil, List.length_reverse, List.length_drop]
+  congr 2
+  omega
+
+/-- `goPfxEnd` of a prefix of `0xff` bytes only (the empty one included): `[0]`. -/
+theorem goPfxEnd_of_all (p : GoString) (h : ∀ x ∈ p, x = W8 255) : goPfxEnd p = [W8 0] := by
+  unfold goPfxEnd
+  have hall : ∀ a ∈ p.reverse, (a == W8 255) = true := by
+    intro a ha; simp [h a (List.mem_reverse.1 ha)]
+  have : p.reverse.dropWhile (fun b => b == W8 255) = [] := by
+    have := List.dropWhile_append_of_pos (l₂ := []) hall
+    simpa using this
+  rw [this]
+
 /-- **The range end `namespace.prefixInterval(pfx, key, end)` returns** (Go's): empty for an empty end,
 `goPfxEnd pfx` for `[0]`, `pfx ++ end` otherwise. -/
 def nsEndGo (p e : GoString) : GoString :=
