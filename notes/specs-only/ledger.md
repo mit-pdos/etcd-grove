@@ -62382,3 +62382,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   deletions via snapThin up to except-0, so the existing changes of
   deletion predicate preserve the law. This does not assume the view
   sampled earlier under revMu remains current.
+
+### 2026-12-19, #98 row 5b, share the coverage argument with fresh hash reads (zeldovich-codex-1)
+
+- **Specs.** Internal hash walk and fresh answer lemmas. Preserve
+  compactionReads_hash for the existing compaction caller.
+- **Defect.** A fresh physical walk can include revisions beyond the
+  requested one. The compaction job's upper bound on every visited key
+  cannot be required of the fresh read.
+- **Change.** Factor out the ordered membership and coverage argument.
+  Use a certified extension of the sampled history and the compaction
+  revision bound to justify omissions, then project the digest back
+  to the sample.
