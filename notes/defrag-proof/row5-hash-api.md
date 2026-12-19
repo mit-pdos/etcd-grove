@@ -838,3 +838,24 @@ buffer. The reader needs evidence tied to publication, including the
 interval between writeback and commit when the backend holds the client
 share in cacheInv. Two comparable idxCert values alone do not establish
 which history is newer. store.hashByRev still proves the safety contract.
+
+### Sampling in store.hashByRev (2026-12-19, #98, A6)
+
+store.hashByRev.wp_sample runs the caller's readCbC at the two revision
+loads. Both early exits require a positive request and return a non-nil
+error. On success the header is the sample's last revision, the returned
+compact revision is the sampled one, and zero selects the header. For a
+nonnegative request the selected revision is in bounds and the actual
+map and exactKeep flag implement the sampled log's filter, including the
+second Keep call. The proof retains the checksum over the actual visitor
+bytes. wp_proof is the projection with a trivial callback.
+
+The missing link is still the publication of the walk's history. At
+rtRes_wb_close a reader can see a writeback before commit, with the
+client share deposited in cacheInv. A publication proof must cover
+that window. The natural place to record the history is readTx.mu at
+writeback. At the sample the reader needs a lower bound on that history
+which survives revMu.RUnlock. At tx.RLock it needs a current history
+extending the lower bound and a proof that the physical keys form a
+thinned bucket of that history. The reader can then finish checking
+coverage while it still holds the compaction bound from s.mu.

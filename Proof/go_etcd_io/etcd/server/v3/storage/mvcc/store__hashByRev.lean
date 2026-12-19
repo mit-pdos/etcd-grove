@@ -20,6 +20,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Keep
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
 public import Spec.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadCbC
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashInputBridge
 public import Perennial.Proof.time
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
@@ -42,14 +44,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-set_option maxHeartbeats 2000000 in
-theorem mvcc.store.hashByRev.wp_proof
+set_option maxHeartbeats 3000000 in
+/-- Take the caller's sample once under revMu. Both early errors require
+a positive request. On success the two revision fields and the keep
+filter belong to that sample. The byte sequence comes from the later
+read lock, which may see a longer log. -/
+theorem mvcc.store.hashByRev.wp_sample
     (hKeep : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG))
     (hUH : mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
-    mvcc.store.hashByRev.spec (GF := GF) (hG := hG) := by
-  intro s γ rev
-  wp_start as ⟨#Hs, Hrd⟩
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (F : mvcc.Log → Int → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+        mvcc.isStore s γ ∗ mvcc.storeReaderC s γ ∗ mvcc.readCbC γ F }}
+      (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"hashByRev")) (Val #rev))
+    {{ (kh : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #kh #cur) #err);
+        mvcc.storeReaderC s γ ∗ mvcc.hashErrOk err ∗
+        ∃ (L : mvcc.Log) (c : Int), F L c ∗
+          ⌜(0 < sint.Z rev ∧ err ≠ GoInterface.nil) ∨
+            (err = GoInterface.nil ∧ sint.Z cur = (L.length : Int) - 1 ∧
+              kh.CompactRevision' = W64 c ∧ kh.Revision' = (if rev = W64 0 then cur else rev) ∧
+              ∃ (es : List (GoString × GoString)) (h : kvHasher) (A : GMap Revision Unit),
+                (∀ e ∈ es, mvcc.bucketKeyOk e.1) ∧ h.compactRevision' = kh.CompactRevision' ∧
+                h.revision' = kh.Revision' ∧
+                (0 ≤ sint.Z rev → c ≤ sint.Z kh.Revision' ∧ sint.Z kh.Revision' < L.length ∧
+                  mvcc.hashKeepIs A h.exactKeep' (mvcc.hashKeep L c (sint.Z kh.Revision'))
+                    (mvcc.hashFilt L c (sint.Z kh.Revision'))) ∧
+                kh.Hash' = _root_.Perennial.hash.crc32.crc32c 0#32
+                  ((go!"key" : List w8) ++ mvcc.kvHashBytes h A es))⌝ }} := by
+  wp_start as ⟨#Hs, Hrd, Hcb⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hs0 : mvcc.isStore s γ $$ []
   · iexact Hs
@@ -109,6 +131,8 @@ theorem mvcc.store.hashByRev.wp_proof
   iNamed HP
   ihave %Hcc := mvcc.crevUB_agree γ.idx _ _ cm c HcM Hc.1 $$ HcrevM Hcrev
   subst Hcc
+  iunfold mvcc.readCbC at Hcb
+  imod Hcb $$ %_ %log %cm HX with ⟨HX, HF⟩
   (try wp_auto)
   -- `s.revMu.RUnlock()`
   wp_apply +noauto sync.RWMutex.wp_RUnlock
@@ -170,21 +194,24 @@ theorem mvcc.store.hashByRev.wp_proof
          iunfold mvcc.fieldShare; iexists p, o; iexact Hfs
        (try wp_auto)
        iapply HΦ
-       iunfold mvcc.storeReaderC
-       simp only [named]
-       iframe HmuR HrevMuR
-       isplitl [Htk]
-       · iExactEq Htk; rfl
-       iunfold mvcc.hashErrOk
-       first
-         | (iright; ileft; iexact HeC)
-         | (iright; iright; iexact HeF))
+       isplitl [HmuR HrevMuR Htk]
+       · iunfold mvcc.storeReaderC
+         simp only [named]
+         iframe HmuR HrevMuR
+         iExactEq Htk; rfl
+       isplitr
+       · iunfold mvcc.hashErrOk
+         first
+           | (iright; ileft; iexact HeC)
+           | (iright; iright; iexact HeF)
+       iexists log, cm; iframe HF
+       ipureintro; left; exact ⟨by word, by simp⟩)
     | -- the walk
       (-- `s.kvindex.Keep(rev)`, under the index slot
        ihave HcrevM : mvcc.idxLevelUB true (γ.withPhys p).idx sync.rfrac.half.half cm $$ [HcrevM]
        · rw [mvcc.idxLevelUB_true, mvcc.crevUB_withPhys]; iexact HcrevM
        wp_apply (hKeep o.ti _ (.cert log) _ true _ cm) $$ [$HtiR $HcrevM]
-         as %keep ⟨HtiR, Hkn, HcrevM, %K, Hkeep, -⟩
+         as %keep ⟨HtiR, Hkn, HcrevM, %K, Hkeep, %hFirst⟩
        · iframe #
          rw [mvcc.idxKnows_cert]
          iframe #
@@ -194,14 +221,14 @@ theorem mvcc.store.hashByRev.wp_proof
        (try wp_auto)
        -- `exactKeep := false`; if `len(keep) == 0 && compactRev > 0`, `keep, exactKeep =
        -- s.kvindex.Keep(compactRev), true` (etcd-io/etcd#22515), under the same index slot
-       wp_apply (wp_map_len keep K (DFrac.own 1)) $$ [$Hkeep] as Hkeep
+       wp_apply (wp_map_len_lt keep K (DFrac.own 1)) $$ [$Hkeep] as ⟨Hkeep, %Hsz⟩
        wp_if_destruct
        all_goals (try wp_auto)
        all_goals (try wp_if_destruct)
        all_goals (try wp_auto)
        all_goals first
          | (iclear Hkeep
-            wp_apply (hKeep o.ti _ (.cert log) _ true _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, -⟩
+            wp_apply (hKeep o.ti _ (.cert log) _ true _ cm) $$ [$HtiR $HcrevM $Hkn] as %keep ⟨HtiR, -, HcrevM, %K, Hkeep, %hSecond⟩
             · iframe #
               isplitl []
               · iExactEq Hti; rfl
@@ -256,7 +283,7 @@ theorem mvcc.store.hashByRev.wp_proof
          (try wp_auto)
          -- `unsafeHashByRev(tx, compactRev, rev, keep, exactKeep)`: no error
          wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep _ (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
-           as %h %err ⟨%Herr, Htok, -, -⟩
+           as %h %err ⟨%Herr, Htok, -, %Hd⟩
          · ipureintro; exact Hes
          (try wp_auto)
          -- `hashRevSec.Observe(time.Since(start).Seconds())`
@@ -271,11 +298,55 @@ theorem mvcc.store.hashByRev.wp_proof
          imod mvcc.readerPool_lateIn γ p e g RD $$ Hlc2 Hpool Htkt Hrd Hback with Htk
          wp_auto
          iapply HΦ
-         iunfold mvcc.storeReaderC
-         simp only [named]
-         iframe HmuR HrevMuR Htk
-         iunfold mvcc.hashErrOk
-         ileft; ipureintro; exact Herr))
+         isplitl [HmuR HrevMuR Htk]
+         · iunfold mvcc.storeReaderC
+           simp only [named]
+           iframe HmuR HrevMuR Htk
+         isplitr
+         · iunfold mvcc.hashErrOk; ileft; ipureintro; exact Herr
+         iexists log, cm; iframe HF
+         ipureintro
+         right
+         obtain ⟨hkc, hkr, hv, hpc, hpr, -, hf, hd⟩ := Hd
+         refine ⟨Herr, ?_, hkc, ?_, es, hv, K, Hes, hpc.trans hkc.symm, hpr.trans hkr.symm, ?_, hd⟩
+         · have hlen := List.length_pos_iff.mpr Hne
+           word
+         · rw [hkr] <;> split <;> word
+         · intro hrev
+           have hlen := List.length_pos_iff.mpr Hne
+           have hcl := Hc.2
+           have hb : cm ≤ sint.Z h.Revision' ∧ 0 ≤ sint.Z h.Revision' ∧
+               sint.Z h.Revision' < log.length := by
+             rw [hkr]; word
+           refine ⟨hb.1, hb.2.2, ?_⟩
+           rw [hkr] at hb
+           rw [hkr, hf]
+           have hfirst := hFirst hb
+           first
+             | (apply mvcc.hashKeepIs.primary hfirst
+                intro he
+                word)
+             | (have hcz : sint.Z (W64 cm) = cm := by word
+                have hcp : 0 < sint.Z (W64 cm) := by word
+                have hsecond := hSecond ⟨by omega, by omega, by
+                  change sint.Z (W64 cm) < log.length; omega⟩
+                have hkeep := mvcc.hashKeepIs.fallback hfirst (by word) hcp hsecond
+                rw [hcz] at hkeep
+                exact hkeep)))
+
+theorem mvcc.store.hashByRev.wp_proof
+    (hKeep : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG))
+    (hUH : mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
+    mvcc.store.hashByRev.spec (GF := GF) (hG := hG) := by
+  intro s γ rev
+  iintro %Φ ⟨#Hpkg, #Hs, Hrd⟩ HΦ
+  ihave Hcb := mvcc.readCbC_true (GF := GF) γ
+  iapply (mvcc.store.hashByRev.wp_sample hKeep hUH hSeconds s γ rev (fun _ _ => iprop(True)))
+    $$ [$Hpkg $Hs $Hrd $Hcb]
+  iintro !> %h %cur %err ⟨Hrd, Herr, -⟩
+  iapply HΦ
+  iframe Hrd Herr
 
 end proof
 
