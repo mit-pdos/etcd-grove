@@ -151,7 +151,7 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
           tmpPicked m j h (os.tmpName go!"db.tmp.*" k) i ∗ osMeta i (.own 1) newMeta ∗
           os.ownFile f fd (child d (os.tmpName go!"db.tmp.*" k)) (.own 1) ∗
           osFd fd (.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
-       (⌜err ≠ interface.nil ∧ f = null⌝ ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
+       (⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
           ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
             os.namesNoDir j ((NameSet.only defragTmpList).diff []) h' n⌝)) }} := by
   iintro %Φ ⟨#Hospkg, #Hos, #Hsi, Hp, Hperm, Hn⟩ HΦ
@@ -161,10 +161,12 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       (cdt_attempt hX d R j _ qc γ h)) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn]
     iintro !> %tf %err ⟨Hp, Hperm, Hres⟩
     iapply HΦ; iframe Hp Hperm
-    icases Hres with (⟨%k, %fd, %x, %s, %i, %hr, Hpick, -, Hm, Hf, -, Hfd⟩ | ⟨Hn, %he, -⟩)
+    icases Hres with (⟨%k, %fd, %x, %s, %i, %hr, Hpick, -, Hm, Hf, -, Hfd⟩ | ⟨Hn, %he, #Hfmt⟩)
     · ileft; iexists k, fd, i; iframe Hpick Hm Hf Hfd; ipureintro; exact hr
     · iright; isplitr
       · ipureintro; exact he
+      ihave #Hfe := fmtErrorOkOrNil_ne _ he.1 $$ Hfmt
+      iframe Hfe
       iexists h; iframe Hn; ipureintro; simp
   | none =>
     isimp only [tmpIdle, tmpNames] at Hn
@@ -179,6 +181,8 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     · imodintro; iapply HΦ; iframe Hp Hperm; iright
       isplitr
       · ipureintro; exact ⟨herr, hf⟩
+      ihave #Hfmt := fmtErrorOkOrNil_ne _ herr $$ Hok
+      iframe Hfmt
       iexists h'
       simp only [tmpIdle, tmpNames]
       iframe Hn; ipureintro; exact fun _ => hnd
@@ -261,7 +265,7 @@ theorem backend.backend.createDefragTmpDB.wp_proof
   try wp_auto
   wp_apply (cdt_temp hCT hWith hX d R j qd qc h m hdne hdl)
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, Hres⟩
-  icases Hres with (⟨%k, %fd, %i, %hres, Hpick, Hm, Hf, Hfd⟩ | ⟨⟨%herr, %hf⟩, Hn⟩)
+  icases Hres with (⟨%k, %fd, %i, %hres, Hpick, Hm, Hf, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hfmt, Hn⟩)
   rotate_left
   · -- `CreateTemp` failed: `nil, "", err`
     subst hf
@@ -274,7 +278,7 @@ theorem backend.backend.createDefragTmpDB.wp_proof
     iright
     isplitr
     · ipureintro; exact herr
-    iexact Hn
+    iframe Hfmt Hn
   obtain ⟨rfl, hk, hfd, hfit⟩ := hres
   iunfold tmpPicked at Hpick
   icases Hpick with ⟨%h', %h2, %hcur, Hb, Hr, %hnd⟩

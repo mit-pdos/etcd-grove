@@ -39,6 +39,8 @@ stays). Either way no name of the claim becomes a directory in any crash (`os.na
 -/
 module
 
+public import Spec.fmt.ErrorOk
+
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpCell
 public import Spec.go_etcd_io.bbolt.Api
@@ -100,7 +102,7 @@ abbrev backend.backend.createDefragTmpDB.spec : Prop :=
           tmpRest m j bn hb h2 ∗
           ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
             os.namesNoDir j (.only [bn]) hb n ∧ os.namesNoDir j ((NameSet.only defragTmpList).diff [bn]) h2 n⌝) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
+       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
           ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
             os.namesNoDir j ((NameSet.only defragTmpList).diff []) h' n⌝)) }}
 

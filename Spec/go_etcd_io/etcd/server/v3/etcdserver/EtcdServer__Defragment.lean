@@ -60,7 +60,7 @@ abbrev EtcdServer.Defragment.spec : Prop :=
       srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (.own ql) false ∗ levelTok 0 ∗
       srvDfReady s E.γbe E.γlv ∗ srvWTPool E γp }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Defragment")) (Val #()))
-  {{ (err : GoInterface), RET #err; srvBemuReaderAt s E.γbe E.γlv ∗
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ srvBemuReaderAt s E.γbe E.γlv ∗
       dghostVar E.γlv (.own ql) false ∗ levelTok 0 }}
 
 end Perennial.EtcdGrove

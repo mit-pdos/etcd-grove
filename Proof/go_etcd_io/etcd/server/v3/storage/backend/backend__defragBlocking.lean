@@ -240,7 +240,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     $$ [$Hdbm $Hcl0 $Hpd $Hcp $Htn] as %tmpdb %tdbp %err ⟨Hdbm, Hcl0, -, Hpd, Hcp, Hcr⟩
   · iframe #
   icases Hcr with (⟨%He, %bn, %γt, %it, %ν, %hb, %h2, %hcr, #Htdb, #Htino, Htcl, Htwr, HtSt, Hbn, Htn, -⟩ |
-    ⟨%He, %h', Htn, -⟩)
+    ⟨%He, #Hfmt, %h', Htn, -⟩)
   rotate_left
   · -- `createDefragTmpDB` failed: `return err`; the locks released
     ihave Hrest : dbRestS γ.db gd $$ [Hino0 Hcl0 Hhist]
@@ -269,6 +269,8 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     wp_apply Hgs
     try wp_auto
     iapply HΦ
+    isplitr
+    · iapply fmtErrorOkOrNil_of _ $$ Hfmt
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hres Hpath
     iexists h'
@@ -378,7 +380,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
         (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, bbolt.boltTx tx nmk 1 (bbolt.TxView.ro D) ∗ ⌜D = Sk⌝ ∗
           bbolt.boltState nmk (1 : Qp).half Sk) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ levelTok nmk.lvl ∗ |={⊤}=> bbolt.boltState nmk (1 : Qp).half Sk) }}) $$ []
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ levelTok nmk.lvl ∗ |={⊤}=> bbolt.boltState nmk (1 : Qp).half Sk) }}) $$ []
   · iintro !> %Φ' ⟨Hlt, Hs⟩ HΦ'
     ihave Hau : AU <{ ∃∃ (q' : Qp) (D : Data), bbolt.boltState nmk q' D }> @ ⊤ \ ↑nmk.ns, ∅
         <{ bbolt.boltState nmk q' D, COMM bbolt.boltState nmk (1 : Qp).half Sk ∗ ⌜D = Sk⌝ }> $$ [Hs]
@@ -397,7 +399,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     wp_apply h' $$ [$Hisbk $Hlt $Hau] as %tx %err2 Hr
-    icases Hr with (⟨%He2, -, %D, Htx, %ν', ⟨Hs, %hD⟩, -⟩ | ⟨%He2, -, Hlt, Hau⟩)
+    icases Hr with (⟨%He2, -, %D, Htx, %ν', ⟨Hs, %hD⟩, -⟩ | ⟨%He2, #Hfmt, Hlt, Hau⟩)
     · iapply HΦ'
       ileft
       isplitr
@@ -409,6 +411,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       iright
       isplitr
       · ipureintro; exact He2.1
+      iframe Hfmt
       iframe Hlt
       imod db_readAU_fire_any nmk (fun p => iprop(bbolt.boltState nmk (1 : Qp).half Sk ∗ ⌜p.1 = Sk⌝)) $$ Hau
         with ⟨%p, Hs, -⟩
@@ -421,7 +424,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
   · iframe #
     iframe Hlvl Hstk
   try wp_auto
-  icases Hdd with (⟨%He2, %D, %νd, %hD, HtSt, HtWr, HSk⟩ | ⟨%He2, %D', %νd, %s', HtSt, HtWr⟩)
+  icases Hdd with (⟨%He2, %D, %νd, %hD, HtSt, HtWr, HSk⟩ | ⟨%He2, #Hfmt, %D', %νd, %s', HtSt, HtWr⟩)
   rotate_left
   · -- `defragdb` failed: the temporary database removed, the swap left at the same generation, the transactions begun
     obtain ⟨ei, rfl⟩ : ∃ ei, err2 = GoInterface.ok ei := by
@@ -486,6 +489,8 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     wp_apply Hgs
     try wp_auto
     iapply HΦ
+    isplitr
+    · iapply fmtErrorOkOrNil_of _ $$ Hfmt
     ihave Hopn := db_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hpath
@@ -570,6 +575,8 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     wp_apply Hgs
     try wp_auto
     iapply HΦ
+    isplitr
+    · subst errf; iapply fmtErrorOkOrNil_nil
     ihave Hopn := db_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
     isplitl [Hopn Hcls]
     · iunfold bOpen; iframe Hopn Hcls

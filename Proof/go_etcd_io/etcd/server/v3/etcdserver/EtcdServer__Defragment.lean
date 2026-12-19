@@ -82,7 +82,7 @@ theorem EtcdServer.Defragment.wp_proof
   rw [hbe]
   wp_apply (hDef d'.γB d'.P _ Pk Pkh Sv Pr Hk md d'.be _ path (srvDfLoan s E.γbe E.γlv d' ql))
     $$ [$Hbe $Hci $Htag $Hop $Ht1 $Ht2 $Ht3 $Hlt $Hread $Hkeys $Hfile $Hl Hb Hg Hlv]
-    as %err ⟨Hop, Hlt, Hloan⟩
+    as %err ⟨Hfmt, Hop, Hlt, Hloan⟩
   · iunfold srvDfLoan; iframe
   iunfold srvDfLoan at Hloan
   icases Hloan with ⟨Hb, Hg, Hlv⟩
@@ -92,7 +92,7 @@ theorem EtcdServer.Defragment.wp_proof
     isimp only [he, hbe, hγ]; iframe Hb Hg Hro Hop Hdf
   iapply HΦ
   iunfold srvBemuReaderAt
-  iframe Hrd Hlv Hlt
+  iframe Hfmt Hrd Hlv Hlt
 
 end Perennial.EtcdGrove
 end

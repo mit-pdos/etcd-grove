@@ -500,7 +500,7 @@ theorem zap.Logger.wp_Info :
 
 theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback
+  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt bbolt.Tx.wp_Rollback
 
 theorem zap.Logger.wp_Error :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
@@ -863,11 +863,11 @@ theorem wp_isRegisteredSafeRangeBucket :
 
 theorem wp_defragdbAndTrackLastKeys [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdbAndTrackLastKeys.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit bbolt.Tx.wp_Rollback _root_.Perennial.bytes.wp_Clone bbolt.DB.wp_Sync
+  EtcdGrove.backend.defragdbAndTrackLastKeys.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt bbolt.Tx.wp_Rollback _root_.Perennial.bytes.wp_Clone bbolt.DB.wp_Sync
 
 theorem wp_catchUpDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.catchUpDefrag.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal bbolt.Tx.wp_Commit bbolt.Bucket.wp_Put bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
+  EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
 
 theorem backend.wp_defragNonBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) :=

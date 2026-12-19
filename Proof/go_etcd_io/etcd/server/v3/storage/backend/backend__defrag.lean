@@ -55,7 +55,7 @@ theorem backend.backend.defrag.wp_proof
   cases nb
   · try wp_auto
     wp_apply (lc := 1) (hB γ P W Pk Pkh Sv Pr Hk md U b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Hdir]
-      as %err ⟨Hopen, Hres, Hpath, Hdir⟩
+      as %err ⟨Hfmt, Hopen, Hres, Hpath, Hdir⟩
     imod Hback $$ Hpath Hdir Hlc1 with ⟨Hkey, HL⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
@@ -64,7 +64,7 @@ theorem backend.backend.defrag.wp_proof
     iframe
   · try wp_auto
     wp_apply (lc := 1) (hNB γ P W Pk Pkh Sv Pr Hk md U b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hres $Hpath $Hbf $Hdir]
-      as %err ⟨Hopen, Hlt, Hres, Hpath, Hdir⟩
+      as %err ⟨Hfmt, Hopen, Hlt, Hres, Hpath, Hdir⟩
     imod Hback $$ Hpath Hdir Hlc1 with ⟨Hkey, HL⟩
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
