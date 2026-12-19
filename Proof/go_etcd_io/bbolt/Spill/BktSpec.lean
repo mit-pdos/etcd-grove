@@ -15,6 +15,7 @@ entry for it needs (`bvalS`, `treeData_spill`'s `hbkts`, `rootShape`'s nested cl
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Spill.NodeSpec
 public import Proof.go_etcd_io.bbolt.Model.TreeData
 
@@ -102,7 +103,7 @@ def bkPost (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (w : WDb) (bl : L
     (O D : List Nat) (err : GoInterface) : IProp GF :=
   iprop((⌜err = interface.nil⌝ ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
       wtxW K tx r m X' ∗ wdbW K tx X'.v w' ∗ ⌜bkDone X X' w w' bl B O D st⌝) ∨
-    (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
+    (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
       ⌜spErr X X' w w' st⌝ ∗
       ((wtxW K tx r m X' ∗ wdbW K tx X'.v w') ∨ (wtxLost K tx r m X' ∗ wdbLost K tx X'.v w'))))
 
