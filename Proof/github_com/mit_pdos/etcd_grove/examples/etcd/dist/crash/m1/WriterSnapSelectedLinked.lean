@@ -61,7 +61,7 @@ open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_et
 set_option maxHeartbeats 12000000 in
 /-- The selected snapshot job. Only the incoming generation has trivial
 additional predicates. The previous generation retains its idle and held rows. -/
-theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -69,7 +69,7 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) [mvccSem : go_e
     (γdPin γf p γil gBoot : GName) (owner : Option GName) (δ : ApplyNames)
     (hSnap : backend.backend.Snapshot.spec (GF := etcdDistGF) (hG := hG))
     (Mpin : SrvLent etcdDistGF)
-    (hLA : Mpin.memOkSI (fun S => ∃ ic : Cluster → Prop, S = memberPinStore cn dep bl i L γdPin γf owner δ ic p))
+    (hLA : pinModeOk L cn dep bl i γdPin γf owner δ p key Mpin)
     (hHn : Mpin.Hn = floorNz γf)
     (hreg : ∀ s γr nid c0, Mpin.Mem s γr nid c0 →
       ∃ r, γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := r })
@@ -107,7 +107,7 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) [mvccSem : go_e
   have hOn : storage.BackendHooks.OnPreCommitUnsafe.specGH (GF := etcdDistGF) :=
     storage.BackendHooks.OnPreCommitUnsafe.wp_proofGH schema.wp_MustUnsafeSaveConfStateToBackend
       backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-  have hwp := applyAll_snapPinned L fresh cn dep bl i γdPin γf p γil gBoot owner δ hSnap
+  have hwp := applyAll_snapPinned L fresh key cn dep bl i γdPin γf p γil gBoot owner δ hSnap
     mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info
     EtcdServer.wp_loadLeaseClaim EtcdServer.wp_leaseDemote backend.backend.wp_ReadTx backend.readTx.wp_RLock
     backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex
@@ -177,8 +177,9 @@ theorem applyAll_snapRestartPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etc
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 hSnap lw IrB QB hIr hQ Mpin
-  exact applyAll_snapSelected L false cn dep bl i γd γf p γil gBoot (some ρw) δ hSnap Mpin
-    (memberRestartPinned_memOkSI cn dep bl i π a L γw γd γf δ ρw p s c0)
+  exact applyAll_snapSelected L false none cn dep bl i γd γf p γil gBoot (some ρw) δ hSnap Mpin
+    (pinModeOk_legacy L cn dep bl i γd γf (some ρw) δ p Mpin
+      (memberRestartPinned_memOkSI cn dep bl i π a L γw γd γf δ ρw p s c0))
     rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
 
 /-- The member's fresh seam gives the pinned store, the floor, and the
@@ -202,8 +203,59 @@ theorem applyAll_snapFreshPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 hSnap lw IrB QB hIr hQ Mpin
-  exact applyAll_snapSelected L true cn dep bl i γd γf p γil gBoot none δ hSnap Mpin
-    (memberPinned_memOkSI cn dep bl i π a L γw γd γf δ p s c0)
+  exact applyAll_snapSelected L true none cn dep bl i γd γf p γil gBoot none δ hSnap Mpin
+    (pinModeOk_legacy L cn dep bl i γd γf none δ p Mpin
+      (memberPinned_memOkSI cn dep bl i π a L γw γd γf δ p s c0))
+    rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
+
+/-- The live member's restart seam gives the pinned store, the floor, and the
+raft names up to the registry allocated during startup. -/
+theorem applyAll_snapRestartPinnedLive [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
+    (γw γd γf p γil gBoot ρw : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat) (key : GName)
+    (hSnap : backend.backend.Snapshot.spec (GF := etcdDistGF) (hG := hG))
+    (lw : GName) (IrB : Option Nat → backend.BNames → IProp etcdDistGF)
+    (QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF)
+    (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
+    (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
+    let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) δ p s c0 key (pinSlot L cn dep bl i γd γf key)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
+      (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt lw IrB QB) tag srvRtCert
+      (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 key hSnap lw IrB QB hIr hQ Mpin
+  exact applyAll_snapSelected L false (some key) cn dep bl i γd γf p γil gBoot (some ρw) δ hSnap Mpin
+    (pinModeOk_live L cn dep bl i π a γw γd γf (some ρw) δ p s c0 key)
+    rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
+
+/-- The live member's fresh seam gives the pinned store, the floor, and the
+raft names up to the registry allocated during startup. -/
+theorem applyAll_snapFreshPinnedLive [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
+    (γw γd γf p γil gBoot : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat) (key : GName)
+    (hSnap : backend.backend.Snapshot.spec (GF := etcdDistGF) (hG := hG))
+    (lw : GName) (IrB : Option Nat → backend.BNames → IProp etcdDistGF)
+    (QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF)
+    (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
+    (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
+    let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf none δ p s c0 key (pinSlot L cn dep bl i γd γf key)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot lw)
+      (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half)) (crFreshTMt lw IrB QB) tag srvRtCert
+      (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 key hSnap lw IrB QB hIr hQ Mpin
+  exact applyAll_snapSelected L true (some key) cn dep bl i γd γf p γil gBoot none δ hSnap Mpin
+    (pinModeOk_live L cn dep bl i π a γw γd γf none δ p s c0 key)
     rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
 
 end X04

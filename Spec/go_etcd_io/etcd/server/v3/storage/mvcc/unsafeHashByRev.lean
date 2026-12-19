@@ -6,6 +6,7 @@ the peer handler `/members/hashkv` (`store.hashByRev`'s callee).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashInputBridge
 
 @[expose] public section
 
@@ -23,12 +24,10 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- `unsafeHashByRev(tx, prev, rev, keep, exactKeep)` (`exactKeep`: etcd-io/etcd#22515's flag, any value), over a read transaction that walks the `Key` bucket's
-entries `es` under its token `Tok` (`keyForEach`; the token since the backend-model predicate stage,
-2026-12-05: the real backend walks only a held reader), every key one `BytesToBucketKey` accepts (`bucketKeyOk`: the hasher
-decodes each), and the map `keep` at any fraction (given back): it returns (some hash, the walk's
-error, `nil`: the hasher's visitor never fails; stated since the late-reader stage, 2026-12-05, for
-`store.hashByRev`'s `hashErrOk`). The hash's value is not stated (no client of the spec reads it yet). -/
+/-- The visitor digests the transaction's `Key` bucket entries in order under
+`Tok`. It never fails. The resulting hash records both revisions and the
+checksum of the bucket name followed by the bytes selected by the hasher.
+The byte-level statement works for every input revision and keep map. -/
 abbrev mvcc.unsafeHashByRev.spec : Prop :=
   ∀ (tx : GoInterface) (Tok : IProp GF) (es : List (GoString × GoString)) (prev rev : w64)
     (keep : GoMap) (exactKeep : Bool) (dq : DFrac) (K : GMap Revision Unit),
@@ -37,7 +36,12 @@ abbrev mvcc.unsafeHashByRev.spec : Prop :=
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev))
       (Val #tx)) (Val #prev)) (Val #rev)) (Val #keep)) (Val #exactKeep))
   {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); ⌜err = GoInterface.nil⌝ ∗ Tok ∗
-      ownMap keep dq K }}
+      ownMap keep dq K ∗
+      ⌜r.CompactRevision' = prev ∧ r.Revision' = rev ∧
+        ∃ h : kvHasher, h.compactRevision' = prev ∧ h.revision' = rev ∧ h.keep' = keep ∧
+          h.exactKeep' = exactKeep ∧
+          r.Hash' = _root_.Perennial.hash.crc32.crc32c 0#32
+            ((go!"key" : List w8) ++ mvcc.kvHashBytes h K es)⌝ }}
 
 end spec
 

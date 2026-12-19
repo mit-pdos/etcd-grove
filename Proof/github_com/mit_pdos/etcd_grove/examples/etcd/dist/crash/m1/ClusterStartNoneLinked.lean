@@ -72,7 +72,7 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       let a := Skel.Stage1.inputs Skel.Stage1.seamsX π boot c d i
       apply Skel.laws_imgR (Skel.Stage1.realRGuarded (G := G) d π boot c i) c d boot i
       exact Skel.X04.hypsGuarded_lx c d boot i a Hd hcret Hrb Henv (Or.inl rfl) hprefix hs
-        (Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
+        (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips))
     hServe
   iintro #Hreg Hs

@@ -391,7 +391,7 @@ private theorem bk_wr_back [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : L
 
 set_option maxRecDepth 100000 in
 theorem defragdbAndTrackLastKeys.wp_proof
-    (hBegin : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hCursor : bbolt.Tx.Cursor.spec (GF := GF) (hG := hG))
     (hFirst : bbolt.Cursor.First.spec (GF := GF) (hG := hG))
     (hNext : bbolt.Cursor.Next.spec (GF := GF) (hG := hG))
@@ -399,11 +399,11 @@ theorem defragdbAndTrackLastKeys.wp_proof
     (hIsReg : backend.isRegisteredSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hCreate : bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
-    (hPut : bbolt.Bucket.Put.spec (GF := GF) (hG := hG))
-    (hCommit : bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+    (hPut : bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG))
+    (hCommit : bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG))
     (hClone : bytes.Clone.spec (GF := GF) (hG := hG))
-    (hSync : bbolt.DB.Sync.spec (GF := GF) (hG := hG)) :
+    (hSync : bbolt.DB.Sync_storage.spec (GF := GF) (hG := hG)) :
     backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q hfits
   have hRbF := fun tx γ T => hRollback tx γ T false false
@@ -424,7 +424,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
   rw [← bbolt.boltWr_eq_M] at hB1
   wp_apply hB1 $$ [$Hit Hwr Hcl] as %tmptx %err Hb
   · iframe Hwr Hcl
-  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr, Hcl, -⟩)
+  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, #Hfmt, Hwr, Hcl, -⟩)
   rotate_left
   · -- the first `Begin(true)` failed: returned before the defers
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -439,6 +439,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     icases (bbolt.boltState_eq_V γt 1 ∅).1 $$ Ht with ⟨%ν, Ht⟩
     iexists ∅, ν, st
     iframe Ht Hwr
@@ -451,7 +452,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
   have hD0 : D0 = ∅ := Hb0 rfl
   subst D0
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, #Hfmt, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed: the deferred rollback of the live writer
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -471,6 +472,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     icases (bbolt.boltState_eq_V γt 1 ∅).1 $$ Ht with ⟨%ν, Ht⟩
     iexists ∅, ν, false
     iframe Ht Hwr
@@ -538,11 +540,11 @@ theorem defragdbAndTrackLastKeys.wp_proof
     ihave Hwb := bk_wr_backM ttx γt err $$ Htw Hwb
     icases Hwb with ⟨%m, Hwb, -⟩
     ihave Hwr := bbolt.boltWrM_boltWr γt 1 false m $$ Hwb
-    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, Hst⟩)
+    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, #Hfmt, Hst⟩)
     · subst He
       try wp_auto
       wp_apply hSync tmpdb γt false $$ [$Hit $Hcl $Hwr] as %serr ⟨Hcl, Hs⟩
-      icases Hs with (⟨%Hse, Hwr⟩ | ⟨⟨%Hse, -⟩, -, Hwr⟩)
+      icases Hs with (⟨%Hse, Hwr⟩ | ⟨⟨%Hse, -⟩, #Hfmt, Hwr⟩)
       · subst Hse
         try wp_auto
         wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr ⟨-, -, Hlvl⟩
@@ -577,6 +579,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
         iright
         isplitr
         · ipureintro; exact Hse
+        iframe Hfmt
         icases (bbolt.boltState_eq_V γt 1 Tt.cur).1 $$ HQ with ⟨%ν, HQ⟩
         iexists Tt.cur, ν, false
         iframe HQ Hwr
@@ -598,6 +601,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
       iright
       isplitr
       · ipureintro; exact He
+      iframe Hfmt
       ihave Hst : ∃ Dx, bbolt.boltState γt 1 Dx $$ [Hst]
       · icases Hst with (⟨%ν2, Hs⟩ | Hs)
         · iexists _; iexact Hs
@@ -698,7 +702,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
         "Hlast" ∷ (⌜i = 0 ∧ lsl = slice.nil⌝ ∨ ∃ e' : BoltEnt,
           ⌜0 < i ∧ (bktEnts md)[i - 1]? = some e' ∧ lsl ≠ slice.nil⌝ ∗ bbolt.txBytes tx γo lsl e'.1) ∗
         "Hpool" ∷ bkPool tx γo (TxView.ro D) ttx1))
-      (fun _ _ => iprop(∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗ bbolt.txClosed ttx1 ∗
+      (fun _ err => iprop(storageErr err ∗ ∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗ bbolt.txClosed ttx1 ∗
         bbolt.boltWr γt 1 false ∗ (∃ Dx, bbolt.boltState γt 1 Dx) ∗ bbolt.boltCloser γt ∗
         bbolt.boltTx tx γo (1 : Qp).half (TxView.ro D))))
       $$ [$Htx tmptx tmpb count lastKey next limit tmpdb Hcl Ht Hfw Hpool] as %ferr ⟨Htx, Hr⟩
@@ -752,7 +756,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
         ihave Hwb := bk_wr_backM ttx1 γt cerr $$ Htw Hwb
         icases Hwb with ⟨%m, Hwb, %Hm⟩
         imodintro
-        icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
+        icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, #Hfmt, Hst⟩)
         rotate_left
         · -- the commit failed: `return commitErr`
           obtain ⟨ei, rfl⟩ : ∃ ei, cerr = GoInterface.ok ei := by
@@ -766,6 +770,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
           iright
           isplitr
           · ipureintro; exact Hce
+          iframe Hfmt
           iexists ttx1
           iframe tmptx Hclosed Hwr Hcl Hpl
           isplitr
@@ -887,7 +892,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
         iframe Hk
         ipureintro
         exact ⟨Nat.succ_pos _, by simpa using he', Hknn⟩
-    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %ttx1, tmptx, %htnn1, Hclosed, Hwr, Hst, Hcl, Hpl⟩)
+    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, #Hfmt, %ttx1, tmptx, %htnn1, Hclosed, Hwr, Hst, Hcl, Hpl⟩)
     rotate_left
     · -- a `Commit` in the visitor failed
       obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
@@ -912,6 +917,7 @@ theorem defragdbAndTrackLastKeys.wp_proof
       iright
       isplitr
       · ipureintro; exact Hfe
+      iframe Hfmt
       icases Hst with ⟨%Dx, Hs⟩
       icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
       iexists Dx, ν, false

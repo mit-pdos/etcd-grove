@@ -6,6 +6,7 @@
 module
 
 public import Spec.go_etcd_io.bbolt.Api
+public import Proof.errors.StorageError
 
 @[expose] public section
 
@@ -49,6 +50,32 @@ abbrev Bucket.Put.spec : Prop :=
   {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
       (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
        then iprop(⌜err ≠ GoInterface.nil⌝ ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
+       else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
+         boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }}
+
+/-- Retain the error method for a caller that reports a storage failure. -/
+abbrev Bucket.Put_fmt.spec : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView) (b : Loc) (n : GoString) (m : BktData)
+    (key value : GoSlice) (kb vb : GoString) (dk dv : DFrac),
+  {{ boltTx (GF := GF) tx γ 1 T ∗ boltBkt tx γ b n (T.gen n) ∗ key ↦*{dk} kb ∗ value ↦*{dv} vb ∗
+      ⌜T.rw = true ∧ T.cur.lookup n = some m⌝ }}
+    (App (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Put")) (Val #key)) (Val #value))
+  {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
+      (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
+       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
+       else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
+         boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }}
+
+/-- Keep the errorString cause for a caller that converts the error at its API. -/
+abbrev Bucket.Put_storage.spec : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : TxView) (b : Loc) (n : GoString) (m : BktData)
+    (key value : GoSlice) (kb vb : GoString) (dk dv : DFrac),
+  {{ boltTx (GF := GF) tx γ 1 T ∗ boltBkt tx γ b n (T.gen n) ∗ key ↦*{dk} kb ∗ value ↦*{dv} vb ∗
+      ⌜T.rw = true ∧ T.cur.lookup n = some m⌝ }}
+    (App (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Put")) (Val #key)) (Val #value))
+  {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
+      (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
+       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
        else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
          boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }}
 

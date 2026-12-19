@@ -86,7 +86,23 @@ theorem cmpTrack_append (γ : StoreNames) (L : Log) (pend : List Change) (hb : L
     · iintro ⟨Hf, Hr, Hl, %X, %jc, Hd, Hj, %Hok⟩
       iframe Hf Hr Hl
       iexists X, jc
-      iframe Hd Hj
+      iframe Hd
+      isplitl [Hj]
+      · iunfold jobKeys at Hj
+        icases Hj with ⟨%ks, Hj, %Hks⟩
+        iunfold jobKeys
+        iexists ks; iframe Hj; ipureintro
+        intro k hk
+        have hp := Hks k hk
+        unfold snap.physLookup at hp ⊢
+        rw [lookup_foldl_insert]
+        split at hp
+        · exact absurd rfl hp
+        rename_i hX
+        rw [ite_eq_right hX]
+        split
+        · simp
+        exact hp
       ipureintro; exact snap.cmpOk_append hb hne Hok
     · iintro -; itrivial
   · iintro -; itrivial
@@ -176,7 +192,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
       mwLend (storeW s γ) (kbMWv γ.kb γ.bucket)
         (fun w => fkPutV w schedKeyBytes (revBytes ⟨rev, W64 0⟩ false))
         iprop(cmpLb γ (sint.Z rev) ∗ storeRegd s γ ∗ S ∗ curAt γ dq o ∗ slotX γ 1 L (sint.Z rev) ∗
-          api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok) := by
+          api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ jobNotified γ L c (sint.Z rev) ∗ Fok) := by
   iintro ⟨#HmwP, #Hwi, Hlc0, HS, Hpin, HX, HwcM, Hcb⟩
   icases (physCmp_on s γ h).1 $$ HmwP with ⟨#Hmwi, #Hrg⟩
   ihave #Hswk := mwSwap_of_inv γ iprop(True) $$ Hmwi
@@ -239,7 +255,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   -- the caller's ghost step: the lock's slot and the writer's view at `rev`
   iunfold cmpCb at Hcb
   icases Hcb with ⟨Hok, -⟩
-  imod Hok $$ %L [] [HX HYa HYp] with ⟨HX, HYa, HYp, HFok⟩
+  imod Hok $$ %L [] [HX HYa HYp] with ⟨HX, HYa, HYp, #Hnl, HFok⟩
   · ipureintro; exact ⟨hcp, hc, hr⟩
   · iframe HX HYa HYp
   -- the writer's and `s.mu`'s compaction revision moved with it (M4, track B)
@@ -288,7 +304,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   iunfold metaCompact at Hmeta
   imod ghostVar_update (some rev, fin) γ.cmeta _ $$ Hmeta with Hmeta
   imodintro
-  iframe Hlb Hreg HS Hpin HX HwcM HFok
+  iframe Hlb Hreg HS Hpin HX HwcM Hnl HFok
   iapply storeW_put s γ
   iframe Hreg
   iunfold writerRes

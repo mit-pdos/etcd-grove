@@ -122,7 +122,7 @@ thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, 
 open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
 live flag that refutes the old share's closed case, given back. -/
 theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+    srvWTPool E γp ⊢ srvDfOff E.γbe -∗ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
@@ -131,9 +131,9 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
-  iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
+  iintro #Hp #Hdf Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1, #Hdf⟩
+  icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -, Hlh, Hub⟩
   icombine Hg1 Hg2 gives %Hag
@@ -160,7 +160,6 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   rw [← Hk2]
   icombine Hg1 Hg23 as Hg
   -- (#92 row 6b-1) the defragmentation cell's quarter of `γbe` (`bemuP` holds a quarter since)
-  iunfold srvDfIn at Hdf
   iunfold srvDfOff at Hdf
   have Hdisj := srvDfN_srvWTN
   iinv Hdf with ⟨%d4, >Hg4⟩ Hclose4
@@ -212,13 +211,11 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   iunfold bemuP
   iexists d'
   iframe Hb1 Hgm Hro'
-  isplitl [HoN]
-  · ileft; rw [bemuP_QpMul_one]; iexact HoN
-  iunfold srvDfIn; iunfold srvDfOff; iexact Hdf
+  ileft; rw [bemuP_QpMul_one]; iexact HoN
 
 /-- A caller retaining both quarters recovers the original full loan. -/
 theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
-    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLentFull s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+    srvWTPool E γp ⊢ srvDfOff E.γbe -∗ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLentFull s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
@@ -227,7 +224,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
-  iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
+  iintro #Hp #Hdf Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
   iunfold srvBeOwnLentFull at Hbo
   icases Hbo with ⟨%bk,%Hbk,Hb,Hg,#Hro,Hpl,Hrd,Hlv,#Hsh,Hlh,Hub⟩
   icases (lendHalf_split lw false).1 $$ Hlh with ⟨Hread,Hother⟩
@@ -235,7 +232,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   · iunfold srvBeOwnLent
     iexists bk; iframe Hb Hg Hro Hpl Hrd Hlv Hsh Hread Hub
     ipureintro; exact Hbk
-  imod srv_be_swapRead (lw := lw) s E γp d' $$ Hp Hbm Hbo Hro' Hs' Hrt' HoN Hlc
+  imod srv_be_swapRead (lw := lw) s E γp d' $$ Hp Hdf Hbm Hbo Hro' Hs' Hrt' HoN Hlc
     with ⟨%d,Hd,Hbe,Hrt2,Hrt,Hro,Hpool,Hop,Hlv,Hread,Hub,Hback⟩
   imodintro; iexists d
   iframe Hd Hbe Hrt2 Hrt Hro Hpool Hop Hlv Hub Hback

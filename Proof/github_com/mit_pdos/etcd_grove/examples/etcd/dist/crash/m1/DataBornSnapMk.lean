@@ -453,7 +453,7 @@ theorem bornRep_focusOK {T : Type} (c : DataNU) (eqD : backend.Data → backend.
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases hF n d $$ [Hc Hx] with ⟨Ha, Hk⟩
   · iframe Hc Hx
@@ -470,10 +470,10 @@ theorem bornRep_focusOK {T : Type} (c : DataNU) (eqD : backend.Data → backend.
   iframe Hn Hpf
   iexists (BornPh.rest v (p' t) (k' t))
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
-  isimp only [BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- (Data/K1 lead 32, ledger "the snap link window" item 5) **The snap window opened on the representation**
@@ -500,7 +500,7 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   imod restCB_snapOpen c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g g.γM d R' hE $$ Hsi HpR' Hmm Hc
     with (⟨%jm, %h1, %hf, #HmA, Hp, Hh, Hq, Hc⟩ | ⟨%J, %h, %qc, Hq, Ht, Hc⟩)
@@ -517,10 +517,10 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     iframe Hn Hpf
     iexists (BornPh.rest none none (some (true, none)))
     iframe Hv'
-    isimp only [BornPh.run, BornPh.inst]
-    isimp only [BornPh.inst] at Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc Hw
   · imod ghostVar_update_halves (BornPh.rest none none none (some (J, h))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imodintro
@@ -534,10 +534,10 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     iframe Hn Hpf
     iexists (BornPh.rest none none none (some (J, h)))
     iframe Hv'
-    isimp only [BornPh.run, BornPh.inst]
-    isimp only [BornPh.inst] at Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc Hw
 
 /-- (I-F, I-B; Data/K1 lead 31, ledger "the snap link window" item 5) **The snap `mkdir` lender's state**: code's

@@ -45,7 +45,8 @@ def mvcc.restoreOnK (s : Loc) (γ : mvcc.StoreNames) (x : w64) : IProp GF :=
   iprop(sync.ownRWMutexWLocked (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗
     dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗
     (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} x : IProp GF) ∗
-    (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} x : IProp GF) ∗ £ 1)
+    (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} x : IProp GF) ∗
+    (∃ (L : mvcc.Log) (cr : Int), mvcc.slotX γ (1 : Qp).half L cr) ∗ £ 1)
 
 /-- What the restore keeps of the caller's through `restore()`: the outer quarter of the committed
 log's authority (a watchable store's) and the old pool's readers but the writer's and the job's.

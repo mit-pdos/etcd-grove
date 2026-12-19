@@ -874,7 +874,7 @@ theorem srvRestRW_lend [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (
 
 /-- **The server's `AEnv.RO` with its objects' backend parts `H`** (D22 receiver epochs, S7c,
 2026-10-23): `srvRestOwn` and `H`, the halves of the backend fields of the objects that write the
-backend (the alarm store's `alarmBeOn`, the auth store's `authBeOn`): the apply thread holds them
+backend (the alarm store's `alarmEmpty`, the auth store's `authBeOn`): the apply thread holds them
 with the rest buckets; the objects' writers' contracts take them in their write right
 (`srvRestRWH`), so that each names the backend the object is on, and their `Recover`s replace
 them. -/
@@ -1048,12 +1048,12 @@ def membership.clusterImageOk (r : GMap GoString backend.BktData)
     (r.lookup go!"cluster")
 
 /-- **The server's objects on the backend at `be`** (D22 receiver epochs, S7c, S7e): the alarm
-store `al`'s, the auth store `st`'s and the lessor `lp`'s user halves of their backend fields and
+store `al` at no alarm, the auth store `st`'s and the lessor `lp`'s user halves of their backend fields and
 the cluster `c`'s field, the server's `H` of its environment's rest resource and write right
 (`srvRestOwnH`, `srvRestRWH`). (k0, ledger 2026-12-12, (a′)) The cluster's at its lock's URL map `U`
 (`clusterBeOnU`), the servers' at the boot members' (`memUrls (memBoot γ.boot)`), what `RaftCluster.Recover` re-closes. -/
 def srvObjsOn (al st lp c be : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
-  iprop(alarmBeOn al be ∗ authBeOn st be ∗ lease.lessorBeOn lp be ∗ clusterBeOnU c be U)
+  iprop(alarmEmpty al be ∗ authBeOn st be ∗ lease.lessorBeOn lp be ∗ clusterBeOnU c be U)
 
 /-- **`RO` lends `X`** (persistent; S7e): a rest resource holding, at every value, the resources
 `X` a contract's writes take at that value and give back at another (`srvRestOwnH`'s). -/

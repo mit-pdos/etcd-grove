@@ -76,6 +76,20 @@ def keepOfIs (A : GMap Revision Unit) (log : Log) (rev : w64) : Prop :=
 
 end maps
 
+section
+variable {GF : BundledGFunctors} [AllG GF]
+
+/-- Strict advancement is an API update. A resumed job starts at its
+target, uses the identity callback and never publishes a cached hash. -/
+def jobNotified (γ : StoreNames) (L : Log) (cq r : Int) : IProp GF :=
+  if cq < r then api.nlLb γ.api L else iprop(True)
+
+instance jobNotified_persistent (γ : StoreNames) (L : Log) (cq r : Int) :
+    Persistent (jobNotified (GF := GF) γ L cq r) := by
+  unfold jobNotified; split <;> infer_instance
+
+end
+
 section chans
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -469,7 +483,9 @@ theorem storeCloserM_close (s : Loc) (γ : StoreNames) (c : Int) :
     iexists o, (1 : Qp).half.half, (-1)
     iframe Hf Hstc Htok Hq
 
-/-- **What the compaction job at `rev` needs** (persistent): the store, the jobs' share of its
+/-- **What the compaction job at `rev` needs** (persistent). The API compaction floor and,
+on a strict advance from `cq`, the notified prefix travel with the certified log. The job also
+needs the store, the jobs' share of its
 fields at some objects (`storeStopR`: the job leases it for its run; the approval's item 17, in
 place of step 1's discarded `storeStop` and the never-stopped scheduler `schedLive`: the barriers
 are tracked), its backend supporting the compaction (`storeCmp`), a lower bound `rev` of the
@@ -482,14 +498,15 @@ job's write sessions spend. (The snapshot image's tracking, the job, 2026-11-06)
 compaction revision at least `rev` (`cmpLb`, minted by `updateCompactRev` at its record's write),
 and the store registered in its backend (`storeRegd`, from the same write: so the job's lock excludes a
 snapshot's loan of the registration, `storeRegd_regLent`). -/
-def compactJobPre (s : Loc) (γ : StoreNames) (rev : w64) : IProp GF :=
+def compactJobPre (s : Loc) (γ : StoreNames) (rev : w64) (cq : Int) : IProp GF :=
   iprop(isStore s γ ∗ (∃ o : StoreObjs, storeStopR s γ o) ∗ ⌜storeCmp γ⌝ ∗
     crevLb γ.idx (sint.Z rev) ∗ kbWTSupplyM γ.kb ∗ cmpLb γ (sint.Z rev) ∗ storeRegd s γ ∗
-    ∃ log : Log, idxCert γ.idx log ∗ idxNevLb γ.idx log ∗
+    api.crevAtLeast γ.api (sint.Z rev) ∗
+    ∃ log : Log, idxCert γ.idx log ∗ idxNevLb γ.idx log ∗ jobNotified γ log cq (sint.Z rev) ∗
       ⌜0 ≤ sint.Z rev ∧ sint.Z rev < log.length⌝)
 
-instance compactJobPre_persistent (s : Loc) (γ : StoreNames) (rev : w64) :
-    Persistent (compactJobPre (GF := GF) s γ rev) := by
+instance compactJobPre_persistent (s : Loc) (γ : StoreNames) (rev : w64) (cq : Int) :
+    Persistent (compactJobPre (GF := GF) s γ rev cq) := by
   unfold compactJobPre; infer_instance
 
 end chans

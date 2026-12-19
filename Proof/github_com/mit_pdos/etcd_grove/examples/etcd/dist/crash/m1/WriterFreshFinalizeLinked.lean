@@ -317,7 +317,7 @@ theorem dataBorn_finalize_stage_freshWriter (gr : GName) (c : DataNU) (img : Goo
   obtain ⟨-, rfl⟩ := hph
   ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
   · iexact Hbit
-  isimp only [dataBodyB] at Hbody
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
   icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
     #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
     Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -357,7 +357,7 @@ theorem dataBorn_finalize_stage_freshWriter (gr : GName) (c : DataNU) (img : Goo
     iexists 2
     iframe Hbit Hpf2
     iexists (BornPh.running none none u (γt, i0, r, γc) false (some ρ))
-    isimp only [dataBodyB]
+    isimp only [bornModeB, BornPh.mode, dataBodyB]
     iframe Hv2 Htr Hsn Hfl
     isplitr; · ipureintro; exact hpr
     iexists R, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl

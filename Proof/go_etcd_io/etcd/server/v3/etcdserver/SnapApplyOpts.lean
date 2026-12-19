@@ -112,7 +112,9 @@ theorem snap_backendOptsOk [go_etcd_io.etcd.server.v3.storage.backend.Assumption
       backend.plHookRO γB g ∗
       □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       apply.isAlarmStore al (fun _ => batchLockInv (snapγ γ π0 γB)
-        (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) g (srvBkTie d') iprop(False) ∗
+        (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) g (srvBkTie d') iprop(False)
+        (srvRestOwnAtH secured E.authMode γB cl
+          (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)))) ∗
       authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗

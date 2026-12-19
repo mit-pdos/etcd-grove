@@ -42,6 +42,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ClusterVers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CommittedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CutPeer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Defragment
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Done
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeEnabledHandler
@@ -2937,6 +2938,10 @@ theorem rafthttp.Transport.wp_CutPeer :
 theorem EtcdServer.wp_CutPeer :
     EtcdServer.CutPeer.spec (GF := GF) (hG := hG) :=
   EtcdServer.CutPeer.wp_proof rafthttp.Transport.wp_CutPeer
+
+theorem EtcdServer.wp_Defragment [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdServer.Defragment.spec (GF := GF) (hG := hG) :=
+  EtcdServer.Defragment.wp_proof backend.backend.wp_Defrag
 
 theorem context.wp_ValueStartTime :
     context.ValueStartTime.spec (GF := GF) (hG := hG) :=

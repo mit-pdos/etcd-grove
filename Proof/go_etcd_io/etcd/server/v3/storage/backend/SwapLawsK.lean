@@ -440,17 +440,21 @@ theorem swap_renameK
     (hE : (↑cmtN : CoPset) ⊆ E ∧ (↑inoMN : CoPset) ⊆ E) :
     cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ dghostVar γ.opn (DFrac.own qn) false ∗
       genCur γ.db (1 : Qp).half.half none ∗ swpGen γ.db (1 : Qp).half D gd true ∗ inoHold γ.db i0 gq i ∗
-      inoCur γ.db (1 : Qp).half.half b ∗ inoCur γ.db (1 : Qp).half.half c ∗ dbFileDurC i1 D ⊢
-    |NC={E}=> (⌜b = i ∧ c = i⌝ ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
+      inoCur γ.db (1 : Qp).half.half b ∗ inoCur γ.db (1 : Qp).half.half c ∗ dbFileDurC i1 D ∗ token γt ⊢
+    |={E}=> (token γt ∗ ⌜b = i ∧ c = i⌝ ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
       swpGen γ.db (1 : Qp).half D gd true ∗ inoHold γ.db i0 gq i1 ∗ inoCur γ.db (1 : Qp).half.half i1 ∗
       inoCur γ.db (1 : Qp).half.half i1 ∗ dbFileDurCI i D) := by
-  iintro ⟨#Hinv, Hopn, Hb, Hs, Hho, Hqb, Hqc, Hf1⟩ Hnc
+  iintro ⟨#Hinv, Hopn, Hb, Hs, Hho, Hqb, Hqc, Hf1, Htok⟩
   iunfold cmtInvKcH at Hinv
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
   iinv Hci with Hbody Hclose <;> try exact hE.1
-  imod notCrashed_or_crashed $$ [$Hnc $Hbody] with ⟨Hnc, Hbody⟩
+  -- osAUnc returns notCrashed before commit. The opener still
+  -- owns the token that the crashed branch would require.
+  icases Hbody with (Hbody | ⟨-, >Htok'⟩)
+  rotate_right
+  · iexfalso; iapply token_exclusive γt $$ Htok Htok'
   iunfold cmtBodyLast at Hbody
   icases Hbody with (⟨%Dc, %Dl, %i', -, Hk, -⟩ | Hsw | ⟨>#Hstp, -⟩)
   · ihave Hk := later_mono (dbCrashKeep_split γ.db i' Dl Dc) $$ Hk
@@ -484,7 +488,7 @@ theorem swap_renameK
     iright
     iframe Hs' Hf1
   imodintro
-  iframe Hnc Hopn Hb Hs Hho Hqb Hqc Hf
+  iframe Htok Hopn Hb Hs Hho Hqb Hqc Hf
   ipureintro; exact ⟨rfl, rfl⟩
 
 end swapK

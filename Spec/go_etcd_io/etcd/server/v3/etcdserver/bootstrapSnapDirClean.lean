@@ -104,8 +104,9 @@ abbrev bootstrapSnapDirClean.specAt
 name)` of a name fits the model's string bound (`filepath.Join.spec`; ledger 2026-12-04, "the crash route's prefix law
 bounds the snapshot directory's length"). -/
 abbrev bootstrapSnapDirClean.spec : Prop :=
-  bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
-    (fun sd γd img Rm => iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
+  -- (row 6b-2, 2026-12-19) at every publication capability `C` the prefix's handle carries
+  ∀ C : IProp GF, bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
+    (fun sd γd img Rm => iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
 
 end spec
 

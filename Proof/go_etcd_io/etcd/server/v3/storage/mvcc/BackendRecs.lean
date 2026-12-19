@@ -246,6 +246,82 @@ theorem bridge_rt_cleanR (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG
   iapply rt_lockedR (Pr := Pr) hRU hUR hID hName hSafe hP γ W Pk b rt rtx rv m Hvd Hcl r hpos
     $$ [$Hpkg $Hsch $Hb $Hrtf $Hsafe $Hfk]
 
+/-- During resume, lock the shared read transaction without a bucket view.
+The records flag pins both metadata values while the job is still unscheduled.
+The unlock continuation returns the flag and any extra registration resource. -/
+theorem bridge_resumeRead (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b : Loc)
+    (r : CmpRecs) (hpos : recsSign r) (hr : r.resumes = true) (X : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend γ P W Pk b Pr ⊢
+      resumeRead
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
+        iprop((bkRTx γ P b ∗ X) ∗ bkRecs γ r) r := by
+  have hne : r ≠ CmpRecs.empty := by
+    intro h; subst r; simp [CmpRecs.resumes_empty] at hr
+  iintro ⟨#Hpkg, #Hsch, #Hb⟩
+  iunfold resumeRead
+  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  isplitr; · ipureintro; rfl
+  iintro !> %Φ !> - HΦ
+  wp_apply (hRT γ P W Pk Pr b) $$ [$Hb] as %rt #Hrtf
+  iapply HΦ
+  iintro !> %Φ' !> ⟨⟨HL, HX⟩, Hnc⟩ HΦ'
+  have hnc : bkRecs (GF := GF) γ r = iprop(∃ n : Nat, fkFlag γ n ∗ fkOpen γ n (recsVals r)) := by
+    unfold bkRecs; simp [hne]
+  rw [hnc]
+  icases Hnc with ⟨%n, Hflag, #Hop⟩
+  iunfold bkRTx at HL
+  icases HL with ⟨Hrd, Ho⟩
+  wp_apply (hRL γ P W Pk Pr b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  icases rtHeld_fkRd γ P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  iunfold rtHeld at Hh
+  icases Hh with ⟨%nm, Hh⟩
+  icases rt_metaRecs (Pr := Pr) (nm := nm) hUR hID hName hSafe hP γ W Pk b rt rtx rv rdOpen r n
+    (fun kn x _ hx => recsSign_at r hpos kn x hx) $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hflag $Hop]
+    with ⟨Hflag, #Hm⟩
+  iapply HΦ'
+  iexists (rdB nm rtx), iprop(rtTok γ P b rtx nm rv rdOpen ∗ X ∗ bkRecs γ r)
+  isplitl [Hh Ho Hflag HX]
+  · iframe HX
+    isplitl [Hh Ho]
+    · iunfold rtTok; iframe
+    rw [hnc]; iexists n; iframe Hflag Hop
+  isplitr
+  · iapply rdCap_frame
+    iunfold rdCap
+    iintro !> %s %v #HRd Ht
+    iunfold rtTok at Ht
+    icases Ht with ⟨Hh, Ho⟩
+    icases rtHeldN_read γ P b rtx rv rdOpen s v $$ [$Hh $Ho $HRd] with ⟨%dq, Hs, Hcl⟩
+    iexists dq
+    iframe Hs
+    iintro Hs
+    ihave Hh := Hcl $$ Hs
+    iunfold rtTok
+    iframe
+  isplitr; · iintro !>; iapply metaReadSpecR_frame; iexact Hm
+  iintro %Φ'' !> ⟨Ht, HX, Hnc⟩ HΦ''
+  iunfold rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  ihave Hh := rtHeld_intro γ P b rtx rv $$ Hh
+  wp_apply (hRU γ P W Pk Pr b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  iapply HΦ''
+  iframe HX
+  rw [hnc] at *
+  iframe Hnc
+  iapply bkRT_x γ P b
+  iunfold bkRT
+  iframe Hrd Ho
+
 /-- **The records' clean read of a compacting real backend** (item 30, proved 2026-10-30, in the
 form the plan's D1/D2 repairs give it): `keyCleanRead_of_backend`'s, with the new backend's
 registration not yet fixed (`dlInit`, lent with the reader's token: `kv.Restore` reads before it
@@ -277,7 +353,14 @@ theorem keyCleanRead_of_backendC
   have hrt : storeRT (GF := GF) γ = bkRTx d.γB d.P d.be := by
     unfold storeRT kbRT bkRTx; rw [hk]
   rw [hv, hrt]
-  iunfold keyCleanReadR
+  iapply (keyCleanReadR_split _ _ _ _ _).2
+  iunfold keyCleanReadViewR
+  isplitr
+  · cases hr : r.resumes
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    simp only [↓reduceIte]
+    iapply bridge_resumeRead (Pr := Pr) hRT hrRL hrRU hrUR hID hName hSafe hP d.γB
+      (lateW d.gx) Pk d.be r hpos hr (dlInit d.γB) $$ [$Hpkg $Hsch $Hb]
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #d.be⟩
   isplitr
   · ipureintro; rfl

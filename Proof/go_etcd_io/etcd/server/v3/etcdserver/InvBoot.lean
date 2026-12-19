@@ -326,7 +326,7 @@ instance memberRO_persistent (dir : w64 → List GoString) (m : Loc) :
 whole-`bootOk` review, C): a quota bbolt can map (`storage.openMmapOk`: `newBackend` panics
 otherwise), a batch limit the backend's model admits (`openLimit cfg` positive and at most `2 ^ 57`:
 `bootOk`'s `Hbe`, `d.P.Wf`; Go takes any `BackendBatchLimit`, `storage/backend.go:36-41`), no
-bootstrap defragmentation (`BootstrapDefragThresholdMegabytes = 0`, `bootstrap.go:267-272`: `Defrag`
+bootstrap defragmentation (`BootstrapDefragThresholdMegabytes = 0`, `bootstrap.go:343-348`: `Defrag`
 is not modeled, and `bootWB` counts no defrag session), and raft's timing (`1 < ElectionTicks`,
 which `Hraft`'s `ConfigValid` needs). Until then the last came only from the examples' `cfgOk`.
 (2026-11-03, the final whole-`bootOk` review's S2: until then also `TickMs ≠ 0`, for `Hraft`'s

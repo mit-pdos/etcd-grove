@@ -1,6 +1,6 @@
 /-
 `DB.fileSize` (U4, `notes/bbolt-proof-plan.md`): the file's size by `Stat`, an error when it is
-under two pages. Its errors are `fmt.Errorf`'s, `fmtErrorOk`.
+under two pages. The small-file error is a leaf. A failed Stat keeps its PathError under %w.
 -/
 module
 
@@ -9,7 +9,9 @@ public import Proof.go_etcd_io.bbolt.Inv.Locks
 public import Proof.go_etcd_io.bbolt.PkgInit
 public import Spec.os.File__Stat
 public import Spec.os.fileStat__Size
-public import Spec.fmt.Errorf
+public import Spec.fmt.ErrorfPlain
+public import Proof.errors.StorageError
+public import Proof.errors.ErrorStringOk
 public import Spec.fmt.ErrorOk
 
 @[expose] public section
@@ -67,11 +69,12 @@ abbrev DB.fileSize.spec : Prop :=
       db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dqo ∗ osFd fd dqd d ∗ osMeta p.ino dqm m ∗
       ((⌜err = interface.nil ∧ r = W64 (m.size : Int) ∧ 8192 ≤ m.size⌝) ∨
        (⌜err ≠ interface.nil ∧ errPtrTyped err ∧ (¬ FsNoErr ∨ m.size < 8192)⌝ ∗
-          fmtErrorOk err)) }}
+          storageErr err)) }}
 
 theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
     (hSize : os.fileStat.Size.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    (hPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
+    (hWrap : fmt.ErrorfWraps.spec (GF := GF) (hG := hG)) :
     DB.fileSize.spec (GF := GF) (hG := hG) := by
   intro db f fd p dqf dqo dqd dqm d m hp hsz
   rcases p with ⟨pp, pi⟩
@@ -79,7 +82,7 @@ theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
   subst hp
   wp_start as ⟨#Hos, Hf, Hfo, Hfd, Hm, #Hps⟩
   wp_auto
-  wp_apply hStat f fd pp dqo dqd dqm d m $$ [Hfo Hfd Hm] as %fi %err ⟨Hfo, Hfd, Hm, Hr, #Hek, -⟩
+  wp_apply hStat f fd pp dqo dqd dqm d m $$ [Hfo Hfd Hm] as %fi %err ⟨Hfo, Hfd, Hm, Hr, #Hek, Hpath⟩
   · rw [← fileOwn_eq]; iframe; iframe #
   ihave Hfo : fileOwn f fd pp dqo $$ [Hfo]
   · rw [fileOwn_eq]; iexact Hfo
@@ -100,7 +103,7 @@ theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
       isplitr
       · ipureintro; rfl
       iintro %sl ⟨Hsl, -⟩
-      wp_apply hErrorf _ _ _ _ $$ [$Hsl] as %e ⟨-, #HeS0, %Hty0, %Hptr0⟩
+      wp_apply (hPlain _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl] as %ex ⟨-, %msg, -, -, #HeS0⟩
       · iframe
         fmt_args_ok
       try wp_auto
@@ -108,11 +111,9 @@ theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
       iframe
       iright
       isplitr
-      · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_of_ptr _ Hptr0, Or.inr (by omega)⟩
-      · iapply errorf_fmtErrorOk
-        isplitl
-        · iexact HeS0
-        · ipureintro; exact Hty0
+      · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_ptrOk _ ex, Or.inr (by omega)⟩
+      · iapply storageErr_string ex
+        iapply errorString_fmtErrorOk ex msg $$ HeS0
     · rw [decide_eq_false hs]
       wp_auto
       iapply HΦ
@@ -124,32 +125,30 @@ theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
     cases err with
     | nil => exact absurd rfl hne
     | ok ii =>
-      ihave #Hek : fmtErrorOk (GF := GF) (GoInterface.ok ii) $$ []
-      · iapply fmtErrorOkOrNil_ne _ hne $$ Hek
+      icases Hpath with (%hn | ⟨%eno, %hnz, #Hpath⟩)
+      · exact absurd hn hne
       wp_auto
       wp_apply wp_slice_literal
       isplitr
       · ipureintro; rfl
       iintro %sl ⟨Hsl, -⟩
-      wp_apply hErrorf _ _ _ _ $$ [$Hsl] as %e ⟨-, #HeS0, %Hty0, %Hptr0⟩
+      wp_apply hWrap _ _ [GoInterface.ok ii] [ii] ii ?wf ?ww (by simp) $$ [Hsl] as %ei ⟨#Hok, #Hwrap⟩
+      case wf => errargs_wf
+      case ww => wraps_err
       · iframe
-        fmt_args_intro
-        isplitl
-        · iapply fmt.argOkAt_of_fmtErrorOkOrNil
-          isplitr
-          · ipureintro; decide
-          · iapply fmtErrorOkOrNil_of $$ Hek
-        · itrivial
+        iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+        iapply errOk_of_fmtErrorOkOrNil ii $$ Hek
       try wp_auto
       iapply HΦ
       iframe
       iright
       isplitr
-      · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_of_ptr _ Hptr0, Or.inl (fun h => hfs h.on)⟩
-      · iapply errorf_fmtErrorOk
-        isplitl
-        · iexact HeS0
-        · ipureintro; exact Hty0
+      · iunfold fmt.wrapsTo at Hwrap
+        icases Hwrap with ⟨%l, %he, -⟩
+        ipureintro
+        subst ei
+        exact ⟨(fun h => nomatch h), errPtrTyped_ptrOk _ l, Or.inl (fun h => hfs h.on)⟩
+      · iapply storageErr_wrapPath ei (GoInterface.ok ii) eno hnz $$ [$Hok $Hwrap $Hpath]
 
 end fsz
 

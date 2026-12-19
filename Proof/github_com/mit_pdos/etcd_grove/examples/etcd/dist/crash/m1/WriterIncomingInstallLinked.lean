@@ -38,6 +38,48 @@ theorem incomingLend (s : Loc) (E : apply.AEnv GF) (lw : GName) :
   iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hread Hub
   ipureintro; exact Hd
 
+/-- The install exchanges the observer's shares for both flag halves.
+The caller keeps the backend pointer in the cell during this step. -/
+def incomingRetire (p ρ0 ρ : GName) (E : apply.AEnv GF) (lw : GName) (d : mvcc.KBReal)
+    (Before Back : IProp GF) : Prop :=
+  Before ∗ ghostVar p (1 : Qp).half ρ0 ∗ srvRetired ρ0 ⊢ |={⊤}=>
+    lendHalf lw false ∗ unbumpWit lw ∗ Back ∗ inv shareN (srvShare E.γ d E.γl) ∗
+      srvShareQ E.γ d ∗ ghostVar p (1 : Qp).half ρ ∗ ghostVar p (1 : Qp).half ρ
+
+theorem incomingRetire_full (p ρ0 ρ : GName)
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (srv : Loc) (E : apply.AEnv GF) (lw : GName) (d : mvcc.KBReal) (htie : E.BkTie = srvBkTie d)
+    (Back : IProp GF) (hlend : srvBeOwnLentFull srv E lw ⊢ lendHalf lw false ∗ unbumpWit lw ∗ Back) :
+    incomingRetire p ρ0 ρ E lw d ((SnapshotRow.guarded p hSnap).be srv E lw) Back := by
+  unfold incomingRetire
+  iintro H
+  imod SnapshotRow.retireGuarded p ρ0 ρ hSnap srv E lw d htie $$ H with ⟨Hbo, #Hsh, Hq, Hp, Ht⟩
+  icases hlend $$ Hbo with ⟨Hl, Hu, Hb⟩
+  imodintro; iframe Hl Hu Hb Hsh Hq Hp Ht
+
+def incomingBorrow (p : GName) (E : apply.AEnv GF) (lw : GName) (d : mvcc.KBReal) : IProp GF :=
+  iprop(lendRead lw false ∗ unbumpWit lw ∗ SnapshotRow.lendReturn p lw ∗
+    inv shareN (srvShare E.γ d E.γl) ∗ SnapshotRow.timerOwn p E.γ d (1 : Qp).half.half)
+
+theorem incomingRetire_parked (p ρ0 ρ : GName) (E : apply.AEnv GF) (lw : GName) (d : mvcc.KBReal) :
+    incomingRetire p ρ0 ρ E lw d (incomingBorrow p E lw d)
+      iprop(lendRead lw false -∗ unbumpWit lw -∗ lendRead lw false ∗ unbumpWit lw) := by
+  unfold incomingRetire incomingBorrow SnapshotRow.lendReturn SnapshotRow.timerOwn
+  iintro ⟨⟨Hl, Hu, ⟨%ρf, Hf, Hget⟩, #Hsh, %ρt, %g, Ht, Hobs, Hretire⟩, Hpin, #Hret⟩
+  icombine Hf Hpin gives %hf
+  icombine Ht Hpin gives %ht
+  have ef : ρf = ρ0 := hf.2
+  have et : ρt = ρ0 := ht.2
+  subst ρf; subst ρt
+  imod Hget $$ Hret with Hlend
+  ihave Hp := (ghostVar_split_half p (1 : Qp).half ρ0).2 $$ [$Hf $Ht]
+  ihave Hh := (lendHalf_split lw false).2 $$ [$Hl $Hlend]
+  ihave Hown := SnapshotRow.packInstalled p ρ0 g E.γ d $$ [$Hp $Hobs $Hretire]
+  imod SnapshotRow.withdrawInstalled p ρ0 ρ E.γ d ⊤ (by simp) (by simp)
+    $$ [$Hown $Hpin $Hret] with ⟨Hq, Hp, Ht⟩
+  imodintro; iframe Hh Hu Hsh Hq Hp Ht
+  iintro Hl Hu; iframe Hl Hu
+
 theorem wp_ci_swapIncomingWith [HasExt reflectExt] (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (CP : w64 → w64 → w64 → IProp GF)
@@ -53,7 +95,7 @@ theorem wp_ci_swapIncomingWith [HasExt reflectExt] (hSBNC : consistentIndex.SetB
     (Qo : Option (Nat × Nat × Ino) × Ino → IProp GF) (i : Ino) (bm : BModeF .hasLC GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hbm : (bm.at i).tagOf = some i) (hret : ∀ y, Qo y ⊢ srvRetired ρ0)
-    (Back : IProp GF) (hlend : srvBeOwnLentFull srv E lw ⊢ lendHalf lw false ∗ unbumpWit lw ∗ Back) :
+    (Before Back : IProp GF) (hretire : incomingRetire p ρ0 ρ E lw d Before Back) :
     let M := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN
     let π' := futPhys π γB
     let newBk := { n with γB := γB }
@@ -70,7 +112,7 @@ theorem wp_ci_swapIncomingWith [HasExt reflectExt] (hSBNC : consistentIndex.SetB
         ghostVar γB.fkd q (fkVals D) ∗ lsOwn π' ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc) ∗
         srvLatePub lw γr E ∗ lastWriteHalf π'.q π'.m0.1 ∗
-        (SnapshotRow.guarded p hSnap).be srv E lw ∗ ghostVar p (1 : Qp).half ρ0 ∗
+        Before ∗ ghostVar p (1 : Qp).half ρ0 ∗
         opened ∗ applyThreadQ γ (1 : Qp).half.half s ∗
         (opened -∗ applyThreadQ γ (1 : Qp).half.half s -∗
           |NC={⊤ ∖ ↑ciN, M}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π'.wr (DFrac.own 1) false ∗
@@ -91,9 +133,10 @@ theorem wp_ci_swapIncomingWith [HasExt reflectExt] (hSBNC : consistentIndex.SetB
   intro M π' newBk q Lk opened
   iintro %Φ ⟨#Hpkg, #Hci, #Hi, #Hend, Hown, Hrt, Hticket, Hck, Hv, Hd, Hf, Hls, Htc, #Hidx,
     #Hpub, Hin, Hbo, Hp, Ho, Hst, Hinstall⟩ HΦ
-  imod SnapshotRow.retireOpened p ρ0 ρ hSnap srv E lw d htie path γB P W Pk Pkh Qo i bm Pr Hk hbm hret
-    $$ [$Hbo $Hp $Ho] with ⟨Hbo, #Hsh, Hq, Hpin, Hnext, Ho⟩
-  icases hlend $$ Hbo with ⟨Hlh, Hub, Hback⟩
+  icases openOutMH_retired path γB P W Pk Pkh false Qo i bm Pr Hk ρ0 hbm hret
+    $$ Ho with ⟨#Hret, Ho⟩
+  unfold incomingRetire at hretire
+  imod hretire $$ [$Hbo $Hp $Hret] with ⟨Hlh, Hub, Hback, #Hsh, Hq, Hpin, Hnext⟩
   iunfold incomingTicket at Hticket
   icases Hticket with ⟨%A,%u,%g,#HA,%himg,#Hmv,Hstate,Hg⟩
   iunfold incomingState at Hstate
@@ -185,6 +228,6 @@ theorem wp_ci_swapIncoming [HasExt reflectExt] (hSBNC : consistentIndex.SetBacke
         (Val #be)) {{ Φ }} := by
   exact wp_ci_swapIncomingWith hSBNC hSnap CP γ ci s s' π γB j γc b be rt hk' hps' hok hle
     srv E d htie γr lw k0 γil n D hm h0 he hp p ρ0 ρ Tk R path P W Pk Pkh Qo i bm Pr Hk hbm hret
-    _ (srvBeOwnLent_lend srv E lw)
+    _ _ (incomingRetire_full p ρ0 ρ hSnap srv E lw d htie _ (srvBeOwnLent_lend srv E lw))
 
 end Perennial.EtcdGrove.etcd_dist.Skel

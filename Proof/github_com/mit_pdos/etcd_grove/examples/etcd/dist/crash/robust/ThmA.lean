@@ -60,12 +60,19 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The initial allocation supplies the stable names once. Keep them outside
 the disk interface, since each restart chooses its own store names. -/
-def Robust.memberPcView [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
-    (d : Deployment) (boot : List LogEntry) (i : Nat) (L : GooseLocalGS GF) : IProp GF :=
+def Robust.memberPcViewAt [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
+    (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (Addr : IProp GF)
+    (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩
-  iprop(authExpiryCap d.cfg.auth c.γk ∗ Robust.memberPcRD I c d boot i L ∗ memberAuthRest d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) ∗
+  iprop(authExpiryCap d.cfg.auth c.γk ∗ Robust.memberPcRD I c d boot i L Addr ∗ memberAuthRest d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) ∗
     memberLeaseRest (c.view d.cfg.auth) (memberIdD d i) ∗
     spenderRest ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)))
+
+abbrev Robust.memberPcView [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
+    (d : Deployment) (boot : List LogEntry) (i : Nat) :=
+  Robust.memberPcViewAt I c d boot i
+    (etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
 
 end global
 
@@ -88,6 +95,25 @@ abbrev Serve_dist.specAtMode (au : Bool) (lm : lease.Mode) : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
+/-- The address and optional capability belong to the same member. Each new
+generation supplies its own server and registry for the same cluster. -/
+abbrev Serve_dist.specAtMember [π : NetProtoGS] (c : ClusterNames) (au : Bool) (lm : lease.Mode)
+    (a : GoString) (mid : w64) (Addr : IProp GF)
+    (df : Option (Loc → apply.AEnv GF → IProp GF)) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (γl : GName), (c.view au).kv.lm = lm → leasePeersOk →
+  (au = true → ∀ a b, (c.view au).au a = (c.view au).au b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+        Robust.serveCongrAt c au df.isSome ρ⌝ ∗
+      server.memberUpAt au true s ρ E₀ lg γn mid (c.view au).kv.lm γl true [] (serveLink au (c.view au) mid) df ∗
+      kvWlIsM au (c.view au).kv none ∗ Addr }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
 abbrev Serve_dist.specAtNone (au : Bool) := Serve_dist.specAtMode (GF := GF) (hG := hG) au .none
 
 theorem Serve_dist.offNone_of_canon (h : Serve_dist.specCanonOffNone (GF := GF) (hG := hG)) :
@@ -105,29 +131,41 @@ variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-t
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
+/-- Keep the member configuration of the disk laws and take the client plan
+from the deployment actually checked at startup. The Auth flag describes
+what clients run. ConfigOf copies it, but memberCfg ignores it. -/
+def Deployment.withClientPlan (d input : Deployment) : Deployment :=
+  { d with
+    cfg := { d.cfg with auth := input.cfg.auth }
+    workloads := input.workloads
+    nodes := input.nodes }
+
 set_option maxHeartbeats 6400000 in
 /-- **P4 over the interface**: member `i`'s boot program is safe in every generation from `memberPcRD`, over the
 interface `I`'s laws for the member (`hLaws`) and the canonical dist `Serve` (`hServe`). As `member_crash_boot`, with
 the keep slot, the custody and `hNSF`/`hNSC`/`hBK`/`hCrashC`/`wp_MarshalBoot` replaced by the laws. -/
-theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode}
+    (input d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode}
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
     (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     (Hcok : memberClOk (memberClD c d boot) d.cfg.auth lm) (hinj : c.NamesInj)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm)
-    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) d.cfg.auth lm) :
+    (I : Robust.MemberDiskI etcdDistGF) (Addr : IProp etcdDistGF) [Persistent Addr]
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
+    (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm Addr df)
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L))) :
     letI := etcdNetExtsCrashInterpD4b
-    Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
-      env (Robust.memberPcView (GF := etcdDistGF) I c d boot i) := by
+    Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg (d.withClientPlan input) i)
+      env (Robust.memberPcViewAt (GF := etcdDistGF) I c d boot i Addr) := by
   -- the laws taken out before the generations' contexts are in scope (a context variable is a local instance)
   have hRC := hLaws.restCrash
   have hCR := hLaws.crash
@@ -140,7 +178,7 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
   -- (env80, lean's pin) `ETCD_VERIFY` off in this generation's process, from its environment `env`
   have HEnvOff : EtcdVerifyOff (GF := etcdDistGF) := etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
   iintro HP Htok
-  iunfold Robust.memberPcView at HP
+  iunfold Robust.memberPcViewAt at HP
   icases HP with ⟨#Hcap, HP, Hauth, Hlease, Hsp⟩
   imod memberBoth_alloc d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) $$ [$Hauth $Hlease] with ⟨%high, #Hhigh, Hstart, Hstop, HstopL⟩
   iunfold Robust.memberPcRD at HP
@@ -176,20 +214,21 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
     unfold serverProg
     wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
     · iframe
-    wp_bind (deploymentLit d)
+    let actual := d.withClientPlan input
+    wp_bind (deploymentLit actual)
     -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
     iapply wp_deploymentLit_lc10
     iintro %v #Hrepr Hlc4
     -- what `MainLogger`'s run takes of the generation: its address facts, the cluster's facts, the generation slot
-    let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i ∗
+    let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i Addr ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       Robust.memberGenSlotR I (memberClD c d boot) γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
       token (GF := etcdDistGF) γb ∗ £ 10 ∗ startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high ∗
       spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) ∗
       monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk)
-    have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
+    have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), actual.WellFormed →
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-            zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ Rg }}
+            zapLoggerOk lg ∗ threadTok ∗ configRepr cv actual i ∗ Rg }}
           (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
             (Val #lg))
         {{ RET #(); True }} := by
@@ -206,6 +245,22 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
       -- the lease mode pinned by the cluster
       have Hlm : (c.view d.cfg.auth).kv.lm = lm := Hcok.2.2.2.2.2.2.2.2.1
       wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
+      -- The Go configuration carries the caller's Auth flag. The same
+      -- cluster slice represents the disk law's configuration, and both
+      -- compute definitionally equal input to NewServer.
+      let core := { cv with Auth' := d.cfg.auth }
+      ihave #Hcore : configRepr core d i $$ []
+      · iunfold configRepr at Hcfg
+        icases Hcfg with ⟨%m₀, %h, #Hcl⟩
+        iunfold configRepr
+        iexists m₀
+        isplitr
+        · ipureintro
+          refine ⟨h.1, ?_⟩
+          unfold core
+          rw [h.2]
+          rfl
+        iExactEq Hcl; rfl
       iunfold Rg at HRg
       icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, Hstart, HrunS, #Hhigh, #HexpCap⟩
       -- (FIT (A) step 2) the cluster's workload pin, out of its facts
@@ -229,35 +284,39 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
+      let dfL := df.map (· (⟨fl, lctx, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF))
+      let chk := Robust.serveCongrAt c d.cfg.auth df.isSome
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveAt (GF := etcdDistGF) (hG := hG) d.cfg.auth true γl lg m
           (memberIdD d i) lm (c.view d.cfg.auth) high
-          (startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high) := by
+          (startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high) dfL Addr chk := by
         intro γl _ s ρ' E₀' γn' Hcg'
+        have hc' := Robust.serveCongrAt.basic Hcg'
         wp_start_folded as ⟨#Hz, Hup, Hstart, #Hpin, #Ha⟩
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
-        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high Hcg'.basic Hlm
+        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high hc'.basic Hlm dfL
             $$ [Hup Hstart Hnc] with ⟨Hnc, Hup⟩
         · iframe Hup Hstart Hnc
         imodintro; iframe Hnc
-        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view d.cfg.auth) γl
-            true rfl Hlm Henv.leasePeers (fun _ => hinj.2)) $$ [Hup] as %serr -
+        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s ρ' E₀' lg γn' γl
+            Hlm Henv.leasePeers (fun _ => hinj.2)) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
-          · ipureintro; exact ⟨inferInstance, Henv.underQuota, Henv.repliesFit, HLv, Hcg'⟩
+          · ipureintro; refine ⟨inferInstance, Henv.underQuota, Henv.repliesFit, HLv, ?_⟩
+            simpa only [Option.isSome_map] using Hcg'
           isplitl [Hup]
           · rw [Hlm]
             iexact Hup
           isplitr
           · iapply kvWlIsM_none; iexact Hpin
-          rw [← etcdAddrAt_eq_W]; iexact Ha
+          iexact Ha
         iapply HΦ; itrivial
       -- what (4) takes of the start: the package's initialization, the address facts (whole), the cluster's facts
       ihave #Hpk : isPkgInit (PROP := IProp etcdDistGF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server $$ []
       · iPkgInit
-      ihave #Hdf2 : memberDistFacts (GF := etcdDistGF) c d boot i $$ []
+      ihave #Hdf2 : memberDistFacts (GF := etcdDistGF) c d boot i Addr $$ []
       · iunfold memberDistFacts
         isplitr
         · iexact Hpaf
@@ -278,7 +337,7 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
           monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap d.cfg.auth ρ.kv)
       ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
           (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) (fun _ => True) cv lg
-          (d.members.map peerOf) (c.view d.cfg.auth) d.cfg.auth $$ [Hslot' Htkb Hlc4 HrunS]
+          (d.members.map peerOf) (c.view d.cfg.auth) d.cfg.auth chk $$ [Hslot' Htkb Hlc4 HrunS]
       · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
@@ -304,13 +363,14 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
           imodintro
           iframe Hnc
           subst hγn
-          ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
-            Hpk Hzlg Hcfg Hdf2 Hcfe [Hcode HrunS]
+          ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds core lg rfl h3 HEnvOff) $$
+            Hpk Hzlg Hcore Hdf2 Hcfe [Hcode HrunS]
           · split
             · iframe Hcode HrunS
             iexact Hcode
           iunfold server.MainLogger.nsStepB at Hns
-          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
+          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' [Hpre]
+          · iExactEq Hpre; rfl
           iintro %srv %err Hr
           iapply HΦ'
           icases Hr with (Hr | ⟨%he, Ht, %ρ, %E₀, %γl, %hc, Hb⟩)
@@ -326,10 +386,10 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
           iexists (γm, ds)
           isplitl [Hb]
           · iexact Hb
-          rw [show ρ.kv.rlog = (c.view d.cfg.auth).kv.rlog from hc.1.basic.2.2.2.2.2.2.1]
+          rw [show ρ.kv.rlog = (c.view d.cfg.auth).kv.rlog from (Robust.serveCongrAt.basic hc.1).basic.2.2.2.2.2.2.1]
           isplitr
           · iexact Hhigh
-          rw [authExpiryCap_congr d.cfg.auth hc.1.basic]
+          rw [authExpiryCap_congr d.cfg.auth (Robust.serveCongrAt.basic hc.1).basic]
           iExactEq HexpCap; rfl
         · imod Htkb2 with Htkb2
           iexfalso
@@ -339,8 +399,8 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
       -- (batch 3, L8) `Start` by (6) at the names the step chose
       have hStB : server.MainLogger.startBAt (GF := etcdDistGF) (hG := hG) d.cfg.auth
-          (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) true lg γn (memberIdD d i) lm high := by
-        apply server.MainLogger.startBAt_exists
+          (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) true lg γn (memberIdD d i) lm high dfL := by
+        apply server.MainLogger.startBAt_exists (df := dfL)
         intro x
         have h6 := hSt ⟨fl, lctx, nh, gs, th, cr⟩ x.1 x.2 lg rfl EtcdServer.wp_Start (by intro _ _ _ _; exact EtcdServer.wp_StartL) Hrb48 high
         subst hγn
@@ -349,14 +409,13 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
-          (server.holdForever.wp_proof time.Sleep.wp_proof) HLv Hmux true _ (fun _ => True) cv lg d i m c.γ γn
+          (server.holdForever.wp_proof time.Sleep.wp_proof) HLv Hmux true _ (fun _ => True) cv lg actual i m c.γ γn
           (memberIdD d i) lm (c.view d.cfg.auth) high
-          (startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hwf hm Hdir hStB hServeC) $$ [Htok HNS Hstart]
+          (startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hwf hm Hdir dfL Addr chk hStB hServeC) $$ [Htok HNS Hstart]
       · iframe; iframe #
-        iExactEq Hat; rw [members_getD d i m hm]
       iexact HΦ
-    wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜d.WellFormed⌝ -∗ Rg) v d i
-        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v d i m lg hm Hfips
+    wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
+        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v actual i m lg hm Hfips
           (hML lg))) $$ [Htok Htkb Hlc4 Hstart HrunS]
     · iframe; iframe #
       iintro -
@@ -412,7 +471,7 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
     imod (hRC ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' rfl rfl) $$
       Hcf Hg Hlc Hcr Hrest Hic Hosi with ⟨%γm, %ds', Hd', Hp'⟩
     imodintro
-    iunfold Robust.memberPcView
+    iunfold Robust.memberPcViewAt
     iframe Hcap Hauth Hlease
     isplitr [Hsp]
     rotate_left
@@ -443,7 +502,7 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
     imod (hCR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γm rfl rfl) $$
       Hk Hlc Hcr Hrest Hic Hosi with ⟨%γm', %ds', Hd', Hp'⟩
     imodintro
-    iunfold Robust.memberPcView
+    iunfold Robust.memberPcViewAt
     iframe Hcap Hauth Hlease
     isplitr [Hsp]
     rotate_left
@@ -466,6 +525,55 @@ theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : Go
     imod Htk2 with Htk2
     iexfalso
     iapply token_exclusive (GF := etcdDistGF) γh $$ Htkh Htk2
+
+theorem member_crash_boot_R_any_at [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode}
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
+    (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
+    (Hcok : memberClOk (memberClD c d boot) d.cfg.auth lm) (hinj : c.NamesInj)
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : Robust.MemberDiskI etcdDistGF) (Addr : IProp etcdDistGF) [Persistent Addr]
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
+    (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm Addr df)
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L))) :
+    letI := etcdNetExtsCrashInterpD4b
+    Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
+      env (Robust.memberPcViewAt (GF := etcdDistGF) I c d boot i Addr) :=
+  member_crash_boot_R_any_at_input d d Hd boot Hbf Henv env HEnv Hbl Hfips Hmux c i m hm Hcok hinj I Addr df hLaws hServe
+
+set_option maxHeartbeats 6400000 in
+theorem member_crash_boot_R_any [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode}
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
+    (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
+    (Hcok : memberClOk (memberClD c d boot) d.cfg.auth lm) (hinj : c.NamesInj)
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm)
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) d.cfg.auth lm) :
+    letI := etcdNetExtsCrashInterpD4b
+    Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
+      env (Robust.memberPcView (GF := etcdDistGF) I c d boot i) := by
+  apply member_crash_boot_R_any_at d Hd boot Hbf Henv env HEnv Hbl Hfips Hmux c i m hm Hcok hinj I _ (none) hLaws
+  intro L _ _ s ρ E₀ lg γn γl hlm hlp hi
+  rw [members_getD d i m hm, etcdAddrAt_eq_W]
+  exact hServe L s m.client ρ E₀ lg γn (memberIdD d i) (c.view d.cfg.auth) γl true rfl hlm hlp hi
 
 set_option maxHeartbeats 6400000 in
 /-- `member_crash_boot_R_any`, with the deployment's lease mode (`hlm`, unused). -/
@@ -495,23 +603,33 @@ set_option maxHeartbeats 1600000 in
 /-- **The cluster's start with crashing members, over the interface** (`clusterStartDCC` with `hboot`, `hcrash`,
 `hNSF`, `hNSC`, `wp_MarshalBoot`, `hBK`, `hCrashC`, `hFirst` and the backend keeps replaced by each member's interface
 laws `hLaws`): the same start, each member's generations from `memberPcRD (I c i)`. -/
-theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode} (hlx : lm = .none ∨ lmOf d = lm)
+    (input d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode} (hlx : lm = .none ∨ lmOf d = lm)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
+    (Addr : ClusterNames → GoString → w64 → IProp etcdDistGF)
+    [∀ c a mid, Persistent (Addr c a mid)]
+    (hset : ∀ (c : ClusterNames) (ns : List ClusterMember),
+      ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.client) ={⊤}=∗
+        [∗list] m ∈ ns, Addr c m.client m.id)
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
     (hLaws : ∀ (c : ClusterNames) (i : Nat), c.γk.cret = cretOf d →
       (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
       Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
-      Robust.MemberDiskI.Laws (I c i) c d boot i d.cfg.auth lm)
-    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) d.cfg.auth lm) :
+      Robust.MemberDiskI.Laws (I c i) c d boot i d.cfg.auth lm
+        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) df)
+    (hServe : ∀ (c : ClusterNames) (i : Nat) (m : Member), d.members[i]? = some m →
+      Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
+      ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        c d.cfg.auth lm m.client (memberIdD d i) (Addr c m.client (memberIdD d i)) (df.map (· L))) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
@@ -520,27 +638,30 @@ theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
-        clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
+        ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
           env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
           Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-            (serverProg d i) env (Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i)⌝ ∗
+            (serverProg (d.withClientPlan input) i) env (Robust.memberPcViewAt (GF := etcdDistGF) (I c i) c d boot i
+              (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))))⌝ ∗
         (authExpiryCap d.cfg.auth c.γk -∗ [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
           ⌜L.goose_go_local_context = lctx⌝ -∗
           ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
-          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i L)) := by
+          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcViewAt (GF := etcdDistGF) (I c i) c d boot i
+              (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) L)) := by
   have hne : d.members ≠ [] := Hd.members.1
-  have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := G) (GF := etcdDistGF) d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) lm
+  have hcs := EtcdGrove.leasetiming.clusterStartDC_tie_at (G := G) (GF := etcdDistGF) Addr hset d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) lm
     (fun h => by
       rcases hlx with hn | hlm
       · exact absurd (hn.symm.trans h) (by decide)
       · exact lmOf_revocable_apart Hd (hlm.trans h)) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
-  ihave Hms := memberShares_ok c lm d (distPs d) (distCtxs d) boot d.members $$ Hms
+  ihave Hms := memberShares_ok c lm d (distPs d) (distCtxs d) boot d.members
+    (fun i => (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0)))) $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
   obtain ⟨cret', Hok⟩ := Hok hne
   obtain ⟨hlog, hlmc, hcret, hinj⟩ := Hc
@@ -567,14 +688,17 @@ theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact member_crash_boot_R_any d Hd boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok hinj (I c i)
-      (hLaws c i hcret (ClusterOk.member_grant_prefix Hok hm) ⟨Hcok, Hγb, Hbf⟩) hServe
+    refine member_crash_boot_R_any_at_input input d Hd boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok hinj (I c i)
+      (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) df
+      (hLaws c i hcret (ClusterOk.member_grant_prefix Hok hm) ⟨Hcok, Hγb, Hbf⟩) ?_
+    rw [members_getD d i m hm]
+    exact hServe c i m hm ⟨Hcok, Hγb, Hbf⟩
   iintro #Hcap
   iapply BigSepL.bigSepL_impl $$ Hms
   imodintro
   iintro %i %m %hm Hsh %L %σ %hL %hth %hS Hfs Hgs
   have laws := hLaws c i hcret (ClusterOk.member_grant_prefix Hok hm) ⟨Hcok, Hγb, Hbf⟩
-  iunfold Robust.memberPcView
+  iunfold Robust.memberPcViewAt
   by_cases h : d.cfg.auth = true ∨ lm ≠ .none
   · imod (laws.firstNames h L m σ hL hm hS) $$ Hsh Hfs Hgs with ⟨⟨Hnames, Hsp⟩, Hpc⟩
     iunfold memberNamesShare at Hnames
@@ -621,6 +745,102 @@ theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
   isplitr
   · itrivial
   isplitr <;> itrivial
+
+theorem clusterStartDCC_R_lx_at [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode} (hlx : lm = .none ∨ lmOf d = lm)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
+    (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
+    (Addr : ClusterNames → GoString → w64 → IProp etcdDistGF)
+    [∀ c a mid, Persistent (Addr c a mid)]
+    (hset : ∀ (c : ClusterNames) (ns : List ClusterMember),
+      ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.client) ={⊤}=∗
+        [∗list] m ∈ ns, Addr c m.client m.id)
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
+    (hLaws : ∀ (c : ClusterNames) (i : Nat), c.γk.cret = cretOf d →
+      (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+      Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
+      Robust.MemberDiskI.Laws (I c i) c d boot i d.cfg.auth lm
+        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) df)
+    (hServe : ∀ (c : ClusterNames) (i : Nat) (m : Member), d.members[i]? = some m →
+      Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
+      ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        c d.cfg.auth lm m.client (memberIdD d i) (Addr c m.client (memberIdD d i)) (df.map (· L))) :
+    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
+        clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
+        (if d.cfg.auth then
+          iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
+            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+            authHistView c.γk [srvAuthSt0])
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
+        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
+        ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
+          env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
+          Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
+            (serverProg d i) env (Robust.memberPcViewAt (GF := etcdDistGF) (I c i) c d boot i
+              (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))))⌝ ∗
+        (authExpiryCap d.cfg.auth c.γk -∗ [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
+          ⌜L.goose_go_local_context = lctx⌝ -∗
+          ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
+          ⌜ServerStart m σ⌝ -∗
+          Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
+          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcViewAt (GF := etcdDistGF) (I c i) c d boot i
+              (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) L)) :=
+  clusterStartDCC_R_lx_at_input d d Hd hlx boot Hbf Henv Hfips Hmux Hrb I Addr hset df hLaws hServe
+
+set_option maxHeartbeats 1600000 in
+theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) {lm : lease.Mode} (hlx : lm = .none ∨ lmOf d = lm)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
+    (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
+    (hLaws : ∀ (c : ClusterNames) (i : Nat), c.γk.cret = cretOf d →
+      (c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps) →
+      Robust.MemberDiskI.StartOk c d boot d.cfg.auth lm →
+      Robust.MemberDiskI.Laws (I c i) c d boot i d.cfg.auth lm)
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) d.cfg.auth lm) :
+    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
+        clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
+        (if d.cfg.auth then
+          iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
+            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+            authHistView c.γk [srvAuthSt0])
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
+        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
+        ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
+          env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
+          Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
+            (serverProg d i) env (Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i)⌝ ∗
+        (authExpiryCap d.cfg.auth c.γk -∗ [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
+          ⌜L.goose_go_local_context = lctx⌝ -∗
+          ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
+          ⌜ServerStart m σ⌝ -∗
+          Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
+          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i L)) := by
+  refine clusterStartDCC_R_lx_at d Hd hlx boot Hbf Henv Hfips Hmux Hrb I
+    (fun c a mid => etcdAddrAt (GF := etcdDistGF) a (c.view d.cfg.auth) mid)
+    (fun c => clientsAt_start (GF := etcdDistGF) (c.view d.cfg.auth)) none hLaws ?_
+  intro c i m hm hs L _ _ s ρ E₀ lg γn γl hlm hlp hi
+  rw [etcdAddrAt_eq_W]
+  exact hServe L s m.client ρ E₀ lg γn (memberIdD d i) (c.view d.cfg.auth) γl true rfl hlm hlp hi
 
 set_option maxHeartbeats 1600000 in
 /-- `clusterStartDCC_R_lx` at the deployment's own lease mode. -/
@@ -832,7 +1052,7 @@ theorem etcdBootCOff_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : G
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb I hLaws hServe
   apply etcdBootCMode_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb I
-  · rw [Hcls.1]; intro π bl c i hcret _; exact hLaws bl c i hcret
+  · rw [Hcls.1]; intro π bl c i hcret _; simpa only [Hcls.1] using hLaws bl c i hcret
   · rw [Hcls.1]; intro π L; exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (hServe L)
 
 /-- **A over the interface** (theorem A, `etcdBootCOff_holds`, restated): `EtcdBootCAt`'s body for the first class,

@@ -859,8 +859,8 @@ allocated from the body's map authority at `img`/`snapRmM g.γrm` (`snapDir_init
 joined, the pin set at the invariant's token and registered (`dataPinRegU`); the body closed at `w := false`, the
 row's `js` history `db`'s restriction, at the call's commit bound `n` (past every entry of `jd`'s and `jm`'s claims and
 every non-`.touch` writer of `js`). Code gets back the view, `snap`'s claim, the pin, the open handle, its half of the
-row state and its half of `db`'s claim. -/
-theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+row state, its half of `db`'s claim and the ticket for defragmentation. -/
+theorem dataReturnSU_ticket [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
     (jd : Ino) (cd : DirCl) (jm : Ino) (h2 : NamesH) (Dd : backend.Data) (Jv iv js : Ino) (hs hm' : NamesH) (n : Nat)
     (q qp qc : Qp) (hd : DirFits c.dd)
     (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
@@ -874,6 +874,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
       osNames jm (.only [go!"snap"]) (DFrac.own q) hm' -∗
       osPathS g.R (config.snapDirOf c.dd) (DFrac.own qp) js -∗
       osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ={⊤}=∗
+      tmpCell hG.goose_localGS (config.snapDirOf c.dd) ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (DataPh.first, Jv, iv) ∗
       osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗
       ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk ∗
@@ -917,6 +918,11 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   icases hdN $$ Hdb with ⟨Hdb1, Hdb2⟩
   -- the invariant allocated from the body's map authority, the pin set and registered
   ihave Hauth := dataSnapAuthWU_trueE c img _ $$ Hauth
+  -- (row 6b-2, 2026-12-19) the carve: the defragmentation names into an active crash home, its reader into the row
+  imod (snap.snapDirOwn_carve (config.snapDirOf c.dd) ((⊤ : CoPset) \ ↑dataN) osShN_sub_noDataT) $$ Hown
+    with ⟨Hown, HdfT⟩
+  imod (defragTmpOwn_cell (G := hG.goose_globalGS) hG.goose_localGS
+    (config.snapDirOf c.dd) inferInstance ((⊤ : CoPset) \ ↑dataN)) $$ HdfT with ⟨#Hacc, Htmp⟩
   imod snapDir_init (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ((⊤ : CoPset) \ ↑dataN)
     $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH⟩
   iunfold snapDirKeep at Hkeep
@@ -925,7 +931,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   ihave Hn := dataPinQU_join g.γps $$ [Hq Hsnaps]
   · iframe Hq Hsnaps
   imod dataPinRegU c img g γk ((⊤ : CoPset) \ ↑dataN) dataHN_sub_noDataU $$ Hreg Hn [] with #Hpin
-  · iunfold snapHandleU; iexists γl, γh; iexact Hi
+  · iunfold snapHandleU; iexists γl, γh; iframe Hi; iintro !> -; iexact Hacc
   -- the body closed out of the window
   have hwdb : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n :=
     fun y e E hy hwr => hw (y, e, E) hy go!"db" (by decide) hwr
@@ -962,10 +968,38 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
     %(some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
     %n %hp' Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps Hauth with -
   imodintro
-  iframe Hnc Hvw Hm
+  iframe Htmp Hnc Hvw Hm
   iexists γk
   iframe Hpin HinvH Hdr Hdb2
-  iunfold snapHandleU; iexists γl, γh; iexact Hi
+  iunfold snapHandleU; iexists γl, γh; iframe Hi; iintro !> -; iexact Hacc
+
+/-- Projection for a first start without a defragmentation cell. -/
+theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (jd : Ino) (cd : DirCl) (jm : Ino) (h2 : NamesH) (Dd : backend.Data) (Jv iv js : Ino) (hs hm' : NamesH) (n : Nat)
+    (q qp qc : Qp) (hd : DirFits c.dd)
+    (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hh2 : ∀ y e E, (y, e, E) ∈ h2.ents → y < n)
+    (hhm : ∀ y e E, (y, e, E) ∈ hm'.ents → y < n)
+    (hw : ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b → xe.1 < n)
+    (hcur : ∀ b, b ≠ go!"db" → hs.cur !! b = none) :
+    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ osInv -∗ osCommitLb n -∗
+      dataLdJSU g jd cd jm h2 Dd Jv iv js hs -∗
+      osNames js (.except []) (DFrac.own (1 : Qp).half) hs -∗
+      osNames jm (.only [go!"snap"]) (DFrac.own q) hm' -∗
+      osPathS g.R (config.snapDirOf c.dd) (DFrac.own qp) js -∗
+      osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (DataPh.first, Jv, iv) ∗
+      osNames jm (.only [go!"snap"]) (DFrac.own q) hm' ∗
+      ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk ∗
+        snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+        ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm' h2,
+          some (js, hs.restrict js (.only [go!"db"]))) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (hs.restrict js (.only [go!"db"])) := by
+  iintro Hs Hnc Hinv Hlb HLd Hjs Hm Hp Hc
+  imod dataReturnSU_ticket c img g γd jd cd jm h2 Dd Jv iv js hs hm' n q qp qc hd hcd hh2 hhm hw hcur
+    $$ Hs Hnc Hinv Hlb HLd Hjs Hm Hp Hc with ⟨-, Hrest⟩
+  imodintro
+  iexact Hrest
 
 end iris
 

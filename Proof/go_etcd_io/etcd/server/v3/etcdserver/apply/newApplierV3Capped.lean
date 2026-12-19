@@ -54,7 +54,7 @@ theorem apply.newApplierV3Capped.wp_proof
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, #HCmp⟩
+    #HApply, #HCmp, #HAlarmG⟩
   iunfold apply.applierSpec
   iexists ⟨go.GoType.PointerType applierV3Capped.ty, #p⟩
   isplitr
@@ -359,6 +359,7 @@ theorem apply.newApplierV3Capped.wp_proof
       iapply apply.adminPass_wrap E.authMode c (.capped c) rq rfl $$ Hadm
     · iright
       iexact Hrej
+  isplitr
   · -- `Compaction`: the inner applier's (promoted)
     iunfold apply.cmpTriple
     iunfold apply.cmpTriple at HCmp
@@ -387,6 +388,22 @@ theorem apply.newApplierV3Capped.wp_proof
       · iexact Hc
       · iexact Hans
     iapply apply.chainRes_capped_in c p (.ok bi) info $$ applierV3 Hres
+  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
+    iunfold apply.alarmGetTriple
+    imodintro
+    iintro %r %am %rs %Hget
+    imodintro
+    iintro %Φ' Hpre HΦ'
+    rw [method_unfold (t := go.GoType.PointerType applierV3Capped.ty) (m := go!"Alarm")]
+    wp_call
+    wp_auto
+    iunfold apply.alarmGetTriple at HAlarmG
+    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
+    · iexact Hpre
+    inext
+    iintro %resp %err Hpost
+    iapply HΦ'
+    iexact Hpost
 
 end proof
 

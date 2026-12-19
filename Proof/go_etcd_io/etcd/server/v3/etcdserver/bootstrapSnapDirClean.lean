@@ -24,6 +24,8 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the caller's publication capability, carried by the prefix's handle
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os.Assumptions]
@@ -32,10 +34,10 @@ variable [os.Assumptions]
 `onFs`). -/
 theorem snapDirPre_noFs (h0 : backend.theFs GF = none) (sd : GoString) (γd : GName)
     (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
-    snapDirPre (GF := GF) sd γd img Rm ⊢ False := by
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ False := by
   unfold snapDirPre snapTouchOwn backend.onFs
   rw [h0]
-  iintro ⟨%γk, %γl, %γh, %J, %h, -, -, -, Ht⟩
+  iintro ⟨%γk, %γl, %γh, %J, %h, -, -, -, Ht, -⟩
   iexact Ht
 
 theorem bootstrapSnapDirClean.wp_proof
@@ -63,6 +65,7 @@ theorem bootstrapSnapDirClean.wp_proof
     (wp_ZString : zap.String.spec (GF := GF) (hG := hG))
     (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
     bootstrapSnapDirClean.spec (GF := GF) (hG := hG) := by
+  intro C
   rcases hfs : backend.theFs GF with _ | c
   · -- no file extension: the handle is `False`
     refine ⟨fun lg sd γd img Rm => ?_, fun lg sd γd img Rm mf => ?_⟩

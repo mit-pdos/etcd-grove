@@ -1,6 +1,7 @@
 /- The selected writer and its directory receipt are shared by the restart
    opener and the live snapshot protocol. Neither proof depends on the other. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornDefragSupply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornExchange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSelRt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalkSelLinked
@@ -39,11 +40,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 Keep that name available until the running server has installed its snapshot row. -/
 def selectedRestartActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
+    (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) (key : Option GName := none) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop((∃ (g : DataGB) (u : Nat) (r : GName × Fs.Ino × Option Nat × GName),
-    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
+    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb (defrag := key) ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ) key) ∗
     selectedRestartWriterB c g.γb r γB ρ γ ∗ runMoveCellB L r.1 r.2.1 γB) ∗ bornMember c L γd)
 
 /-- Selected restart writer ticket bundle (twin of `selectedQd` using `selectedRestartActive`). -/
@@ -57,6 +58,12 @@ def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
     snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+
+def selectedRestartQdDf (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (rd : Bool) (ρ : GName) (γA : ApplyNames) (γd γf : GName) (γB : BNames)
+    (i0 : Fs.Ino) (Dn : backend.Data) : IProp GF :=
+  iprop(bootDf L γf c.dd ∗ selectedRestartQd c img eqD WLb L rd ρ γA γd γf γB i0 Dn)
 
 end holdsBRtWired
 
@@ -86,6 +93,12 @@ abbrev memberSelectedRestartQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :
     GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   selectedRestartQd (memberDataNU c d bl i) (image c d bl) sameImage
+    (codeLbStar c d i (pinInputs a)) L true
+
+abbrev memberSelectedRestartQdDf (a : Inputs) (L : GooseLocalGS etcdDistGF) :
+    GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  selectedRestartQdDf (memberDataNU c d bl i) (image c d bl) sameImage
     (codeLbStar c d i (pinInputs a)) L true
 
 end X04

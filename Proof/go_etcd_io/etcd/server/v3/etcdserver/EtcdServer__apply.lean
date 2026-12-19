@@ -138,9 +138,9 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
       $$ Hainv Hao Hlog HkL Hcq Hnf with ⟨Hpre, Hcq⟩
     ihave HRS := HRSw $$ Hcq
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
-    imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
+    imod srvApplyKVOn_appliedPub hPers s E ρ.wait xj saj γa hM γr _ m.index
       (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$
-          HKV Hka
+          Hkvi HKV Hka
       with ⟨HKV, Hka, #HpubI⟩
     wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
     · (try rw [hAuthOn]); iframe #; iframe Hpre
@@ -769,9 +769,9 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
         imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x1 sa1 (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ Hkvi HKV with
           ⟨HKV, #Hcert, -, -, -⟩
         -- (E3u) the auth state at the log through `m.index` published, for the applied index
-        imod srvApplyKVOn_appliedPub s E ρ.wait x1 sa1 γa hM γr _ m.index
+        imod srvApplyKVOn_appliedPub hPers s E ρ.wait x1 sa1 γa hM γr _ m.index
           (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$
-          HKV Hka
+          Hkvi HKV Hka
           with ⟨HKV, Hka, #HpubI⟩
         wp_apply (hSet1 s E γr aw m.index x1.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
         · (try rw [hAuthOn]); iframe #; iframe Hpre

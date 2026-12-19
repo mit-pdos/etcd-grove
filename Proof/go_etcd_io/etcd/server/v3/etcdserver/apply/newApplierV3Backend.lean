@@ -176,8 +176,10 @@ theorem apply.newApplierV3Backend.wp_proof
       iapply (hLeaseCheckpoint E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
       iframe
       iframe #
-    · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
-      iapply (hAlarm E Ch p r log Pre Q Post info) $$ [HR Hm]
+    · icases Hpre with ⟨Htt, ⟨⟨%am, #Hr⟩, HRW⟩, Hm, #Hsp⟩
+      have hA := hAlarm E Ch p r am false ⟨∅, ∅⟩ log Pre Q Post info
+      simp only [Bool.false_eq_true, ↓reduceIte] at hA
+      iapply hA $$ [HRW Hm]
       · iframe
         iframe #
       inext
@@ -336,6 +338,7 @@ theorem apply.newApplierV3Backend.wp_proof
     iframe HB
     iapply apply.adminPass_off
     rfl
+  isplitr
   · -- `Compaction`: the backend's
     iunfold apply.cmpTriple
     imodintro
@@ -349,6 +352,20 @@ theorem apply.newApplierV3Backend.wp_proof
     iapply HΦ'
     simp only [apply.chainCompacts, ↓reduceIte, apply.chainRes]
     iframe Htt Hkv HPP Hc Hans Hch
+  · -- (#98 Alarm GET) `Alarm` on a `GET`: the backend's, under the rest resource
+    iunfold apply.alarmGetTriple
+    imodintro
+    iintro %r %am %rs %Hget
+    imodintro
+    iintro %Φ' ⟨#Hr, HRO⟩ HΦ'
+    have hA := hAlarm E Ch p r am true rs [] iprop(True) iprop(True) iprop(True) (zero_val go_etcd_io.etcd.server.v3.auth.AuthInfo)
+    simp only [↓reduceIte] at hA
+    iapply hA $$ [HRO]
+    · iframe HRO; iframe #; ipureintro; exact Hget
+    inext
+    iintro %resp %err Hpost
+    iapply HΦ'
+    iexact Hpost
 
 end proof
 

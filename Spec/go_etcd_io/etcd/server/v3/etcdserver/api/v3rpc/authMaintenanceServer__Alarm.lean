@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- `ams.Alarm(ctx, ar)`: `requireAuthInfo` when `ar.GetAction()` (`alarmActionOk`, names only)
 is `AlarmRequest_GET`, `isPermitted` otherwise, then the embedded `maintenanceServer`'s `Alarm`
-(names only, the guarded contract `guardedOk2` with the token `alarmTok` of the action); the outcome `guardOutC`: the inner call's
+(the guarded contract `guardedOk2` with the token `alarmTok` of the action); the outcome `guardOutC`: the inner call's
 answer, or `nil` and an error with `Pin` untouched, the guard's error `e0` given to `togRPCError`
 (`grpcErrOut`), refused for the reason `alarmWhy` (authenticated for a get, admin otherwise), for a caller holding a lower bound `n` of the auth
 store's published index (auth-guard-completeness G3, 2026-11-14). -/
@@ -51,7 +51,7 @@ abbrev v3rpc.authMaintenanceServer.Alarm.spec : Prop :=
         Q }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Alarm"))
       (Val #(GoInterface.ok ctx))) (Val #ar))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (v3rpc.alarmWhy s E.authMode n tok act) resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (fun e0 => iprop(v3rpc.alarmWhy s E.authMode n tok act e0 ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)) resp err }}
 
 end spec
 

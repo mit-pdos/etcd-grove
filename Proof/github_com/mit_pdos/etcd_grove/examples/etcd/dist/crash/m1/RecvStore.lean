@@ -51,12 +51,12 @@ install, read the image registry at the install's pin instead. -/
 private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (hg : gnAtB g γf)
-    (n : Nat) (d : DA) (ph : BornPh) (j : w64) (hmiss : d.snaps !! uint.nat j = none) :
+    (n : Nat) (d : DA) (ph : BornPh) (j : w64) (hmiss : d.snaps !! uint.nat j = none) (defrag : Bool) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗
       snapDirInvB (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
-      snapSaved c.γsd j -∗ £ 1 -∗ takeRowB g γf WLb ph.inst -∗ dataBodyB c eqD L γf g WLb n d ph -∗
-      |NC={⊤ \ ↑dataBN}=> (takeRowB g γf WLb ph.inst ∗ dataBodyB c eqD L γf g WLb n d ph ∗
+      snapSaved c.γsd j -∗ £ 1 -∗ takeRowB g γf WLb ph.inst -∗ dataBodyB c eqD L γf g WLb n d ph defrag -∗
+      |NC={⊤ \ ↑dataBN}=> (takeRowB g γf WLb ph.inst ∗ dataBodyB c eqD L γf g WLb n d ph defrag ∗
         ((∃ V : backend.Data, □ img L j V ∗ imgPinB g j V) ∨ rmLiveB γf WLb j)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hhand #Hdir #Hsv Hlc Hrow Hb Hnc
@@ -68,7 +68,7 @@ private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → ba
     iframe Hnc Hrow Hb
     ileft; iexists V; iframe Hi Hp
   icases recv_taken L g γf WLb ph.inst hg j $$ Hrow Hrm with ⟨Hrow, (%hx | #Hl)⟩
-  · icases recv_body_lent c eqD L γf g WLb n d ph j hx hmiss $$ Hb with ⟨Hb, %V, #Hp⟩
+  · icases recv_body_lent c eqD L γf g WLb n d ph j hx hmiss defrag $$ Hb with ⟨Hb, %V, #Hp⟩
     imod recv_pin_read c img L γf WLb g j V $$ Hhand Hp Hlc with #Hi
     imodintro
     iframe Hnc Hrow Hb
@@ -118,16 +118,28 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     iintro !>
     iapply srvSnapSd_of_rec c.γsd γf j $$ [$Hrc $Hsv]
   have hmiss : d.snaps !! uint.nat j = none := Classical.byContradiction hj
-  imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb)
+  let K := match ph.mode with
+    | none => iprop(emp)
+    | some k => runKeyB (GF := GF) k ph
+  ihave Hb : iprop(K ∗ dataBodyB c eqD L γf g WLb n d ph ph.mode.isSome) $$ [Hb]
+  · isimp only [bornModeB] at Hb
+    cases hm : ph.mode <;> isimp only [hm] at Hb
+    · isplitr; · isimp only [K, hm]; iempintro
+      iExactEq Hb; rfl
+    isimp only [K, hm]; iExactEq Hb; rfl
+  icases Hb with ⟨Hkey, Hb⟩
+  isimp only [bornTakeRowB] at Hrow
+  icases Hrow with ⟨Hrow, Hmark⟩
+  imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb) ph.mode.isSome
     $$ Hdir Hb Hnc with ⟨Hnc, Hb, %hr⟩
-  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j hmiss
+  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j hmiss ph.mode.isSome
     $$ Hhand Hdir Hsv Hlc Hrow Hb Hnc with ⟨Hnc, Hrow, Hb, Hresult⟩
   icases Hresult with (⟨%V, #Hi, #Hp⟩ | #Hl)
   · isimp only [hImg] at Hi
     imod recv_member_record γ RH WH RU FU id γw γd γc γt γa c.γsd γf g hg.1 WLb k j V d
       _ recv_member_mask $$ Hmi Hav Hi Hsv Hd Hrec Hnc with ⟨Hnc, Hd, Hrec, -, #Hsd⟩
-    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V hmiss $$ Hb Hsv Hp
-    imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
+    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V hmiss ph.mode.isSome $$ Hb Hsv Hp
+    imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb Hmark Hkey] with -
     · inext
       iunfold dataRepB
       iexists daRecv (uint.nat j) V d
@@ -137,11 +149,15 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       iexists n
       iframe Hn Hpf
       iexists ph
-      iframe Hv Hrow
+      isimp only [bornTakeRowB, bornModeB]
+      iframe Hv Hrow Hmark
       isimp only [daRecv] at Hb
-      iexact Hb
+      cases hm : ph.mode <;> (try isimp only [hm] at Hb)
+      · iExactEq Hb; rfl
+      isplitl [Hkey]; · isimp only [K, hm] at Hkey; iexact Hkey
+      iExactEq Hb; rfl
     imodintro; iframe Hnc Hsd
-  imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
+  imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb Hmark Hkey] with -
   · inext
     iunfold dataRepB
     iexists d
@@ -149,7 +165,12 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     iexists n
     iframe Hn Hpf
     iexists ph
-    iframe Hv Hrow Hb
+    isimp only [bornTakeRowB, bornModeB]
+    iframe Hv Hrow Hmark
+    cases hm : ph.mode <;> (try isimp only [hm] at Hb)
+    · iExactEq Hb; rfl
+    isplitl [Hkey]; · isimp only [K, hm] at Hkey; iexact Hkey
+    iExactEq Hb; rfl
   imodintro
   iframe Hnc
   iintro !>

@@ -296,7 +296,7 @@ theorem Tx.allocate_f.wp_proof' (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     isplitr
     · iapply logArgOk_of_fmtErrorOk
       · simp [methodVerbs]
-      iexact HeOk
+      iapply storageErr_fmt _ $$ HeOk
     iempintro
   try wp_auto
   iapply HΦ

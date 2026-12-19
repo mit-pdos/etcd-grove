@@ -184,7 +184,7 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         iexists (fun _ => iprop(True))
         isplitl
         · iunfold reqPropOk
-          iright; iright; iright
+          iright; iright; iright; ileft
           ipureintro; exact ⟨hprim, Hshape _, rfl⟩
         ipureintro; rfl
       · iunfold reqPropOkM

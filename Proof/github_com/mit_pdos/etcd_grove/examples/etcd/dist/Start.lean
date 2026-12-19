@@ -936,10 +936,11 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   iexists ρ
   iframe HO HN
   iapply (members_shares (ρ := ρ) d boot c) $$ [Hms]
+  simp only [ha]
   iframe Hms
   iunfold authExpiryCap
   iintro !> %hf
-  exact absurd (ha.symm.trans hf) Bool.false_ne_true
+  exact absurd hf Bool.false_ne_true
 
 end start
 

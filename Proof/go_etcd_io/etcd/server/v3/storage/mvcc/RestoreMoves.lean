@@ -516,6 +516,8 @@ theorem restore_switch (s : Loc) (γ : StoreNames) (o o' : StoreObjs) (p' : Phys
     rw [evsOf_append ([[], []] ++ R) []]; simp [evsOfRev]
   rw [hevs]
   ihave Hbv := Hview $$ Hcert
+  imod revBucket_init (γ.withPhys p') _ $$ [$Hbv] with Hbv
+  · rw [idxCert_withPhys]; iexact Hcert
   imodintro
   isplitl [Hr1 Hn2 Hrev HclogB Hbv HtoksB HlogB Hcmp Hcrev Hlt HXn]
   · iapply revMuInv_closeL s γ (γ.withPhys p') 1
