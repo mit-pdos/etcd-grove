@@ -5,6 +5,7 @@
 by `putPost` and `boltTxDef_wclose`; the logger and the deferred line as `Tx.Commit_err`'s.
 -/
 module
+public import Proof.errors.StorageError
 
 public import Proof.go_etcd_io.bbolt.Write.WrCur
 public import Spec.go_etcd_io.bbolt.Bucket__Put
@@ -88,11 +89,12 @@ omit package_sem in
 /-- A bbolt error variable's value: not nil, formatted by `fmt`. -/
 theorem bboltErrVar_get (a : Loc) :
     go_etcd_io.bbolt.errors.bboltErrVar (GF := GF) a ⊢
-      ∃ e : GoInterface, a ↦□ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e := by
+      ∃ e : GoInterface, a ↦□ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ storageErr e := by
   unfold go_etcd_io.bbolt.errors.bboltErrVar
-  iintro ⟨%e, #He, %-, #Hf⟩
+  iintro ⟨%e, #He, %hp, #Hf⟩
   iexists (GoInterface.ok e)
-  iframe #
+  ihave #Hs := storageErr_leaf e hp.1 hp.2 $$ Hf
+  iframe He Hs
   ipureintro; intro h; cases h
 
 theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
@@ -111,7 +113,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (App (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Put")) (Val #key)) (Val #value))
   {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
       (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
-       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
+       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
        else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
          boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }} := by
   wp_start as ⟨Ht, #Hb, Hkey, Hval, %Hpre⟩
@@ -288,7 +290,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ e ∗ key ↦*{dk} kb))) $$
       [err Hkp Hlgp Hkey]
     · iapply Hdf $$ [] err Hkp Hlgp Hkey
-      iright; iexact Hfe
+      iright; iapply storageErr_fmt _ $$ Hfe
     iintro %vret ⟨%hvret, err, Hkey⟩
     subst hvret
     wp_auto
@@ -322,7 +324,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ e ∗ key ↦*{dk} kb))) $$
       [err Hkp Hlgp Hkey]
     · iapply Hdf $$ [] err Hkp Hlgp Hkey
-      iright; iexact Hfe
+      iright; iapply storageErr_fmt _ $$ Hfe
     iintro %vret ⟨%hvret, err, Hkey⟩
     subst hvret
     wp_auto
@@ -354,7 +356,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ e ∗ key ↦*{dk} kb))) $$
       [err Hkp Hlgp Hkey]
     · iapply Hdf $$ [] err Hkp Hlgp Hkey
-      iright; iexact Hfe
+      iright; iapply storageErr_fmt _ $$ Hfe
     iintro %vret ⟨%hvret, err, Hkey⟩
     subst hvret
     wp_auto
@@ -388,7 +390,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ e ∗ key ↦*{dk} kb))) $$
       [err Hkp Hlgp Hkey]
     · iapply Hdf $$ [] err Hkp Hlgp Hkey
-      iright; iexact Hfe
+      iright; iapply storageErr_fmt _ $$ Hfe
     iintro %vret ⟨%hvret, err, Hkey⟩
     subst hvret
     wp_auto

@@ -28,16 +28,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Bucket.Put_fmt.wp_proof (hclone : cloneBytes.spec (GF := GF) (hG := hG))
+theorem Bucket.Put_storage.wp_proof (hclone : cloneBytes.spec (GF := GF) (hG := hG))
     (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hseek : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Cursor.seek_w.spec (GF := GF) (hG := hG))
     (hnode : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Cursor.node.spec (GF := GF) (hG := hG))
     (hput : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], node.put.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG)) :
-    Bucket.Put_fmt.spec (GF := GF) (hG := hG) := by
+    Bucket.Put_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ T b n m key value kb vb dk dv
   exact Write.Bucket.Put.wp_writer hclone hcur hseek hnode hput hEq tx γ T b n m key value kb vb dk dv
     (fun X h => gensOK_handle_bktLoc T X h)
+
+theorem Bucket.Put_fmt.wp_proof (hPut : Bucket.Put_storage.spec (GF := GF) (hG := hG)) :
+    Bucket.Put_fmt.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ tx γ T b n m key value kb vb dk dv
+  wp_start_folded as Hpre
+  wp_apply hPut tx γ T b n m key value kb vb dk dv $$ Hpre as %err ⟨Hkey, Hres⟩
+  iapply HΦ
+  iframe Hkey
+  split
+  · next h =>
+    icases Hres with ⟨%he, #Hstorage, H⟩
+    iframe H
+    isplitr
+    · ipureintro; exact he
+    iapply storageErr_fmt _ $$ Hstorage
+  · next h => iexact Hres
 
 theorem Bucket.Put.wp_proof (hPut : Bucket.Put_fmt.spec (GF := GF) (hG := hG)) :
     Bucket.Put.spec (GF := GF) (hG := hG) := by

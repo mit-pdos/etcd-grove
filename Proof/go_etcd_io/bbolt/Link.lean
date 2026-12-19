@@ -690,9 +690,13 @@ theorem node.wp_put :
     _root_.Perennial.EtcdGrove.bbolt.node.put.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.node.put.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_Key _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetKey _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetValue _root_.Perennial.EtcdGrove.bbolt.internal.common.Inode.wp_SetPgid _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.sort.wp_Search _root_.Perennial.bytes.wp_Compare _root_.Perennial.bytes.wp_Equal
 
+theorem Bucket.wp_Put_storage :
+    _root_.Perennial.EtcdGrove.bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Put_storage.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.bytes.wp_Equal
+
 theorem Bucket.wp_Put_fmt :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.Put_fmt.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Bucket.Put_fmt.wp_proof _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.bytes.wp_Equal
+  _root_.Perennial.EtcdGrove.bbolt.Bucket.Put_fmt.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage
 
 theorem Bucket.wp_Put :
     _root_.Perennial.EtcdGrove.bbolt.Bucket.Put.spec (GF := GF) (hG := hG) :=
@@ -1119,9 +1123,13 @@ theorem DB.wp_Begin_err [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Begin_err.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginTx _root_.Perennial.EtcdGrove.bbolt.DB.wp_beginRWTx
 
+theorem DB.wp_Begin_storage [HasExt reflectExt] :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Begin_storage.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err
+
 theorem DB.wp_Begin [HasExt reflectExt] :
     _root_.Perennial.EtcdGrove.bbolt.DB.Begin.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Begin.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_err
+  _root_.Perennial.EtcdGrove.bbolt.DB.Begin.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage
 
 theorem syscall.wp_Flock :
     _root_.Perennial.EtcdGrove.syscall.Flock.spec (GF := GF) (hG := hG) :=
