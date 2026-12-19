@@ -675,9 +675,9 @@ theorem NewServer.wp_proofRCoreSel
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
   (try wp_auto)
-  wp_apply h17 gvi lbl [go!"server_id"] _ _ $$ [Hlbl] as %gsi ⟨%gi, %Hgi, #Hgset, -⟩
+  wp_apply Hgvil.2 lbl _ _ $$ [Hlbl] as %gsi ⟨%gi, %Hgi, #Hgset, -⟩
   · iframe #; iframe Hlbl; ipureintro
-    exact ⟨Hgvil, prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hids2 ▸ types.idStr_ascii _))⟩
+    exact (prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hids2 ▸ types.idStr_ascii _)))
   subst Hgi
   (try wp_auto)
   wp_apply Hgset

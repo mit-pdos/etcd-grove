@@ -296,9 +296,9 @@ theorem v3rpc.watchServer.Watch.wp_proof
         · ipureintro; rfl
         iintro %lsl ⟨Hlsl, -⟩
         wp_auto
-        wp_apply hCV cvF _ [go!"Type", go!"API"] _ _ $$ [Hlsl] as %c ⟨%ci', %Hc, #Hcs, -⟩
+        wp_apply HcvFl _ _ _ $$ [Hlsl] as %c ⟨%ci', %Hc, #Hcs, -⟩
         · iframe #; iframe Hlsl; ipureintro
-          exact ⟨HcvFl, prometheus.labelValuesOk_two _ _ _ _ (by decide) (by decide)⟩
+          exact (prometheus.labelValuesOk_two _ _ _ _ (by decide) (by decide))
         subst Hc
         iunfold prometheus.counterSpec at Hcs
         icases Hcs with ⟨#Hcs, -⟩

@@ -98,9 +98,9 @@ theorem addFeatureGateMetrics.wp_proof
       wp_apply wp_mapInsert go.string lm _ _ _ $$ [$Hlm] as Hlm
       wp_apply wp_mapInsert go.string lm _ _ _ $$ [$Hlm] as Hlm
       (try wp_auto)
-      wp_apply wp_With gv lm [go!"name", go!"stage"] _ _ $$ [Hlm] as %g ⟨%gi, %Hg, #Hgset, -⟩
+      wp_apply Hgvfl.2 lm _ _ $$ [Hlm] as %g ⟨%gi, %Hg, #Hgset, -⟩
       · iframe Hlm; ipureintro
-        exact ⟨Hgvfl, labelMapOk_two _ _ _ _ (by decide) Hlab.1 Hlab.2⟩
+        exact (labelMapOk_two _ _ _ _ (by decide) Hlab.1 Hlab.2)
       subst Hg
       (try wp_auto)
       wp_apply Hgset
