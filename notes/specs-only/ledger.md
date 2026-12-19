@@ -62220,3 +62220,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   Publish and validate compaction bounds from the existing state. Use the store handle in the
   proof of the current log's size bound (its receipt limit), or a supplied LogB. Expose
   nonnegative answer bounds and the zero-request equalities separately. No new trusted premise.
+
+### 2026-12-19, #98 row 5, unsafeHashByRev (record before the edit)
+
+- **Spec.** `unsafeHashByRev.spec` in MVCC.
+- **Defect.** The old post returns only a nil error and resources. Its caller needs the revisions
+  and digest of exactly the visited pairs in bucket order.
+- **Evidence.** The visitor writes every pair through `kvHasher.WriteKeyValue`. A successful
+  `UnsafeForEach` has visited exactly the supplied list. `Hash` returns both revisions and CRC32C.
+- **Decision.** Accumulate the bytes of the visited prefix and expose the resulting digest and
+  revisions with the old post. The existing caller may discard these facts until it supplies the
+  cut and keep-set evidence. No new axiom or precondition.
