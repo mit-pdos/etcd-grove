@@ -52,10 +52,6 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.RequestProgress_dist.wp_proof 11029746990346656523
 axiom etcd_dist.Watch_dist.wp_proof 10893665528694700347
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 8132321886786017405
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5663127031897338891
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 49287560461982200
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 12076601615682528247
 axiom etcd_dist.authd.WatchOn_dist.wp_proof 2996580181122410107
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
@@ -124,6 +120,8 @@ axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseLeasesRequestT_reg 16055150284004593874
 axiom pbLeaseLeasesResponseT_reg 3375373083247395276
+axiom pbLeaseRevokeRequestT_reg 624920990870723410
+axiom pbLeaseRevokeResponseT_reg 14512106565954194341
 axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3317330525982002370
