@@ -17,6 +17,7 @@ Heap-free (over `GooseGlobalGS`), so that the view's entry (`etcd_dist`) project
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
 public import Perennial.Ghost.MonoList
@@ -370,6 +371,129 @@ theorem watchDnT_canon (tls : Loc → IProp GF) (γs : StreamNames) (R : v3rpc.W
     rw [wCanon_crevOk]
     iapply (wLawsAt_cmp γk W c) $$ Hl Hc0
   iapply (watchDnT_conv tls γs R W (wCanon W0 γk n) tok j m (by rw [wCanon_nlog, Hn])) $$ Hh Hc H
+
+/-! ### The same, of the content at a principal binding (`v3rpc.watchDnB`; #98 WatchOn W3, 2026-12-19) -/
+
+/-- `ctrlWatcherT_conv` at a principal binding. -/
+theorem ctrlWatcherB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (r : v3rpc.WRun GF)
+    (W' : v3rpc.SrvW GF) (req : v3rpc.WatchReqM) (m : v3rpc.WatchRespM) :
+    ⊢ (□ ∀ L : mvcc.Log, r.W.histLb L -∗ □ W'.histLb L) -∗
+      v3rpc.ctrlWatcherB B r req m -∗ v3rpc.ctrlWatcherB B { r with W := W' } req m := by
+  cases req with
+  | create c =>
+    unfold v3rpc.ctrlWatcherB
+    dsimp only
+    by_cases hc : m.canceled = true
+    · simp only [hc, ↓reduceIte]
+      iintro #Hh H
+      iexact H
+    simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    by_cases hs : c.startRev = W64 0
+    · simp only [hs, ↓reduceIte]
+      iintro #Hh ⟨%i, %Hrg, Hreg, Htok, Hpk, Hsent, ⟨%Lr, HLr, %Hlo⟩, Hauth⟩
+      ihave #HLr' := Hh $$ %Lr HLr
+      iexists i
+      isplitr
+      · ipureintro; exact Hrg
+      isplitl [Hreg]
+      · iexact Hreg
+      isplitl [Htok]
+      · iexact Htok
+      isplitl [Hpk]
+      · iexact Hpk
+      isplitl [Hsent]
+      · iexact Hsent
+      isplitl []
+      · iexists Lr
+        isplitl []
+        · iexact HLr'
+        ipureintro; exact Hlo
+      iexact Hauth
+    simp only [hs, ↓reduceIte]
+    iintro #Hh H
+    iexact H
+  | _ =>
+    unfold v3rpc.ctrlWatcherB
+    iintro #Hh H
+    iexact H
+
+/-- `ctrlOkT_conv` at a principal binding. -/
+theorem ctrlOkB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (r : v3rpc.WRun GF)
+    (W' : v3rpc.SrvW GF) (m : v3rpc.WatchRespM) :
+    ⊢ (□ ∀ L : mvcc.Log, r.W.histLb L -∗ □ W'.histLb L) -∗
+      v3rpc.ctrlOkB B r m -∗ v3rpc.ctrlOkB B { r with W := W' } m := by
+  iintro #Hh H
+  iunfold v3rpc.ctrlOkB at H
+  iunfold v3rpc.ctrlOkB
+  icases H with ⟨%i, %req, Hup, %Ha, Hw, Hans⟩
+  ihave Hw' := (ctrlWatcherB_conv B r W' req m) $$ Hh Hw
+  iexists i, req
+  isplitl [Hup]
+  · iexact Hup
+  isplitr
+  · ipureintro; exact Ha
+  isplitl [Hw']
+  · iexact Hw'
+  iexact Hans
+
+/-- `watchDnT_conv` at a principal binding. -/
+theorem watchDnB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : StreamNames)
+    (R : v3rpc.WSrv GF) (W W' : v3rpc.SrvW GF) (j : Nat) (m : v3rpc.WatchRespM) (hn : W'.nlog = W.nlog) :
+    ⊢ (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W'.histLb L) -∗ (□ ∀ c : Int, W.crevOk c -∗ W'.crevOk c) -∗
+      v3rpc.watchDnB B γs R W j m -∗ v3rpc.watchDnB B γs R W' j m := by
+  iintro #Hh #Hc H
+  iunfold v3rpc.watchDnB at H
+  icases H with ⟨%r, %Hr, Haux, %Hhdr, Hb⟩
+  obtain ⟨hR, hW, hγ⟩ := Hr
+  subst hW
+  have ha : v3rpc.auxOf { r with W := W' } = v3rpc.auxOf r := by
+    simp only [v3rpc.auxOf, hn]
+  iunfold v3rpc.watchDnB
+  iexists { r with W := W' }
+  isplitr
+  · ipureintro; exact ⟨hR, rfl, hγ⟩
+  isplitl [Haux]
+  · rw [ha]; iexact Haux
+  isplitr
+  · ipureintro; exact Hhdr
+  icases Hb with (⟨%Hs, Hc0, Hca⟩ | Hm)
+  · ileft
+    ihave Hc0' := (ctrlOkB_conv B r W' m) $$ Hh Hc0
+    isplitr
+    · ipureintro; exact Hs
+    isplitl [Hc0']
+    · iexact Hc0'
+    rw [createdAfter_with r W' j m]
+    iexact Hca
+  iright
+  iapply (mvccOk_conv r W' j m) $$ Hh Hc Hm
+
+/-- `watchDnT_canon` at a principal binding. -/
+theorem watchDnB_canon (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : StreamNames)
+    (R : v3rpc.WSrv GF) (W0 W : v3rpc.SrvW GF) (γk : KVNames) (n : GName) (j : Nat) (m : v3rpc.WatchRespM) :
+    wLawsAt γk W ∗ ⌜W.nlog = n⌝ ∗ v3rpc.watchDnB B γs R W j m ⊢
+      v3rpc.watchDnB B γs R (wCanon W0 γk n) j m := by
+  iintro ⟨#Hl, %Hn, H⟩
+  ihave #Hh : iprop(□ ∀ L : mvcc.Log, W.histLb L -∗ □ (wCanon W0 γk n).histLb L) $$ []
+  · iintro !> %L HL
+    ihave #Hl' := Hl
+    iunfold wLawsAt at Hl'
+    icases Hl' with ⟨-, -, #Hp, -, -, -⟩
+    ihave #HL' := Hp $$ %L HL
+    rw [wCanon_histLb]
+    imodintro
+    iexists W
+    isplitr
+    · ipureintro; exact Hn
+    isplitr
+    · iexact Hl
+    imodintro
+    iexact HL'
+  ihave #Hc : iprop(□ ∀ c : Int, W.crevOk c -∗ (wCanon W0 γk n).crevOk c) $$ []
+  · iintro !> %c Hc0
+    rw [wCanon_crevOk]
+    iapply (wLawsAt_cmp γk W c) $$ Hl Hc0
+  iapply (watchDnB_conv B γs R W (wCanon W0 γk n) j m (by rw [wCanon_nlog, Hn])) $$ Hh Hc H
 
 end canon
 

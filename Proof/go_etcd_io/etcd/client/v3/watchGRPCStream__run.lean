@@ -377,7 +377,7 @@ theorem watchGRPCStream.run.wp_proof
         ⟨Hpsa, #Hps0⟩
       let Ppre : WsPrm GF := WsPrm.mk P0.o P0.rev P0.ctx P0.cs P0.key P0.ed P0.cn P0.pn P0.wbl
         P0.flt P0.retc P0.γret «$r0_ptr» (EtcdWatchNames.mk G.γr γcur γcur2 (cplOf P0)) outc recvc G.γr γhi γh2 γx
-        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist
+        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist P0.rw
       imod start_spsc (V := go_etcd_io.etcd.client.v3.WatchResponse) outc
         (outcElem P0.dist V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre)) (fun _ => iprop(True)) γo
         $$ Houtc [Houto] with ⟨%γsp, #Hosp, Hoprod, Hocons⟩
@@ -386,7 +386,7 @@ theorem watchGRPCStream.run.wp_proof
         $$ Hrecvc Hrecvo with ⟨%γrr, #Hrsp, Hrprod, Hrcons2⟩
       let P : WsPrm GF := WsPrm.mk P0.o P0.rev P0.ctx P0.cs P0.key P0.ed P0.cn P0.pn P0.wbl
         P0.flt P0.retc P0.γret «$r0_ptr» (EtcdWatchNames.mk γsp γcur γcur2 (cplOf P0)) outc recvc γrr γhi γh2 γx
-        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist
+        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist P0.rw
       have eq1 : (isSpsc γsp outc (outcElem P0.dist V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre))
           (fun _ => iprop(True)) : IProp GF) =
           isSpsc P.γ.spsc P.outc (outcElem P.dist V.kv P.γ P.o P.Q (wsRow V P))
@@ -762,19 +762,21 @@ theorem watchGRPCStream.run.wp_proof
       -- now, when no substream's state reads the epoch (`wsElems_atEp_sw`)
       icases Hamd0 with ⟨%Ha, #Hamd0⟩
       iunfold watchDnW at HDn
-      icases HDn with ⟨%R, %W, #HwlR, %HR, HDn⟩
+      icases HDn with ⟨%R, %W, #HwlR, %HR, #HsvR, HDn⟩
       irevert HDn
-      rw [show V.tlsOf = (V.atEp a W.nlog).tlsOf from rfl]
+      rw [show V.bindOf R (auth.mdTokenOf md) = (V.atEp a W.nlog).bindOf R (auth.mdTokenOf md) from rfl]
       iintro HDn
-      ihave HDn := watchDnT_canon (V.atEp a W.nlog).tlsOf γs R V.W W V.kv W.nlog (auth.mdTokenOf md) S.Dm.length m $$ [HDn]
+      ihave HDn := watchDnB_canon ((V.atEp a W.nlog).bindOf R (auth.mdTokenOf md)) γs R V.W W V.kv W.nlog
+        S.Dm.length m $$ [HDn]
       · isplitr
         · iexact HwlR
         isplitr
         · ipureintro; rfl
         iexact HDn
-      iunfold v3rpc.watchDnT at HDn
+      iunfold v3rpc.watchDnB at HDn
       icases HDn with ⟨%r, %Hrr, #Haux, %Hcm, Hcase⟩
       obtain ⟨hrR, hrW, hrs⟩ := Hrr
+      subst hrR
       ihave %Hsw : iprop(⌜S.Dm = [] ∨ V.atEp a W.nlog = V⌝) $$ []
       · icases Hdisp0 with (%HD0 | ⟨%md0, %r0, #Hd0, -, #Haux0, %Hn0⟩)
         · ipureintro; exact Or.inl HD0
@@ -812,13 +814,17 @@ theorem watchGRPCStream.run.wp_proof
       ihave ⟨#Hmf, -⟩ := watchConnFacts_cur V a W.nlog $$ Hconn
       replace hrW : r.W = (V.atEp a W.nlog).W := hrW
       have hrR' : (V.atEp a W.nlog).tbl = false → r.srv = (V.atEp a W.nlog).memOf a :=
-        fun h => hrR.trans (HR h)
+        fun h => HR h
       have Ha' : a ∈ (V.atEp a W.nlog).addrs := Ha
       obtain ⟨mi, hVj⟩ : ∃ mi' : EpM GF, V0.atM mi' = V.atEp a W.nlog :=
         ⟨_, by subst hV; exact (WEnv.atM_atEp V0 mi a W.nlog).symm⟩
+      -- (#98 WatchOn W3) what the table says of the response's server at the epoch's address
+      ihave #Hsv : iprop(□ (⌜(V.atEp a W.nlog).tbl = true⌝ → (V.atEp a W.nlog).T.srv a r.srv)) $$ []
+      · rw [show (V.atEp a W.nlog).tbl = V.tbl from rfl, show (V.atEp a W.nlog).T = V.T from rfl]
+        iexact HsvR
       iclear HG Hsf Hstub Hconn Hgc Hgs Hdesc Heof HerrNew Hcea
-        Hvars Fremote Flg Hreqb Hclb Hrspsc Hdisp0 Hamd0 HwlR
-      clear Hsw hrR HR Ha
+        Hvars Fremote Flg Hreqb Hclb Hrspsc Hdisp0 Hamd0 HwlR HsvR
+      clear Hsw HR Ha
       generalize hVa : V.atEp a W.nlog = V at *
       have hV : V0.atM mi = V := hVj
       generalize htok : auth.mdTokenOf md = tok at *
@@ -843,7 +849,7 @@ theorem watchGRPCStream.run.wp_proof
         %Hpslen, #Hevs⟩
       wp_auto
       icases Hcase with (⟨%Hsrc, Hctrl, #Hcaf⟩ | Hmvcc)
-      · iunfold v3rpc.ctrlOkT at Hctrl
+      · iunfold v3rpc.ctrlOkB at Hctrl
         icases Hctrl with ⟨%i, %req, #Hup0, %Hcans, Hcw, Hat⟩
         ihave #Hup : v3rpc.upAtW γs i req $$ []
         · rw [← hrs]; iexact Hup0
@@ -888,7 +894,7 @@ theorem watchGRPCStream.run.wp_proof
                 ⌜v3rpc.createRangeOk c m.watchId ii.rg ∧ (sint.Z c.startRev ≤ (ii.lo : Int) ∧
                   (c.startRev ≠ W64 0 → (ii.lo : Int) = sint.Z c.startRev))⌝ ∗
                 v3rpc.regIs r.γreg m.watchId ii ∗
-                v3rpc.watchAuthedT r.srv.tag (V.tlsOf r.srv.s) tok c.bound c.key c.rangeEnd ∗
+                v3rpc.watchAuthedB r.srv.tag (V.bindOf r.srv tok) c.bound c.key c.rangeEnd ∗
                 v3rpc.pkIs r.γpk m.watchId c.prevKv)) $$ [Hcw Hids]
           · cases hcan : m.canceled
             · have hst0 : 0 ≤ sint.Z c.startRev := by
@@ -896,7 +902,7 @@ theorem watchGRPCStream.run.wp_proof
                 · rw [hcan] at h1; cases h1
                 · exact h2
               irevert Hcw
-              simp only [v3rpc.ctrlWatcherT, hcan, Bool.false_eq_true, ↓reduceIte]
+              simp only [v3rpc.ctrlWatcherB, hcan, Bool.false_eq_true, ↓reduceIte]
               iintro ⟨%ii, %Hcrg, #Hreg, Hidt, #Hpkc, -, Hlo, #Hauthd⟩
               ihave %Hlo' : ⌜sint.Z c.startRev ≤ (ii.lo : Int) ∧
                   (c.startRev ≠ W64 0 → (ii.lo : Int) = sint.Z c.startRev)⌝ $$ [Hlo]
@@ -1222,18 +1228,20 @@ theorem watchGRPCStream.run.wp_proof
                   iframe Haux Hreg Hl
                   ipureintro
                   exact ⟨Hpp.1, by rw [hLD]; exact List.prefix_refl _, Hpp.2.2⟩
+                -- (#98 WatchOn W3) the watch's row, from its create's check (under an update: a table client's row law)
+                imod (wsIs_row V P tok md G.omd a r.srv Htok Hkey Ha' hrR') $$ [] with #Hrow
+                · iframe Hconn HP Hamd Hsv
+                  irevert Hauthd
+                  simp only [client.createOfB, createOf]
+                  iintro #Hauthd
+                  iexact Hauthd
                 ihave #Hrg : iprop(client.regFacts V γs S.Dm P B m.watchId rg lo) $$ []
                 · unfold client.regFacts
                   iframe Hsnap
                   isplitr
                   · ipureintro; exact ⟨Hcrg, Hlorr⟩
                   isplitr
-                  · iapply wsIs_row V P tok md G.omd a r.srv Htok Hkey Ha' hrR'
-                    iframe Hconn HP Hamd
-                    irevert Hauthd
-                    simp only [client.createOfB, createOf]
-                    iintro #Hauthd
-                    iexact Hauthd
+                  · iexact Hrow
                   unfold client.pkReg
                   iexists r
                   iframe Haux
@@ -1538,18 +1546,20 @@ theorem watchGRPCStream.run.wp_proof
                 iframe Haux Hreg Hl
                 ipureintro
                 exact ⟨Hpp.1, by rw [hLD]; exact List.prefix_refl _, Hpp.2.2⟩
+              -- (#98 WatchOn W3) the watch's row, from its create's check (under an update: a table client's row law)
+              imod (wsIs_row V P tok md G.omd a r.srv Htok Hkey Ha' hrR') $$ [] with #Hrow
+              · iframe Hconn HP Hamd Hsv
+                irevert Hauthd
+                simp only [client.createOfB, createOf]
+                iintro #Hauthd
+                iexact Hauthd
               ihave #Hrg : iprop(client.regFacts V γs S.Dm P B m.watchId rg lo) $$ []
               · unfold client.regFacts
                 iframe Hsnap
                 isplitr
                 · ipureintro; exact ⟨Hcrg, Hlorr⟩
                 isplitr
-                · iapply wsIs_row V P tok md G.omd a r.srv Htok Hkey Ha' hrR'
-                  iframe Hconn HP Hamd
-                  irevert Hauthd
-                  simp only [client.createOfB, createOf]
-                  iintro #Hauthd
-                  iexact Hauthd
+                · iexact Hrow
                 unfold client.pkReg
                 iexists r
                 iframe Haux

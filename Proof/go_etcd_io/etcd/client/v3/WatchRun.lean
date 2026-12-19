@@ -2099,6 +2099,7 @@ def dummyWsPrm (G : WgsPrm GF) (γr : SpscNames) : WsPrm GF :=
     (EtcdWatchNames.mk γr G.γws G.γws false) null null γr G.γws G.γws G.γws false G.γws
     ⟨G.γws, W64 0, apply.alarmChain false false false, [], G.γws, G.γws,
       ⟨G.γws, G.γws, G.γws, W64 0, G.γws, 0, G.γws, G.γws, G.γws⟩, G.γws, G.γws, 0, .none, [], 0, false, 0, 0, 0, 0, {}⟩ (fun _ => iprop(True)) 0 0 G.omd false
+    (fun _ _ => iprop(True))
 
 /-- Some `donec` (for a dispatch with no target). -/
 def dummyDn (G : WgsPrm GF) : DnInfo GF := ⟨null, G.γreq, iprop(True)⟩

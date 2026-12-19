@@ -386,7 +386,7 @@ theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
   iframe Hc Hd H5 H6 H7 H8
   isplitl
   · -- the registration, one way, at one content
-    ihave #Hgs' := client.isGrpcStreamsMd_watchUpW V _ V.addrs (fun _ h => h) $$ Hgs
+    ihave #Hgs' := client.isGrpcStreamsMd_watchUpW V htbl _ V.addrs (fun _ h => h) $$ Hgs
     iapply (isGrpcStreamsMd_spec_mono _ _ _ _ (fun a => a ∈ V.addrs) V.addrs (fun _ h => h))
     iframe Hgs'
     iintro !> %a %ha %md %γs %Dn #Hsp
@@ -407,7 +407,15 @@ theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
     iframe Hw
     isplitr
     · ipureintro; intro _; rfl
-    rw [show V.tlsOf = srvTLSId from by unfold client.WEnv.tlsOf; rw [htbl]; rfl]
+    isplitr
+    · iintro !> %ht; rw [htbl] at ht; cases ht
+    rw [show V.bindOf (V.memOf a) (auth.mdTokenOf md) =
+        client.bindTls (V.memOf a).tag (srvTLSId (V.memOf a).s) (auth.mdTokenOf md) from by
+      unfold client.WEnv.bindOf; rw [htbl]; rfl]
+    iapply (client.watchDnT_bindTls srvTLSId γs (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)
+      (client.bindTls (V.memOf a).tag (srvTLSId (V.memOf a).s) (auth.mdTokenOf md)) j m)
+    isplitr
+    · iintro !> %info H; iexact H
     rw [← v3rpc.watchDn_eq]
     iexact HDn
   isplitl

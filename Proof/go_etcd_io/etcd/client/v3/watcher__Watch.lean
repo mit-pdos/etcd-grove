@@ -41,7 +41,8 @@ row) at the watch's names, its second cursor as the cursor. `wp_proof` and `wp_p
 theorem watcher.Watch.wp_core
     (wp_OpWatch : OpWatch.spec (GF := GF) (hG := hG))
     (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
-    (wp_newStream : watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG)) (d : Bool) :
+    (wp_newStream : watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG)) (d : Bool)
+    (Rw : GoString → GoString → IProp GF) :
     ∀ (w : Loc) (V : WEnv GF) (γ : KVNames) (ctx : GoInterfaceOk)
       (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString) (opts_sl : GoSlice)
       (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF) (n : Nat) (σ0 : KVState),
@@ -51,15 +52,16 @@ theorem watcher.Watch.wp_core
         EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
         ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
           1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
-        □ (⌜V.nm = 1 ∧ 0 < n⌝ → auth.authPubLbM (V.mem 0).2.E.authMode n) ∗
+        wsPre d V om n Rw ∗
         □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∗ □ Q σ0 }}
       (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
           go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
     {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
         isSpsc γw.spsc ch (outcElem d V.kv γw (opWatchModel key opts).watchNorm Q
-          iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
-            om n (opWatchModel key opts).key (opWatchModel key opts).base.rangeEnd)))
+          (if d then iprop(□ Rw (opWatchModel key opts).key (opWatchModel key opts).base.rangeEnd)
+          else iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
+            om n (opWatchModel key opts).key (opWatchModel key opts).base.rangeEnd))))
           (fun _ => iprop(True)) ∗
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur2 0 (rev - W64 1) }} := by
@@ -109,12 +111,14 @@ theorem watcher.Watch.wp_core
   let P0 : WsPrm GF := ⟨(opWatchModel key gs).watchNorm, rev, ctx, cs, (opWatchModel key gs).key,
     (opWatchModel key gs).base.rangeEnd, op.createdNotify', op.progressNotify',
     op.watchBufLogEnabled', zero_val GoSlice, retc, γret, null, ⟨⟨γret, 0, 0⟩, 0, 0, false⟩, null,
-    null, ⟨γret, 0, 0⟩, 0, 0, 0, true, 0, γ, Q, n, V.bdOf n, om, d⟩
-  imod wsBdOk_intro V P0 rfl $$ Hbound with #Hbd
-  -- the spec's row is the watch's (`wsRow_eq`)
-  have hrow : iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
-      om n (opWatchModel key gs).key (opWatchModel key gs).base.rangeEnd)) =
-      wsRow (GF := GF) V P0 := (wsRow_eq V P0).symm
+    null, ⟨γret, 0, 0⟩, 0, 0, 0, true, 0, γ, Q, n, (if d then n else V.bdOf n), om, d, Rw⟩
+  imod wsBdOk_of_pre V P0 rfl $$ Hbound with #Hbd
+  -- the spec's row is the watch's (`wsRow_eq`; a table client's, the caller's `Rw`)
+  have hrow : (if d then iprop(□ Rw (opWatchModel key gs).key (opWatchModel key gs).base.rangeEnd)
+      else iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
+      om n (opWatchModel key gs).key (opWatchModel key gs).base.rangeEnd))) =
+      wsRow (GF := GF) V P0 := by
+    unfold wsRow; cases d <;> rfl
   imod start_bag (retcP V d (opWatchModel key gs).watchNorm rev true Q (wsRow V P0)) _ retc γret
     (by trivial) $$ Hretc Hreto with #Hbret
   irename ctx => Hctxp
@@ -494,8 +498,14 @@ theorem watcher.Watch.wp_proof
     icases Hw with ⟨#HwR, #Hfc⟩
     iunfold fireCap at Hfc
     imod Hfc $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
-    iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream false w V γ ctx cs om key sl gs rev Q n σ0)
-      $$ []
+    have wp_coreF := watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream false (fun _ _ => iprop(True))
+      w V γ ctx cs om key sl gs rev Q n σ0
+    simp only [Bool.false_eq_true, ↓reduceIte] at wp_coreF
+    ihave #Hpre : iprop(wsPre false V om n (fun _ _ => iprop(True))) $$ []
+    · unfold wsPre
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      iexact Hbound
+    iapply wp_coreF $$ []
     · iframe #
       ipureintro
       exact ⟨Hkst, Hreq⟩
@@ -504,17 +514,32 @@ theorem watcher.Watch.wp_proof
     iapply HΦ
     iapply watch_post $$ Hpost
   · simp only [↓reduceIte]
-    iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, #Hbound, #Hau⟩ HΦ
+    intro Rw hRw
+    iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, %Htbl, #Hup, #Hlaw, #Hau⟩ HΦ
     ihave #Hau' := kvAu_padQ γ _ Q $$ Hau
     ihave #HQ0 := padQ_σ0 (GF := GF) Q
-    iapply (watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream true w V γ ctx cs om key sl gs rev (padQ Q) n
-      padσ0) $$ []
+    have wp_coreT := watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream true Rw w V γ ctx cs om key sl gs rev
+      (padQ Q) n padσ0
+    simp only [↓reduceIte] at wp_coreT
+    ihave #Hpre : iprop(wsPre true V om n Rw) $$ []
+    · unfold wsPre
+      simp only [↓reduceIte]
+      iframe Hup Hlaw
+      ipureintro; exact Htbl
+    iapply wp_coreT $$ []
     · iframe #
       ipureintro
       exact ⟨Hkst, Hreq⟩
     inext
     iintro %ch %γw Hpost
     iapply HΦ
+    have hRwE : iprop(□ Rw (opWatchModel key gs).key (opWatchModel key gs).base.rangeEnd) =
+        Rw (opWatchModel key gs).key (opWatchModel key gs).base.rangeEnd := by
+      apply BIBase.BiEntails.to_eq
+      constructor
+      · iintro #H; iexact H
+      · iintro #H; imodintro; iexact H
+    rw [← hRwE]
     iapply watch_postD_pad $$ Hpost
 
 end proof

@@ -202,19 +202,19 @@ theorem watch_post (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVSta
 
 omit [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V t] in
 /-- **`Watch`'s result, a client of the service table's** (#92 watchdist S3): as `watch_post`, at the weaker element
-(`outcElem true`: `watchStateElemPD`, no row). -/
+(`outcElem true`: `watchStateElemPD`, its row `Au`). -/
 theorem watch_postD (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF) (Au : IProp GF)
     (ch : Loc) (rev : w64) :
     isSpsc γ.spsc ch (outcElem true γk γ o Q Au) (fun _ => iprop(True)) ∗
       spscConsumer γ.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn γ.cur2 0 (rev - W64 1) ⊢
     isSpsc ({ γ with cur := γ.cur2 } : EtcdWatchNames).spsc ch
-        (watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True)) (fun _ => iprop(True)) ∗
+        (watchStateElemPD γk { γ with cur := γ.cur2 } o Q Au) (fun _ => iprop(True)) ∗
       spscConsumer ({ γ with cur := γ.cur2 } : EtcdWatchNames).spsc
         ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn ({ γ with cur := γ.cur2 } : EtcdWatchNames).cur 0 (rev - W64 1) := by
   have heq : outcElem (GF := GF) true γk γ o Q Au =
-      watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True) := by
+      watchStateElemPD γk { γ with cur := γ.cur2 } o Q Au := by
     unfold outcElem; simp only [↓reduceIte]
   rw [heq]
 
@@ -295,7 +295,7 @@ theorem watch_postD_pad (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : 
       spscConsumer γ.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn γ.cur2 0 (rev - W64 1) ⊢
     isSpsc ({ γ with cur := γ.cur2 } : EtcdWatchNames).spsc ch
-        (watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True)) (fun _ => iprop(True)) ∗
+        (watchStateElemPD γk { γ with cur := γ.cur2 } o Q Au) (fun _ => iprop(True)) ∗
       spscConsumer ({ γ with cur := γ.cur2 } : EtcdWatchNames).spsc
         ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn ({ γ with cur := γ.cur2 } : EtcdWatchNames).cur 0 (rev - W64 1) := by
