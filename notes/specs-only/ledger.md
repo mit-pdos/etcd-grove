@@ -62204,3 +62204,19 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
+
+### 2026-12-19, #98 row 5, hash evidence at an MVCC sample (record before the edits)
+
+- **Spec.** `hashAnswerAt`, `hashCert`, `api.hashOk`, and the API's compaction bound, per
+  `notes/defrag-proof/row5-hash-api.md` §§1 and 7. The handler and checker use the same hash model.
+- **Defect.** A digest alone cannot establish agreement after a restore or a compaction. A lower
+  bound on the notified history may include a pending revision. Also the applied log length
+  alone does not determine the current compaction revision.
+- **Evidence.** The fork bypasses stored hashes for revision zero. The fresh sample uses the
+  actual current and compaction revisions. A stored hash is at a revision already compacted.
+  The API's notified log and compaction authorities survive restore. The compaction authority
+  bounds the stored revision by the committed revision even while a notification is pending.
+- **Decision.** Record the notified prefix and a compaction lower bound for stored hashes.
+  Publish and validate compaction bounds from the existing state. Use the store handle in the
+  proof of the current log's size bound (its receipt limit), or a supplied LogB. Expose
+  nonnegative answer bounds and the zero-request equalities separately. No new trusted premise.
