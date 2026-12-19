@@ -156,6 +156,27 @@ theorem delStOk_keys (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m :
     exact keyRangeUnder_opPfx P o v.key hk
   · simp at hv
 
+/-- **A `Do`'s operation is a range, a put or a delete** (`doRunOk`), the update kept. -/
+theorem doRunOk_t (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) :
+    doRunOk γ wl dup o Q ⊢ ⌜o.t = W64 1 ∨ o.t = W64 2 ∨ o.t = W64 3⌝ ∗ doRunOk γ wl dup o Q := by
+  unfold doRunOk
+  iintro (⟨%h, H⟩ | ⟨%h, H⟩ | ⟨%h, H⟩)
+  · isplitr
+    · ipureintro; exact .inl h
+    ileft; isplitr
+    · ipureintro; exact h
+    iexact H
+  · isplitr
+    · ipureintro; exact .inr (.inl h.1)
+    iright; ileft; isplitr
+    · ipureintro; exact h
+    iexact H
+  · isplitr
+    · ipureintro; exact .inr (.inr h.1)
+    iright; iright; isplitr
+    · ipureintro; exact h
+    iexact H
+
 end defs
 
 end EtcdGrove

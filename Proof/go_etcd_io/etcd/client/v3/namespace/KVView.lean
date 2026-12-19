@@ -316,6 +316,46 @@ theorem doOutV_put {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q 
   unfold doOutV; simp only [h, show (W64 2 = W64 1) = False by decide, ↓reduceIte]
   iintro ⟨-, H⟩; iexact H
 
+/-- `doOutV`'s nil fields, kept. -/
+theorem doOutV_others {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
+    {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} :
+    doOutV γ dup pfx o Q r err ⊢ ⌜doOthersNil o r⌝ ∗ doOutV γ dup pfx o Q r err := by
+  unfold doOutV
+  iintro ⟨%h, H⟩
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · ipureintro; exact h
+  iexact H
+
+theorem doOutV_intro_get {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
+    {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h : o.t = W64 1) (hn : doOthersNil o r) :
+    getOutV pfx o Q r.get' err ⊢ doOutV γ dup pfx o Q r err := by
+  unfold doOutV; simp only [h, ↓reduceIte]
+  iintro H
+  isplitr
+  · ipureintro; exact hn
+  iexact H
+
+theorem doOutV_intro_put {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
+    {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h : o.t = W64 2) (hn : doOthersNil o r) :
+    putOutV γ dup pfx o Q r.put' err ⊢ doOutV γ dup pfx o Q r err := by
+  unfold doOutV; simp only [h, show (W64 2 = W64 1) = False by decide, ↓reduceIte]
+  iintro H
+  isplitr
+  · ipureintro; exact hn
+  iexact H
+
+theorem doOutV_intro_del {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
+    {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h1 : o.t ≠ W64 1) (h2 : o.t ≠ W64 2)
+    (hn : doOthersNil o r) :
+    delOutV pfx o Q r.del' err ⊢ doOutV γ dup pfx o Q r err := by
+  unfold doOutV; simp only [h1, h2, ↓reduceIte]
+  iintro H
+  isplitr
+  · ipureintro; exact hn
+  iexact H
+
 theorem doOutV_del {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
     {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h1 : o.t ≠ W64 1) (h2 : o.t ≠ W64 2) :
     doOutV γ dup pfx o Q r err ⊢ delOutV pfx o Q r.del' err := by
