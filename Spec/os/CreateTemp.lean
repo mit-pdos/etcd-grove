@@ -72,6 +72,43 @@ abbrev os.CreateTemp.spec : Prop :=
             osFd fd (DFrac.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
          ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
 
+/-- One iteration either transfers the chosen name to the caller, or
+restores the resource for another iteration, even on a collision. -/
+abbrev os.CreateTemp.attempt (dir pattern : GoString) (R : Roots) (j : Ino)
+    (dq : DFrac) (qc : Qp) (U : IProp GF) (A : GoString → Ino → IProp GF) : Prop :=
+  ∀ k : w64, k.toNat < 2 ^ 32 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv ∗ osSharedInv R ∗ osPathS R dir dq j ∗
+      osCallPerm (callKey R dir) qc ∗ U }}
+    (App (App (App (Val (@! os.OpenFile)) (Val #(child dir (os.tmpName pattern k))))
+      (Val #(W64 2 ||| W64 64 ||| W64 128))) (Val #(W32 384)))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗
+      ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧
+              PathFits (child dir (os.tmpName pattern k))⌝ ∗
+          A (os.tmpName pattern k) i ∗
+          osLogged x (crEnt j (os.tmpName pattern k) i s) ∗ osMeta i (.own 1) newMeta ∗
+          os.ownFile f fd (child dir (os.tmpName pattern k)) (.own 1) ∗ os.ownOff f (W64 0) ∗
+          osFd fd (.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
+       U ∗ ⌜err ≠ interface.nil ∧ f = null⌝ ∗ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) }}
+
+/-- A caller can keep the unused names in a crash invariant. Only the
+attempt needs to know how an individual name is acquired. -/
+abbrev os.CreateTemp.specWith : Prop :=
+  ∀ (dir pattern : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp)
+    (U : IProp GF) (A : GoString → Ino → IProp GF),
+  dir ≠ [] → dir.getLast? ≠ some slashB → slashB ∉ pattern → nulB ∉ pattern →
+  os.CreateTemp.attempt dir pattern R j dq qc U A →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv ∗ osSharedInv R ∗ osPathS R dir dq j ∗
+      osCallPerm (callKey R dir) qc ∗ U }}
+    (App (App (Val (@! os.CreateTemp)) (Val #dir)) (Val #pattern))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗
+      ((∃ (k fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ k.toNat < 2 ^ 32 ∧ 0 ≤ fd.toInt ∧
+              PathFits (child dir (os.tmpName pattern k))⌝ ∗
+          A (os.tmpName pattern k) i ∗
+          osLogged x (crEnt j (os.tmpName pattern k) i s) ∗ osMeta i (.own 1) newMeta ∗
+          os.ownFile f fd (child dir (os.tmpName pattern k)) (.own 1) ∗ os.ownOff f (W64 0) ∗
+          osFd fd (.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
+       U ∗ ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+
 end spec
 
 end EtcdGrove

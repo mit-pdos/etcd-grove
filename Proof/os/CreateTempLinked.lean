@@ -33,6 +33,10 @@ variable [os.Assumptions]
 theorem os.nextRandom.wp_linked : os.nextRandom.spec (GF := GF) (hG := hG) :=
   os.nextRandom.wp_proof os.runtime_rand.wp_proof
 
+theorem os.CreateTemp.wp_linkedWith : os.CreateTemp.specWith (GF := GF) (hG := hG) :=
+  os.CreateTemp.wp_with os.prefixAndSuffix.wp_proof os.joinPath.wp_proof os.nextRandom.wp_linked
+    os.IsExist.wp_proof
+
 theorem os.CreateTemp.wp_linked : os.CreateTemp.spec (GF := GF) (hG := hG) :=
   os.CreateTemp.wp_proof os.prefixAndSuffix.wp_proof os.joinPath.wp_proof os.nextRandom.wp_linked
     os.IsExist.wp_proof os.OpenFile.wp_proofCreateExclS
