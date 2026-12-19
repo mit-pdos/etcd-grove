@@ -62242,3 +62242,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   the original resources. The real backend derives this capability from the open flag and reader token.
   The check compares both revisions and both found bits, so the scheduled record being present and ahead
   rules out true. No new trusted declaration or change to Go.
+
+### 2026-12-19, #98 row 5, restore hands off the records after checking them (zeldovich-codex-1)
+
+- **Spec.** `store.compactLockfree.spec`, its fractional form `specQ`, and `specAt`.
+- **Defect.** The previous precondition requires the writer invariant before the first call
+  to `checkPrevCompactionCompleted`. Installing that invariant consumes the records needed
+  to justify why a resumed compaction skips storing its partial hash.
+- **Change.** Give the first read the restore resources and defer assembling the existing
+  compaction precondition until the read returns them. The caller retains a continuation
+  from the same compaction postcondition to its restore result. The check proves false
+  from the resuming image, including when there is no finished record. The ordinary
+  compaction contract and the Go code stay unchanged.
