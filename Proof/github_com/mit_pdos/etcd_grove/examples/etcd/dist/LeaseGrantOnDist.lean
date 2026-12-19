@@ -40,6 +40,7 @@ theorem Lease_GrantOn_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG
     Lease_GrantOn_dist.spec (GF := GF) (hG := hG) := by
   intro π cl lp ep V Γ mid cfg γR L₀ n₀ ctx cd om ttl Q _hau _hls hauth hlm hr ho
   iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, #HL0, #Hn, #Hau⟩ HΦ
+  ihave Huc := callerSupplied_elim (leaseUserAt cl lp ep V Γ mid cfg) $$ Huc
   ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connW cl lp ep V Γ mid cfg $$ Huc
   iapply wp_fupd
   wp_apply (wp_Grant lp conn [ep] (etcdLeaseGrantSpecVOn (GF := GF) Γ mid)
