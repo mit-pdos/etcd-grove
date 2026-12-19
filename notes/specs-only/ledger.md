@@ -62273,3 +62273,12 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   the first batch, where a cacheable job uses the previous revision as its physical cut.
   A resumed job can use the restored cut because it skips cache publication. Return the
   queue at the target on all paths, including cancellation. Leave the public API unchanged.
+
+### 2026-12-19, #98 row 5, return the compaction walk digest (zeldovich-codex-1)
+
+- **Spec.** Internal MVCC scheduleCompaction success result.
+- **Defect.** The old success result discarded both revisions, the keep filter and the
+  entire digest. Its caller could not use even a verified byte walk.
+- **Change.** Expose both revisions and the digest over visited pairs drawn from the
+  job's certified log. Only a cacheable job promises the logical keep filter. Coverage
+  of every required entry and the cache publication step are separate obligations.
