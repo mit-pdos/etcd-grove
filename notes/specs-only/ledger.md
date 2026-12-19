@@ -62487,3 +62487,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Supporting rule.** Add compactFloor_mono in Api.HashSample so a reader
   can weaken a later index's floor to the requested prefix, keeping the
   monotone counter private to MVCC.
+
+### 2026-12-19, #98 row 5b, carry the sampled hash through HashStorage (zeldovich-codex-1)
+
+- **Specs.** MVCC's plain and watchable KV.HashStorage accessors.
+- **Defect.** The existing hashStoreOk clause returns a hash and a header
+  with only an error classification. The server cannot connect either
+  value to the MVCC state it samples during the call.
+- **Change.** Give both receivers an additional accessor for HashByRev
+  that takes the client's atomic read update and returns hashSamplePost
+  with the reader and level tokens. Use the real cache and fresh paths.
+  Preserve the existing KV facade and its callers.
