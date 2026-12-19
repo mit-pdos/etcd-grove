@@ -226,12 +226,26 @@ theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 
 /-- **`Start` at a lent first start**, linked (`Link.lean`'s `wp_Start` with `wp_startL` for `wp_start`): for every lent
 mode `L`, at the mode's facts `SrvLent.startOk` (its ticket's monotonicity, its floor raise and the member guarantee's content). -/
-theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    -- (#99 boot6) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool : Bool := false)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) := by intro h; cases h) :
     ∀ L : SrvLent GF, L.startOk →
-      EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L ⟨hmono, hrm, hLA⟩ =>
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (pool := pool) := fun L ⟨hmono, hrm, hLA⟩ =>
   EtcdServer.wp_StartL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) L none
     (EtcdServer.wp_runL_of_batch (fun γr _ lw => srvLink γr.raft.raft lw)
-      (fun γr _ lw => snapLink_srvLink γr lw) L hLA (EtcdServer.wp_applyAllBatchL L hmono hrm))
+      (fun γr _ lw => snapLink_srvLink γr lw) L hLA (EtcdServer.wp_applyAllBatchL L hmono hrm)) pool hCHC
+
+/-- **`Start` with the gRPC run pool** (#99 boot6, 2026-12-19): the server Link's `wp_Start` at `pool := true`, over
+`CompactHashCheck`'s spec (not linked yet; the dist member's checks may run). -/
+theorem EtcdServer.wp_StartPool [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hCHC : corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
+    EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true) :=
+  EtcdServer.Start.wp_proof (pool := true) EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger
+    EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
+    wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
+    read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
+    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck (fun _ => hCHC)
 
 end linked
 

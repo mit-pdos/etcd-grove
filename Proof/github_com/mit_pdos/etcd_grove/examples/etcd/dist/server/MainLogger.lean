@@ -99,13 +99,11 @@ theorem MainLogger.wp_proof
     (hne : mvcc.api.names_nonempty.law)
     -- (#99 boot6, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` before `NewServer` (f8b106da6e0): `WALDir()`, the
     -- checker's accessor, `Exist` on the fresh areas; the running hash monitors' resources from `NewServer`'s raw
-    -- materials: the checks' laws and the two open facts (`CorruptLaws.lean`)
+    -- materials: the #99 premises (`corruptLinks.law`, `CorruptLaws.lean`)
     (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
     (hEx : existBefore.fresh.law (GF := GF) (hG := hG))
-    (hCk : CorruptionCheck.corruptChecks.law (GF := GF) (hG := hG))
-    (hPe : CorruptionCheck.corruptPeers.law (GF := GF) (hG := hG))
-    (hSt : CorruptionCheck.corruptStore.law (GF := GF) (hG := hG)) :
+    (hCL : CorruptionCheck.corruptLinks.law (GF := GF) (hG := hG)) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -267,6 +265,14 @@ theorem MainLogger.wp_proof
       iunfold MainLogger.nsStepC
       iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦe
       obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
+      -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the fresh areas: `false`, the areas as they were
+      wp_apply (hEx cfg) $$ [Hwa] as Hwa
+      · rw [Hcfgeq, memberCfg_off (configOf d m cl) lg cluster pu cu _ hau]
+        iapply memberCfg_bootRes
+        iExactEq Hwa; rfl
+      iapply HΦe
+      iintro %Φ' HΦ'
+      iapply wp_fupd
       rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
       subst Hcfgeq
       have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
@@ -320,19 +326,10 @@ theorem MainLogger.wp_proof
         isplitr
         · iexact Hpaf
         iexact Hnp
-      -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the fresh areas: `false`, the areas as they were
-      wp_apply (hEx (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
-          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))) $$ [Hwa]
-        as Hwa
-      · iapply memberCfg_bootRes
-        iExactEq Hwa; rfl
-      iapply HΦe
-      iintro %Φ' HΦ'
-      iapply wp_fupd
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
-      wp_apply (wpNS (memberCfg { configOf d m cl with Auth' := false }
+      wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config)
             lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
@@ -385,8 +382,6 @@ theorem MainLogger.wp_proof
           ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
         isplitl [Hreg]
         · iunfold memStorRegAuth; iExactEq Hreg; rfl
-        isplitl [Hwa]
-        · iexact Hwa
         isplitr
         · ipureintro; exact Hsloc
         isplitr
@@ -417,10 +412,10 @@ theorem MainLogger.wp_proof
       -- member's names those of the cluster's history (`memberBoot`'s, `ClusterOk`'s)
       have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
         ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCk hPe hSt srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
-          (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2.1 hCL.2.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+          (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
-          _ bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
       · iframe HCR Hstk
         isplitr; · iexact Pesrv
         isplitr; · iexact Hcci
@@ -612,7 +607,7 @@ theorem MainLogger.wp_proof
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
     (try wp_auto)
-    wp_apply (wpNS (memberCfg { configOf d m cl with Auth' := true }
+    wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config)
           lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
@@ -666,8 +661,6 @@ theorem MainLogger.wp_proof
         ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
       isplitl [Hreg]
       · iunfold memStorRegAuth; iExactEq Hreg; rfl
-      isplitl [Hwa]
-      · iexact Hwa
       isplitr
       · ipureintro; exact Hsloc
       isplitr
@@ -697,10 +690,10 @@ theorem MainLogger.wp_proof
     -- member's names those of the cluster's history (`memberBootOn`'s, `ClusterOk`'s)
     have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
       ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCk hPe hSt srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
-        (memberCfg { configOf d m cl with Auth' := true } lg cluster pu cu
+    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2.1 hCL.2.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+        (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
-        _ _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
     · iframe HCR Hstk
       isplitr; · iexact Pesrv
       isplitr; · iexact Hcci
