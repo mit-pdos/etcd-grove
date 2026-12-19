@@ -1435,7 +1435,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases (hRS γm _ 1).1 $$ Hrds with ⟨Hrds, HrdC⟩
   icases (hRS γm _ srvRevokePoolN).1 $$ Hrds with ⟨HrdKeep, HrdP⟩
   -- `newCorruptionChecker(lg, srv, srv.kv.HashStorage())`
-  wp_apply (h28 ws γm) $$ [] as %hst #Hhst
+  wp_apply (h28 ws γm) $$ [] as %hst Hhst
   · iframe #
   wp_apply h27 as %cc ⟨#Hcc, Hccr⟩
   (try wp_auto)
@@ -2644,7 +2644,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- a `bemu` slot, the compaction check's period
   ihave HCR : srvCorruptRaw s
       (Eguard : apply.AEnv etcdDistGF)
-      $$ [HlgK HbmK Hccr]
+      $$ [HlgK HbmK Hccr Hhst]
   · iunfold srvCorruptRaw
     iexists cc, hst
     iframe Hccr Hhst HlgK
