@@ -62276,3 +62276,15 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   it to the swap. The member still has the open backend's token.
 - **Change.** Use the token at the same name as the commit invariant's
   crashed arm to exclude that arm and return it in the same update.
+
+### 2026-12-19, #98 row 6d, lend the idle temporary-name ticket (zeldovich-codex-1)
+
+- **Specs.** dfLend, both internal defrag calls and the cell's lend.
+- **Defect.** The crash server's tmpCell contains the idle half ticket.
+  The crash invariant owns all of the temporary names while idle.
+  Lending a full name claim across Go steps would leave nothing for
+  crash recovery. The current dfgDir demands exactly that full claim.
+- **Change.** Pass a mode-indexed directory resource. In crash mode
+  retain the invariant, lend the ticket and directory access, and
+  recover the same ticket on return. Plain mode uses dfgDir as before.
+  Use the same temporary row at the server and backend abstraction.
