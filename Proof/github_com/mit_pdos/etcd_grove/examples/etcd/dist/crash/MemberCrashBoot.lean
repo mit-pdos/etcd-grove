@@ -43,6 +43,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootFirstK
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeGenFreshLinked
 
 @[expose] public section
 
@@ -198,8 +199,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.fresh ctxs))
+    -- (#99 boot8, 2026-12-19) the crashed case with `MainLogger`'s `wal.Exist` before it (`NewServer.armE.law`: a
+    -- crash image holds no share of the WAL area, so the Exist step is folded into the arm)
     (hNSC : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.crashed w))
@@ -219,7 +222,11 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (P4-25) the cluster's bootstrap log and conf-change rule (the start's `ClusterOk`, as `memberShareD`'s), which
     -- `bootstrapContract` and `NewServer`'s first arm take; `memberClOk` does not carry them
-    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) :
+    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
+    -- (#99 boot8, 2026-12-19; as `member_boot_dist`) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on
+    -- the #99 branches until `corruptLinks_law_holds` discharges it (the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (serverProg d i)
       env (memberPcD (GF := etcdDistGF) c d boot i) := by
@@ -344,7 +351,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
         -- a credit, then P3's boot `hboot` at `⊤ \ memberGenN`
         iunfold server.MainLogger.nsStepC
-        iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+        iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
         ihave #Hpp : isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -455,7 +462,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               isplitr
               · iexact Hpaf
               iexact Hnp
-            obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+            obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
             rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
             have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
               rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
@@ -527,6 +534,50 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.fresh (distCtxs d)) :=
               hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr) (distCtxs d)
+            -- (#99 boot8, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` on the data directory the generation's keep slot
+            -- holds (`existBefore.dir.law`'s case `(gen, fresh)`, proved: `existBefore.dir_gen_fresh_holds`), then `NewServer`
+            ihave Hmd : srvMemberDir (GF := etcdDistGF) (hG := hG)
+                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
+                  (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+                { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' (.fresh (distCtxs d))
+                $$ [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
+            · simp only [srvMemberDir]
+              iexists γd, γc, γi, γo, γoq, a, (fun _ => iprop(True)), x, γw, γbk, γdr
+              isplitr
+              · ipureintro; exact ⟨rfl, Hsloc⟩
+              isplitl [Hγc]
+              · iexact Hγc
+              isplitl [Hγi]
+              · iexact Hγi
+              isplitl [Hγbk]
+              · iexact Hγbk
+              isplitl [Hγo]
+              · iexact Hγo
+              isplitl [Hγoq]
+              · iexact Hγoq
+              isplitl [Hcw]
+              · iexact Hcw
+              isplitl [Hcdr]
+              · iexact Hcdr
+              isplitl [Hwa]
+              · iExactEq Hwa; rfl
+              isplitl [Hva]
+              · iexact Hva
+              isplitr
+              · iExactEq Hkinv; rfl
+              isplitl [Hph]
+              · iexact Hph
+              isplitl [Hnb]
+              · iExactEq Hnb; rfl
+              iunfold memStorRegAuth; iExactEq Hreg; rfl
+            rw [hwd, hdd]
+            wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
+                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
+                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
+                { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' rfl) $$ [Hmd] as %rb Hmd
+            · iframe Hmd; iPkgInit
+            iapply HΦe
+            iintro %Φ' HΦ'
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
@@ -619,36 +670,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               isplitl [Htok]
               · iexact Htok
               -- the data directory held by the generation's keep slot (`srvMemberDir (gen …) (fresh _)`)
-              isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
-              · simp only [srvMemberDir]
-                iexists γd, γc, γi, γo, γoq, a, (fun _ => iprop(True)), x, γw, γbk, γdr
-                isplitr
-                · ipureintro; exact ⟨rfl, Hsloc⟩
-                isplitl [Hγc]
-                · iexact Hγc
-                isplitl [Hγi]
-                · iexact Hγi
-                isplitl [Hγbk]
-                · iexact Hγbk
-                isplitl [Hγo]
-                · iexact Hγo
-                isplitl [Hγoq]
-                · iexact Hγoq
-                isplitl [Hcw]
-                · iexact Hcw
-                isplitl [Hcdr]
-                · iexact Hcdr
-                isplitl [Hwa]
-                · iExactEq Hwa; rfl
-                isplitl [Hva]
-                · iexact Hva
-                isplitr
-                · iExactEq Hkinv; rfl
-                isplitl [Hph]
-                · iexact Hph
-                isplitl [Hnb]
-                · iExactEq Hnb; rfl
-                iunfold memStorRegAuth; iExactEq Hreg; rfl
+              isplitl [Hmd]
+              · iExactEq Hmd; rfl
               isplitr
               · iexact Hsrl
               isplitl [Hids Hwtok]
@@ -722,31 +745,45 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
             iunfold MemberDir.srvLeaseRun at Hlrun
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
+            icases (BI.persistent_entails_left (lease.srvInvAt_peerRt srv E _ _)) $$ Hli with ⟨Hli, #Hprt⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+            -- (#99 boot8) the storage facts of `srvCheckFacts`, kept from the built row (`srvBuiltRC_storage`)
+            iunfold MemberDir.srvBuiltS at Hbuilt
+            icases CorruptionCheck.srvBuiltRC_storage (by rw [hch']; rfl) $$ Hbuilt with ⟨Hbuilt, #Hst⟩
+            icases Hst with ⟨#Hai, #Hsi⟩
             ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
                 (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
                 γrn b (W64 0) at₀ (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
                 $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
-              · iunfold MemberDir.srvBuiltS at Hbuilt
-                iExactEq Hbuilt; rfl
+              · iExactEq Hbuilt; rfl
               iapply (srvStop.slot_intro srv _ E γrn γk _ rfl) $$ Hkeep
             iunfold srvMonitorCfg at Hmon
             icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-            ihave #Hoff : srvMonitorsOff srv $$ []
-            · iunfold srvMonitorsOff
+            -- (#99 boot8, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+            -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
+            -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+            have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+              ⟨by rw [hraft]; try rfl, by rw [hc0']; try rfl, by rw [hch']; try rfl, by rw [hlog']; try rfl⟩
+            ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+            · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+              iapply (CorruptionCheck.srvCheckFacts_of_dir γn
+                  (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+                  (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
+              iframe Hcci Hprt Hai Hsi
               isplitr
-              · iExactEq Hmc; rfl
+              · iPkgInit
+              iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok)
+              rw [hγn]
+              iapply (peerAddrsOk_of_facts c.net c.γ d)
               isplitr
-              · iExactEq Hmd; rfl
-              isplitr
-              · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-                isplitr
-                · iExactEq Hmf; rfl
-                iexact Hfgc
-              iExactEq Hmw; rfl
+              · iexact Hpaf
+              iexact Hnp
+            icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
+                ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hic⟩
+            · iframe Hcf HCR Hstk
             iapply HΦ'
             iright
             isplitr
@@ -756,6 +793,23 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             iexists ρ, E₀, γl
             isplitr
             · ipureintro; exact ⟨Hkc.1, trivial⟩
+            iright
+            iapply Hic
+            iintro Hstk
+            ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+            · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+                  (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+                  rfl rfl (by exact Hct) rfl HLv)
+              iframe Hcres Hstk
+              isplitr
+              · iExactEq Hmc; rfl
+              isplitr
+              · iExactEq Hmd; rfl
+              isplitr
+              · iExactEq Hmf; rfl
+              isplitr
+              · iexact Hfgc
+              iExactEq Hmw; rfl
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -763,8 +817,6 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               (W64 0), bootKVOn, γa, k0
             isplitr
             · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
-            isplitl [Hstk]
-            · iexact Hstk
             isplitr
             · iexact Hwb
             isplitl [Hsb]
@@ -773,8 +825,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · iExactEq Hserve; rfl
             isplitl [Hsv]
             · iexact Hsv
-            isplitr
-            · iexact Hoff
+            isplitl [HmonR]
+            · iexact HmonR
             isplitl [Hlgm]
             · iexact Hlgm
             isplitl [Hrc]
@@ -882,7 +934,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               isplitr
               · iexact Hpaf
               iexact Hnp
-            obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+            obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
             rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
             have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
               rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
@@ -928,7 +980,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             -- `NewServer` by the one triple's case `(gen, crashed)` (`NewServer.arm.law`), at auth off (`srvModeOk`'s
             -- crashed case: auth off only; the compactor off by `bootContract`'s ties, M3 decision 2), the key `srvKeyR ρo γm D`, the frame `R := emp` (one-spec M3,
             -- 2026-12-06: until then the crash-aware law's crash arm `specArmC_distK`); as the fresh use
-            have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
+            have hNSa : NewServer.armE.law (GF := etcdDistGF) (hG := hG)
                 (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) :=
@@ -1132,7 +1184,13 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 iexact Hnp
               iempintro
             subst hcfgv
-            iintro !> %srv %err Hres
+            -- (#99 boot8) `NewServer.armE.law`'s continuation: at the Exist answer `rb`, `NewServer`'s triple
+            iintro %rb Hwp
+            iapply HΦe
+            iintro %Φ' HΦ'
+            iapply wp_wand $$ Hwp
+            iintro %v ⟨%srv, %err, %hv, Hres⟩
+            subst hv
             -- the post: the error arm as is; on success, `isServerBuiltC` from the built part at the start point
             -- (`srvBuiltS` at `startKV _ A'`) and the stop's slot (`srvStop.slot_intro`), into
             -- `memberBuiltLK true` (its `x₀` is `startKV ρ.rd.kv A'`)
@@ -1151,8 +1209,13 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
             iunfold MemberDir.srvLeaseRun at Hlrun
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
+            icases (BI.persistent_entails_left (lease.srvInvAt_peerRt srv E _ _)) $$ Hli with ⟨Hli, #Hprt⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+            -- (#99 boot8) the storage facts of `srvCheckFacts`, kept from the built row (`srvBuiltRC_storage`)
+            iunfold MemberDir.srvBuiltS at Hbuilt
+            icases CorruptionCheck.srvBuiltRC_storage (by rw [hch']; rfl) $$ Hbuilt with ⟨Hbuilt, #Hst⟩
+            icases Hst with ⟨#Hai, #Hsi⟩
             ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
                 (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
                   (srvTrStopK γk))
@@ -1160,23 +1223,32 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
-              · iunfold MemberDir.srvBuiltS at Hbuilt
-                iExactEq Hbuilt; rfl
+              · iExactEq Hbuilt; rfl
               iapply (srvStop.slot_intro srv _ E γrn γk _ rfl) $$ Hkeep
             iunfold srvMonitorCfg at Hmon
             icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-            ihave #Hoff : srvMonitorsOff srv $$ []
-            · iunfold srvMonitorsOff
+            -- (#99 boot8, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+            -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
+            -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+            have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+              ⟨by rw [hraft]; try rfl, by rw [hc0']; try rfl, by rw [hch']; try rfl, by rw [hlog']; try rfl⟩
+            ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+            · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+              iapply (CorruptionCheck.srvCheckFacts_of_dir γn
+                  (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+                  (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
+              iframe Hcci Hprt Hai Hsi
               isplitr
-              · iExactEq Hmc; rfl
+              · iPkgInit
+              iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok)
+              rw [hγn]
+              iapply (peerAddrsOk_of_facts c.net c.γ d)
               isplitr
-              · iExactEq Hmd; rfl
-              isplitr
-              · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-                isplitr
-                · iExactEq Hmf; rfl
-                iexact Hfgc
-              iExactEq Hmw; rfl
+              · iexact Hpaf
+              iexact Hnp
+            icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
+                ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hic⟩
+            · iframe Hcf HCR Hstk
             iapply HΦ'
             iright
             isplitr
@@ -1186,6 +1258,23 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             iexists ρ, E₀, γl
             isplitr
             · ipureintro; exact ⟨Hkc.1, trivial⟩
+            iright
+            iapply Hic
+            iintro Hstk
+            ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+            · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+                  (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+                  rfl rfl (by exact Hct) rfl HLv)
+              iframe Hcres Hstk
+              isplitr
+              · iExactEq Hmc; rfl
+              isplitr
+              · iExactEq Hmd; rfl
+              isplitr
+              · iExactEq Hmf; rfl
+              isplitr
+              · iexact Hfgc
+              iExactEq Hmw; rfl
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -1193,8 +1282,6 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV ρ.rd.kv A', γa, k0
             isplitr
             · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
-            isplitl [Hstk]
-            · iexact Hstk
             isplitr
             · iexact Hwb
             isplitl [Hsb]
@@ -1203,8 +1290,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · iExactEq Hserve; rfl
             isplitl [Hsv]
             · iexact Hsv
-            isplitr
-            · iexact Hoff
+            isplitl [HmonR]
+            · iexact HmonR
             isplitl [Hlgm]
             · iexact Hlgm
             isplitl [Hrc]
@@ -1228,7 +1315,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
       iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.SetFromMap.wp_proof))
-          EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          config.ServerConfig.wp_WALDir EtcdServer.CorruptionChecker.wp_proof
+          (EtcdServer.wp_StartPool (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.1) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
           (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]
