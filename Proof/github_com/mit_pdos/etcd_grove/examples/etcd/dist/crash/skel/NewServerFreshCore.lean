@@ -1585,7 +1585,6 @@ theorem NewServer.wp_proofFreshCore
       cfg.WarningApplyDuration' (DFrac.own 1) (alarmEmpty alst d.be) true Hbuq) $$ [be HalOn]
     as %ua ⟨be, HalOn, %up, %uopts, %Hua, %Huopts, Hulate⟩
   · iframe #; iframe be HalOn
-  ihave HalOn := alarmEmpty_beOn alst d.be $$ HalOn
   (try wp_auto)
   -- the checkpointer: none, the `LeaseCheckpoint` feature off (`Hlcp`; stage B3, 2026-11-12)
   wp_apply (h21 _ _ _ (some false)) as %fe %Hfe
@@ -3371,7 +3370,7 @@ theorem NewServer.wp_proofFreshCore
     · iexact Hast
     isplitr
     · -- (I-R; G1, D67 lead 21) the write right unissued: the alarm store's reads alone, at no backend
-      iapply snap_isAlarmStoreNoRW hAG alst Halnn $$ [$Hv3apkg $HalS]
+      iapply snap_isAlarmStoreRaw hAG alst Halnn $$ [$Hv3apkg $HalS]
     isplitr
     · -- (I-L; D67 lead 24) the cluster's rows at the backend's `srvPr` (`E.PrB`), the write right unissued
       iapply snap_isClusterPRaw (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)

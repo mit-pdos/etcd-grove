@@ -341,7 +341,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
-    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗
+    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmEmpty al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
     -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)

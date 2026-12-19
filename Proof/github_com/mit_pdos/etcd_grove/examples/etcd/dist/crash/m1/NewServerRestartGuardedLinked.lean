@@ -1591,7 +1591,6 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       cfg.WarningApplyDuration' (DFrac.own 1) (alarmEmpty alst d.be) true Hbuq) $$ [be HalOn]
     as %ua ⟨be, HalOn, %up, %uopts, %Hua, %Huopts, Hulate⟩
   · iframe #; iframe be HalOn
-  ihave HalOn := alarmEmpty_beOn alst d.be $$ HalOn
   (try wp_auto)
   -- the checkpointer: none, the `LeaseCheckpoint` feature off (`Hlcp`; stage B3, 2026-11-12)
   wp_apply (h21 _ _ _ (some false)) as %fe %Hfe

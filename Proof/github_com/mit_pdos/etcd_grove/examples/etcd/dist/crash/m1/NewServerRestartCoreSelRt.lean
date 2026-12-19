@@ -1433,7 +1433,6 @@ theorem NewServer.wp_proofRCoreSelRt
       cfg.WarningApplyDuration' (DFrac.own 1) (alarmEmpty alst d.be) true Hbuq) $$ [be HalOn]
     as %ua ⟨be, HalOn, %up, %uopts, %Hua, %Huopts, Hulate⟩
   · iframe #; iframe be HalOn
-  ihave HalOn := alarmEmpty_beOn alst d.be $$ HalOn
   (try wp_auto)
   -- the checkpointer: none, the `LeaseCheckpoint` feature off (`Hlcp`; stage B3, 2026-11-12)
   wp_apply (h21 _ _ _ (some false)) as %fe %Hfe
@@ -3009,7 +3008,7 @@ theorem NewServer.wp_proofRCoreSelRt
         isplitr
         · iexact Hast
         isplitr
-        · iapply snap_isAlarmStoreNoRW hAG alst Halnn $$ [$Hv3apkg $HalS]
+        · iapply snap_isAlarmStoreRaw hAG alst Halnn $$ [$Hv3apkg $HalS]
         isplitr
         · iapply snap_isClusterPRaw (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
             (mvcc.api.mvccW d.gx) (batchLockInv γA (etcd_dist.Skel.rtMeta γ.cl tag γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))

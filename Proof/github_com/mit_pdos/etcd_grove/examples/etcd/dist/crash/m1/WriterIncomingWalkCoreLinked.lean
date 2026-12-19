@@ -1235,6 +1235,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     ρ.lw (fun _ => iprop(True)) (fun _ _ => iprop(True))
   let PkClose := incomingPk γ π0 d.P TMclose d'.γB
   isimp only [hP'] at HnPl
+  ihave HoAl := alarmEmpty_beOn al d.be $$ HoAl
   wp_apply v3alarm.AlarmStore.wp_RecoverPr al d.be abl sfv.lg d'.be d'.γB d.P
       (mvcc.api.mvccW d'.gx) PkClose (1 : Qp).half
       (fun n => n ≠ mvcc.leaseName) ((backend.rbData d.P D).insert go!"lease" lb) [] PrClose (by decide)
@@ -1565,7 +1566,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
       (alarmEmpty al d'.be) true hbuq
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
-  ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
   let ChClose := {srvApi.srvChan (GF := etcdDistGF) (snapγ γ π0 d'.γB) ρ.lw with loan := true}
   ihave Hube : iprop(∀ (E1 : apply.AEnv etcdDistGF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 ChClose opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗

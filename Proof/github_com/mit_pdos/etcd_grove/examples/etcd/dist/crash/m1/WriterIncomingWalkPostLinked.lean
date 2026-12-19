@@ -100,7 +100,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
     backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗
-    backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗ E.RD ∗
+    backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmEmpty al d'.be ∗ E.RD ∗
     (∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 (C (snapγ γ π0 d'.γB)) opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 (C (snapγ γ π0 d'.γB)) up' opts' ∗
