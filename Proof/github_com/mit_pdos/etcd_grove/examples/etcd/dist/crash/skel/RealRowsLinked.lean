@@ -923,9 +923,10 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
   · iExactEq Hwr; rfl
   iexact Hd'
 
+omit [π : NetProtoGS] in
+attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable in
 /-- I-W, I-F. WAL existence at an image. (#99 walx, 2026-12-19: moved here from `RestartWalLinked.lean`, unchanged,
 so that `hyps` passes it to `newServer_law_image`'s `hEx`.) -/
-attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable in
 theorem restart_wal_exist (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hc : (member c d bl i a).cfgOk cfg) :
     walR.Exist.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) cfg := by

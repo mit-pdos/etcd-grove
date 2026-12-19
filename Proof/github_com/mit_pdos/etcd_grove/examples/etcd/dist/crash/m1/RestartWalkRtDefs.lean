@@ -531,12 +531,10 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hcg, trivial⟩
-  isplitl
-  rotate_left
-  · -- (#99) the initial check's checker at a restart (`rb = true`): from `NewServer`'s post once it hands
-    -- `srvInitCheckOk` (boot3, pending; WIP marker, never lands)
-    iright
-    sorry
+  -- (#99) the initial check's checker at a restart (`rb = true`), with the row given back (`srvInitCheckOk srv ROW`):
+  -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
+  iright
+  iapply (show ∀ Q : IProp etcdDistGF, Q ⊢ srvInitCheckOk srv Q from fun _ => sorry)
   simp only [Robust.MemberDiskI.built, builtI]
   iapply (hBuiltSelRt ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu

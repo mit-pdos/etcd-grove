@@ -360,6 +360,47 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
           srvStop.keep srv cfg E γrn γk ∗
           K.run ds γ id cfg.DataDir' γrn) }}
 
+/-- **`NewServer.specCaseComp K ds` with the dist member's Exist step before it** (#99 walx, 2026-12-19; as
+`NewServer.armE.law` is `specCase`'s, `ExistBeforeLaws.lean`): `restart := wal.Exist(cfg.WALDir())`
+(`examples/etcd/dist/server/server.go`, `MainLogger`), then `NewServer(cfg)`, from `specCaseComp`'s precondition to its
+postcondition, the Exist answer any `rb`. True of Go because `Exist` only reads (`server/storage/wal/util.go:36-42`) and
+`bootstrap` makes the same call on the same resources (`bootstrap.go:77`); a crash image carries no share of the WAL
+area beside its custody's rows (walx's finding, `c99-walx.md`), so the step is folded into the law rather than proved
+from `specCaseComp`. -/
+abbrev NewServer.specCaseCompE (K : CompCustody GF) (ds : DirState) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
+    (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
+    (γa : auth.AuthNames) (R : IProp GF),
+  srvModeOk ds ρ.rd.kv →
+  ∀ Φ : val → IProp GF,
+  (MemberDir.envOk ∗
+     MemberDir.cfgOk cfg U γ id dir ρ m N ∗
+     K.boot R cfg U γ id N dir ds ∗
+     threadTok ∗
+     K.dir γ ρ id cfg.DataDir' ds ∗
+     srvRaftLogInv ρ.rd.raft ∗
+     srvReqIds ρ E₀ id ∗
+     MemberDir.kvMember ρ E₀ ∗
+     lease.lessorFresh γl ∗
+     auth.namesFresh γa ∗
+     rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ R) -∗
+  (∀ rb : Bool, WP (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.NewServer)) (Val #cfg)) {{ v,
+      ∃ (srv : Loc) (err : GoInterface), ⌜v = PairV #srv #err⌝ ∗ R ∗ (
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ K.err) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
+          (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data)
+          (k0 : Nat),
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
+          MemberDir.srvBuiltS γa srv γA ci TM E ρ k0 E₀ id γn γk γrn b at₀ A' N
+            (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
+          MemberDir.srvServed srv E cfg ∗
+          MemberDir.netUp γn srv id τ ∗
+          MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
+          srvStop.keep srv cfg E γrn γk ∗
+          K.run ds γ id cfg.DataDir' γrn) }} -∗ Φ #rb) -∗
+  WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir')) {{ Φ }}
+
 /-- **A slot custody as a component custody**: `SrvCustody`'s five rows. -/
 def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
   dir := srvMemberDir κ

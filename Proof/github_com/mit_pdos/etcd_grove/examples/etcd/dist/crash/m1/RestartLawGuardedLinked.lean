@@ -363,12 +363,10 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
       (by rw [hraft]; rfl) (hcg.2.2.2.2.2.2.1.symm.trans hrlog) (by rw [hraft, hc0']; exact Int.le_refl _)
       (by rw [hraft]; rfl), trivial⟩
-  isplitl
-  rotate_left
-  · -- (#99) the initial check's checker at a restart (`rb = true`): from `NewServer`'s post once it hands
-    -- `srvInitCheckOk` (boot3, pending)
-    iright
-    sorry
+  -- (#99) the initial check's checker at a restart (`rb = true`), with the row given back (`srvInitCheckOk srv ROW`):
+  -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
+  iright
+  iapply (show ∀ Q : IProp etcdDistGF, Q ⊢ srvInitCheckOk srv Q from fun _ => sorry)
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright

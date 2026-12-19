@@ -85,7 +85,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L)) :
     newServerR.law RP c d boot i
@@ -100,7 +100,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf Hcode
   iunfold server.MainLogger.nsStepC
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   iunfold compCodeX at Hcode
   icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai, Hdir, #Hsrl, Hids, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
@@ -151,7 +151,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitr
     · iexact Hpaf
     iexact Hnp
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
     rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
@@ -200,25 +200,14 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   rw [← hdd]
   -- `NewServer` by `specCaseComp` at `compK n` and the image `w'` (the frame `R := emp`), at raft's names
   -- `ρ.rd.raft.raft`, as `member_crash_boot`'s use of `hNSC` (the configuration explicit, then `generalize`)
-  (try wp_auto)
-  rw [show memberCfg
-        { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
-          CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-          CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
-        (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
-      memberCfg
-        { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
-          Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
-          Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
-        (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
   have wpNS2 := hSC ⟨fl, lctx, nh, gs, th, cr⟩ N.c n w' (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
           Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+          CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+          CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', Auth' := false } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
@@ -228,9 +217,11 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
             Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-            CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+            CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+            CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', Auth' := false } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-  iapply wpNS2 $$ [Htok Hdr Hids Hkv Hlh Hls Hγa]
+  iapply (wpNS2 Φe) $$ [Htok Hdr Hids Hkv Hlh Hls Hγa]
   · subst hcfgv
     isplitr
     · iapply (MemberDir.envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk)
@@ -310,7 +301,13 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       iexact Hnp
     iempintro
   subst hcfgv
-  iintro !> %srv %err Hres
+  -- (#99 walx, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` answered `rb` (`specCaseCompE`); then `NewServer`
+  iintro %rb Hwp
+  iapply HΦe
+  iintro %Φ' HΦ'
+  iapply wp_wand $$ Hwp
+  iintro %v ⟨%srv, %err, %hv, Hres⟩
+  subst hv
   -- the post (as `member_crash_boot`'s restart arm): the error arm as is; on success, `isServerBuiltC` and the
   -- stop's slot into `memberBuiltLK true`; `K.run` (the WAL handle shot) dropped
   icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk', %τ,
@@ -343,17 +340,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
-    isplitr
-    · iExactEq Hmc; rfl
-    isplitr
-    · iExactEq Hmd; rfl
-    isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
-    iExactEq Hmw; rfl
+  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's monitors are
+    -- `srvMonitorsRun`'s running case, from `NewServer`'s `srvCorruptRaw` (pending; WIP marker, never lands)
+    sorry
   iapply HΦ'
   iright
   isplitr
@@ -363,6 +352,18 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hnm.1, trivial⟩
+  -- (#99) `Exist`'s answer: `false`, the row as is; `true`, the initial check's checker with the row given back
+  -- (`srvInitCheckOk`, from `NewServer`'s `srvCorruptRaw`: pending; WIP marker, never lands)
+  have hwip : ∀ Q : IProp etcdDistGF, Q ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk srv Q := by
+    intro Q
+    cases rb
+    · iintro HQ
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexact HQ
+    · sorry
+  iapply hwip
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -382,7 +383,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   isplitl [Hsv]
   · iexact Hsv
   isplitr
-  · iexact Hoff
+  · iapply (srvMonitorsRun_of_off srv E ρ.rd) $$ Hoff
   isplitl [Hlgm]
   · iexact Hlgm
   isplitl [Hrc]
@@ -419,7 +420,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L)) :
     newServerF.law c d boot i
@@ -434,7 +435,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf Hcode
   iunfold server.MainLogger.nsStepC
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   iunfold compCode at Hcode
   icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai, Hdir, #Hsrl, Hids, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
@@ -484,7 +485,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     isplitr
     · iexact Hpaf
     iexact Hnp
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
     rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
@@ -533,25 +534,14 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   rw [← hdd]
   -- `NewServer` by `specCaseComp` at `compK n` and the first start's contexts `cs` (the frame `R := emp`), at raft's names
   -- `ρ.rd.raft.raft`, as `member_crash_boot`'s use of `hNSC` (the configuration explicit, then `generalize`)
-  (try wp_auto)
-  rw [show memberCfg
-        { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
-          CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-          CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
-        (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
-      memberCfg
-        { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
-          Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
-          Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
-        (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
   have wpNS2 := hSCF ⟨fl, lctx, nh, gs, th, cr⟩ N.c n cs (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
           Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+          CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+          CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', Auth' := false } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
@@ -561,9 +551,11 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
             Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-            CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+            CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+            CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck', Auth' := false } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-  iapply wpNS2 $$ [Htok Hdir Hids Hkv Hlh Hls Hγa]
+  iapply (wpNS2 Φe) $$ [Htok Hdir Hids Hkv Hlh Hls Hγa]
   · subst hcfgv
     isplitr
     · iapply (MemberDir.envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk)
@@ -640,7 +632,13 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       iexact Hnp
     iempintro
   subst hcfgv
-  iintro !> %srv %err Hres
+  -- (#99 walx, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` answered `rb` (`specCaseCompE`); then `NewServer`
+  iintro %rb Hwp
+  iapply HΦe
+  iintro %Φ' HΦ'
+  iapply wp_wand $$ Hwp
+  iintro %v ⟨%srv, %err, %hv, Hres⟩
+  subst hv
   -- the post (as the image arm's): the error arm as is; on success, `isServerBuiltC` and the
   -- stop's slot into `memberBuiltLK true`; `K.run` (the WAL handle shot) dropped
   icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk', %τ,
@@ -673,17 +671,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
-    isplitr
-    · iExactEq Hmc; rfl
-    isplitr
-    · iExactEq Hmd; rfl
-    isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
-    iExactEq Hmw; rfl
+  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's monitors are
+    -- `srvMonitorsRun`'s running case, from `NewServer`'s `srvCorruptRaw` (pending; WIP marker, never lands)
+    sorry
   iapply HΦ'
   iright
   isplitr
@@ -693,6 +683,18 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hnm.1, trivial⟩
+  -- (#99) `Exist`'s answer: `false`, the row as is; `true`, the initial check's checker with the row given back
+  -- (`srvInitCheckOk`, from `NewServer`'s `srvCorruptRaw`: pending; WIP marker, never lands)
+  have hwip : ∀ Q : IProp etcdDistGF, Q ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk srv Q := by
+    intro Q
+    cases rb
+    · iintro HQ
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexact HQ
+    · sorry
+  iapply hwip
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -712,7 +714,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   isplitl [Hsv]
   · iexact Hsv
   isplitr
-  · iexact Hoff
+  · iapply (srvMonitorsRun_of_off srv E ρ.rd) $$ Hoff
   isplitl [Hlgm]
   · iexact Hlgm
   isplitl [Hrc]
@@ -790,10 +792,10 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
     (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
