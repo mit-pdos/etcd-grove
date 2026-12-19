@@ -369,6 +369,57 @@ theorem tmpGate_access [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
   ihave #Hrow := tmpGate_active L J γl γ N $$ [$Hi $Ho]
   iapply defragTmp_access L R sd J q γ N ne hN hdis $$ [$Hsh $Hp $Hrow]
 
+/-- The crash arm returns a usable CreateTemp ticket. The names themselves
+stay in the invariant from the instant the prefix publishes the directory. -/
+def tmpCell (L : GooseLocalGS GF) (sd : GoString) : IProp GF :=
+  iprop(∃ (R : Roots) (q qc : Qp) (J : Ino) (γ : GName),
+    osInv (L := L) ∗ osSharedInv (L := L) R ∗ osPathS (L := L) R sd (.own q) J ∗
+    osCallPerm (L := L) (callKey R sd) qc ∗ inv defragTmpN (tmpRow L J γ) ∗
+    ghostVar γ (1 : Qp).half (none : Option (GoString × NamesH)))
+
+/-- The prefix can change the history as it cleans up. It supplies the
+final names at its pinned inode to the continuation exactly once. -/
+def tmpPublish (L : GooseLocalGS GF) (sd : GoString) (J : Ino) (γl : GName) : IProp GF :=
+  iprop(∀ (E : CoPset) (h : NamesH), ⌜↑defragTmpN ⊆ E⌝ -∗
+    dghostVar γl (.own (1 : Qp).half) false -∗ snapPart L J (.only defragTmpList) 1 h ={E}=∗
+      dghostVar γl .discard true ∗ tmpCell L sd)
+
+/-- Register the reader before cleanup. Split off path and call shares
+at the allocation site, leaving the rest for the snapshot directory.
+Publication consumes the final temporary names and returns only the
+capability needed for the first attempt. -/
+theorem tmpGate_prepare [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
+    (L : GooseLocalGS GF) (R : Roots) (sd : GoString) (J : Ino) (q qc : Qp)
+    (γl : GName) (ne : FsNoErrAll) (E : CoPset) :
+    osInv (L := L) ∗ osSharedInv (L := L) R ∗ osPathS (L := L) R sd (.own q) J ∗
+      osCallPerm (L := L) (callKey R sd) qc ∗ dghostVar γl (.own 1) false ⊢ |={E}=>
+      osPathS (L := L) R sd (.own q.half) J ∗ osCallPerm (L := L) (callKey R sd) qc.half ∗
+      (dghostVar γl .discard true -∗ snapCrash.tmpAccess L sd) ∗
+      dghostVar γl (.own (1 : Qp).half) false ∗ tmpPublish L sd J γl := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  iintro ⟨#Hos, #Hsh, Hp, Hc, Hl⟩
+  imod tmpGate_alloc L J γl defragTmpN E $$ Hl with ⟨%γ, #Hi, Hl, Hg⟩
+  have hp := (osPathS_frac (L := L) R sd q.half q.half J).1
+  have hc := (osCallPerm_split (L := L) (callKey R sd) qc.half qc.half).1
+  rw [Qp.half_add_half] at hp hc
+  icases hp $$ Hp with ⟨Hp, Hp'⟩
+  icases hc $$ Hc with ⟨Hc, Hc'⟩
+  have hp' := (osPathS_frac (L := L) R sd q.half.half q.half.half J).1
+  rw [Qp.half_add_half] at hp'
+  icases hp' $$ Hp' with ⟨Hp', Hread⟩
+  imodintro; iframe Hp Hc Hl
+  isplitl [Hread]
+  · iapply tmpGate_access L R sd J _ γl γ defragTmpN ne defragTmpN_snap defragTmpN_shared
+      $$ [$Hsh $Hread $Hi]
+  iunfold tmpPublish
+  iintro %F %h %hF Hl Hnames
+  imod tmpGate_open L J γl γ defragTmpN F hF h $$ [$Hi $Hl $Hg $Hnames] with ⟨#Ho, Hticket⟩
+  ihave #Hrow := tmpGate_active L J γl γ defragTmpN $$ [$Hi $Ho]
+  imodintro; iframe Ho
+  iunfold tmpCell
+  iexists R, q.half.half, qc.half, J, γ
+  iframe Hos Hsh Hp' Hc' Hrow Hticket
+
 /-- Recover the ordinary snapshot directory from independently updated
 claims. The new generation already has the raw claim on the entire
 directory. The old shares prove the missing facts about its contents. -/
