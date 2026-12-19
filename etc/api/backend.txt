@@ -146,7 +146,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.KeepOpen
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
-importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpCell
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.SwapLawsK
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag

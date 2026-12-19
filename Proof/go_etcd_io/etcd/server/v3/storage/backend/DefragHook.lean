@@ -26,6 +26,7 @@ synced to `(Dc, Dc)`); `swap_liveK`, after `Open` returns, allocates the new gen
 (the crash form of `swap_advance`); `swap_back_ownM` is `swap_back_own` in either mode (for 3b's catch-up error path).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpCell
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SwapLawsK
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
@@ -165,7 +166,8 @@ def dfHookK (γ : BNames) (dbp : GoString) (J : Ino) (U : IProp GF) : IProp GF :
   iprop(∃ Receipt : Ino → Data → Gen → Qp → IProp GF,
     (∀ (src : GoString) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF),
       dfMoveLaw γ Dc gd qo Fm Qm -∗ U -∗
-      renStep src dbp γ.db none (some (1 : Qp).half) J Fm (fun i => iprop(Qm i ∗ Receipt i Dc gd qo))) ∗
+      renStep src dbp γ.db none (some (1 : Qp).half) J Fm (fun i => iprop(Qm i ∗ Receipt i Dc gd qo))
+        (M := osAuMask ∖ ↑tmpN)) ∗
     dfSyncStep γ dbp J U Receipt)
 
 /-- **What `finishDefrag` takes of the path claim, by the mode**: plain, the whole claim on `dbp` (`bPathQ` at `1`);
