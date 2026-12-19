@@ -16,6 +16,9 @@ definitions only. Lean-first.
 * `hkvReqRev R`: the revision the handler reads from a request's body (`json.Unmarshal` into a zero
   `HashKVRequest`, `etcdserverpb.hkvDecode`).
 * `hkvBodyOk Hk R w`: a `200`'s body at `hkvPath` is `hkvJson x` of an answer with `□ Hk (hkvReqRev R) x`.
+* `hkvErrOk err`: a peer request's error, as the checker logs and walks it (`http.errStrOk`, and `errors.Is` against
+  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors are such errors (NOT
+  PROVED, a hypothesis pending E).
 * `hkvProtoContent P Hk` (the client's law of a protocol): every `200` at `hkvPath` has such a body.
   `hkvProtoOkC P Hk` (the handler's, `hkvProtoOk` with the `200` narrowed to `hkvBodyOk`): the protocol admits
   the handler's `405`/`400`/`412` with any body and a `200` with a content body. `hkvReqAdmit P`: the
@@ -26,6 +29,9 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVHandlerDefs
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonDecHashKV
 public import Net.Proof.models_lab.jsoncodec.DecInt
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
+public import Perennial.Proof.errors.Base
+public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 
 @[expose] public section
 
@@ -42,44 +48,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 
 section pure
 variable [GooseExts]
-
-/-- **What the checker reads of a peer's `HashKVResponse`**: `Header.Revision` (`cur`), `Hash`,
-`CompactRevision`, `HashRevision`. -/
-structure HkvAnsM where
-  cur : w64
-  hash : w32
-  crev : w64
-  hrev : w64
-
-/-- The answer of a response `v` with header `h`. -/
-def hkvAnsOf (v : etcdserverpb.HashKVResponse) (h : etcdserverpb.ResponseHeader) : HkvAnsM :=
-  ⟨h.Revision', v.Hash', v.CompactRevision', v.HashRevision'⟩
-
-/-- A member `"key":value` (a plain key, written as it is). -/
-def hkvJMember (k v : List w8) : List w8 := [W8 34] ++ k ++ [W8 34, W8 58] ++ v
-
-/-- An object of its members, in order (`{`, members separated by `,`, `}`). -/
-def hkvJObj (ms : List (List w8 × List w8)) : List w8 :=
-  [W8 123] ++ List.intercalate [W8 44] (ms.map fun m => hkvJMember m.1 m.2) ++ [W8 125]
-
-/-- An `int64` field with `omitempty`: absent at `0`. -/
-def hkvOptI (k : List w8) (x : w64) : List (List w8 × List w8) :=
-  if x = W64 0 then [] else [(k, models_lab.jsoncodec.decI64 x)]
-
-/-- A `uint32` field with `omitempty`: absent at `0`. -/
-def hkvOptU32 (k : List w8) (x : w32) : List (List w8 × List w8) :=
-  if x = W32 0 then [] else [(k, models_lab.jsoncodec.decNat x.toNat)]
-
-/-- **The bytes of the handler's response** (see the file header): `{"header":{"revision":R},"hash":H,
-"compact_revision":C,"hash_revision":V}`, each number field absent at `0`. -/
-def hkvJson (x : HkvAnsM) : List w8 :=
-  hkvJObj ([(go!"header", hkvJObj (hkvOptI go!"revision" x.cur))] ++
-    hkvOptU32 go!"hash" x.hash ++ hkvOptI go!"compact_revision" x.crev ++
-    hkvOptI go!"hash_revision" x.hrev)
-
-/-- **The bytes of `HashByRev`'s request** (`json.Marshal(&pb.HashKVRequest{Revision: rev})`): `{"revision":N}`,
-or `{}` at `0`. -/
-def hkvReqJson (rev : w64) : List w8 := hkvJObj (hkvOptI go!"revision" rev)
 
 /-- **The revision the handler reads from a request's body**: `json.Unmarshal(b, &pb.HashKVRequest{})`'s
 `Revision` (`etcdserverpb.hkvDecode` from `0`). -/
@@ -118,27 +86,37 @@ def hkvReqAdmit (P : http.Proto GF) : Prop :=
     (∀ kv ∈ R.hdr, kv.1 ∈ [go!"Content-Type", go!"X-Etcd-Cluster-ID"].map http.canonKey) →
     ¬ P.streamed R ∧ ∀ γk, ⊢ P.req R γk
 
-/-- **What a client of `hkvPath` needs of the host's protocol**: the request admitted and the `200`s'
-content (`hkvReqAdmit`, `hkvProtoContent`). -/
-def hkvClientOk (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
-  hkvReqAdmit P ∧ hkvProtoContent P Hk
+/-- **Every answer at `hkvPath` is shorter than `2^60` bytes** (the client's `io.ReadAll` of the body, which reads
+with no limit, needs a bound on what it reads: `io.ReadAll.spec`). The handler's bodies are a few hundred bytes
+at most (its `http.Error` messages and `hkvJson`), the server's own answers (`http.srvAnswers`) shorter. -/
+def hkvProtoLen (P : http.Proto GF) : Prop :=
+  ∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = hkvPath →
+    P.resp R γk st w ⊢ ⌜w.length < 2 ^ 60⌝
 
-/-- **What the handler writes, with the `200`'s content** (the strengthening of `hkvProtoOk`, which it
-implies but for the `200` with any body): `405`, `400`, `412` with any body, a `200` with a content body
-(`hkvBodyOk`), the handler's headers, and no streamed request at `hkvPath`. -/
+/-- **What a client of `hkvPath` needs of the host's protocol**: the request admitted, the `200`s' content and
+the answers' bound (`hkvReqAdmit`, `hkvProtoContent`, `hkvProtoLen`). -/
+def hkvClientOk (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
+  hkvReqAdmit P ∧ hkvProtoContent P Hk ∧ hkvProtoLen P
+
+/-- **What the handler writes, with the `200`'s content** (the strengthening of `hkvProtoOk`): `405`, `400`,
+`412` with any body shorter than `2^60` bytes, a `200` with a content body (`hkvBodyOk`), the handler's headers,
+and no streamed request at `hkvPath`. -/
 def hkvProtoOkC (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
-  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412]
-    [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"] ∧
+  (∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = hkvPath →
+    st ∈ [W64 405, W64 400, W64 412] → w.length < 2 ^ 60 → ⊢ P.resp R γk st w) ∧
+  (∀ (R : http.HReq) (hs : List (GoString × GoString)), R.path = hkvPath →
+    (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"].map http.canonKey) →
+    P.rhdr R hs) ∧
   (∀ (R : http.HReq) (γk : GName) (w : List w8), R.path = hkvPath →
     hkvBodyOk Hk R w ⊢ P.resp R γk (W64 200) w) ∧
   ∀ R : http.HReq, R.path = hkvPath → ¬ P.streamed R
 
-/-- `hkvProtoOkC` asks less of a protocol than `hkvProtoOk` (a `200` only with a content body), so a handler
-proved under it serves every protocol `hkvProtoOk`'s did. -/
+/-- `hkvProtoOkC` asks less of a protocol than `hkvProtoOk` (bounded bodies, a `200` only with a content
+body), so a handler proved under it serves every protocol `hkvProtoOk`'s did. -/
 theorem hkvProtoOkC_of_hkvProtoOk (P : http.Proto GF) (Hk : HkvAns GF) (h : hkvProtoOk P) :
     hkvProtoOkC P Hk := by
   obtain ⟨⟨hs, hh⟩, hn⟩ := h
-  refine ⟨⟨fun R γk st w hp hst => hs R γk st w hp (List.mem_append_left [W64 200] hst), hh⟩, ?_, hn⟩
+  refine ⟨fun R γk st w hp hst _ => hs R γk st w hp (List.mem_append_left [W64 200] hst), hh, ?_, hn⟩
   intro R γk w hp
   iintro -
   iapply (hs R γk (W64 200) w hp (by simp))
@@ -159,6 +137,40 @@ instance hkvPeersOk_persistent (U : w64 → Option (List GoString)) (me : w64) (
     Persistent (hkvPeersOk U me Hk) := by
   unfold hkvPeersOk; infer_instance
 
+/-- **`errors.Is(err, x)` can run for every `rpctypes.EtcdError` value `x`** (persistent): `err`'s error tree `S`,
+with relations `I`, `U` for its `Is` and `Unwrap` (`errorWalkTree`), in which `x` is a comparable target
+(`ComparableTarget`: every error of the tree of `EtcdError`'s type holds an `EtcdError`). `InitialCheck` calls
+`errors.Is(p.err, rpctypes.ErrFutureRev)` (`ErrCompacted`, `ErrClusterIDMismatch`), `EtcdError` values. -/
+def hkvEtcdIsOk (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+    ∃ (S : GoInterface → Prop) (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoInterface → Prop),
+      ⌜S err ∧ _root_.Perennial.errors.ComparableTarget (GF := GF) S
+        (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)⌝ ∗
+      _root_.Perennial.errors.errorWalkTree (GF := GF) S I U
+        (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x))
+
+instance hkvEtcdIsOk_persistent (err : GoInterface) : Persistent (hkvEtcdIsOk (GF := GF) err) := by
+  unfold hkvEtcdIsOk; infer_instance
+
+/-- **A peer request's error, as the checker uses it** (persistent): its `Error()` returns and its tree is walkable
+for pointer targets (`http.errStrOk`: `zap.Error`), and for `rpctypes.EtcdError` targets (`hkvEtcdIsOk`:
+`InitialCheck`'s `errors.Is`). -/
+def hkvErrOk (err : GoInterface) : IProp GF := iprop(http.errStrOk err ∗ hkvEtcdIsOk err)
+
+instance hkvErrOk_persistent (err : GoInterface) : Persistent (hkvErrOk (GF := GF) err) := by
+  unfold hkvErrOk; infer_instance
+
+/-- **net/http's errors have no `rpctypes.EtcdError` in their trees** (#99, the lead and E, 2026-12-19; NOT
+PROVED: a law over the opaque `http.transportErr` and `http.readErrOf`, which state no law of their trees,
+`Proof/net/http/Boundary.lean`; `HashByRev.wp_proof` takes it as a hypothesis, and nothing links over it until E
+rules). An error `Client.Do` returns for a request of context `ctx`, or a `Read` of a response body `rd` returns,
+is walkable for `EtcdError` targets. Go evidence: `examples/premisefix/transporterrtree` (connection refused, a
+deadline and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad host: no `EtcdError` in the
+tree, `errors.As`). -/
+def transportErrEtcdTree.law : Prop :=
+  (∀ (ctx : GoInterfaceOk) (err : GoInterface), http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err) ∧
+  ∀ (rd err : GoInterface), http.readErrOf (GF := GF) rd err ⊢ hkvEtcdIsOk err
+
 /-- **A received answer** (`HashByRev`'s success): a fresh response `r` (owned) whose `Header` is set (owned),
 with `□ Hk rev` of its answer. What `InitialCheck` (`p.resp.Header.MemberId`) and `PeriodicCheck`
 (`p.resp.Header.Revision`) dereference, and what they compare. -/
@@ -168,14 +180,13 @@ def hkvRespRcvd (Hk : HkvAns GF) (rev : w64) (r : Loc) : IProp GF :=
 
 /-- **An entry of `getPeerHashKVs`'s result** at `l`: a peer `pid ≠ me` of the URL map `U`, its URLs `us`
 (the `eps` slice, read-only), and either a received answer of `pid` at `rev` (`resp ≠ nil`, `err` nil) or no
-response and a non-nil error whose `Error()`, `Unwrap` and `Is` return (`http.errStrOk`: what `zap.Error` and
-`errors.Is` ask). -/
+response and a non-nil error the checker can log and walk (`hkvErrOk`). -/
 def hkvPeerEntry (U : w64 → Option (List GoString)) (me : w64) (Hk : w64 → HkvAns GF) (rev : w64)
     (l : Loc) : IProp GF :=
   iprop(∃ (p : go_etcd_io.etcd.server.v3.etcdserver.peerHashKVResp) (us : List GoString),
     l ↦ p ∗ p.peerInfo'.eps' ↦*□ us ∗ ⌜U p.peerInfo'.id' = some us ∧ p.peerInfo'.id' ≠ me⌝ ∗
     ((⌜p.err' = GoInterface.nil⌝ ∗ hkvRespRcvd (Hk p.peerInfo'.id') rev p.resp') ∨
-     (⌜p.resp' = null ∧ p.err' ≠ GoInterface.nil⌝ ∗ http.errStrOk p.err')))
+     (⌜p.resp' = null ∧ p.err' ≠ GoInterface.nil⌝ ∗ hkvErrOk p.err')))
 
 end defs
 
