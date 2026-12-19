@@ -347,7 +347,7 @@ theorem leaseMembers_of (d : Deployment) (Hd : d.WellFormed) (c : ClusterNames) 
   iexists memberId (go!"http://" ++ m.peer) d.token
   rw [show (c.view on).ls = c.ls from rfl]
   isplitl []
-  · iexact Ha
+  · iapply callerAddrAt_of_addr $$ Ha
   · iexact Hs
 
 /-- **A lease workload's share** (kinds 7-9), from every member's `leaseMember` at a view with the lease mode its

@@ -138,6 +138,7 @@ theorem leaseUserAt_of_userCli [π : NetProtoGS] (cl : Loc) (addr : GoString) (V
   iexists lp
   iunfold leaseUserAt
   iunfold view.leaseClientAt
+  ihave #Hcall := callerAddrAt_of_addr addr Γ mid $$ Ha
   iframe #
   ipureintro; exact Htok
 
