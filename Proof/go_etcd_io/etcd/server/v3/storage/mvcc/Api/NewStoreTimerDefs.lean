@@ -253,18 +253,7 @@ allowing the remaining `quarter` to stay live inside `TimerSlot` during resumed 
 abbrev mvcc.store.compactLockfree.specQ : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (cp : Int) (P : IProp GF) (hk : Option val)
     (Pre Q Post : IProp GF) (dq : DFrac) (X Y : IProp GF) (q : Qp),
-  mvcc.storeCmp γ → cp < sint.Z rev → 1 ≤ sint.Z rev →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.isStore s γ ∗ mvcc.muInvLag s γ (sint.Z rev) cp ∗ mvcc.compactRightR s γ (sint.Z rev) ∗
-      mvcc.crevPermAt γ (sint.Z rev) ∗
-      mvcc.lockCtxM γ P hk Pre Q Post dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗
-      ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
-    (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"compactLockfree")) (Val #rev))
-  {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err); mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗
-      ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q ∗ ⌜err = GoInterface.nil⌝ ∗
-      mvcc.muInvAt s γ 1 (sint.Z rev) ∗ mvcc.compactRightR s γ (sint.Z rev) ∗
-      mvcc.crevLb γ.idx (sint.Z rev) ∗ Post ∗
-      mvcc.compactChan ch (mvcc.compactDone s γ (sint.Z rev)) ∗ mvcc.lagTok γ (sint.Z rev) cp ∗ Y }}
+    mvcc.store.compactLockfree.atShare s γ rev cp P hk Pre Q Post dq X Y q
 
 /-- Caller's atomic handoff at `NewStore`'s `restoreDone` (`writerReg_allocP` + `writerInv`):
 opens the caller's pre-writer timer invariant (from `⊤` to `E`), releases `preNewImageWit d D`

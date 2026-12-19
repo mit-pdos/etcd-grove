@@ -65,7 +65,7 @@ theorem apply.newQuotaApplierV3.wp_withQuota
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, #HCmp⟩
+    #HApply, #HCmp, #HAlarmG⟩
   iunfold apply.applierSpec
   iexists ⟨go.GoType.PointerType quotaApplierV3.ty, #p⟩
   isplitr
@@ -370,6 +370,7 @@ theorem apply.newQuotaApplierV3.wp_withQuota
       iapply apply.adminPass_wrap E.authMode c (.quota c) rq rfl $$ Hadm
     · iright
       iexact Hrej
+  isplitr
   · -- `Compaction`: the inner applier's (promoted)
     iunfold apply.cmpTriple
     iunfold apply.cmpTriple at HCmp
@@ -398,6 +399,22 @@ theorem apply.newQuotaApplierV3.wp_withQuota
       · iexact Hc
       · iexact Hans
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
+  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
+    iunfold apply.alarmGetTriple
+    imodintro
+    iintro %r %am %rs %Hget
+    imodintro
+    iintro %Φ' Hpre HΦ'
+    rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty) (m := go!"Alarm")]
+    wp_call
+    wp_auto
+    iunfold apply.alarmGetTriple at HAlarmG
+    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
+    · iexact Hpre
+    inext
+    iintro %resp %err Hpost
+    iapply HΦ'
+    iexact Hpost
 
 theorem apply.newQuotaApplierV3.wp_proof
     (hNBQ : storage.NewBackendQuota.spec (GF := GF) (hG := hG))

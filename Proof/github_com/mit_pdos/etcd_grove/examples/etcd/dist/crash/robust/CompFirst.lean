@@ -618,8 +618,9 @@ gap 2) and the first start's protocol state (`slotProtoF`), at a well-formed dep
 bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_first.law`. -/
 theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hWA : compWalA_first.law (memberCfgD d i) P) :
-    MemberDiskI.first.law (I_comp (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) c d boot i := by
+    (hWA : compWalA_first.law (memberCfgD d i) P)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    MemberDiskI.first.law (I_comp (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) c d boot i .none Addr := by
   intro L m σ hL hm Hσ
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -641,7 +642,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   unfold memberShareD memberPcRD memberPcR memberGenR memberDistFacts
   rw [Hauth]
   iintro Hshare Hfs Hgs
-  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, Haddr, -⟩
   unfold Net.fsStartResG
   icases Hfs with ⟨#Hos, -, Htree⟩
   imod (compWalAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM
@@ -676,7 +677,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
     he $$ [Hnm Hsd]
   · iframe Hnm; rw [hNγd]; iexact Hsd
   imodintro
-  isplitr []
+  isplitr [Haddr]
   · isplitr [Hgs]
     · isplitl []
       · iexact Hcf

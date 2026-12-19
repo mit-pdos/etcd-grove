@@ -49,6 +49,29 @@ theorem incomingTM_freezeH [HasExt reflectExt] (fresh : Bool) (cl : Cluster) (r 
   · exact rtClaimRow_freezeH cl r lw g IrB QB hQ
   · exact freshClaimRow_freezeH cl r lw g IrB QB hQ
 
+/-- A legacy reader borrows the path. The live writer keeps the cell while
+the persistent directory pin alone justifies taking the saved snapshot. -/
+abbrev incomingTake (T : IProp GF) (P : BNames → IProp GF) (key : Option GName)
+    (s : Loc) (S : SrvStore GF) (c0 : Nat) : Prop :=
+  ∀ (γbe γlv : GName) (γB : BNames) (i J : Fs.Ino) (ai j : w64), uint.nat ai < uint.nat j → c0 < uint.nat j →
+    ⊢ £ 1 -∗ £ 1 -∗ S.Tk γB i J ai -∗ snapSaved S.γsd j -∗
+      incomingPath T P s γbe γlv S.dd J key γB -∗
+      |NC={⊤}=> incomingPath T P s γbe γlv S.dd J key γB ∗ ∃ (Dj : Data) (js isrc : Fs.Ino), S.Tkn i J j Dj ∗ □ S.img j Dj ∗
+        storage.snapHeldQ (snap.snapDBPath (config.snapDirOf S.dd) j) (1 : Qp).half js
+          (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)
+
+theorem incomingTake_of_pinned (T : IProp GF) (P : BNames → IProp GF) (k : GName)
+    (s : Loc) (S : SrvStore GF) (c0 : Nat) (ht : SrvStore.takePinned S c0) :
+    incomingTake T P (some k) s S c0 := by
+  intro γbe γlv γB i J ai j haj hc
+  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
+  isimp only [incomingPath, liveSlot] at Hpath
+  icases Hpath with ⟨#Hdir, Hcell⟩
+  imod ht γB i J ai j haj hc $$ Hlc Hlc2 Htk Hsv Hdir Hnc with ⟨Hnc, Hpost⟩
+  imodintro
+  simp only [incomingPath, liveSlot]
+  iframe Hnc Hdir Hcell Hpost
+
 end laws
 end X04
 
@@ -78,9 +101,44 @@ set_option maxHeartbeats 6000000
 variable (L : GooseLocalGS etcdDistGF)
 
 open Perennial.EtcdGrove.Robust
+/-- The same selected store drives taking and installing a snapshot.
+The choice of live slot is fixed for the lifetime of the server. -/
+abbrev pinModeOk (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
+    (γdPin γf : GName) (owner : Option GName) (δ : ApplyNames) (p : GName)
+    (key : Option GName) (Mpin : SrvLent etcdDistGF) : Prop :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), Mpin.Mem s γr nid c0 →
+    ∃ ic : Cluster → Prop,
+    let S := memberPinStore cn dep bl i L γdPin γf owner δ ic p key
+    SrvLentAtEq Mpin.Tk Mpin.Rm Mpin.Cb s γr nid S ∧
+    incomingTake (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key) key s S c0 ∧
+    S.icLaw γr.raft.raft.cl ∧ Mpin.dfSlot = key.map (pinSlot L cn dep bl i γdPin γf)
+
+theorem pinModeOk_legacy (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
+    (γdPin γf : GName) (owner : Option GName) (δ : ApplyNames) (p : GName)
+    (Mpin : SrvLent etcdDistGF) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    Mpin.memOkSI (fun S => ∃ ic : Cluster → Prop, S = memberPinStore cn dep bl i L γdPin γf owner δ ic p) →
+    pinModeOk L cn dep bl i γdPin γf owner δ p none Mpin := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro hLA s γr nid c0 hMem
+  obtain ⟨S, ⟨hEq, htake, ⟨ic, rfl⟩⟩, hic, hdfSlot⟩ := hLA s γr nid c0 hMem
+  exact ⟨ic, hEq, fun _ _ => htake, hic, hdfSlot⟩
+
+theorem pinModeOk_live (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
+    (π : NetProtoGS) (a : Inputs) (γw γd γf : GName) (owner : Option GName)
+    (δ : ApplyNames) (p : GName) (s0 : Loc) (c0 : Nat) (k : GName) :
+    pinModeOk L cn dep bl i γd γf owner δ p (some k)
+      (memberPinModeFor cn dep bl i π a L γw γd γf owner δ p s0 c0 k (pinSlot L cn dep bl i γd γf k)) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s γr nid j hMem
+  obtain ⟨heq, ht, hic⟩ := memberPin_storeFor cn dep bl i π a L γw γd γf owner δ p s0 c0 k
+    (pinSlot L cn dep bl i γd γf k) s γr nid j hMem
+  exact ⟨fun cl => cl = cn.γ.cl, heq, incomingTake_of_pinned _ _ k s _ j ht, hic, rfl⟩
+
 /-- Applying a snapshot at a pinned member. The preceding generation may
 have a different metadata family from that of the new writer. -/
-abbrev applyAllPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+abbrev applyAllPinnedLaw (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] : Prop :=
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -153,7 +211,7 @@ abbrev applyAllPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.sto
     (hOnPlain : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := etcdDistGF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := etcdDistGF) (hG := hG))
     (Mpin : SrvLent etcdDistGF)
-    (hLA : Mpin.memOkSI (fun S => ∃ ic : Cluster → Prop, S = memberPinStore cn dep bl i L γdPin γf owner δ ic p))
+    (hLA : pinModeOk L cn dep bl i γdPin γf owner δ p key Mpin)
     (hHn : Mpin.Hn = floorNz γf)
     (TMo : TMFam etcdDistGF) (TMoh : ApplyNames → TMFam etcdDistGF)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp etcdDistGF) (E : apply.AEnv etcdDistGF)
@@ -249,9 +307,9 @@ abbrev applyAllPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.sto
             lastTermIs A' sv.Metadata'.Term'⌝ }}
 
 set_option maxHeartbeats 12000000 in
-theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-    (hSnapshot : snapPinnedLaw L fresh) : applyAllPinnedLaw L fresh := by
+    (hSnapshot : snapPinnedLaw L fresh key) : applyAllPinnedLaw L fresh key := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cn dep bl i γdPin γf p γil gBoot owner δ hSnap Hr hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR
@@ -268,11 +326,22 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
   have hFz : ∀ cl tag, tmFreezeLawH (GF := etcdDistGF) cl (TMt cl tag) (CIPc cl) (TMht cl tag) :=
     fun cl tag => incomingTM_freezeH fresh cl tag ρ.lw gBoot IrIn QIn (fun _ => metaTMR_Q_true)
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
-  obtain ⟨S, ⟨hEq, htake, hinst⟩, hic⟩ := hLA s γr nid γn.commit0 hMem
-  obtain ⟨ic, rfl⟩ := hinst
-  let S := memberPinStore cn dep bl i L γdPin γf owner δ ic p
+  obtain ⟨ic, hEq, htake, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
+  let S := memberPinStore cn dep bl i L γdPin γf owner δ ic p key
   obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
-  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
+  have hpathEq : ∀ (s : Loc) (γbe γlv : GName) (B : backend.BNames) (dd : GoString) (J : Fs.Ino),
+      Mpin.pathAt s γbe γlv B dd J =
+        incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key) s γbe γlv dd J key B := by
+    intros
+    unfold SrvLent.pathAt
+    rw [hdfSlot]
+    cases key <;> rfl
+  have hoffEq : ∀ γbe, Mpin.offAt γbe = incomingOff (GF := etcdDistGF) γbe key := by
+    intro γbe
+    unfold SrvLent.offAt
+    rw [hdfSlot]
+    cases key <;> rfl
+  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, hpathEq, hoffEq]
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>
@@ -331,7 +400,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
     letI := srvStor (GF := etcdDistGF) γr.raft.raft
     iapply (nodeSnapLocal_elem γr.raft.raft.cl nid γd (by rw [Hsloc'.1]; exact hsl))
     iexact Hsloc
-  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0⟩
+  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #HdfOff, #Hbf0, HTk0⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
   subst Hale
@@ -353,7 +422,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
   wp_auto_lc 2
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  have ht := htake d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
+  have ht := htake E.γbe E.γlv d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
   rw [HddS'] at ht
   imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hpath Hnc
     with ⟨Hnc, Hpath, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
@@ -535,7 +604,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
     isplitl
     · rw [hxm]; iexact HkaL
     ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
-  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ HKV Hka
+  imod srvApplyKVOn_appliedPub Hp s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
   · iframe HRS HA'
@@ -593,22 +662,28 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
   ihave #Hro1 := srvSnapROL_succ Mpin.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
+  ihave #HdfOff' : incomingOff (GF := etcdDistGF) E'.γbe key $$ []
+  · rw [beSucc_γbe hbs]; iexact HdfOff
+  ihave Hpath : incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key)
+      s E'.γbe E'.γlv cfg.DataDir' J' key d'.γB $$ [Hpath]
+  · rw [beSucc_γbe hbs, beSucc_γlv hbs]; iexact Hpath
   ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ ⌜γr.kv.lm = .revocable → Mpin.rowOk E'.lpRow γr⌝ ∗
-      (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
+      (∃ (ino J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+      srvStopChansM (some ino) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
         (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
       backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
-      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ Mpin.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
+      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗
+      incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key) s E'.γbe E'.γlv dd J key d.γB ∗
+      incomingOff E'.γbe key ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ Mpin.Tk d.γB ino J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
     isplitr
     · ipureintro
       obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs
       rw [hE]; exact HleaseRow
     iexists is, J', d', al, cfg.DataDir'
-    iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
+    iframe Hstopc Hbo Half Hcfdd Hpath HdfOff' Hbf'
     isplitr
     · ipureintro; exact hkb'
     rw [hTk, HddS']
@@ -752,7 +827,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) [mvcc
         (try wp_auto)
         wp_if_destruct
         · -- The message belongs to the term of this apply batch.
-          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
+          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by exact True.intro) Hcursor
           (try wp_auto)
           ihave #HW' : srvWTPool E' γp $$ []
           · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, PB, hE⟩ := hbs

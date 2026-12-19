@@ -175,7 +175,7 @@ private theorem bornEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assump
     isplitl [Hα]; · iexact Hα
     ipureintro; exact hpre
   imod Hmc with -
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   icases restCB_lend c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, ⟨%hen, %hck, %hname⟩, #HpJ, Hc1, Hq, Hc⟩
@@ -190,8 +190,8 @@ private theorem bornEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assump
     iframe Hn Hpf
     iexists (BornPh.rest (some (js, hs, hs)) none)
     iframe Hv'
-    isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-    isimp only [dataBodyB]
+    isplitl [Htr]; · simp only [bornTakeRowB, BornPh.mode, BornPh.inst]; iexact Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc HK Hst
     iexists w0
     iframe HB0

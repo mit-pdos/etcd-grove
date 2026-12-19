@@ -37,15 +37,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 omit package_sem in
 /-- **The restored store's cut** (track A, 2026-11-06): at the restored log `L`, the image's entries
 `ents` cut at its records' compaction revision (`restoreImageM`'s), nothing deleted yet, the image's
-records `r` and the job's cursor at the finished record, before every entry, the tracked
-compaction's pure fact holds. -/
+records `r` and the job's cursor at the image cut, before every entry, the tracked
+compaction's pure fact holds. A resumed job starts at the scheduled cut,
+even though compactMainRev still records the finished revision. The zero
+position requires no assumption about which entries have been deleted. -/
 theorem mvcc.cmpOk_restored (L : mvcc.Log) (hb : mvcc.LogB L) (r : mvcc.CmpRecs)
     (ents : List mvcc.KvEnt) (hrec : mvcc.recsOk L r) (hpos : mvcc.recsPos r)
     (hcut : mvcc.entsCutAt L r.crev ents) :
     mvcc.snap.cmpOk L (mvcc.bucketOfEnts ents) (∅ : backend.VData) r
-      (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) := by
+      (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) := by
   have hfb := mvcc.CmpRecs.finRev_bounds L r hrec
-  refine ⟨ents, hcut, ?_, hrec, hpos, ?_, ?_, hfb.1, hfb.2, Int.le_refl _⟩
+  refine ⟨ents, hcut, ?_, hrec, hpos, ?_, ?_, Int.le_trans hfb.1 hfb.2, Int.le_refl _, hfb.2, hcut⟩
   · intro k
     simp [mvcc.snap.physLookup]
   · intro k h; simp at h
@@ -67,7 +69,7 @@ theorem mvcc.cmpTrack_restored (γ : mvcc.StoreNames) (d' : mvcc.KBReal) (hk : �
     (hcut : mvcc.entsCutAt L r.crev ents) :
     mvcc.kbVals (GF := GF) (some d') (mvcc.recBytes r.fin, mvcc.recBytes r.sched) ∅ ∗
       ghostVar γ.rcv (1 : Qp).half r.crev ∗
-      ghostVar γ.jc (1 : Qp).half (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) ∗
+      ghostVar γ.jc (1 : Qp).half ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)), ([] : List GoString)) ∗
       monoNatAuthOwn γ.rcl 1 (mvcc.crevN r.crev) ⊢
       mvcc.cmpTrack γ L (mvcc.bucketOfEnts ents) r := by
   unfold mvcc.cmpTrack
@@ -75,8 +77,10 @@ theorem mvcc.cmpTrack_restored (γ : mvcc.StoreNames) (d' : mvcc.KBReal) (hk : �
   simp only [hon, ↓reduceIte, mvcc.kbVals]
   iintro ⟨⟨Hf, Hd⟩, Hr, Hj, Hl⟩
   iframe Hf Hr Hl
-  iexists ∅, (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
-  iframe Hd Hj
+  iexists ∅, (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
+  iframe Hd
+  isplitl [Hj]
+  · iunfold mvcc.jobKeys; iexists ([] : List GoString); iframe Hj; ipureintro; simp
   ipureintro; exact mvcc.cmpOk_restored L hb r ents hrec hpos hcut
 
 

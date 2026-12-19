@@ -1230,7 +1230,9 @@ def dataRmG (c : DataN) (g : DataG) (i : w64) : IProp GF :=
 and removal facts guarded by the generation's birth mark ((a′)). -/
 def snapHandle (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) : IProp GF :=
   iprop(∃ γl γh : GName,
-    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG c g)))
+    inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γd γk γl γh (dataImgG c cl g) (dataRmG c g)) ∗
+    -- (row 6b-2, 2026-12-19) the keep's crash reader of the defragmentation names' home (`snapDirKeepR`)
+    □ (snapDirOpen γl -∗ snapCrash.tmpAccess hG.goose_localGS (config.snapDirOf c.dd)))
 
 instance snapHandle_persistent (c : DataN) (cl : DataCl GF) (g : DataG) (γk : GName) :
     Persistent (snapHandle (GF := GF) c cl g γk) := by

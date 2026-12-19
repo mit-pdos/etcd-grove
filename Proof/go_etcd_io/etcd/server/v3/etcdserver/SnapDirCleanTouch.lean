@@ -26,6 +26,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.
   [backend.FsNoErrAll]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the caller's publication capability, carried by the prefix's handle
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os.Assumptions]
@@ -119,13 +121,13 @@ theorem bootstrapSnapDirClean.touch_holds
     (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗
-        iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }}
+        iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #sd))
     {{ (err : GoInterface), RET #err;
-        iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} :=
+        iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} :=
   bootstrapSnapDirClean.touch_holdsP wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn hSync
-    hSyncAbove hStatAbove wp_Join wp_Abs wp_Close lg sd snapDirN (snapPin sd γd img Rm) (snapPin_openLaw sd γd img Rm)
-    (snapDirPre sd γd img Rm) (snapDirPre_pin sd γd img Rm)
+    hSyncAbove hStatAbove wp_Join wp_Abs wp_Close lg sd snapDirN (snapPin sd γd img Rm C) (snapPin_openLaw sd γd img Rm)
+    (snapDirPre sd γd img Rm C) (snapDirPre_pin sd γd img Rm)
 
 end proof
 

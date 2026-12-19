@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissio
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponseCodecOkLinked
 
 @[expose] public section
 
@@ -50,7 +51,8 @@ theorem apply.warnLend_law_holds : apply.warnLend.law (GF := GF) (hG := hG) :=
     pbAuthUserChangePasswordRespC_codecOk_linked, pbAuthUserGrantRoleRespC_codecOk_linked,
     pbAuthUserRevokeRoleRespC_codecOk_linked, pbAuthRoleAddRespC_codecOk_linked,
     pbAuthRoleGrantPermissionRespC_codecOk_linked, pbAuthRoleRevokePermissionRespC_codecOk_linked,
-    pbAuthRoleDeleteRespC_codecOk_linked, pbAuthenticateRespC_codecOk_linked⟩
+    pbAuthRoleDeleteRespC_codecOk_linked, pbAuthenticateRespC_codecOk_linked,
+    AlarmResponse.wp_PbModelSizeOwned⟩
 
 end linked
 

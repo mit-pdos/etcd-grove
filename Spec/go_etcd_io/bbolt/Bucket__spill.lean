@@ -5,6 +5,7 @@ cross-unit contract). Proved by U9b; used by U10 (`Commit`). Proof:
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Commit.MarkCov
 public import Spec.fmt.ErrorOk
@@ -75,7 +76,7 @@ at or above the committed mark (its mark case), and (for `Commit`'s `hwbf`) a wr
 does not become pending keeps its bytes (`allocate`'s remap keeps every `W` slot's, the frees
 change only the freelist). Its start takes `spillStartOK`
 (batch 43) and the writer's txid below `2 ^ 63` (U9x5: the new tree's `treeOK`; from the receipts). On an
-error (from `allocate`), a `fmtErrorOk` error, the freelist changed by free and allocation steps
+error (from `allocate`), a `storageErr` error, the freelist changed by free and allocation steps
 only, and either the mapping intact (`wtxW`, `wdbW`) or lost (`wtxLost`, `wdbLost`). -/
 abbrev Bucket.spill.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (w : WDb) (P : IProp GF),
@@ -95,7 +96,7 @@ abbrev Bucket.spill.spec : Prop :=
           markCov X' w.C.hwm ∧
           (∀ s ∈ bufSlots X'.t.bufs, W64 s ∈ w.fl.free ∨ w.C.hwm ≤ s) ∧
           ∀ s ∈ w.W, s ∉ pendSlots w'.fl → w'.wb s = w.wb s⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
+      (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
         ⌜w'.C = w.C ∧ w'.fl = w.fl.applySteps w.wtxid st ∧
           X'.v.pages = X.v.pages ∧ X'.t.t = X.t.t ∧ X'.rl = X.rl ∧ (X'.t.bs !! X'.rl).isSome ∧
           X'.t.mv = { X.t.mv with pgid' := X'.t.mv.pgid' }⌝ ∗

@@ -179,10 +179,11 @@ other disjuncts of `plainEntryOn` compact nothing. -/
 theorem plainEntryOn_cmpOk {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
-  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc
   · exact absurd hk (plainReqL_nonCmp _ rq hp)
   · rw [hg] at hk; cases hk
   · rw [hr] at hk; cases hk
+  · rw [hl] at hk; cases hk
   · rw [hl] at hk; cases hk
   · exfalso
     unfold apply.adminKindOk at ha
@@ -571,7 +572,7 @@ The legacy admin gate requires the KV names to permit admin entries (I-L). -/
 def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
+    ⌜envWitOk E ∧ E.Cp = kvCpAt γr⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
     ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗

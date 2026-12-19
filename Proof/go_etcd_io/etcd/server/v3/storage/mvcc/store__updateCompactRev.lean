@@ -288,7 +288,8 @@ theorem mvcc.store.updateCompactRev.wp_loan
           (fun w => mvcc.fkPutV w mvcc.schedKeyBytes (mvcc.revBytes ⟨rev, W64 0⟩ false))
           iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
             mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨b, ti, GoInterface.ok sci, sstop⟩ ∗
-            mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U))
+            mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+            mvcc.jobNotified γ log c' (sint.Z rev) ∗ U))
           $$ [Hlc3 HS Hcur HX HwcM HokCb]
       · iintro HQ
         iapply mvcc.compactLend_sched s γ hcM rev log c' cp S U iprop(True) iprop(True) _ _ hS1 hS2 Hgt Hge hrl hpos1
@@ -328,7 +329,8 @@ theorem mvcc.store.updateCompactRev.wp_loan
       iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ mvcc.storeRT γ ∗ Post ∗ mvcc.lockBackM γ P hk dq ∗
         (mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
           mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
-          mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok))))
+          mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+          mvcc.jobNotified γ log c' (sint.Z rev) ∗ Fok))))
         $$ [Hctx HRTok Hwt1 Hlc2 Hsw]
       · cases hk with
         | some f =>
@@ -355,19 +357,21 @@ theorem mvcc.store.updateCompactRev.wp_loan
               (mvcc.kbMWv γ.kb γ.bucket) iprop(True) (some f) rev Pre Q Post
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
-                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U)
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+                mvcc.jobNotified γ log c' (sint.Z rev) ∗ U)
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
-                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+                mvcc.jobNotified γ log c' (sint.Z rev) ∗ Fok)
               (mvcc.kbBL γ.kb) (mvcc.kbSRh γ.kb) hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
           · simp only [mvcc.lockArmLoan]
             iframe #
             iframe HPre HRTok Hwt1 Hsw
-            iintro ⟨HW, Hlb, Hreg0, HS, Hcur, HX, HwcM, HFok⟩
+            iintro ⟨HW, Hlb, Hreg0, HS, Hcur, HX, HwcM, #Hprefix, HFok⟩
             imod Hupd $$ HFok with ⟨HP, HPost, HFok⟩
             ihave HP0 := HPP0 $$ HP
             imodintro
-            iframe HP0 HPost HW Hlb Hreg0 HS Hcur HX HwcM HFok
+            iframe HP0 HPost HW Hlb Hreg0 HS Hcur HX HwcM Hprefix HFok
 
           inext
           iintro ⟨HRTok, HPost, HQl⟩
@@ -388,27 +392,30 @@ theorem mvcc.store.updateCompactRev.wp_loan
               iprop(Post ∗ mvcc.kbHookNilAt γ.kb dq)
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
-                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U)
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+                mvcc.jobNotified γ log c' (sint.Z rev) ∗ U)
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
-                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗
+                mvcc.jobNotified γ log c' (sint.Z rev) ∗ Fok)
               (mvcc.kbBL γ.kb) (mvcc.kbSRh γ.kb) hrev0)
               $$ [HPre Hupd HRTok Hwt1 Hnil HQ Hsw]
           · simp only [mvcc.lockArmLoan]
             iframe #
             iframe HPre HRTok Hwt1 Hnil HQ Hsw
-            iintro ⟨HP0, Hpre, Hn, Hlb, Hreg0, HS, Hcur, HX, HwcM, HU⟩
+            iintro ⟨HP0, Hpre, Hn, Hlb, Hreg0, HS, Hcur, HX, HwcM, #Hprefix, HU⟩
             ihave HP := HP0P $$ HP0
             imod Hupd $$ [$HP $Hpre $HU] with ⟨HP, HPost, HFok⟩
             ihave HP0 := HPP0 $$ HP
             imodintro
-            iframe HP0 HPost Hn Hlb Hreg0 HS Hcur HX HwcM HFok
+            iframe HP0 HPost Hn Hlb Hreg0 HS Hcur HX HwcM Hprefix HFok
           inext
           iintro ⟨HRTok, ⟨HPost, Hnil⟩, HQl⟩
           iframe HRTok HPost HQl HhP Hnil
           ipureintro; rfl
-      iintro %v ⟨%Hv, HRTok, HPost, Hback, #HQl, #HQr, HS, Hcur, HX, HwcM, HFok⟩
+      iintro %v ⟨%Hv, HRTok, HPost, Hback, #HQl, #HQr, HS, Hcur, HX, HwcM, #Hprefix, HFok⟩
       subst Hv
+      icases mvcc.slotX_crevLb γ 1 log (sint.Z rev) $$ HX with ⟨HX, #Hfloor⟩
       -- `s.b.ForceCommit()`, with a write-back token from the supply
       imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
       (try wp_auto)
@@ -444,15 +451,18 @@ theorem mvcc.store.updateCompactRev.wp_loan
         isplitr
         · iexact HpermR
         ipureintro; omega
-      ihave Hq := mvcc.compactQueue_mono γ c' (sint.Z rev) (by omega) $$ Hq
+      -- Only the metadata has advanced. The FIFO still ends at the previous job.
       isplitl [Hcr Hq Hcur Hfb Hfidx Hfsch Hfstop Hfrst Hstc Htok]
-      · iapply (mvcc.compactRightR_iff s γ _).2
-        iframe Hcr Hq
+      · iexists ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩
+        iframe Hq
+        isplitl [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+        · iunfold mvcc.fieldShareAt; simp only [named]; iframe Hcur Hfrst Hph0
+          iunfold mvcc.storeFields; simp only [named]; iframe Hfb Hfidx Hfsch Hfstop
+        iintro Hfields Hnext
+        iapply (mvcc.compactRightR_iff s γ _).2
+        iframe Hcr Hnext
         iexists ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩
-        iframe Hsc Hstc Htok Hstop
-        iunfold mvcc.fieldShareAt; simp only [named]; iframe Hcur Hfrst Hph0
-        iunfold mvcc.storeFields; simp only [named]; iframe Hfb Hfidx Hfsch Hfstop
-
+        iframe Hfields Hsc Hstc Htok Hstop
       iframe HPost
       isplitr [Hlag]
       · iunfold mvcc.compactJobPre

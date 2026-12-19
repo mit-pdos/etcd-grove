@@ -62,7 +62,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, -⟩
+    #HApply, -, #HAlarmG⟩
   iunfold apply.applierSpec
   iexists ⟨go.GoType.PointerType applierV3Corrupt.ty, #p⟩
   isplitr
@@ -280,6 +280,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
       iapply apply.adminPass_wrap E.authMode c (.corrupt c) rq rfl $$ Hadm
     · iright
       iexact Hrej
+  isplitr
   · -- `Compaction`: the corrupt applier's (`ErrCorrupt`, nothing done)
     iunfold apply.cmpTriple
     imodintro
@@ -310,6 +311,22 @@ theorem apply.newApplierV3Corrupt.wp_proof
     simp only [apply.chainCompacts, Bool.false_eq_true, ↓reduceIte, apply.cmpAnswerIs]
     iframe Hc He
     ipureintro; exact Hn
+  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
+    iunfold apply.alarmGetTriple
+    imodintro
+    iintro %r %am %rs %Hget
+    imodintro
+    iintro %Φ' Hpre HΦ'
+    rw [method_unfold (t := go.GoType.PointerType applierV3Corrupt.ty) (m := go!"Alarm")]
+    wp_call
+    wp_auto
+    iunfold apply.alarmGetTriple at HAlarmG
+    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
+    · iexact Hpre
+    inext
+    iintro %resp %err Hpost
+    iapply HΦ'
+    iexact Hpost
 
 end proof
 

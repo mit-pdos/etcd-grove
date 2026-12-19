@@ -7,6 +7,7 @@ parent's fd). Lean-first; untrusted.
 module
 
 public import Proof.os.ForLoeb
+public import Spec.os.RemoveAllFileS
 public import Proof.os.RemoveAllParts
 public import Proof.os.RemoveAllNE
 
@@ -54,26 +55,62 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
+
+/-- Open the caller's access only around the external operation. -/
+theorem os.RemoveAll.wp_step (op : String) [FsRetOp op] (v : val) (j : Ino) (b : GoString)
+    (dq : DFrac) (P : NamesH → IProp GF) (h : NamesH) (i : Ino) (s : Nat)
+    (ha : os.RemoveAll.access j b dq P) (hi : h.cur !! b = some (.file i)) (Ψ : val → IProp GF) :
+    ⊢ osNames j (.only [b]) dq h -∗ P h -∗
+      (osNames j (.only [b]) (.own 1) h -∗
+        WP (ExternalOp fsExt.name op (Val v)) @ ((⊤ : CoPset) \ osAuMask) {{ w,
+          ∃ h' : NamesH, ⌜h' = h ∨ ∃ x, h' = h.log x ⟨.remove j b (.file i), s⟩
+              (restrictN (.only [b]) (GMap.delete b h.cur))⌝ ∗
+            osNames j (.only [b]) (.own 1) h' ∗ (osNames j (.only [b]) dq h' -∗ P h' -∗ Ψ w) }}) -∗
+      WP (ExternalOp fsExt.name op (Val v)) {{ Ψ }} := by
+  iintro Hn HP Hk
+  iapply (wp_atomic (E1 := ⊤) (E2 := (⊤ : CoPset) \ osAuMask))
+  iapply fupd_open_au
+  imod ha h i s hi $$ [$Hn $HP] with ⟨Hn, Hcl⟩
+  imodintro
+  ihave Hwp := Hk $$ Hn
+  iapply wp_wand $$ Hwp
+  iintro %w ⟨%h', %hh, Hn, Hr⟩
+  iapply fupd_close_au
+  imod Hcl $$ %h' %hh Hn with ⟨Hn, HP⟩
+  imodintro
+  iapply Hr $$ Hn HP
+
+theorem os.RemoveAll.access_full (j : Ino) (b : GoString) :
+    os.RemoveAll.access (GF := GF) (hG := hG) j b (.own 1) (fun _ => emp) := by
+  intro h i s hi
+  iintro ⟨Hn, -⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hcl
+  iframe Hn
+  iintro %h' %hh Hn
+  imod Hcl with -
+  imodintro; iframe Hn
+
 /-- `unlink` loop on a name holding a file or nothing (the whole claim on it): some errno; the
 claim's entries a part of what they were. -/
-theorem os.model.wp_unlinkLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)
+theorem os.model.wp_unlinkLoop_leafWith (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)
     (hc : NamesH) (qc : Qp) (hcN : NameOk c) (hcf : ∀ J', hc.cur !! c ≠ some (.dir J'))
-    (hw : dqn = DFrac.own 1 ∨ hc.cur !! c = none) :
+    (P : NamesH → IProp GF) (hw : os.RemoveAll.access J c dqn P ∨ hc.cur !! c = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗
-        osNames J (.only [c]) dqn hc ∗ osCallPerm (callKey R p) qc }}
+        osNames J (.only [c]) dqn hc ∗ P hc ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.modelUnlinkLoop)) (Val #(child p c)))
     {{ (e : w64), RET #e; osPathS R p dq J ∗ osCallPerm (callKey R p) qc ∗
-        ∃ hc', osNames J (.only [c]) dqn hc' ∗
+        ∃ hc', osNames J (.only [c]) dqn hc' ∗ P hc' ∗
           ⌜LeafOk c hc hc' ∧ (FsNoErrAt (child p c) → hc'.cur !! c = none)⌝ }} := by
-  wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
+  wp_start as ⟨#Hos, #Hsi, Hp, Hn, HP, Hperm⟩
   have hcN' : (NameSet.only [c]).Mem c := by simp [NameSet.Mem]
-  ihave Hst : (∃ hc', osNames J (.only [c]) dqn hc' ∗ ⌜LeafOk c hc hc'⌝ : IProp GF)
-    $$ [Hn]
+  ihave Hst : (∃ hc', osNames J (.only [c]) dqn hc' ∗ P hc' ∗ ⌜LeafOk c hc hc'⌝ : IProp GF)
+    $$ [Hn HP]
   · iexists hc; iframe; ipureintro; exact LeafOk.refl c hc
   wp_for_bind
   iloeb as IH generalizing Hperm Hp Hst HΦ
   wp_for_step
-  icases Hst with ⟨%hc', Hn, %hsub⟩
+  icases Hst with ⟨%hc', Hn, HP, %hsub⟩
   imod osNames_next R J _ _ hc' CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
   icases osCallPerm_child R p c _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
   try wp_auto
@@ -92,7 +129,7 @@ theorem os.model.wp_unlinkLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq d
       try wp_auto
       wp_for_post
       inext
-      iapply IH $$ Hperm Hp [Hn] HΦ [$] [$]
+      iapply IH $$ Hperm Hp [Hn HP] HΦ [$] [$]
       iexists hc'; iframe; ipureintro; exact hsub
     rw [decide_eq_false he4]
     try wp_auto
@@ -105,35 +142,72 @@ theorem os.model.wp_unlinkLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq d
       | file i => exact ⟨i, rfl⟩
       | dir J' => exact absurd (hsub.1 c _ hcur) (hcf J')
     have hfile : hc.cur !! c = some (.file i) := hsub.1 c _ hcur
-    obtain rfl : dqn = DFrac.own 1 := by
+    have ha : os.RemoveAll.access J c dqn P := by
       rcases hw with h | h
       · exact h
       · rw [hfile] at h; cases h
-    wp_apply +noauto wp_osUnlinkSW R p c J i dq hc' t s0 qc hcN hcur hs CoPset.subseteq_top
-      CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %hw Hperm Hp Hres
+    wp_apply +noauto (os.RemoveAll.wp_step "Unlink" _ J c dqn P hc' i s0 ha hcur)
+      $$ Hn HP
+    iintro Hn
+    iapply wp_osUnlinkSW R p c J i dq hc' t s0 qc hcN hcur hs osN_sub_au
+      osShN_sub_au $$ Hos Hsi Hp Hn Hk
+    iintro %e %hw Hperm Hp Hres
     unfold osNamesAfter
-    ihave Hst : (∃ hc'', osNames J (.only [c]) (DFrac.own 1) hc'' ∗
-        ⌜LeafOk c hc hc'' ∧ (FsNoErrAt (child p c) → hc''.cur !! c = none)⌝ : IProp GF) $$ [Hres]
+    ihave Hst : (∃ h2 : NamesH, osNames J (.only [c]) (.own 1) h2 ∗
+        ⌜h2 = hc' ∨ ∃ x, h2 = hc'.log x ⟨.remove J c (.file i), s0⟩
+          (restrictN (.only [c]) (GMap.delete c hc'.cur))⌝ ∗
+        ⌜LeafOk c hc h2 ∧ (FsNoErrAt (child p c) → h2.cur !! c = none)⌝ : IProp GF) $$ [Hres]
     · icases Hres with (⟨%he, Hn⟩ | ⟨%x, -, Hn⟩)
-      · iexists hc'; iframe; ipureintro; exact ⟨hsub, fun hne => absurd (hw hne) he⟩
-      · iexists _; iframe; ipureintro
+      · iexists hc'; iframe Hn
+        isplitr
+        · ipureintro; exact Or.inl rfl
+        ipureintro; exact ⟨hsub, fun hne => absurd (hw hne) he⟩
+      · iexists _; iframe Hn
+        isplitr
+        · ipureintro; exact Or.inr ⟨x, rfl⟩
+        ipureintro
         refine ⟨⟨EntsSub.restrictN_delete hsub.1, fun h => ?_⟩, fun _ => ?_⟩
         · rw [hfile] at h; cases h
         · simp [NamesH.log, restrictN_lookup _ _ _ (show (NameSet.only [c]).Mem c by simp [NameSet.Mem])]
+    icases Hst with ⟨%hc2, Hn, %hh, %hlw⟩
+    iexists hc2; iframe Hn
+    isplitr
+    · ipureintro; exact hh
+    iintro Hn HP
     try wp_auto
     by_cases he4 : e = W64 4
     · rw [decide_eq_true he4]
       try wp_auto
-      icases Hst with ⟨%hc2, Hn, %hlw⟩
       wp_for_post
       inext
-      iapply IH $$ Hperm Hp [Hn] HΦ [$] [$]
+      iapply IH $$ Hperm Hp [Hn HP] HΦ [$] [$]
       iexists hc2; iframe; ipureintro; exact hlw.1
     rw [decide_eq_false he4]
     try wp_auto
     wp_for_post
     iapply HΦ
-    iframe
+    iframe; ipureintro; exact hlw
+
+theorem os.model.wp_unlinkLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)
+    (hc : NamesH) (qc : Qp) (hcN : NameOk c) (hcf : ∀ J', hc.cur !! c ≠ some (.dir J'))
+    (hw : dqn = DFrac.own 1 ∨ hc.cur !! c = none) :
+    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗
+        osNames J (.only [c]) dqn hc ∗ osCallPerm (callKey R p) qc }}
+      (App (Val (@! os.modelUnlinkLoop)) (Val #(child p c)))
+    {{ (e : w64), RET #e; osPathS R p dq J ∗ osCallPerm (callKey R p) qc ∗
+        ∃ hc', osNames J (.only [c]) dqn hc' ∗
+          ⌜LeafOk c hc hc' ∧ (FsNoErrAt (child p c) → hc'.cur !! c = none)⌝ }} := by
+  iintro %Φ H HΦ
+  have ha : os.RemoveAll.access (GF := GF) (hG := hG) J c dqn (fun _ => emp) ∨ hc.cur !! c = none :=
+    by
+      rcases hw with rfl | h
+      · exact .inl (os.RemoveAll.access_full J c)
+      · exact .inr h
+  iapply (os.model.wp_unlinkLoop_leafWith p c R J dq dqn hc qc hcN hcf _ ha) $$ [H]
+  · icases H with ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
+    iframe; iframe #
+  iintro !> %e ⟨Hp, Hperm, %h', Hn, -, %hs⟩
+  iapply HΦ; iframe; ipureintro; exact hs
 
 /-- `rmdir` loop on a name holding no directory (a fraction of the claim on it): an errno. -/
 theorem os.model.wp_rmdirLoop_none (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)

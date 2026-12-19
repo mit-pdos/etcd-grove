@@ -251,11 +251,12 @@ theorem kvTableOf_mono (c0 : w64) (ch : apply.Chain) :
       · rw [hb]; exact hp
       · rw [hb]; exact List.mem_append_left _ hp
       · exfalso
-        rcases hpl m List.mem_cons_self ht hd rq hdec with h | h | h | h | h
+        rcases hpl m List.mem_cons_self ht hd rq hdec with h | h | h | h | h | h
         · have := (plainReqL_facts _ rq h).2.2; rw [hk] at this; simp [putgetKind] at this
         · rw [h.1.1] at hk; cases hk
         · rw [h.2.1] at hk; cases hk
         · cases h.1
+        · rw [h.1] at hk; cases hk
         · rw [h.1] at hk; cases hk
 
 /-- **The masked suffix grants only what the suffix grants** (a masked entry has no data). -/

@@ -380,7 +380,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases restCB_lend c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, %hf, #HpJ, Hc1, Hq, Hc⟩
@@ -397,8 +397,8 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs, hs)) none)
   iframe Hv'
-  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-  isimp only [dataBodyB]
+  isplitl [Htr]; · iExactEq Htr; rfl
+  isimp only [bornModeB, BornPh.mode, dataBodyB]
   iframe Hc HK Hst
   iexists w0'
   iframe HB0'
@@ -423,7 +423,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
   have hn0 : n = 0 := by
@@ -444,8 +444,8 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs0, h')) none)
   iframe Hv'
-  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-  isimp only [dataBodyB]
+  isplitl [Htr]; · iExactEq Htr; rfl
+  isimp only [bornModeB, BornPh.mode, dataBodyB]
   iframe Hc HK Hst
   iexists w0'
   iframe HB0'
@@ -473,7 +473,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   subst hph
   imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imod ghostVar_update_halves ((none, none) : Option Nat × Option backend.Data) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
-  isimp only [dataBodyB] at Hb
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
   icases restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN] with ⟨Hc, %h0db⟩
@@ -506,8 +506,8 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hn Hpf
   iexists (BornPh.rest none none)
   iframe Hv'
-  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-  isimp only [dataBodyB]
+  isplitl [Htr]; · iExactEq Htr; rfl
+  isimp only [bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hst
   isplitl [HK]
   · isimp only [show d.removed.db = none from rfl, orow_none]

@@ -7,7 +7,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.Api
 public import Spec.go_etcd_io.bbolt.ApiCrash
-public import Spec.fmt.ErrorOk
+public import Proof.errors.StorageError
 
 @[expose] public section
 
@@ -75,6 +75,25 @@ abbrev DB.Begin.spec : Prop :=
         (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q ∗ (if cl then boltCloser γ else emp))
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ boltSynced γ ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
+        (if w then iprop(boltWr γ q s ∗ (if cl then boltCloser γ else emp) ∗
+          ⌜q = 1 → m = true → cl = true → False⌝) else iprop(levelTok γ.lvl ∗
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
+
+/-- Keep the errorString cause for a caller that converts the error at its API. -/
+abbrev DB.Begin_storage.spec : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool)
+    (Q : Data × Nat → IProp GF) (q : Qp) (s m cl : Bool),
+  {{ isBolt (GF := GF) db γ ∗
+      (if w then iprop(boltWrM γ q s m ∗ (if cl then boltCloser γ else emp)) else iprop(levelTok γ.lvl ∗
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
+    (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
+      (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
+        (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q ∗ (if cl then boltCloser γ else emp))
+         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ boltSynced γ ν))) ∨
+      (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ storageErr err ∗
         (if w then iprop(boltWr γ q s ∗ (if cl then boltCloser γ else emp) ∗
           ⌜q = 1 → m = true → cl = true → False⌝) else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅

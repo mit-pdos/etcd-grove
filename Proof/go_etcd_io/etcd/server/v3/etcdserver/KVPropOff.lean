@@ -764,12 +764,14 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
     (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
+    (hform : (primaryPropOk rq ∨ alarmGetPropOk rq) ∧ rqShape γk.lm rq) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       primaryStamp γ.raft.cl rq ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
-  have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
-  have hnw := primaryPropOk_nonwrite rq hform.1
+  have hkk : apply.dispatchKind rq = .leasePrimary ∨ apply.dispatchKind rq = .alarm :=
+    hform.1.imp (fun h => h.1) (fun h => h.1)
+  have hnw : ¬ writeKind (apply.dispatchKind rq) :=
+    hform.1.elim (primaryPropOk_nonwrite rq) (alarmGetPropOk_nonwrite rq)
   have hna : apply.needAdminPermission rq = false := plainP_noAdmin rq (Or.inr hform.1)
   iintro #Hinv #Hcl #Hreg #Hlead
   imodintro
@@ -816,7 +818,7 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
     ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
     ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk)
-      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
+      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec (reqInW_of_nonwrite w rq hnw)) $$ Hw Hecl
       HentryLead
     ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
@@ -835,7 +837,7 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
         (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainP_nonCmp _ (Or.inr hform.1))) (by omega)
         (fun _ rq' h' => by
           rw [hdec'] at h'; cases h'
-          rw [hkk]; decide)
+          rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
     imodintro
     iintro !>
     itrivial
@@ -852,11 +854,15 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
       idRegd γk.ids id -∗ primaryStamp γ.raft.cl rq -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hcl #Hreg #Hlead Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | Hgo | %Hl)
+  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | Hgo | %Hl | %Ha)
+  rotate_right
+  · obtain ⟨hl, hs, hQ⟩ := Ha
+    subst hQ
+    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨Or.inr hl, hs⟩) $$ Hinv Hcl Hreg Hlead
   rotate_right
   · obtain ⟨hl, hs, hQ⟩ := Hl
     subst hQ
-    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg Hlead
+    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨Or.inl hl, hs⟩) $$ Hinv Hcl Hreg Hlead
   · iapply (kv_prop_auW_off γ γk d rq Qr hd hdec hk id γf hid ha E hE hau) $$ Hinv Hcl Hreg Hok
   · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ

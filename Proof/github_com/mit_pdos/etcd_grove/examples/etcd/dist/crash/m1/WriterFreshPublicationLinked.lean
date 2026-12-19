@@ -85,7 +85,7 @@ theorem freshPhaseTicket_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.la
     $$ [$Hi $Hg] with ⟨Hl,Hback⟩
   isimp only [L,freshPhaseShares] at Hl
   icases Hl with ⟨Hun,Hlive,Hst⟩
-  have step := restartPending_to_snapshotRow Hp (⊤ ∖ ↑incomingN) kv γm γr γs d Pk ρ r k [] mvccStart.crev hp hk
+  have step := restartPending_to_snapshotRow Hp (⊤ ∖ ↑incomingN) kv γm γr γs d Pk ρ r k [] mvccStart.crev hp hk rfl
   rw [heq] at step
   imod step $$ [Hst Hf Hlive] with ⟨#Hkv,#Htimer,Hw,Hcr,HretOut⟩
   · iframe Hmv Hf HA Hrc Hlive Hread Hret

@@ -243,14 +243,14 @@ theorem codeDBc_floorInv (M : DataNU) (img : GooseLocalGS etcdDistGF → w64 →
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; floorInvB M.γr M.γsd γd γf) := by
   iintro H
   iunfold CodeDBc at H
-  icases H with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
+  icases H with ⟨%g, #Hs, #Hb, Hpermit, Hv, Hpv⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
   icases Hs' with ⟨-, -, -, #Hfl⟩
-  isplitl [Hv Hpv]
+  isplitl [Hpermit Hv Hpv]
   · iunfold CodeDBc
     iexists g
-    iframe Hs Hb Hv Hpv
+    iframe Hs Hb Hpermit Hv Hpv
   iExactEq Hfl; rfl
 
 variable (a : Inputs)
@@ -380,11 +380,11 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
   idEq := rfl
   whEq := fun _ _ => rfl
   first := by
-    intro L m σ hL hm hs
+    intro Addr L m σ hL hm hs
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     have hf := facade_firstT (parts c d bl i a) c d bl i Hd (RD0U (memberDataNU c d bl i))
       (facade_files_split d i Hd hb (memberDataNU c d bl i) rfl (memberWalLoc (memberNameD d i)) ⟨rfl, rfl⟩)
-      (initialDirectory c d bl i a) lm L m σ hL hm hs
+      (initialDirectory c d bl i a) lm Addr L m σ hL hm hs
     simp only [ImgR.bootOnly, ImgR.ofParts, member] at hf ⊢
     iintro Hs Hf
     imod hf $$ Hs Hf with ⟨H1, Hn, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩
@@ -429,7 +429,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     iunfold preFinB_U at Hpf
     icases Hpf with ⟨%γf1, %g1, #Hbd1, %hgn1, Hpf⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -483,7 +483,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -532,7 +532,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, -⟩, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -697,7 +697,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       (fun γf => by iintro ⟨#HB, #Hn⟩; iunfold nrBOf; iexists w; iframe HB Hn)
       $$ Hj Hrd [Hcl] Hda'
-      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
+      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend, Hpermit⟩
   · iExactEq Hcl; simp only [memberDataNU]
   ihave #Hclosed : bootClosed (hG := ⟨G, Robust.atCtxD L⟩) g.γb $$ []
   · iapply Hclb; ipureintro; exact hnr
@@ -770,7 +770,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
   have e := gnAtB_agree hgn hg'
   subst e
   iunfold CodeDBc
-  iexists g; iframe Hs' Hclosed Hv Hpv
+  iexists g; iframe Hs' Hclosed Hpermit Hv Hpv
 
 /-- I-F, I-W. W49 at the member's actual directory (unconditional: `os.File.Write.specEmptyNE`
 and `os.RemoveAll.specSubSNE` are both proved and linked inside `walU_create_specL`). -/

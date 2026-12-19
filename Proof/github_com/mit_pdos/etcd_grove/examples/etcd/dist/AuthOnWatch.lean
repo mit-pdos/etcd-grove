@@ -154,6 +154,9 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
   · simp only [etcdstart.srvWOf]
     iintro !> %c Hc'
     iunfold srvApi.crevOk at Hc'
+    iunfold kvCpAt at Hc'
+    icases Hc' with ⟨Hc', -⟩
+    iunfold kvCpOk at Hc'
     rw [← kvCmpPermit_same γr.kv Γ.kv hks]
     iexact Hc'
   simp only [etcdstart.srvWOf]

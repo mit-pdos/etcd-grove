@@ -22,6 +22,33 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+theorem bootContractRCQPreH_map {K K' : RestartSeam GF} {R : IProp GF}
+    {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {U : BootURLs} {γ : SrvRaft} {id : w64} {N : Nat}
+    {dir : w64 → List GoString} {ρo : ReqNames} {k0 : Nat}
+    {T T' : ApplyNames → GName → RestartSeam GF}
+    (hPb : K.Pb = K'.Pb) (hEb : K.Eb = K'.Eb)
+    (hQb : ∀ γA ρw B I h σ Hs idx A D,
+      (T γA ρw).Qb B I h σ Hs idx A D ⊢ (T' γA ρw).Qb B I h σ Hs idx A D) :
+    bootContractRCQPreH K R cfg U γ id N dir ρo k0 T ⊢
+      bootContractRCQPreH K' R cfg U γ id N dir ρo k0 T' := by
+  unfold bootContractRCQPreH
+  rw [hPb, hEb]
+  iintro #H !> %ρ %γil %γs %Ir %hN %Φ !> Hpre HΦ
+  iapply H $$ %ρ %γil %γs %Ir %hN Hpre
+  inext
+  iintro %b %err ⟨HR, Htok, Ho⟩
+  iapply HΦ
+  iframe HR Htok
+  icases Ho with (He | ⟨%he, %γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %γA,
+    %gBoot, %tag, %ρw, Hpk, HA0, Hmvi, Hpair, Hconf, HcrW, HsealI, Hseal0I, Hb, HpreHk, HQb⟩)
+  · ileft; iexact He
+  iright
+  isplitr
+  · ipureintro; exact he
+  iexists γB, i0, h, σ, Hs, i, A, D, mb, u, Hk, γA, gBoot, tag, ρw
+  iframe Hpk HA0 Hmvi Hpair Hconf HcrW HsealI Hseal0I Hb HpreHk
+  iapply hQb γA ρw γB i0 h σ Hs i A D $$ HQb
+
 theorem bootContractRCQPreH_congr {K K' : RestartSeam GF} {R : IProp GF}
     {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {U : BootURLs} {γ : SrvRaft} {id : w64} {N : Nat}
     {dir : w64 → List GoString} {ρo : ReqNames} {k0 : Nat}

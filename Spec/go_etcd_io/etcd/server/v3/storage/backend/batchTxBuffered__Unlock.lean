@@ -31,6 +31,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- A caller either lends the whole view directly or obtains the missing
+fraction from an invariant for the change at writeback. The latter requires
+that readers already see the writer's data outside hook buckets, including
+when a commit follows. The accessor closes before readTx.mu is released. -/
+def backend.publishView (γ : BNames) (P : BParams) (st : BSess) (vd : VData)
+    (q : Qp) (W Q : IProp GF) : IProp GF :=
+  iprop((⌜q = 1⌝ ∗ (bView γ 1 (relog P vd st) -∗ W ∗ Q)) ∨
+    (⌜vData P (st.C, writebackR st.W st.R) = sData P st.S⌝ ∗
+     ∃ E : CoPset, bView γ q vd ={⊤, E}=∗ bView γ 1 vd ∗
+       (bView γ 1 (relog P vd st) ={E, ⊤}=∗ W ∗ Q)))
+
 /-- `t.Unlock()`: the session's writes written back into the read buffer, and committed if a
 delete is pending or the batch limit reached (the pre-commit hook then runs, with `Pk`). Two kinds
 of session (question 2, option (a), 2026-10-29: one spec, the readers' view the logical view):
@@ -40,7 +51,8 @@ of session (question 2, option (a), 2026-10-29: one spec, the readers' view the 
   deletable), and its write buffer holds no puts to the non-hook buckets (review round 1, F8: `Unlock`
   writes the buffer back into the read buffer before committing, so such a put would be seen by
   readers between the two); it gives `W ∗ Pk ∗ Q`, and the logical view stays;
-* **a put session**: it gives the clients' whole view `vd` (the logical view) and `Pk`, and gets the
+* **a put session**: it gives the clients' view `vd` (the logical view, possibly in
+  part via `publishView`) and `Pk`, and gets the
   view back at `relog P vd st` (its writes over the logical view, keys compaction deleted earlier
   kept), from which it makes `W ∗ Q`; it deleted no safe-range entry the readers see (`sbKept`;
   the user's decision, 2026-11-04, probe M2: so the deleted entries stay the logical view's).
@@ -84,7 +96,8 @@ abbrev backend.batchTxBuffered.Unlock.spec : Prop :=
       rbConf γ Sc (fun n => bktOf st.S n) Rr Rr' E ∗
       ((thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
          ⌜∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []⌝ ∗ W ∗ Pk ∗ Pr (rbData P st.S) ∗ Q) ∨
-       (∃ vd : VData, ⌜sbKept P st⌝ ∗ bView γ 1 vd ∗ Pk ∗ Pr (rbData P st.S) ∗ (bView γ 1 (relog P vd st) -∗ W ∗ Q))) }}
+       (∃ (vd : VData) (q : Qp), ⌜sbKept P st⌝ ∗ bView γ q vd ∗ Pk ∗ Pr (rbData P st.S) ∗
+         publishView γ P st vd q W Q)) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"Unlock")) (Val #()))
   {{ RET #(); Q ∗ rbOwnIn γ S r ∗ rbOwnInR γ (fun n => n ∈ Sc) rc ∗ Rr' }}
 

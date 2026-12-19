@@ -419,30 +419,40 @@ share, the batch lock's quarter and the readers' quarter). Out of a window, to t
 the window opens at the exact new physical view (the clients' share stays in `cacheInv`; the
 commit's close moves it to the logical view: review round 11, R11-2). -/
 theorem rtRes_wb_close (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R : RBuf)
-    (vd L0 L' : VData) (win : Bool) (Rr : IProp GF) (hW : idsOk P W.bks)
+    (vd L0 L' : VData) (win : Bool) (Rr X : IProp GF) (E : CoPset) (hW : idsOk P W.bks)
     (hver : uint.Z R.ver + 1 < 2 ^ 64) (hsafe : safeRv P (C, writebackR W R)) {nm : DBNames} :
     cacheInv (GF := GF) γ ∗ rtWb γ P rt C R nm ∗ ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
       ghostVar γ.rvs (1 : Qp).half ((C, R), false, nm) ∗
-      viewQ γ (1 : Qp).half.half (vData P (C, R)) L0 ∗ bView γ 1 vd ∗ fkRd γ P (C, writebackR W R) ∗
+      viewQ γ (1 : Qp).half.half (vData P (C, R)) L0 ∗
+      (|={⊤, E}=> bView γ 1 vd ∗
+        (bView γ 1 (if win then vData P (C, writebackR W R) else L') ={E, ⊤}=∗
+          (if win then bView γ 1 (vData P (C, writebackR W R)) else X))) ∗
+      fkRd γ P (C, writebackR W R) ∗
       (if win then iprop(True) else thinV γ (vData P (C, writebackR W R)) L') ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C, writebackR W R) ∗ Rr) ⊢
     |={⊤}=> (rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, writebackR W R), win, nm) ∗ Rr ∗
       viewQ γ (1 : Qp).half.half (vData P (C, writebackR W R))
         (if win then vData P (C, writebackR W R) else L') ∗
-      (if win then iprop(True) else bView γ 1 L') ∗ (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R))) := by
+      (if win then iprop(True) else X) ∗ (∃ rtx, rtPhB γ P rt rtx nm (C, writebackR W R))) := by
   iintro ⟨#Hci, Hwb, Hrb, Hb, Hvq, Hbv, #Hfk', #HthL, Hupd⟩
   unfold rtWb rtRest
   icases Hwb with ⟨%rd, %cm, %H, %L, %Hw, Hcm, ⟨Hvr, Hcore⟩, HrtxB, HlB, HhkcB, #HiB⟩
   iunfold viewQ at Hvr Hvq
   icases Hvr with ⟨Hvr, -⟩
   icases Hvq with ⟨Hvq, -⟩
-  unfold bView bViewC
+  imod Hbv with ⟨Hbv, Hfinish⟩
+  iunfold bView at Hbv
+  iunfold bViewC at Hbv
   icases Hbv with ⟨%c, Hvc, Hcw, Hcl⟩
   imod rtCore_clear_cln γ P rt rd (C, R) cm H c L $$ [Hcore Hcl] with ⟨Hcore, Hcl⟩
   · iframe
   imod view_upd3 γ _ _ _ (if win then vData P (C, writebackR W R) else L') $$ [Hvr Hvq Hvc]
     with ⟨Hvr, Hvq, Hvc⟩
   · iframe
+  imod Hfinish $$ [Hvc Hcw Hcl] with HX
+  · unfold bView bViewC
+    iexists false
+    iframe
   ihave #Hth : thinV γ (vData P (C, writebackR W R)) (if win then vData P (C, writebackR W R) else L')
     $$ []
   · cases win
@@ -466,10 +476,8 @@ theorem rtRes_wb_close (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Da
       simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     imodintro
     simp only [Bool.false_eq_true, ↓reduceIte]
-    iframe Hres Hb Hvq HRr HB
-    iexists false
-    iframe
-  · imod wb_core γ P rt W C R true _ Rr hW hver hsafe $$ [Hcm Hcore HrtxB HlB HhkcB Hvr Hrb Hb Hvc Hcw Hcl Hupd]
+    iframe Hres Hb Hvq HRr HB HX
+  · imod wb_core γ P rt W C R true _ Rr hW hver hsafe $$ [Hcm Hcore HrtxB HlB HhkcB Hvr Hrb Hb HX Hupd]
       with ⟨Hres, Hb, HRr, HB⟩
     · iframe Hci
       isplitl [Hcm Hcore HrtxB HlB HhkcB]
@@ -478,10 +486,7 @@ theorem rtRes_wb_close (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Da
         ipureintro; exact ⟨Hw, fun h => by cases h⟩
       iframe; iframe #
       simp only [↓reduceIte]
-      iexists _
-      unfold bView bViewC
-      iexists false
-      iframe
+      iexists _; iexact HX
     imodintro
     simp only [↓reduceIte]
     iframe

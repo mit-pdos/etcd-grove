@@ -38,13 +38,13 @@ local macro "rm_finF" hs:term:max fin:tacticSeq : tactic => `(tactic| (
   iframe Hp
   isplitl [Hperm Hg]
   · iapply (os.osCallPerm_halves _ qc).1; iframe
-  isplitl [Hn]
-  · iexists _; iframe Hn; ipureintro; exact $hs
+  isplitl [Hn HP]
+  · iexists _; iframe Hn HP; ipureintro; exact $hs
   ($fin)))
 
-theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG) := by
-  intro d b j R qd qc h hb hnd
-  wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
+theorem os.RemoveAll.wp_proofFileWith : os.RemoveAll.specFileWith (GF := GF) (hG := hG) := by
+  intro d b j R qd qc h dq P ha hb hnd
+  wp_start as ⟨#Hos, #Hsi, Hp, Hn, HP, Hperm⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
@@ -63,8 +63,8 @@ theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG
   wp_apply +noauto wp_osCallBeginGuardS R _ qc.half 0 CoPset.subseteq_top
     CoPset.subseteq_top $$ Hos Hsi Hg Hlb as %t %sg %- Hg #Hlsg
   try wp_auto
-  wp_apply os.model.wp_unlinkLoop_leaf d b R j (DFrac.own qd) (DFrac.own 1) h qc.half hb hnd
-    (.inl rfl) $$ [Hp Hn Hperm] as %e ⟨Hp, Hperm, %h', Hn, %hlow⟩
+  wp_apply os.model.wp_unlinkLoop_leafWith d b R j (DFrac.own qd) dq h qc.half hb hnd
+    P (.inl ha) $$ [Hp Hn HP Hperm] as %e ⟨Hp, Hperm, %h', Hn, HP, %hlow⟩
   · iframe; iframe #
   obtain ⟨hlo, hlw⟩ := hlow
   have hnd' : ∀ J, h'.cur !! b ≠ some (.dir J) := fun J h2 => hnd J (hlo.1 b _ h2)
@@ -74,7 +74,7 @@ theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG
       simp only [fmtErrorOkOrNil]; itrivial
   rw [decide_eq_false he0]
   try wp_auto
-  wp_apply os.model.wp_rmdirLoop_none d b R j (DFrac.own qd) (DFrac.own 1) _ qc.half hb hnd'
+  wp_apply os.model.wp_rmdirLoop_none d b R j (DFrac.own qd) dq _ qc.half hb hnd'
     $$ [Hp Hn Hperm] as %e1 ⟨%he1, Hp, Hn, Hperm⟩
   · iframe; iframe #
   rw [decide_eq_false (show e1 ≠ W64 0 from he1)]
@@ -115,9 +115,9 @@ theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG
       wp_stub os.fsFdKind.impl
       wp_apply wp_osFdKindDirS fd j .idle CoPset.subseteq_top $$ Hos Hfd as Hfd
       try wp_auto
-      wp_apply os.model.wp_removeAllFrom_leaf fd .idle d b R j (DFrac.own qd) (DFrac.own 1) h'
-        qc.half hb hnd' (.inl rfl) $$ [Hp Hfd Hn Hperm]
-        as %pe ⟨Hp, Hfd, Hperm, Hpe, %h'', Hn, %hlow'⟩
+      wp_apply os.model.wp_removeAllFrom_leafWith fd .idle d b R j (DFrac.own qd) dq h'
+        qc.half hb hnd' P (.inl ha) $$ [Hp Hfd Hn HP Hperm]
+        as %pe ⟨Hp, Hfd, Hperm, Hpe, %h'', Hn, HP, %hlow'⟩
       · iframe; iframe #
       obtain ⟨hlo', -⟩ := hlow'
       try wp_auto
@@ -133,6 +133,15 @@ theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG
       imod os.peOk_fmt pe hpn $$ Hpe with #Hok
       rm_finF (hlo'.1.trans hlo.1)
         iexact Hok
+
+theorem os.RemoveAll.wp_proofFileS : os.RemoveAll.specFileS (GF := GF) (hG := hG) := by
+  intro d b j R qd qc h hb hnd
+  iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hn, Hperm⟩ HΦ
+  iapply (os.RemoveAll.wp_proofFileWith d b j R qd qc h _ _ (os.RemoveAll.access_full j b) hb hnd)
+    $$ [Hp Hn Hperm]
+  · iframe; iframe #
+  iintro !> %err ⟨Hp, Hperm, ⟨%h', Hn, -, %hs⟩, Herr⟩
+  iapply HΦ; iframe; ipureintro; exact hs
 
 end proof
 

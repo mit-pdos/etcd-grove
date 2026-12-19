@@ -63,7 +63,7 @@ theorem bornTicket_rmOptT (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
   · iintro !> -; iexact Hnz0
   simp only [srvSnapResL]
-  icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
+  icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf, Htk⟩
   ihave Htk : iprop(bornActive c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]
   · rw [← hTk d.γB i J a]; iexact Htk
   icases Htk with ⟨Htk, #Hpx⟩
@@ -99,7 +99,7 @@ theorem bornTicket_rmOptT (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iframe Hnc
   isplitl [Hbo Hp Htk]
   · iexists i, J, d, al, dd
-    iframe Hst Hbo Hal Hdd Hp Hbf
+    iframe Hst Hbo Hal Hdd Hp HdfOff Hbf
     isplitr
     · ipureintro; exact hbk
     rw [hTk d.γB i J a]

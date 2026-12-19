@@ -51,13 +51,15 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 (`etcdAddrAt`). Global ghost state: every generation has them. (B4 S8, 2026-12-04) And the member's node's boot
 token at the bootstrap log `boot` (`nodeBootG`, from the start's slice): a first start's leftovers after a crash
 need it again (`memberCrash.memberSlotIds`). -/
-def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
+def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
   iprop(peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
-    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
+    Addr ∗
     nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d) (d.ids.getD i (W64 0)) (LogEntry.toEntries boot 0))
 
-instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) :
-    Persistent (memberDistFacts (GF := GF) c d boot i) := by
+instance memberDistFacts_persistent (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (Addr : IProp GF) [Persistent Addr] :
+    Persistent (memberDistFacts (GF := GF) c d boot i Addr) := by
   unfold memberDistFacts; infer_instance
 
 /-- The member's cluster names (`MemberCl`) from the start's (`ClusterNames`), its peers `ps`, their contexts

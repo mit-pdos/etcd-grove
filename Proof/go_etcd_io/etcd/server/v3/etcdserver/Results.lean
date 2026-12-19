@@ -141,7 +141,7 @@ theorem batchStep_alarmChain (on : Bool) (c : w64) {cl : w64} (m : EntryModel) (
       | skipped => rw [h.2]; exact ⟨ns, cr, hc⟩
       | rejected => rw [h.2]; exact ⟨ns, cr, hc⟩
       | dispatched o sk =>
-        rcases h.2.2.2 with h' | ⟨-, -, ns', cr', h'⟩
+        rcases h.2.2.2 with h' | ⟨-, -, -, ns', cr', h'⟩
         · rw [h', hc]; exact ⟨ns, cr, rfl⟩
         · rw [hc, apply.alarmChain_authOn] at h'; exact ⟨ns', cr', h'⟩
   · rw [h]; exact ⟨ns, cr, hc⟩

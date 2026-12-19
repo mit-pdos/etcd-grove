@@ -80,7 +80,7 @@ mode's model's, `kvNxM`; `acModesOk` at the KV names' compaction mode, `srvKVInv
 def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM γr⌝ ∗
+    ⌜envWitOk E ∧ E.Cp = kvCpAt γr⌝ ∗ ⌜E.Nx = kvNxM γr⌝ ∗
     ⌜kvNameTiesM E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
     -- (auth-lease S3a) on, `srvKVInvs`'s lease-mode and empty-prefix rows
     ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗

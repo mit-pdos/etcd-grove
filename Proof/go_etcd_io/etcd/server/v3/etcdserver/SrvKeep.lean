@@ -521,7 +521,7 @@ theorem srvOpenPending_shot (γc : GName) (y : SrvOpenKeyT) :
   exfalso; exact absurd Hv.2 (by simp)
 /-- The snapshot directory's invariant's parameters in the member's image (`srvCrashImageAt`'s row). -/
 abbrev srvSnapKeepK (k : SrvKN GF) (dd : GoString) : IProp GF :=
-  snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
+  snapDirKeepR (config.snapDirOf dd) k.γd (srvImageM k.γ)
     (fun j => monoNatLbOwn k.γm (uint.nat j + 1))
 
 /-- (hF0e S3b, etcd-grove-03's ruling #84 7471648132 and (i) 7471796484) **A first start's slot after `newRaftNode`,
@@ -688,7 +688,7 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
       ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
       raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      snapDirKeepR (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       (if o then True else £ 1 ∗ £ 1))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
