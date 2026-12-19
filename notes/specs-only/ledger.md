@@ -62335,3 +62335,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   is tracked from the open token. The resumed job never inserts. Preserve
   the evidence at read unlock. No new public Compact premise. Check the
   effects on trust fingerprints before landing. No baseline update here.
+
+### 2026-12-19, #98 row 5b A5, sample the header during restore (zeldovich-codex-1)
+
+- **Specs.** revMuRest, restoreOnK and the internal currentRev accessor.
+- **Defect.** A cache hit samples currentRev under revMu alone. The restore
+  case of that lock provides the counter but no log to justify the header.
+- **Change.** Move half of the restored log slot into the revision lock on
+  reset. The reset value 1 is below the length of the restored log, which
+  starts with two entries. Preserve the slot through the intermediate lock
+  round. Recombine it before the final switch. Offer a read callback under
+  either lock state and a strict upper bound on the sampled header.
+  This changes a lock definition reached by isStore on the working branch.
+  No change to the trust baseline or public premises.
