@@ -62394,3 +62394,13 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   Use a certified extension of the sampled history and the compaction
   revision bound to justify omissions, then project the digest back
   to the sample.
+
+### 2026-12-19, #98 row 5b, sample the fresh hash call under revMu (zeldovich-codex-1)
+
+- **Specs.** Internal store.hashByRev.wp_sample, preserving wp_proof.
+- **Defect.** The safety proof discards the relation between the return
+  values and the sampled revisions, including on a zero request.
+- **Change.** Run the read callback on the same slot as the revision
+  loads. Return the sample, the two revisions and the actual digest
+  inputs on success. Prove the error paths require a positive request.
+  Keep the later read lock's publication obligation separate.
