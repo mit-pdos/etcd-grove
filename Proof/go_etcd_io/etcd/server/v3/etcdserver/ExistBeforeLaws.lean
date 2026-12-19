@@ -114,7 +114,7 @@ abbrev NewServer.armE.law (κ : SrvCustody GF) (ds : DirState) : Prop :=
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
           MemberDir.srvBuiltS γa srv γA ci TM E ρ k0 E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
-          MemberDir.srvServed srv E cfg ∗
+          MemberDir.srvServed srv E cfg dir ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗

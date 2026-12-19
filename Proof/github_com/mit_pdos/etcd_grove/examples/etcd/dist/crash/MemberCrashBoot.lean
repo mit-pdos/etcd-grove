@@ -717,7 +717,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             simp only [dsStart] at HdsS
             obtain ⟨rfl, rfl⟩ := HdsS
             iunfold MemberDir.srvServed at Hserved
-            icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
+            icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, HCR, Hrc, #Hcca, -⟩
             iunfold MemberDir.netUp at Hnetup
             icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
             iunfold MemberDir.srvLeaseRun at Hlrun
@@ -1146,7 +1146,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             subst Herr
             obtain ⟨HEa, HEam, HEl, -⟩ := HE
             iunfold MemberDir.srvServed at Hserved
-            icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
+            icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, HCR, Hrc, #Hcca, -⟩
             iunfold MemberDir.netUp at Hnetup
             icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
             iunfold MemberDir.srvLeaseRun at Hlrun

@@ -106,15 +106,23 @@ back): the checker field (`srvCheckerField`), `newCorruptionChecker`'s post with
 (`srv.kv.HashStorage()`, `hashStoreOk`), five `lgMu` reader slots (one in the thread resources of each of
 the three goroutines that call the checker, `InitialCheck`, `monitorKVHash`, `monitorCompactHash`, and each
 monitor's own for its `Logger()` calls), `monitorKVHash`'s `bemu` reader slot and the compaction check's
-period field. A member's producer turns it into `srvCorruptRes` and `srvInitCheckOk` with the cluster's facts
-(`storageHashOk`, `hkvPeersOk`) and the adapter laws. -/
-def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ (cm : Loc) (h : GoInterface), srvCheckerField s cm ∗
+period field. (#99 boot5, for the restart producers) Also the server's persistent facts the adapter laws read,
+which `NewServer` holds through `bootOk`/`bootOkR`: the `cluster` field, its members' peer URLs the directory
+`dir`'s (`srvClusterDir`) and its id (`clusterCid`); the logger field, a zap logger; the member id field; the
+configuration's `ElectionTicks` and `TickMs` fields. A member's producer turns it into `srvCorruptRes` and
+`srvInitCheckOk` with the cluster's facts (`storageHashOk`, `hkvPeersOk`) and the adapter laws. -/
+def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) : IProp GF :=
+  iprop((∃ (cm : Loc) (h : GoInterface), srvCheckerField s cm ∗
     □ CorruptionCheck.checkerOk cm (interface.mkOk hasherAdapter.ty #(hasherAdapter.mk s h)) ∗
     CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreOk E.γ h ∗
     srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗
     srvBemuReaderAt s E.γbe E.γlv ∗
-    ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
+    ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t) ∗
+    (∃ (cl : Loc) (cid : w64), srvClusterAddr s ↦□ cl ∗ srvClusterDir cl dir ∗ membership.clusterCid cl cid) ∗
+    (∃ lg : Loc, srvLgAddr s ↦□ lg ∗ zapLoggerOk lg) ∗
+    (∃ me : w64, srvMemberIDAddr s ↦□ me) ∗
+    (∃ et : w64, srvCfgFieldAddr s go!"ElectionTicks" ↦□ et) ∗
+    (∃ tm : w64, srvCfgFieldAddr s go!"TickMs" ↦□ tm))
 
 /-- **The thread resources of a hash goroutine's checks**: an `lgMu` reader slot (the checks' `Logger()`
 calls), one store reader token (the hash storage's `Th`; a monitor borrows it from `srvRunPool` around each

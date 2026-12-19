@@ -518,6 +518,8 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
             srvMonitorCfg srv cfg ∗
+            -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+            srvCorruptRaw srv E dir ∗
             srvReadyCloser srv E ∗
             srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
             srvServeSlots γn τ ∗
@@ -1433,10 +1435,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases (hRS γm _ 1).1 $$ Hrds with ⟨Hrds, HrdC⟩
   icases (hRS γm _ srvRevokePoolN).1 $$ Hrds with ⟨HrdKeep, HrdP⟩
   -- `newCorruptionChecker(lg, srv, srv.kv.HashStorage())`
-  wp_apply (h28 ws γm) $$ [] as %hst -
+  wp_apply (h28 ws γm) $$ [] as %hst Hhst
   · iframe #
-  wp_apply h27 as %cc -
+  wp_apply h27 as %cc ⟨#Hcc, Hccr⟩
   (try wp_auto)
+  ipersist corruptionChecker
   -- `auth.NewAuthStore(srv.Logger(), schema.NewAuthBackend(srv.Logger(), srv.be), tp, …)`
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨Hlr3, Hlr4, Hlgrs⟩
   wp_apply +noauto h19 $$ [Hlr3] as ⟨-, Hlr3⟩
@@ -2347,7 +2350,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmP, Hbmslots⟩
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmV, Hbmslots⟩
   -- (D19i part 2) the storage version monitor's
-  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, -⟩
+  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, Hbmslots⟩
+  -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
+  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmK, -⟩
   -- the raft node, its transport installed
   ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
   · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) bootKVOn γrn
@@ -2467,6 +2472,8 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgC, Hlgrs⟩
   -- (per-type stage B2, r5 §3.2's row `lgMu`) `Start`'s counted stock of two (`srvServeBuilt`)
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, Hlgrs⟩
+  -- (#99 boot5) the corruption checks' five (`srvCorruptRaw`)
+  icases replicate_takeN _ 5 _ (by omega) $$ Hlgrs with ⟨HlgK, Hlgrs⟩
   -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s (`srvLeaseLoopRes`)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgL, -⟩
   ipersist CorruptCheckTimeS
@@ -2633,6 +2640,34 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     · iexact HbmV
   -- (D19i part 2) the storage version monitor's read token, with an open share
   -- (D19i part 2) the storage version monitor's backend access
+  -- (#99 boot5) what the corruption checks take: the checker, its hasher's storage, five `lgMu` slots,
+  -- a `bemu` slot, the compaction check's period
+  ihave HCR : srvCorruptRaw s
+      (Eguard : apply.AEnv etcdDistGF) dir
+      $$ [HlgK HbmK Hccr Hhst]
+  · iunfold srvCorruptRaw
+    isplitl [HlgK HbmK Hccr Hhst]
+    · iexists cc, hst
+      iframe Hccr Hhst HlgK
+      isplitr
+      · iexact corruptionChecker
+      isplitr
+      · imodintro; iapply Hcc; iexact Hzlg
+      isplitl [HbmK]
+      · unfold srvBemuReaderAt; iexact HbmK
+      iexists _; iexact CompactHashCheckTimeS
+    -- (#99 boot5) the server's persistent facts: cluster (directory, id), logger, member id, ticks
+    isplitr
+    · iexists _, _
+      isplitr; · iexact cluster
+      isplitr; · iexact Hrcd
+      iexact Hcid
+    isplitr
+    · iexists _; isplitr; · iexact lg
+      iexact Hzlg
+    isplitr; · iexists _; iexact memberID
+    isplitr; · iexists _; iexact ElectionTicksS
+    iexists _; iexact TickMsS
   ihave HSV : srvSVRes s
       (Eguard : apply.AEnv etcdDistGF)
       $$ [HbmSV HlgSV]
@@ -2982,7 +3017,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   iframe HilInst HQo HQs
   isplitl [HsvStk]
   · iexact HsvStk
-  iframe Hserve HSV HMon Hrc Hnm HtokP HServe
+  iframe Hserve HSV HMon HCR Hrc Hnm HtokP HServe
   iframe HLsrv HmemberTag HBF HtokReg Hroot ClientCertAuthEnabledS HStopK
   isplitr
   · unfold srvWatchBuilt
