@@ -46,7 +46,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- See the file header. -/
-abbrev os.File.WriteAt.spec : Prop :=
+abbrev os.File.WriteAt.specWith (Err : GoInterface → IProp GF) : Prop :=
   ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (off : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG),
   d.writable = true → 0 ≤ off.toInt → off.toNat ≤ m.size → off.toNat + data.length < 2 ^ 63 →
@@ -67,7 +67,9 @@ abbrev os.File.WriteAt.spec : Prop :=
         osMeta d.ino (DFrac.own 1) (pwPost m off.toNat data.length j) ∗
         osBytes d.ino (off.toNat) (DFrac.own 1) ys ∗
         mcellsAny m.maps (off.toNat) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }}
+      Err err }}
+
+abbrev os.File.WriteAt.spec : Prop := os.File.WriteAt.specWith (GF := GF) fmtErrorOkOrNil
 
 /-- `os.File.WriteAt.spec` for any non-empty write: one that may start past the end of the file
 (`off > size`, as bbolt's writes under `NoGrowSync` do; Linux zero-fills the gap `[size, off)`) and of
@@ -87,7 +89,7 @@ is `(n, nil)`; on failure `(0, err)`, `err ≠ nil`, and either the file model f
 premises exclude (`¬ FsNoErr`) or the failed `pwrite` started at or past `maxBytes` (session S3g: under
 `NoIoErr` a `pwrite` below `maxBytes` has an error-free step, so it does not fail). `j` is a page cut of the write or a whole number
 of chunks (`os.WaCut`; for `n ≤ 1 GiB`, a page cut: one aligned page lands whole or not at all). -/
-abbrev os.File.WriteAt.specExt : Prop :=
+abbrev os.File.WriteAt.specExtWith (Err : GoInterface → IProp GF) : Prop :=
   ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (off : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG),
   d.writable = true → 0 ≤ off.toInt → off.toNat + data.length < 2 ^ 63 → 0 < data.length →
@@ -109,7 +111,9 @@ abbrev os.File.WriteAt.specExt : Prop :=
         osMeta d.ino (DFrac.own 1) (os.pwPostE m off.toNat a j E) ∗
         osBytes d.ino (min off.toNat m.size) (DFrac.own 1) ys ∗
         mcellsAny m.maps (min off.toNat m.size) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }}
+      Err err }}
+
+abbrev os.File.WriteAt.specExt : Prop := os.File.WriteAt.specExtWith (GF := GF) fmtErrorOkOrNil
 
 end spec
 

@@ -8,6 +8,7 @@ module
 public import Proof.os.ForLoeb
 public import Proof.os.PwStep
 public import Proof.os.ErrorOk
+public import Proof.errors.StorageError
 public import Spec.os.File__WriteAt
 public import GooseLang.Ext.Fs.NoErrSpecsOpen
 
@@ -28,6 +29,23 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
+
+theorem os.wp_wrapErrno_storage (op : GoString) (inner : Loc) (name : GoString) (e : w64) (he : e ≠ 0)
+    (Φ : val → IProp GF) :
+    structFieldRef os.file go!"name" inner ↦□ name -∗ syscall.errnoOk (GF := GF) -∗
+      (∀ pe : Loc, storageErr (GF := GF)
+          (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) -∗
+        Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗
+      WP (App (App (App (Val (@! os.modelWrapErrno)) (Val #op)) (Val #inner)) (Val #e)) {{ Φ }} := by
+  iintro #Hn #Hsys HΦ
+  iapply os.wp_wrapErrno_errno op inner name e Φ $$ Hn
+  iintro %err #Herr
+  ihave #Hfmt := os.fmtErrorOk_of_errnoPathErr err e he $$ Hsys Herr
+  ihave #Hst := storageErr_errnoPath err e he $$ [$Hfmt $Herr]
+  iunfold os.errnoPathErr at Herr
+  icases Herr with ⟨%pe, %op', %path, %h, -⟩
+  subst err
+  iapply HΦ $$ Hst
 
 /-- **`WriteAt.spec`, generic in its `pwrite`s' errnos**: a failure only with an errno `e ≠ 0`
 with `Pe e`, over a semantics whose `pwrite` ends at an offset below `B` return an errno with `Pe`
@@ -64,7 +82,7 @@ theorem os.File.WriteAt.wp_proofQ (B : Nat) (Pe : w64 → Prop)
         osMeta d.ino (DFrac.own 1) (pwPost m off.toNat data.length j) ∗
         osBytes d.ino (off.toNat) (DFrac.own 1) ys ∗
         mcellsAny m.maps (off.toNat) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }} := by
+      storageErrOrNil err }} := by
   have hfin : ∀ (t : Nat) (p : Ino) (o : Nat) (dt : List w8) (m : OsMeta) (xs : List ByteG) (n : Nat)
       (Φ : val → IProp GF), o < B →
       ⊢ osInv (GF := GF) -∗ pwTok (GF := GF) t p o dt m xs n -∗
@@ -258,7 +276,7 @@ theorem os.File.WriteAt.wp_proofQ (B : Nat) (Pe : w64 → Prop)
       by_cases he0 : e = W64 0
       · rw [decide_eq_true he0]
         try wp_auto
-        ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hokn := (EtcdGrove.storageErrOrNil_nil (GF := GF))
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -271,8 +289,8 @@ theorem os.File.WriteAt.wp_proofQ (B : Nat) (Pe : w64 → Prop)
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply os.wp_wrapErrno_storage _ inner name e he0 $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := EtcdGrove.storageErrOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -315,8 +333,8 @@ theorem os.File.WriteAt.wp_proofQ (B : Nat) (Pe : w64 → Prop)
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply os.wp_wrapErrno_storage _ inner name e he0 $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := EtcdGrove.storageErrOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -348,7 +366,7 @@ private abbrev os.File.WriteAt.tripleOld : Prop :=
         osMeta d.ino (DFrac.own 1) (pwPost m off.toNat data.length j) ∗
         osBytes d.ino (off.toNat) (DFrac.own 1) ys ∗
         mcellsAny m.maps (off.toNat) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }}
+      storageErrOrNil err }}
 
 /-- `os.File.WriteAt.spec` over a semantics with no errors on every inode (the former `os.File.WriteAt.specNoErr`). -/
 private abbrev os.File.WriteAt.tripleNE : Prop :=
@@ -435,7 +453,7 @@ theorem os.File.WriteAt.wp_ino (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
         osMeta d.ino (DFrac.own 1) (pwPost m off.toNat data.length j) ∗
         osBytes d.ino (off.toNat) (DFrac.own 1) ys ∗
         mcellsAny m.maps (off.toNat) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }} := by
+      storageErrOrNil err }} := by
   have hW := os.File.WriteAt.wp_old (GF := GF) (hG := hG)
   have hNE := os.File.WriteAt.wp_NE (GF := GF) (hG := hG)
   iintro %Φ Hpre HΦ
@@ -452,7 +470,7 @@ theorem os.File.WriteAt.wp_ino (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
     isplitr
     · ipureintro
       exact ⟨Nat.le_refl _, hys, ⟨Or.inr (Or.inl rfl), Or.inr hmb⟩, Or.inl ⟨rfl, rfl, rfl⟩⟩
-    · iapply fmtErrorOkOrNil_nil
+    · iapply storageErrOrNil_nil
   · have hw' : ¬ FsNoErrIno ∨ maxBytes < off.toNat + data.length := by
       by_cases hf : FsNoErrIno
       · exact Or.inr (Nat.lt_of_not_le (fun h2 => hne ⟨hf, h2⟩))
@@ -471,7 +489,8 @@ theorem os.File.WriteAt.wp_ino (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
     · exact Or.inr ⟨h4.1, h4.2, hw'⟩
 
 /-- **`os.File.WriteAt.spec`**: `wp_ino`, its witness weakened (`FsNoErr` gives `FsNoErrIno`). -/
-theorem os.File.WriteAt.wp_proof : os.File.WriteAt.spec (GF := GF) (hG := hG) := by
+theorem os.File.WriteAt.wp_storage :
+    os.File.WriteAt.specWith (GF := GF) (hG := hG) storageErrOrNil := by
   intro f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
   iintro %Φ Hpre HΦ
   iapply os.File.WriteAt.wp_ino f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
@@ -487,6 +506,19 @@ theorem os.File.WriteAt.wp_proof : os.File.WriteAt.spec (GF := GF) (hG := hG) :=
   rcases h.2.2.2 with h4 | ⟨h1, h2, h3⟩
   · exact Or.inl h4
   · exact Or.inr ⟨h1, h2, h3.imp_left (fun hn hf => hn hf.on)⟩
+
+theorem os.File.WriteAt.wp_proof : os.File.WriteAt.spec (GF := GF) (hG := hG) := by
+  intro f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
+  iintro %Φ Hpre HΦ
+  iapply os.File.WriteAt.wp_storage f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs $$ Hpre
+  inext
+  iintro %n %err ⟨Hfo, Hsl, Hfd, %j, %ys, %h, Hm, Hbs, Hc, Hok⟩
+  ihave Hok := storageErrOrNil_fmt err $$ Hok
+  iapply HΦ
+  iframe Hfo Hsl Hfd Hok
+  iexists j, ys
+  iframe Hm Hbs Hc
+  ipureintro; exact h
 
 end proof
 
