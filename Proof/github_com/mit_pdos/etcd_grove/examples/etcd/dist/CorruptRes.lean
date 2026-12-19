@@ -147,6 +147,7 @@ theorem srvCorruptRes_of_raw
   icases HT with ⟨Hl, Hm⟩
   iframe Hl Hm
   iintro ⟨Hl, Hm, -⟩
+  imodintro
   iapply HQ
   iframe Hl Hm
 

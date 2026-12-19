@@ -212,7 +212,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none) :
     K.Qo γrn ∗ K.Qs i0 h ∗
-      srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+      srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
         (2 ^ 48 - 1) K.Sd K.Cb K.Hn (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) (prs ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) qo ∗
@@ -220,7 +220,9 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, K.TkS srv γrn.commit0 D.γB i0 J (W64 0)) ∗
       srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
-      srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+      -- (#99 boot6, 2026-12-19; until then the raw serving stock and `srvMonitorsOff`) the monitors' run configuration
+      -- with the gRPC run pool's stocks, the checks as the deployment says (the fresh producer's)
+      srvMonitorCfg srv cfg ∗ srvMonitorsRun srv E ρ.rd true ∗
       srvReadyCloser srv E ∗
       srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗ srvServeSlots γn τ ∗
       lease.srvInv srv E lm ∗
@@ -230,7 +232,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     builtRF K cfg srv ρ E₀ lg γn idm lm γl links prs qo := by
   obtain ⟨hlg, hag, hγa, hγl, hh⟩ := hE
   have hkv : restartKV ρ.rd.kv [] = bootKVOn := MemberDir.restartKV_nil ρ.rd.kv hlog hch
-  iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
+  iintro ⟨Hqo, Hqs, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, HmonR, Hrc, Hnm, Htr, Hslots,
     #Hls, #Hcca, #Hau, Hkeep⟩
   ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 f γa srv γA ci TM E ρ ρ.rd _ γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) hlm
@@ -243,10 +245,6 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     rw [hRm, hTk, hOwn, hCb, hHn]
     iframe Hsb Hgap Hview Htk
   ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls
-  -- (#99 walx, 2026-12-19) the row's monitors with the pool (`builtRF`'s `srvMonitorsRun … true`): here the checks off
-  -- and the serving stock (`srvMonitorsRun_of_offPool`); the fresh arm's running checks are the fresh producer's
-  ihave HmonR := srvMonitorsRun_of_offPool srv E ρ.rd $$ [Hstk]
-  · iframe Hoff Hstk
   iunfold builtRF
   iexists γa, γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), i0, h,
     ρ.rd.raft.raft.boot.length

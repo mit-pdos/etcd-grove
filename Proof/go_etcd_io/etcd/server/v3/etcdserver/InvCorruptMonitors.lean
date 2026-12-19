@@ -203,12 +203,25 @@ theorem srvMonitorsRun_of_offPool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 ruling (iii)): the server's `corruptionChecker` field (read-only) holds a checker whose `InitialCheck()` returns
 `nil`, taking and giving back the resource `R` (`corruptionChecker.InitialCheck.spec`'s `V.Tok`: an `lgMu` slot
 and a store reader token borrowed from `srvServeStock`; no read barrier: it runs before the read loop), and `R`,
-which with `R -∗ Q` gives the rest of the member back (`Q`: the member built, its stocks whole). -/
+which with `R ={⊤}=∗ Q` (#99 boot6: an update, so that a producer can finish its row after it) gives the rest of the member back (`Q`: the member built, its stocks whole). -/
 def srvInitCheckOk (s : Loc) (Q : IProp GF) : IProp GF :=
   iprop(∃ (cc : GoInterfaceOk) (R : IProp GF),
     structFieldRef EtcdServer go!"corruptionChecker" s ↦□ GoInterface.ok cc ∗
     □ ({{ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
-      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R -∗ Q))
+      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R ={⊤}=∗ Q))
+
+/-- **The initial check's row, updated** (#99 boot6): the give-back composes with an update of the row. -/
+theorem srvInitCheckOk_mono_upd (s : Loc) (Q Q' : IProp GF) :
+    srvInitCheckOk s Q ∗ (Q ={⊤}=∗ Q') ⊢ srvInitCheckOk s Q' := by
+  iintro ⟨H, HQ⟩
+  iunfold srvInitCheckOk at H
+  icases H with ⟨%cc, %R, #Hf, #Ht, HR, HRQ⟩
+  iunfold srvInitCheckOk
+  iexists cc, R
+  iframe Hf Ht HR
+  iintro HR
+  imod HRQ $$ HR with Hq
+  iapply HQ $$ Hq
 
 /-- `n` reader slots of the read loop's lock (`srvReadReader`), named once (#99 boot4). -/
 abbrev srvReadSlots (s : Loc) (γr : ReadNames) (n : Nat) : IProp GF :=

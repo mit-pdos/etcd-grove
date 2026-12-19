@@ -227,13 +227,17 @@ theorem MainLogger.wp_runC
     icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic, HQic⟩
     cases rb
     focus
-      ihave Hmb := HQic $$ HRic
+      iapply fupd_wp
+      imod HQic $$ HRic with Hmb
+      imodintro
       (try wp_auto)
     rotate_left
     focus
       rcases hic : d.cfg.initialCorruptCheck with _ | _
       focus
-        ihave Hmb := HQic $$ HRic
+        iapply fupd_wp
+        imod HQic $$ HRic with Hmb
+        imodintro
         try simp only [configOf, hic]
         (try wp_auto)
       rotate_left
@@ -246,7 +250,9 @@ theorem MainLogger.wp_runC
         (try wp_auto)
         wp_apply Hict $$ [HRic] as %e ⟨%He, HRic⟩
         · iexact HRic
-        ihave Hmb := HQic $$ HRic
+        iapply fupd_wp
+        imod HQic $$ HRic with Hmb
+        imodintro
         subst He
         (try wp_auto)
   all_goals (
