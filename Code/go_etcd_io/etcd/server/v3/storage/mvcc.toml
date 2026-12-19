@@ -126,7 +126,10 @@ translate = ["!*",
   "hashStorage.Store", "hashStorageMaxSize",
   # (#85 hashkv, 2026-12-04) the peer `/members/hashkv` handler's chain: `hashStorage.HashByRev`,
   # `store.hashByRev` and `unsafeHashByRev`, over the hasher above
-  "hashStorage.HashByRev", "store.hashByRev", "unsafeHashByRev"]
+  "hashStorage.HashByRev", "store.hashByRev", "unsafeHashByRev",
+  # (#99 bridge, 2026-12-19) the corruption checker's `CompactHashCheck` reads the stored hashes
+  # (`hasherAdapter.Hashes`): `hashStorage.Hashes`, a copy under `hashMu`'s read lock
+  "hashStorage.Hashes"]
 imports = ["!*", "bytes", "cmp", "context", "encoding/binary", "errors", "fmt", "hash", "hash/crc32", "math", "slices", "sync", "time",
   "go.etcd.io/etcd/pkg/v3/schedule", "go.etcd.io/etcd/pkg/v3/adt",
   "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/client/pkg/v3/verify",
