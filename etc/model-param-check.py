@@ -17,7 +17,7 @@ main group, and its selftests (rule 6's negative tests) on the registration modu
   files are the translations `etc/goose.py --check` checks);
 - every selftest must behave as declared (refused, or the one that must pass), and the pair
   entries' selftests too (`PAIR_SELFTESTS`, on the `PAIRTESTS` declarations' lines);
-- a floor: at least `MIN_REGS` registrations, each with its `Sat` theorem.
+- exactly `MIN_REGS` registrations, each with its `Sat` theorem.
 
     etc/model-param-check.py [--json FILE] [--reuse] [--no-cache] [--cache-dir DIR] [-v]
 
@@ -74,7 +74,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 44  # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
+MIN_REGS = 50  # + 6 gRPC Maintenance registrations (Defragment, HashKV, Alarm request and response, #98)
+# (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
 # raxos.msg.pbClientBatchC_reg (deleted: the specs take PbCodecOk, proved;
 # rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
 # + the WAL pbRecordC_reg, pbSnapC_reg (2026-11-15); + pbHsC_reg (wal-item3, 2026-11-21); + the gRPC driver's

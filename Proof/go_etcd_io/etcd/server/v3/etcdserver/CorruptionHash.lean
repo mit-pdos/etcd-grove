@@ -210,6 +210,41 @@ theorem peer_bounds_at_state (γr : ReadNames) (P A : List EntryModel)
   rw [hcurrent, hfloor, hlog, hst.2]
   exact ⟨by omega, hb.2⟩
 
+/-- Collect the two inequalities for the whole peer loop at the second
+HashByRev(0). The prefixes come from a single appliedPrefixLb_of_reads.
+After the sample, the loop uses only pure facts, so it does not need
+the applied counter or the KV state again. -/
+theorem peer_bounds_at_sample (γr : ReadNames)
+    (peers : List (List EntryModel × w64 × w64)) (A : List EntryModel)
+    (current floor : w64) (x : apply.ApplyKV) (q : Qp) (n : Nat)
+    (hok : ∀ t ∈ peers, sint.Z t.2.1 < (kvModel γr.kv t.1).length ∧
+      sint.Z t.2.2 ≤ crevOf γr.kv t.1)
+    (hn : (n : Int) ≤ uint.Z γr.raft.ai0 + A.length)
+    (hcurrent : sint.Z current = (x.log.length : Int) - 1)
+    (hfloor : sint.Z floor = x.crev) :
+    ([∗list] P ∈ peers.map Prod.fst, appliedPrefixLb (GF := GF) γr P) ∗
+      monoNatAuthOwn γr.applied q n ∗ kvApplied γr.raft γr.kv A x ⊢
+      monoNatAuthOwn γr.applied q n ∗ kvApplied γr.raft γr.kv A x ∗
+        ⌜∀ t ∈ peers, sint.Z t.2.1 ≤ sint.Z current ∧ sint.Z t.2.2 ≤ sint.Z floor⌝ := by
+  induction peers with
+  | nil =>
+    iintro ⟨-, Hn, Hkv⟩
+    iframe Hn Hkv
+    ipureintro; simp
+  | cons t ts ih =>
+    rw [List.map_cons]
+    iintro ⟨⟨#HP, #HPs⟩, Hn, Hkv⟩
+    obtain ⟨hr, hc⟩ := hok t List.mem_cons_self
+    icases peer_bounds_at_state γr t.1 A t.2.1 t.2.2 current floor x q n hr hc hn
+      hcurrent hfloor $$ [HP Hn Hkv] with ⟨Hn, Hkv, %ht⟩
+    · iframe HP Hn Hkv
+    icases ih (fun u hu => hok u (List.mem_cons_of_mem _ hu)) $$ [HPs Hn Hkv]
+      with ⟨Hn, Hkv, %hts⟩
+    · iframe HPs Hn Hkv
+    iframe Hn Hkv
+    ipureintro
+    exact List.forall_mem_cons.mpr ⟨ht, hts⟩
+
 end CorruptionCheck
 
 end EtcdGrove
