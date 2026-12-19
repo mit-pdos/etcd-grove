@@ -938,6 +938,17 @@ config_ServerConfig__PeerDialTimeout:
 # `GetAll`/`Enabled` (through `isFeatureGate`) and `GaugeVec.With`
 addFeatureGateMetrics: prometheus_GaugeVec__With
 newCorruptionChecker:
+# (#99, 2026-12-19) the corruption checker's control flow (corrupt.go), over its hasher's contracts
+# (`CorruptionCheckerDefs.lean`): no `TriggerCorruptAlarm` is reachable. `CompactHashCheck` waits for
+# `uncheckedRevisions` (the fork's slices.SortFunc re-translation), `hasherAdapter.PeerHashByRev` for
+# `getPeerHashKVs`' laws (pending E).
+context_WithTimeoutBackground:
+zap_Uint32:
+hasherAdapter__ReqTimeout: config_ServerConfig__ReqTimeout
+corruptionChecker__handleConsistentHash: =_root_.Perennial.sync.rwmutex.RWMutex.wp_Lock =_root_.Perennial.sync.rwmutex.RWMutex.wp_Unlock zap_Logger__Info zap_Logger__Warn zap_Int zap_Int64
+corruptionChecker__checkPeerHashes: corruptionChecker__handleConsistentHash zap_Logger__Warn zap_Int zap_String types_ID__String_ptr =_root_.Perennial.fmt.wp_Sprintf
+corruptionChecker__PeriodicCheck: context_WithTimeoutBackground zap_Logger__Info zap_Int
+corruptionChecker__InitialCheck: =_root_.Perennial.errors.wp_Is zap_Logger__Info zap_Logger__Warn zap_String zap_Strings zap_Int64 zap_Uint32 zap_Duration zap_Error types_ID__String types_ID__String_ptr
 schema_NewAuthBackend:
 schema_NewAlarmBackend:
 # (D22 receiver epochs, S8c) proved from its body, for `applySnapshot`'s `cluster.SetBackend`.
