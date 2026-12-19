@@ -589,3 +589,35 @@ and the hasher's revisions. `unsafeHashByRev` and `scheduleCompaction` open and 
 (their specs unchanged). +~190/−~80 Lean lines. Build green; `tcb-report --check` exit 0 (no fingerprint moves);
 axdiff: 590 axioms, no text change.
 
+
+### Row 5 checkpoint and the remaining resume obligation (2026-12-19)
+
+At `10450a473ec`, `unsafeHashByRev` returns the CRC of the actual visited pairs and the two
+revisions. `HashInputBridge` and `FreshHashAnswer` interpret that CRC given the entry cut and
+the keep set. `Api/HashEvidence` supplies the compaction lower bound and validates a stored
+certificate even when notification is pending. The store still has to supply those premises
+at the real reads. The fresh path must sample both the revision and the compaction floor at
+one cut. The cached path may read the current revision separately.
+
+There is a gap in step 3 of the resume argument above. At the call to
+`checkPrevCompactionCompleted`, `metaReadTx` gives the two reads `rs = none`.
+The `some r` case of their contracts cannot be used directly. Both `NewStoreR` and
+`store__Restore` have already weakened `kbRecs` to `kbMWf` for the writer invariant.
+Also, `store__restore` gives the bucket view to `revUnlockW`. Carrying a bucket view
+through this call would conflict with the restore handoff.
+
+The following changes remain to be proved on the resume path.
+
+1. Before hiding the records, derive a persistent reader for resuming images in
+   `BackendRecs.keyCleanRead_of_backendC`. Use `rt_metaRecs` at the read lock with
+   the existing read token and records resource. Keep the reader with `keyCleanReadR`
+   and frame it in `keyCleanReadR_frame`. For the empty image its extra condition is
+   vacuous, so `keyCleanReadR_empty` should still reduce to the ordinary reader.
+2. Use that reader with the tokens returned by `restoreDone` to show the previous
+   job was incomplete. Check all three producers, including `Api/NewStoreTimer`.
+   Initialize both cursor halves at `(r.crev, ⟨0, 0⟩)`, leaving `compactMainRev` at
+   `r.finRev`. Test this with a scheduled revision strictly above the finished one.
+3. On the normal path retain the old queue level at successful `updateCompactRev`
+   until the job receives it. Capture the cut at the old cursor before
+   `Api/CmpJob.sess_open` advances it. Use the cut and the keep map in
+   `scheduleCompaction` to justify the hash only when the result will be stored.
