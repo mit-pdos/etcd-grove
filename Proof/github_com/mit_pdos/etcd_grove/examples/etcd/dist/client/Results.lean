@@ -1,5 +1,5 @@
 /-
-# `etcd/dist/client`: the lease workloads, linked (#50 F2/F7, 2026-11-26)
+# `etcd/dist/client`: the lease workloads and Maintenance client (#50 F2/F7, 2026-11-26)
 
 The three lease workloads' runs of `examples/etcd/dist/client` with every callee's proof plugged in, at the
 interim lease axioms (`notes/etcd-dist-f7.md`; the lead's request of #50 03:48Z: linked boot lemmas in a
@@ -33,6 +33,11 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.lea
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.gone
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.listed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintRound
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.pickInt
+public import Perennial.Proof.github_com.goose_lang.primitive.Link
+public import Proof.strconv.Itoa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantDist
@@ -84,6 +89,25 @@ theorem wp_newMaintenanceClientDist [ExtSemantics clockExt] [ClockSemOk] [HasExt
   newClient.wp_proofMaint zap.NewNop.wp_proof
     (etcdstart.NewClients.wp_proofMaint (clientv3.New.wp_proofMaint client.v3.wp_newClient)
       grpc.WithNoProxy.wp_proof)
+
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
+/-- The three operation proofs suffice for the whole Maintenance workload.
+Each successful constructor joins its client with the service facts for that endpoint.
+The postcondition permits an early return on a connection error. -/
+theorem wp_RunMaint_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt]
+    (Member : GoString → IProp GF) [∀ ep, Persistent (Member ep)]
+    (Ready : Loc → GoString → IProp GF) [∀ cl ep, Persistent (Ready cl ep)]
+    (ready : ∀ cl ep, isMaintenanceClient cl ep ∗ Member ep ⊢ Ready cl ep)
+    (wp_defrag : maintOpSpec Ready client.defragOne)
+    (wp_hash : maintOpSpec Ready client.hashCheck)
+    (wp_alarm : alarmCheck.spec Ready) :
+    RunMaint.spec Member :=
+  RunMaint.wp_proof Member Ready ready wp_newMaintenanceClientDist
+    (maintRound.wp_proof Ready (pickInt.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
+      wp_defrag wp_hash wp_alarm)
+    wp_alarm ended.wp_proof Client.Close.wp_proof strconv.Itoa.wp_proof
+    sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
 /-- **`RunLeaseRead`, linked** (lease mode `none`), at `Client_LeaseLeases_dist` and
 `Client_LeaseTimeToLive_dist`. -/
