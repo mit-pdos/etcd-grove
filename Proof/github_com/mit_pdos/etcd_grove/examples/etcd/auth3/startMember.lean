@@ -140,7 +140,7 @@ theorem startMember.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned, with the thread token
     cases err with
     | nil => exact absurd rfl Herr

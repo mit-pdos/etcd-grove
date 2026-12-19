@@ -571,7 +571,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, Hls, #Hcca, -, -, Hkeep⟩)
+    %A', %D', %k0, %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
