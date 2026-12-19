@@ -62331,3 +62331,13 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Supply the move law for any such invariant of this backend.
   The hook presents the invariant, inode, and token of its running writer.
   Carry this evidence in the cell permit for the current backend.
+
+### 2026-12-19, #98, compose the rename with the temporary row (zeldovich-codex-1)
+
+- **Specs.** The internal renStep mask and dfHookK. Export the temporary
+  row definitions in the backend API alongside DefragOk.
+- **Defect.** An update that can open every non-filesystem invariant
+  can open the very row that must supply the source name for rename.
+- **Change.** Reserve tmpN for the backend in the live defrag hook.
+  The member supplies the destination update under the remaining mask.
+  Other rename clients retain the original osAuMask by default.
