@@ -80,7 +80,10 @@ the slice `cl`). -/
 def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-    CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth }
+    CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth,
+    -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
+    CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime,
+    InitialCorruptCheck' := d.cfg.initialCorruptCheck }
 
 /-- **The initial cluster's URLs by name, as `serverConfig` builds them** (from `server.Peer`s): a name to the
 one peer URL `http://Addr` of its first entry, any other name to none. -/
@@ -150,6 +153,10 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       AutoCompactionRetention' := c.Retention'
       Logger' := lg
       ServerFeatureGate' := fg
+      -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
+      InitialCorruptCheck' := c.InitialCorruptCheck'
+      CorruptCheckTime' := c.CorruptCheckTime'
+      CompactHashCheckTime' := c.CompactHashCheckTime'
       AuthToken' := go!"simple"
       TokenTTL' := W64 300 }
 

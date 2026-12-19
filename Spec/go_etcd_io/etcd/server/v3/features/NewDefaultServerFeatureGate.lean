@@ -54,8 +54,7 @@ abbrev features.NewDefaultServerFeatureGate.spec : Prop :=
     (App (App (Val (@! features.NewDefaultServerFeatureGate)) (Val #name)) (Val #lg))
   {{ (p : Loc), RET #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p);
-      ⌜p ≠ null⌝ ∗ ownFeatureGate (interface.mkOk
-        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) serverGateKnown ∅ }}
+      ⌜p ≠ null⌝ ∗ ownFeatureGate p serverGateKnown ∅ }}
 
 end spec
 

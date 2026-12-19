@@ -66,9 +66,8 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
   isplitr
   · ipureintro; exact Hpnn
   unfold ownFeatureGate
-  iexists p
   isplitr
-  · ipureintro; exact ⟨rfl, Hpnn⟩
+  · ipureintro; exact Hpnn
   iframe Hg Henv
   -- (#99 boot) once given up at any features set `E'`: `Enabled`'s and `GetAll`'s specs
   iintro !> %E' #Hgate

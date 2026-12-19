@@ -23,6 +23,8 @@ The deployment excludes monotone leases.
 Go URL values follow from the well-formed deployment and pinned boot facts (`BootGoD.of_wf`).
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
@@ -142,7 +144,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof srvWithRoot_linked (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
-          (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
+          (serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.SetFromMap.wp_proof))
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof

@@ -200,33 +200,34 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- The interface value of the `*featureGate` `p`. -/
+abbrev fgOf (p : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p
+
 /-- **The server's feature gate while its maker owns it** (#99 boot, 2026-12-19; `notes/defrag-proof/plan.md`
-§0.4 and §2(b)): `fg` is the `*featureGate` `p`, owned (`ownGate`, with the registered features `K`, the
+§0.4 and §2(b)): the `*featureGate` `p` (non-nil; as an interface `fgOf p`), owned (`ownGate`, with the registered features `K`, the
 server's among them, valid labels, and the features set `E`), with what `SetFromMap` reads (`gateEnv`),
 and the right, once the maker gives it up read-only at any features set `E'` (`isGate`), to the contract
 (`isFeatureGate`) and each registered feature's value (`featureIs`, `gateValue K E'`): what the gate's
 `Enabled` and `GetAll` give, packaged by `NewDefaultServerFeatureGate`'s proof. Until then
 `NewDefaultServerFeatureGate` returned the frozen gate's persistent facts, which `SetFromMap` would
 falsify. -/
-def ownFeatureGate (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+def ownFeatureGate (p : Loc) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E : GMap GoString Bool) : IProp GF :=
-  iprop(∃ p : Loc,
-    ⌜fg = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p ∧
-      p ≠ null⌝ ∗
-    featuregate.ownGate p K E ∗ featuregate.gateEnv p ∗
+  iprop(⌜p ≠ null⌝ ∗ featuregate.ownGate p K E ∗ featuregate.gateEnv p ∗
     □ (∀ E' : GMap GoString Bool, featuregate.isGate p K E' -∗
-      isFeatureGate fg ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
-        featureIs fg f (featuregate.gateValue K E' f)))
+      isFeatureGate (fgOf p) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
+        featureIs (fgOf p) f (featuregate.gateValue K E' f)))
 
 /-- **The maker gives the gate up** (`ownGate_freeze`): read-only for good, its contract and each
 registered feature's value at the features set `E`. -/
-theorem ownFeatureGate_freeze (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+theorem ownFeatureGate_freeze (p : Loc) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E : GMap GoString Bool) :
-    ownFeatureGate (GF := GF) fg K E ⊢ |==> (isFeatureGate fg ∗
-      □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗ featureIs fg f (featuregate.gateValue K E f)) := by
+    ownFeatureGate (GF := GF) p K E ⊢ |==> (isFeatureGate (fgOf p) ∗
+      □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗ featureIs (fgOf p) f (featuregate.gateValue K E f)) := by
   iintro Hown
   iunfold ownFeatureGate at Hown
-  icases Hown with ⟨%p, %hp, Hg, -, #Hfz⟩
+  icases Hown with ⟨%hp, Hg, -, #Hfz⟩
   ihave Hg := featuregate.ownGate_freeze (GF := GF) (hG := hG) p K E $$ Hg
   imod Hg with #Hgate
   imodintro
@@ -235,11 +236,11 @@ theorem ownFeatureGate_freeze (fg : GoInterface) (K : GMap GoString go_etcd_io.e
 
 /-- **The default gate given up** (the facts `NewDefaultServerFeatureGate` gave until #99): the contract,
 `CompactHashCheck` and `LeaseCheckpoint` off. -/
-theorem ownFeatureGate_default (fg : GoInterface) :
-    ownFeatureGate (GF := GF) fg serverGateKnown ∅ ⊢ |==> (isFeatureGate fg ∗
-      featureIs fg go!"CompactHashCheck" false ∗ featureIs fg go!"LeaseCheckpoint" false) := by
+theorem ownFeatureGate_default (p : Loc) :
+    ownFeatureGate (GF := GF) p serverGateKnown ∅ ⊢ |==> (isFeatureGate (fgOf p) ∗
+      featureIs (fgOf p) go!"CompactHashCheck" false ∗ featureIs (fgOf p) go!"LeaseCheckpoint" false) := by
   iintro Hown
-  ihave Hown := ownFeatureGate_freeze (GF := GF) (hG := hG) fg serverGateKnown ∅ $$ Hown
+  ihave Hown := ownFeatureGate_freeze (GF := GF) (hG := hG) p serverGateKnown ∅ $$ Hown
   imod Hown with ⟨#Hfg, #Hv⟩
   imodintro
   iframe Hfg
