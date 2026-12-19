@@ -1,17 +1,14 @@
 /-
-**The dist member's open corruption-check fact, as a named law, and the producers' step** (#99 boot6,
+**The dist member's corruption-check bundle and the producers' steps** (#99 boot6,
 2026-12-19; the lead's text). Lean-first. A defs module.
 
 `srvCheckFacts` (`CorruptRes.lean`) holds, besides what a producer derives (the package inits, the closed channel,
-the peer round tripper `srvPeerRt`, the server's applied and store invariants), one clause no proof gives yet, which
-each producer takes as ONE named hypothesis, so that its later discharge is a local swap:
-* `corruptPeers.law` (H1): every member's peer URLs, at any URL map tied to the directory `dir`, serve
-  `hkvMemberAns γ γk` (`hkvPeersOk`). **Stated over every name, and false as stated** (a peer answers for its cluster's
-  history only, and the raft protocol's `200` at `hkvPath` carries no content claim yet): a placeholder until the
-  handler branch's merge (#99 boot7 step 2: the member net's `hkv` tied to the answer contract, `peerDirOk`, and
-  `hkvPeersOk_of_dir`, whose one open premise goes to the proposed `muxRedirectNarrow.law`).
-(#99 boot7, 2026-12-20) The former `corruptStore.law` (H2) is gone: the bridge's `storageHashOk_of_store` proves the
-storage step from the server's invariants (`CorruptRes.lean`).
+the peer round tripper `srvPeerRt`, the server's applied and store invariants), the peers' clause: every member's peer
+URLs, at any URL map tied to the directory `dir`, serve `hkvMemberAns γ γk` (`hkvPeersOk`). (#99 boot7, 2026-12-20, the
+lead's ruling) Its source is the handler branch's `hkvPeersOk_of_dir` (`srvCheckFacts_of_dir`), whose open premise
+`hkvProtoLen` is helper "mux"'s step `hkvProtoLenMux.step` from the narrowed mux law `http.muxRedirectNarrow.law`
+(`Proof/net/http/MuxNarrow.lean`), the bundle's third field. The former placeholders `corruptPeers.law` (false: over
+every name) and `corruptStore.law` (proved by the bridge) are deleted.
 
 `srvMonitorsRun_fresh`: from `NewServer`'s post (`srvCorruptRaw`, the monitors' configuration fields, the serving
 stock) and the laws, the running case of `srvMonitorsRun … true` (no initial check: a first start's `Exist` answers
@@ -22,6 +19,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVProtoRaft
+public import Proof.net.http.MuxNarrow
 
 @[expose] public section
 
@@ -40,34 +39,41 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **(H1) The peers serve hash answers** (see the file header: a placeholder, stated over every name; replaced at
-the handler merge). -/
-abbrev corruptPeers.law : Prop :=
-  ∀ (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames) (U : w64 → Option (List GoString)),
-    (∀ k us, U k = some us → us = dir k) → ⊢ hkvPeersOk (GF := GF) U (hkvMemberAns γ γk)
+/-- **The raft protocol's answers at `/members/hashkv` are bounded** (#99 boot7, 2026-12-20): the one open premise of
+`hkvPeersOk_of_dir`. A NAMED STEP for helper "mux", NOT a premise of anything: FALSE of today's `raftProto` (no length
+conjunct, and the current mux axiom forces an unbounded `307`); "mux" adds the conjunct to `raftProto`, proves the muxes
+and peer handlers admit only bounded answers at `hkvPath` (through `muxRedirectNarrow.law`), and proves this. -/
+abbrev hkvProtoLenMux.step : Prop :=
+  http.muxRedirectNarrow.law (GF := GF) → ∀ γn : NetNames GF, hkvProtoLen (raftProto (netRh γn))
 
 /-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
 laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and
-the peers' fact. (#99 boot7, 2026-12-20) The storage fact is gone: `storageHashOk_of_store` proves it.
-Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which take it on the #99 branches until
-`corruptLinks_law_holds` discharges it (the landing gate). -/
+(#99 boot7, 2026-12-20) the narrowed mux law `http.muxRedirectNarrow.law` (the proposal under E's review, believed
+true; until then the false placeholder `corruptPeers.law`, over every name, deleted). The storage fact is gone:
+`storageHashOk_of_store` proves it. Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which
+take it on the #99 branches until `corruptLinks_law_holds` discharges it (the landing gate). -/
 abbrev corruptLinks.law : Prop :=
   corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) ∧
-    corruptPeers.law (GF := GF)
+    http.muxRedirectNarrow.law (GF := GF)
 
-/-- **`srvCheckFacts` from the peers' law** and what the producer holds: the package, the closed channel, the peer
-round tripper, and the server's applied and store invariants (`NewServer`'s post). -/
-theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF))
+/-- **`srvCheckFacts` from the peers' directory** (#99 boot7; the peers clause by the handler branch's
+`hkvPeersOk_of_dir`): given the protocol's length bound (`hkvProtoLenMux.step`'s conclusion) and the network's `hkv`
+claim giving the cluster's answer contract, the member's peer directory (`peerDirOk`), and what the producer holds. The
+PRODUCERS' PEERS CLAUSE (a named step for helper "mux"): the member net built with `hkv := hkvBodyOk (hkvMemberAns γ γk)`
+(today `memberNet`'s is `True`, so `htie` does not hold there yet) and `peerDirOk γn dir` from the start's peer facts. -/
+theorem srvCheckFacts_of_dir (γn : NetNames GF) (hlen : hkvProtoLen (raftProto (netRh γn)))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) :
+    (γr : ReadNames) (htie : ∀ R w, γn.hkv R w ⊢ hkvBodyOk (hkvMemberAns γ γk) R w) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
-      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ⊢ srvCheckFacts s E dir γ γk γr := by
-  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi⟩
+      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ∗ peerDirOk γn dir ⊢
+      srvCheckFacts s E dir γ γk γr := by
+  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi, #Hd⟩
   iunfold srvCheckFacts
   imodintro
   iframe Hpkg Hcci Hprt Hai Hsi
   iintro %U %hU
-  iapply (hPe dir γ γk U hU)
+  iapply (hkvPeersOk_of_dir γn dir (hkvMemberAns γ γk) htie hlen U hU)
+  iexact Hd
 
 /-- **The KV invariants of `NewServer`'s first-start row give the hash storage's store invariant** (#99 boot7,
 2026-12-20; as walx's `hashStoreInv_of_kvInvsC`, for the mode-generic row `srvBuiltG`'s `srvKVInvsU`). -/
@@ -104,14 +110,14 @@ theorem srvBuiltG_storage {s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW}
 
 /-- **The running monitors' configuration at a first start** (see the file header). -/
 theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
-    (hPe : corruptPeers.law (GF := GF))
+    (γn : NetNames GF) (hlen : hkvProtoLen (raftProto (netRh γn)))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr)
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) (htie : ∀ R w, γn.hkv R w ⊢ hkvBodyOk (hkvMemberAns γ γk) R w)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
     (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
     (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hLv : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
-      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ∗ srvCorruptRaw s E dir ∗
+      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ∗ peerDirOk γn dir ∗ srvCorruptRaw s E dir ∗
       srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ cfg.CorruptCheckTime' ∗
       srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ cfg.DowngradeCheckTime' ∗
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
@@ -120,8 +126,8 @@ theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
       srvServeStock s E ⊢
     srvMonitorsRun s E γr true := by
   obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
-  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
-  ihave #Hf0 := srvCheckFacts_of_laws hPe s E dir γ γk γr $$ [$Hpkg $Hcci $Hprt $Hai $Hsi]
+  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi, #Hdir, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
+  ihave #Hf0 := srvCheckFacts_of_dir γn hlen s E dir γ γk γr htie $$ [$Hpkg $Hcci $Hprt $Hai $Hsi $Hdir]
   icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, -, -⟩
   · iframe Hraw; iexact Hf0
   iapply (srvMonitorsRun_of_res s E γr cfg fg b hd hw ht hfg hLv)

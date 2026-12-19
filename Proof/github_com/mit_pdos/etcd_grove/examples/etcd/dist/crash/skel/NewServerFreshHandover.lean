@@ -4,6 +4,7 @@ The constructor assembles the actual BuiltR once the two stores and
 raft supply their running rows. No Start kit or boot-only member. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
@@ -734,11 +735,12 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
   icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
+  -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row (walx's `srvBuiltRCL_storage`)
+  icases CorruptionCheck.srvBuiltRCL_storage (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
+  icases Hst with ⟨#Hai, #Hsi⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
-  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1
-      (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2)
-    · exact hmemOf
-    iframe Hcci Hprt
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+    iframe Hcci Hprt Hai Hsi
     iPkgInit
   icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
