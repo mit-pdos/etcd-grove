@@ -62301,3 +62301,15 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   the caller the chosen name's state. Plain mode keeps its previous
   specification. The crash caller instantiates the rule with the idle
   ticket and the active name's half plus the matching ticket.
+
+### 2026-12-19, #98, thread the selected temporary name through the copy (zeldovich-codex-1)
+
+- **Specs.** Internal backend createDefragTmpDB, cleanupTmpDB and
+  finishDefrag, with the corresponding os.RemoveAll and rename rules.
+- **Defect.** Creation now leaves half the name in the crash row. A
+  caller cannot turn its half into the full claim required by cleanup
+  or rename while the invariant is closed.
+- **Change.** Carry the active ticket and half claim until the OS update
+  that removes the name. Restore the idle ticket on return. In plain
+  mode the caller still holds the whole temporary claim and proves the
+  same history guarantees as before.
