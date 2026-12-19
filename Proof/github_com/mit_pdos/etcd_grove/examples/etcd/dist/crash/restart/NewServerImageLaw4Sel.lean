@@ -486,9 +486,10 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
   iframe Hil
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's `srvMonitorsOff`
-    -- becomes `srvMonitorsRun`'s running case (boot3, pending; WIP marker, never lands)
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hstk]
+  · -- (#99) the checks running (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): `srvMonitorsRun`'s running
+    -- case from the post's `srvCorruptRaw` (`CorruptRes.srvCorruptRes_initCheck`, `srvMonitorsRun_of_res`, as
+    -- `RestartLawGuardedLinked`'s) needs this producer's corruption-check hypotheses (WIP marker, never lands)
     sorry
   iunfold builtRF
   iexists γa, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
@@ -497,10 +498,10 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     refine ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, hau'⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hauth Hoff
+  iframe Hauth HmonR
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
   have ⟨hLkSel, hPrSel⟩ := installedSelection (GF := etcdDistGF) γil ρ.rd k0 ρ.lw γA.ph.ls hlmρ hau'
-  iframe HQo HQs Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep
+  iframe HQo HQs Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep
   isplitl [Hbg]
   · rw [hLkSel, hPrSel, hraftR]
     iExactEq Hbg; rfl
