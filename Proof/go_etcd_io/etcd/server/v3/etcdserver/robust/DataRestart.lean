@@ -150,7 +150,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       walBornG γbn ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
-        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        (∃ C : IProp GF, snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) C) ∗
         dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
@@ -332,7 +332,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) from rfl]
-    iexact Hpre
+    iexists _; iexact Hpre
   isplitl [Htf]
   · iexists x
     iframe Hxlb

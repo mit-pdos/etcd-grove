@@ -446,12 +446,11 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
       -- (F1 option 2, 2026-12-04) the handle: the restart prefix's (`snapDirPre`, a crash image's,
       -- `srvCrashImageAt_disk`) or the open one (a graceful stop's); `bootstrap`'s restart takes either and
       -- gives the open one back
-      -- (row 6b-2, 2026-12-19) the crash image's with its publication of the defragmentation names (some `C`), the
-      -- graceful stop's with the names themselves (`snap.defragTmpOwn`, the stop slot's)
-      ((∃ C : IProp GF, snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
-          (fun j => monoNatLbOwn γm (uint.nat j + 1)) C) ∨
-        snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
-          (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd)) ∗
+      -- (row 6b-2, 2026-12-19, #98 7858996445) a graceful stop's only: the open handle with the defragmentation
+      -- names (`snap.defragTmpOwn`, the stop slot's), which a graceful restart lends `bootstrap` (`g = true`); a crash
+      -- image (names in their crash home) is never one of these
+      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
+          (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd) ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **Member `id`'s data directory as its last stop left it** (`srvDiskImageAt`'s body, above, at
@@ -1328,6 +1327,13 @@ theorem snapDirArm_split (sd : GoString) (γd : GName) (img : w64 → backend.Da
     ihave #Hb := snapDirInvH_bare sd γd img Rm $$ H
     iframe Hb
     iright; iframe H HT
+
+/-- (row 6b-2) **A graceful restart's handle as the contract's `g = true` arm.** -/
+theorem snapDirArm_grace (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (C T : IProp GF) :
+    snapDirInvH sd γd img Rm ∗ T ⊢ (⌜true = false⌝ ∗ snapDirPre sd γd img Rm C ∨ ⌜true = true⌝ ∗
+      snapDirInvH sd γd img Rm ∗ T) := by
+  iintro H; iright; iframe H; ipureintro; rfl
 
 /-- (row 6b-2) **The core's capability back as the contract's arm.** -/
 theorem snapDirArm_join (g : Bool) (C T : IProp GF) :

@@ -676,18 +676,19 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
       snapRowB2 (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft) dd B.σ i2 γd' c from .rfl)
     iexact Hrow2
   isplitl [Hsnap']
-  · iapply (show snapDirKeep (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
+  · iapply (show snapDirKeepR (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
         (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
-      snapDirKeep (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
+      snapDirKeepR (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
         (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r })
         (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
     iexact Hsnap'
   isplitl [Hspre]
-  · iapply (show snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
-        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
+  · iexists _
+    iapply (show snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) _ ⊢
       snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
         (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r })
-        (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
+        (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) _ from .rfl)
     iexact Hspre
   iexact Hauth
 

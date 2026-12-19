@@ -1,10 +1,14 @@
 /-
 **The defragmentation's temporary names** (#92 landing 2a, 2026-12-18; `notes/defrag-proof/plan.md`):
 the names `os.CreateTemp(dir, "db.tmp.*")` can give the temporary database (`createDefragTmpDB`,
-`backend.go:520`), and the claim on them its caller provides (`tmpNames`). Untrusted: an honest claim the
-caller holds, which the backend's top-level proof (row 6) carves out of the snapshot directory's claim
-(`snap.snapDirOwn`: every name of `member/snap` but `db` and the canonical `%016x.snap.db` names), the
-temporary names being none of those. `dfgDir` bundles the claim with the shared path and a share of
+`backend.go:520`), and the claim on them its caller provides (`tmpNames`). **`defragTmpList` (with `decStr`
+and `defragTmpName`, which define it) is trusted** since row 6b-2 (2026-12-19, #98): the snapshot directory's
+invariant's open arm claims every name but `snap.snapDirNames ++ defragTmpList` (`snap.snapDirOwnAtC`), and the
+defragmentation cell's share is the claim on exactly these names (`snap.defragTmpOwn`); both are read by trust-boundary
+axioms (`snapDirInvH` in `SaveDBFrom.implOk`/`ReleaseSnapDBs.implOk`, `bootstrap.wp_proofRestart`'s contract), so
+which names the list holds is part of what those axioms mean. It must be exactly the names `os.CreateTemp` can give
+(below): a name missing from it would stay in the invariant's claim, one too many would be carved out of it. The
+claim `tmpNames` and `dfgDir` below stay untrusted. `dfgDir` bundles the claim with the shared path and a share of
 the directory's call permission. Lean-first (no Rocq counterpart).
 
 `NameSet` admits only finite sets and their complements, and a prefix set (`db.tmp.` and anything) is

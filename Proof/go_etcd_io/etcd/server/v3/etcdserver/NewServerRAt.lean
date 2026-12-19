@@ -10,11 +10,10 @@ only use `NewServer.wp_proofRG` makes of the contract. Both contracts give that 
 * the crash one (`bootstrapCrashContract`) gave it too (`bootstrapAtR_of_crash`) until bootstrap restart S5
   (2026-12-03) restated its files (`srvFilesRTA` at a named area, with the area's share): no longer.
 
-With the crash image turned into the graceful one when it is one (`srvCrashImageAt_disk`: the backend's
-index at or below the WAL's commit and at or above its snapshot and the bootstrap log, the stored
-`confState` the index's; the vacancy armed, `wal.stopImage` from `wal.crashImageR`), `specRAt` gives
-`specC` in that case (`NewServer.wp_proofC`). The other cases (the backend ahead of the WAL's commit,
-T10's weakened rows) are not instances of the graceful proof: see the proof file.
+(row 6b-2, 2026-12-19, #98 7858996445) The crash image is no longer turned into the graceful one
+(`srvCrashImageAt_disk`, unused, deleted): the graceful image's snapshot row is the open handle with the
+defragmentation names (`snap.defragTmpOwn`), which a crash image, whose names are in their crash home, does not have;
+crash restarts go through the crash contract only.
 -/
 module
 
@@ -249,131 +248,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **A crash image that is a graceful one** (and its records meet the WAL's read facts): with the
-backend's index at or below the WAL's commit, at or above its snapshot (`snapRowB2`'s first case) and the
-bootstrap log, that log not empty (D3, 2026-12-07: so the index is not `0`, where the image may lack the alarm
-bucket), the stored `confState` the index's (`confRowW`'s first case; its second case, a `confState`
-one conf change ahead, is the same one: (T10s3b B8) both configurations are recorded over the committed
-log, `confAt_committed`, so both are the boot one under the server's raft-log invariant,
-`srv_confAt_eq_simple`), the vacancy armed
-(`nodeVacant_arm`: its crash token returned, for `specC`'s post; and the snapshot directory's crash
-token, `srvSnapKeep`, D-T7-2: the graceful image keeps only the handle), the WAL's slot `wal.stopImage` from
-`wal.crashImageR`; the rest is the same. Otherwise the crash image is returned with the reason (T10's
-restatement, 2026-11-25, weakened those rows). -/
-theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
-    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) (E : CoPset) (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E)
-    -- (AR-10 graceful, 2026-12-03) the crash image's registry empty (`NewServer.specC`'s premise), so
-    -- that the graceful image's cells (`memStorCells`) are the empty map's
-    (hM : M = ∅) :
-    srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvCrashImageAt (GF := GF) γ ρ id dd S σ i A D m M ∗
-      -- (AR-10 graceful rows, step 4, 2026-12-03) the crash image's files nothing purged, maybe torn (`srvFilesRTA`,
-      -- the graceful image's files row), which the crash image does not carry yet (etcd-grove-03's
-      -- `srvCrashRows_filesRT` supplies it once it does): the caller's
-      (∀ (Hs : WalHist) (a : WalA GF), srvFilesCHA dd id σ Hs D a -∗ |={E}=> srvFilesRTA dd id σ Hs D a) ∗
-      -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7392527396, 7392699907) the WAL area's share at
-      -- the crash image's files' area, which the crash image does not carry yet (etcd-grove-03's
-      -- `srvCrashRows_areaHeld` supplies it once it does): the caller's
-      (∀ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a -∗
-        |={E}=> srvFilesRTA dd id σ Hs D a ∗ ∃ qp, walAreaHeld a qp) ∗
-      -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
-      -- restart's `TouchDirAll`s take them, which the crash image does not carry yet either (etcd-grove-03's
-      -- `srvCrashRows_restartDirs` supplies them once it does): the caller's
-      (|={E}=> srvRestartDirs dd) ⊢
-      |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M ∗ ⌜walReadFacts σ⌝ ∗
-        (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd) ∨
-      (srvCrashImageAt γ ρ id dd S σ i A D m M ∗
-        ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen)⌝) := by
-  by_cases hg : uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen
-  rotate_left
-  · iintro ⟨-, Himg, -, -⟩
-    imodintro
-    iright
-    iframe Himg
-    ipureintro; exact hg
-  obtain ⟨hc, hb, hbl, hbp⟩ := hg
-  unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
-  iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
-    ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
-  -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
-  replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
-      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
-        kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) := by
-    obtain ⟨h1, h2 | ⟨h0, -⟩, h3⟩ := Himp
-    · exact ⟨h1, h2, h3⟩
-    · subst h0; simp at hbl; omega
-  -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
-  -- at `i` and `i + 1` are both the boot one
-  ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
-  · iunfold confRowW at Hcrow
-    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩ | %H)
-    · imodintro; ipureintro; exact H
-    rotate_left
-    · -- (F12) the boot-pending case: refuted by `bootLen ≤ i`
-      iexfalso; ipureintro; have := H.1; omega
-    icases confAt_committed γ.cl (uint.nat i) m $$ Hconf with ⟨%l, #Hl1, %Hl1⟩
-    icases confAt_committed γ.cl (uint.nat i + 1) m' $$ Hm' with ⟨%l', #Hl2, %Hl2⟩
-    imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ l (uint.nat i) m Hl1 E hC hL $$ [$Hsrl $Hl1 $Hconf] with %Hm
-    imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ l' (uint.nat i + 1) m' Hl2 E hC hL $$ [$Hsrl $Hl2 $Hm']
-      with %Hm2
-    imodintro; ipureintro
-    rw [Hm, ← Hm2]; exact H
-  imod Hcs with %hcs
-  icases Hrow with (%Hrow | ⟨%j, %Hj, -, -⟩)
-  rotate_left
-  · iexfalso; ipureintro; omega
-  imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
-  ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
-  · iframe Hcert Hl
-  ihave HMc : memStorCells (GF := GF) M $$ []
-  · subst hM; iapply memStorCells_empty
-  -- (AR-10 graceful rows) the files at their area, with the area's share (the premise's)
-  icases Hfiles with ⟨%Hs, Hfch, #Hdg⟩
-  icases (srvFilesCH_A dd id σ Hs D).1 $$ Hfch with ⟨%a, Hfa⟩
-  -- (AR-10 graceful rows, step 4) nothing purged (the premise's)
-  imod Hrt $$ %Hs %a Hfa with Hfa
-  imod Hsh $$ %Hs %a Hfa with ⟨Hfa, Harea⟩
-  ihave Hfiles : iprop(∃ (Hs : WalHist) (a : WalA GF), srvFilesRTA dd id σ Hs D a ∗
-      (∃ qp, walAreaHeld a qp) ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) $$ [Hfa Harea]
-  · iexists Hs, a; iframe Hfa Harea Hdg
-  -- (AR-10 graceful rows) the data and member directories (the premise's)
-  imod Hrd
-  imodintro
-  ileft
-  isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn Hpre]
-  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
-    isplitr
-    · ipureintro; exact Hρ
-    isplitr
-    · ipureintro; exact Himp
-    isplitr
-    · ipureintro; exact hbl
-    isplitr
-    · ipureintro; exact hcs
-    iexists γd, γm, c
-    -- (F1 option 2, 2026-12-04) the prefix's handle kept: the restart cleans the directory under the crash
-    -- route's law (`bootstrapSnapDirClean.spec`)
-    ihave Hpre : iprop((∃ C : IProp GF, snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) C) ∨
-      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd)) $$ [Hpre]
-    · ileft; iexact Hpre
-    iframe Hpre Hmn
-    isplitr
-    · ipureintro; exact Hsl
-    ileft; ipureintro; exact Hrow
-  isplitr
-  · ipureintro; exact Hw.2
-  isplitl [Hct]
-  · iexists x
-    iexact Hct
-  iunfold srvSnapKeep
-  iexists γd, γm
-  iframe Hsdi
-  ipureintro; exact Hsl
 
 end image
 
