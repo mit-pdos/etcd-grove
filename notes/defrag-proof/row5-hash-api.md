@@ -859,3 +859,30 @@ which survives revMu.RUnlock. At tx.RLock it needs a current history
 extending the lower bound and a proof that the physical keys form a
 thinned bucket of that history. The reader can then finish checking
 coverage while it still holds the compaction bound from s.mu.
+
+### Publication and the linked HashByRev answer (2026-12-19, #98, A7)
+
+The reader can now justify the bytes even if the writer unlocks into
+an immediate commit. For a put session (including lease deletion),
+the non-hook data visible after writeback already agrees with the
+writer. The proof of backend Unlock uses this equality to publish
+under readTx.mu. It borrows the remaining fraction of the key view
+for the ghost update only. Other kinds of batches retain their old
+commit protocol.
+
+The revision lock pairs a bucket fraction with a persistent lower
+bound on the published history. The publication invariant owns a
+quarter of the view, the history authority and an index certificate.
+The writer advances the history at writeback, proving extension with
+its existing index authority. The reader takes a lower bound under
+revMu and uses it at tx.RLock, before releasing its compaction bound.
+The saved history can be shorter than the currently visible history.
+The ordered walk and the permitted physical deletions suffice to
+establish the digest of the selected revision in the saved history.
+
+Api.HashByRevLinked now proves hashStorage.HashByRev.wp_linked_answer
+for both hits and misses. Reachability supplies the initial revision
+bound. The theorem consumes one caller update and needs no hypothesis
+about a fresh read. Its axiom report contains only propext,
+Classical.choice and Quot.sound. The server still needs the strengthened
+accessor and a caller update relating that sample to committed entries.

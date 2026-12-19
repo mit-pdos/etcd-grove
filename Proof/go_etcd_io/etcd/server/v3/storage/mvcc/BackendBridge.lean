@@ -2165,6 +2165,29 @@ theorem bt_unlock0 (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     iapply viewSame_thin γ P st (viewSame_noPuts hP Hwf Hs)
   iapply HΦ; itrivial
 
+/-- Transport the caller's update through the representation of the Key
+bucket. The accessor's full logical view must agree with its input, even
+though the two shares are held at different points in the update. -/
+theorem bkView_publish (γ : BNames) (q : Qp) (E : CoPset) (m m' : Bucket)
+    (vd vd' : VData) (h : keyView vd m) (h' : keyView vd' m') (W Q : IProp GF) :
+    (bkView γ q m ={⊤, E}=∗ bkView γ 1 m ∗ (bkView γ 1 m' ={E, ⊤}=∗ W ∗ Q)) ⊢
+      bView γ q vd ={⊤, E}=∗ bView γ 1 vd ∗ (bView γ 1 vd' ={E, ⊤}=∗ W ∗ Q) := by
+  iintro H Hv
+  imod H $$ [Hv] with ⟨Hfull, Hback⟩
+  · iunfold bkView; iexists vd; iframe Hv; ipureintro; exact h
+  iunfold bkView at Hfull
+  icases Hfull with ⟨%d, Hfull, %hd⟩
+  have he : d = vd := by
+    apply GMap.ext
+    rintro ⟨n, k⟩
+    rw [hd, h]
+  subst d
+  imodintro
+  iframe Hfull
+  iintro Hv
+  iapply Hback
+  iunfold bkView; iexists vd'; iframe Hv; ipureintro; exact h'
+
 /-- The batch transaction's `Unlock()` after a session with the puts `l`: written back into the
 view. -/
 theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
@@ -2172,13 +2195,14 @@ theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
-      □ (∀ (l : Puts) (m : Bucket) (Q : IProp GF),
-        {{ bkLocked γ P b l Pr ∗ bkView γ 1 m ∗
-            (bkView γ 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗ Pk }}
+      □ (∀ (l : Puts) (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+        {{ bkLocked γ P b l Pr ∗ bkView γ q m ∗
+            (bkView γ q m ={⊤, E}=∗ bkView γ 1 m ∗
+              (bkView γ 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ Pk }}
           (App (Val #(methods (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"Unlock" #t)) (Val #()))
         {{ RET #(); Q }}) := by
-  iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %l %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+  iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %l %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
   icases isBackend_b γ P W Pk b (Pr := Pr) $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -,
     %HPw⟩
   iunfold bkLocked at Hl
@@ -2188,22 +2212,13 @@ theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
   icases batchLocked_wf γ P b st $$ Hl with ⟨Hl, %Hwf⟩
   iunfold bkView at Hv
   icases Hv with ⟨%vd, Hv, %Hvd⟩
-  icases batchLocked_thin γ P b st 1 vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
+  icases batchLocked_thin γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
   ihave %Hsub := thinV_sub γ _ _ $$ Hth
-  -- (`wp_apply` aborts here without a message: the triple applied by hand)
-  iapply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t st Q Hs.2.2.2.2 (sessPuts_room HPw Hs)) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
-  iframe Hpkg Hb Ht Hl Hwb
-  iright
-  iexists vd
-  iframe Hv HPk HPr
-  isplitr
-  · ipureintro; exact sbKept_of_ndel0 Hwf Hs.1
-  iintro Hbv
-  iapply Hwand
-  iunfold bkView
-  iexists (relog P vd st)
-  iframe Hbv
-  ipureintro; exact keyView_relog hP Hwf Hs Hvd Hsub
+  iapply (backend.batchTxBuffered.Unlock.barePubR hUL γ P W Pk Pr b t st Q vd q E
+    Hs.2.2.2.2 (sessPuts_room HPw Hs) (sbKept_of_ndel0 Hwf Hs.1) (Hs.writeback_eq Hwf))
+    $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
+  iframe Hpkg Hb Ht Hl Hwb Hv HPk HPr
+  iapply bkView_publish γ q E _ _ vd _ Hvd (keyView_relog hP Hwf Hs Hvd Hsub) W Q $$ Hwand
 
 /-- **The batch transaction's `Unlock()` after the lessor's delete** (`bkLockedD`; leases T3,
 2026-10-25), as `bt_unlock0` and `bt_unlock`: the delete is in a hook's bucket, so the session
@@ -2233,7 +2248,7 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
       iframe HW HPk HPr
       iapply viewSame_thin γ P _ (viewSame_del hb (viewSame_noPuts hP hwf hs))
     iapply HΦ; itrivial
-  · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+  · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
     iunfold bkLockedD at Hl
     icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, Hupd⟩
     imod Hupd with HPr
@@ -2241,25 +2256,16 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     obtain ⟨-, hroom⟩ := sessPuts_del_room HPw hs hwf
     iunfold bkView at Hv
     icases Hv with ⟨%vd, Hv, %Hvd⟩
-    icases batchLocked_thin γ P b (st0.del bi k) 1 vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
+    icases batchLocked_thin γ P b (st0.del bi k) q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
     ihave %Hsub := thinV_sub γ _ _ $$ Hth
-    iapply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t (st0.del bi k) Q hs.2.2.2.2 hroom) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
-    iframe Hpkg Hb Ht Hl Hwb
-    iright
-    iexists vd
-    iframe Hv HPk HPr
-    isplitr
-    · ipureintro; exact sbKept_del_hook hb (sbKept_of_ndel0 hwf hs.1)
-    iintro Hbv
-    iapply Hwand
-    iunfold bkView
-    iexists (relog P vd (st0.del bi k))
-    iframe Hbv
-    ipureintro
+    iapply (backend.batchTxBuffered.Unlock.barePubR hUL γ P W Pk Pr b t (st0.del bi k) Q vd q E
+      hs.2.2.2.2 hroom (sbKept_del_hook hb (sbKept_of_ndel0 hwf hs.1))
+      (hs.writeback_del_eq hwf k hb)) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
+    iframe Hpkg Hb Ht Hl Hwb Hv HPk HPr
     have hrel : relog P vd (st0.del bi k) = relog P vd st0 :=
       relog_congr P vd (sData_del_HB hb) rfl rfl
     rw [hrel]
-    exact keyView_relog hP hwf hs Hvd Hsub
+    iapply bkView_publish γ q E _ _ vd _ Hvd (keyView_relog hP hwf hs Hvd Hsub) W Q $$ Hwand
 
 /-- A physical lease deletion exposes the tracked image under the batch lock.
 The caller can retain it through the MVCC commit step. Unlock requires
@@ -2748,10 +2754,12 @@ theorem bt_unlockOAt (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG :
     wp_apply HU1 $$ [$Hl $HW $HPk]
     iintro -
     iapply HΦ; itrivial
-  · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
-    ihave HWQ := Hwand $$ [Hv]
-    · simp only [List.foldl_nil]; iexact Hv
-    icases HWQ with ⟨HW, HQ⟩
+  · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+    ihave Hsame : |={⊤}=> (W ∗ Q) $$ [Hwand Hv]
+    · imod Hwand $$ Hv with ⟨Hv, Hback⟩
+      iapply Hback
+      simp only [List.foldl_nil]; iexact Hv
+    imod Hsame with ⟨HW, HQ⟩
     wp_apply HU1 $$ [$Hl $HW $HPk]
     iintro -
     iapply HΦ; iexact HQ

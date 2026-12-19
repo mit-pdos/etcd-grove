@@ -1660,8 +1660,10 @@ def unlockAt (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (W P : IPr
     (l : Puts) : IProp GF :=
   iprop(□ ({{ U ∗ ⌜l = []⌝ ∗ W ∗ P }} (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); True }}) ∗
-    □ (∀ (m : Bucket) (Q : IProp GF),
-      {{ U ∗ View 1 m ∗ (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗ P }}
+    □ (∀ (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+      {{ U ∗ View q m ∗
+          (View q m ={⊤, E}=∗ View 1 m ∗
+            (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ P }}
         (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); Q }}))
 
@@ -1824,9 +1826,10 @@ def batchTxSpecG (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT
       {{ RET #(); Locked (l ++ [(k, v)]) ∗ View q m }}) ∗
     □ ({{ Locked [] ∗ W ∗ P }} (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); True }}) ∗
-    □ (∀ (l : Puts) (m : Bucket) (Q : IProp GF),
-      {{ Locked l ∗ View 1 m ∗ (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗
-          P }}
+    □ (∀ (l : Puts) (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+      {{ Locked l ∗ View q m ∗
+          (View q m ={⊤, E}=∗ View 1 m ∗
+            (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ P }}
         (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); Q }}) ∗
     □ (∀ (l : Puts) (q : Qp) (m : Bucket) (b : GoInterface) (key : GoSlice) (k : GoString)
@@ -3772,6 +3775,58 @@ theorem bucketViewL_join (γ : StoreNames) (q : Qp) (L1 L2 : Log) :
   iapply (bucketView_halves γ q m1).2
   iframe H1 H2
 
+/-- A physical store has its own publication history. At a revision
+sample, the lower bound survives releasing revMu. The reserved quarter
+can be borrowed while holding readTx.mu, including during a commit. -/
+def publicationN : Namespace := nroot .@ "mvcc_key_publication"
+
+def publicationBody (γ : StoreNames) (g : GName) : IProp GF :=
+  iprop(∃ L : Log, monoListAuthOwn g 1 L ∗ idxCert γ.idx L ∗
+    bucketViewL γ (1 : Qp).half.half L)
+
+def published (γ : StoreNames) (L : Log) : IProp GF :=
+  iprop(∃ g : GName, monoListLbOwn g L ∗ inv publicationN (publicationBody γ g))
+
+instance published_persistent (γ : StoreNames) (L : Log) :
+    Persistent (published (GF := GF) γ L) := by
+  unfold published; infer_instance
+
+/-- Divide the revision lock's previous share equally between ordinary
+snapshot reads and publication. -/
+def revBucket (γ : StoreNames) (q : Qp) (L : Log) : IProp GF :=
+  iprop(bucketViewL γ q.half L ∗ published γ L)
+
+theorem revBucket_split (γ : StoreNames) (a b : Qp) (L : Log) :
+    revBucket (GF := GF) γ (a + b) L ⊣⊢ revBucket γ a L ∗ revBucket γ b L := by
+  unfold revBucket
+  rw [Qp_half_add]
+  constructor
+  · iintro ⟨Hv, #Hp⟩
+    icases (bucketViewL_split γ a.half b.half L).1 $$ Hv with ⟨Ha, Hb⟩
+    iframe Ha Hb; iframe #
+  · iintro ⟨⟨Ha, #Hp⟩, Hb, -⟩
+    iframe Hp
+    iapply (bucketViewL_split γ a.half b.half L).2
+    iframe Ha Hb
+
+theorem revBucket_init (γ : StoreNames) (L : Log) :
+    bucketViewL (GF := GF) γ (1 : Qp).half L ∗ idxCert γ.idx L ⊢
+      |={⊤}=> revBucket γ (1 : Qp).half L := by
+  iintro ⟨Hv, #Hcert⟩
+  icases (bucketViewL_halves γ (1 : Qp).half L).1 $$ Hv with ⟨Hr, Hp⟩
+  imod mono_list_own_alloc (GF := GF) L with ⟨%g, Ha, #Hlb⟩
+  imod (inv_alloc publicationN ⊤ (publicationBody (GF := GF) γ g)) $$ [Ha Hp] with #Hi
+  · inext
+    iunfold publicationBody
+    iexists L
+    iframe Ha Hp Hcert
+  imodintro
+  iunfold revBucket
+  iframe Hr
+  iunfold published
+  iexists g
+  iframe Hlb Hi
+
 /-- **The shape of a store's log** (`mvccImage_commit.law`, 2026-12-05): two empty revisions (the
 log's revision 0 and the store's first revision 1), then revisions with a change each (a write
 transaction commits a revision only with a change, `storeTxnWrite.End`). What the image of a
@@ -4540,7 +4595,7 @@ def revMuBody (s : Loc) (γ γp : StoreNames) (q : Qp) : IProp GF :=
     "#Hnev" ∷ idxNevLb γp.idx log ∗
     "#Hok" ∷ certOk γ log ∗
     "%Hne" ∷ ⌜log ≠ []⌝ ∗
-    "Hbucket" ∷ bucketViewL γp q.half log ∗
+    "Hbucket" ∷ revBucket γp q.half log ∗
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own q.half) ntok ∗
     "%Hbudget" ∷ ⌜log.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Hlog" ∷ idxLogAuth γ.idx (revQ γ q) log ∗
@@ -4561,7 +4616,7 @@ instance revMuBody_fractional (s : Loc) (γ γp : StoreNames) : Fractional (revM
         (DFrac.own q2.half)
     have hclog := fun (log : Log) =>
       (ghostVar_fractional (GF := GF) γ.clog log).fractional q1.half q2.half
-    have hbv := fun (L : Log) => bucketViewL_split (GF := GF) γp q1.half q2.half L
+    have hbv := fun (L : Log) => revBucket_split (GF := GF) γp q1.half q2.half L
     have htk : ∀ n : Nat, ownTokAuthDfrac (GF := GF) γ.revs (DFrac.own (q1.half + q2.half)) n ⊣⊢
         ownTokAuthDfrac γ.revs (DFrac.own q1.half) n ∗ ownTokAuthDfrac γ.revs (DFrac.own q2.half) n :=
       fun n => ownTokAuthDfrac_split (GF := GF) γ.revs (DFrac.own q1.half) (DFrac.own q2.half) n
@@ -4688,7 +4743,7 @@ def revMuBodyL (s : Loc) (γ γp : StoreNames) (q : Qp) : IProp GF :=
     "#Hnev" ∷ idxNevLb γp.idx log ∗
     "#Hok" ∷ certOk γ log ∗
     "%Hne" ∷ ⌜log ≠ []⌝ ∗
-    "Hbucket" ∷ bucketViewL γp q.half log ∗
+    "Hbucket" ∷ revBucket γp q.half log ∗
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own q.half) ntok ∗
     "%Hbudget" ∷ ⌜log.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Hlog" ∷ idxLogAuth γ.idx (revQ γ q) log ∗
@@ -4709,7 +4764,7 @@ instance revMuBodyL_fractional (s : Loc) (γ γp : StoreNames) :
         (DFrac.own q2.half)
     have hclog := fun (log : Log) =>
       (ghostVar_fractional (GF := GF) γ.clog log).fractional q1.half q2.half
-    have hbv := fun (L : Log) => bucketViewL_split (GF := GF) γp q1.half q2.half L
+    have hbv := fun (L : Log) => revBucket_split (GF := GF) γp q1.half q2.half L
     have htk : ∀ n : Nat, ownTokAuthDfrac (GF := GF) γ.revs (DFrac.own (q1.half + q2.half)) n ⊣⊢
         ownTokAuthDfrac γ.revs (DFrac.own q1.half) n ∗ ownTokAuthDfrac γ.revs (DFrac.own q2.half) n :=
       fun n => ownTokAuthDfrac_split (GF := GF) γ.revs (DFrac.own q1.half) (DFrac.own q2.half) n
@@ -6544,8 +6599,8 @@ theorem lockedIs_unlock (ld : Bool) (bt : GoInterfaceOk) (View : Qp → Bucket �
     · iintro !> %Φ !> ⟨Hl, %Hn, HW, HP⟩ HΦ
       subst Hn
       iapply HU0 $$ [$Hl $HW $HP] HΦ
-    · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hw, HP⟩ HΦ
-      iapply HU $$ %l %m %Q [$Hl $Hv $Hw $HP] HΦ
+    · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hw, HP⟩ HΦ
+      iapply HU $$ %l %q %m %Q %E [$Hl $Hv $Hw $HP] HΦ
 
 /-- The `*mvccpb.KeyValue`s of a write transaction's `changes`: the `i`-th holds what the
 `i`-th pending change wrote (`changeKv`: the new key-value of a put, the key alone of a

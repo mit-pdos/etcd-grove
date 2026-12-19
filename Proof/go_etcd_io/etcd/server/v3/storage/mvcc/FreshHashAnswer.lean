@@ -48,6 +48,35 @@ theorem hashAnswerAt.of_walk {L : Log} {es : List (GoString × GoString)} {c r r
     · exact ⟨rfl, hpos, hcur, rfl⟩
     · exact ⟨rfl, by omega⟩
 
+/-- The fresh read can answer any nonnegative in-range request. The
+server supplies the initial revision bound through reachability. -/
+theorem hashAnswerAt.of_published {L : Log} {es : List (GoString × GoString)} {c : Int}
+    {req cur : w64} {kh : KeyValueHash} {A : GMap Revision Unit} {h : kvHasher}
+    (hb : LogB L) (hc : -1 ≤ c) (hcl : c < L.length)
+    (hcur : sint.Z cur = (L.length : Int) - 1)
+    (hsel : kh.Revision' = if req = W64 0 then cur else req)
+    (hkc : kh.CompactRevision' = W64 c)
+    (hkeep : 0 ≤ sint.Z req → c ≤ sint.Z kh.Revision' ∧ sint.Z kh.Revision' < L.length ∧
+      hashKeepIs A h.exactKeep' (hashKeep L c (sint.Z kh.Revision')) (hashFilt L c (sint.Z kh.Revision')))
+    (hpc : h.compactRevision' = kh.CompactRevision') (hpr : h.revision' = kh.Revision')
+    (hd : kh.Hash' = _root_.Perennial.hash.crc32.crc32c 0#32
+      ((go!"key" : List w8) ++ kvHashBytes h A es))
+    (hwalk : let r := sint.Z (if req = W64 0 then cur else req)
+             c ≤ r → r < L.length → ∀ (h : kvHasher) (A : GMap Revision Unit),
+               kvHashParams h A c r (hashKeep L c r) (hashFilt L c r) →
+               _root_.Perennial.hash.crc32.crc32c 0#32 ((go!"key" : List w8) ++ kvHashBytes h A es) =
+                 hashOfLog L c r)
+    (hlen : 2 ≤ L.length) : hashAnswerAt L c req kh cur := by
+  by_cases hn : sint.Z req < 0
+  · exact ⟨hb, .inl hn⟩
+  obtain ⟨hcr, hr, hk⟩ := hkeep (by omega)
+  dsimp only at hwalk
+  rw [← hsel] at hwalk
+  have hcz : sint.Z (W64 c) = c := by have := hb.1; word
+  rw [← hcz] at hcr hk hwalk ⊢
+  exact hashAnswerAt.of_walk hb hcur (by omega) hsel (by omega) hcr (by omega)
+    hk hkc rfl h (hpc.trans hkc) hpr rfl hd (hwalk hcr hr)
+
 /-- The walk need only see a permitted cut at the sampled compaction
 revision. No global assumption about completion of compaction is needed. -/
 theorem hashAnswerAt.fresh {L : Log} {es : List KvEnt} {c r req cur : w64}
@@ -171,6 +200,42 @@ theorem keyWalkView.hash (γ : StoreNames) (q qc : Qp) (L more : Log)
     exact (bucketMap_lookup_iff _ hb.1 hb.2 k v).mp (Hsub k v ((hmem k v).mp hkv))
   · intro e he hw
     exact (hmem _ _).mpr (Hcover e he hw)
+
+/-- The publication lower bound was obtained before revMu.RUnlock.
+Open the invariant only after tx.RLock, while s.mu still bounds
+compaction. Return the pure hash equation before either lock is released. -/
+theorem published.hash (γ : StoreNames) (qc : Qp) (L : Log) (c r : Int)
+    (hc : -1 ≤ c) (hne : L ≠ [])
+    (Tok : IProp GF) (es : List (GoString × GoString)) :
+    published γ L ∗ keyWalkView (bucketView γ) (delKey γ) Tok es ∗ Tok ∗ crevUB γ.idx qc c ⊢
+    |={⊤}=> Tok ∗ crevUB γ.idx qc c ∗
+      ⌜c ≤ r → r < L.length → ∀ (h : kvHasher) (A : GMap Revision Unit),
+        kvHashParams h A c r (hashKeep L c r) (hashFilt L c r) →
+        _root_.Perennial.hash.crc32.crc32c 0#32 ((go!"key" : List w8) ++ kvHashBytes h A es) =
+          hashOfLog L c r⌝ := by
+  iintro ⟨#Hpub, #Hw, Ht, Hu⟩
+  by_cases h : c ≤ r ∧ r < L.length
+  · iunfold published at Hpub
+    icases Hpub with ⟨%g, #Hlb, #Hi⟩
+    imod inv_acc (E := ⊤) (N := publicationN) (P := publicationBody (GF := GF) γ g)
+      CoPset.subseteq_top $$ Hi with ⟨Hb, Hclose⟩
+    iunfold publicationBody at Hb
+    imod Hb
+    icases Hb with ⟨%L', Ha, #Hcert, Hv⟩
+    ihave %Hp := mono_list_auth_lb_valid g 1 L' L $$ Ha Hlb
+    obtain ⟨more, rfl⟩ := Hp.2
+    imod keyWalkView.hash γ _ qc L more c r hc h.1 h.2 hne Tok es
+      $$ [$Hw $Ht $Hv $Hcert $Hu] with ⟨Ht, Hv, Hu, %Heq⟩
+    imod Hclose $$ [Ha Hv] with -
+    · inext
+      iunfold publicationBody
+      iexists (L ++ more)
+      iframe Ha Hv Hcert
+    imodintro
+    iframe Ht Hu
+    ipureintro; exact fun _ _ => Heq
+  · imodintro; iframe Ht Hu
+    ipureintro; exact fun h₁ h₂ => (h ⟨h₁, h₂⟩).elim
 
 end walk
 

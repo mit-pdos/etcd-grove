@@ -788,6 +788,7 @@ theorem mvcc.NewStore.wp_proofT
     · iunfold mvcc.idxWriterLb at Hiwlb
       icases Hiwlb with ⟨-, #Hn, -⟩
       iunfold mvcc.idxNevLb; rw [← hevs]; iexact Hn
+    imod mvcc.revBucket_init γ _ $$ [$HvR $Hcert] with HvR
     imod sync.init_RWMutex (mvcc.revMuInv «$r0_ptr» γ) (mvcc.revMuAddr «$r0_ptr»)
       $$ [HcurB Hc2 HvR HauthR Hil HcmB HcuR Hlag HXa HrstR HcurRev] HrevMu with Hrevs
     · inext

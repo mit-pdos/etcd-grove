@@ -22,6 +22,7 @@ public import Spec.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadCbC
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashInputBridge
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.FreshHashAnswer
 public import Perennial.Proof.time
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
@@ -61,16 +62,7 @@ theorem mvcc.store.hashByRev.wp_sample
         mvcc.storeReaderC s γ ∗ mvcc.hashErrOk err ∗
         ∃ (L : mvcc.Log) (c : Int), F L c ∗
           ⌜(0 < sint.Z rev ∧ err ≠ GoInterface.nil) ∨
-            (err = GoInterface.nil ∧ sint.Z cur = (L.length : Int) - 1 ∧
-              kh.CompactRevision' = W64 c ∧ kh.Revision' = (if rev = W64 0 then cur else rev) ∧
-              ∃ (es : List (GoString × GoString)) (h : kvHasher) (A : GMap Revision Unit),
-                (∀ e ∈ es, mvcc.bucketKeyOk e.1) ∧ h.compactRevision' = kh.CompactRevision' ∧
-                h.revision' = kh.Revision' ∧
-                (0 ≤ sint.Z rev → c ≤ sint.Z kh.Revision' ∧ sint.Z kh.Revision' < L.length ∧
-                  mvcc.hashKeepIs A h.exactKeep' (mvcc.hashKeep L c (sint.Z kh.Revision'))
-                    (mvcc.hashFilt L c (sint.Z kh.Revision'))) ∧
-                kh.Hash' = _root_.Perennial.hash.crc32.crc32c 0#32
-                  ((go!"key" : List w8) ++ mvcc.kvHashBytes h A es))⌝ }} := by
+            (err = GoInterface.nil ∧ (2 ≤ L.length → mvcc.hashAnswerAt L c rev kh cur))⌝ }} := by
   wp_start as ⟨#Hs, Hrd, Hcb⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hs0 : mvcc.isStore s γ $$ []
@@ -131,6 +123,16 @@ theorem mvcc.store.hashByRev.wp_sample
   iNamed HP
   ihave %Hcc := mvcc.crevUB_agree γ.idx _ _ cm c HcM Hc.1 $$ HcrevM Hcrev
   subst Hcc
+  let R : w64 := if rev = W64 0 then W64 ((log.length : Int) - 1) else rev
+  iunfold mvcc.revBucket at Hbucket
+  icases Hbucket with ⟨Hbv, #Hpub⟩
+  ihave Hbucket : mvcc.revBucket (γ.withPhys p) sync.rfrac.half log $$ [Hbv]
+  · iunfold mvcc.revBucket; iframe Hbv Hpub
+  ihave %Hb : ⌜mvcc.LogB log⌝ $$ []
+  · ihave #Hce := Hcert
+    iunfold mvcc.idxCert at Hce
+    icases Hce with ⟨-, %Hw, -⟩
+    ipureintro; exact Hw.2
   iunfold mvcc.readCbC at Hcb
   imod Hcb $$ %_ %log %cm HX with ⟨HX, HF⟩
   (try wp_auto)
@@ -247,6 +249,13 @@ theorem mvcc.store.hashByRev.wp_sample
          -- `tx.RLock()`: the open share back at once
          wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, ⟨%Hes, #Hfe⟩, #Hview⟩, #HRU⟩
          (try wp_auto)
+         ihave #HviewP : mvcc.keyWalkView (mvcc.bucketView (γ.withPhys p)) (mvcc.delKey (γ.withPhys p)) Tok es $$ []
+         · iExactEq Hview; rfl
+         imod mvcc.published.hash (γ.withPhys p) sync.rfrac.half.half log cm (sint.Z R)
+             HcM Hne Tok es $$ [$Hpub $HviewP $Htok HcrevM] with ⟨Htok, HcrevM, %HwalkEq⟩
+         · iExactEq HcrevM; rfl
+         ihave HcrevM : mvcc.crevUB γ.idx sync.rfrac.half.half cm $$ [HcrevM]
+         · iExactEq HcrevM; rfl
          -- the slot left late (its index slot and the open share in the pool), then `s.mu.RUnlock()`
          ihave Hls : mvcc.lateSlot (γ.withPhys p) o $$ [HtiR Ho]
          · iunfold mvcc.lateSlot; iframe Ho; iExactEq HtiR; rfl
@@ -308,7 +317,10 @@ theorem mvcc.store.hashByRev.wp_sample
          ipureintro
          right
          obtain ⟨hkc, hkr, hv, hpc, hpr, -, hf, hd⟩ := Hd
-         refine ⟨Herr, ?_, hkc, ?_, es, hv, K, Hes, hpc.trans hkc.symm, hpr.trans hkr.symm, ?_, hd⟩
+         refine ⟨Herr, ?_⟩
+         intro hsize
+         refine mvcc.hashAnswerAt.of_published Hb HcM Hc.2 ?_ ?_ hkc ?_
+           (hpc.trans hkc.symm) (hpr.trans hkr.symm) hd HwalkEq hsize
          · have hlen := List.length_pos_iff.mpr Hne
            word
          · rw [hkr] <;> split <;> word
