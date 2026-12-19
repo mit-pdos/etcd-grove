@@ -937,6 +937,37 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
+/-- The original service table suffices when no orchestrator invokes Maintenance. -/
+def Deployment.NoMaint (d : Deployment) : Prop := ¬ ∃ w ∈ d.workloads, w.kind = W64 11
+
+theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+    (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
+    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
+      etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
+      clientSvcFacts (cmsD d) c.view -∗
+      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
+      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
+  ihave #Hmem : membersAt (Gg := Gg) (d.members.map Member.client) c.view $$ []
+  · iapply membersAt_of_members
+    rw [clusterMembersOf_eq]
+    iexact Hcs
+  ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c $$ [Hcs Hsl]
+  · isplitl []
+    · iexact Hcs
+    · iexact Hsl
+  ihave #Hm0 : maintCalls (Gg := Gg) d $$ []
+  · iunfold maintCalls
+    iintro !> %hw
+    exact absurd hw hlegacy
+  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hn
+
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- **The full start** (see the file header): for a well-formed deployment with auth off at the bootstrap log
@@ -944,7 +975,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
 machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC_tie` (its tie dropped), then
 `etcd_start_stable`. -/
-theorem etcd_start_legacy (d : Deployment) (hlegacy : ¬ ∃ w ∈ d.workloads, w.kind = W64 11) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+theorem etcd_start_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
@@ -962,19 +993,7 @@ theorem etcd_start_legacy (d : Deployment) (hlegacy : ¬ ∃ w ∈ d.workloads, 
   isimp only [ha] at Hcs
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  ihave #Hmem : membersAt (Gg := Gg) (d.members.map Member.client) c.view $$ []
-  · iapply membersAt_of_members
-    rw [clusterMembersOf_eq]
-    iexact Hcs
-  ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c $$ [Hcs Hsl]
-  · isplitl []
-    · iexact Hcs
-    · iexact Hsl
-  ihave #Hm0 : maintCalls (Gg := Gg) d $$ []
-  · iunfold maintCalls
-    iintro !> %hw
-    exact absurd hw hlegacy
-  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hn with ⟨%ρ, HO, HN⟩
+  imod (etcd_start_stable_legacy d hlegacy Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
   imodintro
   iexists ρ
   iframe HO HN

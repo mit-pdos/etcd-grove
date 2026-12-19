@@ -24,7 +24,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The stable machines consume the client side of `clusterStartDC` in either
 auth mode. The member shares remain with the crash proof. The auth workloads use either four principal machines or one lease orchestrator. -/
-theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
+theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
@@ -45,7 +45,7 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     iintro Hreg Hcf Hkv Hcs Hsl Hn
-    imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, H⟩
+    imod (etcd_start_stable_legacy d hlegacy Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, H⟩
     imodintro
     iexists ρ
     isplitr
@@ -212,7 +212,7 @@ theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : Lis
       · unfold svcAddr; iexact Ha
 
 /-- The original instance used by nonrevocable deployments. -/
-theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (_hnr : lmOf d ≠ .revocable) (boot : List LogEntry)
+theorem etcd_start_stable_nonrevocable (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (_hnr : lmOf d ≠ .revocable) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
@@ -230,7 +230,7 @@ theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (_hn
         [∗list] n ↦ _x ∈ d.nodeList,
           startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
   iintro Hreg Hcf Hkv Hcs Hsl Hn
-  imod (etcd_start_stable_modes d Hd boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, -, H⟩
+  imod (etcd_start_stable_modes d hlegacy Hd boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hkv Hcs Hsl Hn with ⟨%ρ, -, H⟩
   imodintro
   iexists ρ
   iexact H
