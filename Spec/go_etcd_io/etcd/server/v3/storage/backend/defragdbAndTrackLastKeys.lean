@@ -17,7 +17,7 @@ once). The caller vouches that the live data's `key` entries fit a `Put` (`bulkF
 -/
 module
 
-public import Spec.fmt.ErrorOk
+public import Proof.errors.StorageError
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragDefs
@@ -51,7 +51,7 @@ abbrev backend.defragdbAndTrackLastKeys.spec : Prop :=
       ({{ R }} (App (Val (odb @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
         {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
             (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝ ∗ Q D) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ Rerr) }}) }}
+            (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ Rerr) }}) }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys))
       (Val #odb)) (Val #tmpdb)) (Val #limit))
   {{ (lkm : Loc) (err : GoInterface), RET (PairV #lkm #err);
@@ -61,7 +61,7 @@ abbrev backend.defragdbAndTrackLastKeys.spec : Prop :=
           ⌜Pd D ∧ bulkOk D Dt lk ∧ ∀ n, lk.lookup n ≠ none → lks.lookup n ≠ none⌝ ∗
           lkm ↦$ lks ∗ ([∗map] n ↦ sl ∈ lks, ∃ b : GoString, ⌜lk.lookup n = some b⌝ ∗ sl ↦*□ b) ∗
           boltStateV γt 1 Dt ν ∗ boltWr γt 1 s ∗ Q D) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
+       (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
           boltStateV γt 1 D' ν ∗ boltWr γt 1 s)) }}
 
 end spec

@@ -328,15 +328,15 @@ private theorem dd_wr_back [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : L
 
 set_option maxRecDepth 100000 in
 theorem defragdb.wp_proof
-    (hBegin : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hCursor : bbolt.Tx.Cursor.spec (GF := GF) (hG := hG))
     (hFirst : bbolt.Cursor.First.spec (GF := GF) (hG := hG))
     (hNext : bbolt.Cursor.Next.spec (GF := GF) (hG := hG))
     (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hCreate : bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
-    (hPut : bbolt.Bucket.Put_fmt.spec (GF := GF) (hG := hG))
-    (hCommit : bbolt.Tx.Commit_fmt.spec (GF := GF) (hG := hG))
+    (hPut : bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG))
+    (hCommit : bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.defragdb.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q
@@ -569,7 +569,7 @@ theorem defragdb.wp_proof
         "%HTq" ∷ ⌜Tq.rw = true ∧ Tq.base = Dq ∧ ttx1 ≠ Loc.null ∧ Tq.cur = Tt.cur.insert e.1 bk ∧
           ddCov md bk i⌝ ∗
         "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx1 γt))
-      (fun _ err => iprop(fmtErrorOk err ∗ ∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗
+      (fun _ err => iprop(storageErr err ∗ ∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗
         ((bbolt.txClosed ttx1 ∗ bbolt.boltWr γt 1 false) ∨
          (∃ Tw : TxView, bbolt.boltTxRb ttx1 γt Tw ∗ bbolt.txWr ttx1 γt 1)) ∗
         (∃ Dx, bbolt.boltState γt 1 Dx) ∗ bbolt.boltCloser γt ∗

@@ -10,7 +10,7 @@ contents hold `D`'s bucket on the first `j` names and `Dt`'s elsewhere (`cuMix`)
 (`cuCov`): its entries agree with the live bucket's, every entry the copy has visited is present, and
 so is every live entry below the recorded last key (a safe-range bucket's recorded part, `bktUpTo`).
 Every `limit` entries of a safe-range bucket the writer commits (its whole right comes back with the
-mapping flag set) and `Begin(true)` reopens it, which then cannot fail (`DB.Begin.spec`'s flag and
+mapping flag set) and `Begin(true)` reopens it, which then cannot fail (`DB.Begin_storage.spec`'s flag and
 closer token).
 -/
 module
@@ -368,7 +368,7 @@ private theorem cu_wr_back [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : L
 set_option maxRecDepth 100000 in
 theorem catchUpDefrag.wp_proof
     (hVerify : backend.verifyBulkCopyConsistency.spec (GF := GF) (hG := hG))
-    (hBegin : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hCursor : bbolt.Tx.Cursor.spec (GF := GF) (hG := hG))
     (hFirst : bbolt.Cursor.First.spec (GF := GF) (hG := hG))
     (hNext : bbolt.Cursor.Next.spec (GF := GF) (hG := hG))
@@ -377,8 +377,8 @@ theorem catchUpDefrag.wp_proof
     (hBCursor : bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG))
     (hSeek : bbolt.Cursor.Seek.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG))
-    (hCommit : bbolt.Tx.Commit_fmt.spec (GF := GF) (hG := hG))
-    (hPut : bbolt.Bucket.Put_fmt.spec (GF := GF) (hG := hG))
+    (hCommit : bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
+    (hPut : bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG))
     (hCreate : bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
@@ -632,7 +632,7 @@ theorem catchUpDefrag.wp_proof
         (fun i => iprop(∃ (bk : BktData),
           "tmpb" ∷ tmpb_ptr ↦ tb ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
           "%Hbk" ∷ ⌜cuCov md bk (fun _ => False) 0 i⌝ ∗ "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx))
-        (fun _ err => iprop(fmtErrorOk err ∗ ∃ (bk : BktData), tmpb_ptr ↦ tb ∗ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
+        (fun _ err => iprop(storageErr err ∗ ∃ (bk : BktData), tmpb_ptr ↦ tb ∗ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
           cuPool tx γo (TxView.ro D) ttx)))
         $$ [$Htx tmpb Hfw Hpool] as %ferr ⟨Htx, Hr⟩
       · isplitr
