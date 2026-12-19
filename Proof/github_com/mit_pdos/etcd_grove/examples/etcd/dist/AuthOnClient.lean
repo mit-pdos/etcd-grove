@@ -154,7 +154,7 @@ instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoS
 
 /-- **An auth-on KV client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
-    (cfg : go_etcd_io.etcd.client.v3.Config) :
+    (cfg : go_etcd_io.etcd.client.v3.Config) (hauth : Γ.auth = true) :
     userClientAt cl api eps V Γ cfg ⊢
       ∃ conn : Loc, kvObjAtC api conn eps ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
         membersAt (Gg := hG.goose_globalGS) eps Γ := by
@@ -179,7 +179,7 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
         attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)) := rfl
     rw [he]
     iexact Hat
-  iexact Hms
+  iapply callerMembersAt_authOn eps Γ hauth $$ Hms
 
 /-- **An auth-on admin client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)

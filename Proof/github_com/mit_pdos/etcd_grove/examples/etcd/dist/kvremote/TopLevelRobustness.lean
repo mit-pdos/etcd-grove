@@ -385,7 +385,8 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
           exact ⟨Hauth, rotateL_plain Hd c', EtcdGrove.rpctypesEtcdError_asTarget,
             etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds⟩
         isplitl []
-        · iapply (membersAt_sub Γ (fun a h => mem_rotateL h)) $$ Hm
+        · iapply callerMembersAt_of_members
+          iapply (membersAt_sub Γ (fun a h => mem_rotateL h)) $$ Hm
         · obtain ⟨j, hj⟩ := List.getElem?_of_mem (nodeList_addr hw1 hn1 hx)
           iapply (BigSepL.bigSepL_lookup hj) $$ Ha')
     imodintro

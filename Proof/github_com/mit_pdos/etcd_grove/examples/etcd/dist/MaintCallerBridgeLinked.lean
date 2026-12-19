@@ -142,14 +142,6 @@ theorem maintAddrAt_calls (c : ClusterNames) (a : GoString) (mid : w64) :
   ihave Hs := watchReg_of_callerAddr a c.view mid rfl $$ Hcaller
   iExactEq Hs; rfl
 
-theorem kvViewAt_of_callers (Γ : DistView) (hauth : Γ.auth = false) (eps : List GoString) :
-    callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv := by
-  unfold callerMembersAt
-  iintro H
-  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
-  iintro ⟨%mid, Ha⟩
-  iapply kvViewAt_of_callerAddr _ Γ mid hauth $$ Ha
-
 /-- Exactly the KV field and the non-refusing RPCs a remote node's
 transaction calls use, for any rotation of the real endpoints. -/
 theorem maintNode_kvCalls (c : ClusterNames) (d : Deployment) (i : Nat)
