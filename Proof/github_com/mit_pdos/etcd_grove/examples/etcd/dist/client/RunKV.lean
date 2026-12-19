@@ -11,6 +11,8 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunKV
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.OrchWith
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.outsideNamespace
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -35,7 +37,9 @@ theorem RunKV.wp_proof [π : NetProtoGS] (OP : List GoString → List GoString �
     (OPo : List GoString → w64 → IProp GF)
     (hsplit : ∀ epsL ns ops, OP epsL ns ops ⊢ OPo ns ops ∗ kvRawRead epsL)
     (hOrch : Orch.specWith (GF := GF) (hG := hG) OPo)
-    (hOut : etcd_dist_client.outsideNamespace.spec (GF := GF) (hG := hG)) :
+    (hOut : etcd_dist_client.outsideNamespace.spec (GF := GF) (hG := hG))
+    (wp_checked : etcd_dist_client.checked.spec (GF := GF) (hG := hG))
+    (wp_ended : etcd_dist_client.ended.spec (GF := GF) (hG := hG)) :
     RunKV.spec (GF := GF) (hG := hG) OP := by
   intro eps nodes epsL ns ops ready
   wp_start as ⟨#Heps, #Hnodes, #Hready, HOP⟩
@@ -54,17 +58,16 @@ theorem RunKV.wp_proof [π : NetProtoGS] (OP : List GoString → List GoString �
   wp_apply (hOut eps epsL hV htb hpl hAs) $$ [Hlt] as %n %ok ⟨Hlt, %Hn⟩
   · iframe Hlt
     iframe #
-  wp_auto
-  have hpanic : (if ok then decide (n ≠ W64 0) else false) = false := by
-    cases ok
-    · rfl
-    · simp [Hn rfl]
-  first
-  | (wp_if_destruct
-     · cases ok <;> simp_all)
-  | skip
-  repeat (first | wp_if_destruct | wp_func_call | wp_call | wp_auto)
-  all_goals (iapply HΦ; ipureintro; trivial)
+  cases ok
+  all_goals (try (have hn0 := Hn rfl; subst hn0))
+  all_goals (
+    (try wp_pures); (try wp_auto); (try wp_pures); (try wp_auto)
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    (try wp_if_destruct)
+    all_goals (wp_func_call; wp_call; wp_auto
+               iapply HΦ; ipureintro; trivial))
 
 end proof
 

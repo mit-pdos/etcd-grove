@@ -38,7 +38,7 @@ abbrev outsideNamespace.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ eps ↦*□ addrs ∗ nsReadShare addrs }}
     (App (Val (@! client.outsideNamespace)) (Val #eps))
-  {{ (n : w64) (ok : bool), RET (PairV #n #ok); levelTok 0 ∗ ⌜ok = true → n = W64 0⌝ }}
+  {{ (n : w64) (ok : Bool), RET (PairV #n #ok); levelTok 0 ∗ ⌜ok = true → n = W64 0⌝ }}
 
 end spec
 

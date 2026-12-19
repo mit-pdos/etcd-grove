@@ -41,7 +41,7 @@ abbrev countRange.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ kvClientAt cl api eps V Γ ∗ kvReadAu Γ.kv Q }}
     (App (App (App (Val (@! client.countRange)) (Val #cl)) (Val #key)) (Val #e))
-  {{ (n : w64) (ok : bool), RET (PairV #n #ok); levelTok 0 ∗
+  {{ (n : w64) (ok : Bool), RET (PairV #n #ok); levelTok 0 ∗
       (⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ∃ σ : KVState, □ Q σ ∗
         ⌜n = txn.srvCount (rangeWireOf (opGetModel key (countGetOpts e))) σ.kvs true⌝)) }}
 

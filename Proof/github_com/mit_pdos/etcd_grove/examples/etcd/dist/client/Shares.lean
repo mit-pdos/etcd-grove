@@ -51,6 +51,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Aut
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsShares
 
 @[expose] public section
 
@@ -200,7 +201,7 @@ def writerNodePre (addr : GoString) (eps : List GoString) : IProp GF :=
 
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
-  if w.kind = W64 0 then kvOrchPre (Gg := Gg) ns w.ops
+  if w.kind = W64 0 then kvOrchPreNs (Gg := Gg) eps ns w.ops
   else if w.kind = W64 1 then watchShare (Gg := Gg) (writersShare (Gg := Gg)) eps ns
   else if w.kind = W64 2 then cacheShare (Gg := Gg) eps ns w.ops
   else if w.kind = W64 3 then compactShare (Gg := Gg) eps
@@ -220,7 +221,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
 their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `NodeMain` hands `principalOp`;
 `NodeMainAuth`, linked in `DispatchLinked`). -/
 def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
-  if w.kind = W64 0 then kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c))
+  if w.kind = W64 0 then kvNodePreNs (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c))
   else if w.kind = W64 1 then writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c))
   else if w.kind = W64 2 then
     iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c)))
@@ -232,7 +233,7 @@ def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString)
 section arms
 variable {w : Workload} {eps ns : List GoString}
 
-theorem wlShare_kv (h : w.kind = W64 0) : wlShare (Gg := Gg) w eps ns = kvOrchPre (Gg := Gg) ns w.ops := by
+theorem wlShare_kv (h : w.kind = W64 0) : wlShare (Gg := Gg) w eps ns = kvOrchPreNs (Gg := Gg) eps ns w.ops := by
   unfold wlShare; rw [if_pos h]
 
 theorem wlShare_watch (h : w.kind = W64 1) :
@@ -279,7 +280,7 @@ theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = 
 variable {c : w64} {addr : GoString}
 
 theorem wlNodeShare_kv (h : w.kind = W64 0) :
-    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c)) := by
+    wlNodeShare (Gg := Gg) w c addr eps = kvNodePreNs (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare; rw [if_pos h]
 
 theorem wlNodeShare_watch (h : w.kind = W64 1) :
