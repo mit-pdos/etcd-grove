@@ -122,19 +122,19 @@ the first step takes the free state's pieces and leaves the lent state (the key,
 `true`); the return finds its own lend by `γs` and puts the pieces back. The conversion (`hTo`, `hFrom`, the caller's,
 row 6c): the slot `Tn`, the permit `P` and the path claim to the mode's path claim (`dfPathC`) and the directory with the
 free temporary names (`dfgDir`), keeping `Back J j` across the lend, and back. -/
-theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
+theorem srvDfCell_lend_with (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
     (d : mvcc.KBReal) (md : backend.BMode HasLC.hasLC GF) (Back : Fs.Ino → Fs.Ino → IProp GF)
-    (hTo : ∀ J : Fs.Ino, Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
+    (K : IProp GF) (hTo : ∀ J : Fs.Ino, K ∗ Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
       ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfPathC d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ∗ Back J j)
     (hFrom : ∀ (J j : Fs.Ino) (h : Fs.NamesH),
       Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
         Tn ∗ P ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
     (qg ql : Qp) :
-    srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ⊢
+    srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ∗ □ K ⊢
       backend.dfLend d.γB md path
         iprop(srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be ∗
           dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false) := by
-  iintro #Hc
+  iintro ⟨#Hc, #HK⟩
   unfold backend.dfLend
   iintro !> Hkey ⟨Hbe, Hg, Hlv⟩ Hlc
   iunfold srvDfCell at Hc
@@ -171,7 +171,7 @@ theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P
   imod Hclose $$ [Hg1 Hs1 Hkey Hbe] with -
   · inext; iunfold srvDfBody; iexists d1; iframe Hg1; iright; ileft; iframe Hdf Hs1 Hkey Hbe
   -- The hook may need the full mask after the lend is recorded.
-  imod (hTo J) $$ [$HT $HP $Hp] with ⟨%j, %h, Hpc, Hdir, Hback⟩
+  imod (hTo J) $$ [$HK $HT $HP $Hp] with ⟨%j, %h, Hpc, Hdir, Hback⟩
   imodintro
   iexists J, j, h, P
   isplitl [Hpc]
@@ -216,6 +216,25 @@ theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P
   · inext; iunfold srvDfBody; iexists d2; iframe Hg2; ileft; iframe Hdf2 Hs HT HP Hpath
   imodintro
   iframe Hkey Hbe Hg Hlv
+
+/-- A conversion that uses only the resources in the cell. -/
+theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
+    (d : mvcc.KBReal) (md : backend.BMode HasLC.hasLC GF) (Back : Fs.Ino → Fs.Ino → IProp GF)
+    (hTo : ∀ J : Fs.Ino, Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
+      ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfPathC d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ∗ Back J j)
+    (hFrom : ∀ (J j : Fs.Ino) (h : Fs.NamesH),
+      Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
+        Tn ∗ P ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
+    (qg ql : Qp) :
+    srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ⊢
+      backend.dfLend d.γB md path
+        iprop(srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be ∗
+          dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false) := by
+  iintro #Hc
+  iapply srvDfCell_lend_with s γbe γlv γs path Tn P d md Back iprop(True)
+    (fun J => by iintro ⟨-, H⟩; iapply (hTo J) $$ H) hFrom qg ql $$ []
+  iframe Hc
+  iintro !>; itrivial
 
 /-- **The plain lend** (6b-1's statement, the permit carried through): the slot's names as `dfgDir` and back, the path
 claim whole (`dfPathC`/`dfPathOut` of `.plain`). -/
