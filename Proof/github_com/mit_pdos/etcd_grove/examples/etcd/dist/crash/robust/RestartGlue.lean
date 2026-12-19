@@ -359,9 +359,18 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     rw [hraft', hγ]
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
-  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+  · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
+        (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
-    iPkgInit
+    isplitr
+    · iPkgInit
+    iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
+    iapply (peerAddrsOk_of_facts c.net c.γ d)
+    isplitr
+    · iexact Hpaf
+    iexact Hnp
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
   · iframe Hcf HCR Hstk
@@ -720,9 +729,18 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     rw [hraft', hγ]
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
-  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+  · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
+        (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
-    iPkgInit
+    isplitr
+    · iPkgInit
+    iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
+    iapply (peerAddrsOk_of_facts c.net c.γ d)
+    isplitr
+    · iexact Hpaf
+    iexact Hnp
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
   · iframe Hcf HCR Hstk
