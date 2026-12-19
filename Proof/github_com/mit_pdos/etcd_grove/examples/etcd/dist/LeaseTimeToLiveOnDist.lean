@@ -1,11 +1,13 @@
 /-
-`(*lessor).TimeToLive(ctx, id, opts...)` at member `mid`, auth on (with or without attached keys), at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*lessor).TimeToLive(ctx, id, opts...)` at member `mid`, auth on (with or without attached keys), at the cluster view
+(F7, `notes/etcd-dist-f7.md`): proved over the client's generic `lessor.TimeToLive.specKeys` (#98, 2026-12-19; until
+then an interim trust-boundary axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseTimeToLiveOnDist
+public import Spec.go_etcd_io.etcd.client.v3.lessor__TimeToLive
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientLeaseR
 
 @[expose] public section
 
@@ -28,30 +30,73 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `Lease_TimeToLiveOn_dist`** (`(*lessor).TimeToLive(ctx, id, opts...)` at member `mid`, auth on, any options; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes (`etcdSvc`'s entry at an auth-on view is `etcdSvcOn`'s; until #84 part 2 TTL, 2026-12-07, this method's was the lawless `etcdSvcRest`'s). A Go model with the same behaviour is the grpc model itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: UNSOUND as written; F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Since then a comment only (`f7-changed-since-review.md`). **Generalized before approval** (2026-11-26, F7 S4: was
-`Lease_TimeToLiveKeysOn_dist`, keys only; now any options; without keys the check is `requireAuthInfo`'s,
-the info's user the principal, as `etcdLeaseTTLSpecMdW`'s `else` under `principalBound`): needs a fresh review. **Reviewed** `f7-getOn-n1.md` (2026-11-26): SOUND as drafted. It must keep claiming nothing about
-`TTL`, `GrantedTTL` or `Keys` (a `ttl = -1` claim would be false for an expired, not yet revoked lease).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom Lease_TimeToLiveOn_dist.wp_proof : Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`Lease_TimeToLiveOn_dist`** (#98, 2026-12-19; until then an interim axiom, reviewed `f7-c.md`, `f7-rerev-c.md`,
+`f7-getOn-n1.md`): the client's generic `TimeToLive` with the reply's keys kept (`lessor.TimeToLive.specKeys`: the
+`Keys` slice holds the decoded slices of the reply's keys) over the connection `leaseUserAt`'s token fact names
+(`leaseUserAt_connR`), at member `mid`'s entry `etcdLeaseTTLSpecVOn` (the auth-on table's in the revocable mode,
+`etcdSvcOn_leaseTTLR`), each attempt's precondition the entry's `_D` direction with the attempt's token fact taken in
+the reply's continuation (`etcdLeaseTTLSpecVOn_Datt`), which is under `|={⊤}=>` and eliminated after the call. The
+member names' injectivity is not used. -/
+theorem Lease_TimeToLiveOn_dist.wp_proof (wp_TimeToLive : lessor.TimeToLive.specKeys (GF := GF) (hG := hG)) :
+    Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl lp ep V Γ mid cfg n₀ ctx cd om id sl gs _ _ hauth hlm ho
+  iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, Hopts, #Hn⟩ HΦ
+  iunfold callerSupplied at Huc
+  ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connR cl lp ep V Γ mid cfg $$ Huc
+  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) ep
+    go!"/etcdserverpb.Lease/LeaseTimeToLive" Γ mid hauth (etcdLeaseTTLSpecVOn (GF := GF) Γ mid) false
+    (etcdSvcOn_leaseTTLR Γ mid hlm) $$ Ha
+  iapply wp_fupd
+  wp_apply (wp_TimeToLive lp conn [ep] (etcdLeaseTTLSpecVOn (GF := GF) Γ mid)
+      (fun r => iprop(|={⊤}=> ttlPostD Γ mid (principalOf cfg) n₀ (id, leaseKeysFold gs false) r))
+      ctx om cd id sl gs)
+    $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, Hres⟩
+  · iframe Hlt Hom Hctx Hce Hopts
+    iframe #
+    imodintro
+    inext
+    unfold attemptPre
+    iintro %md #Hmd
+    iapply (etcdLeaseTTLSpecVOn_Datt Γ mid (principalOf cfg) om ho conn md n₀ (id, leaseKeysFold gs false)
+      (fun _ => iprop(True)))
+    isplitl []
+    · imodintro; iintro %_; itrivial
+    isplitl []
+    · iunfold attTokV; iframe Hat Hmd
+    iexact Hn
+  icases Hres with (⟨%He, %m, %h, %ks, -, -, #Hid, -, -, #Hks, ⟨%ss, #Hss, #Hk⟩, Hq⟩ | ⟨%He, -⟩)
+  · imod Hq with Hq
+    iunfold ttlPostD at Hq
+    icases Hq with ⟨%Hmid, %n, %hn, #Hpub, Hc1, Hc2⟩
+    have hm : m.id = id := Hmid
+    subst hm
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    isplitl []
+    · iexact Hid
+    iexists n
+    isplitl []
+    · ipureintro; exact hn
+    iframe Hpub
+    isplitl [Hc1]
+    · iexact Hc1
+    cases hb : leaseKeysFold gs false
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    · simp only [↓reduceIte]
+      iexists ks, ss, m.keys
+      iframe Hks Hss Hk
+      iexact Hc2
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨He.1, He.2.2⟩
 
 end proof
 

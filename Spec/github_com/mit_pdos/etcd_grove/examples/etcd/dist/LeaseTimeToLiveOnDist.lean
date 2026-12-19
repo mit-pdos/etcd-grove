@@ -1,5 +1,5 @@
 /-
-`(*lessor).TimeToLive(ctx, id, opts...)` at member `mid`, auth on, with or without `WithAttachedKeys()`, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*lessor).TimeToLive(ctx, id, opts...)` at member `mid`, auth on, with or without `WithAttachedKeys()`, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-19 (#98), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseTimeToLiveOnDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -72,7 +72,7 @@ as `EtcdServer.LeaseTimeToLive.spec`'s keys conjunct. At the pin `df6af0c36a` it
 the user may not read). A grant revoked at the leader but not yet applied at `mid` still passes: the claim is
 relative to `mid`'s auth state, as the reads' `authFloorD`.
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-19 over the client's generic spec (#98); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseTimeToLiveOnDist.lean`). Reviews (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: UNSOUND as written; F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Since then a comment only (`f7-changed-since-review.md`).
 The caller's rep (`leaseUserAt cl lp ep V Γ mid cfg`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev Lease_TimeToLiveOn_dist.spec : Prop :=
