@@ -653,3 +653,20 @@ revision for the interrupted job. For normal jobs keep the previous queue
 bound until passing the token to the job. This gives the implication that
 whenever the result is true, the old cut is at or below the previous
 compaction revision. The scheduled job can then certify its stored hash.
+
+### Cursor cut proved (2026-12-19, #98)
+
+The restore proofs now allocate both halves of the job cursor at the image's
+`r.crev` and position zero. The in-memory `compactMainRev` still starts at
+`r.finRev`. The update, scheduling, job start, per-entry loop and finish proofs
+preserve the cut at the cursor's own revision as well as the one at the records'
+revision. Both facts concern the same physical entries. On deletion the proof
+uses `cutAt_del` at the job revision, then monotonicity for the scheduled cut.
+
+`sess_open` returns the previous cut to `scheduleCompaction` as `HinputCut`
+before advancing the cursor. For a real backend in compaction mode this gives
+the physical lookup and a cut at any log revision at least as large as the
+incoming job token's revision. Use this on the first batch at `prev`. The
+remaining queue change must justify that lower bound whenever a hash can be
+stored. The resumed branch already passes false. The hash loop must still
+retain the keep map and prove the running digest tracks the scanned prefix.

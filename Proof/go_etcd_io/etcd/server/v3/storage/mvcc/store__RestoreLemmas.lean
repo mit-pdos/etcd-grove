@@ -47,7 +47,7 @@ theorem mvcc.cmpOk_restored (L : mvcc.Log) (hb : mvcc.LogB L) (r : mvcc.CmpRecs)
     mvcc.snap.cmpOk L (mvcc.bucketOfEnts ents) (∅ : backend.VData) r
       (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) := by
   have hfb := mvcc.CmpRecs.finRev_bounds L r hrec
-  refine ⟨ents, hcut, ?_, hrec, hpos, ?_, ?_, Int.le_trans hfb.1 hfb.2, Int.le_refl _, hfb.2⟩
+  refine ⟨ents, hcut, ?_, hrec, hpos, ?_, ?_, Int.le_trans hfb.1 hfb.2, Int.le_refl _, hfb.2, hcut⟩
   · intro k
     simp [mvcc.snap.physLookup]
   · intro k h; simp at h

@@ -442,8 +442,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     rcases Hjcv with ⟨h1, h2 | ⟨h3, h4⟩⟩
     · exact ⟨⟨W64 0, W64 0⟩, Or.inl ⟨h2, rfl⟩, h1, Or.inl rfl⟩
     · exact ⟨jcv.2, h4, h1, Or.inr (by rw [← h3])⟩
-  ihave Hsess := mvcc.sess_open γ ilog hbI mC ⟨fin, sched⟩ X0 jcv (sint.Z rev) pc hopen
-    $$ [Hrest Hjc HcLb]
+  icases mvcc.sess_open γ ilog hbI mC ⟨fin, sched⟩ X0 jcv (sint.Z rev) pc hopen
+    $$ [Hrest Hjc HcLb] with ⟨%HinputCut, Hsess⟩
   · iframe Hrest Hjc HcLb
   ispecialize HRng $$ []
   · ipureintro; trivial
