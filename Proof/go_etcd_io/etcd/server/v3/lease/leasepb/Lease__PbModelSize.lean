@@ -108,7 +108,13 @@ theorem leasepb.Lease.PbModelSize.wp_proof
       rw [e]
       by_cases a1 : v.ID' = 0 <;> by_cases a2 : v.TTL' = 0 <;>
         by_cases a3 : v.RemainingTTL' = 0 <;>
-        simp only [a1, a2, a3, ↓reduceIte] <;> word
+        first
+          -- a combination the branch's own hypotheses (`v.ID' = W64 0`, ...) exclude
+          | (exfalso
+             first
+               | exact absurd a1 ‹_› | exact absurd a2 ‹_› | exact absurd a3 ‹_›
+               | exact a1 ‹_› | exact a2 ‹_› | exact a3 ‹_›)
+          | (simp only [a1, a2, a3, ↓reduceIte]; word)
 
 end proof
 
