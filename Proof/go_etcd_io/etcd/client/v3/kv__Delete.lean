@@ -53,11 +53,7 @@ theorem kv.Delete.wp_generic
     ipureintro; exact Ht
   ihave Hout' : deleteCallOut Qd r.del' err
       $$ [Hout]
-  · have Heq : doOut (opDeleteModel key gs) (fun _ => iprop(True)) (fun _ => iprop(True)) Qd r err =
-        deleteCallOut Qd r.del' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 3 = W64 1) = False by decide,
-        show (W64 3 = W64 2) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_del Ht); iexact Hout
   iunfold deleteCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -141,13 +137,7 @@ theorem kv.Delete.wp_proof
     ipureintro; exact ⟨Ht, Hw⟩
   ihave Hout' : deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err
       $$ [Hout]
-  · have Heq : doOut (opDeleteModel key gs) (putStOk γ (putWireOf (opDeleteModel key gs)) Q)
-        (rangeStOk (rangeWireOf (opDeleteModel key gs)) Q)
-        (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r err =
-        deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 3 = W64 1) = False by decide,
-        show (W64 3 = W64 2) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_del Ht); iexact Hout
   iunfold deleteCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

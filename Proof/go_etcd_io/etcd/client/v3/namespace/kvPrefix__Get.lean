@@ -92,10 +92,7 @@ theorem kvPrefix.Get.wp_proof
     refine ⟨?_, Hsz⟩
     simp [OpFull.pfx, Hq0]
   have ht' : ((opGetModel key opts).pfx q).t = W64 1 := Ht
-  have Heq : doOutV (GF := GF) γ dup p ((opGetModel key opts).pfx q) Q r err =
-      getOutV p ((opGetModel key opts).pfx q) Q r.get' err := by
-    unfold doOutV; simp only [ht', ↓reduceIte]
-  rw [Heq] at *
+  ihave Hout := (doOutV_get (GF := GF) ht') $$ Hout
   iunfold getOutV at Hout
   rw [OpFull.pfx_append]
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)

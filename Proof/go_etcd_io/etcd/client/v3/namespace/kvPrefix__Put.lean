@@ -79,10 +79,7 @@ theorem kvPrefix.Put.wp_proof
     refine ⟨?_, Hsz⟩
     simp [OpFull.pfx, Hq0]
   have ht' : ((opPutModel key val opts).pfx q).t = W64 2 := Ht
-  have Heq : doOutV (GF := GF) γ dup p ((opPutModel key val opts).pfx q) Q r err =
-      putOutV γ dup p ((opPutModel key val opts).pfx q) Q r.put' err := by
-    unfold doOutV; simp only [ht', ↓reduceIte]; rfl
-  rw [Heq] at *
+  ihave Hout := (doOutV_put (GF := GF) ht') $$ Hout
   iunfold putOutV at Hout
   rw [OpFull.pfx_append]
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke, Hd⟩)

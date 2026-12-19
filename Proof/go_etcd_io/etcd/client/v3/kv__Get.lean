@@ -54,10 +54,7 @@ theorem kv.Get.wp_generic
     ipureintro; exact Ht
   ihave Hout' : rangeCallOut Qr r.get' err
       $$ [Hout]
-  · have Heq : doOut (opGetModel key gs) (fun _ => iprop(True)) Qr (fun _ => iprop(True)) r err =
-        rangeCallOut Qr r.get' err := by
-      unfold doOut; rw [Ht]; simp only [↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_get Ht); iexact Hout
   iunfold rangeCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -227,12 +224,7 @@ theorem kv.Get.wp_proofO
     ipureintro; exact Ht
   ihave Hout' : rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err
       $$ [Hout]
-  · have Heq : doOut (opGetModel key gs) (putStOk γ (putWireOf (opGetModel key gs)) Q)
-        (rangeStOk (rangeWireOf (opGetModel key gs)) Q)
-        (delStOk (deleteWireOf (opGetModel key gs)) Q) r err =
-        rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err := by
-      unfold doOut; rw [Ht]; simp only [↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_get Ht); iexact Hout
   iunfold rangeCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

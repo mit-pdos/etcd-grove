@@ -82,10 +82,7 @@ theorem kvPrefix.Delete.wp_proof
     show (opDeleteModel key opts).t ≠ W64 1; rw [Ht]; decide
   have ht2 : ((opDeleteModel key opts).pfx q).t ≠ W64 2 := by
     show (opDeleteModel key opts).t ≠ W64 2; rw [Ht]; decide
-  have Heq : doOutV (GF := GF) γ dup p ((opDeleteModel key opts).pfx q) Q r err =
-      delOutV p ((opDeleteModel key opts).pfx q) Q r.del' err := by
-    unfold doOutV; simp only [ht1, ht2, ↓reduceIte]
-  rw [Heq] at *
+  ihave Hout := (doOutV_del (GF := GF) ht1 ht2) $$ Hout
   iunfold delOutV at Hout
   rw [OpFull.pfx_append]
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)
