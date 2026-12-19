@@ -500,7 +500,7 @@ theorem zap.Logger.wp_Info :
 
 theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt bbolt.Tx.wp_Rollback
+  EtcdGrove.backend.defragdb.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt.Tx.wp_Rollback
 
 theorem zap.Logger.wp_Error :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
@@ -851,7 +851,7 @@ theorem backend.wp_Close :
 
 theorem backend.wp_defragBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.defragBlocking.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.defragBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info batchTxBuffered.wp_unsafeCommit wp_defragdb bbolt.DB.wp_Begin backend.wp_cleanupTmpDB backend.wp_unsafeBegin backend.wp_finishDefrag batchTxBuffered.wp_Unlock
+  EtcdGrove.backend.backend.defragBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info batchTxBuffered.wp_unsafeCommit wp_defragdb _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage backend.wp_cleanupTmpDB backend.wp_unsafeBegin backend.wp_finishDefrag batchTxBuffered.wp_Unlock
 
 theorem sync.Map.wp_Load :
     EtcdGrove.sync.Map.Load.spec (GF := GF) (hG := hG) :=
@@ -863,15 +863,15 @@ theorem wp_isRegisteredSafeRangeBucket :
 
 theorem wp_defragdbAndTrackLastKeys [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdbAndTrackLastKeys.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt bbolt.Tx.wp_Rollback _root_.Perennial.bytes.wp_Clone bbolt.DB.wp_Sync
+  EtcdGrove.backend.defragdbAndTrackLastKeys.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt.Tx.wp_Rollback _root_.Perennial.bytes.wp_Clone _root_.Perennial.EtcdGrove.bbolt.DB.wp_Sync_storage
 
 theorem wp_catchUpDefrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.catchUpDefrag.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_fmt _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_fmt bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
+  EtcdGrove.backend.catchUpDefrag.wp_proof wp_verifyBulkCopyConsistency _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_isRegisteredSafeRangeBucket bbolt.Bucket.wp_Cursor bbolt.Cursor.wp_Seek _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Tx.wp_Rollback
 
 theorem backend.wp_defragNonBlocking [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.defragNonBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info (EtcdGrove.backend.backend.ForceCommit.wp_proofObs (EtcdGrove.backend.batchTxBuffered.Commit.wp_proofObs batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock)) _root_.Perennial.time.wp_Since bbolt.DB.wp_Begin wp_defragdbAndTrackLastKeys backend.wp_cleanupTmpDB batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock batchTxBuffered.wp_unsafeCommit wp_catchUpDefrag backend.wp_unsafeBegin backend.wp_finishDefrag time.Duration.wp_Seconds_ptr zap.wp_Duration batchTxBuffered.wp_Unlock
+  EtcdGrove.backend.backend.defragNonBlocking.wp_proof verify.wp_Assert _root_.Perennial.time.wp_Now backend.wp_createDefragTmpDB bbolt.DB.wp_Path backend.wp_Size backend.wp_SizeInUse zap.wp_String zap.wp_Int64 go_humanize.wp_Bytes zap.Logger.wp_Info (EtcdGrove.backend.backend.ForceCommit.wp_proofObs (EtcdGrove.backend.batchTxBuffered.Commit.wp_proofObs batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock)) _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage wp_defragdbAndTrackLastKeys backend.wp_cleanupTmpDB batchTxBuffered.wp_LockOutsideApply readTx.wp_Lock readTx.wp_Unlock batchTxBuffered.wp_unsafeCommit wp_catchUpDefrag backend.wp_unsafeBegin backend.wp_finishDefrag time.Duration.wp_Seconds_ptr zap.wp_Duration batchTxBuffered.wp_Unlock
 
 theorem backend.wp_defrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.defrag.spec (GF := GF) (hG := hG) :=
