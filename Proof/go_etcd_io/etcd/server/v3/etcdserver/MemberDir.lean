@@ -50,6 +50,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.NamesFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.DirFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvReqIds
 public import Proof.go_etcd_io.raft.v3.NodeStartAt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 
 @[expose] public section
 
@@ -342,11 +343,14 @@ def srvBuiltS (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
     γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW
 
 /-- **The served rows** (§1.2's `srvServed`): the serve stock, watch, serve-built, storage version, monitors, ready
-closer, the `ClientCertAuthEnabled` cell and the auth store (no-mode N3 m5a: every server's). -/
+closer, (#99) the corruption checks' `srvCorruptRaw`, the `ClientCertAuthEnabled` cell and the auth store (no-mode N3 m5a: every server's). -/
 def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
   iprop(srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
-    srvMonitorCfg srv cfg ∗ srvReadyCloser srv E ∗
+    srvMonitorCfg srv cfg ∗
+    -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+    srvCorruptRaw srv E ∗
+    srvReadyCloser srv E ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD)
 
