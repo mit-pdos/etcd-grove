@@ -13,7 +13,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI client
+open Iris Iris.BI go_etcd_io.etcd.api.v3 client
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -23,16 +23,19 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.client.v3.«namespace».Assumptions]
 
-/-- `kv.unprefixGetResponse(resp)` drops the prefix `q`'s length from every key of the range response it owns
-the keys of (`rangeRespMsgK`), each at least that long (`Key[len(kv.pfx):]` does not panic). -/
+/-- `kv.unprefixGetResponse(resp)` drops the prefix `q`'s length from every key of the range response's `Kvs`,
+whose `Key` fields it owns (`kvsIsK`), each key at least that long (`Key[len(kv.pfx):]` does not panic). The
+rest of the response is untouched (a transaction's nested range response, `unprefixTxnResponse`, has the
+same `Kvs`). -/
 abbrev kvPrefix.unprefixGetResponse.spec : Prop :=
-  ∀ (kv resp : Loc) (q : GoString) (m : RangeRespM),
+  ∀ (kv resp : Loc) (q : GoString) (sl : GoSlice) (ps : List Loc) (kvs : List EtcdKv),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.«namespace» ∗
       structFieldRef go_etcd_io.etcd.client.v3.«namespace».kvPrefix go!"pfx" kv ↦□ q ∗
-      rangeRespMsgK resp m ∗ ⌜∀ v ∈ m.kvs, q.length ≤ v.key.length⌝ }}
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" resp ↦□ sl ∗ sl ↦*□ ps ∗ kvsIsK ps kvs ∗
+      ⌜∀ v ∈ kvs, q.length ≤ v.key.length⌝ }}
     (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.«namespace».kvPrefix.ty @!!
       go!"unprefixGetResponse")) (Val #resp))
-  {{ RET #(); rangeRespMsgK resp (m.unpfx q.length) }}
+  {{ RET #(); kvsIsK ps (kvs.map (EtcdKv.unpfx q.length)) }}
 
 end spec
 
