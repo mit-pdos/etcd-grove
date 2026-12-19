@@ -749,3 +749,22 @@ the slice and length bound, and the public `hashStoreOk` allows arbitrary
 insertion. Change the guard and both insertion contracts together so that
 a reader can recover a certificate for every retained entry, even after
 sorting and trimming. Use the stable API names across restore.
+
+### Cache retention lemmas proved (2026-12-19, #98, 5b)
+
+`HashCore` now defines the canonical hash below the store invariant.
+`Api.HashCache` gives each member of the cached slice a persistent
+certificate. A real backend uses the API names, which survive restore.
+The untracked case makes no promise. Insertion uses the permutation
+returned by SortFunc. Trimming uses the actual subslice, and lookup uses
+the successful indexed load. Neither duplicates nor changes in order
+require matching up positions.
+
+For integration, `NewHashStorage` runs before `NewStore` allocates its
+API names. Give the constructor a one-use postcondition
+`∀ a : Option AbsNames, |={⊤}=> hashStorageOk h a` alongside its read-only
+store field. Instantiate it after allocation in both store constructors.
+This postpones the ghost initialization of the lock on the empty slice.
+The physical code stays unchanged. A separate Lean trial of this constructor
+and both branches of Store checked with the stronger guard. The production
+guard and public insertion contract still need to change together.
