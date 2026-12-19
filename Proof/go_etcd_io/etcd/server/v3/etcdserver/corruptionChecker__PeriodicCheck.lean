@@ -154,7 +154,7 @@ theorem peerAns_collect (V : CheckerVocab GF) (rev : w64) (ps : List Loc) :
       · iunfold peerAnsIn; iexists pr; iframe Hpr; iright; iexists rv, hd
         iframe Hrv Hhd HH
         ipureintro; exact ⟨hnn, hhnn, List.mem_cons_self⟩
-      · iapply (BigSepL.bigSepL_mono (fun _ => peerAnsIn_cons V rev _ obs _)) $$ Hin
+      · iapply (BigSepL.bigSepL_mono (Φ := fun _ q => peerAnsIn V rev obs q) (Ψ := fun _ q => peerAnsIn V rev ((hd.Revision', rv.CompactRevision') :: obs) q) (fun {_ x} _ => peerAnsIn_cons V rev _ obs x)) $$ Hin
 
 end defs
 
@@ -201,7 +201,120 @@ theorem corruptionChecker.PeriodicCheck.wp_proof
   · iframe Htok; iapply BigSepL.bigSepL_nil.2; iempintro
   subst herr
   (try wp_auto)
-  sorry
+  -- `peers := cm.hasher.PeerHashByRev(h.Revision)`
+  have hpos : 0 < sint.Z h.Revision' := by rw [hcur.1]; omega
+  ihave #HPH0 := HPH $$ %h.Revision' %hpos
+  wp_apply HPH0 $$ Htok as %psl ⟨Htok, %ps, Hps, #HpsA⟩
+  icases peerAns_collect V h.Revision' ps $$ HpsA with ⟨%obs, #Hobs, #Hin⟩
+  (try wp_auto)
+  -- `ctx, cancel := context.WithTimeout(context.Background(), cm.hasher.ReqTimeout())`
+  wp_apply context.wp_Background
+  (try wp_auto)
+  wp_apply HRT as %d
+  wp_apply hWT d $$ [] as %cctx %cd %cancel ⟨#Hcancel, #Hcctx, -⟩
+  · iframe #
+  (try wp_auto)
+  -- `err = cm.hasher.LinearizableReadNotify(ctx)`
+  ihave #HRN0 := HRN $$ %cctx %cd %obs
+  wp_apply HRN0 $$ [Htok] as %err2 ⟨Htok, Hfl⟩
+  · iframe Htok Hcctx Hobs
+  (try wp_auto)
+  wp_apply Hcancel
+  (try wp_auto)
+  cases err2 with
+  | ok e =>
+    (try wp_auto)
+    iapply HΦ; iframe Htok
+  | nil =>
+    (try wp_auto)
+    ihave Hfl' := Hfl $$ %rfl
+    ihave #HB1 := HHBR $$ %obs
+    wp_apply HB1 $$ [Htok Hfl'] as %h2 %cur2 %err3 ⟨Htok, %herr3, %hcur2, #Hh2, %hbnd⟩
+    · iframe Htok Hfl'
+    subst herr3
+    (try wp_auto)
+    -- the local recheck: `h2.Hash != h.Hash && h2.Revision == h.Revision && h.CompactRevision ==
+    -- h2.CompactRevision` is false by agreement
+    wp_if_destruct
+    rotate_left
+    wp_if_destruct
+    wp_if_destruct
+    · have hne : ¬h2.Hash' = h.Hash' := ‹_›
+      have hr : h2.Revision' = h.Revision' := ‹_›
+      ihave Hh2' : V.H h.Revision' h.CompactRevision' h2.Hash' $$ []
+      · rw [← hr, Hif]; iexact Hh2
+      ihave %heq := Hagree $$ %h.Revision' %h.CompactRevision' %h.Hash' %h2.Hash' Hh Hh2'
+      exact absurd heq.symm hne
+    all_goals (
+      wp_apply (wp_slice_for_range_roc _ psl ps (DFrac.own 1) _ (fun _ => iprop(
+          ∃ (pp : Loc) (ck : w64) (f : GoFunc), p_ptr ↦ pp ∗ checkedCount_ptr ↦ ck ∗ cm_ptr ↦ cm ∗
+            h_ptr ↦ h ∗ h2_ptr ↦ h2 ∗ rev2_ptr ↦ cur2 ∗ alarmed_ptr ↦ false ∗ mismatch_ptr ↦ f)))
+        $$ Hps [p checkedCount cm h h2 rev2 alarmed mismatch]
+      · iexists _, _, _; iframe
+      · imodintro
+        iintro %j %x %hx ⟨%pp, %ck, %f, p, checkedCount, cm, h, h2, rev2, alarmed, mismatch⟩ Hps
+        ihave #Hx := BigSepL.bigSepL_lookup (Φ := fun _ q => peerAnsIn V h.Revision' obs q) hx $$ Hin
+        iunfold peerAnsIn at Hx
+        icases Hx with ⟨%pr, #Hpr, (%hnil | ⟨%rv, %hd, %hnn, #Hrv, %hhnn, #Hhd, #HH, %hin⟩)⟩
+        · -- no response: `continue`
+          iStructNamed Hpr
+          (try wp_auto)
+          wp_if_destruct
+          · (try wp_auto)
+            iframe Hps
+            isplitr
+            · ipureintro; simp
+            iexists _, _, _; iframe
+          · exact absurd hnil ‹_›
+        · iStructNamed Hpr
+          iStructNamed Hrv
+          iStructNamed Hhd
+          obtain ⟨hb1, hb2⟩ := hbnd _ hin
+          simp only at hb1 hb2
+          (try wp_auto)
+          wp_if_destruct
+          · exact absurd ‹_› hnn
+          (try wp_auto)
+          -- the header revision is at most the second sample's
+          wp_if_destruct
+          · exfalso; omega
+          (try wp_auto)
+          -- the compaction revision is at most the second sample's
+          wp_if_destruct
+          · exfalso; omega
+          (try wp_auto)
+          -- the first sample's compaction revision gives the first sample's hash (agreement)
+          wp_if_destruct
+          · (try wp_auto)
+            wp_if_destruct
+            · (try wp_auto)
+              iframe Hps
+              isplitr
+              · ipureintro; simp
+              iexists _, _, _; iframe
+            · have hne : ¬rv.Hash' = h.Hash' := ‹_›
+              have hce : rv.CompactRevision' = h.CompactRevision' := ‹_›
+              ihave HH' : V.H h.Revision' h.CompactRevision' rv.Hash' $$ []
+              · rw [← hce]; iexact HH
+              ihave %heq := Hagree $$ %h.Revision' %h.CompactRevision' %h.Hash' %rv.Hash' Hh HH'
+              exact absurd heq.symm hne
+          · (try wp_auto)
+            iframe Hps
+            isplitr
+            · ipureintro; simp
+            iexists _, _, _; iframe
+      · iintro ⟨%pp, %ck, %f, p, checkedCount, cm, h, h2, rev2, alarmed, mismatch⟩ Hps
+        (try wp_auto)
+        wp_apply hZInt as %f1 -
+        wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
+        isplitr
+        · ipureintro; rfl
+        iintro %fsl ⟨-, -⟩
+        (try wp_auto)
+        wp_apply hInfo lg _ _ $$ []
+        · iframe #
+        (try wp_auto)
+        iapply HΦ; iframe)
 
 end proof
 

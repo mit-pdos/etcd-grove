@@ -9,7 +9,7 @@ proofs that use it as a callee (`notes/decisions.md`, "Import tiers: a proof tak
 **The member's vocabulary** (`memberVocab γ γk γr T`): a hash answer is `hashAnswerOk γ γk` (one history for
 every member: `maintHashAgree_holds`); a peer's report a committed prefix bounding its header and compaction
 revision (`peerSeen`, the third conjunct of `hkvMemberAns`); the local floor an applied prefix bounding them
-(`localFloor`, `peer_bounds_after_read`); a failed request's error `http.errStrOk` (`hkvPeerEntry`); and the
+(`localFloor`, `peer_bounds_after_read`); a failed request's error `hkvErrOk` (`hkvPeerEntry`: `Error()`, and `errors.Is` at an `EtcdError` target); and the
 thread's resources `T`.
 
 **Resources**, by goroutine (`T` is uniform in a vocabulary; each law frames what its methods do not use):
@@ -67,7 +67,7 @@ def memberVocab (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames) (T : IP
   H := hashAnswerOk γ γk
   Seen := peerSeen γ γk
   Floor := localFloor γr
-  PErr := http.errStrOk
+  PErr := hkvErrOk
   Tok := T
 
 /-- **What the hash storage `h` gives the checker** (persistent): `h` is an interface value whose
