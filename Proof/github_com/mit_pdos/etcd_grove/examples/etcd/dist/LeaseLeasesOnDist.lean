@@ -1,11 +1,13 @@
 /-
-`(*lessor).Leases(ctx)` at member `mid`, auth on, revocable mode, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*lessor).Leases(ctx)` at member `mid`, auth on, revocable mode, at the cluster view (F7, `notes/etcd-dist-f7.md`):
+proved over the client's generic `lessor.Leases.spec` (#98, 2026-12-19; until then an interim trust-boundary axiom).
+Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseLeasesOnDist
+public import Spec.go_etcd_io.etcd.client.v3.lessor__Leases
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientLeaseR
 
 @[expose] public section
 
@@ -28,32 +30,56 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `Lease_LeasesOn_dist`** (`(*lessor).Leases(ctx)` at member `mid`, auth on, revocable mode; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
-`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
-requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
-follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
-extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
-itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: UNSOUND as written; F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Unchanged since (`f7-changed-since-review.md`).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom Lease_LeasesOn_dist.wp_proof : Lease_LeasesOn_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`Lease_LeasesOn_dist`** (#98, 2026-12-19; until then an interim axiom, reviewed `f7-c.md`, `f7-rerev-c.md`):
+the client's generic `Leases` (`lessor.Leases.spec`) over the connection `leaseUserAt`'s token fact names
+(`leaseUserAt_connR`), at member `mid`'s entry `etcdLeaseLeasesSpecVOn` (the auth-on table's in the revocable mode,
+`etcdSvcOn_leaseLeasesR`), each attempt's precondition the entry's `_D` direction with the attempt's token fact
+taken in the reply's continuation (`etcdLeaseLeasesSpecVOn_Datt`), which is under `|={⊤}=>` and eliminated after
+the call. The member names' injectivity is not used. -/
+theorem Lease_LeasesOn_dist.wp_proof (wp_Leases : lessor.Leases.spec (GF := GF) (hG := hG)) :
+    Lease_LeasesOn_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl lp ep V Γ mid cfg n₀ ctx cd om _ _ hauth hlm ho
+  iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, #Hn⟩ HΦ
+  iunfold callerSupplied at Huc
+  ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connR cl lp ep V Γ mid cfg $$ Huc
+  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) ep
+    go!"/etcdserverpb.Lease/LeaseLeases" Γ mid hauth (etcdLeaseLeasesSpecVOn (GF := GF) Γ mid) false
+    (etcdSvcOn_leaseLeasesR Γ mid hlm) $$ Ha
+  iapply wp_fupd
+  wp_apply (wp_Leases lp conn [ep] (etcdLeaseLeasesSpecVOn (GF := GF) Γ mid)
+      (fun r => iprop(|={⊤}=> leasesPostD Γ mid (principalOf cfg) n₀ r)) ctx om cd)
+    $$ [Hlt Hom Hctx Hce] as %resp %err ⟨Hlt, Hres⟩
+  · iframe Hlt Hom Hctx Hce
+    iframe #
+    imodintro
+    inext
+    unfold attemptPre
+    iintro %md #Hmd
+    iapply (etcdLeaseLeasesSpecVOn_Datt Γ mid (principalOf cfg) om ho conn md n₀ (fun _ => iprop(True)))
+    isplitl []
+    · imodintro; iintro %_; itrivial
+    isplitl []
+    · iunfold attTokV; iframe Hat Hmd
+    iexact Hn
+  icases Hres with (⟨%He, %m, %h, %sl, -, -, #Hls, Hsl, Hq⟩ | ⟨%He, -⟩)
+  · imod Hq with Hq
+    iunfold leasesPostD at Hq
+    icases Hq with ⟨%n, %hn, #Hpub, Hc⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m.ids, sl, n
+    iframe Hls Hsl Hpub Hc
+    ipureintro; exact hn
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨He.1, He.2.2⟩
 
 end proof
 
