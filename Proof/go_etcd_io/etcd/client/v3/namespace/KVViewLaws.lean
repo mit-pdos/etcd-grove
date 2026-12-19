@@ -239,6 +239,16 @@ theorem goPfxEnd_ok (p : GoString) (h : nsPfxOk p) : goPfxEnd p = prefixRangeEnd
     rw [ht]
     simp
 
+/-- **The range end `namespace.prefixInterval(pfx, key, end)` returns** (Go's): empty for an empty end,
+`goPfxEnd pfx` for `[0]`, `pfx ++ end` otherwise. -/
+def nsEndGo (p e : GoString) : GoString :=
+  if e = [] then [] else if e = [W8 0] then goPfxEnd p else p ++ e
+
+/-- Under `nsPfxOk`, `prefixInterval`'s range end is the view's (`pfxEnd`). -/
+theorem nsEndGo_ok (p e : GoString) (h : nsPfxOk p) : nsEndGo p e = pfxEnd p e := by
+  unfold nsEndGo pfxEnd
+  rw [goPfxEnd_ok p h]
+
 /-! ## Persisting a reply whose keys the caller owns -/
 
 namespace client
