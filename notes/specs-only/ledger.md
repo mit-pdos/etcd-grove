@@ -62395,3 +62395,17 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   logging, by CreateTemp and by the Begin calls. Keep the previous
   bbolt interfaces for clients that discard this information. Carry
   the evidence through cleanup, including failures while copying.
+
+### 2026-12-19, #98, retain the cause of storage errors (zeldovich-codex-1)
+
+- **Specs.** The error witness used on the maintenance path and its
+  conversion through v3rpc.togRPCError.
+- **Defect.** A method specification for Error() leaves open both
+  errors.Is calls and comparison with a map key. In particular a
+  PathError unwraps to a different Go error.
+- **Change.** Keep the dynamic type and causal evidence from the
+  producer alongside the existing method witness. Distinguish
+  errorString, errno, PathError wrapping errno and exhaustion of
+  CreateTemp retries. Prove the two context comparisons and map
+  lookup directly for the returned errors.
+- **Decision.** Additional proof rules only. No trust changes.
