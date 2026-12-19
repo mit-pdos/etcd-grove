@@ -128,7 +128,7 @@ abbrev adapterPeer.law : Prop :=
     srvMemberIDAddr s ↦□ me -∗ srvLgAddr s ↦□ lg -∗ zapLoggerOk lg -∗
     structFieldRef EtcdServer go!"peerRt" s ↦□ rt -∗ transport.peerRtOk rt -∗
     srvCfgFieldAddr s go!"ElectionTicks" ↦□ et -∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm -∗
-    hkvPeersOk U me (fun _ => hkvMemberAns γ γk) -∗
+    hkvPeersOk U (hkvMemberAns γ γk) -∗
     hasherPeerOk (memberVocab γ γk γr iprop(srvLgReader s ∗ Th ∗ Tr)) (hasherOf s h)
 
 /-- **The adapter's read barrier** (`hasherReadOk`): the server's read loop `r` (`isReadNotify`), a reader

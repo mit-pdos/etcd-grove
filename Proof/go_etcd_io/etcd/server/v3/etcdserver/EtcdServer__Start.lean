@@ -19,6 +19,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorStora
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorKVHash
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorCompactHash
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorDowngrade
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__PeriodicCheck
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadLoop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
@@ -68,7 +70,9 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
-    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
+    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG))
+    (hPC : corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG))
+    (hCHC : corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL links prs qo := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, Hoff, Hlgd, Hrc⟩
@@ -229,11 +233,71 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iapply HΦ'
     try itrivial
   -- `s.monitorKVHash`, `s.monitorCompactHash`, `s.monitorDowngrade`
-  -- (#99 boot2) each hash monitor off (`t = 0`, `b = false`) or running (`srvCorruptRes`, split per goroutine)
-  icases srvCorruptRes_split s E tcc bch $$ Hcres with ⟨HresK, HresC⟩
+  -- (#99 boot3) each hash monitor off (`t = 0`, `b = false`) or running (`srvCorruptRes`): the checks'
+  -- contracts assembled here from their specs, `monitorKVHash`'s read barrier at `srvStarted`'s `Hkrd`
   ihave #HleadS : srvLeadInv s $$ []
   · iapply leadCell_read; iexact HleadI
-  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvCheckerOk s R ∗ R ∗
+  ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
+  · iapply context.isClosedchanInit_of_init; iexact Hctxp
+  ihave #Hrd2 := Hrd
+  iunfold isServerReadM at Hrd2
+  icases Hrd2 with ⟨%vd2, #Hvd2⟩
+  iunfold srvReadFieldsAtM at Hvd2
+  icases Hvd2 with ⟨#HrdA, #HrdN, -⟩
+  ihave #HrdN' : isReadNotify vd2.read γr $$ []
+  · iExactEq HrdN; rfl
+  ihave HresKC : iprop((⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvPeriodicOk s R ∗ R ∗
+        srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv) ∗
+      (⌜bch = false⌝ ∨ ∃ R : IProp GF, srvCompactOk s R ∗ R ∗ srvLgReader s ∗
+        ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t')) $$ [Hcres Hkrd]
+  · icases Hcres with (⟨%Ht0, %Hb0⟩ | Hcres)
+    · isplitl
+      · ileft; ipureintro; exact Ht0
+      · ileft; ipureintro; exact Hb0
+    iunfold srvCorruptRes at Hcres
+    icases Hcres with ⟨%cm, %hz, %V, %T₁, %T₂, #Hcf, #Hck, Hcr, #HL₁, #HL₂, #HRd, Hlg₁, Hlm₁, HT₁,
+      Hlg₂, Hlm₂, HT₂, Hbe, %tch, #Hcht⟩
+    iunfold srvReadReader at Hkrd
+    icases Hkrd with ⟨%rk, #Hrk, Hrr⟩
+    ihave %Hrkeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hrk HrdA
+    subst Hrkeq
+    isplitl [Hlg₁ Hlm₁ HT₁ Hrr Hbe]
+    · iright
+      iexists iprop(srvLgReader s ∗ T₁ ∗ readReader vd2.read γr)
+      iframe Hlm₁ Hbe
+      isplitr
+      · iunfold srvPeriodicOk
+        iexists ⟨go.GoType.PointerType corruptionChecker.ty, #cm⟩
+        isplitr
+        · iexact Hcf
+        iintro !> %Φ !> HR HΦ
+        icases HL₁ $$ %(readReader vd2.read γr) with ⟨#HH, #HP⟩
+        ihave #HRd' := HRd $$ %vd2.read Hrk HrdN'
+        wp_apply (hPC (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ readReader vd2.read γr)) cm hz) $$ [HR]
+          as %e HR
+        · iframe #; iExactEq HR; rfl
+        iapply HΦ; iExactEq HR; rfl
+      iframe Hlg₁ HT₁ Hrr
+    · iright
+      iexists iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ T₂ ∗ True)
+      iframe Hlm₂
+      isplitr
+      · iunfold srvCompactOk
+        iexists ⟨go.GoType.PointerType corruptionChecker.ty, #cm⟩
+        isplitr
+        · iexact Hcf
+        iintro !> %Φ !> ⟨Hcr, HR⟩ HΦ
+        icases HL₂ $$ %(iprop(True) : IProp GF) with ⟨#HH, #HP⟩
+        wp_apply (hCHC (vocabTok V iprop(srvLgReader s ∗ T₂ ∗ True)) cm hz) $$ [Hcr HR]
+          as ⟨Hcr, HR⟩
+        · iframe #; iframe Hcr; iExactEq HR; rfl
+        iapply HΦ; iframe Hcr; iExactEq HR; rfl
+      iframe Hcr Hlg₂ HT₂
+      iexists tch; iexact Hcht
+  icases HresKC with ⟨HresK, HresC⟩
+  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvPeriodicOk s R ∗ R ∗
       srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv) $$ [Hgr HresK] as Hgr
   · iframe Hgr HresK
     iintro !> %Φ' ⟨HresK, Hrun⟩ HΦ'
@@ -250,7 +314,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
       iexists _; iexact HmidS
     iapply HΦ'
     try itrivial
-  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜bch = false⌝ ∨ ∃ R : IProp GF, srvCheckerOk s R ∗ R ∗
+  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜bch = false⌝ ∨ ∃ R : IProp GF, srvCompactOk s R ∗ R ∗
       srvLgReader s ∗ ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t') $$ [Hgr HresC] as Hgr
   · iframe Hgr HresC
     iintro !> %Φ' ⟨HresC, Hrun⟩ HΦ'
@@ -310,11 +374,13 @@ theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
-    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
+    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG))
+    (hPC : corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG))
+    (hCHC : corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL :=
   EtcdServer.Start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hStart hGA hLg hAdj hPub hReqT hPurge hMFD hMCV hMSV
-    hRL hKVH hCH hDG hLPL
+    hRL hKVH hCH hDG hLPL hPC hCHC
 
 end proof
 

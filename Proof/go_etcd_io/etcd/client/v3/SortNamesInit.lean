@@ -46,7 +46,7 @@ theorem sortNamesOk_of_init
   icases Hpi with ⟨#Hso, #Hst, -, -⟩
   ihave Hri : (rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hrpc
-  icases Hri with ⟨-, -, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨⟨%x, #Hx, #Hs⟩, -⟩⟩
+  icases Hri with ⟨-, -, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx, #Hs⟩, -⟩
   unfold sortNamesOk
   isplitl []
   · iexists interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x

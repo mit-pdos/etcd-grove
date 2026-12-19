@@ -169,6 +169,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeaseAckWindow
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelMarshalPtr
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__GetTTL
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__GetID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__Clone
@@ -326,8 +327,13 @@ public import Proof.go_etcd_io.etcd.pkg.v3.contention.NewTimeoutDetector
 public import Proof.context.TODO
 public import Proof.context.ValueStartTime
 public import Proof.context.WithCancelBackground
+public import Proof.context.WithTimeoutBackground
 public import Proof.context.WithTimeoutTodo
 public import Proof.context.WithValue
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__InitialCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__PeriodicCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__checkPeerHashes
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__handleConsistentHash
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
@@ -371,7 +377,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_HashKVRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_P_ResponseHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_HashKVResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jenc_P_ResponseHeader
@@ -399,6 +410,7 @@ public import Proof.fmt.SprintfArgs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.hasherAdapter__ReqTimeout
 public import Proof.container.heap.Fix
 public import Proof.container.heap.Init_
 public import Proof.container.heap.Pop
@@ -424,6 +436,7 @@ public import Proof.encoding.json.MarshalMemberPtr
 public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.encoding.json.UnmarshalHashKVRequestPtr
+public import Proof.encoding.json.UnmarshalHashKVResponsePtr
 public import Proof.encoding.json.UnmarshalMemberPtrPtr
 public import Proof.encoding.json.UnmarshalMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.leaseTTLKeyFits
@@ -2087,6 +2100,30 @@ theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
     etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
 
+theorem etcdserverpb.wp_jdecMember_ResponseHeader :
+    etcdserverpb.jdecMember_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdecMember_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.Int.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb.wp_jsonSetErr
+
+theorem etcdserverpb.wp_jdec_ResponseHeader :
+    etcdserverpb.jdec_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdecMember_ResponseHeader
+
+theorem etcdserverpb.wp_jdec_P_ResponseHeader :
+    etcdserverpb.jdec_P_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_P_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp etcdserverpb.wp_jdec_ResponseHeader
+
+theorem etcdserverpb.wp_jdecMember_HashKVResponse :
+    etcdserverpb.jdecMember_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdecMember_HashKVResponse.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.Int.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdec_P_ResponseHeader
+
+theorem etcdserverpb.wp_jdec_HashKVResponse :
+    etcdserverpb.jdec_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_HashKVResponse.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdecMember_HashKVResponse
+
+theorem etcdserverpb.HashKVResponse.wp_JSONModelUnmarshal :
+    etcdserverpb.HashKVResponse.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.HashKVResponse.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp etcdserverpb.wp_jdec_HashKVResponse
+
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
@@ -2446,6 +2483,10 @@ theorem idutil.wp_NewGenerator :
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalHashKVRequestPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVRequest.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+
+theorem encoding.json.wp_UnmarshalHashKVResponsePtr [HasExt reflectExt] :
+    encoding.json.UnmarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVResponse.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 
 theorem lease.LeaseExpiredNotifier.wp_Len :
     lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
@@ -4407,6 +4448,26 @@ theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSem
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember config.ServerConfig.wp_advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
+  context.WithTimeoutBackground.wp_proof
+
+theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
+
+theorem corruptionChecker.wp_PeriodicCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.PeriodicCheck.wp_proof context.wp_WithTimeoutBackground zap.Logger.wp_Info zap.wp_Int'
+
+theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.handleConsistentHash.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.handleConsistentHash.wp_proof _root_.Perennial.sync.rwmutex.RWMutex.wp_Lock _root_.Perennial.sync.rwmutex.RWMutex.wp_Unlock zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Int' zap.wp_Int64
+
+theorem corruptionChecker.wp_checkPeerHashes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.checkPeerHashes.wp_proof corruptionChecker.wp_handleConsistentHash zap.Logger.wp_Warn zap.wp_Int' zap.wp_String types.ID.wp_String_ptr _root_.Perennial.fmt.wp_Sprintf
+
 theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
   etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
@@ -4614,6 +4675,10 @@ theorem wp_clusterRestLaw [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem wp_removeBackendDurably [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     removeBackendDurably.spec (GF := GF) (hG := hG) :=
   removeBackendDurably.wp_proof config.ServerConfig.wp_BackendPath _root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileSncNFmt _root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.wp_proof filepath.wp_Dir go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS) zap.wp_String zap.Logger.wp_Info
+
+theorem hasherAdapter.wp_ReqTimeout :
+    hasherAdapter.ReqTimeout.spec (GF := GF) (hG := hG) :=
+  hasherAdapter.ReqTimeout.wp_proof config.ServerConfig.wp_ReqTimeout
 
 theorem heap.wp_Pop :
     heap.Pop.spec (GF := GF) (hG := hG) :=

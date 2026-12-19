@@ -86,9 +86,9 @@ theorem EtcdServer.monitorKVHash.wp_proof
       apply hne
       word
   iunfold srvKVHashRes at Hres
-  icases Hres with ⟨Hmon, Hbr⟩
+  icases Hres with ⟨Hmon, #Hck, HR, Hbr⟩
   iunfold srvCheckMonRes at Hmon
-  icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead, #Hck, HR⟩
+  icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead⟩
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%v, #Hw⟩
@@ -96,8 +96,8 @@ theorem EtcdServer.monitorKVHash.wp_proof
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hstf, #Hstc, -⟩
   iunfold stopChan at Hstc
   icases Hstc with ⟨%γst, #Hstc⟩
-  iunfold srvCheckerOk at Hck
-  icases Hck with ⟨%cc, #Hccf, #HPC, -⟩
+  iunfold srvPeriodicOk at Hck
+  icases Hck with ⟨%cc, #Hccf, #HPC⟩
   iunfold srvLoggerOk at HlgOk
   icases HlgOk with ⟨%l, #Hlf, #Hzl⟩
   ihave Hinit : (srvInit : IProp GF) $$ []

@@ -61,9 +61,9 @@ theorem EtcdServer.monitorCompactHash.wp_proof
   icases Hres with (%hb | Hres)
   · cases hb
   iunfold srvCompactHashRes at Hres
-  icases Hres with ⟨Hmon, %t, #Ht⟩
+  icases Hres with ⟨Hmon, #Hck, HR, %t, #Ht⟩
   iunfold srvCheckMonRes at Hmon
-  icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead, #Hck, HR⟩
+  icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead⟩
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%v, #Hw⟩
@@ -71,8 +71,8 @@ theorem EtcdServer.monitorCompactHash.wp_proof
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hstf, #Hstc, -⟩
   iunfold stopChan at Hstc
   icases Hstc with ⟨%γst, #Hstc⟩
-  iunfold srvCheckerOk at Hck
-  icases Hck with ⟨%cc, #Hccf, -, #HCH⟩
+  iunfold srvCompactOk at Hck
+  icases Hck with ⟨%cc, #Hccf, #HCH⟩
   iunfold srvLoggerOk at HlgOk
   icases HlgOk with ⟨%l, #Hlf, #Hzl⟩
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []

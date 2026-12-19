@@ -112,10 +112,10 @@ def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IP
         ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
           (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
             ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-              ⌜kvServeCongr au ρ Γ ∧ Pl γl⌝ ∗ Bt srv ρ E₀ γl ∗
+              ⌜kvServeCongr au ρ Γ ∧ Pl γl⌝ ∗
               -- (#99 boot2) the initial corruption check's checker, at a restart (a first start's `Exist` answers
-              -- `false`: no initial check)
-              (⌜rb = false⌝ ∨ srvInitCheckOk srv))) -∗
+              -- `false`: no initial check); (boot3) its resource given back into the built row
+              ((⌜rb = false⌝ ∗ Bt srv ρ E₀ γl) ∨ srvInitCheckOk srv (Bt srv ρ E₀ γl)))) -∗
           Φ (PairV #srv #err)) -∗
       WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }}) -∗ Φe #rb) -∗
     WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir')) {{ Φe }})
@@ -514,7 +514,7 @@ theorem MainLogger.wp_runB {au : Bool}
     iExactEq Hcu; rfl
   (try wp_auto)
   wp_apply HNSW as %srv %err Hres
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γl, %Hγn, Hmb, Hic⟩)
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γl, %Hγn, Hic⟩)
   · -- `NewServer` failed: return
     cases err with
     | nil => exact absurd rfl Herr
@@ -524,20 +524,23 @@ theorem MainLogger.wp_runB {au : Bool}
   subst Herr
   -- (#99 boot2) `if restart && c.InitialCorruptCheck { if err := s.CorruptionChecker().InitialCheck(); err != nil
   -- { panic } }`
-  icases Hic with (%Hrb | Hic)
+  icases Hic with (⟨%Hrb, Hmb⟩ | Hic)
   focus
     subst Hrb
     (try wp_auto)
   rotate_left
   focus
     iunfold srvInitCheckOk at Hic
-    icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic⟩
+    icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic, HQic⟩
     cases rb
-    focus (try wp_auto)
+    focus
+      ihave Hmb := HQic $$ HRic
+      (try wp_auto)
     rotate_left
     focus
       rcases hic : d.cfg.initialCorruptCheck with _ | _
       focus
+        ihave Hmb := HQic $$ HRic
         try simp only [configOf, hic]
         (try wp_auto)
       rotate_left
@@ -548,8 +551,9 @@ theorem MainLogger.wp_runB {au : Bool}
         wp_apply (wp_CorruptionChecker srv (GoInterface.ok cc)) $$ []
         · iframe #
         (try wp_auto)
-        wp_apply Hict $$ [HRic] as %e ⟨%He, -⟩
+        wp_apply Hict $$ [HRic] as %e ⟨%He, HRic⟩
         · iexact HRic
+        ihave Hmb := HQic $$ HRic
         subst He
         (try wp_auto)
   all_goals (

@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 member's vocabulary. -/
 theorem peerAnsOk_of_entry (U : w64 → Option (List GoString)) (me rev : w64) (γ : ServerRaftNames)
     (γk : KVNames) (γr : ReadNames) (T : IProp GF) (l : Loc) (hrev : 0 < sint.Z rev) :
-    hkvPeerEntry U me (fun _ => hkvMemberAns γ γk) rev l ⊢
+    hkvPeerEntry U me (hkvMemberAns γ γk) rev l ⊢
       |==> peerAnsOk (memberVocab γ γk γr T) rev l := by
   iintro He
   iunfold hkvPeerEntry at He
@@ -84,7 +84,7 @@ theorem peerAnsOk_of_entry (U : w64 → Option (List GoString)) (me rev : w64) (
 /-- The entries of `getPeerHashKVs`' result, made read-only. -/
 theorem peerAnsOk_of_entries (U : w64 → Option (List GoString)) (me rev : w64) (γ : ServerRaftNames)
     (γk : KVNames) (γr : ReadNames) (T : IProp GF) (ls : List Loc) (hrev : 0 < sint.Z rev) :
-    ([∗list] l ∈ ls, hkvPeerEntry U me (fun _ => hkvMemberAns γ γk) rev l) ⊢
+    ([∗list] l ∈ ls, hkvPeerEntry U me (hkvMemberAns γ γk) rev l) ⊢
       |==> [∗list] l ∈ ls, peerAnsOk (memberVocab γ γk γr T) rev l := by
   induction ls with
   | nil =>
@@ -114,7 +114,7 @@ theorem adapterPeer.law_of
   simp only [memberVocab]
   icases HT with ⟨Hlr, HTh, HTr⟩
   iapply wp_fupd
-  wp_apply (hPH (hasherAdapter.mk s h) cl lg U cid me et tm rt (fun _ => hkvMemberAns γ γk) rev)
+  wp_apply (hPH (hasherAdapter.mk s h) cl lg U cid me et tm rt (hkvMemberAns γ γk) rev)
     $$ [Hlr] as %sl ⟨Hlr, %ls, Hsl, Hents⟩
   · iframe #; iframe Hlr
   imod peerAnsOk_of_entries U me rev γ γk γr iprop(srvLgReader s ∗ Th ∗ Tr) ls hrev $$ Hents with Hents
