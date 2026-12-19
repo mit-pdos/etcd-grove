@@ -468,11 +468,17 @@ theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : Li
       isplitl
       · ipureintro; exact Hrn
       · ipureintro; exact Hhn
-    · ipureintro; simp [opRespRel]
+    · ipureintro
+      simp only [opRespRel]
+      refine ⟨by trivial, fun kv hkv => ?_⟩
+      split at hkv
+      · unfold rangeIn at hkv
+        exact (List.mem_filter.1 hkv).2
+      · simp at hkv
   | .put k v l, .put | .putKeep k v, .put | .putIgnVal k l, .put =>
     simp only [txn.responseOpIs]
     iintro #H
-    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr, -⟩
+    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr, %Hp⟩
     subst Hu
     iexists (OpRespM.put rev prev)
     isplitl
@@ -480,7 +486,14 @@ theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : Li
       isplitl; · ipureintro; exact Hn
       iexists w, r
       iframe #
-    · ipureintro; simp [opRespRel]
+    · ipureintro
+      simp only [opRespRel]
+      intro kv hkv
+      rw [Option.mem_def] at hkv
+      rcases Hp with rfl | rfl
+      · cases hkv
+      · unfold mvcc.findKey at hkv
+        simpa using List.find?_some hkv
   | .get _, .put | .get _, .delete _ | .get _, .txn .. | .delete _, .range .. | .delete _, .put
   | .delete _, .txn .. | .put .., .range .. | .put .., .delete _ | .put .., .txn ..
   | .putKeep .., .range .. | .putKeep .., .delete _ | .putKeep .., .txn ..

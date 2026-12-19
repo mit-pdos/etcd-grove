@@ -89,20 +89,23 @@ mutual
 message `m` of the server's response of the operation `op` with result `res` (the txn package's
 `responseOpIs`): a get's count and key-values (as the range model's: `rangeKvsOk`, the leases
 zeroed by a fast keys-only read) and `More` as a top-level range's (`srvMore` of the selection;
-false if count-only), or nothing if header-only; a put's; a delete's count; a nested
-transaction's verdict and its branch's responses. The inner headers' revisions and a put's or
-delete's previous key-values are unconstrained here (the server's `responseOpIs` ties them to the state the
-operation ran on, since 2026-12-06; this relation does not need it). -/
+false if count-only), or nothing if header-only; a put's previous key-value, if any, of the put's key;
+a delete's count, and its previous key-values in its range; a nested transaction's verdict and its
+branch's responses. The inner headers' revisions are unconstrained here, and so is which key-values of
+the state a put or delete returns (the server's `responseOpIs` ties them to the state the operation ran
+on, since 2026-12-06): the relation keeps only where their keys lie, which an outer `namespace` wrapper
+needs to strip its prefix (`txnPrefix.Commit`; ledger 2026-12-19, #100 GAP 4). -/
 def opRespRel (skip : Bool) : TxnOp → TxnOpResult → OpRespM → Prop
   | .get o, .range sel n, .range _ kvs more count =>
       if skip then kvs = [] ∧ more = false ∧ count = W64 0
       else count = W64 (n : Int) ∧
         (∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) ∧
         (sint.Z o.base.limit < 2 ^ 63 - 1 → more = (!o.base.countOnly && txn.srvMore o sel))
-  | .put .., .put, .put _ _ => True
-  | .putKeep .., .put, .put _ _ => True
-  | .putIgnVal .., .put, .put _ _ => True
-  | .delete _, .delete n, .delete _ d _ => d = W64 (n : Int)
+  | .put k _ _, .put, .put _ prev => ∀ kv ∈ prev, kv.key = k
+  | .putKeep k _, .put, .put _ prev => ∀ kv ∈ prev, kv.key = k
+  | .putIgnVal k _, .put, .put _ prev => ∀ kv ∈ prev, kv.key = k
+  | .delete o, .delete n, .delete _ d prevs =>
+      d = W64 (n : Int) ∧ ∀ kv ∈ prevs, inRange o.key o.base.rangeEnd kv.key = true
   | .txn _ ts es, .txn ok rs, .txn _ ok' ms =>
       ok' = ok ∧ (if ok then opRespsRel skip ts rs ms else opRespsRel skip es rs ms)
   | _, _, _ => False
