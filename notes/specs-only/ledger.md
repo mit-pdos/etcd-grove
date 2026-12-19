@@ -62282,3 +62282,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Change.** Expose both revisions and the digest over visited pairs drawn from the
   job's certified log. Only a cacheable job promises the logical keep filter. Coverage
   of every required entry and the cache publication step are separate obligations.
+
+### 2026-12-19, #98 row 5, preserve unread keys across compaction batches (zeldovich-codex-1)
+
+- **Specs.** Internal job cursor and tracked compaction in InvStore, batch session in Api/CmpJob,
+  and the successful compaction digest in store__scheduleCompaction.
+- **Defect.** A cut at the job revision allows deletion of keys needed by its hash at
+  the previous revision. Membership of visited entries alone permits skipping keys.
+- **Change.** Pair the existing cursor with a list of physical keys saved on unlock.
+  The batch lock guarantees their presence. Metadata changes and appending writes preserve
+  that lower bound. On reopen the job gets the bound by agreement. Track required keys
+  through the scan and prove the digest for a cacheable real compaction job. Keep the
+  restored cursor's list empty and derive the initial coverage from the incoming cut.
