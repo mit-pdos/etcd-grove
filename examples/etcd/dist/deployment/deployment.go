@@ -412,6 +412,11 @@ func WellFormed(d Deployment) error {
 		c.CompactorMode == CompactorPeriodic && c.Retention >= 10) {
 		return fmt.Errorf("compactor")
 	}
+	// the corruption checks' periods: 0 (off) or positive (time.NewTicker panics on a negative
+	// period, and etcd refuses a compact hash check period that is not positive)
+	if c.CorruptCheckTime < 0 || c.CompactHashCheckTime < 0 {
+		return fmt.Errorf("corruption check periods")
+	}
 	// 5. compatible; the token provider exactly where a workload needs it; no compact under the
 	// periodic compactor
 	if !compatible(d.Workloads) {
