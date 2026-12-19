@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-19: `watcher.Watch.spec`'s table arm (`tbl = true`) has no auth row (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`; lead's W3/W4, `/shared/tmp/etcd-grove-d4/dec19/WATCHON.md`)
+
+- **Spec.** `watcher.Watch.spec` (`Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean`), its `tbl = true` arm only (the
+  in-process arm, `tbl = false`, unchanged word for word). SpecPlan: `watcher__Watch.lean` has no table arm.
+- **Defect.** The table arm's element was `watchStateElemPD ... iprop(True)`: no row, so `etcd_dist.authd.WatchOn_dist`
+  (the auth row `watchCheckedD` of a response with events) could not be proved over it. The client also dropped the
+  auth-on entry's principal binding (`WatchTable.lean`'s `watchDnB_true`) and sent every create at bound `0`.
+- **Evidence.** The ingredients exist dist-side (`AuthOnWatch.lean`'s `watchCreatedV_D`: the created response's check at
+  `infoBindV Γ.cl tok`, a floor at most the create's bound, the token fact give `watchCheckedD`'s content under `|={⊤}=>`),
+  but the client must take that step (the element's row is fixed inside `isSpsc`; no weakening lemma). The bound cannot
+  be chosen per stream address: grpc's request content is one for every address (`watchClient.Watch.spec`'s
+  `fun _ => Up`, SW1: a transparent retry replays the requests at another address), and the creates go out before the
+  first response names the address; so a watch's creates carry one bound, the caller's `n`.
+- **Change.** The table arm becomes `∀ Rw, {{ ... ∗ ⌜V.tbl = true⌝ ∗ □ V.T.up n ∗ rowLawW V om n Rw }} ...
+  {{ ... watchStateElemPD V.kv γw norm Q (Rw key rangeEnd) ... }}` (the gate `□ (⌜V.nm = 1 ∧ 0 < n⌝ → authPubLbM ...)`
+  dropped from it: it reads a stand-in member), with the environment's table fields `V.T` (`WTbl`: the principal
+  binding `bnd`, the server fact `srv`, a create bound's content `up`) and the caller's row law `rowLawW` (a created
+  response's check at the stream's binding, at the bound `n`, gives `□ Rw key rangeEnd` under `|={⊤}=>`). `Watch_dist`
+  instantiates it trivially (`Rw := True`, `n = 0`, `tableWEnv`'s `T` trivial).
+- **Decision:** pending (lead; the WatchOn route was approved as W1/W2 restate + W4 by the coordinator, #98 7876670254).
+
 ## 2026-12-17: the no-refusal certificate's trusted text deleted: `etcd_noRefusal`, `etcd_noOtherRefusal`, `grpcSrvAtLis`, `noRefusalAt`, `noOtherRefusalAt`, `grpcInvokerOk`'s certificate clause, `grpcServeTokAt`'s bound-server disjunct, `bridge.New`'s post conjunct (zeldovich-proving-2, branch `p2-norefusal/2026-12-17`; #92 7797631237, approved in principle by coordinator-E 7797670062; `notes/grpc-nr-e.md` "Retirement plan")
 
 - **Spec.** The axioms `etcd_noRefusal`, `etcd_noOtherRefusal` (`v3rpc/NoRefusal.lean`, deleted), `grpcSrvAtLis`
