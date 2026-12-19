@@ -30,15 +30,16 @@ returns at once; on (#99 boot, 2026-12-19: the dist member's `featureGate` turns
 `CompactHashCheckTime`), with the running monitor's resources (`srvCompactHashRes`: the checker with the
 goroutine's resource `R`), it waits for `time.After(CompactHashCheckTime)` or `stopping`, returns on
 `stopping`, and on the leader (`isLeader`) calls the checker's `CompactHashCheck()`, whose spec rules out
-`Alarm{CORRUPT}`. (Audit B4a, 2026-10-18, until #99: only off.) -/
+`Alarm{CORRUPT}`. (#99 boot4) The goroutine's resource `R`, which each check takes and gives back, comes
+back when the monitor returns. (Audit B4a, 2026-10-18, until #99: only off.) -/
 abbrev EtcdServer.monitorCompactHash.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (fg : GoInterface) (b : Bool)
     (R : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ featureIs fg go!"CompactHashCheck" b ∗
-      (⌜b = false⌝ ∨ srvCompactHashRes on s E γr R) }}
+      R ∗ (⌜b = false⌝ ∨ srvCompactHashRes on s E γr R) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"monitorCompactHash")) (Val #()))
-  {{ RET #(); True }}
+  {{ RET #(); R }}
 
 end spec
 

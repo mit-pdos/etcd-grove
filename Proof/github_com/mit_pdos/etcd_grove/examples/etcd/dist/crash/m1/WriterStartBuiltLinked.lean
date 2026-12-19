@@ -175,15 +175,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     iframe Hrch Hrc
   simp only [Bool.cond_true]
   icases Hlb0 with ⟨#Hlb, #Hready⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hsr, -⟩
-  icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
-  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM srv E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
     iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv

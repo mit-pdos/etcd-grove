@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CorruptionCheckerDefs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 
 @[expose] public section
 
@@ -47,13 +48,14 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The server's checker, as `monitorKVHash` calls it** (persistent): the server's `corruptionChecker` field,
-read-only, holds a checker whose `PeriodicCheck()` returns, taking and giving back the goroutine's resource `R`. That
+read-only, holds a checker whose `PeriodicCheck()` returns, taking and giving back the goroutine's resource `R` (#99 boot4: and taking a later credit, which strips
+the later of the item `R`'s owner borrows from the run pool, `threadPool.borrowL`). That
 no check raises `Alarm{CORRUPT}` is in the check's own spec, not here: a monitor only calls it. `Start`'s, from
 `corruptionChecker.PeriodicCheck.spec` and `srvCorruptRes`. -/
 def srvPeriodicOk (s : Loc) (R : IProp GF) : IProp GF :=
   iprop(∃ cc : GoInterfaceOk,
     structFieldRef EtcdServer go!"corruptionChecker" s ↦□ GoInterface.ok cc ∗
-    □ ({{ R }} (App (Val #(methods cc.ty go!"PeriodicCheck" cc.v)) (Val #()))
+    □ ({{ £ 1 ∗ R }} (App (Val #(methods cc.ty go!"PeriodicCheck" cc.v)) (Val #()))
       {{ (e : GoInterface), RET #e; R }}))
 
 instance srvPeriodicOk_persistent (s : Loc) (R : IProp GF) : Persistent (srvPeriodicOk (GF := GF) s R) := by
@@ -64,7 +66,7 @@ instance srvPeriodicOk_persistent (s : Loc) (R : IProp GF) : Persistent (srvPeri
 def srvCompactOk (s : Loc) (R : IProp GF) : IProp GF :=
   iprop(∃ cc : GoInterfaceOk,
     structFieldRef EtcdServer go!"corruptionChecker" s ↦□ GoInterface.ok cc ∗
-    □ ({{ R }} (App (Val #(methods cc.ty go!"CompactHashCheck" cc.v)) (Val #()))
+    □ ({{ £ 1 ∗ R }} (App (Val #(methods cc.ty go!"CompactHashCheck" cc.v)) (Val #()))
       {{ RET #(); R }}))
 
 instance srvCompactOk_persistent (s : Loc) (R : IProp GF) : Persistent (srvCompactOk (GF := GF) s R) := by
@@ -77,14 +79,14 @@ def srvCheckMonRes (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     (∃ id : w64, srvMemberIDAddr s ↦□ id) ∗ srvLeadInv s)
 
 /-- **`monitorKVHash`'s resources, the check on** (see the file header): the checker's `PeriodicCheck` with
-the goroutine's `R`, and a `bemu` reader slot. -/
+the goroutine's `R` (#99 boot4: `R` itself apart, in the monitor's pre and post), and a `bemu` reader slot. -/
 def srvKVHashRes (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (R : IProp GF) : IProp GF :=
-  iprop(srvCheckMonRes on s E γr ∗ srvPeriodicOk s R ∗ R ∗ srvBemuReaderAt s E.γbe E.γlv)
+  iprop(srvCheckMonRes on s E γr ∗ srvPeriodicOk s R ∗ srvBemuReaderAt s E.γbe E.γlv)
 
 /-- **`monitorCompactHash`'s resources, the check on** (see the file header): the checker's `CompactHashCheck`
-with the goroutine's `R`, and the period's field. -/
+with the goroutine's `R` (#99 boot4: `R` itself apart), and the period's field. -/
 def srvCompactHashRes (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (R : IProp GF) : IProp GF :=
-  iprop(srvCheckMonRes on s E γr ∗ srvCompactOk s R ∗ R ∗
+  iprop(srvCheckMonRes on s E γr ∗ srvCompactOk s R ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
 /-- A checker vocabulary at the thread resources `T` (its other fields kept). -/
@@ -138,26 +140,32 @@ def srvCorruptRes (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
       CorruptionCheck.hasherPeerOk (vocabTok V (srvHashTok s E Tr)) hz) ∗
     (□ ∀ r : Loc, srvReadAddr s ↦□ r -∗ isReadNotify r γr -∗
       CorruptionCheck.hasherReadOk (vocabTok V (srvHashTok s E (readReader r γr))) hz) ∗
-    ([∗list] _x ∈ List.replicate 4 (), srvLgReader s) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
 /-- **The monitors' configuration as `Start` takes it** (#99 boot2, 2026-12-19; until then `srvMonitorsOff`, audit
 B4a): the corruption check's period `t` (not negative: `deployment.WellFormed`; `time.NewTicker` panics on a negative
-one), the feature gate's `CompactHashCheck` answer `b`, both read-only, no downgrade check, no WAL purge, and either
-both checks off (`t = 0`, `b = false`: the examples whose configuration literal leaves them zero, `srvMonitorsOff`) or
-the running monitors' resources (`srvCorruptRes`: the dist member, whose checks are as `deployment.ServerCfg` says). -/
-def srvMonitorsRun (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+one), the feature gate's `CompactHashCheck` answer `b`, both read-only, no downgrade check, no WAL purge, and
+(#99 boot4, 2026-12-19, lead-approved) by `pool`, whether `Start` builds the gRPC run pool: without it both checks
+off (`t = 0`, `b = false`: the examples whose configuration literal leaves them zero and whose member keeps the raw
+stocks for its stop, `srvMonitorsOff`); with it the serving stocks `srvServeStock` (from which `Start` builds
+`srvRunPool`, which the running monitors borrow from around each check) and either both checks off or the running
+monitors' resources (`srvCorruptRes`: the dist member, whose checks are as `deployment.ServerCfg` says) with
+the serving level bound `srvLevels` (a monitor borrows from the run pool with its level 3). -/
+def srvMonitorsRun (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) : IProp GF :=
   iprop(∃ (t : w64) (b : Bool), ⌜0 ≤ sint.Z t⌝ ∗
     srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ t ∗
     srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ (W64 0) ∗
     (∃ fg : GoInterface, srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗
       featureIs fg go!"CompactHashCheck" b) ∗
     srvCfgFieldAddr s go!"MaxWALFiles" ↦□ (W64 0) ∗
-    (⌜t = W64 0 ∧ b = false⌝ ∨ srvCorruptRes s E γr))
+    (if pool then iprop((⌜t = W64 0 ∧ b = false⌝ ∨ ⌜srvLevels (GF := GF)⌝ ∗ srvCorruptRes s E γr) ∗
+        srvServeStock s E)
+     else iprop(⌜t = W64 0 ∧ b = false⌝)))
 
-/-- The checks off are a run configuration (its left case). -/
+/-- The checks off are a run configuration without the pool. -/
 theorem srvMonitorsRun_of_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvMonitorsOff (GF := GF) s ⊢ srvMonitorsRun s E γr := by
+    srvMonitorsOff (GF := GF) s ⊢ srvMonitorsRun s E γr false := by
   unfold srvMonitorsOff srvMonitorsRun
   iintro ⟨#Hc, #Hd, ⟨%fg, #Hf, #Hfo⟩, #Hm⟩
   iexists (W64 0), false
@@ -165,7 +173,23 @@ theorem srvMonitorsRun_of_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iframe Hc Hd Hm
   isplitr
   · iexists fg; iframe Hf Hfo
-  ileft; ipureintro; exact ⟨rfl, rfl⟩
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  ipureintro; simp
+
+/-- The checks off, with the serving stocks: a run configuration with the pool. -/
+theorem srvMonitorsRun_of_offPool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvMonitorsOff (GF := GF) s ∗ srvServeStock s E ⊢ srvMonitorsRun s E γr true := by
+  unfold srvMonitorsOff srvMonitorsRun
+  iintro ⟨⟨#Hc, #Hd, ⟨%fg, #Hf, #Hfo⟩, #Hm⟩, Hstk⟩
+  iexists (W64 0), false
+  isplitr; · ipureintro; simp
+  iframe Hc Hd Hm
+  isplitr
+  · iexists fg; iframe Hf Hfo
+  simp only [↓reduceIte]
+  isplitr
+  · ileft; ipureintro; simp
+  iexact Hstk
 
 /-- **The initial check, as the dist member calls it** (#99 boot2, 2026-12-19; boot3: `R` given back, lead's
 ruling (iii)): the server's `corruptionChecker` field (read-only) holds a checker whose `InitialCheck()` returns
@@ -178,7 +202,84 @@ def srvInitCheckOk (s : Loc) (Q : IProp GF) : IProp GF :=
     □ ({{ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
       {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R -∗ Q))
 
+/-- **`Start`'s reader slots** (its post's; the auth component's stage 2, 2026-11-04, named once so
+that `Start`'s merged spec and its corollaries share one count of the stocks): the read loop's
+lock's `actualMaxReaders` slots and the wait group's lock's but two, less (revoke-open, 2026-11-06)
+the revocation's outer pool's `srvRevokePoolN` of each (`start` carves it; the read loop's count
+`srvStartReadN`, review round 1). (#99 boot4, 2026-12-19, lead-approved; until then in `InvStart.lean`,
+all `srvStartReadN` read-loop slots) The read loop's `srvRevokePoolN` slots of the gRPC run pool apart:
+raw (`srvRunReadStock`) without `pool`, and with it built, with `srvServeStock`, into the run pool, the
+`/version` pool and the revocation's built part (`srvRunPool_init`, at `Start`: the running hash monitors
+borrow from the run pool). -/
+def srvStartReaders (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) : IProp GF :=
+  iprop(([∗list] _x ∈ List.replicate (srvStartReadN - srvRevokePoolN) (), srvReadReader s γr) ∗
+    (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
+     else srvRunReadStock s γr) ∗
+    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (),
+      srvWgReader s))
+
 end defs
+
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- `start`'s read-loop slots: those `Start` returns and the gRPC run pool's (`srvRunReadStock`). -/
+theorem srvStartReadSlots_split (s : Loc) (γr : ReadNames) :
+    ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader (GF := GF) s γr) ⊢
+      ([∗list] _x ∈ List.replicate (srvStartReadN - srvRevokePoolN) (), srvReadReader s γr) ∗
+        srvRunReadStock s γr := by
+  have h : srvStartReadN = (srvStartReadN - srvRevokePoolN) + srvRevokePoolN := by
+    unfold srvStartReadN
+    rw [sync.rwmutex.actualMaxReaders_unseal]; unfold srvRevokePoolN backend.rdPoolN; omega
+  have e : List.replicate srvStartReadN () =
+      List.replicate (srvStartReadN - srvRevokePoolN) () ++ List.replicate srvRevokePoolN () := by
+    rw [List.replicate_append_replicate, ← h]
+  rw [e]
+  iintro H
+  icases BigSepL.bigSepL_append.1 $$ H with ⟨H1, H2⟩
+  iframe H1
+  iunfold srvRunReadStock
+  iexact H2
+
+/-- **`Start`'s pool step** (#99 boot4, 2026-12-19): with `pool`, the gRPC run pool (with the `/version` pool and
+the revocation's built part) from the serving stocks and the run pool's read-loop slots (`srvRunPool_init`), the
+running monitors' resources (if any) with the pool and the level bound `3 < threadBound`; without, the slots
+raw and the checks off. -/
+theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) (t : w64) (b : Bool)
+    (Em : CoPset) :
+    (if pool then iprop((⌜t = W64 0 ∧ b = false⌝ ∨ ⌜srvLevels (GF := GF)⌝ ∗ srvCorruptRes s E γr) ∗
+        srvServeStock s E)
+     else iprop(⌜t = W64 0 ∧ b = false⌝)) ∗ srvRunReadStock s γr ⊢
+    |={Em}=> (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
+        else srvRunReadStock s γr) ∗
+      (⌜t = W64 0 ∧ b = false⌝ ∨ ⌜3 < threadBound GF⌝ ∗ srvCorruptRes s E γr ∗ srvRunPool s E γr) := by
+  cases pool
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨%Hoff, Hrun⟩
+    imodintro
+    iframe Hrun
+    ileft; ipureintro; exact Hoff
+  · simp only [↓reduceIte]
+    iintro ⟨⟨Hc, Hstk⟩, Hrun⟩
+    imod srvRunPool_init s E γr Em $$ [Hstk Hrun] with ⟨#Hrp, #Hvp, #Hrb⟩
+    · isplitl [Hstk]
+      · iexact Hstk
+      · iexact Hrun
+    imodintro
+    isplitr
+    · iframe Hrp Hvp Hrb
+    icases Hc with (%Hoff | ⟨%Hlv, Hc⟩)
+    · ileft; ipureintro; exact Hoff
+    iright
+    iframe Hc Hrp
+    ipureintro
+    unfold srvLevels srvLevelK srvRevokeK at Hlv; omega
+
+end lemmas
 
 end EtcdGrove
 end Perennial
