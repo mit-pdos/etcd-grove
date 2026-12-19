@@ -28,6 +28,12 @@ instance compactFloor_persistent (γ : MvccName) (c : Int) :
 instance compactFloor_timeless (γ : MvccName) (c : Int) :
     Timeless (compactFloor (GF := GF) γ c) := by unfold compactFloor; infer_instance
 
+theorem compactFloor_mono (γ : MvccName) {c c' : Int} (h : c ≤ c') :
+    compactFloor (GF := GF) γ c' ⊢ compactFloor γ c := by
+  unfold compactFloor api.crevAtLeast
+  iintro H
+  iapply monoNatLbOwn_le (api.crevN c) (by unfold api.crevN; omega) $$ H
+
 theorem compactFloor_publish (γ : MvccName) (σ : MvccState) :
     mvccState (GF := GF) γ σ ⊢ mvccState γ σ ∗ compactFloor γ σ.crev := by
   unfold mvccState api.mvccStateI compactFloor api.crevAtLeast api.crevAuth
