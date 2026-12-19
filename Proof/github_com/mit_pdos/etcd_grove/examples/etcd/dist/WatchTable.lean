@@ -70,7 +70,7 @@ def tblWLaws [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) : IProp GF :=
   iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ V.addrs⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
     (□ ∀ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF),
       (if Γ.auth then authon.watchSrvAtVOn Γ mid R W else watchSrvAtV Γ.kv mid R W) -∗ V.T.srv a R) ∗
-    (□ ∀ b : Nat, V.T.up b -∗
+    (□ ∀ b : Nat, V.T.up b ==∗
       (if Γ.auth then iprop(□ auth.authPubLbM (.on (Γ.au mid)) b) else iprop(⌜b = 0⌝))) ∗
     (□ ∀ (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       (if Γ.auth then authon.infoBindV Γ.cl tok info else iprop(True)) -∗ V.T.bnd tok info))
@@ -94,7 +94,8 @@ theorem tblWLaws_zero [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (hT : V.T 
     subst hb
     cases hauth : Γ.auth
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      itrivial
+      imodintro
+      ipureintro; rfl
     · simp only [↓reduceIte]
       imod (authPubLbM_zero (GF := GF) (auth.AuthMode.on (Γ.au mid))) with #H0
       imodintro
@@ -104,7 +105,7 @@ theorem tblWLaws_zero [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (hT : V.T 
 
 /-- A table client's request content (a create's bound `0` or one of `V.T.up`) is the auth-off entry's. -/
 theorem watchUpW_V (V : WEnv GF) (htbl : V.tbl = true) :
-    (□ ∀ b : Nat, V.T.up b -∗ ⌜b = 0⌝) ⊢
+    (□ ∀ b : Nat, V.T.up b ==∗ ⌜b = 0⌝) ⊢
       (□ ∀ (i : Nat) (m : v3rpc.WatchReqM), watchUpW V i m ==∗ watchUpV i m : IProp GF) := by
   iintro #Hu
   iintro !> %i %m H
@@ -118,7 +119,7 @@ theorem watchUpW_V (V : WEnv GF) (htbl : V.tbl = true) :
     · imodintro
       ipureintro
       exact ⟨Hok, Hz⟩
-    · ihave %Hz := Hu $$ Hup
+    · imod Hu $$ Hup with %Hz
       imodintro
       ipureintro
       exact ⟨Hok, Hz⟩
@@ -132,7 +133,7 @@ theorem watchUpW_V (V : WEnv GF) (htbl : V.tbl = true) :
 /-- A table client's request content is the auth-on entry's (the bound `0`, published at any auth store, or one of
 `V.T.up`, published at the member's). -/
 theorem watchUpW_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (mid : w64) :
-    (□ ∀ b : Nat, V.T.up b -∗ □ auth.authPubLbM (.on (Γ.au mid)) b) ⊢
+    (□ ∀ b : Nat, V.T.up b ==∗ □ auth.authPubLbM (.on (Γ.au mid)) b) ⊢
       (□ ∀ (i : Nat) (m : v3rpc.WatchReqM), watchUpW V i m ==∗ authon.watchUpVOn Γ mid i m : IProp GF) := by
   iintro #Hu
   iintro !> %i %m H
@@ -150,7 +151,7 @@ theorem watchUpW_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (mid : 
       · ipureintro; exact Hok
       imodintro
       iexact H0
-    · ihave #H1 := Hu $$ Hup
+    · imod Hu $$ Hup with #H1
       imodintro
       isplitr
       · ipureintro; exact Hok

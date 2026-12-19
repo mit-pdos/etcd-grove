@@ -539,7 +539,7 @@ theorem watcher.Watch.wp_proof
       constructor
       · iintro #H; iexact H
       · iintro #H; imodintro; iexact H
-    rw [← hRwE]
+    rw [hRwE]
     iapply watch_postD_pad $$ Hpost
 
 end proof

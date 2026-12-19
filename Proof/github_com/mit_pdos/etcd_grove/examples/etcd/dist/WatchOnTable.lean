@@ -69,6 +69,7 @@ theorem tblWLaws_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List 
     ipureintro; exact Hp.1
   isplitr
   · iintro !> %b #Hb
+    imodintro
     iintro !>
     have ha' : a ∈ eps := hA ▸ ha
     iapply Hb $$ %a %mid %ha' Ha
