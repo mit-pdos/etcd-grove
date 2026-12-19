@@ -169,6 +169,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeaseAckWindow
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelMarshalPtr
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__GetTTL
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__GetID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__Clone
@@ -371,7 +372,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.tickToDur
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdecMember_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_HashKVRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_HashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_P_ResponseHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jdec_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_HashKVResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jencA_ResponseHeader
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jenc_P_ResponseHeader
@@ -424,6 +430,7 @@ public import Proof.encoding.json.MarshalMemberPtr
 public import Proof.encoding.json.MarshalVersionsPtr
 public import Proof.encoding.json.Unmarshal
 public import Proof.encoding.json.UnmarshalHashKVRequestPtr
+public import Proof.encoding.json.UnmarshalHashKVResponsePtr
 public import Proof.encoding.json.UnmarshalMemberPtrPtr
 public import Proof.encoding.json.UnmarshalMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.leaseTTLKeyFits
@@ -2087,6 +2094,30 @@ theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
     etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
 
+theorem etcdserverpb.wp_jdecMember_ResponseHeader :
+    etcdserverpb.jdecMember_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdecMember_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.Int.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb.wp_jsonSetErr
+
+theorem etcdserverpb.wp_jdec_ResponseHeader :
+    etcdserverpb.jdec_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdecMember_ResponseHeader
+
+theorem etcdserverpb.wp_jdec_P_ResponseHeader :
+    etcdserverpb.jdec_P_ResponseHeader.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_P_ResponseHeader.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp etcdserverpb.wp_jdec_ResponseHeader
+
+theorem etcdserverpb.wp_jdecMember_HashKVResponse :
+    etcdserverpb.jdecMember_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdecMember_HashKVResponse.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.Int.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdec_P_ResponseHeader
+
+theorem etcdserverpb.wp_jdec_HashKVResponse :
+    etcdserverpb.jdec_HashKVResponse.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.jdec_HashKVResponse.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb.wp_jsonSetErr etcdserverpb.wp_jdecMember_HashKVResponse
+
+theorem etcdserverpb.HashKVResponse.wp_JSONModelUnmarshal :
+    etcdserverpb.HashKVResponse.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  etcdserverpb.HashKVResponse.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp etcdserverpb.wp_jdec_HashKVResponse
+
 theorem wp_NewConsistentIndex :
     NewConsistentIndex.spec (GF := GF) (hG := hG) :=
   NewConsistentIndex.wp_proof
@@ -2446,6 +2477,10 @@ theorem idutil.wp_NewGenerator :
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalHashKVRequestPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVRequest.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+
+theorem encoding.json.wp_UnmarshalHashKVResponsePtr [HasExt reflectExt] :
+    encoding.json.UnmarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVResponse.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 
 theorem lease.LeaseExpiredNotifier.wp_Len :
     lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
