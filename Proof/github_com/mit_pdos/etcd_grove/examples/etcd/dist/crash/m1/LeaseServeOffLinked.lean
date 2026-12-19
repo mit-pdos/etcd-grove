@@ -42,6 +42,8 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
   iunfold server.memberUpAt at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
+  -- (#98 srvd-off, 2026-12-19) `servesOff_with` takes the process fact
+  ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; exact hm
   simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]
   icases Hauth with ⟨#Hlb, -, #Hlink⟩
