@@ -199,6 +199,46 @@ end
 theorem TxnModel.pfx_append (p q : GoString) (t : TxnModel) : (t.pfx q).pfx p = t.pfx (p ++ q) := by
   simp only [TxnModel.pfx, CmpModel.map_pfx_append, TxnOp.pfxL_append]
 
+/-! ## What `namespace.prefixInterval` computes for the from-key end -/
+
+/-- **`prefixInterval`'s from-key end, as Go computes it** (`util.go`): the prefix with its last byte below
+`0xff` incremented and the `0xff` bytes after it turned into `0x00` (kept, not dropped); `[0]` if there is no
+such byte. -/
+def goPfxEnd (p : GoString) : GoString :=
+  match p.reverse.dropWhile (fun b => b == W8 255) with
+  | [] => [W8 0]
+  | b :: r => r.reverse ++ [b + W8 1] ++
+      List.replicate (p.reverse.takeWhile (fun b => b == W8 255)).length (W8 0)
+
+/-- **Under `nsPfxOk`, Go's from-key end is `GetPrefixRangeEnd`'s** (no trailing `0xff` byte to keep, or no
+byte to increment). -/
+theorem goPfxEnd_ok (p : GoString) (h : nsPfxOk p) : goPfxEnd p = prefixRangeEnd p := by
+  unfold goPfxEnd prefixRangeEnd
+  cases hd : p.reverse.dropWhile (fun b => b == W8 255) with
+  | nil => rfl
+  | cons b r =>
+    have ht : p.reverse.takeWhile (fun b => b == W8 255) = [] := by
+      rcases h with h | h
+      · cases hp : p.reverse with
+        | nil => simp
+        | cons x xs =>
+          have hx : x ≠ W8 255 := by
+            intro hx
+            apply h
+            rw [← List.head?_reverse, hp, hx]
+            rfl
+          simp only [List.takeWhile_cons]
+          have : (x == W8 255) = false := by simpa using hx
+          rw [this]; rfl
+      · exfalso
+        have hb := dropWhile_eq_cons_not (fun b => b == W8 255) p.reverse hd
+        have hmem : b ∈ p.reverse := (List.dropWhile_sublist _).subset (by rw [hd]; simp)
+        apply hb
+        rw [h b (List.mem_reverse.1 hmem)]
+        decide
+    rw [ht]
+    simp
+
 /-! ## Persisting a reply whose keys the caller owns -/
 
 namespace client
