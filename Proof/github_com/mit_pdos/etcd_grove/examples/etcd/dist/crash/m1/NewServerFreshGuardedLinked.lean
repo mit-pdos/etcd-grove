@@ -291,7 +291,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := etcdDistGF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := etcdDistGF))
     (h27 : newCorruptionChecker.spec (GF := etcdDistGF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.answerH (GF := etcdDistGF) (hG := hG))
+    -- (#99 walx, 2026-12-19) `HashStorage()`'s two contracts (the bridge's `answerH`), at the thread bound the
+    -- hash storage's read pool needs, which `NewServer`'s own `threadBound GF ≤ backend.rdPoolN` premise gives
+    (h28 : ThreadBoundLe etcdDistGF (2 ^ 30) → mvcc.api.watchableStore.HashStorage.answerH (GF := etcdDistGF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := etcdDistGF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := etcdDistGF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.specObs (GF := etcdDistGF) (hG := hG))
@@ -1440,7 +1442,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases (hRS γm _ 1).1 $$ Hrds with ⟨Hrds, HrdC⟩
   icases (hRS γm _ srvRevokePoolN).1 $$ Hrds with ⟨HrdKeep, HrdP⟩
   -- `newCorruptionChecker(lg, srv, srv.kv.HashStorage())`
-  wp_apply (h28 ws γm) $$ [] as %hst ⟨#Hans, #Hhs⟩
+  wp_apply (h28 ⟨by have := Hbnd; omega⟩ ws γm) $$ [] as %hst ⟨#Hans, #Hhs⟩
   · iframe #
   wp_apply h27 as %cc ⟨#Hcc, Hccr⟩
   (try wp_auto)
