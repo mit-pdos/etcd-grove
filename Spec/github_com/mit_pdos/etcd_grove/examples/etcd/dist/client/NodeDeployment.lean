@@ -3,7 +3,7 @@
 `n`-th client machine.
 - `NodeDeployment.spec` (F8, `notes/etcd-dist-plan.md` §27.3): any deployment, from `nodeShareF d n`
   (`client/Shares.lean`), the machine's level token and its pure facts (`nodeMachinePure`).
-- `NodeDeployment.specKv` (M1): **kv deployments only** (`KvOnly`), for any precondition `NP` of `Node`; the
+- `NodeDeployment.specKv` (M1): **kv deployments only** (`KvOnly`), for any precondition `NP` of `NodeNS` (etcd-grove#100); the
   share is `nodeShare NP d n`.
 The share and `KvOnly` are needed only of a well-formed `d`: the program reads them only after
 `deployment.WellFormed` returned `nil` (on a malformed `d` it returns at once).
