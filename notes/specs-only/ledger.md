@@ -62251,3 +62251,19 @@ by `Serve_dist.wp_proof` and `monitorStorageVersion.implOk`, as before; none of 
 against `b93371020f8`: no change (589).
 
 Decision: D1(a), coordinator-E, #98 (untrusted).
+
+### 2026-12-19, #92 row 6d, settle the rename before reopening (zeldovich-codex-1)
+
+- **Specs.** The backend defragmentation hook and path, the internal
+  finish and blocking/nonblocking calls, and the server's defrag cell.
+- **Defect.** The member's rename window needs the open flag and current
+  generation shares along with the swap data. Its sync step needs the
+  receipt for this particular rename and the durable name at the same
+  history. The old hook retained no receipt and had no way to return
+  the idle permit. The cell required the whole path claim in crash
+  mode, although the member owns half.
+- **Change.** Lend all three shares at the move, return a client-indexed
+  receipt, and settle it with the durable path claim at directory sync.
+  The reopen returns the permit to the cell. Early returns preserve it.
+  Parameterize the cell's path fraction, defaulting to the plain whole
+  claim. Keep the public defrag caller's lend and return unchanged.
