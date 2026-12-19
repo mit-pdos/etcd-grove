@@ -108,6 +108,25 @@ theorem srvBuiltG_storage {s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW}
   iapply (hashStoreInv_of_kvInvsU s E γr hc)
   iexact Hkvi
 
+/-- **The peers' directory facts from the start's peer address facts** (#99 boot8, 2026-12-19): a well-formed directory
+(`netDirOk`: every entry a plain `http://host:port`) whose hosts answer the network's raft protocol (`peerAddrsOk`)
+gives `peerDirOk`, the producers' last resource for `srvCheckFacts_of_dir`. -/
+theorem peerDirOk_of_addrs (γn : NetNames GF) (dir : w64 → List GoString) (hd : γn.dir = dir)
+    (hok : netDirOk dir) : peerAddrsOk γn ⊢ peerDirOk γn dir := by
+  iintro #H
+  iunfold peerDirOk
+  iintro !> %k %ep %hep
+  have hp := hok.2.2 k ep hep
+  obtain ⟨t, ht⟩ := List.isPrefixOf_iff_prefix.1 hp.1
+  have hdrop : ep.drop 7 = t := by rw [← ht]; simp
+  have ha : http.urlHostOk t := by have := hp.2; rw [hdrop] at this; exact this
+  iexists t
+  iunfold peerAddrsOk at H
+  ihave #Hp := H $$ %k %t %(by rw [hd, ht]; exact hep)
+  iframe Hp
+  ipureintro
+  exact ⟨ht.symm, ha⟩
+
 /-- **The running monitors' configuration at a first start** (see the file header). -/
 theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
     (γn : NetNames GF) (hlen : hkvProtoLen (raftProto (netRh γn)))
