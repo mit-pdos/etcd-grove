@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MonitorsOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunOn
@@ -60,10 +61,11 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
       srvLgReader s ∗ srvLgReader s ∗
       -- (D19i part 2) the storage version monitor's backend access (`NewServer`'s)
       srvSVRes s E ∗
-      -- (audit B4a, D19m) the hash and downgrade monitors off, and `monitorDowngrade`'s `lgMu`
+      -- (audit B4a, D19m) the downgrade monitor off, (#99 boot2, 2026-12-19) the hash monitors off or
+      -- running (`srvMonitorsRun`; until then off, `srvMonitorsOff`), and `monitorDowngrade`'s `lgMu`
       -- reader slot with (rdslot) `adjustTicks`'s transport slot and switch (`NewServer`'s
       -- `srvMonitorCfg`)
-      srvMonitorsOff s ∗ srvMonitorRes s ∗
+      srvMonitorsRun s E ∗ srvMonitorRes s ∗
       -- (2026-10-23) `publishV3`'s right to close `readych` (`NewServer`'s)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))

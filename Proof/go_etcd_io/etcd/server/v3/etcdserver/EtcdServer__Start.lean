@@ -71,7 +71,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL links prs qo := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
-  wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
+  wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
@@ -158,10 +158,9 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
     iframe
   -- `s.purgeFile` (wal-link L2): over `GoAttach`'s protocol and its goroutine's tokens, with no WAL
-  -- purge (`srvMonitorsOff`'s `MaxWALFiles`)
-  ihave #Hoff' := Hoff
-  iunfold srvMonitorsOff at Hoff'
-  icases Hoff' with ⟨-, -, -, #Hmwf⟩
+  -- purge (`srvMonitorsRun`'s `MaxWALFiles`)
+  iunfold srvMonitorsRun at Hoff
+  icases Hoff with ⟨%tcc, %bch, %Htcc, #Hcct, #Hdct, ⟨%fg, #Hfgf, #Hfgo⟩, #Hmwf, Hcres⟩
   wp_apply wp_GoAttach_tokT hGA s γg _ iprop(True) $$ [Hgr] as Hgr
   · iframe Hgr
     isplitr
@@ -230,27 +229,42 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iapply HΦ'
     try itrivial
   -- `s.monitorKVHash`, `s.monitorCompactHash`, `s.monitorDowngrade`
-  -- (audit B4a) off: `srvMonitorsOff`
-  iunfold srvMonitorsOff at Hoff
-  icases Hoff with ⟨#Hcct, #Hdct, ⟨%fg, #Hfgf, #Hfgo⟩, -⟩
-  wp_apply wp_GoAttach_tok hGA s γg _ iprop(True) $$ [Hgr] as Hgr
-  · iframe Hgr
-    isplitr
-    · itrivial
-    iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
+  -- (#99 boot2) each hash monitor off (`t = 0`, `b = false`) or running (`srvCorruptRes`, split per goroutine)
+  icases srvCorruptRes_split s E tcc bch $$ Hcres with ⟨HresK, HresC⟩
+  ihave #HleadS : srvLeadInv s $$ []
+  · iapply leadCell_read; iexact HleadI
+  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvCheckerOk s R ∗ R ∗
+      srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv) $$ [Hgr HresK] as Hgr
+  · iframe Hgr HresK
+    iintro !> %Φ' ⟨HresK, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
-    wp_apply (hKVH γr.kv.au s E γr (W64 0) iprop(True) (by simp)) $$ []
-    · iframe #; ileft; ipureintro; rfl
+    icases HresK with (%Ht0 | ⟨%R₁, #Hck₁, HR₁, HlgK, HbeK⟩)
+    · wp_apply (hKVH γr.kv.au s E γr tcc iprop(True) Htcc) $$ []
+      · iframe #; ileft; ipureintro; exact Ht0
+      iapply HΦ'
+      try itrivial
+    wp_apply (hKVH γr.kv.au s E γr tcc R₁ Htcc) $$ [HR₁ HlgK HbeK]
+    · iframe #; iright
+      iunfold srvKVHashRes; iunfold srvCheckMonRes
+      iframe Hrd HlgOk HleadS Hck₁ HR₁ HlgK HbeK
+      iexists _; iexact HmidS
     iapply HΦ'
     try itrivial
-  wp_apply wp_GoAttach_tok hGA s γg _ iprop(True) $$ [Hgr] as Hgr
-  · iframe Hgr
-    isplitr
-    · itrivial
-    iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
+  wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜bch = false⌝ ∨ ∃ R : IProp GF, srvCheckerOk s R ∗ R ∗
+      srvLgReader s ∗ ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t') $$ [Hgr HresC] as Hgr
+  · iframe Hgr HresC
+    iintro !> %Φ' ⟨HresC, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
-    wp_apply (hCH γr.kv.au s E γr fg false iprop(True)) $$ []
-    · iframe #; ileft; ipureintro; rfl
+    icases HresC with (%Hb0 | ⟨%R₂, #Hck₂, HR₂, HlgC, #Htch⟩)
+    · wp_apply (hCH γr.kv.au s E γr fg bch iprop(True)) $$ []
+      · iframe #; ileft; ipureintro; exact Hb0
+      iapply HΦ'
+      try itrivial
+    wp_apply (hCH γr.kv.au s E γr fg bch R₂) $$ [HR₂ HlgC]
+    · iframe #; iright
+      iunfold srvCompactHashRes; iunfold srvCheckMonRes
+      iframe Hrd HlgOk HleadS Hck₂ HR₂ HlgC Htch
+      iexists _; iexact HmidS
     iapply HΦ'
     try itrivial
   wp_apply wp_GoAttach_tok hGA s γg _ (srvLgReader s) $$ [Hgr Hlgd] as Hgr
