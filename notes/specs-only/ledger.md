@@ -62140,3 +62140,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   and returns level four while keeping level three, within `srvLevels`.
   The server's existing Serve_dist axiom reaches this definition. Review
   of its changed fingerprint is pending. No trust baseline changes here.
+### 2026-12-19, #99, committed samples for peer hash replies (zeldovich-codex-1)
+
+- **Spec.** `hkvAnsSrc` connects the server's atomic store read to
+  `hkvMemberAns` in the peer handler. The answer need only be justified
+  for nonnegative request revisions. The response header of a cached
+  hash may be newer than the hash revision.
+- **Source.** The same read update as Maintenance gives both a log
+  prefix and the committed compaction lower bound. The reply uses these
+  facts at the sample, without opening the server state again. A nonzero
+  nonnegative request fixes the returned hash revision. A zero request
+  uses the current revision. No new trust.
