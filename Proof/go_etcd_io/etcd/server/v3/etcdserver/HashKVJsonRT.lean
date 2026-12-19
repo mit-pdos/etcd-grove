@@ -265,6 +265,14 @@ theorem hkvDecode_reqJson (rev : w64) :
   simp only [etcdserverpb.hkvLoop, hmem, hmemb, hnext]
   rfl
 
+/-- **The handler's response is the JSON of its answer**: its header sets only `Revision`. -/
+theorem hkvRespJsonV_eq (v : go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse)
+    (h : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader)
+    (h1 : h.ClusterId' = W64 0) (h2 : h.MemberId' = W64 0) (h3 : h.RaftTerm' = W64 0)
+    (h4 : h.LeaderId' = W64 0) :
+    hkvRespJsonV v h = hkvJson (hkvAnsOf v h) := by
+  simp [hkvRespJsonV, hkvHdrJson, hkvJson, hkvAnsOf, hkvOptU, h1, h2, h3, h4]
+
 end hkvJ
 
 end EtcdGrove

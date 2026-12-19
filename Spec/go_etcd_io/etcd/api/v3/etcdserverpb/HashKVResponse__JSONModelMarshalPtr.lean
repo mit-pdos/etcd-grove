@@ -1,12 +1,13 @@
 /-
 `(*HashKVResponse).JSONModelMarshalPtr(v)` at `v` a non-nil `*HashKVResponse` with a non-nil `Header`
 (the encoding/json model's per-type route; jsongen's same-package method; #85, 2026-12-04): fresh
-bytes, no error; the response and its header given back.
+bytes, the response's JSON (`hkvRespJsonV v h`; #99, 2026-12-19), no error; the response and its header given back.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Net.Proof.models_lab.jsoncodec.Quote
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ abbrev etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec : Prop :=
     (App (Val (jr @!! go.GoType.PointerType etcdserverpb.HashKVResponse.ty @!! go!"JSONModelMarshalPtr"))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.HashKVResponse.ty) #l)))
   {{ (s : GoSlice), RET (PairV #s #GoInterface.nil);
-      ∃ bs : List w8, s ↦* bs ∗ ownSliceCap w8 s (DFrac.own 1) ∗ l ↦{q} v ∗ v.Header' ↦{qh} h }}
+      s ↦* hkvRespJsonV v h ∗ ownSliceCap w8 s (DFrac.own 1) ∗ l ↦{q} v ∗ v.Header' ↦{qh} h }}
 
 end spec
 

@@ -26,6 +26,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVHandlerDefs
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonDecHashKV
 public import Net.Proof.models_lab.jsoncodec.DecInt
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
 
 @[expose] public section
 
@@ -54,21 +55,6 @@ structure HkvAnsM where
 /-- The answer of a response `v` with header `h`. -/
 def hkvAnsOf (v : etcdserverpb.HashKVResponse) (h : etcdserverpb.ResponseHeader) : HkvAnsM :=
   ⟨h.Revision', v.Hash', v.CompactRevision', v.HashRevision'⟩
-
-/-- A member `"key":value` (a plain key, written as it is). -/
-def hkvJMember (k v : List w8) : List w8 := [W8 34] ++ k ++ [W8 34, W8 58] ++ v
-
-/-- An object of its members, in order (`{`, members separated by `,`, `}`). -/
-def hkvJObj (ms : List (List w8 × List w8)) : List w8 :=
-  [W8 123] ++ List.intercalate [W8 44] (ms.map fun m => hkvJMember m.1 m.2) ++ [W8 125]
-
-/-- An `int64` field with `omitempty`: absent at `0`. -/
-def hkvOptI (k : List w8) (x : w64) : List (List w8 × List w8) :=
-  if x = W64 0 then [] else [(k, models_lab.jsoncodec.decI64 x)]
-
-/-- A `uint32` field with `omitempty`: absent at `0`. -/
-def hkvOptU32 (k : List w8) (x : w32) : List (List w8 × List w8) :=
-  if x = W32 0 then [] else [(k, models_lab.jsoncodec.decNat x.toNat)]
 
 /-- **The bytes of the handler's response** (see the file header): `{"header":{"revision":R},"hash":H,
 "compact_revision":C,"hash_revision":V}`, each number field absent at `0`. -/
