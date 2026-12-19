@@ -14,6 +14,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.namespace.KVViewLaws
 public import Proof.go_etcd_io.etcd.client.v3.RangeKeys
+public import Proof.go_etcd_io.etcd.client.v3.namespace.Unpfx
 
 @[expose] public section
 
@@ -73,12 +74,38 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+theorem RangeRespM.unpfx_kvs (n : Nat) (m : RangeRespM) : (m.unpfx n).kvs = m.kvs.map (EtcdKv.unpfx n) := rfl
+theorem PutRespM.unpfx_prev (n : Nat) (m : PutRespM) : (m.unpfx n).prev = m.prev.map (EtcdKv.unpfx n) := rfl
+theorem DelRespM.unpfx_prevs (n : Nat) (m : DelRespM) : (m.unpfx n).prevs = m.prevs.map (EtcdKv.unpfx n) := rfl
+theorem PutRespM.unpfx_hdr (n : Nat) (m : PutRespM) : (m.unpfx n).hdr = m.hdr := rfl
+theorem DelRespM.unpfx_hdr (n : Nat) (m : DelRespM) : (m.unpfx n).hdr = m.hdr := rfl
+theorem DelRespM.unpfx_deleted (n : Nat) (m : DelRespM) : (m.unpfx n).deleted = m.deleted := rfl
+
+/-- The stripped keys change nothing of a range reply's header and counts. -/
+theorem rangeRespRecv_unpfx (l : Loc) (n : Nat) (m : RangeRespM) :
+    rangeRespRecv (GF := GF) l (m.unpfx n) = rangeRespRecv l m := rfl
+
+/-- A put reply's previous key-value as `unprefixPutResponse`'s spec takes it (`prevKvK`). -/
+theorem putRespMsgK_eq (l : Loc) (m : PutRespM) :
+    putRespMsgK (GF := GF) l m = iprop(⌜l ≠ null⌝ ∗ ∃ h pk : Loc,
+      structFieldRef etcdserverpb.PutResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+      structFieldRef etcdserverpb.PutResponse go!"PrevKv" l ↦□ pk ∗ prevKvK pk m.prev) := by
+  obtain ⟨hdr, prev⟩ := m
+  cases prev <;> rfl
+
 /-- **A prefixed range's reply holds keys with the prefix**. -/
 theorem rangeStOk_keys (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeStOk (rangeWireOf (o.pfx P)) Q m ⊢ ⌜∀ v ∈ m.kvs, P <+: v.key⌝ := by
+    rangeStOk (rangeWireOf (o.pfx P)) Q m ⊢
+      rangeStOk (rangeWireOf (o.pfx P)) Q m ∗ ⌜∀ v ∈ m.kvs, P <+: v.key⌝ := by
   iintro H
   iunfold rangeStOk at H
-  icases H with ⟨%σ, -, %h⟩
+  icases H with ⟨%σ, HQ, %h⟩
+  isplitl
+  · iunfold rangeStOk
+    iexists σ
+    isplitl [HQ]
+    · iexact HQ
+    ipureintro; exact h
   ipureintro
   intro v hv
   have hk := srvRangeOk_keys _ _ _ _ h.2.1 v hv
@@ -86,10 +113,19 @@ theorem rangeStOk_keys (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m
 
 /-- **A prefixed put's reply's previous key-value has the prefix**. -/
 theorem putStOk_keys (γ : KVNames) (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM) :
-    putStOk γ (putWireOf (o.pfx P)) Q m ⊢ ⌜∀ v ∈ m.prev, P <+: v.key⌝ := by
+    putStOk γ (putWireOf (o.pfx P)) Q m ⊢
+      putStOk γ (putWireOf (o.pfx P)) Q m ∗ ⌜∀ v ∈ m.prev, P <+: v.key⌝ := by
   iintro H
   iunfold putStOk at H
-  icases H with ⟨%σ, -, %h, -⟩
+  icases H with ⟨%σ, HQ, %h, Hlb⟩
+  isplitl
+  · iunfold putStOk
+    iexists σ
+    isplitl [HQ]
+    · iexact HQ
+    isplitr
+    · ipureintro; exact h
+    iexact Hlb
   ipureintro
   intro v hv
   rw [h.2.1] at hv
@@ -101,10 +137,17 @@ theorem putStOk_keys (γ : KVNames) (P : GoString) (o : OpFull) (Q : KVState →
 
 /-- **A prefixed delete's reply's previous key-values have the prefix**. -/
 theorem delStOk_keys (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) :
-    delStOk (deleteWireOf (o.pfx P)) Q m ⊢ ⌜∀ v ∈ m.prevs, P <+: v.key⌝ := by
+    delStOk (deleteWireOf (o.pfx P)) Q m ⊢
+      delStOk (deleteWireOf (o.pfx P)) Q m ∗ ⌜∀ v ∈ m.prevs, P <+: v.key⌝ := by
   iintro H
   iunfold delStOk at H
-  icases H with ⟨%σ, -, %h⟩
+  icases H with ⟨%σ, HQ, %h⟩
+  isplitl
+  · iunfold delStOk
+    iexists σ
+    isplitl [HQ]
+    · iexact HQ
+    ipureintro; exact h
   ipureintro
   intro v hv
   rw [h.2.1] at hv
