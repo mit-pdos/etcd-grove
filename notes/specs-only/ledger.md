@@ -63324,3 +63324,12 @@ with empty workloads and auth disabled for the direct clients, keeping members,
 token and all physical configuration fields. Prove the same direct-client
 safety claim for either value of the deployment flag. No change to Go,
 TopLevelRobustness, trusted definitions, assumptions, or trust records.
+
+### 2026-12-19, #99 local HashByRev at the checker (zeldovich-codex-1)
+
+Prove the first method of storageHashOk in CorruptionCheckerAdapter at
+levelTok 0 ∗ mvccReaders E.γ 1. Use the existing goAttach_lend0 and
+goAttach_return0 exchange around the call. Recover the applied lower bounds
+from srvAppliedInvM and use one hashStoreAnswer read update for the sample,
+the bounds and the committed witness. Preserve the actual storage receiver.
+No change to GoAttach, pools, trusted definitions, or the trust records.
