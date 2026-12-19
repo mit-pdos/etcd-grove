@@ -86,6 +86,7 @@ theorem isEtcdProgressNotifier_of_watcher
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcher V w ⊢
     isEtcdProgressNotifier (watcherIfaceOf w) := by
   iintro ⟨#P1, #P2, #P3, #Hw⟩
+  ihave #HwR := isClientWatcher_R V w $$ Hw
   unfold isEtcdProgressNotifier
   iintro !> %ctx %cs %Φ !> ⟨#Hctx, #HctxO⟩ HΦ
   iapply (wp_RP V w ctx cs) $$ [] [HΦ]

@@ -46,7 +46,7 @@ abbrev watchGRPCStream.run.spec : Prop :=
     (γrc : ChanNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isClientWatcher V G.w ∗ isWGS V G callSl ∗ watcherF G.w go!"callOpts" ↦□ callSl ∗
+      isClientWatcherR V G.w ∗ isWGS V G callSl ∗ watcherF G.w go!"callOpts" ↦□ callSl ∗
       wgsF G.wgs go!"substreams" ↦ m0 ∗ ownMap m0 (DFrac.own 1) (∅ : GMap w64 Loc) ∗
       wgsF G.wgs go!"resuming" ↦ s0 ∗ sliceOwn s0 [] ∗
       wgsF G.wgs go!"closeErr" ↦ GoInterface.nil ∗

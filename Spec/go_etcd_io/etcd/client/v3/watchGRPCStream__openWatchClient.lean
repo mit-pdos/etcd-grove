@@ -28,7 +28,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `w.openWatchClient()` on a stream whose context is a model one (`isContext`), with the
 watcher's stub and call options: the client end of a fresh gRPC watch stream (both tokens at
-`[]`, the stream's specification `watchSpec`), or a `nil` stream and an error grpc's `status`
+`[]`, the stream's specification as the client reads it, `watchSpecW`), or a `nil` stream and an error grpc's `status`
 accepts (the stream's context's, or `rpctypes.Error` of a halting one). Since G2 (2026-10-30), the
 stream was opened with metadata `md` an attempt on the connection delivered for the stream's
 context (`clientAttemptMd`), and its specification is at `md`'s token (`auth.mdTokenOf`). Since phase
@@ -51,7 +51,7 @@ abbrev watchGRPCStream.openWatchClient.spec : Prop :=
         cliSendTok (Req := v3rpc.pbWatchRequest) γs [] ∗
         cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
         □ (∀ a md, watchMdW V om a md -∗
-          v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md) γs (Dn a md))) ∨
+          watchSpecW V a md γs (Dn a md))) ∨
       (⌜ws = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ closeErrOk err)) }}
 
 end spec

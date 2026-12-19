@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.context.LibKeysChain
+public import Proof.go_etcd_io.etcd.client.v3.WatchFire
 
 @[expose] public section
 
@@ -50,10 +51,13 @@ def watchAddrFacts [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Ass
     -- (strict M1) the server's watch facts' laws and the watch condition (in place of the
     -- watch-token pool, `srvLogsSmall`, the store-names link and `mvcc.watchNoDup`)
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗
-    -- (W3) the watch contract's model, from the watcher's logs
+    -- (W3) the watch contract's model, from the watcher's logs (no longer read by the watcher,
+    -- whose member facts dropped it; kept, as specs are stated over `watchAddrFacts`)
     watchLaws V ∗
     -- (D47) the members run the KV at `V.kst`
-    srvKVFacts V)
+    srvKVFacts V ∗
+    -- (#92 watchdist) an in-process server (no service table), its watch facts' list its store's notified log
+    ⌜V.tbl = false ∧ V.W.nlog = V.R.E.γs.nlog⌝)
 
 instance watchAddrFacts_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (V : WEnv GF) : Persistent (watchAddrFacts V) := by
@@ -95,7 +99,7 @@ theorem clientWatchVars_of_init :
   iexists ch, t, d
   iframe #
 
-theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+theorem watchConnFactsM_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
@@ -107,19 +111,19 @@ theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
       etcdWatchConn (GF := GF) conn [V.addr] ics ∗ watchAddrFacts V ⊢
-      watchConnFacts { V with conn := conn, ics := ics } := by
-  obtain ⟨R, addr, ics0, conn0, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW⟩ := V
+      watchConnFactsM { V with conn := conn, ics := ics } := by
+  obtain ⟨R, addr, ics0, conn0, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW, tbl⟩ := V
   simp only at hm hw hn ⊢
   subst hm hw hn
-  unfold watchAddrFacts watchConnFacts watchMemberFacts
+  unfold watchAddrFacts watchConnFactsM watchMemberFactsM
   have ha : WEnv.addrs (GF := GF) ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst,
-      W, fun _ => W⟩ = [addr] := rfl
+      W, fun _ => W, tbl⟩ = [addr] := rfl
   have hat : ∀ i, WEnv.atIdx (GF := GF) ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL,
-      fun _ => (addr, R), 1, kst, W, fun _ => W⟩ i =
-      ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst, W, fun _ => W⟩ :=
+      fun _ => (addr, R), 1, kst, W, fun _ => W, tbl⟩ i =
+      ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst, W, fun _ => W, tbl⟩ :=
     fun _ => rfl
   simp only [ha, hat]
-  iintro ⟨#P1, #P2, #P3, #Hc, #H1, #H5, %H11, #Hl, #Ho, #H12, #H13⟩
+  iintro ⟨#P1, #P2, #P3, #Hc, #H1, #H5, %H11, #Hl, #Ho, -, #H13, %Hin⟩
   ihave #H8 := client.errorsNewOk_of (GF := GF) hAs
   ihave #H9 := client.ctxErrClientAllW_of wp_ErrAny hAs $$ P3
   ihave #H2 := watchDescOk_of_init $$ P2
@@ -128,15 +132,33 @@ theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
   isplitr
   · iintro !> %i %hi
     iframe #
-    isplitr
-    · iapply (show watchLaws (GF := GF) ⟨R, addr, ics0, conn0, wc, pfx, lg, WM, WL, fun _ => (addr, R),
-          1, kst, W, fun _ => W⟩ ⊢
-          watchLaws ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, fun _ => (addr, R), 1, kst, W,
-            fun _ => W⟩ from by
-        unfold watchLaws; exact .rfl) $$ H12
-    iunfold srvKVFacts at H13; unfold srvKVFacts; iexact H13
+    isplitl
+    · iunfold srvKVFacts at H13; unfold srvKVFacts; iexact H13
+    ipureintro; exact Hin.2
   ipureintro
   exact ⟨H11, by simp, 0, by decide, by simp⟩
+
+/-- **The one-way facts of a client of one server** (#92 watchdist): `watchConnFactsM_of_addr`'s, read one way
+(`watchConnFacts_ofM`: the server in-process, its watch facts' list its store's notified log). -/
+theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
+    (V : WEnv GF) (conn : Loc) (ics : List GoFunc)
+    (hm : V.mem = fun _ => (V.addr, V.R)) (hw : V.memW = fun _ => V.W) (hn : V.nm = 1) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      etcdWatchConn (GF := GF) conn [V.addr] ics ∗ watchAddrFacts V ⊢
+      watchConnFactsF { V with conn := conn, ics := ics } := by
+  iintro ⟨#P1, #P2, #P3, #Hc, #Hf⟩
+  ihave #Hf' := Hf
+  iunfold watchAddrFacts at Hf'
+  icases Hf' with ⟨-, -, -, -, -, -, -, %Hin⟩
+  iapply (watchConnFacts_ofM { V with conn := conn, ics := ics } Hin.1)
+  iapply watchConnFactsM_of_addr wp_ErrAny hAs V conn ics hm hw hn
+  iframe P1 P2 P3 Hc Hf
 
 /-- **The client's endpoints** (persistent): its `endpoints` field holds, read-only, a slice of
 `eps` (what `Endpoints()` returns a copy of). -/
@@ -272,9 +294,9 @@ theorem isNewClient_watcher [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.
   iframe Hw
   iapply isClientWatcher_of_core
   iframe Hcore
-  iapply (show watchConnFacts (GF := GF) { V with conn := conn, ics := ics } ⊢
-      watchConnFacts { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
-    unfold watchConnFacts; exact .rfl)
+  iapply (show watchConnFactsF (GF := GF) { V with conn := conn, ics := ics } ⊢
+      watchConnFactsF { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
+    unfold watchConnFactsF watchConnFacts fireCap; exact .rfl)
   iapply watchConnFacts_of_addr wp_ErrAny hAs V conn ics hm hw hn
   iframe P1 P2 P3 Hf
   iexact Hc
@@ -283,7 +305,7 @@ theorem isNewClient_watcher [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.
 `watchConnFacts` from the packages' facts, the connection, the `Watch` stream at each member's
 address and each member's facts (`watchConnFacts_of_addr`, for a client of one server, builds them
 at its one address). -/
-theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+theorem watchConnFactsM_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
@@ -296,9 +318,9 @@ theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserve
       isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
         go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
-      (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFacts (V.atIdx i)) ∗ eofOk ∗
+      (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗ eofOk ∗
       ⌜V.pfx ≠ [] ∧ V.addrs.Nodup ∧ ∃ i, i < V.nm ∧ V.mem i = (V.addr, V.R) ∧ V.memW i = V.W⌝ ⊢
-      watchConnFacts { V with conn := conn, ics := ics } := by
+      watchConnFactsM { V with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Hc, #Hst, #Hm, #Heof, %Hp⟩
   ihave #H8 := client.errorsNewOk_of (GF := GF) hAs
   ihave #H9 := client.ctxErrClientAllW_of wp_ErrAny hAs $$ P3
@@ -309,16 +331,42 @@ theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserve
     fun _ => rfl
   have hmw : ∀ a, WEnv.memWOf (GF := GF) { V with conn := conn, ics := ics } a = V.memWOf a :=
     fun _ => rfl
-  unfold watchConnFacts
+  unfold watchConnFactsM
   simp only [ha, hmo, hmw]
   iframe #
   isplitr
   · iintro !> %i %hi
-    iapply (show watchMemberFacts (GF := GF) (V.atIdx i) ⊢
-        watchMemberFacts ({ V with conn := conn, ics := ics }.atIdx i) from by
-      unfold watchMemberFacts watchLaws; exact .rfl)
+    iapply (show watchMemberFactsM (GF := GF) (V.atIdx i) ⊢
+        watchMemberFactsM ({ V with conn := conn, ics := ics }.atIdx i) from by
+      unfold watchMemberFactsM; exact .rfl)
     iapply Hm
     ipureintro; exact hi
+  ipureintro; exact Hp
+
+/-- **The one-way facts at a connection to several in-process members** (#92 watchdist):
+`watchConnFactsM_of_members`', read one way (`watchConnFacts_ofM`: the members in-process, each member's watch
+facts' list its store's notified log). -/
+theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
+    (V : WEnv GF) (conn : Loc) (ics : List GoFunc)
+    (htbl : V.tbl = false := by rfl) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      etcdWatchConn (GF := GF) conn V.addrs ics ∗
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) V.addrs
+        go!"/etcdserverpb.Watch/Watch" (fun a => v3rpc.watchUp (V.memOf a))
+        (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
+      (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗ eofOk ∗
+      ⌜V.pfx ≠ [] ∧ V.addrs.Nodup ∧ ∃ i, i < V.nm ∧ V.mem i = (V.addr, V.R) ∧ V.memW i = V.W⌝ ⊢
+      watchConnFactsF { V with conn := conn, ics := ics } := by
+  iintro ⟨#P1, #P2, #P3, #Hc, #Hst, #Hm, #Heof, %Hp⟩
+  iapply (watchConnFacts_ofM { V with conn := conn, ics := ics } htbl)
+  iapply watchConnFactsM_of_members wp_ErrAny hAs V conn ics
+  iframe P1 P2 P3 Hc Hst Hm Heof
   ipureintro; exact Hp
 
 /-- **The client's watcher at the facts of its connection** (W4c; `isNewClient_watcher`, for a
@@ -329,7 +377,7 @@ theorem isNewClient_watcher_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
     (cl : Loc) (eps : List GoString) (V : WEnv GF) (hA : V.addrs = eps) :
     isNewClient cl eps V ∗
       (□ ∀ (conn : Loc) (ics : List GoFunc), etcdWatchConn (GF := GF) conn eps ics -∗
-        watchConnFacts { V with conn := conn, ics := ics }) ⊢
+        watchConnFactsF { V with conn := conn, ics := ics }) ⊢
       ∃ (w conn wc lg : Loc) (ics : List GoFunc),
         clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗
         isClientWatcher { V with conn := conn, ics := ics, wc := wc, lg := lg } w := by
@@ -339,6 +387,30 @@ theorem isNewClient_watcher_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
   iexists w, conn, wc, lg, ics
   iframe Hw
   iapply isClientWatcher_of_core
+  iframe Hcore
+  iapply (show watchConnFactsF (GF := GF) { V with conn := conn, ics := ics } ⊢
+      watchConnFactsF { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
+    unfold watchConnFactsF watchConnFacts fireCap; exact .rfl)
+  iapply Hf
+  iexact Hc
+
+/-- **The client's watcher with no firing capability** (#92 watchdist S3, option C): `isNewClient_watcher_of` at the
+one-way facts alone (`watchConnFacts`, no `fireCap`), giving `isClientWatcherR`: a client of the service table, whose
+members' KV the client cannot fire a read update at. -/
+theorem isNewClient_watcherR_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) (hA : V.addrs = eps) :
+    isNewClient cl eps V ∗
+      (□ ∀ (conn : Loc) (ics : List GoFunc), etcdWatchConn (GF := GF) conn eps ics -∗
+        watchConnFacts { V with conn := conn, ics := ics }) ⊢
+      ∃ (w conn wc lg : Loc) (ics : List GoFunc),
+        clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗
+        isClientWatcherR { V with conn := conn, ics := ics, wc := wc, lg := lg } w := by
+  unfold isNewClient
+  rw [WEnv.atEps_of V eps hA]
+  iintro ⟨⟨-, -, -, ⟨%w, %conn, %wc, %lg, %ics, #Hw, #Hc, #Hcore⟩, -, -⟩, #Hf⟩
+  iexists w, conn, wc, lg, ics
+  iframe Hw
+  iapply isClientWatcherR_of_core
   iframe Hcore
   iapply (show watchConnFacts (GF := GF) { V with conn := conn, ics := ics } ⊢
       watchConnFacts { V with conn := conn, ics := ics, wc := wc, lg := lg } from by

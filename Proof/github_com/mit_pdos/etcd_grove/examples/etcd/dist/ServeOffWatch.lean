@@ -12,7 +12,8 @@
 * `watchSrvAtV_of_member`: the member's watch server and facts (`srvWOf E γr false`) bound to a view's KV names
   `γk` congruent to the member's (`kvCongr`): the fire law by `srvKVCoreM_fire` (at `γk.st = γr.kv.st`), the
   compaction law by `kvCmpPermit_same`, `histLb`'s persistence by its instance, the tag's mode from
-  `isWatchServer`'s `watchSrvOk` (at `.on γa`, `isServerReadM_authOn`).
+  `isWatchServer`'s `watchSrvOk` (at `.on γa`, `isServerReadM_authOn`), and (#92 watchdist, 2026-12-10) the entry's
+  certified-log laws and list `W.nlog` (`srvWOf_entryLaws`: `srvApi.histLb`'s definition, `histLb_pure`).
 -/
 module
 
@@ -131,11 +132,49 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+/-- **A member's certified-log laws the entry asks** (#92 watchdist, 2026-12-10; `watchSrvAtV`'s last four):
+`srvApi.histLb`'s prefix closure, its model facts (`histLb_pure`; #92 watchdist G1, `histLb_noDup`: each key written
+at most once a revision, by the fork's `checkIntervals` fix `a86c6b486` and the KV invariant's `logShapeOn`), `crevOk`'s persistence, and its first conjunct
+(the store's notified log, `E.γs.nlog`, the facts' `nlog`). -/
+theorem srvWOf_entryLaws (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) :
+    ⊢ ((□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ (etcdstart.srvWOf E γr on).histLb L -∗
+          (etcdstart.srvWOf E γr on).histLb L') ∗
+        (□ ∀ L : mvcc.Log, (etcdstart.srvWOf E γr on).histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧
+          txn.LogSmall L ∧ mvcc.LogPutsLe etcdKeyMax L ∧ txn.NoDupKeysPerRev L⌝) ∗
+        (□ ∀ c : Int, (etcdstart.srvWOf E γr on).crevOk c -∗ □ (etcdstart.srvWOf E γr on).crevOk c) ∗
+        (□ ∀ L : mvcc.Log, (etcdstart.srvWOf E γr on).histLb L -∗
+          monoListLbOwn (etcdstart.srvWOf E γr on).nlog L) : IProp GF) := by
+  simp only [etcdstart.srvWOf]
+  isplitr
+  · iintro !> %L %L' %hp #H
+    iunfold srvApi.histLb at H
+    iunfold srvApi.histLb
+    icases H with ⟨#Hl, %L'', %hL'', #Hx, #Hrc, %Hlen⟩
+    isplitl
+    · iapply monoListLbOwn_le L' hp $$ Hl
+    iexists L''
+    iframe Hx Hrc
+    isplitl
+    · ipureintro; exact ⟨hp.trans hL''.1, hL''.2⟩
+    · ipureintro; exact Hlen
+  isplitr
+  · iintro !> %L #H
+    ihave %h1 := srvApi.histLb_pure hrb γr on E.γs L $$ H
+    ihave %h2 := srvApi.histLb_noDup γr on E.γs L $$ H
+    ipureintro
+    exact ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2, h2⟩
+  isplitr
+  · iintro !> %c #H; iexact H
+  iintro !> %L #H
+  iunfold srvApi.histLb at H
+  icases H with ⟨#Hl, -⟩
+  iexact Hl
+
 /-- **A member's watch server and facts, bound to a view's KV names** (see the file header): a member of a
 deployment with auth off (its read view at `false`), whose store runs at `.on γa`. -/
 theorem watchSrvAtV_of_member (γk : KVNames) (mid : w64) (s pw : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (R : v3rpc.WSrv GF) (hmid : R.mid = mid) (hRE : R.E = E)
-    (hk : kvCongr γr.kv γk) :
+    (hk : kvCongr γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) :
     isServerReadM false s E γr ∗ v3rpc.isWatchServer pw R ⊢
       watchSrvAtV γk mid R (etcdstart.srvWOf E γr false) := by
   iintro ⟨#Hrd, #Hw⟩
@@ -177,10 +216,12 @@ theorem watchSrvAtV_of_member (γk : KVNames) (mid : w64) (s pw : Loc) (E : appl
     iunfold srvApi.crevOk at Hc'
     rw [← kvCmpPermit_same γr.kv γk hks]
     iexact Hc'
-  simp only [etcdstart.srvWOf]
-  iintro !> %L #H
-  iintro !>
-  iexact H
+  isplitr
+  · simp only [etcdstart.srvWOf]
+    iintro !> %L #H
+    iintro !>
+    iexact H
+  iapply (srvWOf_entryLaws hrb E γr false)
 
 /-- The handler's response content (`watchDn`, at the server's TLS fact) is the entry's (`watchDnT` at `True`). -/
 theorem watchDn_true (γs : StreamNames) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (tok : Option GoString) (j : Nat)

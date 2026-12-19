@@ -40,7 +40,7 @@ theorem watcher.RequestProgress.wp_proof
   iloeb as IH
   wp_start as ⟨#Hw, #Hctx, #HctxO⟩
   ihave #Hw' := Hw
-  iunfold isClientWatcher at Hw'
+  iunfold isClientWatcherR at Hw'
   icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   ihave #Hf' := Hf
   iunfold watchSrvFacts at Hf'
