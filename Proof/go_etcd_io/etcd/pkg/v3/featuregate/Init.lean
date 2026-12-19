@@ -6,7 +6,7 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`featuregateInit`, `featuregate/Defs.lean`; featuregate-3, 2026-11-23, until then `True`):
 `defaultFeatures` holds a read-only map of `AllAlpha` and `AllBeta` (`defaultKnown`), `specialFeatures`
-some map, both for good. Its initializer initializes its imports, allocates the two and runs their
+a read-only map keyed by them (#99 boot, 2026-12-19: until then some map), both for good. Its initializer initializes its imports, allocates the two and runs their
 translated initializers, map literals of constants and function values.
 -/
 module

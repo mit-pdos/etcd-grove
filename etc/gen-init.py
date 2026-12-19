@@ -5725,17 +5725,19 @@ _FG = 'go_etcd_io.etcd.pkg.v3.featuregate'
 SPECIAL[_FG] = dict(
     doc='''Its fact (`featuregateInit`, `featuregate/Defs.lean`; featuregate-3, 2026-11-23, until then `True`):
 `defaultFeatures` holds a read-only map of `AllAlpha` and `AllBeta` (`defaultKnown`), `specialFeatures`
-some map, both for good. Its initializer initializes its imports, allocates the two and runs their
+a read-only map keyed by them (#99 boot, 2026-12-19: until then some map), both for good. Its initializer initializes its imports, allocates the two and runs their
 translated initializers, map literals of constants and function values.''',
     alloc_types={'defaultFeatures': 'Loc', 'specialFeatures': 'Loc'},
     before={'defaultFeatures': map_lit_steps('Hdf', 'GoString', f'{_FG}.FeatureSpec', f'{_FG}.Feature.ty',
                                              f'{_FG}.FeatureSpec.ty', 2),
             'specialFeatures': map_lit_steps('Hsf', 'GoString', 'GoFunc', f'{_FG}.Feature.ty', '_', 2)},
-    finish=['ipersist HdefaultFeatures', 'ipersist HspecialFeatures', 'ipersist Hdf',
+    finish=['ipersist HdefaultFeatures', 'ipersist HspecialFeatures', 'ipersist Hdf', 'ipersist Hsf',
             'iframe Hown', 'is_pkg_init_finish', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
             'imodintro', 'imodintro', 'unfold EtcdGrove.featuregate.featuregateInit',
-            'iexists mHdf, mHsf', 'iframe HdefaultFeatures HspecialFeatures',
-            'unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec', 'iexact Hdf'],
+            'iexists mHdf, mHsf, _', 'iframe HdefaultFeatures HspecialFeatures',
+            # (#99 boot, 2026-12-19) `specialFeatures`' map, read-only, keyed by `AllAlpha`/`AllBeta`
+            'isplitl []', '· unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec', '  iexact Hdf',
+            'isplitl []', '· iexact Hsf', 'ipureintro', 'exact EtcdGrove.featuregate.specialKeys_lit _ _'],
 )
 SPECIAL['go_etcd_io.etcd.server.v3.features'] = dict(
     doc='''Its fact (`featuresInit`, `features/Defs.lean`; featuregate-3, 2026-11-23, until then `True`):

@@ -17,8 +17,10 @@ same reason a feature answers its default for good: `CompactHashCheck`'s is `fal
 (`{Default: false, PreRelease: Alpha}`, `etcd_features.go:104`; stage B3, 2026-11-12, for
 `NewServer`, which then installs no lease checkpointer).
 
-The postcondition (D19a's rule for a closed theorem's hypotheses and the trust boundary) holds
-only fresh resources: a non-nil pointer and a persistent contract about its methods.
+The postcondition holds only fresh resources: a non-nil pointer and the gate, owned (#99 boot,
+2026-12-19: the dist server's `featureGate` sets the corruption checks' features with `SetFromMap`
+before giving it up; until then a persistent contract about its methods, which `SetFromMap`
+falsifies: `notes/defrag-proof/plan.md` §0.4).
 -/
 module
 
@@ -41,25 +43,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`features.NewDefaultServerFeatureGate(name, lg)`** returns a non-nil `*featureGate` (as a
-`featuregate.FeatureGate`) meeting the feature gate's contract on the server's features, with
-`CompactHashCheck` and `LeaseCheckpoint` off. -/
+`featuregate.FeatureGate`), owned by the caller (`ownFeatureGate`: #99 boot, 2026-12-19, so that the
+caller may still `SetFromMap` before giving it up, `ownFeatureGate_freeze`; until then the frozen gate's
+facts, now `ownFeatureGate_default`), its registered features the server's and featuregate's own
+(`serverGateKnown`), none set. `lg` is nil or a zap logger (the gate keeps it for `SetFromMap`'s log). -/
 abbrev features.NewDefaultServerFeatureGate.spec : Prop :=
   ∀ (name : GoString) (lg : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features ∗
+      (⌜lg = null⌝ ∨ zapLoggerOk lg) }}
     (App (App (Val (@! features.NewDefaultServerFeatureGate)) (Val #name)) (Val #lg))
   {{ (p : Loc), RET #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p);
-      ⌜p ≠ null⌝ ∗ isFeatureGate (interface.mkOk
-        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) ∗
-      -- (audit B4a, 2026-10-18) `CompactHashCheck` at its default, off
-      featureIs (interface.mkOk
-        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
-        go!"CompactHashCheck" false ∗
-      -- (stage B3, 2026-11-12) `LeaseCheckpoint` at its default, off: `NewServer` installs no
-      -- checkpointer (`server.go:393-405`)
-      featureIs (interface.mkOk
-        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
-        go!"LeaseCheckpoint" false }}
+      ⌜p ≠ null⌝ ∗ ownFeatureGate (interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) serverGateKnown ∅ }}
 
 end spec
 

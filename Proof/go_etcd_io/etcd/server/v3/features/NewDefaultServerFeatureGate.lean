@@ -1,8 +1,9 @@
 /-
 `features.NewDefaultServerFeatureGate` (see its spec): `featuregate.New` of `fmt.Sprintf`'s name,
 `Add(DefaultEtcdServerFeatureGates)` (the server's features are not featuregate's own: `addCompat`,
-so no error and no panic), the gate given up read-only (`ownGate_freeze`), and `Enabled`'s spec
-(the server's features are registered) gives the contract. featuregate-3, 2026-11-23; until then a
+so no error and no panic); (#99 boot, 2026-12-19) the gate returned owned (`ownFeatureGate`), with
+`Enabled`'s and `GetAll`'s specs packaged for when the caller gives it up (until then given up here,
+`ownGate_freeze`). featuregate-3, 2026-11-23; until then a
 trust-boundary axiom (2026-10-18, item 9, point 7).
 -/
 module
@@ -25,50 +26,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode map go_etcd_io.etcd.server.v3
 
-/-- The server's features are not featuregate's own (`AllAlpha`, `AllBeta`). -/
-theorem serverFeatureSpecs_addCompat [GooseExts] :
-    featuregate.addCompat serverFeatureSpecs featuregate.defaultKnown := by
-  intro k v h
-  left
-  by_cases h1 : go!"AllBeta" = k
-  · subst h1
-    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff] at h
-  by_cases h2 : go!"AllAlpha" = k
-  · subst h2
-    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff] at h
-  simp [featuregate.defaultKnown, GMap.lookup_insert_eq_iff, h1, h2]
-
-/-- The server's features are registered in the gate `NewDefaultServerFeatureGate` makes. -/
-theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
-    ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
-  simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
-    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
-
-/-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names
-and `PreRelease`s. -/
-theorem serverGate_featureLabelsOk [GooseExts] :
-    featureLabelsOk (serverFeatureSpecs ∪ featuregate.defaultKnown) := by
-  apply featureLabelsOk_union
-  all_goals
-    try unfold serverFeatureSpecs
-    try unfold featuregate.defaultKnown
-    repeat (apply featureLabelsOk_insert _ _ _ (by decide) (by dsimp only; decide))
-    exact featureLabelsOk_empty
-
-/-- `CompactHashCheck` and `LeaseCheckpoint` are off by default, and nothing sets them. -/
-theorem gateValue_CompactHashCheck [GooseExts] :
-    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"CompactHashCheck" =
-      false := by
-  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
-    GMap.lookup_insert_eq_iff, featuregate.spec]
-
-theorem gateValue_LeaseCheckpoint [GooseExts] :
-    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"LeaseCheckpoint" =
-      false := by
-  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
-    GMap.lookup_insert_eq_iff, featuregate.spec]
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -83,7 +40,7 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
     (wp_GetAll : featuregate.featureGate.GetAll.spec (GF := GF) (hG := hG)) :
     features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG) := by
   intro name lg
-  wp_start as #Hpkg
+  wp_start as ⟨#Hpkg, #Hlg⟩
   ihave #Hfact : featuresInit (GF := GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold featuresInit at Hfact
@@ -97,20 +54,27 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
   wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%sServerFeatureGate"
     [.dir none _root_.Perennial.fmt.verb_s, .lit go!"ServerFeatureGate"] _ _ _ _ (by fmt_encode)
     (by fmt_fits) (.str name _ _ .nil) $$ [$Hsl] as %gname -
-  wp_apply wp_New as %p ⟨%Hpnn, Hg⟩
+  wp_apply wp_New $$ [] as %p ⟨%Hpnn, Hg, #Henv⟩
+  · iframe #
   wp_apply +noauto (wp_Add p m featuregate.defaultKnown serverFeatureSpecs ∅ DFrac.discard
     serverFeatureSpecs_addCompat) $$ [Hg] as ⟨Hg, -⟩
   · iframe Hg; iexact Hm
-  imod (featuregate.ownGate_freeze _ _ _) $$ Hg with #Hgate
   ihave #Hfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate $$ []
   · iPkgInit
   try wp_auto
   iapply HΦ
   isplitr
   · ipureintro; exact Hpnn
+  unfold ownFeatureGate
+  iexists p
+  isplitr
+  · ipureintro; exact ⟨rfl, Hpnn⟩
+  iframe Hg Henv
+  -- (#99 boot) once given up at any features set `E'`: `Enabled`'s and `GetAll`'s specs
+  iintro !> %E' #Hgate
   isplitl []
   · unfold isFeatureGate
-    iexists _, (serverFeatureSpecs ∪ featuregate.defaultKnown)
+    iexists _, serverGateKnown
     isplitr
     · ipureintro; rfl
     isplitr
@@ -121,42 +85,27 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
       iintro %Φ' %hf
       imodintro
       iintro HΦ'
-      wp_apply (wp_Enabled p _ ∅ f (Or.inr hf))
+      wp_apply (wp_Enabled p _ E' f (Or.inr hf))
       · iexact Hgate
       iapply HΦ'
       itrivial
     · iintro !> %Φ'
       imodintro
       iintro - HΦ'
-      wp_apply (wp_GetAll p _ ∅) as %m Hm
+      wp_apply (wp_GetAll p _ E') as %m Hm
       · iexact Hgate
       iapply HΦ'
       iexact Hm
-  isplitl []
-  · unfold featureIs
+  · iintro !> %f %hf
+    unfold featureIs
     iexists _
     isplitr
     · ipureintro; rfl
     iintro !> %Φ'
     imodintro
     iintro - HΦ'
-    wp_apply (wp_Enabled p _ ∅ go!"CompactHashCheck"
-      (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
+    wp_apply (wp_Enabled p _ E' f (Or.inr hf))
     · iexact Hgate
-    rw [gateValue_CompactHashCheck]
-    iapply HΦ'
-    itrivial
-  · unfold featureIs
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro !> %Φ'
-    imodintro
-    iintro - HΦ'
-    wp_apply (wp_Enabled p _ ∅ go!"LeaseCheckpoint"
-      (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
-    · iexact Hgate
-    rw [gateValue_LeaseCheckpoint]
     iapply HΦ'
     itrivial
 

@@ -1,7 +1,7 @@
 /-
 `featuregate.New` (see its spec): `maps.Clone(defaultFeatures)` (Perennial's `maps.wp_Clone`; the
 clone made read-only), a fresh `featureGate` (its mutex given no invariant), the clone and an empty
-map stored into its fresh `Value`s.
+map stored into its fresh `Value`s; (#99 boot, 2026-12-19) its logger and special map kept read-only.
 -/
 module
 
@@ -30,16 +30,19 @@ theorem featuregate.New.wp_proof
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG)) :
     featuregate.New.spec (GF := GF) (hG := hG) := by
   intro name lg
-  wp_start as #Hpkg
+  wp_start as ⟨#Hpkg, #Hlg⟩
   ihave #Hfact : featuregate.featuregateInit (GF := GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold featuregate.featuregateInit at Hfact
-  icases Hfact with ⟨%dm, %sm, #Hdf, #Hdm, #Hsf⟩
+  icases Hfact with ⟨%dm, %sm, %S, #Hdf, #Hdm, #Hsf, #Hsm, %HS⟩
   wp_alloc res as Hres
   wp_auto
   wp_if_destruct
+  -- (#99 boot) the logger the gate keeps is a zap logger: `zap.NewNop()`'s, or `lg`, not nil here
+  · wp_apply wp_NewNop as %l #Hzl
+  · icases Hlg with (%hn | #Hzl)
+    · exfalso; simp_all
   all_goals
-    try (wp_apply wp_NewNop as %l -)
     try wp_auto
     wp_apply (_root_.Perennial.maps.wp_Clone (K := GoString)
       (V := _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)).1 $$ Hdm as %km ⟨-, Hkm⟩
@@ -81,9 +84,25 @@ theorem featuregate.New.wp_proof
     ipersist Hkm
     ipersist Hem
     wp_auto
+    ipersist lg
+    ipersist special
     iapply HΦ
     isplitr
     · ipureintro; exact Hpnn
+    -- (#99 boot) the logger and the special map, read-only for good
+    isplitl
+    rotate_left
+    · unfold featuregate.gateEnv
+      iexists _, _, _
+      isplitl []
+      · iexact lg
+      isplitl []
+      · iexact Hzl
+      isplitl []
+      · iexact special
+      isplitl []
+      · iexact Hsm
+      ipureintro; exact HS
     unfold featuregate.ownGate
     iexists km, em
     iframe

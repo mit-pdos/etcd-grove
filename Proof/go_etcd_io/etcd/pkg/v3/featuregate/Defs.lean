@@ -15,6 +15,13 @@ first, `maps.Copy`, and stores the copy), so a stored map is read-only (`↦$□
 * `gateValue K E f`: what `Enabled(f)` returns (`enabled[f]` if set, else `known[f].Default`).
 * `addCompat F K`: `Add(F)` over the registered `K` succeeds: every feature of `F` that `K` has, it
   has with the same spec.
+* (#99 boot, 2026-12-19) `gateEnv p` (persistent): what `SetFromMap` reads besides the two maps: the
+  gate's logger (`lg`, a zap logger: `New` stores its argument or `zap.NewNop()`) and its `special`
+  map (featuregate's `specialFeatures`, keyed by `AllAlpha` and `AllBeta` only).
+* (#99 boot) `setFromMapOk K M`: `SetFromMap(M)` over the registered `K` succeeds and logs only what
+  Perennial's `fmt` prints: every feature of `M` registered, not locked to another value, not a special
+  gate (`AllAlpha`, `AllBeta`: their function would also set every alpha or beta gate), and neither GA
+  nor deprecated (whose `Warn` line formats the named type `Feature` with `%s`, by reflection).
 -/
 module
 
@@ -22,6 +29,7 @@ public import GeneratedProof.go_etcd_io.etcd.pkg.v3.featuregate
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.sync.atomic.Base
+public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
 
@@ -56,6 +64,29 @@ def gateValue [GooseExts] (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.
 spec. -/
 def addCompat {V : Type} (F K : GMap GoString V) : Prop :=
   ∀ k v, F !! k = some v → K !! k = none ∨ K !! k = some v
+
+/-- `SetFromMap(M)` over the registered `K` (see the file header; #99 boot, 2026-12-19). -/
+def setFromMapOk [GooseExts] (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+    (M : GMap GoString Bool) : Prop :=
+  ∀ k v, M !! k = some v → ∃ s, K !! k = some s ∧ (s.LockToDefault' = true → s.Default' = v) ∧
+    k ≠ go!"AllAlpha" ∧ k ≠ go!"AllBeta" ∧ s.PreRelease' ≠ go!"" ∧ s.PreRelease' ≠ go!"DEPRECATED"
+
+/-- The keys of featuregate's `specialFeatures`: `AllAlpha` and `AllBeta` only (#99 boot, 2026-12-19). -/
+def specialKeys {V : Type} (S : GMap GoString V) : Prop :=
+  ∀ k v, S !! k = some v → k = go!"AllAlpha" ∨ k = go!"AllBeta"
+
+/-- `specialFeatures`' literal has its keys. -/
+theorem specialKeys_lit {V : Type} (a b : V) :
+    specialKeys (<[go!"AllBeta" := b]> (<[go!"AllAlpha" := a]> (∅ : GMap GoString V))) := by
+  intro k v h
+  rw [GMap.lookup_insert_eq_iff] at h
+  by_cases h1 : go!"AllBeta" = k
+  · exact Or.inr h1.symm
+  simp only [h1, ↓reduceIte] at h
+  rw [GMap.lookup_insert_eq_iff] at h
+  by_cases h2 : go!"AllAlpha" = k
+  · exact Or.inl h2.symm
+  simp [h2] at h
 
 /-- `Alpha`'s, `Beta`'s spec: `{Default: d, PreRelease: p}` (`LockToDefault` false). -/
 abbrev spec [GooseExts] (d : Bool) (p : GoString) : go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec :=
@@ -102,11 +133,25 @@ instance isGate_persistent (p : Loc) (K : GMap GoString FeatureSpec) (E : GMap G
     Persistent (isGate (GF := GF) p K E) := by
   unfold isGate; infer_instance
 
+/-- **What `SetFromMap` reads of the gate `p` besides its maps** (persistent; see the file header;
+#99 boot, 2026-12-19): its logger, a zap logger, and its `special` map, whose keys are `AllAlpha` and
+`AllBeta` only. Both fields are written by `New` and never after. -/
+def gateEnv (p : Loc) : IProp GF :=
+  iprop(∃ (l sm : Loc) (S : GMap GoString GoFunc),
+    typedPointsto (structFieldRef featureGate go!"lg" p) l DFrac.discard ∗ zapLoggerOk l ∗
+    typedPointsto (structFieldRef featureGate go!"special" p) sm DFrac.discard ∗ sm ↦$□ S ∗
+    ⌜specialKeys S⌝)
+
+instance gateEnv_persistent (p : Loc) : Persistent (gateEnv (GF := GF) p) := by
+  unfold gateEnv; infer_instance
+
 /-- **featuregate's package fact**: `defaultFeatures` holds a read-only map of `defaultKnown` and
-`specialFeatures` some map, both for good (nothing writes them after the initializer). -/
+`specialFeatures` a read-only map keyed by `AllAlpha` and `AllBeta` only (#99 boot, 2026-12-19: until then
+some map), both for good (nothing writes them after the initializer). -/
 def featuregateInit : IProp GF :=
-  iprop(∃ (dm sm : Loc), typedPointsto (globalAddr defaultFeatures) dm DFrac.discard ∗
-    dm ↦$□ defaultKnown ∗ typedPointsto (globalAddr specialFeatures) sm DFrac.discard)
+  iprop(∃ (dm sm : Loc) (S : GMap GoString GoFunc), typedPointsto (globalAddr defaultFeatures) dm DFrac.discard ∗
+    dm ↦$□ defaultKnown ∗ typedPointsto (globalAddr specialFeatures) sm DFrac.discard ∗
+    sm ↦$□ S ∗ ⌜specialKeys S⌝)
 
 instance featuregateInit_persistent : Persistent (featuregateInit (GF := GF)) := by
   unfold featuregateInit; infer_instance

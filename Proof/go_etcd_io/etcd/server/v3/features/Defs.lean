@@ -19,6 +19,9 @@ features' specs `serverFeatureSpecs`.
   valid UTF-8 (`featureLabelsOk`: the gauge vector's `With` panics otherwise).
 * `featureIs fg f b`: `fg`'s `Enabled(f)` returns `b` (audit B4a: `CompactHashCheck` off, for
   `EtcdServer.monitorCompactHash`).
+* (#99 boot, 2026-12-19) `ownFeatureGate fg K E`: the gate while its maker owns it (`SetFromMap` may
+  still set features), given up by `ownFeatureGate_freeze` (`ownFeatureGate_default`: the default gate's
+  facts).
 
 Moved from `etcdserver/InvProposer.lean` (2026-10-18) so that `features.NewDefaultServerFeatureGate`'s
 spec states it without importing the server's proofs.
@@ -142,6 +145,111 @@ instance featureIs_persistent (fg : GoInterface) (f : GoString) (b : Bool) :
   unfold featureIs; infer_instance
 
 end defs
+
+/-- The server's features are not featuregate's own (`AllAlpha`, `AllBeta`). -/
+theorem serverFeatureSpecs_addCompat [GooseExts] :
+    featuregate.addCompat serverFeatureSpecs featuregate.defaultKnown := by
+  intro k v h
+  left
+  by_cases h1 : go!"AllBeta" = k
+  · subst h1
+    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff] at h
+  by_cases h2 : go!"AllAlpha" = k
+  · subst h2
+    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff] at h
+  simp [featuregate.defaultKnown, GMap.lookup_insert_eq_iff, h1, h2]
+
+/-- The server's features are registered in the gate `NewDefaultServerFeatureGate` makes. -/
+theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
+    ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
+  simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
+  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
+    simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
+
+/-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names
+and `PreRelease`s. -/
+theorem serverGate_featureLabelsOk [GooseExts] :
+    featureLabelsOk (serverFeatureSpecs ∪ featuregate.defaultKnown) := by
+  apply featureLabelsOk_union
+  all_goals
+    try unfold serverFeatureSpecs
+    try unfold featuregate.defaultKnown
+    repeat (apply featureLabelsOk_insert _ _ _ (by decide) (by dsimp only; decide))
+    exact featureLabelsOk_empty
+
+/-- `CompactHashCheck` and `LeaseCheckpoint` are off by default, and nothing sets them. -/
+theorem gateValue_CompactHashCheck [GooseExts] :
+    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"CompactHashCheck" =
+      false := by
+  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
+    GMap.lookup_insert_eq_iff, featuregate.spec]
+
+theorem gateValue_LeaseCheckpoint [GooseExts] :
+    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"LeaseCheckpoint" =
+      false := by
+  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
+    GMap.lookup_insert_eq_iff, featuregate.spec]
+
+/-- (#99 boot) The gate's features: the server's and featuregate's own. -/
+abbrev serverGateKnown [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec :=
+  serverFeatureSpecs ∪ featuregate.defaultKnown
+
+section own
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The server's feature gate while its maker owns it** (#99 boot, 2026-12-19; `notes/defrag-proof/plan.md`
+§0.4 and §2(b)): `fg` is the `*featureGate` `p`, owned (`ownGate`, with the registered features `K`, the
+server's among them, valid labels, and the features set `E`), with what `SetFromMap` reads (`gateEnv`),
+and the right, once the maker gives it up read-only at any features set `E'` (`isGate`), to the contract
+(`isFeatureGate`) and each registered feature's value (`featureIs`, `gateValue K E'`): what the gate's
+`Enabled` and `GetAll` give, packaged by `NewDefaultServerFeatureGate`'s proof. Until then
+`NewDefaultServerFeatureGate` returned the frozen gate's persistent facts, which `SetFromMap` would
+falsify. -/
+def ownFeatureGate (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+    (E : GMap GoString Bool) : IProp GF :=
+  iprop(∃ p : Loc,
+    ⌜fg = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p ∧
+      p ≠ null⌝ ∗
+    featuregate.ownGate p K E ∗ featuregate.gateEnv p ∗
+    □ (∀ E' : GMap GoString Bool, featuregate.isGate p K E' -∗
+      isFeatureGate fg ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
+        featureIs fg f (featuregate.gateValue K E' f)))
+
+/-- **The maker gives the gate up** (`ownGate_freeze`): read-only for good, its contract and each
+registered feature's value at the features set `E`. -/
+theorem ownFeatureGate_freeze (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+    (E : GMap GoString Bool) :
+    ownFeatureGate (GF := GF) fg K E ⊢ |==> isFeatureGate fg ∗
+      □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗ featureIs fg f (featuregate.gateValue K E f) := by
+  iintro Hown
+  iunfold ownFeatureGate at Hown
+  icases Hown with ⟨%p, %hp, Hg, -, #Hfz⟩
+  imod (featuregate.ownGate_freeze _ _ _) $$ Hg with #Hgate
+  imodintro
+  iapply Hfz
+  iexact Hgate
+
+/-- **The default gate given up** (the facts `NewDefaultServerFeatureGate` gave until #99): the contract,
+`CompactHashCheck` and `LeaseCheckpoint` off. -/
+theorem ownFeatureGate_default (fg : GoInterface) :
+    ownFeatureGate (GF := GF) fg serverGateKnown ∅ ⊢ |==> isFeatureGate fg ∗
+      featureIs fg go!"CompactHashCheck" false ∗ featureIs fg go!"LeaseCheckpoint" false := by
+  iintro Hown
+  imod (ownFeatureGate_freeze _ _ _) $$ Hown with ⟨#Hfg, #Hv⟩
+  imodintro
+  iframe Hfg
+  isplitl []
+  · rw [← gateValue_CompactHashCheck]
+    iapply Hv
+    ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
+  · rw [← gateValue_LeaseCheckpoint]
+    iapply Hv
+    ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
+
+end own
 
 end EtcdGrove
 end Perennial

@@ -69,7 +69,10 @@ theorem StartMemberAuth.wp_proof
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls
   letI : MemStorReg GF := ⟨γ.reg⟩
