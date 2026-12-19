@@ -42,7 +42,7 @@ def warnKind : ReqKind → Bool
   | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest | .leasePrimary
   | .authEnable | .authDisable | .authStatus | .authUserAdd | .authUserDelete | .authUserChangePassword
   | .authUserGrantRole | .authUserRevokeRole | .authRoleAdd | .authRoleGrantPermission
-  | .authRoleRevokePermission | .authRoleDelete => true
+  | .authRoleRevokePermission | .authRoleDelete | .alarm => true
   | _ => false
 
 /-- `rqOk`'s kinds but the grant are `warnKind`s. -/
@@ -101,7 +101,8 @@ abbrev warnLend.law : Prop :=
   PbCodecOk (pbAuthUserGrantRoleRespC (GF := GF)) ∧ PbCodecOk (pbAuthUserRevokeRoleRespC (GF := GF)) ∧
   PbCodecOk (pbAuthRoleAddRespC (GF := GF)) ∧ PbCodecOk (pbAuthRoleGrantPermissionRespC (GF := GF)) ∧
   PbCodecOk (pbAuthRoleRevokePermissionRespC (GF := GF)) ∧ PbCodecOk (pbAuthRoleDeleteRespC (GF := GF)) ∧
-  PbCodecOk (pbAuthenticateRespC (GF := GF))
+  PbCodecOk (pbAuthenticateRespC (GF := GF)) ∧
+  AlarmResponse.PbModelSize.specOwned (GF := GF) (hG := hG)
 
 /-- **What the warnings take of the reply `resp`, lending `P`** (the Warn specs' premise): the nil
 interface, or a `*T` holding `l`, nil or with a `Size` triple lending `P`. -/
@@ -209,7 +210,7 @@ theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E
     ar ↦□ v ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
       warnLent v.Resp' iprop(revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o) := by
   obtain ⟨hSz, hPut, hDel, hRange, hTxn, hCmp, -, hRev, hAE, hAD, hAS, hUA, hUD, hUC, hUG, hUR, hRA,
-    hRG, hRR, hRD, -⟩ := hW
+    hRG, hRR, hRD, -, hAl⟩ := hW
   by_cases hn : ar = null
   · subst hn
     simp only [dispatchResult, _root_.or_true, eq_self_iff_true, ↓reduceIte]
@@ -391,6 +392,28 @@ theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E
       iexists crev
       iframe Hrr
       ipureintro; exact Hcr
+  case alarm =>
+    -- (#98 Alarm GET) the owned reply, lent whole
+    iintro ⟨#Har, Hrv, %Hn, %v', #Hv', ⟨%r, %hr, Hresp⟩, HeI⟩
+    ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
+    subst e
+    iunfold alarmGetResp at Hresp
+    iexists (EtcdPb.alarmRespOwnC r alarmGetRespC)
+    isplitl [Hresp]
+    · iexact Hresp
+    isplitl []
+    · rw [hr.1]; iapply warnRespOk_sized _ _ _ (txn.sizeOk_alarmRespOwn hAl r _)
+    iintro Hresp
+    iframe Hrv
+    isplitr
+    · ipureintro; exact Hn
+    iexists v
+    iframe Har HeI
+    iexists r
+    isplitr
+    · ipureintro; exact hr
+    iunfold alarmGetResp
+    iexact Hresp
   case compaction =>
     iintro ⟨#Har, Hrv, %Hn, %v', #Hv', ⟨%rp, %hr, Hc⟩, HeI⟩
     ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
@@ -626,7 +649,7 @@ theorem warnRespOk_authnOut (hW : warnLend.law (GF := GF) (hG := hG)) (γa : aut
     authnOut (GF := GF) γa n resp err ⊢ authnOut γa n resp err ∗
       □ warnRespOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #resp)
         iprop(True) := by
-  obtain ⟨hSz, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hAu⟩ := hW
+  obtain ⟨hSz, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hAu, -⟩ := hW
   have hro := warnRespOk_roC hSz pbAuthenticateRespC hAu etcdserverpb.AuthenticateResponse.ty rfl resp
   simp only [pbAuthenticateRespC_roC] at hro
   unfold authnOut

@@ -747,6 +747,10 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
   | .authStatus => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthStatusResponse.ty) #r ∧
         (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) r err)
+  -- (#98 Alarm GET, 2026-12-19) an alarm read (`rqOk` admits only `GET`): the store's empty answer, owned
+  | .alarm => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #r ∧ err = GoInterface.nil⌝ ∗
+      alarmGetResp r)
   | _ => iprop(True)
 
 /-- **Without an error the answer does not depend on the trace** (only a compaction's error arm
