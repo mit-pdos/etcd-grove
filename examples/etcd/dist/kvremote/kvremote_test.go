@@ -2,6 +2,7 @@ package kvremote
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/anishathalye/porcupine"
+	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.uber.org/zap"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -109,6 +111,54 @@ func TestOneMember(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if r := Orch(nodes, oneMemberOps(t), time.Minute); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v", r)
+	}
+}
+
+// TestOneMemberNS is TestOneMember with the kv workload's client machines (NodeNS: two of each kind
+// of wrapper, Namespaced): porcupine says Ok, and a client without the wrapper finds every key under
+// Namespace (none outside, some inside).
+func TestOneMemberNS(t *testing.T) {
+	name := fmt.Sprintf("kvremotens%d", os.Getpid()%100000)
+	walarea.Reset(t, name)
+	base := 21000 + 10*rand.IntN(1000)
+	peer, cl := fmt.Sprintf("127.0.0.1:%d", base), fmt.Sprintf("127.0.0.1:%d", base+1)
+	s, err := etcdstart.StartServer(name, peer, cl, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	if err := etcdstart.Serve(s, cl); err != nil {
+		t.Fatal(err)
+	}
+	var nodes []string
+	for c := 0; c < 4; c++ {
+		a := fmt.Sprintf("127.0.0.1:%d", base+2+c)
+		nodes = append(nodes, a)
+		go NodeNS(c, a, []string{cl})
+	}
+	time.Sleep(200 * time.Millisecond)
+	if r := Orch(nodes, oneMemberOps(t), time.Minute); r != porcupine.Ok {
+		t.Fatalf("porcupine: %v", r)
+	}
+	cli, err := etcdstart.NewClients([]string{cl}, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	count := func(key, end string) int64 {
+		resp, err := cli.Get(context.Background(), key, clientv3.WithRange(end), clientv3.WithCountOnly())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.Count
+	}
+	if n := count("\x00", Namespace) + count(NamespaceEnd, "\x00"); n != 0 {
+		t.Fatalf("%d keys outside the namespace", n)
+	}
+	if n := count(Namespace, NamespaceEnd); n == 0 {
+		t.Fatalf("no key under the namespace")
+	} else {
+		t.Logf("%d keys under %q", n, Namespace)
 	}
 }
 

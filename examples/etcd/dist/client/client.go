@@ -20,9 +20,10 @@
 // relied on for safety (the model accepts its options and does nothing).
 //
 // Keys (Q1, review F1): each workload writes only under its own prefix, and no two workloads write
-// one key: kv's keys are txnlin's (k0, k1, k2; its List ranges over [k, l)), auth's and authLease's
-// are package auth's (a/..., c/..., z/...: they run alone), and the others' prefixes below start
-// with none of a, c/, k, z. A workload whose check reads the store's revisions as its own (kv,
+// one key: kv's keys are txnlin's (k0000 to k1023; its List ranges over [k, l)), which land under
+// kvremote.Namespace (ns/: its client machines see the store through etcd's namespace wrapper),
+// auth's and authLease's are package auth's (a/..., c/..., z/...: they run alone), and the others'
+// prefixes below start with none of a, c/, k, ns/, z. A workload whose check reads the store's revisions as its own (kv,
 // watch, cache, auth, authLease) runs beside none that writes keys (Lean: Compatible).
 //
 // Clients on separate machines (the plan's §2, the user's decision; stage D8): a workload with
@@ -151,7 +152,7 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 	}
 	switch w.Kind {
 	case deployment.KV:
-		return RunKV(nodes, w.Ops, ready)
+		return RunKV(eps, nodes, w.Ops, ready)
 	case deployment.Watch:
 		return RunWatch(eps, nodes, w.Ops, ready)
 	case deployment.Cache:
