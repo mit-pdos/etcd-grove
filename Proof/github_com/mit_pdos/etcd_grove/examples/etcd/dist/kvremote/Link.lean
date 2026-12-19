@@ -44,6 +44,14 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsShares
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeWith
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeNS
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.CallNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callRangeNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callPutNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callDelNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callTxnNs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Namespaced
 
 @[expose] public section
 
@@ -158,11 +166,53 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt r
   fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
     c addr eps epsL
 
-/-- The kv workload's client machine through the namespace wrapper, linked (etcd-grove#100). TEMP (ns100-wl):
-`sorry` until `NodeNS.wp_proof` lands. -/
+/-- TEMP (ns100-wl): `client/v3/namespace`'s `NewKV.spec`, until its proof (#100 H2c) is linked. -/
+theorem wp_NewKV_ns_TEMP : EtcdGrove.«namespace».NewKV.spec (GF := GF) (hG := hG) :=
+  sorry
+
+/-- TEMP (ns100-wl): the raw `*kv` is the view at the empty prefix (`client.kvViewRaw.law`), until its proof
+(owned decoded `KeyValue` keys; waits on coordinator-E's ruling). -/
+theorem kvViewRaw_law_TEMP : EtcdGrove.client.kvViewRaw.law (GF := GF) (hG := hG) :=
+  sorry
+
+theorem wp_Namespaced : Namespaced.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.Namespaced.wp_proof wp_NewKV_ns_TEMP
+
+theorem wp_callRange_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.callRange_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.callRange_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_rangeOpts EtcdGrove.etcd_txnlin.wp_kvsFrom
+
+theorem wp_callPut_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.callPut_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.callPut_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_putOpts EtcdGrove.etcd_txnlin.wp_failOf
+
+theorem wp_callDel_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.callDel_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.callDel_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_delOpts
+
+theorem wp_callTxn_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.callTxn_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.callTxn_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_topTx EtcdGrove.etcd_txnlin.wp_cmpsFor
+    EtcdGrove.etcd_txnlin.wp_opsOf EtcdGrove.etcd_txnlin.wp_txnRes EtcdGrove.etcd_txnlin.wp_failOf
+
+theorem wp_call_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.call_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.call_ns.wp_proof wp_callRange_ns wp_callPut_ns wp_callDel_ns wp_callTxn_ns
+
+theorem wp_Call_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.Call_ns.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.Call_ns.wp_proof wp_call_ns
+
+/-- The kv workload's client machine through the namespace wrapper, linked (etcd-grove#100), over the two
+TEMP holes above (`wp_NewKV_ns_TEMP`, `kvViewRaw_law_TEMP`). -/
 theorem wp_NodeNS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     NodeNS.specWith (GF := GF) (hG := hG) (kvNodePreNsL (GF := GF) (ρ := ρ) kvAll) :=
-  sorry
+  NodeNS.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClientsO wp_Namespaced wp_Codec wp_Call_ns
+    (fun _ => EtcdGrove.remote.wp_ServeClient) kvViewRaw_law_TEMP kvAll
 
 end linkedNode
 

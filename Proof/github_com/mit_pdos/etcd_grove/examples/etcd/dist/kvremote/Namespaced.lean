@@ -33,7 +33,7 @@ theorem kvViewAt_cast {v : GoInterfaceOk} {p q : GoString} (h : p = q) (γ : KVN
     (dup : Bool) : kvViewAt (GF := GF) v p γ wl dup ⊢ kvViewAt (GF := GF) v q γ wl dup := by
   subst h; exact .rfl
 
-theorem Namespaced.wp_proof (wp_NewKV : NewKV.spec (GF := GF) (hG := hG)) :
+theorem Namespaced.wp_proof (wp_NewKV : «namespace».NewKV.spec (GF := GF) (hG := hG)) :
     Namespaced.spec (GF := GF) (hG := hG) := by
   intro c v γ wl dup
   wp_start as #Hv
