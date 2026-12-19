@@ -78,6 +78,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem wp_newClientDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients
 
+/-- RunMaint constructs a client for each endpoint and retains its Maintenance object. -/
+theorem wp_newMaintenanceClientDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] : newClient.maintSpec (GF := GF) (hG := hG) :=
+  newClient.wp_proofMaint zap.NewNop.wp_proof
+    (etcdstart.NewClients.wp_proofMaint (clientv3.New.wp_proofMaint client.v3.wp_newClient)
+      grpc.WithNoProxy.wp_proof)
+
 /-- **`RunLeaseRead`, linked** (lease mode `none`), at `Client_LeaseLeases_dist` and
 `Client_LeaseTimeToLive_dist`. -/
 theorem wp_RunLeaseRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG := hG) :=

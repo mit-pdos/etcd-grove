@@ -4,7 +4,7 @@ counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
+public import Proof.go_etcd_io.etcd.client.v3.InvMaintenance
 
 @[expose] public section
 
@@ -22,16 +22,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `NewMaintenance(c)` of a client `New` builds (its connection, call options, configuration and
-logger, read-only: `clientCoreAt`): a fresh `*maintenance` (`api := &maintenance{...}; return api`,
-`maintenance.go:114`), which `New` stores in the client's `Maintenance` field. (Sweep repairs 1, B5,
-2026-11-08: until then some value; `CheckClient`'s guard, `checkClientOk`, names it.) -/
+/-- The primary stub uses the existing connection and call options. The
+dial closure creates a new stub for a single endpoint when called. -/
 abbrev NewMaintenance.spec : Prop :=
-  ∀ (c : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ clientCoreAt c }}
+  ∀ (c conn : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+    clientCoreAt c ∗ clientKVAtS c conn }}
     (App (Val (@! go_etcd_io.etcd.client.v3.NewMaintenance)) (Val #c))
-  {{ (v : GoInterface), RET #v; ⌜∃ mp : Loc, mp ≠ null ∧
-      v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp⌝ }}
+  {{ (v : GoInterface), RET #v; ∃ mp : Loc, ⌜mp ≠ null ∧
+      v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp⌝ ∗
+    maintenanceObjS c mp conn }}
 
 end spec
 

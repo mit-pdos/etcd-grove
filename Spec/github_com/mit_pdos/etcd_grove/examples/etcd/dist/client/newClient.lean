@@ -8,6 +8,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Bas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVClientDist
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
+public import Proof.go_etcd_io.etcd.client.v3.InvMaintenance
 
 @[expose] public section
 
@@ -44,6 +45,22 @@ abbrev newClient.spec : Prop :=
         -- (F7 S5, 2026-11-26) the anonymous client: no token, user or password (`NewClients`')
         ∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg ∗
           ⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝) ∨
+        ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
+/-- The maintenance workload dials each member separately. A successful construction also
+provides access to the maintenance API at that member. -/
+abbrev newClient.maintSpec : Prop :=
+  ∀ (eps : GoSlice) (ep : GoString) (V : WEnv GF),
+  threadBound GF ≤ 2 ^ 30 → plainEndpoint ep → (∀ b ∈ ep, passthroughByteOk b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+      levelTok 0 ∗ eps ↦*□ [ep] }}
+    (App (Val (@! client.newClient)) (Val #eps))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
+      ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl [ep] V ∗
+        clientTokAt cl [ep] (fun _ => iprop(False)) ∗ clientNoProxy cl ∗
+        (∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg ∗
+          ⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝) ∗
+        isMaintenanceClient cl ep) ∨
         ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
 end spec

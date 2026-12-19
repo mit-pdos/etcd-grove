@@ -890,9 +890,9 @@ theorem v3.wp_NewAuth :
     EtcdGrove.NewAuth.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewAuth.wp_proof v3.wp_RetryAuthClient
 
-theorem v3.wp_NewMaintenance :
+theorem v3.wp_NewMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.NewMaintenance.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.NewMaintenance.wp_proof v3.Client.wp_GetLogger v3.wp_RetryMaintenanceClient
+  EtcdGrove.NewMaintenance.wp_proof v3.Client.wp_GetLogger v3.Client.wp_Dial v3.wp_RetryMaintenanceClient
 
 theorem credentials.wp_NewPerRPCCredentialBundle :
     EtcdGrove.credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG) :=

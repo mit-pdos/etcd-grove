@@ -27,13 +27,19 @@ theorem RetryMaintenanceClient.wp_proof (wp_NewMaintenanceClient : NewMaintenanc
   intro cl conn
   wp_start
   wp_auto
-  wp_apply wp_NewMaintenanceClient as %v ⟨%ac, %Hv, -⟩
+  wp_apply wp_NewMaintenanceClient as %v ⟨%ac, %Hv, #Hcc⟩
   subst Hv
   wp_alloc r as Hr
+  iStructNamed Hr
+  ipersist mc
   wp_auto
   iapply HΦ
   iexists r
-  ipureintro; rfl
+  isplitl []
+  · ipureintro; rfl
+  iunfold retryMaintenanceAt
+  iexists ac
+  iframe #
 
 end proof
 

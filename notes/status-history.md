@@ -21820,3 +21820,4 @@ are unchanged. RealCheck stays the diagnostic until then.
 - 2026-12-18 (**#92 monitor pin**. Updated the etcd fork to a49521940 to protect the periodic backend read across snapshot installation.)
 - 2026-12-18 (**#92 peer replies**. A JSON object or array with no trailing bytes has no proper prefix that scans successfully. Proved a common committed prefix covers independently observed header and compaction revisions.)
 - 2026-12-18 (**#92 peer hash comparison**. CorruptionCheck.peer_comparison compares hashes across member-local KV names and returns a common read-barrier bound for the two peer observations.)
+- 2026-12-18 (**#92 hash comparison**. Exported the pure MVCC HashModel for CorruptionHash with SnapImage private. The VM checked the peer comparisons and the JSON container prefix proof. The handler still needs to supply the compared revision and compaction bounds.)

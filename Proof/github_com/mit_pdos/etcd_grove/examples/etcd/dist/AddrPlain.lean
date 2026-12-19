@@ -245,6 +245,17 @@ theorem addrOk_addrFits {a : GoString} (h : Net.addrOk a = true) : etcdstart.add
   have : (go!"http://").length = 7 := rfl
   omega
 
+/-- Deployment host and port bytes survive parsing in the path of an
+etcd resolver target, including the per-member Maintenance dial. -/
+theorem addrOk_passthroughBytes {a : GoString} (h : Net.addrOk a = true) :
+    ∀ b ∈ a, passthroughByteOk b := by
+  intro b hb
+  rcases addrOk_bytes h b hb with hc | hd | hn
+  · left; omega
+  · unfold passthroughByteOk; omega
+  · simp only [Net.isDigit, Bool.and_eq_true, decide_eq_true_eq] at hn
+    left; omega
+
 end etcd_dist
 end EtcdGrove
 end Perennial
