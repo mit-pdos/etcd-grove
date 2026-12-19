@@ -23,6 +23,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WithTimeoutWeak
+public import Perennial.Spec.context.Background
 
 @[expose] public section
 
@@ -142,7 +143,8 @@ theorem EtcdServer.getPeerHashKVs.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
-    (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
+    (hZError : zap.Error.spec (GF := GF) (hG := hG))
+    (hBg : _root_.Perennial.context.Background.spec (GF := GF) (hG := hG)) :
     EtcdServer.getPeerHashKVs.spec (GF := GF) (hG := hG) := by
   intro s cl lg U cid me et tm rt Hk rev
   wp_start as ⟨#Hcci, #Hclf, #Hrc, #Hcid, #Hme, #Hlgf, #Hlgok, Hrd, #Hrtf, #Hrt, #Het, #Htm, #Hpeers⟩
@@ -214,7 +216,212 @@ theorem EtcdServer.getPeerHashKVs.wp_proof
   rotate_left
   · exact Hf.elim
   wp_auto
-  sorry
+  wp_apply (hLogger s lg) $$ [Hrd] as ⟨-, Hrd⟩
+  · iframe; iframe #
+  try wp_auto
+  try wp_func_lits
+  try wp_auto
+  -- the client: `clientAt`, its `CheckRedirect` etcd's (`redirLastOk`), as `RenewHTTP`'s proof
+  ihave #Phttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
+  · iPkgInit
+  ihave #Hhi := net.http.httpInit_access $$ Phttp
+  iunfold net.http.httpInit at Hhi
+  iunfold EtcdGrove.errorsNewVar at Hhi
+  icases Hhi with ⟨%xu, #Hxu, -⟩
+  ipersist «$r0»
+  ihave #Hcl : (∃ cr, http.clientAt «$r0_ptr» rt (W64 0) cr ∗ http.redirLastOk cr : IProp GF) $$ []
+  · iexists _
+    isplitl
+    · iunfold http.clientAt
+      rw [show (W64 0 : w64) = 0 from rfl,
+        show (zero_val _root_.Perennial.net.http.CookieJar : GoInterface) = GoInterface.nil from rfl]
+      iexact «$r0»
+    · iunfold http.redirLastOk
+      imodintro
+      iintro %r %via %Φr HΦr
+      wp_auto
+      iapply HΦr
+      iexact Hxu
+  icases Hcl with ⟨%cr, #Hcli, #Hredir⟩
+  ipersist cc
+  ipersist lg
+  ipersist rev
+  ihave Hnil : (slice.nil ↦* ([] : List Loc) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  ihave Hncap : (ownSliceCap Loc slice.nil (DFrac.own 1) : IProp GF) $$ []
+  · iapply ownSliceCap_nil
+  wp_apply (wp_slice_for_range_brk _ psl ps (DFrac.own 1) _
+    (fun _ => iprop(∃ (rsl : GoSlice) (ls : List Loc) (x : peerInfo),
+      resps_ptr ↦ rsl ∗ rsl ↦* ls ∗ ownSliceCap Loc rsl (DFrac.own 1) ∗ p_ptr ↦ x ∗
+      ([∗list] l ∈ ls, hkvPeerEntry U me Hk rev l)))
+    iprop(⌜False⌝)) $$ Hps [resps p Hnil Hncap]
+  · iexists slice.nil, [], _
+    iframe
+    rw [BigSepL.bigSepL_nil.to_eq]
+    itrivial
+  · imodintro
+    iintro %j %pi %hpi ⟨%rsl, %ls, %x0, resps, Hrs, Hrcap, p, Hents⟩
+    ihave #Hpi := BigSepL.bigSepL_lookup hpi $$ Hpok
+    iunfold gphPeerOk at Hpi
+    icases Hpi with ⟨%us, #Heps, %Hus⟩
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hrl := ownSlice_len _ _ _ $$ Hrs
+    wp_auto
+    by_cases he : pi.eps'.len = W64 0
+    · rw [decide_eq_true he]
+      wp_auto
+      ileft
+      isplitr
+      · ipureintro; right; rfl
+      iexists rsl, ls, pi
+      iframe
+    rw [decide_eq_false he]
+    wp_auto
+    wp_apply (wp_slice_for_range_brk _ pi.eps' us DFrac.discard _
+      (fun i => iprop(∃ (e : GoInterface) (y : GoString),
+        lastErr_ptr ↦ e ∗ (⌜i = 0⌝ ∨ (⌜e ≠ GoInterface.nil⌝ ∗ hkvErrOk e)) ∗ ep_ptr ↦ y ∗
+        resps_ptr ↦ rsl ∗ rsl ↦* ls ∗ ownSliceCap Loc rsl (DFrac.own 1) ∗
+        ([∗list] l ∈ ls, hkvPeerEntry U me Hk rev l) ∗ p_ptr ↦ pi))
+      iprop(∃ (e : GoInterface) (y : GoString) (rsl' : GoSlice) (ls' : List Loc),
+        lastErr_ptr ↦ e ∗ ep_ptr ↦ y ∗
+        resps_ptr ↦ rsl' ∗ rsl' ↦* ls' ∗ ownSliceCap Loc rsl' (DFrac.own 1) ∗
+        ([∗list] l ∈ ls', hkvPeerEntry U me Hk rev l) ∗ p_ptr ↦ pi ∗ ⌜ls'.length = ls.length + 1⌝))
+      $$ Heps [lastErr ep resps Hrs Hrcap Hents p]
+    · iexists _, _
+      iframe
+      ileft; ipureintro; rfl
+    · imodintro
+      iintro %i %ep %hep ⟨%e, %y, lastErr, Hle, ep, resps, Hrs, Hrcap, Hents, p⟩
+      wp_auto
+      wp_apply hBg
+      wp_apply (hReqT (structFieldRef EtcdServer go!"Cfg" s) et tm) as %tmo -
+      · iframe #
+      wp_apply (v3rpc.wp_WithTimeout_weak _root_.Perennial.context.backgroundCtxVal
+          { Values := ∅, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) } tmo true)
+        as %cctx %γc %cancel %dl ⟨-, -, #Hcancel, #Hcctx, #Hcfld, #Hccause⟩
+      · simp only [↓reduceIte]
+        itrivial
+      ihave #Hcvf := v3rpc.withTimeoutWeak_valueFrom _ _ $$ Hcfld
+      ihave #Hnet : http.netCtxOk cctx $$ []
+      · iapply http.netCtxOk_of_netCtxOkC
+        isplitl []
+        · iPkgInit
+        iapply http.netCtxOkC_from
+        isplitl []
+        · iexact Hcvf
+        iunfold http.netCtxOkC
+        isplitl []
+        · iapply (_root_.Perennial.context.ctxValue_background _)
+        isplitl []
+        · iapply (_root_.Perennial.context.ctxValue_background _)
+        · iapply (_root_.Perennial.context.ctxValue_background _)
+      ihave #Hde := v3rpc.ctxDoneErr_of_child $$ Hcctx
+      wp_apply (hID cl cid) $$ []
+      · iframe #
+      obtain ⟨⟨k, hk⟩, hidme⟩ := Hus
+      ihave #Hpe := Hpeers
+      iunfold hkvPeersOk at Hpe
+      ihave #Hpe := Hpe $$ %k %us %ep %(⟨hk, List.mem_of_getElem? hep⟩ : U k = some us ∧ ep ∈ us)
+      icases Hpe with ⟨%host, %P, %Hhp, #Hpa⟩
+      obtain ⟨hurl, hhost, hcl⟩ := Hhp
+      wp_apply (hHBR cctx _ cid «$r0_ptr» rt cr ep host rev P Hk hurl hhost hcl) $$ [] as %rp %err Hres
+      · iframe #
+      wp_apply Hcancel
+      icases Hres with (⟨%Herr, Hrc⟩ | ⟨⟨%Hrp, %Hne⟩, #Herr⟩)
+      · subst Herr
+        wp_auto
+        wp_apply (wp_slice_literal (V := Loc) [«$sl0_ptr»])
+        isplitr
+        · ipureintro; rfl
+        iintro %sl1 ⟨Hsl1, -⟩
+        wp_apply (wp_slice_append (V := Loc) rsl ls _ [«$sl0_ptr»] (DFrac.own 1))
+          $$ [$Hrs $Hrcap $Hsl1] as %rsl2 ⟨Hrs, Hrcap, -⟩
+        iright
+        isplitr
+        · ipureintro; rfl
+        iexists _, _, rsl2, ls ++ [«$sl0_ptr»]
+        iframe
+        isplitl [«$sl0» Hrc]
+        · iapply BigSepL.bigSepL_singleton.2
+          iunfold hkvPeerEntry
+          iexists { peerInfo' := pi, resp' := rp, err' := GoInterface.nil }, us
+          iframe
+          iframe #
+          isplitr
+          · ipureintro; exact ⟨⟨k, hk⟩, hidme⟩
+          ileft
+          iframe
+          ipureintro; rfl
+        ipureintro; simp
+      · cases err with
+        | nil => exact absurd rfl Hne
+        | ok ei =>
+          simp only
+          wp_auto
+          wp_apply (hMemberID s me) $$ []
+          · iframe #
+          wp_apply (hIDString me) as %str -
+          wp_apply hZString as %f0 -
+          wp_apply hZInt64 as %f1 -
+          wp_apply hZString as %f2 -
+          wp_apply hZError as %f3 -
+          wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0, f1, f2, f3])
+          isplitr
+          · ipureintro; rfl
+          iintro %fsl ⟨-, -⟩
+          wp_auto
+          wp_apply (hWarn lg _ _) $$ []
+          · iframe #
+          ileft
+          isplitr
+          · ipureintro; left; rfl
+          iexists _, _
+          iframe
+          iright
+          iframe #
+          ipureintro; simp
+    iintro (⟨%e, %y, lastErr, Hle, ep, resps, Hrs, Hrcap, Hents, p⟩ |
+      ⟨%e, %y, %rsl', %ls', lastErr, ep, resps, Hrs, Hrcap, Hents, p, %Hl'⟩)
+    · icases Hle with (%Hz | ⟨%Hne, #Herr⟩)
+      · exfalso; apply he; rw [Hz] at Hel; word
+      wp_auto
+      wp_apply (wp_slice_literal (V := Loc) [«$sl0_ptr»])
+      isplitr
+      · ipureintro; rfl
+      iintro %sl1 ⟨Hsl1, -⟩
+      wp_apply (wp_slice_append (V := Loc) rsl ls _ [«$sl0_ptr»] (DFrac.own 1))
+        $$ [$Hrs $Hrcap $Hsl1] as %rsl2 ⟨Hrs, Hrcap, -⟩
+      ileft
+      isplitr
+      · ipureintro; left; rfl
+      iexists rsl2, ls ++ [«$sl0_ptr»], pi
+      iframe
+      iapply BigSepL.bigSepL_singleton.2
+      iunfold hkvPeerEntry
+      iexists _, us
+      iframe
+      iframe #
+      isplitr
+      · ipureintro; exact Hus
+      iright
+      iframe #
+      ipureintro; exact ⟨rfl, Hne⟩
+    · ihave %Hrl' := ownSlice_len _ _ _ $$ Hrs
+      wp_auto
+      have hneq : rsl.len ≠ rsl'.len := by intro h; rw [h] at Hrl; omega
+      rw [decide_eq_false hneq]
+      wp_auto
+      ileft
+      isplitr
+      · ipureintro; left; rfl
+      iexists rsl', ls', pi
+      iframe
+  iintro (⟨%rsl, %ls, %x, resps, Hrs, Hrcap, p, Hents⟩ | %Hf)
+  rotate_left
+  · exact Hf.elim
+  wp_auto
+  iapply HΦ
+  iframe
 
 end proof
 
