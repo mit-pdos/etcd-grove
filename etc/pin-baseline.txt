@@ -167,13 +167,6 @@ cs etcd_dist.Serve_dist.wp_proof .enable via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .genTokenPrefix via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .info via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .invalidateUser via etcd_dist.Serve_dist.spec
-interp-reach etcd_dist.Serve_dist.wp_proof http.netErrRaw
-interp-reach etcd_dist.Serve_dist.wp_proof http.reqCtxRaw
-interp-reach etcd_dist.Serve_dist.wp_proof http.reqRestRaw
-interp-reach etcd_dist.Serve_dist.wp_proof http.reqStreamRaw
-interp-reach etcd_dist.Serve_dist.wp_proof http.respCloserRaw
-interp-reach etcd_dist.Serve_dist.wp_proof http.respReaderOpq
-interp-reach etcd_dist.Serve_dist.wp_proof http.transportOkRaw
 cs etcd_dist.Watch_dist.wp_proof .? via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .BatchTx via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Build via etcd_dist.Watch_dist.spec

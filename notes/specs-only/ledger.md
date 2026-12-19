@@ -62110,3 +62110,50 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
+
+### 2026-12-19, #94 interp-reach (servedist), zeldovich-proving-2 (helper A), `Serve_dist`: the lease reader side without the peers' round tripper (`etcd_dist.Serve_dist.wp_proof`) (branch `p2-servedist/2026-12-19`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`, `Serve_dist.spec` (the axiom in
+`Proof/.../etcd/dist/ServeDist.lean`).
+
+Defect: not false; pin gate G-6 `interp-reach`, the seven rows `interp-reach etcd_dist.Serve_dist.wp_proof
+http.{netErrRaw,reqCtxRaw,reqRestRaw,reqStreamRaw,respCloserRaw,respReaderOpq,transportOkRaw}` left by the pinH entry
+of 2026-12-16 ("`Serve_dist`: the process fact for the peer control"). The precondition's `memberUpL`/`memberUpOnL`
+hold the member's lease part `etcdstart.srvLeaseRd s E m`, i.e. `lease.srvInv`/`lease.srvInvAt`, whose first conjunct is
+the server's peer round tripper `srvPeerRt s` (`peerRt ↦□ rt ∗ transport.peerRtOk rt`), and `transport.peerRtOk` reaches
+the seven opaques through `http.roundTripperOk` (`transportOk`, `reqStream`, `netErr`, `respReader`, `respCloser`,
+`reqOwn`/`reqRest`, `reqCtxBg`/`reqCtx`).
+
+Evidence:
+- The δ-closure walk (`/shared/tmp/ps2/servedist/reach2.out`, ClosHit over `ServeDist` at `eac7befca8b`): every
+  path from the axiom to the seven goes through `srvLeaseRd → lease.srvInvAt → srvPeerRt → transport.peerRtOk`
+  (or through `Serve_dist.spec`'s default `PC := srvPeerCtl`, an `optParam` in its type, which the gate does not walk);
+  with `srvPeerRt` and `srvPeerCtl` cut, none is reached.
+- The table `etcdSvc`/`etcdSvcW`/`etcdSvcOn` (`S2Interim.lean`) has no `LeaseKeepAlive` entry: its lease entries are
+  `LeaseGrant`, `LeaseRevoke` (auth on), `LeaseLeases`, `LeaseTimeToLive`. The only proved consumer of `srvPeerRt` in
+  `Serve`'s handlers is the keep-alive's renewal contract (`v3rpc.raftLeaseRenew_of_server`, `ServerLeaseRead.lean`,
+  over `EtcdServer.LeaseRenew.spec`), i.e. `LeaseServer.LeaseKeepAlive` (etcd at the pin `a49521940`,
+  `server/etcdserver/api/v3rpc/lease.go:136`) → `EtcdServer.LeaseRenew` → `leasehttp.RenewHTTP(cctx, id, lurl,
+  s.peerRt)` (`server/etcdserver/v3_server.go:489, 554`): a method no client can call at a `Serve_dist` address.
+- `LeaseTimeToLive`'s follower path also uses `s.peerRt` (`v3_server.go:653`, `leasehttp.TimeToLiveHTTP`), but its
+  contract, the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk` (`Proof/.../etcdserver/ImplOk.lean`,
+  statement `EtcdServer.leaseTimeToLive.spec`), takes no `srvPeerRt`: the narrowed `Serve_dist` assumes nothing of the
+  round tripper beyond what that axiom already does. The other uses of `s.peerRt` are off `Serve`'s handlers:
+  `PromoteMember` (`server.go:1524, 1547`, the Cluster service: no table entry), `getMembersVersions`
+  (`adapters.go:69`, `cluster_util.go:147`: the version monitor `Start` runs) and `getPeerHashKVs` (`corrupt.go:456,
+  471`: the corruption checker). `s.peerRt` is written once, by `NewServer` (`server.go:279, 340`).
+
+Change (implemented on `p2-servedist/2026-12-19`, not landed): `memberUpL`/`memberUpOnL` (`MemberLessor.lean`) take a
+lease slot `LR : Loc → apply.AEnv GF → lease.Mode → IProp GF` (default `fun s E m => srvLeaseRd s E m`, depending on no earlier argument; every other use unchanged),
+`Serve_dist.spec` a function `LR` (default the same, `etcdstart.srvLeaseRd`); the new `etcdstart.srvLeaseRdN s E m`
+is `srvLeaseRd` without `srvPeerRt` (the lessor's reader side and pool, its mode, its first snapshot, empty or at mode
+`none`); the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` and `LR := srvLeaseRdN`. The old
+statement stays the theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvLeaseRd_N`, `memberUpL_LR_mono`,
+`memberUpOnL_LR_mono` beside pinH's `PC` lemmas). Polarity: a weaker precondition (the axiom claims more), true of Go by
+the evidence above. No top-level statement changes; no axiom, `sorry` or `native_decide` added.
+
+Closure of the top-level statements (coordinator-E's condition, #98 7859890894): see the branch's review (the
+`etcd_robust`, `etcd_robust_nocrash`, `k8s_robust` walks); if `Serve_dist.wp_proof` or a changed definition is in one
+of their trust closures, the change also needs Frans's/Upamanyu's approval.
+
+Decision: pending coordinator-E.

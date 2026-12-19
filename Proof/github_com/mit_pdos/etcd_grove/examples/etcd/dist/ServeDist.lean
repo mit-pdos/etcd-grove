@@ -134,9 +134,21 @@ definitions at the depth it did before (one abbreviation more shifts every `--de
 The narrowed precondition claims more (coordinator-E #94 7789025684 accepts it on this evidence): `Serve` builds
 the client gRPC server, whose handlers never call the raft transport (the peer routes are `PeerServe_dist`'s); the
 proved `Serve_dist.servesOff_law_holds` reads only the member id from the peer control; and the old statement follows by
-`memberUpL_PC_mono`/`memberUpOnL_PC_mono` from `srvPeerCtl_procOk`. -/
+`memberUpL_PC_mono`/`memberUpOnL_PC_mono` from `srvPeerCtl_procOk`.
+
+(etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date, "`Serve_dist`: the lease reader side without the
+peers' round tripper") Also at the lease slot `LR := etcdstart.srvLeaseRdN`: the member's lease part without the server's
+peer round tripper `srvPeerRt` (`peerRt ↦□ rt ∗ transport.peerRtOk rt`, whose `http.roundTripperOk` reached net/http's
+seven sealed client predicates `transportOkRaw`, `reqStreamRaw`, `netErrRaw`, `respReaderOpq`, `respCloserRaw`,
+`reqRestRaw`, `reqCtxRaw` through definitions, the pin gate's last `interp-reach` rows of this axiom). The narrowed
+precondition claims more, and is true of Go: the round tripper is used by `Serve`'s handlers only to forward a follower's
+lease renewal (`LeaseKeepAlive` → `EtcdServer.LeaseRenew` → `leasehttp.RenewHTTP(…, s.peerRt)`, etcd at the pin
+`a49521940` `server/etcdserver/api/v3rpc/lease.go:136`, `server/etcdserver/v3_server.go:489, 554`; in the proofs
+`raftLeaseRenew_of_server`), and the table has no `LeaseKeepAlive` entry; a follower's `LeaseTimeToLive` forwards over it
+too (`v3_server.go:653`), but its contract, the axiom `EtcdServer.leaseTimeToLive.implOk`, takes no round-tripper fact.
+The old statement follows by `memberUpL_LR_mono`/`memberUpOnL_LR_mono` from `srvLeaseRd_N` (`Serve_dist.wp_proof_lit`). -/
 axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.spec (GF := GF) (hG := hG)
-    (PC := fun s γn id => iprop(∃ γd, srvProcOk γn s id γd))
+    (PC := fun s γn id => iprop(∃ γd, srvProcOk γn s id γd)) (LR := fun s E m => etcdstart.srvLeaseRdN s E m)
 
 end proof
 

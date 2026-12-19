@@ -3,7 +3,9 @@
 "`Serve_dist`: the process fact for the peer control"). The axiom `Serve_dist.wp_proof` states `Serve_dist.specN`,
 whose member holds its process fact `∃ γd, srvProcOk γn s mid γd` where `Serve_dist.spec`'s holds the peer control
 `srvPeerCtl γn s mid`; the peer control gives the process fact (`etcdstart.srvPeerCtl_procOk`), so `Serve_dist.spec`
-follows, the precondition weakened (`etcdstart.memberUpL_PC_mono`, `memberUpOnL_PC_mono`). Linking (CLAUDE.md,
+follows, the precondition weakened (`etcdstart.memberUpL_PC_mono`, `memberUpOnL_PC_mono`). (#94 interp-reach servedist,
+2026-12-19) Likewise the lease slot: `specN`'s member holds `etcdstart.srvLeaseRdN` where `Serve_dist.spec`'s holds
+`srvLeaseRd` (`srvLeaseRd_N`, `memberUpL_LR_mono`, `memberUpOnL_LR_mono`). Linking (CLAUDE.md,
 "Import tiers"): it applies an axiom of a proof module.
 -/
 module
@@ -28,15 +30,20 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- The member of `Serve_dist.spec`'s precondition gives `Serve_dist.specN`'s (the peer control's process fact). -/
+/-- The member of `Serve_dist.spec`'s precondition gives `Serve_dist.specN`'s (the peer control's process fact; since
+2026-12-19 also the lease part without the peers' round tripper, `srvLeaseRd_N`). -/
 theorem memberUpIf_procOk (b : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName) :
     (if b then etcdstart.memberUpOnL s ρ E₀ lg γn mid γa m γl else etcdstart.memberUpL s ρ E₀ lg γn mid m γl) ⊢
       (if b then etcdstart.memberUpOnL s ρ E₀ lg γn mid γa m γl (PC := iprop(∃ γd, srvProcOk γn s mid γd))
-        else etcdstart.memberUpL s ρ E₀ lg γn mid m γl (PC := iprop(∃ γd, srvProcOk γn s mid γd))) := by
+          (LR := fun s E m => etcdstart.srvLeaseRdN s E m)
+        else etcdstart.memberUpL s ρ E₀ lg γn mid m γl (PC := iprop(∃ γd, srvProcOk γn s mid γd))
+          (LR := fun s E m => etcdstart.srvLeaseRdN s E m)) := by
   cases b
-  · exact etcdstart.memberUpL_PC_mono s ρ E₀ lg γn mid m γl (etcdstart.srvPeerCtl_procOk γn s mid)
-  · exact etcdstart.memberUpOnL_PC_mono s ρ E₀ lg γn mid γa m γl (etcdstart.srvPeerCtl_procOk γn s mid)
+  · exact (etcdstart.memberUpL_PC_mono s ρ E₀ lg γn mid m γl (etcdstart.srvPeerCtl_procOk γn s mid)).trans
+      (etcdstart.memberUpL_LR_mono s ρ E₀ lg γn mid m γl _ fun E => etcdstart.srvLeaseRd_N s E m)
+  · exact (etcdstart.memberUpOnL_PC_mono s ρ E₀ lg γn mid γa m γl (etcdstart.srvPeerCtl_procOk γn s mid)).trans
+      (etcdstart.memberUpOnL_LR_mono s ρ E₀ lg γn mid γa m γl _ fun E => etcdstart.srvLeaseRd_N s E m)
 
 /-- **`Serve_dist.spec`**, the interim axiom's statement until 2026-12-16, from `Serve_dist.wp_proof`
 (`Serve_dist.specN`; see the file header). -/
