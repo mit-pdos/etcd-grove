@@ -25,6 +25,7 @@ for `OpenSnapshotBackend`).
 -/
 module
 
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.PkgInit
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
@@ -159,15 +160,15 @@ abbrev rafthttpInit : IProp GF :=
     EtcdGrove.errorsNewVar errMemberRemoved
       go!"the member has been permanently removed from the cluster" ∗
     -- (2026-10-23) the pipeline's metric vectors (`metrics.go`), with their label names
-    (∃ v : Loc, globalAddr receivedBytes ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
-    (∃ v : Loc, globalAddr recvFailures ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
-    (∃ v : Loc, globalAddr sentBytes ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
-    (∃ v : Loc, globalAddr sentFailures ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
+    (∃ v : Loc, globalAddr receivedBytes ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"From"]⌝) ∗
+    (∃ v : Loc, globalAddr recvFailures ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"From"]⌝) ∗
+    (∃ v : Loc, globalAddr sentBytes ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"To"]⌝) ∗
+    (∃ v : Loc, globalAddr sentFailures ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"To"]⌝) ∗
     -- (2026-10-23, rafthttp stage 4d) the peer status's metric vectors (`metrics.go`)
     (∃ v : Loc, globalAddr activePeers ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"Local", go!"Remote"]⌝) ∗
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) v [go!"Local", go!"Remote"]⌝) ∗
     (∃ v : Loc, globalAddr disconnectedPeers ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"Local", go!"Remote"]⌝) ∗
+      ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"Local", go!"Remote"]⌝) ∗
     -- (2026-10-23, rafthttp stage 5b) the stream writer's heartbeat period's base (`peer.go`,
     -- translated): `DefaultConnReadTimeout`, five seconds, read-only for good (tests change it)
     globalAddr ConnReadTimeout ↦□ (W64 5000000000) ∗
@@ -183,7 +184,7 @@ abbrev rafthttpInit : IProp GF :=
     -- (2026-10-23, rafthttp stage 6c) the probers' round-trip histogram (`metrics.go`), read-only
     -- for good (`AddPeer` hands it to the prober); (#94 N batch, 2026-12-15) with its label names,
     -- which `addPeerToProber`'s spec takes
-    (∃ v : Loc, globalAddr rttSec ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
+    (∃ v : Loc, globalAddr rttSec ↦□ v ∗ ⌜EtcdGrove.prometheus.histVecOk (GF := GF) v [go!"To"]⌝) ∗
     -- (2026-10-24, rafthttp stage 6e) the cells of the errors `checkPostResponse` returns, which
     -- tell them from `errMemberRemoved` (`errVarCell`; D19k)
     EtcdGrove.errVarCells [(errIncompatibleVersion, go!"incompatible version"),
@@ -199,20 +200,20 @@ abbrev rafthttpInit : IProp GF :=
     EtcdGrove.errVarCells [(errStopped, go!"stopped")] ∗
     -- (2026-10-24, rafthttp stage 7d) the snapshot sender's and handler's metric vectors
     -- (`metrics.go`), with their label names
-    (∃ v : Loc, globalAddr snapshotSend ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
+    (∃ v : Loc, globalAddr snapshotSend ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"To"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotSendInflights ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) v [go!"To"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotSendFailures ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
+      ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"To"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotSendSeconds ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"To"]⌝) ∗
-    (∃ v : Loc, globalAddr snapshotReceive ↦□ v ∗ ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
+      ⌜EtcdGrove.prometheus.histVecOk (GF := GF) v [go!"To"]⌝) ∗
+    (∃ v : Loc, globalAddr snapshotReceive ↦□ v ∗ ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"From"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotReceiveInflights ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) v [go!"From"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotReceiveFailures ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
+      ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"From"]⌝) ∗
     (∃ v : Loc, globalAddr snapshotReceiveSeconds ↦□ v ∗
-      ⌜EtcdGrove.prometheus.vecLabels v [go!"From"]⌝) ∗
+      ⌜EtcdGrove.prometheus.histVecOk (GF := GF) v [go!"From"]⌝) ∗
     -- (2026-10-24, rafthttp stage 7d) the snapshot sender's response-read timeout
     -- (`snapshot_sender.go`, untranslated): some duration, read-only for good
     (∃ d : time.Duration, globalAddr snapResponseReadTimeout ↦□ d) ∗
@@ -378,7 +379,7 @@ its `Start` is the trust boundary, `Spec/go_etcd_io/etcd/pkg/v3/traceutil/Tracer
 and the error variables (`srvErrVars`). -/
 abbrev srvReqInit : IProp GF :=
   iprop((∃ hv : Loc, globalAddr requestDurationSec ↦□ hv ∗
-      ⌜EtcdGrove.prometheus.vecLabels hv [go!"type", go!"success"]⌝) ∗
+      ⌜EtcdGrove.prometheus.histVecOk (GF := GF) hv [go!"type", go!"success"]⌝) ∗
     (∃ c : GoInterfaceOk, globalAddr proposalsFailed ↦□ GoInterface.ok c ∗
       go_etcd_io.etcd.server.v3.storage.mvcc.counterSpec c) ∗
     (∃ g : GoInterfaceOk, globalAddr proposalsPending ↦□ GoInterface.ok g ∗
@@ -412,8 +413,8 @@ abbrev srvRaftInit : IProp GF :=
     -- the construction's metrics (unit N4, 2026-10-17: `NewServer`'s `addFeatureGateMetrics(…,
     -- serverFeatureEnabled)` and `serverID.With(…)`): two fixed gauge vectors
     (∃ gv : Loc, globalAddr serverFeatureEnabled ↦□ gv ∗
-      ⌜EtcdGrove.prometheus.vecLabels gv [go!"name", go!"stage"]⌝) ∗
-    (∃ gv : Loc, globalAddr serverID ↦□ gv ∗ ⌜EtcdGrove.prometheus.vecLabels gv [go!"server_id"]⌝) ∗
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"name", go!"stage"]⌝) ∗
+    (∃ gv : Loc, globalAddr serverID ↦□ gv ∗ ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"server_id"]⌝) ∗
     -- (D19r (C), 2026-10-18) the raft status's mutex over its function (`raft.go`; the raft
     -- wrapper's `rnRaftStatusOk`), allocated and initialized by the package's initializer
     (∃ γm, sync.isMutex γm (globalAddr raftStatusMu) iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)))
@@ -443,7 +444,7 @@ abbrev srvApplyLoopInit : IProp GF :=
     (∃ c : GoInterfaceOk, globalAddr learnerPromoteSucceed ↦□ GoInterface.ok c ∗
       go_etcd_io.etcd.server.v3.storage.mvcc.counterSpec c) ∗
     (∃ hv : Loc, globalAddr learnerPromoteFailed ↦□ hv ∗
-      ⌜EtcdGrove.prometheus.vecLabels hv [go!"Reason"]⌝) ∗
+      ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) hv [go!"Reason"]⌝) ∗
     -- (prove-ps2-srvgoroutines, 2026-11-24) `monitorFileDescriptor`'s gauges (`Set`)
     (∃ g : GoInterfaceOk, globalAddr fdUsed ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     (∃ g : GoInterfaceOk, globalAddr fdLimit ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗

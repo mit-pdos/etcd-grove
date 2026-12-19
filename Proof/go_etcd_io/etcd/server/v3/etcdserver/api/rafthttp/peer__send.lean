@@ -76,10 +76,10 @@ local macro "send_drop" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %lsl2 ⟨Hlsl2, -⟩
   (try wp_auto)
-  wp_apply hWLV vSF _ [go!"To"] [ids] _ $$ [Hlsl2] as %c2 ⟨%ci2, %Hci2, #Hcnt2, -⟩
+  wp_apply HSFl _ [ids] _ $$ [Hlsl2] as %c2 ⟨%ci2, %Hci2, #Hcnt2, -⟩
   · iframe; iframe #
     ipureintro
-    refine ⟨HSFl, by simp, fun v hv => ?_⟩
+    refine ⟨by simp, fun v hv => ?_⟩
     simp only [List.mem_singleton] at hv
     subst hv; exact utf8Valid_of_ascii _ (Hids ▸ types.idStr_ascii _)
   subst Hci2

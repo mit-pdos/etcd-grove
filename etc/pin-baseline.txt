@@ -11,7 +11,6 @@ cs bootstrap.wp_proofOne .String via bbolt.logArgOk
 cs bootstrap.wp_proofOne .Unwrap via bootOkK
 closure bootstrap.wp_proofOne *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofOne go.uber.org/zap.getMessage
-interp-reach bootstrap.wp_proofOne prometheus.vecLabels
 dyn bootstrap.wp_proofRestart .?
 cs bootstrap.wp_proofRestart .Error via bbolt.logArgOk
 cs bootstrap.wp_proofRestart .Error via bootOkRK
@@ -20,7 +19,6 @@ cs bootstrap.wp_proofRestart .String via bbolt.logArgOk
 cs bootstrap.wp_proofRestart .Unwrap via bootOkRK
 closure bootstrap.wp_proofRestart *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofRestart go.uber.org/zap.getMessage
-interp-reach bootstrap.wp_proofRestart prometheus.vecLabels
 dyn bootstrap.wp_proofUnserved .?
 cs bootstrap.wp_proofUnserved .Error via bbolt.logArgOk
 cs bootstrap.wp_proofUnserved .Error via bootOkK
@@ -32,7 +30,6 @@ cs bootstrap.wp_proofUnserved .Unwrap via bootOkK
 cs bootstrap.wp_proofUnserved .Unwrap via bootstrap.clientGetQ
 closure bootstrap.wp_proofUnserved *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proofUnserved go.uber.org/zap.getMessage
-interp-reach bootstrap.wp_proofUnserved prometheus.vecLabels
 dyn bootstrap.wp_proof_dist .?
 cs bootstrap.wp_proof_dist .Error via bbolt.logArgOk
 cs bootstrap.wp_proof_dist .Error via bootOkK
@@ -44,7 +41,6 @@ cs bootstrap.wp_proof_dist .Unwrap via bootOkK
 cs bootstrap.wp_proof_dist .Unwrap via bootstrap.clientGetQ
 closure bootstrap.wp_proof_dist *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proof_dist go.uber.org/zap.getMessage
-interp-reach bootstrap.wp_proof_dist prometheus.vecLabels
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
 cs etcd_dist.RequestProgress_dist.wp_proof .? via etcd_dist.RequestProgress_dist.spec
@@ -178,7 +174,6 @@ interp-reach etcd_dist.Serve_dist.wp_proof http.reqStreamRaw
 interp-reach etcd_dist.Serve_dist.wp_proof http.respCloserRaw
 interp-reach etcd_dist.Serve_dist.wp_proof http.respReaderOpq
 interp-reach etcd_dist.Serve_dist.wp_proof http.transportOkRaw
-interp-reach etcd_dist.Serve_dist.wp_proof prometheus.vecLabels
 cs etcd_dist.Watch_dist.wp_proof .? via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .BatchTx via etcd_dist.Watch_dist.spec
 cs etcd_dist.Watch_dist.wp_proof .Build via etcd_dist.Watch_dist.spec
@@ -443,6 +438,9 @@ cs grpc.Server.Serve.wp_proof .SetStatus via trace.isSpan
 cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
 interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
 interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
+dyn leasehttp.RenewHTTP.wp_proof .Error
+dyn leasehttp.RenewHTTP.wp_proof .Is
+dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 cs otelgrpc.NewServerHandler.implOk .AddEvent via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .End via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .IsRecording via trace.isSpan
@@ -450,4 +448,3 @@ cs otelgrpc.NewServerHandler.implOk .RecordError via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .SetAttributes via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .SetStatus via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .Value via context.foreignCtxValue
-interp-reach storage.NewBackendQuota.wp_proof prometheus.vecLabels

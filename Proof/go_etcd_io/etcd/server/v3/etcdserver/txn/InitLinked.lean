@@ -36,6 +36,10 @@ public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Dec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogramVec
+public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__With
+public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
@@ -163,6 +167,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"version", go!"op", go!"success"])); isplitr; (· ipureintro; rfl); iintro %sapplySec ⟨SapplySec, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogramVec.wp_proof _ _ _ _ _ _ _ [go!"version", go!"op", go!"success"] _ _ _ (by rfl) (by decide) (by decide) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ [$SapplySec $BapplySec] as %vapplySec ⟨#LapplySec, #NapplySec⟩
+  ihave #KapplySec : ⌜EtcdGrove.prometheus.histVecOk (GF := GF) vapplySec [go!"version", go!"op", go!"success"]⌝ $$ []
+  · icases LapplySec with %LapplySec; ipureintro; exact EtcdGrove.prometheus.histVecOk_of EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof LapplySec
   try wp_auto
   -- translated initializer of rangeSec))
   try wp_auto
@@ -171,6 +177,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"success"])); isplitr; (· ipureintro; rfl); iintro %srangeSec ⟨SrangeSec, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogramVec.wp_proof _ _ _ _ _ _ _ [go!"success"] _ _ _ (by rfl) (by decide) (by decide) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ [$SrangeSec $BrangeSec] as %vrangeSec ⟨#LrangeSec, #NrangeSec⟩
+  ihave #KrangeSec : ⌜EtcdGrove.prometheus.histVecOk (GF := GF) vrangeSec [go!"success"]⌝ $$ []
+  · icases LrangeSec with %LrangeSec; ipureintro; exact EtcdGrove.prometheus.histVecOk_of EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof LrangeSec
   try wp_auto
   -- the translated init.«0»
   wp_func_call

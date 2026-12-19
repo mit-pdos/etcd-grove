@@ -60702,6 +60702,52 @@ Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; 
 
 Decision: approved coordinator-E #94 7844330556 (the shape); the split of `NewProber`'s post (`newProberOk`, the deviation above) for coordinator-E's confirmation
 
+### 2026-12-18, #94 interp9, zeldovich-proving-2: the metric-vector package facts state the vector's method facts, not `prometheus.vecLabels`; `rafthttp.addPeerToProber`'s premise likewise (branch `p2-interp9/2026-12-18`)
+
+Spec: the package facts `membershipInit` (`Proof/.../api/membership/PkgInit.lean`), `rafthttpInit`, `srvReqInit`,
+`srvRaftInit`, `srvApplyLoopInit` (`Proof/.../etcdserver/BaseApply.lean`), `applyInit` (`apply/Base.lean`), `txnInit`
+(`txn/Base.lean`), etcdserver's `currentVersion`/`currentGoVersion` conjuncts (`etcdserver/Init.lean`, `etc/gen-init.py`), and
+v3rpc's two (`api/v3rpc/Base.lean`); `rafthttp.addPeerToProber.spec`/`implSpec` (`Spec/.../rafthttp/addPeerToProber.lean`,
+`Proof/.../rafthttp/ImplOk.lean`).
+
+Defect: not false; the pin gate's G-6 `interp-reach` (coordinator-E #94 7776002453 ruling 1): `bootstrap.wp_proof{One,Restart,
+Unserved,_dist}` and `storage.NewBackendQuota.wp_proof` reach the interpreted sealed opaque `prometheus.vecLabels` only through
+the `isPkgInit` instance chain, into package facts stating `⌜vecLabels v ls⌝` of their metric-vector globals, and have no
+witness (one would be a proof of `bootstrap`, of `NewBackendQuota`). `vecLabels` cannot be given a definition instead: it ties
+a pointer to the label names in that vector's descriptor (client_golang v1.24.1 `vec.go`, `hashLabelValues`:
+`validateLabelValues(vals, len(m.desc.variableLabels.names)-len(m.curry))`), which no pure fact about a `Loc` states; any pure
+reading (its interpretation `v ≠ nil ∧ labelNamesOk ls` included) makes `CounterVec/GaugeVec/HistogramVec.WithLabelValues.implOk`
+false of Go (a 2-label vector, `ls` of length 1, a 1-value call: panics).
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/interp9/reach1.out`, `.ireach/Reach.lean` of pinH): the definitions naming
+`vecLabels` in the five axioms' closures are exactly the package facts above (`NewBackendQuota`: `membershipInit` only, through
+storage → schema → membership); the facts are used only to call the vector's `WithLabelValues`/`With` (the specs'
+premise).
+
+Change: new defs module `Proof/github_com/prometheus/client_golang/prometheus/VecOk.lean`: `counterVecOk v ls`,
+`gaugeVecOk v ls`, `histVecOk v ls`, pure (`Prop`): the vector's `WithLabelValues` triple (for a gauge vector also `With`'s)
+at `v` with the label names `ls` fixed, the premise `labelValuesOk ls vs` (`labelMapOk ls M`), the post of that method's spec;
+laws `*VecOk_of` (from the method's spec, `vecLabels v ls → *VecOk v ls`). Each fact's `⌜vecLabels v ls⌝` becomes
+`⌜*VecOk v ls⌝` (still pure, so every destructuring keeps its shape); the initializer proofs (`etc/gen-init.py`'s `promvec`,
+etcdserver's own) derive it from the constructor's post by the law at the method's proved spec; the consumers call the fact
+where they called the spec with `vecLabels`. `addPeerToProber`'s premise `vecLabels h ["To"]` becomes `histVecOk h ["To"]`
+(spec, implSpec, witness; `Transport.AddPeer_core` passes the fact's). Polarity: the facts are implied by the old ones under the
+methods' specs (the laws). `*VecOk` occurs only inside package facts (the bodies of the packages' `isPkgInit` instances)
+and `addPeerToProber`'s premise. `isPkgInit` does occur positively in axioms (18 by the mechanical walk on os-createtemp:
+`bootstrap` through `bootOk`→`wal.bootOk`→`walOpenedH`→`storage.walOpen`→`WalFs.walShPers`, the `*_dist` client structures,
+`rangeStream`/`leaseTimeToLive` through `isServerReadM`→`isMvcc`), but a positive `isPkgInit` asserts only what the proved
+generated `wp_initialize'` (`InitLinked`) establishes, here through the `*VecOk_of` laws at the methods' proved specs; so no
+axiom produces a `*VecOk` fact that no proof does (the producer argument; an earlier textual walk claiming no positive
+`isPkgInit` was wrong, coordinator-E #94 7844774936): true of Go, the facts being what client_golang's vectors do (the methods' specs, `vec.go`, `counter.go:283`,
+`gauge.go:237,249`, `histogram.go:1263`); `addPeerToProber` (etcd `server/etcdserver/api/rafthttp/probing_status.go:41-58`) hands `rttSecProm` only to the
+`monitorProbingStatus` goroutine (`:57`), which only calls `rttSecProm.WithLabelValues(id).Observe(s.SRTT().Seconds())`
+(`:92`): one value for the one label, then `Observe`, what `histVecOk h ["To"]` gives. No axiom, `sorry` or top-level statement added or changed (the axioms'
+statements change only through the facts). The 4 grpc rows (`Invoke`/`Serve` × `grpc{Req,Rep}ModelOf`) are not addressed: see
+#94 7843968665.
+
+Decision: design approved, coordinator-E on #94 7844001254 (with: the `axiom` skill's check of the new
+`addPeerToProber` text; the review lists the CHANGED fingerprints and the walk of the positive `*VecOk` occurrences). Fingerprints (16) and the 7 stale pin lines approved,
+coordinator-E #94 7844774936, with the producer argument above in place of the textual walk.
 ### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B1 `b.db`'s fourth quarter and the generation pin are `defragMu`'s resource (`defragRes`, `defragMuOk` in `isBackend`); B2 the mark back to `Option Data` (branch `defrag-2abis/2026-12-18`; items B1, B2 of "what 2a leaves open")
 
 - **Specs.** The definitions `defragRes` (moved from `DefragOk.lean` to `InvBackend.lean`, `True` before), `defragMuOk`

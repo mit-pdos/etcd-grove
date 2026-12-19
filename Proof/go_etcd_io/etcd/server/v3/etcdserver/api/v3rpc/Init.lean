@@ -74,6 +74,7 @@ public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.google_golang_org.grpc.status.Init
 public import Perennial.Proof.sync.RWMutexGuard
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ErrMapInit
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes

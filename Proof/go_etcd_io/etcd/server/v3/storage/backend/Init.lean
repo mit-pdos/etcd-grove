@@ -40,6 +40,7 @@ public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Proof.syscall.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 
