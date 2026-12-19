@@ -212,7 +212,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     (hFin : backend.backend.finishDefrag.spec (GF := GF) (hG := hG))
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.defragBlocking.spec (GF := GF) (hG := hG) := by
-  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path J j h
+  intro hT hR γ P W Pk Pkh Sv Pr Hk md U b qo path J j h
   wp_start as ⟨#HbS, #Hcmt, #Htag, Hopen, Hwb1, Hwb2, Hres, Hpath, #Hbf, Hdir⟩
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · iunfold dfgDir at Hdir
@@ -336,7 +336,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     wp_apply Hgs
     try wp_auto
     iapply HΦ
-    ihave Hpath := dfPathC_out γ md _ J $$ Hpath
+    ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hres Hpath
     iexists h'
     iunfold dfgDir
@@ -562,7 +562,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     try wp_auto
     iapply HΦ
     ihave Hopn := db_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
-    ihave Hpath := dfPathC_out γ md _ J $$ Hpath
+    ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hpath
     isplitl [Hopn Hcls]
     · iunfold bOpen; iframe Hopn Hcls
@@ -586,10 +586,10 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     subst hpd
     try wp_auto
     -- the path claim, and the temporary name `bn` other than the backend's `bn0`
-    icases dfPathC_claim γ md (child d bn0) J $$ Hpath with ⟨%qp, Hpq, Hpback⟩
+    icases dfPathC_claim γ md (child d bn0) J U $$ Hpath with ⟨%qp, Hpq, Hpback⟩
     imod db_name_ne γ.db Rr d bn bn0 _ j J qp hb hbn0 $$ Hsh Hpd Hbn Hpq with ⟨%hne, Hpd, Hbn, Hpq⟩
     ihave Hpq := Hpback $$ Hpq
-    rw [dfPathC_eq γ md (child d bn0) J]
+    rw [dfPathC_eq γ md (child d bn0) J U]
     -- the temporary file's name, whole (`nameAtFQ`), at halves of the directory's spine and call permission
     ihave Hpd := (show osPathS (GF := GF) Rr d (DFrac.own qd) j ⊢
         osPathS Rr d (DFrac.own (qd.half + qd.half)) j by rw [Qp.half_add_half]) $$ Hpd
@@ -601,7 +601,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       iframe Hosinv Hsh Hpd2 Hcp2 Hbn
       ipureintro; exact ⟨rfl, hbnok, hbit, hfit⟩
     -- (#92 landing 2b-3 stage 3b) `finishDefrag` in the backend's mode
-    wp_apply (hFin γ P W Pk Pkh Pr Hk md b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νd false
+    wp_apply (hFin γ P W Pk Pkh Pr Hk md U b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νd false
         (child d bn) (child d bn0) now sz1 su1 R0 cm wg
         iprop(rtRes γ P rt 1 ∗ ∃ (db' : Loc) (st' : BSess), sync.ownMutex γ.mu (muOf t) ∗
           batchPhys γ P b t db' st' ∗ batchGhostAt γ P st' true ∗

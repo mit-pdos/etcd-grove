@@ -23,9 +23,10 @@ Pre, in the backend's mode `md`, at the file extension's instances (with `FsNoEr
   `defragRes`: landing 2a-bis, B1; the batch lock's and `b.mu`'s writer's quarters of `genCur` at `none` are, the
   latter, the guard's eighth and `defragRes`'s eighth, joined by the caller);
 - the path claim on `dbp` by the mode (`dfPath`): plain, the whole claim (`bPathQ γ.db dbp 1 J`, with `inoCur`'s
-  other half); crash, code's half of it and the caller's hook (`dfHookK`, `DefragHook.lean`: its update at the
+  other half); crash, code's half, the permit `U` and the caller's hook (`dfHookK`, `DefragHook.lean`: its update at the
   rename onto `dbp`, which with the caller's `inoHold` exchanges the current file's quarters for the renamed file and
-  gives the caller the old one, and its step at the reopen, its half of the claim lent to bbolt's crash `Open`);
+  gives the caller the old one, the settlement of that receipt at the durable name after directory sync, and
+  the loan of its half of the claim to bbolt's crash `Open` that returns `U`);
 - the temporary database, closed by no one else, its whole writer right, its committed data `Dc` (the copy's
   post), its file `it` at `tdbp` (`nameAtFQ`: the whole claim, the name fits), `tdbp`'s directory `dbp`'s;
 - the transactions' fields as the keep-open stop left them (the batch transaction's field, the shared read
@@ -37,7 +38,7 @@ Pre, in the backend's mode `md`, at the file extension's instances (with `FsNoEr
   fields: what the caller's lock state is rebuilt from).
 Post: `nil`, `Q`, the options back, `b.db` at the new generation: `b.mu`'s whole guard (`bmGuard γ.db b 1`) and
 `defragMu`'s resource (`defragRes`) re-established at it (2a-bis, B1; the mark is not the swap's since B2), the open
-flag's quarter, the path claim on `dbp` (now naming the renamed file; `dfPathOut`: the mode's fraction of it) and the
+flag's quarter, the path claim on `dbp` (now naming the renamed file; `dfPathOut`: the mode's fraction and, in crash mode, the returned permit) and the
 free name `tdbp`. In crash mode the old database is closed through the commit invariant's swapping case (`swap_closeK`),
 the temporary one synced and closed durable, and the reopen hands bbolt's new record to the case (`swap_reopenK`,
 `swap_liveK`). Lean-first (no Rocq counterpart).
@@ -81,7 +82,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [FsNoErrAll] [ThreadBoundLe GF (2 ^ 30 - 1)]
     [ReceiptBoundLe GF (2 ^ 63)]
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) (md : BMode hlc GF) (b t rt bo tmpdb tx0 : Loc) (dqo : DFrac) (o : bbolt.OptsM)
+    (Hk : Data → IProp GF) (md : BMode hlc GF) (U : IProp GF) (b t rt bo tmpdb tx0 : Loc) (dqo : DFrac) (o : bbolt.OptsM)
     (gd : Gen) (Dc : Data) (J it : Ino) (γt : bbolt.BoltName) (νt : Nat) (st : Bool)
     (tdbp dbp : GoString) (now : _root_.Perennial.time.Time) (size1 sizeInUse1 : w64)
     (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp),
@@ -100,7 +101,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
       -- `b.db`, whole
       bF go!"db" b ↦{DFrac.own (bmQ 1)} gd.db ∗ bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} gd.db ∗
       -- the path claim, and in crash mode the caller's hook
-      dfPath γ md dbp J ∗
+      dfPath γ md dbp J U ∗
       -- the temporary database and its file
       bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt it ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 st ∗
       bbolt.boltStateV γt 1 Dc νt ∗ nameAtFQ tdbp 1 it ∗
@@ -116,7 +117,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (App (App (App (App (App (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"finishDefrag"))
       (Val #tmpdb)) (Val #tdbp)) (Val #dbp)) (Val #now)) (Val #size1)) (Val #sizeInUse1))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErrS bo dqo o md.tagOf.isSome ∗
-      dghostVar γ.opn (DFrac.own qn) false ∗ dfPathOut γ md dbp J ∗ fileFreeQ tdbp 1 ∗
+      dghostVar γ.opn (DFrac.own qn) false ∗ dfPathOut γ md dbp J U ∗ fileFreeQ tdbp 1 ∗
       bmGuard γ.db b 1 ∗ defragRes γ P b ∗ dghostVar γ.opn (DFrac.own ql) false }}
 
 end spec

@@ -167,7 +167,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     (hDuration : zap.Duration.spec (GF := GF) (hG := hG))
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) := by
-  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path J j h
+  intro hT hR γ P W Pk Pkh Sv Pr Hk md U b qo path J j h
   wp_start as ⟨#HbS, #Hcmt, #Htag, Hopen, Hwb1, Hwb2, Hwb3, Hlvl0, #Hrd, #Hko, Hres, Hpath, #Hbf, Hdir⟩
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · iunfold dfgDir at Hdir
@@ -255,7 +255,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hsrw $Hsr]
     try wp_auto
     iapply HΦ
-    ihave Hpath := dfPathC_out γ md _ J $$ Hpath
+    ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hlvl0 Hpath
     isplitl [Hdbr Hdg]
     · iunfold defragRes; iexists dbr; iframe Hdbr Hdg
@@ -412,7 +412,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     · iunfold srdRight; iexact Hmk
     try wp_auto
     iapply HΦ
-    ihave Hpath := dfPathC_out γ md _ J $$ Hpath
+    ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hpath
     isplitl [Hlt]
     · rw [← hgl]; iexact Hlt
@@ -640,7 +640,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     try wp_auto
     iapply HΦ
     ihave Hopn := nb_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
-    ihave Hpath := dfPathC_out γ md _ J $$ Hpath
+    ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hpath
     isplitl [Hopn Hcls]
     · iunfold bOpen; iframe Hopn Hcls
@@ -666,7 +666,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   subst hpd
   by_cases hbe : bn = bn0
   · subst hbe
-    icases dfPathC_claim γ md _ J $$ Hpath with ⟨%qp, HpQ, -⟩
+    icases dfPathC_claim γ md _ J U $$ Hpath with ⟨%qp, HpQ, -⟩
     iunfold bPathQ at HpQ
     isimp only [onFs_eq] at HpQ
     icases HpQ with ⟨%i1, -, HnJ⟩
@@ -692,7 +692,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   · unfold nameAtFQ; iexists Rr, d, bn, DFrac.own qd.half, j, qr.half, hb
     iframe Hosinv Hsh Hpd2 Hcp2 Hbn
     ipureintro; exact ⟨rfl, hbnok, hbit, hfit⟩
-  rw [dfPathC_eq γ md (child d bn0) J]
+  rw [dfPathC_eq γ md (child d bn0) J U]
   -- the resume, for `finishDefrag`'s: `kpOut`'s, at the buffer reset once more
   ihave HresQ : (∀ (db' : Loc) (nm' : DBNames) (txw txr : Loc) (cm' : GoMap) (wg' : Loc),
       ownDBN db' γ.db nm' Sk -∗ bDB γ db' -∗ txFOf t ↦ txw -∗ ownWTx txw nm' Sk Sk -∗ txDB txw nm' db' -∗
@@ -716,7 +716,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   · rw [hgkdb]; iexact Hdbr
   try wp_auto
   -- (#92 landing 2b-3 stage 3b) `finishDefrag` in the backend's mode
-  wp_apply (hFin γ P W Pk Pkh Pr Hk md b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νc false
+  wp_apply (hFin γ P W Pk Pkh Pr Hk md U b t rt bo tmpdb Loc.null DFrac.discard o gdk Sk J it γt νc false
       (child d bn) (child d bn0)
       now sz1 su1 R0 cm wg iprop(rtRes γ P rt 1 ∗ ∃ (db' : Loc) (st' : BSess), sync.ownMutex γ.mu (muOf t) ∗
         batchPhys γ P b t db' st' ∗ batchGhostAt γ P st' true ∗ ⌜freeOk P st' ∧ rbData P st'.S = rbData P st.S⌝)
