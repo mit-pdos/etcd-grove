@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 8520184614700237474
-axiom EtcdServer.monitorClusterVersions.implOk 10674736768954758147
-axiom EtcdServer.monitorStorageVersion.implOk 14035819188925979079
+axiom EtcdServer.monitorClusterVersions.implOk 11061945786633168519
+axiom EtcdServer.monitorStorageVersion.implOk 4780355974484792835
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -188,13 +188,13 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
-axiom txn.WarnOfExpensiveRequest.implOk 10215856138750025848
-axiom txn.WarnOfFailedRequest.implOk 1063736105082833722
+axiom txn.WarnOfExpensiveRequest.implOk 11207204026430538492
+axiom txn.WarnOfFailedRequest.implOk 7048850165113825854
 axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 10137978188784104086
+axiom v3rpc.logUnaryRequestStats.implOk 8797451936461456410
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom wait.Jitter.implOk 12862567208245482866

@@ -24,10 +24,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 15435516752113751619
-axiom EtcdServer.monitorClusterVersions.implOk 10674736768954758147
-axiom EtcdServer.monitorStorageVersion.implOk 14035819188925979079
-axiom EtcdServer.rangeStream.implOk 2426361933558218493
+axiom EtcdServer.leaseTimeToLive.implOk 13777608782992530959
+axiom EtcdServer.monitorClusterVersions.implOk 11061945786633168519
+axiom EtcdServer.monitorStorageVersion.implOk 4780355974484792835
+axiom EtcdServer.rangeStream.implOk 11743296511810307689
 axiom RangeRequest.String.implOk 7398795719732340372
 axiom auth.authStore.AuthInfoFromTLS.implOk 11077521689310296739
 axiom auth.newTokenProviderJWT.implOk 572739719613899816
@@ -105,8 +105,8 @@ axiom storage.NewBackendQuota.wp_proof 881046196502010122
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
-axiom txn.WarnOfExpensiveRequest.implOk 10215856138750025848
-axiom txn.WarnOfFailedRequest.implOk 1063736105082833722
+axiom txn.WarnOfExpensiveRequest.implOk 11207204026430538492
+axiom txn.WarnOfFailedRequest.implOk 7048850165113825854
 axiom txnRequestStringer.String.implOk 9637639645844757451
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
