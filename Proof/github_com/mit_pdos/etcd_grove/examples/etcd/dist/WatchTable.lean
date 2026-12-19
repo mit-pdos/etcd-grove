@@ -95,7 +95,7 @@ theorem tblWLaws_zero [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (hT : V.T 
     cases hauth : Γ.auth
     · simp only [Bool.false_eq_true, ↓reduceIte]
       imodintro
-      ipureintro; rfl
+      ipureintro; simp
     · simp only [↓reduceIte]
       imod (authPubLbM_zero (GF := GF) (auth.AuthMode.on (Γ.au mid))) with #H0
       imodintro
