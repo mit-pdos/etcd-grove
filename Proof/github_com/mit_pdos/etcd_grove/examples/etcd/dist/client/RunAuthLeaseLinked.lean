@@ -68,6 +68,20 @@ theorem wp_reqCtxD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
   reqCtx.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_auth.metadata.wp_AppendToOutgoingContext
 
+/-- `Lease_TimeToLiveOn_dist`, linked: over the client's `TimeToLive` with the reply's keys kept
+(`lessor.TimeToLive.wp_keys`). -/
+theorem wp_TimeToLiveOnD [HasExt reflectExt] :
+    etcd_dist.authd.Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG) :=
+  etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof
+    (Perennial.EtcdGrove.lessor.TimeToLive.wp_keys Perennial.EtcdGrove.client.v3.wp_toLeaseTimeToLiveRequest
+      Perennial.EtcdGrove.client.v3.retryLeaseClient.wp_LeaseTimeToLive
+      Perennial.EtcdGrove.client.LeaseTimeToLiveResponse.wp_GetHeader Perennial.EtcdGrove.client.v3.wp_ContextError)
+
+/-- `Lease_LeasesOn_dist`, linked: over the client's `Leases`. -/
+theorem wp_LeasesOnD [HasExt reflectExt] :
+    etcd_dist.authd.Lease_LeasesOn_dist.spec (GF := GF) (hG := hG) :=
+  etcd_dist.authd.Lease_LeasesOn_dist.wp_proof Perennial.EtcdGrove.client.v3.lessor.wp_Leases
+
 /-- **The authLease workload's orchestrator, linked** (see the file header). -/
 theorem wp_RunAuthLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunAuthLease.spec (GF := GF) (hG := hG) :=
   RunAuthLease.wp_proof wp_newClientA wp_SetUpDist wp_barriersA wp_newUserClient
@@ -75,10 +89,9 @@ theorem wp_RunAuthLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG))
     (noAuth.wp_proof wp_reqCtxD refused.wp_proof WithAttachedKeys.wp_proof
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof etcd_dist.authd.Lease_RevokeOn_dist.wp_proof
-      etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof etcd_dist.authd.Lease_LeasesOn_dist.wp_proof)
+      wp_TimeToLiveOnD wp_LeasesOnD)
     (foreign.wp_proof wp_reqCtxD refused.wp_proof WithAttachedKeys.wp_proof
-      etcd_dist.authd.Lease_RevokeOn_dist.wp_proof etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof
-      etcd_dist.authd.Lease_LeasesOn_dist.wp_proof)
+      etcd_dist.authd.Lease_RevokeOn_dist.wp_proof wp_TimeToLiveOnD wp_LeasesOnD)
     (ownLease.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof)
     (absent.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
