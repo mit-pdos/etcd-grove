@@ -62,18 +62,6 @@ instance srvCheckFacts_persistent (s : Loc) (E : apply.AEnv GF) (dir : w64 → L
     (γk : KVNames) (γr : ReadNames) : Persistent (srvCheckFacts (GF := GF) s E dir γ γk γr) := by
   unfold srvCheckFacts; infer_instance
 
-/-- Five copies, one by one. -/
-theorem replicate5_split (P : IProp GF) : ([∗list] _x ∈ List.replicate 5 (), P) ⊢ P ∗ P ∗ P ∗ P ∗ P := by
-  have h : List.replicate 5 () = [(), (), (), (), ()] := rfl
-  rw [h]
-  iintro H
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H2, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H3, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H4, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨H5, -⟩
-  iframe H1 H2 H3 H4 H5
-
 /-- **`srvCorruptRes`, the fifth `lgMu` slot and the initial check, from `srvCorruptRaw`** (see the file header). -/
 theorem srvCorruptRes_of_raw
     (hH : adapterHash.law (GF := GF)) (hP : adapterPeer.law (GF := GF)) (hR : adapterRead.law (GF := GF))
@@ -90,14 +78,13 @@ theorem srvCorruptRes_of_raw
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrt, #Hrto⟩
   iunfold srvCorruptRaw at Hraw
-  icases Hraw with ⟨⟨%cm, %h, #Hcf, #Hck, Hcr, Hhs, Hlgs, Hbe, %tch, #Hcht⟩, ⟨%cl, %cid, #Hcl, #Hcd, #Hcid⟩,
+  icases Hraw with ⟨⟨%cm, %h, #Hcf, #Hck, Hcr, Hhs, Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hlg₅, Hbe, %tch, #Hcht⟩, ⟨%cl, %cid, #Hcl, #Hcd, #Hcid⟩,
     ⟨%lg, #Hlg, #Hzlg⟩, ⟨%me, #Hme⟩, ⟨%et, #Het⟩, ⟨%tm, #Htm⟩⟩
   iunfold srvClusterDir at Hcd
   icases Hcd with ⟨%U, #HU, %hU⟩
   ihave #Hpeers := Hpeers0 $$ %U %hU
   ihave #Hsh := Hstore $$ %h Hhs
   -- the five `lgMu` slots: four for `srvCorruptRes`, one for the initial check
-  icases replicate5_split (srvLgReader s) $$ Hlgs with ⟨Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hlg₅⟩
   -- the hasher's contracts at any thread resource, by the adapter laws
   ihave #HL : iprop(□ ∀ Tr : IProp GF,
       hasherHashOk (vocabTok (memberVocab γ γk γr iprop(emp)) (srvHashTok s E Tr)) (hasherOf s h) ∗
@@ -207,6 +194,43 @@ theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
   iintro ⟨-, Htok⟩
   iapply HQ
   iapply Hback $$ Htok
+
+
+/-- **The monitors' run configuration with the pool, the checks running** (#99 walx, 2026-12-19): from `NewServer`'s
+monitor configuration rows (`srvMonitorCfg`'s fields at `cfg`, the downgrade check and the WAL purge off, the
+corruption check's period not negative), the feature gate's `CompactHashCheck` answer, the serving level bound, the
+running monitors' resources and the serving stock: `srvMonitorsRun s E γr true`'s running case. -/
+theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
+    (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
+    (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hL : srvLevels (GF := GF)) :
+    srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ cfg.CorruptCheckTime' ∗
+      srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ cfg.DowngradeCheckTime' ∗
+      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
+      featureIs fg go!"CompactHashCheck" b ∗
+      srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
+      srvCorruptRes s E γr ∗ srvServeStock s E ⊢
+    srvMonitorsRun s E γr true := by
+  iintro ⟨#Hc, #Hd, #Hf, #Hfo, #Hm, Hres, Hstk⟩
+  iunfold srvMonitorsRun
+  iexists cfg.CorruptCheckTime', b
+  isplitr
+  · ipureintro; exact ht
+  iframe Hc
+  isplitr
+  · rw [← hd]; iexact Hd
+  isplitr
+  · iexists fg
+    rw [← hfg]
+    iframe Hf
+    rw [hfg]; iexact Hfo
+  isplitr
+  · rw [← hw]; iexact Hm
+  simp only [↓reduceIte]
+  iframe Hstk
+  iright
+  iframe Hres
+  ipureintro; exact hL
 
 end Perennial.EtcdGrove.CorruptionCheck
 
