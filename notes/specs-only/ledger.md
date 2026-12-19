@@ -62421,6 +62421,8 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Retain the concrete cause when wrapping errno and when
   formatting errors. Reuse the existing no-wrap formatting rule. Give
   clients that need only the original result its projection.
+### 2026-12-19, #98, retain the cause returned by CreateTemp (zeldovich-codex-1)
+
 - **Specs.** os.CreateTemp.spec, specWith and backend.createDefragTmpDB.
 - **Defect.** The output of the retry loop discarded the error fields
   needed for the later context checks.
