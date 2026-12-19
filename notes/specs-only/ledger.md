@@ -62130,3 +62130,17 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #98, retaining the alarm store through apply and snapshot (zeldovich-codex-1)
+
+- **Specs.** `srvObjsOn`, the snapshot walk and rest handoffs, and
+  `alarmApplyOk` in the server proof.
+- **Defect.** `NewAlarmStore` and `Recover` produce `alarmEmpty`. The server
+  immediately erased that fact via `alarmEmpty_beOn`. The GET arm's
+  `apply.isAlarmStore` needs an owned empty result under the actual `E.RO`,
+  including in a replacement generation.
+- **Change.** Keep the exact empty user half in `srvObjsOn`. Lend it under
+  `E.RO` at any rest state and return it at the same state via the store's
+  proved `Get`. The server never issues a writer for Activate or Deactivate.
+  Keep the general writable store contract at its own lens. No trusted
+  signature or baseline edits.
