@@ -59,6 +59,16 @@ theorem hypsSel (Hd : d.WellFormed)
     (himg : imgRestartSel.law (member c d bl i a) a.seams c d i (memberTickets c d bl i a) (memberSelInst c d bl i))
     -- (the one assumed input) the crash arm of `applySnapshot` at the selected instance, at every ticket mode
     (hSnapSel : snapSel.law a.seams (memberTickets c d bl i a) (memberSelInst c d bl i))
+    -- (#99 walx, 2026-12-19) the corruption checks (`newServer_law_image*`'s `hCC`, `hPeers`, `hStore`)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
@@ -72,7 +82,7 @@ theorem hypsSel (Hd : d.WellFormed)
     (by intros; rfl) hSnapSel
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
-    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hf
+    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hCC hPeers hStore hf
   start := hst
 end X04
 end member

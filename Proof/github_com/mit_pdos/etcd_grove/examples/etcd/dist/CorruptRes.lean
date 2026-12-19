@@ -232,6 +232,43 @@ theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   iframe Hres
   ipureintro; exact hL
 
+
+/-- **A producer's form with the initial check optional** (#99 walx, 2026-12-19; for a start whose `Exist` answer `rb`
+is not known): `srvCorruptRes`, the serving stock back, and the initial check as a wand over the stock, used only on a
+restart (`initCheck_post`). -/
+theorem srvCorruptRes_initCheckOpt (hL : corruptChecks.law (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
+      srvCorruptRes s E γr ∗ srvServeStock s E ∗
+      ∀ Q : IProp GF, srvServeStock s E -∗ (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
+  obtain ⟨hH, hP, hR, hI⟩ := hL
+  iintro ⟨#Hf, Hraw, Hstk⟩
+  icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
+  · iframe Hraw; iexact Hf
+  iframe Hres Hstk
+  iintro %Q Hstk HQ
+  icases srvServeStock_borrow s E $$ Hstk with ⟨Htok, Hback⟩
+  iapply Hic $$ [Hlg Htok] [HQ Hback]
+  · iframe Hlg Htok
+  iintro ⟨-, Htok⟩
+  iapply HQ
+  iapply Hback $$ Htok
+
+/-- **The start's post at an `Exist` answer `rb`** (#99): `false`, the row `Q` from the stock; `true`, the initial check
+with `Q` given back (`srvCorruptRes_initCheckOpt`'s wand). -/
+theorem initCheck_post (rb : Bool) (s : Loc) (E : apply.AEnv GF) (Q : IProp GF) :
+    srvServeStock s E ∗ (∀ Q : IProp GF, srvServeStock s E -∗ (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q) ∗
+      (srvServeStock s E -∗ Q) ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk s Q := by
+  iintro ⟨Hstk, Hic, HQ⟩
+  cases rb
+  · ileft
+    isplitr
+    · ipureintro; rfl
+    iapply HQ $$ Hstk
+  · iright
+    iapply Hic $$ Hstk HQ
+
 end Perennial.EtcdGrove.CorruptionCheck
 
 end

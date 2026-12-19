@@ -109,6 +109,21 @@ def W02.law (S : Seams) : Prop :=
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR S d π bl c i).FW L) cfg) →
     newServerFresh.law (ImgR.IB (realR S d π bl c i)) c d bl i
 
+/-- (#99 walx, 2026-12-19) **The corruption checks' laws at a member** (`X04.hyps`' `hCC`, `hPeers`, `hStore`): the
+adapter laws and `InitialCheck.spec`, every member's peer URLs serving the history's hash answers at any URL map tied to
+the directory (the peer plumbing's `hkvPeersOk_of_dir`), and the hash storage step (codex-1's, open). -/
+def Checks.law : Prop :=
+  ∀ (bl : List LogEntry) (c : ClusterNames) (d : Deployment), Ctx bl c d →
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF)) ∧
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk)) ∧
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+
 /-- **X04's open holes** (stage 1): the seams and the laws still unproved at the integrated head. The final
 landing builds one; nothing else may (no `instance`, no `axiom`). -/
 structure Holes where
@@ -116,6 +131,8 @@ structure Holes where
   walk : W06.law seamsX
   /-- W02. -/
   fresh : W02.law seamsX
+  /-- (#99) the corruption checks' laws. -/
+  checks : Checks.law
 
 /-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`, with `Hfips` threaded to W02). -/
 theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
@@ -126,6 +143,7 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
     (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR seamsX d π bl c i) c d bl i := by
   have hx : Ctx bl c d := ⟨Hd, Hcls, hb, he, hs, hfips⟩
   have hname := memberNameD_len d i Hd
+  obtain ⟨hCC, hPeers, hStore⟩ := H.checks bl c d hx
   exact X04.hyps c d bl i (inputs seamsX π bl c d i) Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i (inputs seamsX π bl c d i) hname,
      X04.restTransferD c d bl i (inputs seamsX π bl c d i) hname,
@@ -133,7 +151,7 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
        (fun _ _ _ => rfl) crashCoreF_law_holds,
      X04.walOpen c d bl i (inputs seamsX π bl c d i),
      X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
-    X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx)
+    X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx) hCC hPeers hStore
     (H.fresh π bl c d i hx (X04.create c d bl i (inputs seamsX π bl c d i)))
     (X04.start c d bl i (inputs seamsX π bl c d i)) crashCoreUF_law_holds crashCoreRF_law_holds
 

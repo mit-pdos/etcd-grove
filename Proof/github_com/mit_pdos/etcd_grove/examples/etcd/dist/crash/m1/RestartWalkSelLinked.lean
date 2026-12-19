@@ -216,13 +216,23 @@ theorem hypsSelW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π bl
     (hOpenCertSel : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ⊢ openCertBRSel (memberDataNU c d bl i) L)
     (hSnapSel : snapSel.law (pinInputs a).seams (memberTickets c d bl i (pinInputs a)) (memberSelInst c d bl i))
+    -- (#99 walx, 2026-12-19) the corruption checks (`newServer_law_image*`'s `hCC`, `hPeers`, `hStore`)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i (pinInputs a)) c d bl i := by
   have himg := restart_linkedSel c d bl i a Hd hs hb he.disk.2 hOpenCertSel
   rw [← hKS] at himg
-  exact hypsSel c d bl i (pinInputs a) Hd Hcls hb he hs h hns himg hSnapSel hf hst hcU hcR
+  exact hypsSel c d bl i (pinInputs a) Hd Hcls hb he hs h hns himg hSnapSel hCC hPeers hStore hf hst hcU hcR
 
 end X04
 end member
