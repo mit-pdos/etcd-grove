@@ -56,6 +56,37 @@ def hashSamplePost (Q : MvccState → IProp GF) (rev : w64)
     ⌜(rev = W64 0 → err = GoInterface.nil) ∧
       (err = GoInterface.nil → hashAnswerAt σ.log σ.crev rev h cur)⌝)
 
+/-- A reusable HashByRev method on the returned interface. Each call
+takes its own read update and gives back the state-dependent result. -/
+def hashStoreAnswer (γ : MvccName) (hs : GoInterface) : IProp GF :=
+  iprop(∃ (ty : go.GoType) (v : val), ⌜hs = interface.mkOk ty v⌝ ∗
+    □ ∀ (rev : w64) (Q : MvccState → IProp GF),
+      {{ levelTok 0 ∗ mvccReaders γ 1 ∗
+          AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
+            <{ mvccState γ σ, COMM Q σ }> }}
+        (App (Val #(methods ty go!"HashByRev" v)) (Val #rev))
+      {{ (kh : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #kh #cur) #err);
+          levelTok 0 ∗ mvccReaders γ 1 ∗ mvcc.hashErrOk err ∗ hashSamplePost Q rev kh cur err }})
+
+instance hashStoreAnswer_persistent (γ : MvccName) (hs : GoInterface) :
+    Persistent (hashStoreAnswer (GF := GF) γ hs) := by
+  unfold hashStoreAnswer
+  infer_instance
+
+/-- A stronger read accessor for callers that compare hashes. -/
+abbrev KV.HashStorage.answer (ty : go.GoType) (v : val) : Prop :=
+  ∀ γ : MvccName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      isMvcc (interface.mkOk ty v) γ }}
+    (App (Val #(methods ty go!"HashStorage" v)) (Val #()))
+  {{ (hs : GoInterface), RET #hs; hashStoreAnswer γ hs }}
+
+abbrev store.HashStorage.answer : Prop :=
+  ∀ s : Loc, KV.HashStorage.answer (GF := GF) (go.GoType.PointerType store.ty) #s
+
+abbrev watchableStore.HashStorage.answer : Prop :=
+  ∀ s : Loc, KV.HashStorage.answer (GF := GF) (go.GoType.PointerType watchableStore.ty) #s
+
 end Perennial.EtcdGrove.mvcc.api
 
 end
