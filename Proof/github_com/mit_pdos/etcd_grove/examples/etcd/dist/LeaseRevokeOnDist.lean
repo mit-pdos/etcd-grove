@@ -1,11 +1,13 @@
 /-
-`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`): proved over
+the client's generic `lessor.Revoke.spec` (#98, 2026-12-19; until then an interim trust-boundary axiom). Lean-first
+(no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseRevokeOnDist
+public import Spec.go_etcd_io.etcd.client.v3.lessor__Revoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientLeaseW
 
 @[expose] public section
 
@@ -28,36 +30,58 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `Lease_RevokeOn_dist`** (`(*lessor).Revoke(ctx, id)` at member `mid`, auth on; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
-`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
-requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
-follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
-extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
-itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**The source's auth-off conjunct** (#90, ledger 2026-12-08; #84 7581831110: `etc/dist-axiom-diff-allow.txt`) the source
-has, and this copy has not: `client_lease_revoke_on`'s `□ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q)`. The sources' auth-off conjunct is `⌜false⌝ → _` on the dist copies' domain
-(`Γ.auth = true`, from `Serve_dist`'s auth-on premise), so each copy is no stronger than its source where it applies.
-
-**Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: NEEDS-FIX (F1); F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). In #89 (7736452605), success also carries membership before the revoke. The server and client projections are `etcdLeaseRevokeSpecVOn_M` and `etcdLeaseRevokeSpecVOn_D`.
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom Lease_RevokeOn_dist.wp_proof : Lease_RevokeOn_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`Lease_RevokeOn_dist`** (#98, 2026-12-19; until then an interim axiom, reviewed `f7-c.md`, `f7-rerev-c.md`):
+the client's generic `Revoke` (`lessor.Revoke.spec`) at the one endpoint's registration of `etcdSvcOn`'s
+`LeaseRevoke` entry at member `mid` (`isGrpcRpcsMd_oneW`), each attempt's precondition the entry's `_D` direction
+with the attempt's token fact (C1's `userTokAt`, `leaseUserAt_connW`) taken in the update and in the reply's
+continuation (`etcdLeaseRevokeSpecVOn_Datt`), which is under `|={⊤}=>` and eliminated after the call; the write
+check at the endpoint's member (`servedBy_oneW`). -/
+theorem Lease_RevokeOn_dist.wp_proof (wp_Revoke : lessor.Revoke.spec (GF := GF) (hG := hG)) :
+    Lease_RevokeOn_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl lp ep V Γ mid cfg γR L₀ n₀ ctx cd om id Q _hau hauth hlm hr ho
+  iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, #HL0, #Hn, #Hau⟩ HΦ
+  ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connW cl lp ep V Γ mid cfg $$ Huc
+  ihave #Hs := servedBy_oneW ep Γ mid $$ Ha
+  iapply wp_fupd
+  wp_apply (wp_Revoke lp conn [ep] (etcdLeaseRevokeSpecVOn (GF := GF) Γ mid)
+      (fun m => iprop(|={⊤}=> revokePostD [ep] Γ γR mid (principalOf cfg) n₀ id L₀ Q m)) ctx om cd id)
+      $$ [Hlt Hom Hctx Hce] as %resp %err ⟨Hlt, Hres⟩
+  · iframe Hlt Hrem Hom Hctx Hce
+    (try iframe Pc)
+    isplitl []
+    · iapply (isGrpcRpcsMd_oneW (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) ep
+        go!"/etcdserverpb.Lease/LeaseRevoke" Γ mid hauth _ false (etcdSvcOn_leaseRevokeW Γ mid hlm))
+      iexact Ha
+    imodintro
+    inext
+    unfold attemptPre
+    iintro %md #Hmd
+    iapply (etcdLeaseRevokeSpecVOn_Datt [ep] Γ mid γR hr (principalOf cfg) om ho conn md id L₀ n₀ Q
+      (fun _ => iprop(True)))
+    isplitl []
+    · imodintro; iintro %_; itrivial
+    isplitl []
+    · iunfold attTokV; iframe Hat Hmd
+    iframe HL0 Hn Hau
+  icases Hres with (⟨%He, %m, Hm, Hg⟩ | ⟨%He, -⟩)
+  · imod Hg with Hg
+    iunfold revokePostD at Hg
+    ispecialize Hg $$ Hs
+    icases Hg with ⟨HQ, Hc, Hk⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m
+    iframe Hm HQ Hc Hk
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨He.1, He.2.2⟩
 
 end proof
 
