@@ -118,7 +118,7 @@ theorem v3rpc.watchServer.Watch.wp_proof
   imod v3rpc.wsInvG_alloc (v3rpc.cancelQ γs) ι $$ HS with ⟨%γreg, %γtok, %γpk, %γcl, #Hinv, Hcl⟩
   imod mono_list_own_alloc (GF := GF) ([] : List mvcc.api.WResp) with ⟨%γr, HA, -⟩
   imod v3rpc.ansPool_alloc (GF := GF) with ⟨%γa, HPool⟩
-  imod v3rpc.streamAux_set γs [γreg, γtok, γr, γa, γpk] $$ HAux with #HauxIs
+  imod v3rpc.streamAux_set γs [γreg, γtok, γr, γa, γpk, W.nlog] $$ HAux with #HauxIs
   wp_apply chan.wp_make2 (V := Loc) (W64 16) as %ctrl %γch ⟨#Hctrl, %Hcap, Hoc⟩
   · ipureintro; decide
   wp_apply (wp_map_make1 (K := w64) (V := Bool) go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty go.bool)

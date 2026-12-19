@@ -5,7 +5,7 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/checkCom
 compactwatch's `checkCompactRev` proof at the cluster's view: the client's `Watcher` (`watchClient_of_new`),
 the watch's context (`WithTimeout(Background(), readTimeout)` with no metadata, `wp_WithTimeout_bgMd`), the
 watch from revision 2 over `Watch_dist` with compact's read update (`cwReadAu`), `CompactRev` on its channel
-(`isRespChan_of_state_cmp`); a compaction response's revision is the cluster's permit (`cmpOkOf_permit`: its
+(`isRespChan_of_state_cmpD`); a compaction response's revision is the cluster's permit (`cmpOkOf_permit`: its
 revision plus the retention `1` reached), which the KV invariant turns into a lower bound of the shared
 history (`kvPfx_seen`); the latest `Get` from that bound (`wp_cliGetR`, `cwSeen`) reads at a revision at
 least the compaction's plus one, so the check does not panic.
@@ -62,8 +62,8 @@ theorem checkCompactRev.wp_proof
     (wp_CompactRev : etcdstart.CompactRev.spec (GF := GF) (hG := hG))
     (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
     checkCompactRev.spec (GF := GF) (hG := hG) := by
-  intro π cl key eps V Γ γr γ γF γh σ₀ l0 hpk hkl hcr hauth hAs
-  wp_start as ⟨Hlt, #Hnc, #Hnp, #Hms, #Hkvi, #Hpfx, #Hcw, #Hf, #Hl0⟩
+  intro π cl key eps tg V0 Γ γr γ γF γh σ₀ l0 hpk hkl hcr hauth hAs
+  wp_start as ⟨Hlt, #Hnc, #Htg, %Hne, #Hnp, #Hms, #Hkvi, #Hpfx, #Hcw, #Hf, #Hl0⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -74,12 +74,12 @@ theorem checkCompactRev.wp_proof
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
   · iPkgInit
   -- the client's `Watcher` and `KV`
-  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl eps V Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl eps (tableWEnv Γ eps tg V0) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hwc' := Hwc
   iunfold watchClientAt at Hwc'
   icases Hwc' with ⟨-, -, #Hwf, -⟩
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl eps V Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl eps (tableWEnv Γ eps tg V0) Γ $$ [Hnc Hnp Hms]
   · iframe #
   (try wp_auto)
   -- `cctx, ccancel := context.WithTimeout(context.Background(), readTimeout)`
@@ -115,13 +115,15 @@ theorem checkCompactRev.wp_proof
   iunfold kvReadAu at Hau
   iunfold kvAu at Hau
   -- `cch := cli.Watcher.Watch(cctx, key, clientv3.WithRev(2))`
-  wp_apply (wp_Watch cl w eps V Γ cctx ccd none key optsSl ([withRevM (W64 2)] : List (OpFull → OpFull))
+  wp_apply (wp_Watch cl w eps tg V0 Γ cctx ccd none key optsSl ([withRevM (W64 2)] : List (OpFull → OpFull))
       (W64 2) (fun σ => iprop(⌜cwSeen σ₀ l0 key σ⌝))) $$ [] as %wch %γw ⟨#Hsp, Hcons, Hcur⟩
   · unfold callerSupplied; iframe #
     isplitr
+    · ipureintro; exact Hne
+    isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact cw_watch_ok key hkl
-  ihave #Hwch := etcdstart.isRespChan_of_state_cmp wch Γ.kv γw _
+  ihave #Hwch := etcdstart.isRespChan_of_state_cmpD wch Γ.kv γw _
     (fun σ => iprop(⌜cwSeen σ₀ l0 key σ⌝)) iprop(True) $$ Hsp
   (try wp_auto)
   ihave Hcons : etcdWatchConsumer γw 0 (W64 2 - W64 1) $$ [Hcons Hcur]
@@ -140,7 +142,7 @@ theorem checkCompactRev.wp_proof
     iapply HΦ; iframe Hlt
   (try wp_auto)
   ihave ⟨%c', %v, %r, Hok, %Hv⟩ := Hcr $$ %rfl
-  iunfold etcdstart.stateCmpOk at Hok
+  iunfold etcdstart.stateCmpOkD at Hok
   icases Hok with ⟨-, #Hcmp0⟩
   ihave #Hcmp : cmpOkOf Γ.kv crev $$ []
   · rw [← Hv.1]; iexact Hcmp0
@@ -160,7 +162,7 @@ theorem checkCompactRev.wp_proof
   ihave #Hnil' := optsAt_res slice.nil [] iprop(True) $$ Hnil
   have hsz : opSizeOk (opGetModel key []) :=
     opSizeOk_opGetModel (K := 70) (E := 0) (V := 0) (optsKeep_nil _ _ _) hkl (by decide)
-  wp_apply (wp_cliGetR wp_KV_Get cl api eps V Γ lctx lcd key slice.nil [] iprop(True)
+  wp_apply (wp_cliGetR wp_KV_Get cl api eps (tableWEnv Γ eps tg V0) Γ lctx lcd key slice.nil [] iprop(True)
       (fun σ => iprop(⌜cwSeen σ₀ l key σ⌝))
       ⟨by unfold opGetPanics opFold OpFull.newOp; simp, rfl⟩ rfl hsz hauth)
     $$ [Hlt] as %lresp %lerr ⟨Hlt, -, Hget⟩

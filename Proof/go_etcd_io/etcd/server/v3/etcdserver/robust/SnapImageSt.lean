@@ -83,7 +83,7 @@ theorem snapImage_stOk (Hr : mvccImage_reach.law (GF := GF)) (γr : ReadNames) (
   iintro #HkI #HrI #HA #Him
   imod kvInvOn_keysA γr A' $$ HkI HrI HA with %hk
   imod kvInvOn_shortA γr A' $$ HkI HrI HA with %hl
-  ihave %hre := Hr D _ _ u hk $$ Him
+  ihave %hre := Hr D _ _ u hk.1 $$ Him
   imodintro
   ipureintro
   exact ⟨hre, hl⟩

@@ -50,7 +50,7 @@ theorem watchEnt_live [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : aut
   let W := etcdstart.srvWOf R.E r true
   haveI := v3rpc.srvWOk_persistent Hp W R.wsl v3rpc.wsN
   ihave #HWok := etcdstart.srvWOk_of_readOn Hp Hr R.s R.E r R.wsl hkv hrb $$ Hrd
-  ihave #Hsat := watchSrvAtVOn_of_member (memberView Γ γa) mid R.s pw R.E r R hmid rfl hM hk $$ [Hrd Hws]
+  ihave #Hsat := watchSrvAtVOn_of_member (memberView Γ γa) mid R.s pw R.E r R hmid rfl hM hk hrb $$ [Hrd Hws]
   · iframe Hrd Hws
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw R W ims is r rfl Htb HL Hms.watch_impl $$ []
   · iframe #

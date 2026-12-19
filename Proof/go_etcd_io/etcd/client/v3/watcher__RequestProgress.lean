@@ -40,7 +40,7 @@ theorem watcher.RequestProgress.wp_proof
   iloeb as IH
   wp_start as ⟨#Hw, #Hctx, #HctxO⟩
   ihave #Hw' := Hw
-  iunfold isClientWatcher at Hw'
+  iunfold isClientWatcherR at Hw'
   icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   ihave #Hf' := Hf
   iunfold watchSrvFacts at Hf'
@@ -74,7 +74,7 @@ theorem watcher.RequestProgress.wp_proof
     iunfold errorsNewOk at HeN
     wp_apply HeN as %e %He #Hse
     iapply HΦ
-    iapply closeErrOk_status $$ Hse
+    iapply closeErrOk_tyOk $$ Hse
   by_cases hm : m = map.nil
   · simp only [hm, _root_.decide_true]
     wp_auto
@@ -83,7 +83,7 @@ theorem watcher.RequestProgress.wp_proof
     iunfold errorsNewOk at HeN
     wp_apply HeN as %e %He #Hse
     iapply HΦ
-    iapply closeErrOk_status $$ Hse
+    iapply closeErrOk_tyOk $$ Hse
   simp only [hm, _root_.decide_false]
   wp_auto
   wp_apply wp_map_lookup1 go.string go_etcd_io.etcd.client.v3.watchGRPCStream.ty.PointerType m M ckey
@@ -160,7 +160,7 @@ theorem watcher.RequestProgress.wp_proof
     inext
     wp_auto
     iapply HΦ
-    iapply statusErrOk_nil
+    iapply clientErrTyOk_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
   · simp only [chan.blockingClausePre]
@@ -173,9 +173,8 @@ theorem watcher.RequestProgress.wp_proof
     iintro -
     wp_auto
     wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - Hd2
-    ihave ⟨#Hse, -⟩ := ctxErrRet_split e2 $$ Hd2
     iapply HΦ
-    iexact Hse
+    iapply clientErrTyOk_of_ctxErrRet e2 $$ Hd2
   iapply BigAndL.bigAndL_cons.2
   isplit
   · simp only [chan.blockingClausePre]
@@ -193,7 +192,7 @@ theorem watcher.RequestProgress.wp_proof
     | ok i =>
       wp_auto
       iapply HΦ
-      iapply closeErrOk_status $$ Hse
+      iapply closeErrOk_tyOk $$ Hse
     | nil =>
       wp_auto
       rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty)
