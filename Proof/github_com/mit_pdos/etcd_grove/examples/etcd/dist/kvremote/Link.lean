@@ -10,6 +10,7 @@ client's `isKv` of the auth-off view; stage B′) and the case its proof leaves 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.namespace.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encVR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decVR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encCmp
@@ -166,17 +167,13 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt r
   fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
     c addr eps epsL
 
-/-- TEMP (ns100-wl): `client/v3/namespace`'s `NewKV.spec`, until its proof (#100 H2c) is linked. -/
-theorem wp_NewKV_ns_TEMP : EtcdGrove.«namespace».NewKV.spec (GF := GF) (hG := hG) :=
-  sorry
-
 /-- TEMP (ns100-wl): the raw `*kv` is the view at the empty prefix (`client.kvViewRaw.law`), until its proof
 (owned decoded `KeyValue` keys; waits on coordinator-E's ruling). -/
 theorem kvViewRaw_law_TEMP : EtcdGrove.client.kvViewRaw.law (GF := GF) (hG := hG) :=
   sorry
 
 theorem wp_Namespaced : Namespaced.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.Namespaced.wp_proof wp_NewKV_ns_TEMP
+  EtcdGrove.etcd_dist.Namespaced.wp_proof EtcdGrove.«namespace».wp_NewKV
 
 theorem wp_callRange_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callRange_ns.spec (GF := GF) (hG := hG) :=
@@ -208,7 +205,8 @@ theorem wp_Call_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
   EtcdGrove.etcd_txnlin.Call_ns.wp_proof wp_call_ns
 
 /-- The kv workload's client machine through the namespace wrapper, linked (etcd-grove#100), over the two
-TEMP holes above (`wp_NewKV_ns_TEMP`, `kvViewRaw_law_TEMP`). -/
+TEMP hole above (`kvViewRaw_law_TEMP`) and `namespace`'s linked `wp_NewKV` (whose `txnPrefix.Commit` is a
+`sorry` until #100 GAP 4). -/
 theorem wp_NodeNS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     NodeNS.specWith (GF := GF) (hG := hG) (kvNodePreNsL (GF := GF) (ρ := ρ) kvAll) :=
   NodeNS.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClientsO wp_Namespaced wp_Codec wp_Call_ns
