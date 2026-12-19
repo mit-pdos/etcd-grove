@@ -361,6 +361,8 @@ class Op.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
 (App (Val (GoInstruction (MethodResolve Op.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
   ptr_ValueBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"ValueBytes" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"ValueBytes"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
+  ptr_WithKeyBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithKeyBytes" Op.WithKeyBytes.impl
+  ptr_WithRangeBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithRangeBytes" Op.WithRangeBytes.impl
   ptr_applyOpts_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"applyOpts" Op.applyOpts.impl
   ptr_isWrite_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"isWrite" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"isWrite"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
@@ -487,6 +489,8 @@ attribute [instance] Op.TypeAssumptions.type_repr
   Op.TypeAssumptions.ptr_Rev_unfold
   Op.TypeAssumptions.ptr_Txn_unfold
   Op.TypeAssumptions.ptr_ValueBytes_unfold
+  Op.TypeAssumptions.ptr_WithKeyBytes_unfold
+  Op.TypeAssumptions.ptr_WithRangeBytes_unfold
   Op.TypeAssumptions.ptr_applyOpts_unfold
   Op.TypeAssumptions.ptr_isWrite_unfold
   Op.TypeAssumptions.ptr_toRangeRequest_unfold
