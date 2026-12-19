@@ -16,6 +16,9 @@ definitions only. Lean-first.
 * `hkvReqRev R`: the revision the handler reads from a request's body (`json.Unmarshal` into a zero
   `HashKVRequest`, `etcdserverpb.hkvDecode`).
 * `hkvBodyOk Hk R w`: a `200`'s body at `hkvPath` is `hkvJson x` of an answer with `□ Hk (hkvReqRev R) x`.
+* `hkvErrOk err`: a peer request's error, as the checker logs and walks it (`http.errStrOk`, and `errors.Is` against
+  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors are such errors (NOT
+  PROVED, a hypothesis pending E).
 * `hkvProtoContent P Hk` (the client's law of a protocol): every `200` at `hkvPath` has such a body.
   `hkvProtoOkC P Hk` (the handler's, `hkvProtoOk` with the `200` narrowed to `hkvBodyOk`): the protocol admits
   the handler's `405`/`400`/`412` with any body and a `200` with a content body. `hkvReqAdmit P`: the
@@ -27,6 +30,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVHandlerDefs
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonDecHashKV
 public import Net.Proof.models_lab.jsoncodec.DecInt
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
+public import Perennial.Proof.errors.Base
+public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 
 @[expose] public section
 
@@ -132,6 +137,40 @@ instance hkvPeersOk_persistent (U : w64 → Option (List GoString)) (me : w64) (
     Persistent (hkvPeersOk U me Hk) := by
   unfold hkvPeersOk; infer_instance
 
+/-- **`errors.Is(err, x)` can run for every `rpctypes.EtcdError` value `x`** (persistent): `err`'s error tree `S`,
+with relations `I`, `U` for its `Is` and `Unwrap` (`errorWalkTree`), in which `x` is a comparable target
+(`ComparableTarget`: every error of the tree of `EtcdError`'s type holds an `EtcdError`). `InitialCheck` calls
+`errors.Is(p.err, rpctypes.ErrFutureRev)` (`ErrCompacted`, `ErrClusterIDMismatch`), `EtcdError` values. -/
+def hkvEtcdIsOk (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+    ∃ (S : GoInterface → Prop) (I : GoInterfaceOk → Bool → Prop) (U : GoInterfaceOk → List GoInterface → Prop),
+      ⌜S err ∧ _root_.Perennial.errors.ComparableTarget (GF := GF) S
+        (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)⌝ ∗
+      _root_.Perennial.errors.errorWalkTree (GF := GF) S I U
+        (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x))
+
+instance hkvEtcdIsOk_persistent (err : GoInterface) : Persistent (hkvEtcdIsOk (GF := GF) err) := by
+  unfold hkvEtcdIsOk; infer_instance
+
+/-- **A peer request's error, as the checker uses it** (persistent): its `Error()` returns and its tree is walkable
+for pointer targets (`http.errStrOk`: `zap.Error`), and for `rpctypes.EtcdError` targets (`hkvEtcdIsOk`:
+`InitialCheck`'s `errors.Is`). -/
+def hkvErrOk (err : GoInterface) : IProp GF := iprop(http.errStrOk err ∗ hkvEtcdIsOk err)
+
+instance hkvErrOk_persistent (err : GoInterface) : Persistent (hkvErrOk (GF := GF) err) := by
+  unfold hkvErrOk; infer_instance
+
+/-- **net/http's errors have no `rpctypes.EtcdError` in their trees** (#99, the lead and E, 2026-12-19; NOT
+PROVED: a law over the opaque `http.transportErr` and `http.readErrOf`, which state no law of their trees,
+`Proof/net/http/Boundary.lean`; `HashByRev.wp_proof` takes it as a hypothesis, and nothing links over it until E
+rules). An error `Client.Do` returns for a request of context `ctx`, or a `Read` of a response body `rd` returns,
+is walkable for `EtcdError` targets. Go evidence: `examples/premisefix/transporterrtree` (connection refused, a
+deadline and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad host: no `EtcdError` in the
+tree, `errors.As`). -/
+def transportErrEtcdTree.law : Prop :=
+  (∀ (ctx : GoInterfaceOk) (err : GoInterface), http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err) ∧
+  ∀ (rd err : GoInterface), http.readErrOf (GF := GF) rd err ⊢ hkvEtcdIsOk err
+
 /-- **A received answer** (`HashByRev`'s success): a fresh response `r` (owned) whose `Header` is set (owned),
 with `□ Hk rev` of its answer. What `InitialCheck` (`p.resp.Header.MemberId`) and `PeriodicCheck`
 (`p.resp.Header.Revision`) dereference, and what they compare. -/
@@ -141,14 +180,13 @@ def hkvRespRcvd (Hk : HkvAns GF) (rev : w64) (r : Loc) : IProp GF :=
 
 /-- **An entry of `getPeerHashKVs`'s result** at `l`: a peer `pid ≠ me` of the URL map `U`, its URLs `us`
 (the `eps` slice, read-only), and either a received answer of `pid` at `rev` (`resp ≠ nil`, `err` nil) or no
-response and a non-nil error whose `Error()`, `Unwrap` and `Is` return (`http.errStrOk`: what `zap.Error` and
-`errors.Is` ask). -/
+response and a non-nil error the checker can log and walk (`hkvErrOk`). -/
 def hkvPeerEntry (U : w64 → Option (List GoString)) (me : w64) (Hk : w64 → HkvAns GF) (rev : w64)
     (l : Loc) : IProp GF :=
   iprop(∃ (p : go_etcd_io.etcd.server.v3.etcdserver.peerHashKVResp) (us : List GoString),
     l ↦ p ∗ p.peerInfo'.eps' ↦*□ us ∗ ⌜U p.peerInfo'.id' = some us ∧ p.peerInfo'.id' ≠ me⌝ ∗
     ((⌜p.err' = GoInterface.nil⌝ ∗ hkvRespRcvd (Hk p.peerInfo'.id') rev p.resp') ∨
-     (⌜p.resp' = null ∧ p.err' ≠ GoInterface.nil⌝ ∗ http.errStrOk p.err')))
+     (⌜p.resp' = null ∧ p.err' ≠ GoInterface.nil⌝ ∗ hkvErrOk p.err')))
 
 end defs
 

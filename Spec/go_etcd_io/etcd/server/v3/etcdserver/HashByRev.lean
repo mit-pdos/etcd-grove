@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`HashByRev(ctx, cid, cc, url, rev)`**: asks the member at `url` for its hash at `rev`. Either `nil` and a
 fresh response with its `Header` set whose answer meets the host's answer contract at `rev` (`hkvRespRcvd Hk
-rev`), or no response and a non-nil error whose `Error()`, `Unwrap` and `Is` return (`http.errStrOk`).
+rev`), or no response and a non-nil error the checker can log and walk (`hkvErrOk`: `Error()` returns, and `errors.Is`
+against pointer and `rpctypes.EtcdError` targets runs).
 
 **The host.** `url` is a plain peer URL `http://host` (as `getPeerHashKVs` passes a member's `PeerURLs`), `host`
 of the grammar `NewRequest` parses (`urlHostOk`), whose protocol `P` (`httpProtoAt`) takes the request and carries
@@ -61,7 +62,7 @@ abbrev HashByRev.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #cid)) (Val #cc)) (Val #url)) (Val #rev))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       (⌜err = GoInterface.nil⌝ ∗ hkvRespRcvd Hk rev resp) ∨
-       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) }}
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ hkvErrOk err) }}
 
 end spec
 
