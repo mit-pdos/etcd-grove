@@ -62362,3 +62362,15 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   at replacement. Let the conversion choose the hook's permit at lend
   and save a continuation that restores the cell's permit on return.
   Keep the constant-permit specialization for plain mode.
+
+### 2026-12-19, #98, execute the defrag reader with the active backend (zeldovich-codex-1)
+
+- **Specs.** EtcdServer.Defragment and maintenanceServer.Defragment,
+  the notifier and registered RPC handler.
+- **Defect.** Selecting the backend before taking the read lock can
+  mismatch the snapshot writer's replacement. The permission to lend
+  the path belongs to the backend selected under the lock.
+- **Change.** Take the read lock, use the current backend and a matching
+  lend from the server cell and take the three write tokens from the
+  existing write pool. Return the live flag, lock reader and level token.
+  Retain the notifier and header for the enclosing RPC.
