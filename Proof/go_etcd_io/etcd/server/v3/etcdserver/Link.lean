@@ -4112,9 +4112,17 @@ theorem EtcdServer.wp_leasePrimaryLoop [ExtSemantics clockExt] [ClockSemOk] [Has
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
   EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary (EtcdServer.isLeader.wp_proofAt EtcdServer.wp_MemberID (EtcdServer.Lead.wp_proofAt EtcdServer.getLead.wp_proofAt))
 
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
+  context.WithTimeoutBackground.wp_proof
+
+theorem corruptionChecker.wp_PeriodicCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.PeriodicCheck.wp_proof context.wp_WithTimeoutBackground zap.Logger.wp_Info zap.wp_Int'
+
 theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
+  EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck nofun
 
 theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=
@@ -4448,17 +4456,9 @@ theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSem
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember config.ServerConfig.wp_advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
-theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
-  context.WithTimeoutBackground.wp_proof
-
 theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
   corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
-
-theorem corruptionChecker.wp_PeriodicCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG) :=
-  corruptionChecker.PeriodicCheck.wp_proof context.wp_WithTimeoutBackground zap.Logger.wp_Info zap.wp_Int'
 
 theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     corruptionChecker.handleConsistentHash.spec (GF := GF) (hG := hG) :=

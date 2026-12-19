@@ -324,9 +324,7 @@ theorem MainLogger.wp_proof
       wp_apply (hEx (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))) $$ [Hwa]
         as Hwa
-      · isplitr
-        · iPkgInit
-        iapply memberCfg_bootRes
+      · iapply memberCfg_bootRes
         iExactEq Hwa; rfl
       iapply HΦe
       iintro %Φ' HΦ'
@@ -334,10 +332,7 @@ theorem MainLogger.wp_proof
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
-      wp_apply (wpNS (memberCfg
-            ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
-               CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention,
-               SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false } : server.Config)
+      wp_apply (wpNS (memberCfg { configOf d m cl with Auth' := false }
             lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
@@ -436,9 +431,9 @@ theorem MainLogger.wp_proof
       -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
       ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
       · iExactEq Hcca0 <;> rfl
-      ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
+      ihave Hmb : memberBuiltLR srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hmr Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
-      · iunfold memberBuiltL
+      · iunfold memberBuiltLR
         iexists γA, ci, TM, E, γrn, b, _, γk, τ, c.au idm
         isplitr
         rotate_left
@@ -471,7 +466,7 @@ theorem MainLogger.wp_proof
         ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
-      imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
+      imod (memberBuiltLR_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
       (try wp_auto)
       imodintro
       iapply HΦ'
@@ -553,6 +548,12 @@ theorem MainLogger.wp_proof
     iStructNamed Hcfgf
     wp_apply (wp_WALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) $$ [] as -
     · iframe #
+    -- `wal.Exist` on the fresh areas: `false`, the areas as they were
+    (try wp_auto)
+    wp_apply (hEx cfg) $$ [Hwa] as Hwa
+    · rw [Hsc.1]
+      iapply memberCfg_bootRes
+      iExactEq Hwa; rfl
     obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
     rw [memberCfg_on (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
     subst Hcfgeq
@@ -607,15 +608,6 @@ theorem MainLogger.wp_proof
       isplitr
       · iexact Hpaf
       iexact Hnp
-    -- (#99 boot6) `wal.Exist` on the fresh areas: `false`, the areas as they were
-    (try wp_auto)
-    wp_apply (hEx (memberCfg { configOf d m cl with Auth' := true } lg cluster pu cu
-        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))) $$ [Hwa]
-      as Hwa
-    · isplitr
-      · iPkgInit
-      iapply memberCfg_bootRes
-      iExactEq Hwa; rfl
     letI : MemStorReg GF := ⟨c.reg idm⟩
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS

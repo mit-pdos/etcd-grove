@@ -204,14 +204,17 @@ theorem EtcdServer.wp_startL_of_runF [ExtSemantics clockExt] [ClockSemOk] [HasEx
 theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
     (qo : Option Qp := none)
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo) :
-    EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
-  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs qo
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo)
+    -- (#99 boot6) with the pool, `CompactHashCheck`'s spec (not linked yet); without, nothing
+    (pool : Bool := false)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) := by intro h; cases h) :
+    EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo pool :=
+  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) (pool := pool) links prs qo
     (EtcdServer.wp_startL_of_run links prs L qo hRun) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
     EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
-    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
+    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck hCHC
 
 /-- **`start` at a lent first start**, linked (`Link.lean`'s `wp_start` with `wp_runL` for `wp_run`). -/
 theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
