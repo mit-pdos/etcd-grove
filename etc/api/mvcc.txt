@@ -21,6 +21,10 @@ exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
 exempt (^|/)storage/mvcc/ApiResults\.lean$
 # (d4-hSC, 2026-12-10) `StorageOpenMLinked`: the tagged open laws, linked; a linking file beside `ApiResults`
 exempt (^|/)storage/mvcc/StorageOpenMLinked\.lean$
+# (#99, helper "http", 2026-12-19) `Api/HashByRevLinked`: the sampled `HashByRev` contract at both `HashStorage`
+# receivers, linked (`mvcc.api.{store,watchableStore}.HashStorage.wp_linked_answer`); a linking file beside
+# `ApiResults`, which the peer hashKV route's composition (`dist/NewPeerHandlerDistLinked`, linking tier) imports
+exempt (^|/)storage/mvcc/Api/HashByRevLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.etcd.server.v3.storage.mvcc
 

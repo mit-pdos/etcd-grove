@@ -1,6 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/hashKVHandler__ServeHTTP.lean` (#85 hashkv3,
-2026-12-05). Lean-first (no Rocq counterpart). Not linked: it takes `mvcc.api.hashByRev.law`.
+2026-12-05; #99, helper "http", 2026-12-19: over `hkvProtoOkC` and `hkvAnsSrc`, the `200`'s body the JSON of the
+answer `HashByRev` samples, `hkvBodyOk_of_sample`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -57,8 +58,8 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
     (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hsh : mvcc.api.shapes.law (GF := GF))
-    (hHSs : mvcc.api.store.HashStorage.answer (GF := GF) (hG := hG))
-    (hHSw : mvcc.api.watchableStore.HashStorage.answer (GF := GF) (hG := hG)) :
+    (hHSs : ∀ [ThreadBoundLe GF (2 ^ 30)], mvcc.api.store.HashStorage.answer (GF := GF) (hG := hG))
+    (hHSw : ∀ [ThreadBoundLe GF (2 ^ 30)], mvcc.api.watchableStore.HashStorage.answer (GF := GF) (hG := hG)) :
     hashKVHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro _ H a s γ h wi r R γk rd Hk Hproto Hpath
   iintro #Hpkg #Hh #Hsrc #HR Hbody Hw Hhd Htk0 Hrt

@@ -180,7 +180,17 @@ theorem rafthttp.streamReader.run.wp_proof
       as %derr ⟨%Hdnn, #Hderr⟩
     · iframe #
       isplitr
-      · imodintro; simp only [raftHttpNet, raftProto]; iexact Hrw
+      · imodintro
+        icases Hrw with ⟨%w, %Hok, Hs, Hk⟩
+        iexists w
+        simp only [raftHttpNet, raftProto]
+        isplitr
+        · ipureintro; exact Hok
+        isplitl [Hs]
+        · iexact Hs
+        iintro %h
+        iapply Hk
+        ipureintro; exact h.1
       ipureintro; exact Hrcnn
     (try wp_auto)
     lg_log

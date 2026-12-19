@@ -216,11 +216,8 @@ theorem etcdhttp.verProtoOk_raft (Rh : RaftHttp GF) : etcdhttp.verProtoOk (raftP
       intro h; subst h; simp at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp at hst
-    show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-    iintro
-    isplitr
-    · ipureintro
+    refine raftProto_resp_intro' Rh R γk st w ?_ (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)) ?_
+    · skip
       refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_⟩
       · exfalso
         have h2 := hm.2
