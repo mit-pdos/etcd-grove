@@ -28,7 +28,7 @@ Pre, in the backend's mode `md`, at the file extension's instances (with `FsNoEr
   gives the caller the old one, the settlement of that receipt at the durable name after directory sync, and
   the loan of its half of the claim to bbolt's crash `Open` that returns `U`);
 - the temporary database, closed by no one else, its whole writer right, its committed data `Dc` (the copy's
-  post), its file `it` at `tdbp` (`nameAtFQ`: the whole claim, the name fits), `tdbp`'s directory `dbp`'s;
+  post), its file `it` at `tdbp` (`nameAtFQ`: the caller’s share with the active ticket, the name fits), `tdbp`'s directory `dbp`'s;
 - the transactions' fields as the keep-open stop left them (the batch transaction's field, the shared read
   transaction's buffer, buckets map, transaction (nil) and `WaitGroup` fields) and a thread token (the read
   transaction's `unsafeBegin`);
@@ -85,7 +85,9 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (Hk : Data → IProp GF) (md : BMode hlc GF) (U : IProp GF) (b t rt bo tmpdb tx0 : Loc) (dqo : DFrac) (o : bbolt.OptsM)
     (gd : Gen) (Dc : Data) (J it : Ino) (γt : bbolt.BoltName) (νt : Nat) (st : Bool)
     (tdbp dbp : GoString) (now : _root_.Perennial.time.Time) (size1 sizeInUse1 : w64)
-    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp),
+    (R : RBuf) (cm : GoMap) (wg : Loc) (Q : IProp GF) (qn ql : Qp) (m : Option GName)
+    (d bn : GoString) (hb h2 : NamesH),
+  m.isSome = md.tagOf.isSome → tdbp = child d bn → NameOk bn →
   o.ok → parentOf tdbp = parentOf dbp → tdbp ≠ dbp → dbp = gd.names.path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b Pr ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗
@@ -104,7 +106,7 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
       dfPath γ md dbp J U ∗
       -- the temporary database and its file
       bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt it ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 st ∗
-      bbolt.boltStateV γt 1 Dc νt ∗ nameAtFQ tdbp 1 it ∗
+      bbolt.boltStateV γt 1 Dc νt ∗ nameAtFQ tdbp (tmpQ m) it ∗ tmpRest m J bn hb h2 ∗
       -- the transactions' fields, as the keep-open stop left them
       txFOf t ↦ tx0 ∗ ownRB (rbufOf (baseOf rt)) R ∗ rbktOf (baseOf rt) ↦ cm ∗
       rtxOf (baseOf rt) ↦ Loc.null ∗ rwgOf (baseOf rt) ↦ wg ∗ threadTok ∗
@@ -117,7 +119,8 @@ abbrev backend.backend.finishDefrag.spec : Prop :=
     (App (App (App (App (App (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"finishDefrag"))
       (Val #tmpdb)) (Val #tdbp)) (Val #dbp)) (Val #now)) (Val #size1)) (Val #sizeInUse1))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q ∗ bbolt.optsAtNoErrS bo dqo o md.tagOf.isSome ∗
-      dghostVar γ.opn (DFrac.own qn) false ∗ dfPathOut γ md dbp J U ∗ fileFreeQ tdbp 1 ∗
+      dghostVar γ.opn (DFrac.own qn) false ∗ dfPathOut γ md dbp J U ∗ fileFreeQ tdbp (tmpQ m) ∗
+      (∃ h, tmpRest m J bn h h2) ∗
       bmGuard γ.db b 1 ∗ defragRes γ P b ∗ dghostVar γ.opn (DFrac.own ql) false }}
 
 end spec

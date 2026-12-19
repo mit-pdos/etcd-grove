@@ -10,6 +10,7 @@ errors are refuted by `FsNoErrAll`; the directory sync's error ends in `lg.Fatal
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpRename
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__reset
@@ -161,9 +162,9 @@ private theorem fd_bPathQ_mkQ (γv : VDB) (p : GoString) (q : Qp) (i J : Ino) :
   iexists i
   iframe H1 H2
 
-/-- `fileAtQ` at the whole claim, over any file predicate. -/
+/-- `fileAtQ` at the temporary name’s half, over any file predicate. -/
 private theorem fd_fileAtQF (p : GoString) (i : Ino) (F : Ino → IProp GF) :
-    nameAtFQ (GF := GF) p 1 i ∗ F i ⊢ fileAtQ p 1 F := by
+    nameAtFQ (GF := GF) p (1 : Qp).half i ∗ F i ⊢ fileAtQ p (1 : Qp).half F := by
   unfold fileAtQ
   rw [onFs_eq]
   iintro ⟨H1, H2⟩
@@ -334,11 +335,13 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
   replace hInfo := fd_DBInfo hInfo
   intro S ok has ne hT hR γ P W Pk Pkh Pr Hk md U b t rt bo tmpdb tx0 dqo o gd Dc J it γt νt st tdbp dbp now size1
     sizeInUse1
-    R cm wg Q qn ql hok hpar hsd hdgp
+    R cm wg Q qn ql m td tn hb h2 hm hsrc hbnok hok hpar hsd hdgp
   cases md with
   | plain =>
+    obtain rfl : m = none := by cases m <;> simp_all only [BMode.tagOf, Option.isSome_none, Option.isSome_some, reduceCtorEq]
+    simp only [tmpQ]
     wp_start as ⟨#Hb, #Hcmt0, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsh, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
-      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
+      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htmp, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
     isimp only [dfPathOut, BMode.tagOf, Option.isSome_none] at HΦ
     isimp only [BMode.tagOf, Option.isSome_none] at Hopts
     icases cmtInvMH_plain γ P W Pk Pkh Pr Hk $$ Hcmt0 with ⟨#Hcmt, #HinoI⟩
@@ -572,6 +575,8 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     iframe HQ Hopts Hopn Hpath Hfree Hql
     isplitr
     · ipureintro; rfl
+    isplitl [Htmp]
+    · iexists hb; iexact Htmp
     -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
     -- at the new generation
     isplitl [Hdb1 Hm8]
@@ -580,8 +585,13 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     rw [← hgd1]; iapply genCurAt_mk γ.db _ gd'; iframe Hm16 Hga'
   | crash i0 KB IC Out gic gout γk gq hh hKBt =>
     cases hh
+    obtain ⟨γtmp, rfl⟩ : ∃ γtmp, m = some γtmp := by
+      cases m with
+      | none => simp [BMode.tagOf] at hm
+      | some g => exact ⟨g, rfl⟩
+    simp only [tmpQ]
     wp_start as ⟨#Hb, #Hcmt, #Ht, #Hrt, #Hbo, Hopts, #Hlog, #Hga, Hopn, Hc1, Hc2, Hsh, Hst, Hrest, Hlt, Hclo, Hdb1, Hdb2,
-      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
+      Hpath, #Htdb, #Htino, Htcl, Htwr, HtSt, Htn, Htmp, Htxf, HRB, Hcm, Hrtx, Hwg, Htok, Hres⟩
     isimp only [dfPathOut, BMode.tagOf, Option.isSome_some] at HΦ
     isimp only [BMode.tagOf, Option.isSome_some] at Hopts
     isimp only [cmtInvMH] at Hcmt
@@ -684,13 +694,13 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       iframe Hopn Hc1 Hsw Hinop Hino0
       iunfold dbFileDurC
       rw [onFs_eq]; iexact Hfh
-    ihave Hrs := renStep_vdb tdbp dbp γ.db { γ.db with ino := γi } none (some (1 : Qp).half) J
-      (fdMovF γ qn gd Dc ip i0') (fun i => iprop(fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn)) $$ Hrs
-    wp_apply (hRename tdbp dbp (fdMovF γ qn gd Dc ip i0') { γ.db with ino := γi } 1 (1 : Qp).half none
-      (some (1 : Qp).half) J (fun i => iprop(fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn)) hpar hsd rfl (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
+    ihave Hrs := defragTmp_rename tdbp dbp γ.db { γ.db with ino := γi } J
+      (fdMovF γ qn gd Dc ip i0') (fun i => iprop(fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn)) γtmp td tn hb h2 hsrc hbnok $$ [$Hrs $Htmp]
+    wp_apply (hRename tdbp dbp (fdMovF γ qn gd Dc ip i0') { γ.db with ino := γi } (1 : Qp).half (1 : Qp).half (some (1 : Qp).half)
+      (some (1 : Qp).half) J (fun i => iprop((fdMovQ γ gd Dc i ∗ Receipt i Dc gd qn) ∗ ∃ h, tmpRest (some γtmp) J tn h h2)) hpar hsd (Qp.half_add_half 1) (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
       ⟨%He, %is, Hfi, Hfree, -⟩
     subst He
-    icases fd_fileAtIQ dbp (1 : Qp).half is J _ $$ Hfi with ⟨Hnp, HQm, Hreceipt⟩
+    icases fd_fileAtIQ dbp (1 : Qp).half is J _ $$ Hfi with ⟨Hnp, ⟨HQm, Hreceipt⟩, Htmp⟩
     iunfold fdMovQ at HQm
     icases HQm with ⟨Hsw, Hqp, Hqr⟩
     iunfold nameAtFQJ at Hnp
@@ -897,7 +907,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     · rw [bmQ_one_quarter]; iexact Hdbw
     imodintro
     iapply HΦ
-    iframe HQ Hopts Hopn Hpath Hfree Hql HU
+    iframe HQ Hopts Hopn Hpath Hfree Hql HU Htmp
     isplitr
     · ipureintro; rfl
     -- (2a-bis B1; gap 6) `b.mu`'s guard (an eighth of `genCur`) and `defragMu`'s resource (a sixteenth, the lend token)
