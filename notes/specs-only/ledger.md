@@ -63350,3 +63350,15 @@ TopLevelRobustness, trusted definitions, assumptions, or trust records.
   unrelated client indices. The read-only workload can use persistent
   address facts wherever a lease read can. It takes no part of the
   writers' key prefixes, lease grants or revision histories.
+
+### 2026-12-19, #98 all-stable execution and lease callers (zeldovich-codex-1)
+
+Use the unchanged etcd_robust.spec to prove etcd_robust_nocrash.spec by
+embedding any all-stable run. Only the auxiliary boot with the old service
+table needs a no-Maintenance premise. Preserve the members-only boot for
+Kubernetes. The proof uses the crash theorem's trust base, dropping the
+separate bootstrap and Serve_dist assumptions. Review the collection diff
+before landing. For lease calls use callerAddrAt over the actual registration
+and select the existing unary entry. The member id, lessor slot, method,
+request and response types and refusal flag are unchanged. Authenticated
+callers still require exact registration. No changes to trust records.
