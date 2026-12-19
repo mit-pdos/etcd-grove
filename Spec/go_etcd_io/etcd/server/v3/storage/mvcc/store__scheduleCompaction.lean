@@ -27,11 +27,15 @@ This does not assert that the walk covered every required pair. -/
 def mvcc.compactionReads (log : mvcc.Log) (r : Int) (seen : List (GoString × GoString)) : Prop :=
   ∀ p ∈ seen, ∃ e ∈ mvcc.logEnts log 0 log.length, e.pair = p ∧ sint.Z e.rev.main ≤ r
 
-/-- The actual digest and the filter used for a cacheable job. -/
+/-- A successful cacheable job on a tracked backend returns the canonical
+hash. All jobs record the actual bytes digested, even on resume. -/
 def mvcc.compactionDigest (γ : mvcc.StoreNames) (prev rev : w64) (cache : Bool)
     (out : KeyValueHash) : IProp GF :=
   iprop(∃ log : mvcc.Log, mvcc.idxCert γ.idx log ∗
     ⌜out.CompactRevision' = prev ∧ out.Revision' = rev ∧ sint.Z rev < log.length ∧
+      (∀ d, γ.kb = some d → d.cm = true → cache = true →
+        -1 ≤ sint.Z prev ∧ sint.Z prev ≤ sint.Z rev ∧
+        out.Hash' = mvcc.hashOfLog log (sint.Z prev) (sint.Z rev)) ∧
       ∃ (seen : List (GoString × GoString)) (hv : kvHasher) (A : GMap Revision Unit),
         mvcc.compactionReads log (sint.Z rev) seen ∧
         hv.compactRevision' = prev ∧ hv.revision' = rev ∧

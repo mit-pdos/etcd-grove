@@ -350,7 +350,7 @@ theorem mvcc.NewStore.wp_proofT
   imod ghostVar_alloc (GF := GF) true with ⟨%γmk, Hmk⟩
   imod ghostVar_alloc (GF := GF) r.crev with ⟨%γrcv, Hrcv⟩
   icases ghostVar_halves γrcv _ $$ Hrcv with ⟨Hrcv1, Hrcv2⟩
-  imod ghostVar_alloc (GF := GF) ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
+  imod ghostVar_alloc (GF := GF) (((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev), ([] : List GoString))
     with ⟨%γjc, Hjc⟩
   icases ghostVar_halves γjc _ $$ Hjc with ⟨Hjc1, Hjc2⟩
   imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl, Hrcl, -⟩

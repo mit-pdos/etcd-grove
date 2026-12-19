@@ -32,7 +32,7 @@ theorem restore_timer_views (γ : StoreNames) (p' : PhysNames) (d' : KBReal) (γ
         kbViewC (some d') γb' (1 : Qp).half (bucketOfEnts ents) ∗
         kbVals (some d') (recBytes r.fin, recBytes r.sched) ∅) ∗
       ghostVar p'.rcv (1 : Qp).half r.crev ∗
-      ghostVar p'.jc (1 : Qp).half (r.crev, (⟨W64 0, W64 0⟩ : Rev)) ∗
+      ghostVar p'.jc (1 : Qp).half ((r.crev, (⟨W64 0, W64 0⟩ : Rev)), ([] : List GoString)) ∗
       monoNatAuthOwn p'.rcl 1 (crevN r.crev) ∗
       ghostVar p'.cmeta 1 (r.sched, r.fin) ∗ monoNatAuthOwn p'.fin 1 (crevN (finRev r.fin)) ∗
       mwSlot (γ.withPhys p') ∗ crevLb γ.idx r.crev ∗ idxCert γ.idx L ⊢

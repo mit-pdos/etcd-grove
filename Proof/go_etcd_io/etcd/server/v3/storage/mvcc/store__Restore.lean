@@ -229,7 +229,7 @@ theorem mvcc.store.Restore.wp_on
     icases ghostVar_halves γrcv' _ $$ Hrcv' with ⟨Hrcv', HrcvY⟩
     -- (the job, 2026-11-06; track A) the job's cursor at the image cut, before every entry,
     -- and the lower bounds' authority at the records' compaction revision
-    imod ghostVar_alloc (GF := GF) ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
+    imod ghostVar_alloc (GF := GF) (((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev), ([] : List GoString))
       with ⟨%γjc', Hjc'⟩
     icases ghostVar_halves γjc' _ $$ Hjc' with ⟨Hjc1', Hjc2'⟩
     imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl', Hrcl', -⟩

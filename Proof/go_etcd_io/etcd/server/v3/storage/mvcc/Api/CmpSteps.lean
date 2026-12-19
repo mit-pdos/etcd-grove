@@ -86,7 +86,23 @@ theorem cmpTrack_append (γ : StoreNames) (L : Log) (pend : List Change) (hb : L
     · iintro ⟨Hf, Hr, Hl, %X, %jc, Hd, Hj, %Hok⟩
       iframe Hf Hr Hl
       iexists X, jc
-      iframe Hd Hj
+      iframe Hd
+      isplitl [Hj]
+      · iunfold jobKeys at Hj
+        icases Hj with ⟨%ks, Hj, %Hks⟩
+        iunfold jobKeys
+        iexists ks; iframe Hj; ipureintro
+        intro k hk
+        have hp := Hks k hk
+        unfold snap.physLookup at hp ⊢
+        rw [lookup_foldl_insert]
+        split at hp
+        · exact absurd rfl hp
+        rename_i hX
+        rw [ite_eq_right hX]
+        split
+        · simp
+        exact hp
       ipureintro; exact snap.cmpOk_append hb hne Hok
     · iintro -; itrivial
   · iintro -; itrivial

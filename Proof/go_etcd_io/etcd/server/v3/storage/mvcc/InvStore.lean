@@ -3018,13 +3018,25 @@ instance crevUB_timeless (γ : IdxNames) (q : Qp) (c : Int) :
     Timeless (crevUB (GF := GF) γ q c) := by
   unfold crevUB; infer_instance
 
-/-- **The compactor's half of the job's cursor** (the job, 2026-11-06; `StoreNames.jc`): a compacting
-real backend's, at the last job's revision and position `jc`; nothing otherwise. In `compactTok`,
-handed from job to job. -/
-def jobCur (γ : StoreNames) (jc : Int × Rev) : IProp GF :=
+/-- While a job is between batches the shared cursor also records keys
+present at the last unlock. A writer may add keys while the job sleeps. -/
+def jobCurAt (γ : StoreNames) (jc : Int × Rev) (ks : List GoString) : IProp GF :=
   match γ.kb with
-  | some d => if d.cm = true then ghostVar γ.jc (1 : Qp).half jc else iprop(True)
+  | some d => if d.cm = true then ghostVar γ.jc (1 : Qp).half (jc, ks) else iprop(True)
   | none => iprop(True)
+
+/-- The next job only needs the previous cursor. -/
+def jobCur (γ : StoreNames) (jc : Int × Rev) : IProp GF :=
+  iprop(∃ ks : List GoString, jobCurAt γ jc ks)
+
+/-- The lock's half guarantees the saved keys are still physically present. -/
+def jobKeys (γ : StoreNames) (jc : Int × Rev) (m : Bucket) (X : backend.VData) : IProp GF :=
+  iprop(∃ ks : List GoString, ghostVar γ.jc (1 : Qp).half (jc, ks) ∗
+    ⌜∀ k ∈ ks, snap.physLookup m X k ≠ none⌝)
+
+instance jobKeys_timeless (γ : StoreNames) (jc : Int × Rev) (m : Bucket) (X : backend.VData) :
+    Timeless (jobKeys (GF := GF) γ jc m X) := by
+  unfold jobKeys; infer_instance
 
 /-- **The compaction job's half of its slot's ghost variable**, the slot home (`idxJobSlot`;
 defrag-proof, 2026-12-17). -/
@@ -3473,7 +3485,7 @@ def cmpTrack (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) : IProp GF 
       iprop(backend.fkdOwn d.γB (recBytes rc.fin, recBytes rc.sched) ∗
         ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
         ∃ (X : backend.VData) (jc : Int × Rev), backend.dlsOwn d.γB X ∗
-          ghostVar γ.jc (1 : Qp).half jc ∗ ⌜snap.cmpOk L m X rc jc⌝)
+          jobKeys γ jc m X ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
@@ -3483,15 +3495,19 @@ def cmpRest (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend
   match γ.kb with
   | some d => if d.cm = true then
       iprop(ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
-        ∃ jc : Int × Rev, ghostVar γ.jc (1 : Qp).half jc ∗ ⌜snap.cmpOk L m X rc jc⌝)
+        ∃ jc : Int × Rev, jobKeys γ jc m X ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
 /-- The compactor's half of the job's cursor, from its ghost variable (dropped for a backend that
 does not track it). -/
 theorem jobCur_intro (γ : StoreNames) (jc : Int × Rev) :
-    ghostVar (GF := GF) γ.jc (1 : Qp).half jc ⊢ jobCur γ jc := by
-  unfold jobCur
+    ghostVar (GF := GF) γ.jc (1 : Qp).half (jc, ([] : List GoString)) ⊢ jobCur γ jc := by
+  iintro Hraw
+  iunfold jobCur; iexists ([] : List GoString)
+  iapply (show ghostVar (GF := GF) γ.jc (1 : Qp).half (jc, ([] : List GoString)) ⊢
+      jobCurAt γ jc [] from ?_) $$ Hraw
+  unfold jobCurAt
   split
   · split
     · iintro H; iexact H
@@ -3500,11 +3516,13 @@ theorem jobCur_intro (γ : StoreNames) (jc : Int × Rev) :
 
 /-- A store that does not compact has no cursor to hand on. -/
 theorem jobCur_off (γ : StoreNames) (h : ¬ kbCmpM γ.kb) (jc : Int × Rev) : ⊢ jobCur (GF := GF) γ jc := by
-  unfold jobCur kbCmpM at *
+  iintro
+  iunfold jobCur; iexists ([] : List GoString)
+  unfold jobCurAt kbCmpM at *
   split
   · rename_i d hk; rw [hk] at h; simp only at h; simp only [h, Bool.false_eq_true, ↓reduceIte]
-    iintro; itrivial
-  · iintro; itrivial
+    itrivial
+  · itrivial
 
 /-- **A lower bound of the records' compaction revision** (persistent; the job, 2026-11-06;
 `StoreNames.rcl`): for a compacting real backend, the records' compaction revision is at least `c`,

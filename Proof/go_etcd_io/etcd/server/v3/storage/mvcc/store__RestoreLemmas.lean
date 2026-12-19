@@ -69,7 +69,7 @@ theorem mvcc.cmpTrack_restored (γ : mvcc.StoreNames) (d' : mvcc.KBReal) (hk : �
     (hcut : mvcc.entsCutAt L r.crev ents) :
     mvcc.kbVals (GF := GF) (some d') (mvcc.recBytes r.fin, mvcc.recBytes r.sched) ∅ ∗
       ghostVar γ.rcv (1 : Qp).half r.crev ∗
-      ghostVar γ.jc (1 : Qp).half (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) ∗
+      ghostVar γ.jc (1 : Qp).half ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)), ([] : List GoString)) ∗
       monoNatAuthOwn γ.rcl 1 (mvcc.crevN r.crev) ⊢
       mvcc.cmpTrack γ L (mvcc.bucketOfEnts ents) r := by
   unfold mvcc.cmpTrack
@@ -78,7 +78,9 @@ theorem mvcc.cmpTrack_restored (γ : mvcc.StoreNames) (d' : mvcc.KBReal) (hk : �
   iintro ⟨⟨Hf, Hd⟩, Hr, Hj, Hl⟩
   iframe Hf Hr Hl
   iexists ∅, (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
-  iframe Hd Hj
+  iframe Hd
+  isplitl [Hj]
+  · iunfold mvcc.jobKeys; iexists ([] : List GoString); iframe Hj; ipureintro; simp
   ipureintro; exact mvcc.cmpOk_restored L hb r ents hrec hpos hcut
 
 

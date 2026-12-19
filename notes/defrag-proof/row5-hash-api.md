@@ -698,3 +698,31 @@ above the target do not affect it. A short final batch should leave only
 entries above the target, enabling `kvHashBytes_prefix_hashOfLog`. The
 current `compact` proof receives `Hdigest` but the hash storage guard still
 needs to carry the resulting certificate to readers.
+
+### Ordered coverage and canonical digest proved (2026-12-19, #98)
+
+The compaction job now proves the checksum equality in the success result
+of `scheduleCompaction`. It holds when the caller may publish the hash and
+the real backend tracks compaction. A resumed job skips publication. Jobs
+without a tracked backend retain the byte-level result.
+
+The job and the batch lock now share the cursor and a list of keys present
+at the previous unlock. The lock guarantees that those keys are still
+present. Appending a revision preserves that guarantee, as does scheduling
+a later job. This is ghost state only. The Go code stores no extra list.
+
+The proof tracks the entries selected by `hashWrites`. The first cut covers
+each such entry. On a full batch its pair is either visited or still in the
+saved keys at or above the next cursor. Only keys read in the batch can be
+deleted. Log uniqueness rules out jumping over a tombstone at the same
+revision. A short batch exhausts the remaining range. The strictly ordered
+visited pairs and the log then have the same filtered sequence, giving
+`hashOfLog` directly. This works even when the range also returns entries
+irrelevant to the hash.
+
+The next handoff needs the API evidence in `storedHash`. Take the compaction
+floor from `slotX_crevLb` before releasing the revision lock. The notified
+prefix must come from the API transition that sees the notified log. The
+ordinary caller already knows the previous revision is strictly smaller.
+Carry these facts with the job and retain the resulting certificate under
+the hash storage guard. Today that guard still drops the digest.

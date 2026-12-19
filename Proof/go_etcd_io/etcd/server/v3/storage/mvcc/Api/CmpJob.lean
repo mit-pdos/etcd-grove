@@ -389,7 +389,7 @@ def sessTrk (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend
   match γ.kb with
   | some d => if d.cm = true then
       iprop(ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
-        (∃ jg : Int × Rev, ghostVar γ.jc 1 jg) ∗ ⌜snap.cmpOk L m X rc jc⌝)
+        (∃ jg : (Int × Rev) × List GoString, ghostVar γ.jc 1 jg) ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
@@ -400,13 +400,14 @@ batch). Keep the pre-advance cut for the hasher. On the first batch the
 incoming queue bounds the cut at `cin`. Later batches use the job revision. -/
 theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : CmpRecs)
     (X : backend.VData) (jcv : Int × Rev) (c₁ : Int) (pc : Rev)
-    (cin : Int) (hL : 0 < L.length) (hin : jcv.1 ≤ cin) (hout : cin ≤ c₁)
+    (ks : List GoString) (cin : Int) (hL : 0 < L.length) (hin : jcv.1 ≤ cin) (hout : cin ≤ c₁)
     (h : jcv.1 ≤ c₁ ∧ (pc = ⟨W64 0, W64 0⟩ ∨ jcv = (c₁, pc))) :
-    cmpRest (GF := GF) γ L m rc X ∗ jobCur γ jcv ∗ cmpLb γ c₁ ⊢
+    cmpRest (GF := GF) γ L m rc X ∗ jobCurAt γ jcv ks ∗ cmpLb γ c₁ ⊢
       ⌜∀ d, γ.kb = some d → d.cm = true →
+        -1 ≤ cin ∧ c₁ < L.length ∧ (∀ k ∈ ks, snap.physLookup m X k ≠ none) ∧
         ∃ ents, entsCutAt L cin ents ∧ ∀ k, snap.physLookup m X k = (bucketOfEnts ents).lookup k⌝ ∗
       sessTrk γ L m rc X (c₁, pc) := by
-  unfold cmpRest jobCur cmpLb sessTrk
+  unfold cmpRest jobKeys jobCurAt cmpLb sessTrk
   cases hk : γ.kb with
   | none =>
     simp only
@@ -421,9 +422,9 @@ theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : C
     · ipureintro; intro d' hd hcm; cases hd; exact absurd hcm hc
     itrivial
   simp only [hc, ↓reduceIte]
-  iintro ⟨⟨Hr, Hl, %jc, Hj, %Hok⟩, Hj', #Hlb, %h1⟩
+  iintro ⟨⟨Hr, Hl, %jc, ⟨%keys, Hj, %Hkeys⟩, %Hok⟩, Hj', #Hlb, %h1⟩
   ihave %Heq := ghostVar_agree γ.jc _ _ _ _ $$ Hj Hj'
-  subst Heq
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj Heq
   ihave %Hle := monoNatLbOwn_valid γ.rcl _ _ _ $$ Hl Hlb
   have hbound : c₁ ≤ rc.crev := by
     have := Hle.2; unfold crevN at this; omega
@@ -432,12 +433,12 @@ theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : C
     intro _ _ _
     have hlt := (snap.cmpOk_crev Hok hL).2
     obtain ⟨ents, -, hB, -, -, -, -, hj0, -, -, hjcut⟩ := Hok
-    exact ⟨ents, snap.entsCutAt_mono hb hj0 hin (by omega) hjcut, hB⟩
-  ihave ⟨Hjj, -⟩ := ghostVar_join_halves γ.jc jc jc $$ [Hj Hj']
+    exact ⟨by omega, by omega, Hkeys, ents, snap.entsCutAt_mono hb hj0 hin (by omega) hjcut, hB⟩
+  ihave ⟨Hjj, -⟩ := ghostVar_join_halves γ.jc (jc, keys) (jc, keys) $$ [Hj Hj']
   · iframe Hj Hj'
   iframe Hr Hl
   isplitl [Hjj]
-  · iexists jc; iexact Hjj
+  · iexists (jc, keys); iexact Hjj
   ipureintro
   rcases h with ⟨h01, rfl | heq⟩
   · obtain ⟨c₀, p₀⟩ := jc
@@ -481,27 +482,59 @@ theorem sess_fin (γ : StoreNames) (L : Log) (hb : LogB L) (hL : 0 < L.length) (
   iframe Hr Hl Hj
   ipureintro; exact hok
 
-/-- **A batch's session closes**: the cursor's ghost at the job's, its halves the lock's tracked
-compaction's and the job's. -/
+/-- Save the physical keys when releasing the batch lock. A later append
+may add keys, but the lock retains all saved keys until the job resumes. -/
 theorem sess_close (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend.VData)
-    (jc : Int × Rev) :
-    ⊢ sessTrk (GF := GF) γ L m rc X jc ==∗ cmpRest γ L m rc X ∗ jobCur γ jc := by
-  unfold sessTrk cmpRest jobCur
+    (jc : Int × Rev) (hb : LogB L) :
+    ⊢ sessTrk (GF := GF) γ L m rc X jc ==∗ cmpRest γ L m rc X ∗
+      ∃ ks : List GoString, jobCurAt γ jc ks ∗
+        ⌜∀ d, γ.kb = some d → d.cm = true → ∀ k, snap.physLookup m X k ≠ none → k ∈ ks⌝ := by
+  unfold sessTrk cmpRest jobCurAt
   cases hk : γ.kb with
-  | none => simp only; iintro -; imodintro; isplitl <;> itrivial
+  | none =>
+    simp only; iintro -; imodintro; isplitr
+    · itrivial
+    iexists ([] : List GoString); isplitr
+    · itrivial
+    ipureintro; intro d hd; cases hd
   | some d =>
   by_cases hc : d.cm = true
   rotate_left
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte]; iintro -; imodintro; isplitl <;> itrivial
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    iintro -; imodintro; isplitr
+    · itrivial
+    iexists ([] : List GoString); isplitr
+    · itrivial
+    ipureintro; intro d' hd hcm; cases hd; exact absurd hcm hc
   simp only [hc, ↓reduceIte]
   iintro ⟨Hr, Hl, ⟨%jg, Hj⟩, %Hok⟩
-  imod ghostVar_update jc γ.jc jg $$ Hj with Hj
-  icases ghostVar_halves γ.jc jc $$ Hj with ⟨Hj1, Hj2⟩
+  have hcopy := Hok
+  obtain ⟨ents, hcut, hB, _⟩ := hcopy
+  let ks := (ents.map KvEnt.pair).map Prod.fst
+  have hks : ∀ k, k ∈ ks ↔ snap.physLookup m X k ≠ none := by
+    intro k
+    rw [hB]
+    constructor
+    · intro h
+      obtain ⟨⟨k', v⟩, hmem, rfl⟩ := List.mem_map.mp h
+      have he := (bucketOfEnts_lookup_iff L hb hcut.1 k' v).mpr hmem
+      change (bucketOfEnts ents).lookup k' ≠ none
+      rw [he]; simp
+    · intro h
+      cases hget : (bucketOfEnts ents).lookup k with
+      | none => exact absurd hget h
+      | some v =>
+        exact List.mem_map.mpr ⟨(k, v), (bucketOfEnts_lookup_iff L hb hcut.1 k v).mp hget, rfl⟩
+  imod ghostVar_update (jc, ks) γ.jc jg $$ Hj with Hj
+  icases ghostVar_halves γ.jc (jc, ks) $$ Hj with ⟨Hj1, Hj2⟩
   imodintro
   iframe Hr Hl
   isplitl [Hj1]
-  · iexists jc; iframe Hj1; ipureintro; exact Hok
-  iexact Hj2
+  · iexists jc
+    isplitl [Hj1]
+    · iunfold jobKeys; iexists ks; iframe Hj1; ipureintro; exact fun k => (hks k).mp
+    ipureintro; exact Hok
+  iexists ks; iframe Hj2; ipureintro; exact fun _ _ _ k => (hks k).mpr
 
 end sess
 
