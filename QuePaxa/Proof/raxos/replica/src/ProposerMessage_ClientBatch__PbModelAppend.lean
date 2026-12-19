@@ -407,7 +407,7 @@ theorem QpxProposerMessage_ClientBatch.PbModelAppend.wp_proofFail
         ipureintro
         intro _
         have he : e = [] := by
-          have : e.length = 0 := by word
+          have : e.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
           exact List.eq_nil_of_length_eq_zero this
         subst he
         exact ⟨rfl, Hok⟩

@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.etcd.client.v3.InvMaintenance
 
 @[expose] public section
 
@@ -38,7 +39,7 @@ abbrev newClient.spec : Prop :=
       clientAuthPre cfg eps P) }}
     (App (Val (@! go_etcd_io.etcd.client.v3.newClient)) (Val #p))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl eps V ∗ clientTokAt cl eps P ∗
-        clientF cl go!"cfg" ↦□ cfg) ∨
+        clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl eps cfg) ∨
       ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
 end spec

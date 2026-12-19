@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.Client__dial
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialSetupOpts
 public import Spec.go_etcd_io.etcd.client.v3.authority
 public import Spec.google_golang_org.grpc.NewClient
+public import Proof.google_golang_org.grpc.ParseTargetEtcd
 public import Spec.fmt.SprintfArgs
 public import Proof.fmt.SprintfPure
 public import Spec.google_golang_org.grpc.WithPerRPCCredentials
@@ -56,9 +57,10 @@ private theorem hexNat_hostByteOk (n : Nat) :
 /-- **etcd's dial target `etcd-endpoints://0x<hex>/a` has a host `url.Parse` accepts** (#81 group D,
 2026-12-03, `dialTargetOk`'s resolver arm). -/
 private theorem etcdTarget_hostOk (a : GoString) (z : Int) (hz : 0 ≤ z) :
-    grpcTargetHostOk go!"etcd-endpoints" (go!"etcd-endpoints" ++
-      (go!"://0x" ++ (_root_.Perennial.fmt.hexPad 0 z ++ (go!"/" ++ (a ++ []))))) := by
-  refine ⟨go!"0x" ++ _root_.Perennial.fmt.hexPad 0 z, a, by simp, ?_, ?_⟩
+    ∃ h : GoString, h ≠ [] ∧ (∀ b ∈ h, grpcHostByteOk b) ∧
+      go!"etcd-endpoints" ++ (go!"://0x" ++ (_root_.Perennial.fmt.hexPad 0 z ++ (go!"/" ++ (a ++ [])))) =
+        go!"etcd-endpoints" ++ go!"://" ++ h ++ go!"/" ++ a := by
+  refine ⟨go!"0x" ++ _root_.Perennial.fmt.hexPad 0 z, by simp, ?_, ?_⟩
   · intro b hb
     unfold _root_.Perennial.fmt.hexPad _root_.Perennial.fmt.padZeros at hb
     rw [if_neg (by omega)] at hb
@@ -110,7 +112,7 @@ theorem Client.dial.wp_proof
       ([∗list] o;d ∈ os1';(kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
           [GrpcDialOpt.transportCreds tc, GrpcDialOpt.streamInterceptor si,
             GrpcDialOpt.unaryInterceptor ic] ++ ex), grpcDialOptIs o d) ∗
-      (⌜ex = []⌝ ∨ ∃ pc, ⌜ex = [GrpcDialOpt.perRPCCreds pc]⌝ ∗ perRPCCredsOk pc clientRes (tokMdOk P)))
+      (⌜ex = []⌝ ∨ ∃ pc, ⌜ex = [GrpcDialOpt.perRPCCreds pc] ∧ atb ≠ GoInterface.nil⌝ ∗ perRPCCredsOk pc clientRes (tokMdOk P)))
     at next with [c opts Ho1c] as ⟨%o1', %ex, %os1', c, opts, #Hos1', Ho1c', #Hex, #Hexc⟩
   · icases Htb with (%Hnil | #Hb)
     · subst Hnil
@@ -148,7 +150,7 @@ theorem Client.dial.wp_proof
     · iright
       iexists pc
       iframe Hpc
-      ipureintro; rfl
+      ipureintro; exact ⟨rfl, by simp⟩
   wp_apply wp_slice_append_dfrac (V := GoInterface) o1' os1' DFrac.discard cfg.DialOptions' osu
     DFrac.discard $$ [$Hos1' $Ho1c' $Hdo] as %o2 ⟨#Ho2, Ho2c, -⟩
   · ipureintro; exact DFrac.valid_discard
@@ -189,7 +191,7 @@ theorem Client.dial.wp_proof
   wp_apply wp_load_slice_index esl (sint.Z (W64 0)) (ep :: rest) DFrac.discard ep (by decide) $$ [$Hesl]
     as -
   · ipureintro; rfl
-  wp_apply wp_authority ep as %a -
+  wp_apply wp_authority ep as %a %Ha
   · ipureintro; exact Hp1
   wp_apply wp_slice_literal (V := GoInterface)
     [interface.mkOk go.string #(go!"etcd-endpoints"),
@@ -203,11 +205,14 @@ theorem Client.dial.wp_proof
     [.dir none _root_.Perennial.fmt.verb_s, .lit go!"://0x", .dir none _root_.Perennial.fmt.verb_x,
       .lit go!"/", .dir none _root_.Perennial.fmt.verb_s] _ _ _ (DFrac.own 1) (by fmt_encode)
     (by fmt_fits) (.str _ _ _ (.int _ _ _ _ (.uint64 _) (.str _ _ _ .nil)))) $$ [$Hal] as %tgt ⟨-, %Hout⟩
-  have Hpre : grpcTargetHostOk go!"etcd-endpoints" tgt := by
+  have Hhost : ∃ h : GoString, h ≠ [] ∧ (∀ b ∈ h, grpcHostByteOk b) ∧
+      tgt = go!"etcd-endpoints" ++ go!"://" ++ h ++ go!"/" ++ a := by
     rw [Hout]
     simp (config := { decide := true }) only [_root_.Perennial.fmt.dirOutFn,
       _root_.Perennial.fmt.render, ite_true, ite_false]
     exact etcdTarget_hostOk _ _ (by word)
+  obtain ⟨host, Hne, Hhost, Htgt⟩ := Hhost
+  have Hpre : grpcTargetHostOk go!"etcd-endpoints" tgt := ⟨host, a, Hne, Hhost, Htgt⟩
   have Hdok0 : dialOk ([GrpcDialOpt.resolvers [rb]] ++
       [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic]) rb := by
     refine ⟨?_, by simp⟩
@@ -245,7 +250,7 @@ theorem Client.dial.wp_proof
     refine dialCredsInsecure_split _ _ tc Htci ?_
     simp [List.filterMap_append, List.filterMap_cons, GrpcDialOpt.credsSetOf, hex, credsSetOf_noProxy]
   icases Hexc with (%Hex0 | ⟨%pc, %Hex1, #Hpc⟩)
-  all_goals first | subst Hex0 | subst Hex1
+  all_goals first | subst Hex0 | (obtain ⟨rfl, Hbundle⟩ := Hex1)
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
         List.replicate n .noProxy) rb := by
@@ -302,7 +307,15 @@ theorem Client.dial.wp_proof
       iapply HΦ
       iframe Hlt
       iright
-      ipureintro; exact Herr.1
+      ipureintro
+      refine ⟨Herr.1, fun h => Herr.2.2 ?_⟩
+      refine ⟨?_, Hcr'.trans credsOfDial_nil, tc, ?_, Htci⟩
+      · rw [Htgt, Ha]
+        exact parseURL_hostTarget_plain _ _ _ (by unfold grpcSchemeOk; decide) Hne Hhost
+          (h.2 ep List.mem_cons_self)
+      · unfold kaOpts
+        split <;> simp [List.filterMap_append, List.filterMap_cons, GrpcDialOpt.credsSetOf,
+          credsSetOf_noProxy]
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic] ++
         [GrpcDialOpt.perRPCCreds pc] ++ List.replicate n .noProxy) rb :=
@@ -360,7 +373,7 @@ theorem Client.dial.wp_proof
       iapply HΦ
       iframe Hlt
       iright
-      ipureintro; exact Herr.1
+      ipureintro; exact ⟨Herr.1, fun h => Hbundle h.1⟩
 
 end proof
 

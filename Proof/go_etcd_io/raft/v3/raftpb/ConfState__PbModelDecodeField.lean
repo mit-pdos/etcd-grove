@@ -423,13 +423,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
           intro h
           rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
           all_goals first
-            | exact ‹¬num = W64 1› (by word)
-            | exact ‹¬num = W64 2› (by word)
-            | exact ‹¬num = W64 3› (by word)
-            | exact ‹¬num = W64 4› (by word)
-            | exact ‹¬num = W64 5› (by word)
-            | exact ‹¬typ = W64 0› (by word)
-            | exact ‹¬typ = W64 2› (by word)
+            | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+            | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+            | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+            | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+            | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+            | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+            | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
             | word
         wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
         have hU := csDecStep_unknown c N T bs hnk
@@ -845,13 +845,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
               intro h
               rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
               all_goals first
-                | exact ‹¬num = W64 1› (by word)
-                | exact ‹¬num = W64 2› (by word)
-                | exact ‹¬num = W64 3› (by word)
-                | exact ‹¬num = W64 4› (by word)
-                | exact ‹¬num = W64 5› (by word)
-                | exact ‹¬typ = W64 0› (by word)
-                | exact ‹¬typ = W64 2› (by word)
+                | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+                | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+                | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+                | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+                | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+                | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+                | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
                 | word
             wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
             have hU := csDecStep_unknown c N T bs hnk
@@ -1267,13 +1267,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
                   intro h
                   rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
                   all_goals first
-                    | exact ‹¬num = W64 1› (by word)
-                    | exact ‹¬num = W64 2› (by word)
-                    | exact ‹¬num = W64 3› (by word)
-                    | exact ‹¬num = W64 4› (by word)
-                    | exact ‹¬num = W64 5› (by word)
-                    | exact ‹¬typ = W64 0› (by word)
-                    | exact ‹¬typ = W64 2› (by word)
+                    | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+                    | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+                    | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+                    | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+                    | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+                    | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+                    | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
                     | word
                 wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
                 have hU := csDecStep_unknown c N T bs hnk
@@ -1689,13 +1689,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
                       intro h
                       rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
                       all_goals first
-                        | exact ‹¬num = W64 1› (by word)
-                        | exact ‹¬num = W64 2› (by word)
-                        | exact ‹¬num = W64 3› (by word)
-                        | exact ‹¬num = W64 4› (by word)
-                        | exact ‹¬num = W64 5› (by word)
-                        | exact ‹¬typ = W64 0› (by word)
-                        | exact ‹¬typ = W64 2› (by word)
+                        | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+                        | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+                        | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+                        | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+                        | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+                        | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+                        | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
                         | word
                     wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
                     have hU := csDecStep_unknown c N T bs hnk
@@ -1817,13 +1817,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
                         intro h
                         rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
                         all_goals first
-                          | exact ‹¬num = W64 1› (by word)
-                          | exact ‹¬num = W64 2› (by word)
-                          | exact ‹¬num = W64 3› (by word)
-                          | exact ‹¬num = W64 4› (by word)
-                          | exact ‹¬num = W64 5› (by word)
-                          | exact ‹¬typ = W64 0› (by word)
-                          | exact ‹¬typ = W64 2› (by word)
+                          | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+                          | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+                          | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+                          | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+                          | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+                          | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+                          | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
                           | word
                       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
                       have hU := csDecStep_unknown c N T bs hnk
@@ -1874,13 +1874,13 @@ theorem raftpb.ConfState.PbModelDecodeField.wp_proof
                       intro h
                       rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
                       all_goals first
-                        | exact ‹¬num = W64 1› (by word)
-                        | exact ‹¬num = W64 2› (by word)
-                        | exact ‹¬num = W64 3› (by word)
-                        | exact ‹¬num = W64 4› (by word)
-                        | exact ‹¬num = W64 5› (by word)
-                        | exact ‹¬typ = W64 0› (by word)
-                        | exact ‹¬typ = W64 2› (by word)
+                        | exact ‹¬num = W64 1› (by guard_hyp h1 : N = 1; word)
+                        | exact ‹¬num = W64 2› (by guard_hyp h1 : N = 2; word)
+                        | exact ‹¬num = W64 3› (by guard_hyp h1 : N = 3; word)
+                        | exact ‹¬num = W64 4› (by guard_hyp h1 : N = 4; word)
+                        | exact ‹¬num = W64 5› (by guard_hyp h1 : N = 5; word)
+                        | exact ‹¬typ = W64 0› (by guard_hyp h2 : T = 0; word)
+                        | exact ‹¬typ = W64 2› (by guard_hyp h2 : T = 2; word)
                         | word
                     wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
                     have hU := csDecStep_unknown c N T bs hnk

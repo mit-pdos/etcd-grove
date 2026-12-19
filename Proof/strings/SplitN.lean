@@ -31,11 +31,14 @@ abbrev strings.SplitN.implSpec (impl : val) : Prop :=
   ∀ (s sep : GoString) (n : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.strings }}
     (App (App (App (Val impl) (Val #s)) (Val #sep)) (Val #n))
-  {{ (sl : GoSlice), RET #sl; ∃ xs : List GoString, sl ↦* xs }}
+  {{ (sl : GoSlice), RET #sl; ∃ xs : List GoString, sl ↦* xs ∗
+      ⌜n = W64 2 → sep ≠ [] → ¬ (sep <:+: s) → xs.length < 2⌝ }}
 
 include sem in
 /-- **Trust boundary** (item 5): `strings.SplitN` returns a fresh slice (`genSplit`: `make`), or
-`nil` for `n == 0`; it does not panic (go1.26.11 `strings/strings.go`, `SplitN` and `genSplit`).
+`nil` for `n == 0`; it does not panic (go1.27.3 `strings/strings.go`, `SplitN` and `genSplit`).
+With n = 2 and a nonempty separator absent from s, the loop either has zero iterations
+or breaks at the first Index. Only the remainder is returned (#98).
 
 (etcd-grove#94 pinP, 2026-12-16) Stated of the `opaque` body `strings.SplitN.impl` (Perennial's
 `TrustedCode/strings.lean`, goose `trusted`), to which `strings`' `Assumptions` pin the table entry; until
@@ -57,7 +60,8 @@ theorem strings.SplitN.implOk_witness :
   · iapply ownSlice_nil
   iapply HΦ
   iexists []
-  iexact Hb
+  iframe Hb
+  ipureintro; intros; decide
 
 end proof
 

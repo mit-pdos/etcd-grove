@@ -32,31 +32,23 @@ theorem authority.wp_proof (wp_SplitN : strings.SplitN.spec (GF := GF) (hG := hG
     authority.spec (GF := GF) (hG := hG) := by
   intro ep
   wp_start as %Hplain
-  obtain ⟨-, Hu, Hus⟩ := Hplain
+  obtain ⟨Hsep, Hu, Hus⟩ := Hplain
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_SplitN $$ [$Hstr] as %sl ⟨%xs, Hsl⟩
+  wp_apply wp_SplitN $$ [$Hstr] as %sl ⟨%xs, Hsl, %Hshort⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
-  wp_if_destruct
-  · wp_apply strings.wp_HasPrefix ep go!"unix:" $$ [$Hstr]
-    rw [decide_eq_false Hu]
-    wp_auto
-    wp_apply strings.wp_HasPrefix ep go!"unixs:" $$ [$Hstr]
-    rw [decide_eq_false Hus]
-    wp_auto
-    iapply HΦ
-    itrivial
-  rw [ite_eq_left (by word)]
-  have h1 : (sint.Z (W64 1)).toNat < xs.length := by
-    have : sint.Z (W64 1) = 1 := by decide
-    rw [this]
-    word
-  wp_apply wp_load_slice_index sl (sint.Z (W64 1)) xs (DFrac.own 1) (xs[(sint.Z (W64 1)).toNat])
-    (by decide) $$ [$Hsl] as Hsl
-  · ipureintro; exact List.getElem?_eq_getElem h1
+  have hx := Hshort rfl (by decide) Hsep
+  rw [decide_eq_true (show sint.Z sl.len < sint.Z (W64 2) by word)]
+  wp_auto
+  wp_apply strings.wp_HasPrefix ep go!"unix:" $$ [$Hstr]
+  rw [decide_eq_false Hu]
+  wp_auto
+  wp_apply strings.wp_HasPrefix ep go!"unixs:" $$ [$Hstr]
+  rw [decide_eq_false Hus]
+  wp_auto
   iapply HΦ
-  itrivial
+  ipureintro; rfl
 
 end proof
 

@@ -36,6 +36,7 @@ importable Proof.google_golang_org.grpc.InvGrpcWire
 # the unary registration (sealed `isGrpcRpcMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpc
 importable Proof.google_golang_org.grpc.InvDial
+importable Proof.google_golang_org.grpc.ParseTargetEtcd
 # what the model's eager dials need (#81's F1, 2026-12-04): `ccDialOk` (an address admits the client preface),
 # `ccrDialOk`; the premises of `ccResolverWrapper.update`/`UpdateState` and `ClientConn.exitIdleMode`
 importable Proof.google_golang_org.grpc.InvGrpcDialOk

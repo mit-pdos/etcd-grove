@@ -106,11 +106,11 @@ theorem Member.PbModelAppend.wp_proof
       try simp only [show (W64 0 : w64) = 0 from rfl, ite_true]
       try rw [if_pos (show x = 0 by assumption)]
       try (have he : ¬ e = [] := by
-             have : e.length ≠ 0 := by word
+             have : e.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
              intro h; rw [h] at this; exact this rfl
            rw [if_neg he])
       try (have he : e = [] := by
-             have : e.length = 0 := by word
+             have : e.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
              exact List.eq_nil_of_length_eq_zero this
            rw [if_pos he])
       try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
@@ -235,11 +235,11 @@ theorem Member.PbModelAppend.wp_proof
     try simp only [show (W64 0 : w64) = 0 from rfl, ite_true]
     try rw [if_pos (show x = 0 by assumption)]
     try (have he : ¬ e = [] := by
-           have : e.length ≠ 0 := by word
+           have : e.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
            intro h; rw [h] at this; exact this rfl
          rw [if_neg he])
     try (have he : e = [] := by
-           have : e.length = 0 := by word
+           have : e.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑e.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          rw [if_pos he])
     try rw [if_pos (show bl = true by assumption)]

@@ -54,6 +54,12 @@ axiom bridge.bridge.Blackhole.wp_proof 115480245996299538
 axiom bridge.bridge.DropConnections.wp_proof 16486541216883164272
 axiom bridge.bridge.Unblackhole.wp_proof 3814353461156526078
 axiom bridge.bridgeAt 15049005131196096463
+axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
+axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
+axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
+axiom etcd_dist.pbDefragmentResponseT_reg 13776857879904583301
+axiom etcd_dist.pbHashKVRequestT_reg 6453627931706575297
+axiom etcd_dist.pbHashKVResponseT_reg 11635552433077928103
 axiom grpc.ClientConn.Close.wp_proof 16880133887339251691
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
 axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
@@ -122,8 +128,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 10937605886888505431
-axiom pbTxnResponseT_reg 4744793367167775268
+axiom pbTxnRequestT_reg 5642701550262362119
+axiom pbTxnResponseT_reg 10830433306510133208
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom probing.NewProber.implOk 4917377101031939423
 axiom v3rpc.codec_proto 131079199783827209

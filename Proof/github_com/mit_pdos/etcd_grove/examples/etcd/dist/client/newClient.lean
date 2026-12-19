@@ -33,11 +33,20 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem newClient.wp_proof
+/-- The wrapper forwards the whole result of `NewClients` unchanged. -/
+private theorem newClient.wp_at
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
-    (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG)) :
-    newClient.spec (GF := GF) (hG := hG) := by
-  intro eps addrs V Htb Hpl
+    (eps : GoSlice) (addrs : List GoString) (Q : Loc → GoInterface → IProp GF)
+    (wp_NewClients : ∀ lg : Loc,
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+          levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ addrs) }}
+        (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients))
+          (Val #eps)) (Val #lg))
+      {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ Q cl err }}) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+        levelTok 0 ∗ eps ↦*□ addrs }}
+      (App (Val (@! client.newClient)) (Val #eps))
+    {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ Q cl err }} := by
   wp_start as ⟨Hlt, #Heps⟩
   ihave #Pes : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
@@ -47,14 +56,26 @@ theorem newClient.wp_proof
   (try wp_auto)
   wp_apply wp_NewNop as %lg #Hlg
   (try wp_auto)
-  wp_apply (wp_NewClients eps addrs lg V Htb Hpl) $$ [$Hlt] as %cl %err ⟨Hlt, Hres⟩
+  wp_apply (wp_NewClients lg) $$ [$Hlt] as %cl %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iframe Hlt
-  icases Hres with (⟨%Herr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hfail)
-  · ileft; iframe Hnc Htk Hnp Hcfg; ipureintro; exact Herr
-  · iright; ipureintro; exact Hfail
+  iframe Hlt Hres
+
+theorem newClient.wp_proof
+    (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG)) :
+    newClient.spec (GF := GF) (hG := hG) := by
+  intro eps addrs V Htb Hpl
+  exact newClient.wp_at wp_NewNop eps addrs _ (fun lg => wp_NewClients eps addrs lg V Htb Hpl)
+
+theorem newClient.wp_proofMaint
+    (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (wp_NewClients : etcdstart.NewClients.maintSpec (GF := GF) (hG := hG)) :
+    newClient.maintSpec (GF := GF) (hG := hG) := by
+  intro eps ep V Htb Hpl Hp
+  haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
+  exact newClient.wp_at wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
 
 end proof
 

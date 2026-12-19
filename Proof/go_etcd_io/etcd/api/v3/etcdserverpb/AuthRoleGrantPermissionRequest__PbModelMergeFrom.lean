@@ -134,11 +134,11 @@ theorem AuthRoleGrantPermissionRequest.PbModelMergeFrom.wp_proof
     iframe Hl
     simp only [optGrPermDec, Option.getD_none, Option.getD_some, List.append_nil]
     try (have hne : ¬ sn = [] := by
-           have : sn.length ≠ 0 := by word
+           have : sn.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
            intro h; rw [h] at this; exact this rfl
          simp only [hne, ↓reduceIte])
     try (have he : sn = [] := by
-           have : sn.length = 0 := by word
+           have : sn.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          simp only [he, ↓reduceIte])
     iframe

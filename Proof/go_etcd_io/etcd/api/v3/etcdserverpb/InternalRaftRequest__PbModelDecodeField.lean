@@ -4,6 +4,7 @@ The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbMo
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest__PbModelDecodeField
 public import Net.Spec.models_lab.pbcodec.ConsumeVarint
 public import Net.Spec.models_lab.pbcodec.ConsumeBytes
@@ -560,7 +561,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_id
           iexact Hds
         iframe
-    · have hTn : T ≠ 0 := by intro e; apply Hif; word
+    · have hTn : T ≠ 0 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -588,9 +589,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -614,7 +615,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1 : N ≠ 1 := by intro e; apply Hif; word
+  have hn1 : N ≠ 1 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Range` (field 3)
   wp_if_destruct
@@ -644,7 +645,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Range v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_range]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -768,7 +769,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrORange_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -796,9 +797,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -822,7 +823,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn3 : N ≠ 3 := by intro e; apply Hif; word
+  have hn3 : N ≠ 3 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Put` (field 4)
   wp_if_destruct
@@ -852,7 +853,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Put v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_put]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -976,7 +977,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOPut_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -1004,9 +1005,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -1030,7 +1031,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn4 : N ≠ 4 := by intro e; apply Hif; word
+  have hn4 : N ≠ 4 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `DeleteRange` (field 5)
   wp_if_destruct
@@ -1060,7 +1061,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_DeleteRange v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_deleteRange]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -1184,7 +1185,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrODeleteRange_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -1212,9 +1213,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -1238,7 +1239,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn5 : N ≠ 5 := by intro e; apply Hif; word
+  have hn5 : N ≠ 5 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Txn` (field 6)
   wp_if_destruct
@@ -1268,7 +1269,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Txn v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_txn]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -1392,7 +1393,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOTxn_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -1420,9 +1421,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -1446,7 +1447,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn6 : N ≠ 6 := by intro e; apply Hif; word
+  have hn6 : N ≠ 6 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Compaction` (field 7)
   wp_if_destruct
@@ -1476,7 +1477,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Compaction v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_compaction]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -1600,7 +1601,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOCompaction_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -1628,9 +1629,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -1654,7 +1655,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn7 : N ≠ 7 := by intro e; apply Hif; word
+  have hn7 : N ≠ 7 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `LeaseGrant` (field 8)
   wp_if_destruct
@@ -1684,7 +1685,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_LeaseGrant v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_leaseGrant]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -1808,7 +1809,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOLeaseGrant_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -1836,9 +1837,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -1862,7 +1863,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn8 : N ≠ 8 := by intro e; apply Hif; word
+  have hn8 : N ≠ 8 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `LeaseRevoke` (field 9)
   wp_if_destruct
@@ -1892,7 +1893,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_LeaseRevoke v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_leaseRevoke]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -2016,7 +2017,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOLeaseRevoke_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2044,9 +2045,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -2070,7 +2071,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn9 : N ≠ 9 := by intro e; apply Hif; word
+  have hn9 : N ≠ 9 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Alarm` (field 10)
   wp_if_destruct
@@ -2100,7 +2101,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Alarm v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_alarm]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -2224,7 +2225,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAlarm_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2252,9 +2253,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -2278,7 +2279,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn10 : N ≠ 10 := by intro e; apply Hif; word
+  have hn10 : N ≠ 10 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `LeaseCheckpoint` (field 11)
   wp_if_destruct
@@ -2308,7 +2309,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_LeaseCheckpoint v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_leaseCheckpoint]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -2432,7 +2433,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOLeaseCheckpoint_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2460,9 +2461,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -2486,7 +2487,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn11 : N ≠ 11 := by intro e; apply Hif; word
+  have hn11 : N ≠ 11 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `LeaseRevokeClaim` (field 12, varint)
   wp_if_destruct
@@ -2531,7 +2532,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_leaseRevokeClaim
           iexact Hds
         iframe
-    · have hTn : T ≠ 0 := by intro e; apply Hif; word
+    · have hTn : T ≠ 0 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2559,9 +2560,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -2585,7 +2586,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn12 : N ≠ 12 := by intro e; apply Hif; word
+  have hn12 : N ≠ 12 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `LeasePrimary` (field 13)
   wp_if_destruct
@@ -2615,7 +2616,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_LeasePrimary v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_leasePrimary]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -2739,7 +2740,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOLeasePrimary_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2767,9 +2768,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -2793,7 +2794,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn13 : N ≠ 13 := by intro e; apply Hif; word
+  have hn13 : N ≠ 13 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Header` (field 100)
   wp_if_destruct
@@ -2823,7 +2824,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Header v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_header]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -2947,7 +2948,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOHeader_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -2975,9 +2976,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -3001,7 +3002,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn100 : N ≠ 100 := by intro e; apply Hif; word
+  have hn100 : N ≠ 100 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthEnable` (field 1000)
   wp_if_destruct
@@ -3031,7 +3032,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthEnable v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authEnable]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -3155,7 +3156,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthEnable_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -3183,9 +3184,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -3209,7 +3210,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1000 : N ≠ 1000 := by intro e; apply Hif; word
+  have hn1000 : N ≠ 1000 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthDisable` (field 1011)
   wp_if_destruct
@@ -3239,7 +3240,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthDisable v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authDisable]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -3363,7 +3364,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthDisable_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -3391,9 +3392,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -3417,7 +3418,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1011 : N ≠ 1011 := by intro e; apply Hif; word
+  have hn1011 : N ≠ 1011 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `Authenticate` (field 1012)
   wp_if_destruct
@@ -3447,7 +3448,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_Authenticate v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authenticate]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -3571,7 +3572,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthenticate_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -3599,9 +3600,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -3625,7 +3626,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1012 : N ≠ 1012 := by intro e; apply Hif; word
+  have hn1012 : N ≠ 1012 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthStatus` (field 1013)
   wp_if_destruct
@@ -3655,7 +3656,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthStatus v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authStatus]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -3779,7 +3780,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthStatus_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -3807,9 +3808,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -3833,7 +3834,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1013 : N ≠ 1013 := by intro e; apply Hif; word
+  have hn1013 : N ≠ 1013 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserAdd` (field 1100)
   wp_if_destruct
@@ -3863,7 +3864,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserAdd v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserAdd]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -3987,7 +3988,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserAdd_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -4015,9 +4016,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -4041,7 +4042,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1100 : N ≠ 1100 := by intro e; apply Hif; word
+  have hn1100 : N ≠ 1100 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserDelete` (field 1101)
   wp_if_destruct
@@ -4071,7 +4072,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserDelete v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserDelete]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -4195,7 +4196,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserDelete_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -4223,9 +4224,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -4249,7 +4250,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1101 : N ≠ 1101 := by intro e; apply Hif; word
+  have hn1101 : N ≠ 1101 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserGet` (field 1102)
   wp_if_destruct
@@ -4279,7 +4280,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserGet v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserGet]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -4403,7 +4404,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserGet_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -4431,9 +4432,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -4457,7 +4458,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1102 : N ≠ 1102 := by intro e; apply Hif; word
+  have hn1102 : N ≠ 1102 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserChangePassword` (field 1103)
   wp_if_destruct
@@ -4487,7 +4488,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserChangePassword v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserChangePassword]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -4611,7 +4612,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserChangePassword_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -4639,9 +4640,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -4665,7 +4666,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1103 : N ≠ 1103 := by intro e; apply Hif; word
+  have hn1103 : N ≠ 1103 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserGrantRole` (field 1104)
   wp_if_destruct
@@ -4695,7 +4696,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserGrantRole v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserGrantRole]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -4819,7 +4820,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserGrantRole_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -4847,9 +4848,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -4873,7 +4874,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1104 : N ≠ 1104 := by intro e; apply Hif; word
+  have hn1104 : N ≠ 1104 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserRevokeRole` (field 1105)
   wp_if_destruct
@@ -4903,7 +4904,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserRevokeRole v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserRevokeRole]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -5027,7 +5028,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserRevokeRole_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -5055,9 +5056,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -5081,7 +5082,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1105 : N ≠ 1105 := by intro e; apply Hif; word
+  have hn1105 : N ≠ 1105 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthUserList` (field 1106)
   wp_if_destruct
@@ -5111,7 +5112,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthUserList v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authUserList]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -5235,7 +5236,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthUserList_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -5263,9 +5264,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -5289,7 +5290,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1106 : N ≠ 1106 := by intro e; apply Hif; word
+  have hn1106 : N ≠ 1106 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleList` (field 1107)
   wp_if_destruct
@@ -5319,7 +5320,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleList v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleList]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -5443,7 +5444,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleList_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -5471,9 +5472,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -5497,7 +5498,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1107 : N ≠ 1107 := by intro e; apply Hif; word
+  have hn1107 : N ≠ 1107 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleAdd` (field 1200)
   wp_if_destruct
@@ -5527,7 +5528,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleAdd v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleAdd]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -5651,7 +5652,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleAdd_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -5679,9 +5680,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -5705,7 +5706,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1200 : N ≠ 1200 := by intro e; apply Hif; word
+  have hn1200 : N ≠ 1200 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleDelete` (field 1201)
   wp_if_destruct
@@ -5735,7 +5736,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleDelete v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleDelete]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -5859,7 +5860,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleDelete_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -5887,9 +5888,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -5913,7 +5914,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1201 : N ≠ 1201 := by intro e; apply Hif; word
+  have hn1201 : N ≠ 1201 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleGet` (field 1202)
   wp_if_destruct
@@ -5943,7 +5944,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleGet v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleGet]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -6067,7 +6068,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleGet_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -6095,9 +6096,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -6121,7 +6122,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1202 : N ≠ 1202 := by intro e; apply Hif; word
+  have hn1202 : N ≠ 1202 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleGrantPermission` (field 1203)
   wp_if_destruct
@@ -6151,7 +6152,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleGrantPermission v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleGrantPermission]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -6275,7 +6276,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleGrantPermission_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -6303,9 +6304,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -6329,7 +6330,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1203 : N ≠ 1203 := by intro e; apply Hif; word
+  have hn1203 : N ≠ 1203 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `AuthRoleRevokePermission` (field 1204)
   wp_if_destruct
@@ -6359,7 +6360,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_AuthRoleRevokePermission v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_authRoleRevokePermission]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -6483,7 +6484,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOAuthRoleRevokePermission_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -6511,9 +6512,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -6537,7 +6538,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1204 : N ≠ 1204 := by intro e; apply Hif; word
+  have hn1204 : N ≠ 1204 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `ClusterVersionSet` (field 1300)
   wp_if_destruct
@@ -6567,7 +6568,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_ClusterVersionSet v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_clusterVersionSet]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -6691,7 +6692,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOClusterVersionSet_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -6719,9 +6720,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -6745,7 +6746,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1300 : N ≠ 1300 := by intro e; apply Hif; word
+  have hn1300 : N ≠ 1300 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `ClusterMemberAttrSet` (field 1301)
   wp_if_destruct
@@ -6775,7 +6776,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_ClusterMemberAttrSet v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_clusterMemberAttrSet]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -6899,7 +6900,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrOClusterMemberAttrSet_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -6927,9 +6928,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -6953,7 +6954,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1301 : N ≠ 1301 := by intro e; apply Hif; word
+  have hn1301 : N ≠ 1301 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `DowngradeInfoSet` (field 1302)
   wp_if_destruct
@@ -6983,7 +6984,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_DowngradeInfoSet v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_downgradeInfoSet]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -7107,7 +7108,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrODowngradeInfoSet_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -7135,9 +7136,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -7161,7 +7162,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn1302 : N ≠ 1302 := by intro e; apply Hif; word
+  have hn1302 : N ≠ 1302 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- `DowngradeVersionTest` (field 9900)
   wp_if_destruct
@@ -7191,7 +7192,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         simp only [hrl]
         icases Hr with ⟨%Hok, Hbody, Hw⟩
         obtain ⟨rfl, hn⟩ := Hok
-        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; clear_props_except [e, hdepth]; word
         icases irrOptsDec_lens_DowngradeVersionTest v c $$ Hds with ⟨D, Hk⟩
         rw [irrApplyK_downgradeVersionTest]
         icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
@@ -7315,7 +7316,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
               rw [irrODowngradeVersionTest_decSt]
               iexact Dz
             iframe
-    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+    · have hTn : T ≠ 2 := by intro e; apply Hif; clear_props_except [e, hT]; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
       have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
@@ -7343,9 +7344,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         try rw [hT]
         ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
         ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-        have hks : sint.nat k = bs.length - r.length := by word
-        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
         wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
         ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
         · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
@@ -7369,7 +7370,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · iapply irrOptsDec_uf
           iexact Hds
         iframe
-  have hn9900 : N ≠ 9900 := by intro e; apply Hif; word
+  have hn9900 : N ≠ 9900 := by intro e; apply Hif; clear_props_except [e, hN]; word
   clear Hif
   -- any other record: skipped, kept in the unknown fields
   wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
@@ -7399,9 +7400,9 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
     try rw [hT]
     ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
     ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-    have hks : sint.nat k = bs.length - r.length := by word
-    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
-    icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+    have hks : sint.nat k = bs.length - r.length := by clear_props_except [hk, Hwf, Hbl]; word
+    rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩)]
+    icases (ownSlice_split_all k b dq bs ⟨by clear_props_except [hk, hks, Hwf, Hbl]; word, by clear_props_except [hk, hks, Hwf, Hbl]; word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
     wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
     ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
     · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2

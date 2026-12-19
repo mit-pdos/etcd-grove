@@ -62157,3 +62157,22 @@ Closure of the top-level statements (coordinator-E's condition, #98 7859890894):
 of their trust closures, the change also needs Frans's/Upamanyu's approval.
 
 Decision: pending coordinator-E.
+### 2026-12-19, #98 Maintenance client and hash API agreement (before the revision guard edit)
+
+- **Spec.** `etcdHashKVSpecV` in `dist/MaintWire` and `hashKVCall` in `dist/client/MaintCalls`.
+- **Defect.** We requested an agreement witness even on a negative input. Row 5, A4 in
+  `row5-hash-api.md`, deliberately gives no hash equality at a negative revision. The handler
+  passes the requested revision to MVCC. The client never needs this stronger contract.
+- **Evidence.** `examples/etcd/dist/client/maint.go` calls HashKV first with zero. The next request
+  is zero or a remainder modulo the unsigned value of a positive signed revision plus one. This
+  divisor is at most 2^63, even at MaxInt64, so the remainder is a nonnegative signed revision.
+- **Decision.** Require a nonnegative requested revision at the client call and RPC contract.
+  Establish that fact at the call sites. The reply still supplies H at its returned hash revision
+  and compaction revision. No change to the workload's precondition or registration axioms.
+
+### 2026-12-19, #98, Maintenance constructor bound (zeldovich-codex-1, #91 7860190164)
+
+- **Spec.** `etcdstart.NewClients.maintSpec`.
+- **Defect.** It restated a raw thread bound between the client program and the constructor.
+- **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
+  program supplies the instance from its existing bound. The numeric requirement is unchanged.

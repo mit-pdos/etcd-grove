@@ -1,0 +1,142 @@
+/- Auth-off Maintenance entries used by the distributed workload (#98).
+The server and the client share these wire models. The caller must handle
+every error, including a lost reply after a successful operation. -/
+module
+
+public import Proof.google_golang_org.grpc.InvGrpcWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDefragmentRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDefragmentResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
+
+-- gRPC queues store complete protobuf models, including unknown fields.
+instance HdrC.msgCountable : Pos.Countable HdrC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.clusterId, r.memberId, r.revision, r.raftTerm, r.leaderId, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance DefragReqC.msgCountable : Pos.Countable DefragReqC :=
+  .ofInjective (fun r => Pos.Countable.encode r.uf)
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance DefragRespC.msgCountable : Pos.Countable DefragRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance HashKVReqC.msgCountable : Pos.Countable HashKVReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.revision, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance HashKVRespC.msgCountable : Pos.Countable HashKVRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.hash, r.compactRevision, r.hashRevision, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AlarmReqC.msgCountable : Pos.Countable AlarmReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.action, r.memberID, r.alarm, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AlarmMemC.msgCountable : Pos.Countable AlarmMemC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.memberID, r.alarm, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AlarmRespC.msgCountable : Pos.Countable AlarmRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.alarms, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+section wire
+variable [GooseExts] [GoGlobalContext]
+
+abbrev defragReqWire : ProtoWire :=
+  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance⟩
+
+abbrev defragRespWire : ProtoWire :=
+  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance⟩
+
+abbrev hashKVReqWire : ProtoWire :=
+  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance⟩
+
+abbrev hashKVRespWire : ProtoWire :=
+  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance⟩
+
+abbrev alarmReqWire : ProtoWire :=
+  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance⟩
+
+abbrev alarmRespWire : ProtoWire :=
+  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance⟩
+
+end wire
+
+variable {GF : BundledGFunctors}
+
+/-- The cluster supplies a common H for every member and proves this law
+once. Both the workload and the corruption checker compare answers with it. -/
+def maintHashAgree (H : w64 → w64 → w32 → IProp GF) : IProp GF :=
+  iprop(□ ∀ r c x y, H r c x -∗ H r c y -∗ ⌜x = y⌝)
+
+instance maintHashAgree_persistent (H : w64 → w64 → w32 → IProp GF) :
+    Persistent (maintHashAgree H) := by
+  unfold maintHashAgree
+  infer_instance
+
+/-- Defragmentation leaves no reply field for the workload to check. -/
+def etcdDefragSpecV (q : DefragReqC) (Φ : DefragRespC → IProp GF) : IProp GF :=
+  iprop(⌜q.uf = []⌝ ∗ ∀ a, Φ a)
+
+/-- At any nonnegative requested revision, including zero, H describes the hash at
+the two revisions in the reply. -/
+def etcdHashKVSpecV (H : w64 → w64 → w32 → IProp GF)
+    (q : HashKVReqC) (Φ : HashKVRespC → IProp GF) : IProp GF :=
+  iprop(⌜q.uf = [] ∧ 0 ≤ sint.Z q.revision⌝ ∗ ∀ a : HashKVRespC, H a.hashRevision a.compactRevision a.hash -∗ Φ a)
+
+/-- AlarmList uses GET, all members, NONE. This entry grants no right to
+activate or deactivate alarms. CORRUPT is AlarmType 2. -/
+def etcdAlarmSpecV (q : AlarmReqC) (Φ : AlarmRespC → IProp GF) : IProp GF :=
+  iprop(⌜q = ⟨W32 0, W64 0, W32 0, []⟩⌝ ∗
+    ∀ a : AlarmRespC, ⌜∀ m ∈ a.alarms, m.alarm ≠ W32 2⌝ -∗ Φ a)
+
+/-- The same adapter as `leaseSpecMd`, kept below the combined service table. -/
+abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
+    GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
+
+/-- The three unary entries with auth off. All allow refusal. -/
+def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
+  fun name =>
+    if name = go!"/etcdserverpb.Maintenance/Defragment" then
+      some (.unary ⟨defragReqWire, defragRespWire, maintSpecMd etcdDefragSpecV, false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/HashKV" then
+      some (.unary ⟨hashKVReqWire, hashKVRespWire, maintSpecMd (etcdHashKVSpecV H), false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/Alarm" then
+      some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd etcdAlarmSpecV, false⟩)
+    else none
+
+end etcd_dist
+end EtcdGrove
+end Perennial

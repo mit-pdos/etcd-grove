@@ -539,11 +539,11 @@ theorem WatchResponse.PbModelMergeFrom.wp_proof
                 simp only [watchRespMergeAt, watchRespMergeC] at Hd1 ⊢
                 first
                   | (have hne : ¬ sn = [] := by
-                       have : sn.length ≠ 0 := by word
+                       have : sn.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        intro h; rw [h] at this; exact this rfl
                      simp_all)
                   | (have he : sn = [] := by
-                       have : sn.length = 0 := by word
+                       have : sn.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        exact List.eq_nil_of_length_eq_zero this
                      simp_all)
               isplitl [Hks]
@@ -568,11 +568,11 @@ theorem WatchResponse.PbModelMergeFrom.wp_proof
                 simp only [watchRespMergeAt, watchRespMergeC] at Hd1 ⊢
                 first
                   | (have hne : ¬ sn = [] := by
-                       have : sn.length ≠ 0 := by word
+                       have : sn.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        intro h; rw [h] at this; exact this rfl
                      simp_all)
                   | (have he : sn = [] := by
-                       have : sn.length = 0 := by word
+                       have : sn.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        exact List.eq_nil_of_length_eq_zero this
                      simp_all)
               isplitl [Hks]
@@ -598,11 +598,11 @@ theorem WatchResponse.PbModelMergeFrom.wp_proof
                 simp only [watchRespMergeAt, watchRespMergeC] at Hd1 ⊢
                 first
                   | (have hne : ¬ sn = [] := by
-                       have : sn.length ≠ 0 := by word
+                       have : sn.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        intro h; rw [h] at this; exact this rfl
                      simp_all)
                   | (have he : sn = [] := by
-                       have : sn.length = 0 := by word
+                       have : sn.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        exact List.eq_nil_of_length_eq_zero this
                      simp_all)
               isplitl [Hks]
@@ -627,11 +627,11 @@ theorem WatchResponse.PbModelMergeFrom.wp_proof
                 simp only [watchRespMergeAt, watchRespMergeC] at Hd1 ⊢
                 first
                   | (have hne : ¬ sn = [] := by
-                       have : sn.length ≠ 0 := by word
+                       have : sn.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        intro h; rw [h] at this; exact this rfl
                      simp_all)
                   | (have he : sn = [] := by
-                       have : sn.length = 0 := by word
+                       have : sn.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑sn.length)›; word
                        exact List.eq_nil_of_length_eq_zero this
                      simp_all)
               isplitl [Hks]

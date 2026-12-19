@@ -9,6 +9,7 @@ hand.
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.Client__Close
+public import Proof.go_etcd_io.etcd.client.v3.Client__Dial
 public import Proof.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Proof.go_etcd_io.etcd.client.v3.Client__GetLogger
 public import Proof.go_etcd_io.etcd.client.v3.Client__SetEndpoints
@@ -489,25 +490,9 @@ theorem v3.Client.wp_Close :
     EtcdGrove.Client.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Close.wp_proof
 
-theorem v3.Client.wp_Endpoints :
-    EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.Endpoints.wp_proof
-
-theorem v3.Client.wp_GetLogger :
-    EtcdGrove.Client.GetLogger.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.GetLogger.wp_proof
-
-theorem resolver.EtcdManualResolver.wp_SetEndpoints :
-    EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.wp_proof
-
-theorem v3.Client.wp_SetEndpoints :
-    EtcdGrove.Client.SetEndpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.SetEndpoints.wp_proof resolver.EtcdManualResolver.wp_SetEndpoints
-
-theorem v3.Client.wp_autoSync :
-    EtcdGrove.Client.autoSync.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.autoSync.wp_proof
+theorem resolver.wp_New :
+    EtcdGrove.resolver.New.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.New.wp_proof
 
 theorem endpoint.wp_RequiresCredentials :
     EtcdGrove.endpoint.RequiresCredentials.spec (GF := GF) (hG := hG) :=
@@ -516,6 +501,18 @@ theorem endpoint.wp_RequiresCredentials :
 theorem v3.Client.wp_credentialsForEndpoint :
     EtcdGrove.Client.credentialsForEndpoint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.credentialsForEndpoint.wp_proof endpoint.wp_RequiresCredentials
+
+theorem grpc.wp_WithResolvers :
+    EtcdGrove.grpc.WithResolvers.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.WithResolvers.wp_proof
+
+theorem v3.Client.wp_Endpoints :
+    EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Client.Endpoints.wp_proof
+
+theorem v3.Client.wp_GetLogger :
+    EtcdGrove.Client.GetLogger.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Client.GetLogger.wp_proof
 
 theorem v3.wp_jitterUp :
     EtcdGrove.jitterUp.spec (GF := GF) (hG := hG) :=
@@ -705,10 +702,6 @@ theorem v3.Client.wp_dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     EtcdGrove.Client.dial.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.dial.wp_proof v3.Client.wp_dialSetupOpts v3.wp_authority EtcdGrove.grpc.wp_NewClient fmt.wp_SprintfArgs credentials.perRPCCredentialBundle.wp_PerRPCCredentials grpc.wp_WithPerRPCCredentials
 
-theorem grpc.wp_WithResolvers :
-    EtcdGrove.grpc.WithResolvers.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.grpc.WithResolvers.wp_proof
-
 theorem endpoint.wp_Interpret :
     EtcdGrove.endpoint.Interpret.spec (GF := GF) (hG := hG) :=
   EtcdGrove.endpoint.Interpret.wp_proof _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_Contains
@@ -720,6 +713,22 @@ theorem resolver.EtcdManualResolver.wp_state :
 theorem resolver.EtcdManualResolver.wp_Build :
     EtcdGrove.resolver.EtcdManualResolver.Build.spec (GF := GF) (hG := hG) :=
   EtcdGrove.resolver.EtcdManualResolver.Build.wp_proof resolver.EtcdManualResolver.wp_state
+
+theorem v3.Client.wp_Dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.Client.Dial.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Client.Dial.wp_proof resolver.wp_New v3.Client.wp_credentialsForEndpoint grpc.wp_WithResolvers v3.Client.wp_dial resolver.EtcdManualResolver.wp_Build
+
+theorem resolver.EtcdManualResolver.wp_SetEndpoints :
+    EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.wp_proof
+
+theorem v3.Client.wp_SetEndpoints :
+    EtcdGrove.Client.SetEndpoints.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Client.SetEndpoints.wp_proof resolver.EtcdManualResolver.wp_SetEndpoints
+
+theorem v3.Client.wp_autoSync :
+    EtcdGrove.Client.autoSync.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Client.autoSync.wp_proof
 
 theorem v3.Client.wp_dialWithBalancer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.Client.dialWithBalancer.spec (GF := GF) (hG := hG) :=
@@ -861,10 +870,6 @@ theorem context.wp_WithCancelTodo :
     EtcdGrove.context.WithCancelTodo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithCancelTodo.wp_proof _root_.Perennial.context.wp_withCancel _root_.Perennial.context.cancelCtx.wp_cancel _root_.Perennial.context.cancelCtx.wp_propagateCancel _root_.Perennial.context.cancelCtx.wp_Done _root_.Perennial.context.cancelCtx.wp_Err _root_.Perennial.context.cancelCtx.wp_Value _root_.Perennial.sync.atomic.Value.wp_Load
 
-theorem resolver.wp_New :
-    EtcdGrove.resolver.New.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.resolver.New.wp_proof
-
 theorem resolver.EtcdManualResolver.wp_Close :
     EtcdGrove.resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.resolver.EtcdManualResolver.Close.wp_proof
@@ -885,9 +890,9 @@ theorem v3.wp_NewAuth :
     EtcdGrove.NewAuth.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewAuth.wp_proof v3.wp_RetryAuthClient
 
-theorem v3.wp_NewMaintenance :
+theorem v3.wp_NewMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.NewMaintenance.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.NewMaintenance.wp_proof v3.Client.wp_GetLogger v3.wp_RetryMaintenanceClient
+  EtcdGrove.NewMaintenance.wp_proof v3.Client.wp_GetLogger v3.Client.wp_Dial v3.wp_RetryMaintenanceClient
 
 theorem credentials.wp_NewPerRPCCredentialBundle :
     EtcdGrove.credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG) :=

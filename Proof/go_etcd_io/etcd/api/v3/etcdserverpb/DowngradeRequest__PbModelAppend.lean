@@ -88,11 +88,11 @@ theorem DowngradeRequest.PbModelAppend.wp_proof
     try (rw [if_pos (show W64 (sint.Z (W32 0)) = 0 from rfl)])
     try (rw [if_pos (show W64 (sint.Z e) = 0 from (alarmMem_sext_eq_zero e).2 (by assumption))])
     try (have hw : ¬ w = [] := by
-           have : w.length ≠ 0 := by word
+           have : w.length ≠ 0 := by have := ‹sint.Z (W64 0) < sint.Z (W64 ↑w.length)›; word
            intro h; rw [h] at this; exact this rfl
          rw [if_neg hw])
     try (have hw : w = [] := by
-           have : w.length = 0 := by word
+           have : w.length = 0 := by have := ‹¬sint.Z (W64 0) < sint.Z (W64 ↑w.length)›; word
            exact List.eq_nil_of_length_eq_zero this
          rw [if_pos hw])
     simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,

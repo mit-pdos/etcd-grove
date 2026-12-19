@@ -130,7 +130,7 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       -- (the auth plan's C1, 2026-10-28) no user name or password and no bundle, or the
       -- configuration's with a bundle whose tokens meet `P`
       ((⌜un = go!"" ∨ pw = go!""⌝ ∗ ⌜atb = GoInterface.nil⌝) ∨
-        (⌜un = cfg.Username' ∧ pw = cfg.Password'⌝ ∗ tokenBundleInv atb P)))
+        (⌜un = cfg.Username' ∧ pw = cfg.Password' ∧ cfg.Username' ≠ []⌝ ∗ tokenBundleInv atb P)))
     at next with [Hcfgp client Username Password authTokenBundle]
     as ⟨%un, %pw, %atb, Hcfgp, client, Username, Password, authTokenBundle, #Hcred⟩
   · by_cases hu : cfg.Username' = []
@@ -172,7 +172,7 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iframe
     iright
     iframe Hb
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, hu⟩
   ihave #Htb : iprop(⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) $$ []
   · icases Hcred with (⟨-, %Hn⟩ | ⟨-, #Hb⟩)
     · ileft; ipureintro; exact Hn
@@ -265,8 +265,8 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       $$ [$Hpkg2 $conn $callOpts $Hcvs $Hcvok $HcLg'] as %wi ⟨%w, %wc, %wlg, %Hwi, #Hcw⟩
     · ipureintro; exact Hcnn
     wp_apply wp_NewAuth «$r0_ptr» conn $$ [$HkvS] as %va ⟨%ap, %Hva, #HapS⟩
-    wp_apply wp_NewMaintenance «$r0_ptr» $$ [$Hcore] as %vm %Hvm
-    obtain ⟨mp, Hmpn, Hvm⟩ := Hvm
+    wp_apply wp_NewMaintenance «$r0_ptr» conn $$ [$Hcore $HkvS] as %vm ⟨%mp, %Hvm, #HmpS⟩
+    obtain ⟨Hmpn, Hvm⟩ := Hvm
     subst Hvkv Hvl Hva Hvm
     ipersist Maintenance
     ipersist KV
@@ -282,7 +282,7 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       · ileft; ipureintro; rfl
       icases Hcred with (⟨%Hup, -⟩ | ⟨%Hupc, #Hb⟩)
       · ileft; ipureintro; exact Hup
-      · obtain ⟨rfl, rfl⟩ := Hupc
+      · obtain ⟨rfl, rfl, -⟩ := Hupc
         iunfold clientAuthPre at Hauth
         icases Hauth with (%Hup | ⟨-, #Hall, #Hreg, %Hsz⟩)
         · ileft; ipureintro; exact Hup
@@ -407,6 +407,21 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       isplitl []
       · iexists mp; iframe Maintenance; ipureintro; exact Hmpn
       iexists _; iframe epMu; ipureintro; exact Hv5nn
+    isplitl []; rotate_left
+    · iunfold clientMaintenance
+      iintro !> %ep %Hep
+      obtain ⟨rfl, Hun, Hsafe⟩ := Hep
+      iunfold isMaintenanceClient
+      iexists mp, conn
+      iframe Maintenance HmpS Hcore Hready HconnG
+      iunfold maintenanceEndpoint
+      iexists cfg, cfg.Endpoints', nd
+      iframe Hrc cfg Hdo creds endpoints Heps
+      icases Hcred with (⟨-, %Hnil⟩ | ⟨%Hupc, -⟩)
+      · subst Hnil
+        iframe authTokenBundle
+        ipureintro; exact ⟨Hplain.2 ep List.mem_cons_self, Hsafe⟩
+      exact False.elim (Hupc.2.2 Hun)
     -- (C1) its KV calls carry the credentials' tokens meeting `P`
     unfold clientTokAt
     iexists api, conn

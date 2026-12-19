@@ -96,11 +96,9 @@ theorem Client.unaryClientInterceptor.wp_proof
   ipersist intOpts
   wp_auto
   iapply HΦ
-  -- (the auth plan's C1, 2026-10-28) once the client is ready, by Löb induction: the refresh path's
-  -- `getToken` calls `Authenticate` through this interceptor
+  -- The refresh path's `getToken` calls `Authenticate` on the client's original connection.
   unfold etcdInterceptorOkG
   iclear «$res0»
-  iloeb as IH
   iintro !> %cconn %ceps #Hready #Hcg
   -- (D29) both modes: any precondition persistent, or an ordinary one for a write on a
   -- refusal-free connection
@@ -493,13 +491,8 @@ theorem Client.unaryClientInterceptor.wp_proof
       rotate_left
       · -- refresh the token
         (try wp_auto)
-        -- (C1) the client's connection, under the induction hypothesis
         ihave #Hcc : iprop(▷ isEtcdConn cconn ceps) $$ []
-        · inext
-          iapply isEtcdConn_of_ready
-          iframe Hready Hcg
-          unfold etcdInterceptorOkG
-          iexact IH
+        · inext; iexact Hcg
         wp_apply wp_refresh c cconn ceps ci { cd with Values := vsv } $$ [$Hc $Hready $Hcc $Hctx' $Htok]
           as %gt ⟨Htok, #Hgt⟩
         cases gt with

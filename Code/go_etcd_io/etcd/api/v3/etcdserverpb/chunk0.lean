@@ -1032,15 +1032,18 @@ opaque Cluster_MemberList_FullMethodName [GooseExts] [GoGlobalContext] : val
 
 opaque Cluster_MemberPromote_FullMethodName [GooseExts] [GoGlobalContext] : val
 
-opaque Maintenance_Alarm_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Alarm_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Alarm")
 
 opaque Maintenance_Status_FullMethodName [GooseExts] [GoGlobalContext] : val
 
-opaque Maintenance_Defragment_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Defragment_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Defragment")
 
 opaque Maintenance_Hash_FullMethodName [GooseExts] [GoGlobalContext] : val
 
-opaque Maintenance_HashKV_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_HashKV_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/HashKV")
 
 opaque Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val
 

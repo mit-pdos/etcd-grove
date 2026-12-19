@@ -6,6 +6,7 @@ counterpart).
 module
 
 public import Proof.google_golang_org.grpc.InvDial
+public import Proof.net.url.ParseDefs
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ abbrev grpc.ClientConn.initParsedTargetAndResolverBuilder.spec : Prop :=
       (∃ pt : google_golang_org.grpc.resolver.Target,
         structFieldRef google_golang_org.grpc.ClientConn go!"parsedTarget" cc ↦ pt) ∗
       ((⌜err = GoInterface.nil⌝ ∗ structFieldRef google_golang_org.grpc.ClientConn go!"resolverBuilder" cc ↦ rb) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ rb' : GoInterface,
+        (⌜err ≠ GoInterface.nil ∧ net.url.parseURL t = .err⌝ ∗ ∃ rb' : GoInterface,
           structFieldRef google_golang_org.grpc.ClientConn go!"resolverBuilder" cc ↦ rb')) }}) ∧
   (∀ (cc : Loc) (t : GoString) (tq : DFrac) (d : google_golang_org.grpc.dialOptions) (dq : DFrac)
     (pt0 : google_golang_org.grpc.resolver.Target) (rb0 : GoInterface) (ep : GoString),

@@ -29,8 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
-    clientv3.New.spec (GF := GF) (hG := hG) := by
+theorem clientv3.New.wp_proofMaint (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
+    clientv3.New.maintSpec (GF := GF) (hG := hG) := by
   intro _ cfg eps V P
   wp_start as ⟨Hlt, #Hcfg, #Hauth⟩
   ihave #Hcfg' := Hcfg
@@ -47,6 +47,20 @@ theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := h
   · iframe #
   iapply HΦ
   iexact Hres
+
+/-- Project the original interface for clients that do not use Maintenance. -/
+theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
+    clientv3.New.spec (GF := GF) (hG := hG) := by
+  intro _ cfg eps V P
+  iintro %Φ Hpre HΦ
+  iapply (clientv3.New.wp_proofMaint wp_newClient cfg eps V P) $$ Hpre
+  inext
+  iintro %cl %err ⟨Hlt, Hres⟩
+  iapply HΦ
+  iframe Hlt
+  icases Hres with (⟨%He, Hcl, Htok, Hcfg', -⟩ | %Hfail)
+  · ileft; iframe Hcl Htok Hcfg'; ipureintro; exact He
+  iright; ipureintro; exact Hfail
 
 end proof
 

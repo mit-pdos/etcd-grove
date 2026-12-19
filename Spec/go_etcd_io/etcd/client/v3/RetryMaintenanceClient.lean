@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvMaintenance
 
 @[expose] public section
 
@@ -29,7 +29,8 @@ abbrev RetryMaintenanceClient.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (App (Val (@! go_etcd_io.etcd.client.v3.RetryMaintenanceClient)) (Val #cl)) (Val #conn))
   {{ (v : GoInterface), RET #v; ∃ r : Loc,
-      ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty) #r⌝ }}
+      ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty) #r⌝ ∗
+      retryMaintenanceAt r conn }}
 
 end spec
 

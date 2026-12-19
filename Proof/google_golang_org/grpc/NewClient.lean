@@ -194,6 +194,7 @@ theorem grpc.NewClient.wp_proof
           icases Hres with (⟨%Herr, fresolverBuilder⟩ | ⟨%Herr, %rb', fresolverBuilder⟩)
           rotate_left
           · -- the target does not parse: an error
+            obtain ⟨Herr, hparse⟩ := Herr
             obtain ⟨ie, rfl⟩ : ∃ i, err = GoInterface.ok i := by
               cases err with
               | nil => exact absurd rfl Herr
@@ -202,7 +203,11 @@ theorem grpc.NewClient.wp_proof
             iapply HΦ
             iright
             ipureintro
-            refine ⟨Herr, ?_⟩
+            refine ⟨Herr, ?_, ?_⟩
+            rotate_left
+            · rintro ⟨⟨r, hr⟩, -⟩
+              rw [hparse] at hr
+              cases hr
             rintro ⟨-, -, a, h | h⟩
             · exact h.1 [rb] hdok.2
             · exact h.1 [rb] hdok.2
@@ -329,7 +334,11 @@ theorem grpc.NewClient.wp_proof
           iright
           ipureintro
           refine ⟨hverr, fun hn => hverr (Hv.2 (insecureCredsIs_ne_nil _
-            (dialOptsAfter_insecure ds d Hj.2 hn.1)) hn.2.1)⟩
+            (dialOptsAfter_insecure ds d Hj.2 hn.1)) hn.2.1), ?_⟩
+          rintro ⟨-, hpcs, tc, hlast, htc⟩
+          rw [hlast] at hda3
+          simp only [credsAfter] at hda3
+          exact hverr (Hv.2 (by rw [hda3]; exact insecureCredsIs_ne_nil tc htc) hpcs)
         subst hverr
         have htc : insecureCredsIs d.copts'.TransportCredentials' := by
           rcases dialOptsAfter_creds ds d Hj.2 Hci with h | h
