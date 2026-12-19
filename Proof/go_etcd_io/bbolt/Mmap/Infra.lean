@@ -29,6 +29,7 @@ non-nil one), and `fmt.Errorf.spec`'s post has the method-set fact (`fmtErrorOk_
 -/
 module
 
+public import Proof.errors.StorageError
 public import Spec.fmt.ErrorOk
 public import Proof.syscall.ErrorOk
 public import Perennial.Code.runtime
@@ -65,7 +66,7 @@ theorem errnoErrOk_holds [syscall.Assumptions] : errnoErrOk (GF := GF) (hG := hG
 def errMaxSizeOk : Prop :=
   isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ⊢
     ∃ e : GoInterfaceOk, globalAddr go_etcd_io.bbolt.errors.ErrMaxSizeReached ↦□ GoInterface.ok e ∗
-      ⌜_root_.Perennial.errors.IsPointerError e⌝ ∗ fmtErrorOk (.ok e)
+      ⌜_root_.Perennial.errors.IsPointerError e⌝ ∗ storageErr (.ok e)
 
 open Iris.ProofMode in
 /-- `errMaxSizeOk` holds (batch 30): bbolt's `errors` package facts give every error variable as
@@ -82,8 +83,10 @@ theorem errMaxSizeOk_holds : errMaxSizeOk (GF := GF) (hG := hG) := by
   unfold go_etcd_io.bbolt.errors.bboltErrVar
   icases Hm with ⟨%e, #He, %Hp, #Hf⟩
   iexists e
-  iframe He Hf
-  ipureintro; exact Hp.1
+  iframe He
+  isplitr
+  · ipureintro; exact Hp.1
+  iapply storageErr_leaf e Hp.1 Hp.2 $$ Hf
 
 open Iris.ProofMode in
 /-- **`ErrInvalid` is an `errors.New` error, a `*errorString`** (batch 36: `bboltErrVar` records
