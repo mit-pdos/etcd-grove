@@ -1,5 +1,5 @@
 /-
-`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*lessor).Revoke(ctx, id)` at member `mid`, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-19 (#98), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseRevokeOnDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -43,7 +43,7 @@ to that state. A missing lease produces ErrLeaseNotFound (#89, 7736452605).
 
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review): `leaseCheckD`'s binding is `P = some info.Username'` (`requireAuthInfo`'s condition: a nil `AuthInfo` is refused with auth on), no longer `userOk P`, which admitted the empty user and so made the check vacuous for an anonymous principal (`f7-c.md`).
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-19 over the client's generic spec (#98); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseRevokeOnDist.lean`). Reviews (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: NEEDS-FIX (F1); F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Unchanged since (`f7-changed-since-review.md`).
 The caller's rep (`leaseUserAt cl lp ep V Γ mid cfg`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev Lease_RevokeOn_dist.spec : Prop :=
