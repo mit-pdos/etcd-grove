@@ -70,6 +70,27 @@ theorem snapDirKeepR_of_keep (sd : GoString) (γd : GName) (img : w64 → backen
   iintro !> -
   iexact Ha
 
+/-- (row 6b-2) **The prefix's capability can be dropped**: the publication gives `C`, which is affine. For the crash
+paths that build the defragmentation cell closed. -/
+theorem snapDirPre_emp (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (C : IProp GF) :
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ snapDirPre sd γd img Rm iprop(emp) := by
+  unfold snapDirPre snapDirPublish
+  iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
+  iexists γk, γl, γh, J, h
+  iframe Hi Hh Hl Ht
+  iintro %E %h' %hT %hS Hl' Hn
+  imod Hp $$ %E %h' %hT %hS Hl' Hn with ⟨#Ho, -, Hr⟩
+  imodintro
+  iframe Ho Hr
+
+/-- (row 6b-2) `snapDirPre_emp` at some capability. -/
+theorem snapDirPre_ex_emp (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    (∃ C : IProp GF, snapDirPre (GF := GF) sd γd img Rm C) ⊢ snapDirPre sd γd img Rm iprop(emp) := by
+  iintro ⟨%C, H⟩
+  iapply snapDirPre_emp sd γd img Rm C $$ H
+
 end keep
 
 /-- (row 6b-2) A namespace outside two others is in the mask without them (the prefix's end's mask facts at a

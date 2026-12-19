@@ -619,17 +619,17 @@ arm over the proved `bootstrapSnapDirClean.spec`) with the two directories' prob
 `IsDirWriteable`'s `.touch`, `client/pkg/fileutil/fileutil.go:36-45`: a crash between its write and its remove leaves
 the file). The snapshot directory's invariant comes only after `bootstrapSnapshot` (`dataFSTouchUS`). -/
 def dataFSTouchU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
-  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ touchLeft hd ∗ touchLeft hm)
+  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) iprop(emp) ∗ touchLeft hd ∗ touchLeft hm)
 
 /-- (D3-10/D3-12) **The spine arm's probe state after `TouchDirAll(cfg.DataDir)` returned `nil`** (`bootstrap.go:63`):
 the snapshot directory's prefix; the data directory's `.touch` names nothing; the member directory's leftover whole. -/
 def dataFSTouchUD (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
-  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ⌜hd.cur !! go!".touch" = none⌝ ∗ touchLeft hm)
+  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) iprop(emp) ∗ ⌜hd.cur !! go!".touch" = none⌝ ∗ touchLeft hm)
 
 /-- (D3-10/D3-12) **The spine arm's probe state after `TouchDirAll(cfg.MemberDir())` returned `nil`**
 (`bootstrap.go:67`): the snapshot directory's prefix; `.touch` names nothing in either directory. -/
 def dataFSTouchUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
-  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) iprop(emp) ∗
     ⌜hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝)
 
 /-- **Code's side at a boot from a crashed first start's `member/snap`, at `isDataStoreU`** (`dataFSTouchU`). -/
