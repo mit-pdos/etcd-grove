@@ -423,6 +423,7 @@ theorem MainReady.wp_proof
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
       iunfold maintShare at Hsh
       icases Hsh with ⟨%Γ, %H, %hp, #Hag, #Hms⟩
+      ihave #Hag := Hag $$ %hG.goose_localGS
       wp_apply (hMa Γ H hp.1 eps epsL w.clients w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
       · iframe #; iframe
         iapply (BigSepL.bigSepL_impl (Ψ := fun _ ep =>

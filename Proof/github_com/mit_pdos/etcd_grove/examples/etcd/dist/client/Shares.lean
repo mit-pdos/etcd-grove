@@ -211,7 +211,7 @@ each endpoint. Each concurrent loop can borrow the same registrations. -/
 def maintShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
-    maintHashAgree H ∗ [∗list] ep ∈ eps, ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)
+    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)
 
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=

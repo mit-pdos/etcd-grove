@@ -68,18 +68,11 @@ theorem maintClientsAt_rotate (c : ClusterNames) (d : Deployment) (i : Nat) :
 
 /-- Each lease reader knows the actual member selected by the endpoint
 and the lessor slot for that same member, even in a rotated list. -/
-def callerLeaseMember (Γ : DistView) (a : GoString) : IProp GF :=
-  iprop(⌜addrOk a = true⌝ ∗ ∃ mid : w64, callerAddrAt a Γ mid ∗ lease.lessorSlot (Γ.ls mid))
-
-instance callerLeaseMember_persistent (Γ : DistView) (a : GoString) :
-    Persistent (callerLeaseMember (GF := GF) Γ a) := by
-  unfold callerLeaseMember; infer_instance
-
 theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions] (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
     ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ∗
       ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ⊢
-    [∗list] a ∈ d.members.map Member.client, callerLeaseMember c.view a := by
+    [∗list] a ∈ d.members.map Member.client, leaseMember c.view a := by
   rw [cmsD_eq, BigSepL.bigSepL_map, BigSepL.bigSepL_map]
   iintro ⟨#Hreg, #Hsl⟩
   ihave #Hsl := slots_members (GF := GF) d c $$ Hsl
@@ -90,10 +83,10 @@ theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     isplitl []
     · iExactEq Hreg; rfl
     · iexact Hsl
-  iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => callerLeaseMember c.view m.client)) $$ H
+  iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => leaseMember c.view m.client)) $$ H
   imodintro
   iintro %k %m %hk ⟨#Ha, #Hs⟩
-  iunfold callerLeaseMember
+  iunfold leaseMember
   isplitr
   · ipureintro
     apply Hd.addrs.2
@@ -105,9 +98,33 @@ theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
     iExactEq Ha; rfl
   · iExactEq Hs; rfl
 
+/-- The orchestrator receives the addresses in deployment order and
+one common relation at every server, including after a restart. -/
+theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+    (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
+    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ⊢
+      maintCalls (Gg := G) d := by
+  iintro #Hreg
+  iunfold maintCalls
+  iintro !> -
+  iunfold maintShare
+  iexists c.view, (hashAnswerOk (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk)
+  isplitr
+  · ipureintro
+    refine ⟨rfl, by simpa using Hd.members.1, ?_⟩
+    intro a ha
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ha
+    apply Hd.addrs.2
+    exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
+  isplitl []
+  · iintro %L
+    iapply (maintHashAgree_holds (hG := ⟨G, { L with goose_go_local_context := (inferInstance : GoLocalContext) }⟩) _ _)
+  · iapply maintClientsAt_eps c d $$ Hreg
+
 theorem callerLeaseMember_addr (Γ : DistView) (eps : List GoString) :
-    ([∗list] a ∈ eps, callerLeaseMember (G := G) Γ a) ⊢ callerMembersAt eps Γ := by
-  unfold callerMembersAt callerLeaseMember
+    ([∗list] a ∈ eps, leaseMember (Gg := G) Γ a) ⊢ callerMembersAt eps Γ := by
+  unfold callerMembersAt leaseMember
   iintro H
   iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
   iintro ⟨-, %mid, Ha, -⟩
