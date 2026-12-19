@@ -276,8 +276,92 @@ theorem rangeKvsOk_pfx (p : GoString) (o : OpFull) (sel kvs : List EtcdKv)
       congr 1; funext v
       exact (kvRec_unpfx o.keysOnly p.length v).symm
 
+/-- A prefixed request's range holds no key outside the prefix. -/
+theorem inRange_out (p : GoString) (hp : PfxGood p) (key e k : GoString) (hk : ¬ p <+: k) :
+    EtcdGrove.inRange (p ++ key) (pfxEnd p e) k = false := by
+  obtain ⟨hp0, hpe⟩ := hp
+  have hR : prefixRangeEnd p ≠ [] := concurrency.prefixRangeEnd_ne_nil p
+  have hin : ∀ x, p <+: x → ¬ go.GoStringLt x p ∧ go.GoStringLt x (prefixRangeEnd p) := by
+    intro x hx
+    have := (concurrency.inRange_prefix p x hp0).2 hx
+    unfold EtcdGrove.inRange at this
+    rw [if_neg hR, if_neg hpe] at this
+    simpa using this
+  have back : ∀ x, ¬ go.GoStringLt x p → go.GoStringLt x (prefixRangeEnd p) → p <+: x := by
+    intro x h1 h2
+    apply (concurrency.inRange_prefix p x hp0).1
+    unfold EtcdGrove.inRange
+    rw [if_neg hR, if_neg hpe]
+    simp [h1, h2]
+  have hpk := hin (p ++ key) (List.prefix_append _ _)
+  have hle : go.GoStringLe p (p ++ key) := (go.goStringLe_iff_not_lt _ _).2 hpk.1
+  have notlt : ∀ x, ¬ go.GoStringLt x (p ++ key) → ¬ go.GoStringLt x p :=
+    fun x h hlt => h (go.goStringLt_of_lt_of_le hlt hle)
+  unfold pfxEnd
+  by_cases he : e = []
+  · rw [if_pos he]
+    unfold EtcdGrove.inRange
+    simp only [↓reduceIte, decide_eq_false_iff_not]
+    intro h
+    subst h
+    exact hk (List.prefix_append _ _)
+  by_cases he0 : e = [W8 0]
+  · rw [if_neg he, if_pos he0]
+    unfold EtcdGrove.inRange
+    rw [Bool.eq_false_iff]
+    intro h
+    rw [if_neg hR, if_neg hpe] at h
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      decide_eq_true_eq] at h
+    exact hk (back k (notlt k h.1) h.2)
+  · rw [if_neg he, if_neg he0]
+    have hne : p ++ e ≠ [] := by simp [hp0]
+    have hne0 : p ++ e ≠ [W8 0] := by
+      intro h
+      have hl := congrArg List.length h
+      simp only [List.length_append, List.length_singleton] at hl
+      have : 0 < p.length := List.length_pos_iff.2 hp0
+      have : 0 < e.length := List.length_pos_iff.2 he
+      omega
+    have hpe' := hin (p ++ e) (List.prefix_append _ _)
+    unfold EtcdGrove.inRange
+    rw [Bool.eq_false_iff]
+    intro h
+    rw [if_neg hne, if_neg hne0] at h
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      decide_eq_true_eq] at h
+    exact hk (back k (notlt k h.1) (go.goStringLt_trans h.2 hpe'.2))
+
+/-- A put's previous key-value under the prefix, stripped, is of the put's key. -/
+theorem putPrev_unpfx (p k : GoString) (prev : Option EtcdKv) (h : ∀ kv ∈ prev, kv.key = p ++ k) :
+    ∀ kv ∈ prev.map (EtcdKv.unpfx p.length), kv.key = k := by
+  cases prev with
+  | none => intro kv hkv; simp at hkv
+  | some v =>
+    intro kv hkv
+    simp only [Option.map_some, Option.mem_def, Option.some.injEq] at hkv
+    subst hkv
+    simp only [EtcdKv.unpfx, h v (by simp), List.drop_left]
+
+/-- A prefixed delete's previous key-values, stripped, lie in the delete's range. -/
+theorem delPrevs_unpfx (p : GoString) (hp : PfxGood p) (o : OpFull) (prevs : List EtcdKv)
+    (h : ∀ kv ∈ prevs, EtcdGrove.inRange (o.pfx p).key (o.pfx p).base.rangeEnd kv.key = true) :
+    ∀ kv ∈ prevs.map (EtcdKv.unpfx p.length), EtcdGrove.inRange o.key o.base.rangeEnd kv.key = true := by
+  intro kv hkv
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hkv
+  have hin := h v hv
+  simp only [OpFull.pfx] at hin
+  have hpk : p <+: v.key := by
+    by_contra hk
+    rw [inRange_out p hp _ _ _ hk] at hin
+    cases hin
+  obtain ⟨k', hk'⟩ := hpk
+  rw [← hk', inRange_pfx p hp] at hin
+  simp only [EtcdKv.unpfx, ← hk', List.drop_left]
+  exact hin
+
 mutual
-theorem opRespRel_unpfx (p : GoString) :
+theorem opRespRel_unpfx (p : GoString) (hp : PfxGood p) :
     ∀ (op : TxnOp) (res : TxnOpResult) (m : OpRespM),
       opRespRel false (op.pfx p) (res.pk p) m → opRespRel false op res (m.unpfx p.length)
   | .get o, res, m, h => by
@@ -294,14 +378,30 @@ theorem opRespRel_unpfx (p : GoString) :
     · intro hl
       rw [hm hl]
       simp only [txn.srvMore, OpFull.pfx, List.length_map]
-  | .put _ _ _, res, m, h => by
-    cases res <;> cases m <;> simp_all [TxnOp.pfx, TxnOpResult.pk, opRespRel, OpRespM.unpfx]
-  | .putKeep _ _, res, m, h => by
-    cases res <;> cases m <;> simp_all [TxnOp.pfx, TxnOpResult.pk, opRespRel, OpRespM.unpfx]
-  | .putIgnVal _ _, res, m, h => by
-    cases res <;> cases m <;> simp_all [TxnOp.pfx, TxnOpResult.pk, opRespRel, OpRespM.unpfx]
-  | .delete _, res, m, h => by
-    cases res <;> cases m <;> simp_all [TxnOp.pfx, TxnOpResult.pk, opRespRel, OpRespM.unpfx]
+  | .put k _ _, res, m, h => by
+    cases res <;> cases m <;>
+      first | (simp [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h; done) | skip
+    simp only [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h
+    simp only [OpRespM.unpfx, opRespRel]
+    exact putPrev_unpfx p k _ h
+  | .putKeep k _, res, m, h => by
+    cases res <;> cases m <;>
+      first | (simp [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h; done) | skip
+    simp only [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h
+    simp only [OpRespM.unpfx, opRespRel]
+    exact putPrev_unpfx p k _ h
+  | .putIgnVal k _, res, m, h => by
+    cases res <;> cases m <;>
+      first | (simp [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h; done) | skip
+    simp only [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h
+    simp only [OpRespM.unpfx, opRespRel]
+    exact putPrev_unpfx p k _ h
+  | .delete o, res, m, h => by
+    cases res <;> cases m <;>
+      first | (simp [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h; done) | skip
+    simp only [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h
+    simp only [OpRespM.unpfx, opRespRel]
+    exact ⟨h.1, delPrevs_unpfx p hp o _ h.2⟩
   | .txn cs ts es, res, m, h => by
     cases res <;> cases m <;>
       first | (simp [TxnOp.pfx, TxnOpResult.pk, opRespRel] at h; done) | skip
@@ -311,9 +411,9 @@ theorem opRespRel_unpfx (p : GoString) :
     simp only [OpRespM.unpfx, opRespRel]
     refine ⟨hok, ?_⟩
     cases ok
-    · exact opRespsRel_unpfx p es rs ms hr
-    · exact opRespsRel_unpfx p ts rs ms hr
-theorem opRespsRel_unpfx (p : GoString) :
+    · exact opRespsRel_unpfx p hp es rs ms hr
+    · exact opRespsRel_unpfx p hp ts rs ms hr
+theorem opRespsRel_unpfx (p : GoString) (hp : PfxGood p) :
     ∀ (ops : List TxnOp) (rs : List TxnOpResult) (ms : List OpRespM),
       opRespsRel false (TxnOp.pfxL p ops) (TxnOpResult.pkL p rs) ms →
         opRespsRel false ops rs (OpRespM.unpfxL p.length ms)
@@ -321,7 +421,7 @@ theorem opRespsRel_unpfx (p : GoString) :
   | op :: ops, r :: rs, m :: ms, h => by
     simp only [TxnOp.pfxL, TxnOpResult.pkL, opRespsRel] at h
     simp only [OpRespM.unpfxL, opRespsRel]
-    exact ⟨opRespRel_unpfx p op r m h.1, opRespsRel_unpfx p ops rs ms h.2⟩
+    exact ⟨opRespRel_unpfx p hp op r m h.1, opRespsRel_unpfx p hp ops rs ms h.2⟩
   | [], [], _ :: _, h => by simp [TxnOp.pfxL, TxnOpResult.pkL, opRespsRel] at h
   | [], _ :: _, _, h => by simp [TxnOp.pfxL, TxnOpResult.pkL, opRespsRel] at h
   | _ :: _, [], _, h => by simp [TxnOp.pfxL, TxnOpResult.pkL, opRespsRel] at h
@@ -373,7 +473,7 @@ theorem txnOkAtW_view {p : GoString} (hp : PfxGood p) {σ σv : KVState} (h : Vi
   simp only at hv hrel hrv
   refine ⟨hv, ?_, ?_, fun hc => hnr ((txnRefusedAt_pfx hp h t).2 hc), hr ▸ hnone⟩
   · rw [branch_pfx] at hrel
-    exact opRespsRel_unpfx p _ _ _ hrel
+    exact opRespsRel_unpfx p hp _ _ _ hrel
   · rw [hrv, txnReadonly_pfx]
     split
     · rfl

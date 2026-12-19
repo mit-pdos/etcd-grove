@@ -381,6 +381,7 @@ theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise e
         cases m with
         | delete rev d prevs =>
           simp only [opRespRel] at hr1
+          obtain ⟨hr1, -⟩ := hr1
           have hcnt : ((s.map entOf).filter (fun y => inRangeL y.key' op.Key' op.End')).length =
               (rangeIn s (delW op.Key' op.End')).length := by
             unfold rangeIn; rw [hwk, hwe, List.filter_map, List.length_map]; rfl

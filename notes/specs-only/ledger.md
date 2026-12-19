@@ -62169,3 +62169,24 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   `r.del'` nil unless it is the op's own). A strengthening of a proved post (`kv.Do.wp_generic` re-proved: the
   returned struct is a literal); the callers (`kv.Get`/`Put`/`Delete`, the namespace methods) drop it.
 - **Decision.** d4 #100 lead, 2026-12-19.
+
+### 2026-12-19, #100, `opRespRel`: a txn reply's put/delete previous key-values lie at the op's key/range (G4, GAP 4)
+
+- **Spec.** `opRespRel` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`), through `opRespsRel` the post of
+  `txn.Commit.spec` (`txnStOk`), the view's `txnOutV` (`namespace/KVView.lean`), `txnStOkV`/`txnStOkVOn`
+  and so `etcdTxnSpecVL`, which the interim axiom `Serve_dist.wp_proof`'s statement reaches.
+- **Defect.** A put's `PrevKv` and a delete's `PrevKvs` in a transaction's response were unconstrained (`True`;
+  the delete's count only). `namespace.txnPrefix.Commit` strips the prefix of every key in the inner reply
+  (`unprefixTxnResponse`, `client/v3/namespace/kv.go`: `resp.PrevKv.Key = resp.PrevKv.Key[len(pfx):]`,
+  likewise `PrevKvs`), which panics on a key shorter than the prefix: with the old relation it was unprovable.
+- **Evidence.** The server returns the put key's previous entry or nothing, and a delete's deleted range
+  (`server/etcdserver/txn/txn.go` `put`: `rr.KVs[0]` of `Range(p.Key, nil)`; `deleteRange`: `rr.KVs` of
+  `Range(dr.Key, dr.RangeEnd)`); proved already in the txn package's `responseOpIs`
+  (`etcdserver/txn/InvTxn.lean`: `prev = none ∨ prev = mvcc.findKey k s`, `prevs = rangeIn s o` or `[]`).
+- **Change.**
+  `| .put k _ _, .put, .put _ prev => ∀ kv ∈ prev, kv.key = k` (likewise `.putKeep k _`, `.putIgnVal k _`);
+  `| .delete o, .delete n, .delete _ d prevs => d = W64 (n : Int) ∧ ∀ kv ∈ prevs, inRange o.key o.base.rangeEnd kv.key = true`.
+  A strengthening of a proved post (`opResp_of_responseOp` re-proved from `responseOpIs`). Positive in the
+  interim axiom `Serve_dist.wp_proof` (accepted by coordinator-E: the Serve_dist lead proves it outright,
+  `LEADSERVE.md` "#100 coordination"). No premise, no axiom.
+- **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.

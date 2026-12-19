@@ -243,62 +243,6 @@ theorem inRange_nil_right (key e : GoString) (hk : key ≠ []) : EtcdGrove.inRan
     exact fun h => hk h.symm
   · split <;> simp [hlt]
 
-/-- A prefixed request's range holds no key outside the prefix. -/
-theorem inRange_out (p : GoString) (hp : PfxGood p) (key e k : GoString) (hk : ¬ p <+: k) :
-    EtcdGrove.inRange (p ++ key) (pfxEnd p e) k = false := by
-  obtain ⟨hp0, hpe⟩ := hp
-  have hR : prefixRangeEnd p ≠ [] := concurrency.prefixRangeEnd_ne_nil p
-  have hin : ∀ x, p <+: x → ¬ go.GoStringLt x p ∧ go.GoStringLt x (prefixRangeEnd p) := by
-    intro x hx
-    have := (concurrency.inRange_prefix p x hp0).2 hx
-    unfold EtcdGrove.inRange at this
-    rw [if_neg hR, if_neg hpe] at this
-    simpa using this
-  have back : ∀ x, ¬ go.GoStringLt x p → go.GoStringLt x (prefixRangeEnd p) → p <+: x := by
-    intro x h1 h2
-    apply (concurrency.inRange_prefix p x hp0).1
-    unfold EtcdGrove.inRange
-    rw [if_neg hR, if_neg hpe]
-    simp [h1, h2]
-  have hpk := hin (p ++ key) (List.prefix_append _ _)
-  have hle : go.GoStringLe p (p ++ key) := (go.goStringLe_iff_not_lt _ _).2 hpk.1
-  have notlt : ∀ x, ¬ go.GoStringLt x (p ++ key) → ¬ go.GoStringLt x p :=
-    fun x h hlt => h (go.goStringLt_of_lt_of_le hlt hle)
-  unfold pfxEnd
-  by_cases he : e = []
-  · rw [if_pos he]
-    unfold EtcdGrove.inRange
-    simp only [↓reduceIte, decide_eq_false_iff_not]
-    intro h
-    subst h
-    exact hk (List.prefix_append _ _)
-  by_cases he0 : e = [W8 0]
-  · rw [if_neg he, if_pos he0]
-    unfold EtcdGrove.inRange
-    rw [Bool.eq_false_iff]
-    intro h
-    rw [if_neg hR, if_neg hpe] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-      decide_eq_true_eq] at h
-    exact hk (back k (notlt k h.1) h.2)
-  · rw [if_neg he, if_neg he0]
-    have hne : p ++ e ≠ [] := by simp [hp0]
-    have hne0 : p ++ e ≠ [W8 0] := by
-      intro h
-      have hl := congrArg List.length h
-      simp only [List.length_append, List.length_singleton] at hl
-      have : 0 < p.length := List.length_pos_iff.2 hp0
-      have : 0 < e.length := List.length_pos_iff.2 he
-      omega
-    have hpe' := hin (p ++ e) (List.prefix_append _ _)
-    unfold EtcdGrove.inRange
-    rw [Bool.eq_false_iff]
-    intro h
-    rw [if_neg hne, if_neg hne0] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-      decide_eq_true_eq] at h
-    exact hk (back k (notlt k h.1) (go.goStringLt_trans h.2 hpe'.2))
-
 /-- **A prefixed delete's item is the delete's under the prefix.** -/
 theorem dIt_pfx (p : GoString) (hp : PfxGood p) (o : OpFull) (hk : o.key ≠ []) :
     norm (dIt (delIvl (o.pfx p))) = ipf p (norm (dIt (delIvl o))) := by

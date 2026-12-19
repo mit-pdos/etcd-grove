@@ -378,6 +378,7 @@ theorem txnOpRespAt_of (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) 
       cases m with
       | delete rev d prevs =>
         simp only [opWire, opRespRel] at hrel
+        obtain ⟨hrel, -⟩ := hrel
         subst hrel
         iintro #H
         iunfold opRespMsg at H
