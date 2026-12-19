@@ -63394,3 +63394,11 @@ callers still require exact registration. No changes to trust records.
   `membersAt`, `watchClientAt` and the exact service remain unchanged.
   A reverse dependency check of 197 loaded Proof/Spec axioms found none
   reaching `kvNodePreT` or `kvClientAt`.
+
+### 2026-12-19, #98 agreement at the invoking machine (zeldovich-codex-1)
+
+The cluster allocates stable shares with only global names. The hash
+agreement theorem also takes local names. Quantify the agreement proof
+over the local names of the calling machine in maintShare and instantiate
+it at MainReady. The hash relation and the endpoint witnesses remain the
+same for every machine. No local names are assumed to exist at allocation.
