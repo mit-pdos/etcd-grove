@@ -63338,3 +63338,15 @@ TopLevelRobustness, trusted definitions, assumptions, or trust records.
   registrations on the actual member tables. Other callers must retain
   their own entries on those same tables. Any trusted statement or
   fingerprint changes are for review before landing.
+
+### 2026-12-19, #98, distribute read-only client shares at original indices (zeldovich-codex-1)
+
+- **Spec.** Factor `etcd_start_stable` over the address facts used by the
+  clients. Maintenance shares are supplied only if kind 11 occurs. The
+  stable machines keep the original workload and node indices in all
+  deployment classes. A boot with only the old exact registration can
+  discharge this part when there are no Maintenance clients.
+- **Reason.** Removing the Maintenance workload from the list moves
+  unrelated client indices. The read-only workload can use persistent
+  address facts wherever a lease read can. It takes no part of the
+  writers' key prefixes, lease grants or revision histories.
