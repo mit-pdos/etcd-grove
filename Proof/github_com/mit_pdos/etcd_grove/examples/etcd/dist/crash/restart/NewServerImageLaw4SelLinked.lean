@@ -40,12 +40,15 @@ and `selectedSnapWQ`; the only assumption is the crash arm of `applySnapshot` at
 theorem EtcdServer.wp_StartSelWQ [HasExt reflectExt] (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
     (hok : L.startOkI Inst)
     (hSnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
-      (some (1 : Qp).half.half) stagePr Inst) :
+      (some (1 : Qp).half.half) stagePr Inst)
+    -- (#99 boot6) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool : Bool := false)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) := by intro h; cases h) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (stageLink γil) stagePr
-      (some (1 : Qp).half.half) :=
+      (some (1 : Qp).half.half) pool :=
   EtcdServer.wp_StartL_of_run (stageLink γil) stagePr L (some (1 : Qp).half.half)
     (EtcdServer.wp_runL_of_jobs (stageLink γil) stagePr L (some (1 : Qp).half.half)
-      (selectedBatchWQ γil L hok) (selectedSnapWQ γil L hok.2.2 hSnap))
+      (selectedBatchWQ γil L hok) (selectedSnapWQ γil L hok.2.2 hSnap)) pool hCHC
 
 end linked
 
