@@ -936,22 +936,22 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
         (IA γA ⟨fl, lctx, nh, gs, th, cr⟩)) ={⊤}=∗
       R.BuiltR ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl) $$ []
   · iintro Hret
-      icases Hret with ⟨%γA, %hrdA, Hret⟩
-      iunfold freshReturn at Hret
-      icases Hret with ⟨%γw, %γd, %γf, %wh, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, #HRn, Hview, Hfin⟩
-      obtain ⟨hid, hsl, hcok, r, hreg⟩ := hr
-      imod (hSW γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
-      obtain ⟨hTR, hmem, hrm, hcb, hhn, hRD⟩ := hSR γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
-      have hok : ∀ s c0, SrvLent.startOkI (IA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
-          ((KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).modeAt s c0) := fun s c0 =>
-        ⟨(hTR s c0).1, (hTR s c0).2, hS γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf s c0⟩
-      ihave HRD : (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).RD $$ []
-      · iapply hRD
-      icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
-      icases hhn i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hhn⟩
-      iunfold freshComplete at Hfin
-      ihave HB := Hfin $$ %true %(And.intro hok (And.intro hmem hrm))
-        %(fun s c0 => hStart γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 hrdA (hok s c0)) HQo HQs HRD Hview Hcb Hhn
+    icases Hret with ⟨%γA, %hrdA, Hret⟩
+    iunfold freshReturn at Hret
+    icases Hret with ⟨%γw, %γd, %γf, %wh, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, #HRn, Hview, Hfin⟩
+    obtain ⟨hid, hsl, hcok, r, hreg⟩ := hr
+    imod (hSW γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
+    obtain ⟨hTR, hmem, hrm, hcb, hhn, hRD⟩ := hSR γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
+    have hok : ∀ s c0, SrvLent.startOkI (IA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+        ((KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).modeAt s c0) := fun s c0 =>
+      ⟨(hTR s c0).1, (hTR s c0).2, hS γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf s c0⟩
+    ihave HRD : (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).RD $$ []
+    · iapply hRD
+    icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
+    icases hhn i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hhn⟩
+    iunfold freshComplete at Hfin
+    ihave HB := Hfin $$ %true %(And.intro hok (And.intro hmem hrm))
+      %(fun s c0 => hStart γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 hrdA (hok s c0)) HQo HQs HRD Hview Hcb Hhn
     imodintro
     iExactEq HB; rfl
   icases Hret with (⟨%hrb, Hret⟩ | Hret)
