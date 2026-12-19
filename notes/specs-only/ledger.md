@@ -62288,3 +62288,16 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   retain the invariant, lend the ticket and directory access, and
   recover the same ticket on return. Plain mode uses dfgDir as before.
   Use the same temporary row at the server and backend abstraction.
+
+### 2026-12-19, #98, CreateTemp with a crash-protected claim (zeldovich-codex-1)
+
+- **Specs.** Add a loop rule for os.CreateTemp parameterized by the
+  exclusive-create attempt. Use it for createDefragTmpDB in crash mode.
+- **Defect.** The existing caller owns every candidate name at full
+  fraction. The crash invariant needs to retain the other half of the
+  active name and all unused names during the copy.
+- **Change.** Thread a caller resource through retries. Each failed
+  attempt restores it, including the terminal error. A success gives
+  the caller the chosen name's state. Plain mode keeps its previous
+  specification. The crash caller instantiates the rule with the idle
+  ticket and the active name's half plus the matching ticket.
