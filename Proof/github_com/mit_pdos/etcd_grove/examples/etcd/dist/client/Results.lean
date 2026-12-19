@@ -170,6 +170,14 @@ theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     (alarmCheck.wp_proof R hAs context.wp_Background context.WithTimeoutBackground.wp_proof
       context.wp_ErrAny wa sync.Mutex.wp_Lock sync.Mutex.wp_Unlock)
 
+/-- All three Maintenance operations linked at the same cluster hash relation.
+The service and agreement law are supplied by the deployment at each endpoint. -/
+theorem wp_RunMaint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] (H : w64 → w64 → w32 → IProp GF) :
+    RunMaint.spec (fun ep => iprop(maintService H ep ∗ maintHashAgree H)) :=
+  wp_RunMaint_registered H pbDefragmentRequestT_reg pbDefragmentResponseT_reg
+    pbHashKVRequestT_reg pbHashKVResponseT_reg pbAlarmRequestT_reg pbAlarmResponseT_reg
+
 /-- **`RunLeaseRead`, linked** (lease mode `none`), at `Client_LeaseLeases_dist` and
 `Client_LeaseTimeToLive_dist`. -/
 theorem wp_RunLeaseRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG := hG) :=

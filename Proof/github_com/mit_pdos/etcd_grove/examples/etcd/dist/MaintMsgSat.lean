@@ -410,6 +410,29 @@ theorem pbAlarmResponseT_repSat : (pbAlarmResponseT (GF := GF)).RepSat := by
   iexists sl, ps
   iframe HA Hsl Hmem
 
+/-! ## Maintenance registrations (#98, 7859090166 and 7859126737)
+
+Each equality fixes the model for a generated Go message type. The store
+laws above and the witnesses in RegistryInterp check these choices. -/
+
+axiom pbDefragmentRequestT_reg :
+    grpcReqModelOf GF etcdserverpb.DefragmentRequest.ty = some (pbDefragmentRequestT (GF := GF))
+
+axiom pbHashKVRequestT_reg :
+    grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF))
+
+axiom pbAlarmRequestT_reg :
+    grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF))
+
+axiom pbDefragmentResponseT_reg :
+    grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF))
+
+axiom pbHashKVResponseT_reg :
+    grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF))
+
+axiom pbAlarmResponseT_reg :
+    grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF))
+
 end etcd_dist
 end EtcdGrove
 end Perennial

@@ -8,7 +8,7 @@ without data, on which `kvEntryOn` changes nothing; the alarm set the mask reads
 revocations and counts `LeasePrimary` entries, the cap masks puts, grants and transactions with a put and
 counts `Alarm` entries) and proves the apply thread's bridge (`kvEntryOn` at `alarmChain on (alarmHas S
 NOSPACE) _` is the base chain's on the masked entry), which needs `chainStep`'s capped arm on
-`cappedRejectsRq` (G2). Nothing here is used yet.
+`cappedRejectsRq` (G2). CorruptionAlarm uses the alarm fold below.
 
 What Go does (etcd at the pin, `server/etcdserver/apply/`): `uberApplier.dispatch` applies an alarm request
 only above the consistent index (`shouldApplyV3`, `uber_applier.go:126`), through the chain, which refuses
@@ -24,6 +24,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmSet
+public import Proof.go_etcd_io.etcd.server.v3.storage.QuotaCost
 
 @[expose] public section
 
@@ -39,23 +40,6 @@ open go_etcd_io.etcd.server.v3.etcdserver
 /-! ## What the capped applier refuses (step 3 moves these into `apply/Chain.lean`) -/
 
 namespace apply
-
-mutual
-/-- A put anywhere in the operation (a nested transaction's both branches). -/
-def txnOpHasPut : TxnOp → Bool
-  | .put .. => true
-  | .putKeep .. => true
-  | .putIgnVal .. => true
-  | .txn _ ts es => txnOpsHasPut ts || txnOpsHasPut es
-  | _ => false
-/-- A put anywhere in the operations. -/
-def txnOpsHasPut : List TxnOp → Bool
-  | [] => false
-  | o :: os => txnOpHasPut o || txnOpsHasPut os
-end
-
-/-- A put anywhere in the transaction, either branch (SpecPlan's `IrrOp.cappedRefused`, its txn arm). -/
-def txnHasPut (t : TxnModel) : Bool := txnOpsHasPut t.thenOps || txnOpsHasPut t.elseOps
 
 /-- **What the capped applier refuses** (`capped.go`): a put, a grant, a transaction with a put (SpecPlan
 `IrrOp.cappedRefused`). Step 3: replaces `cappedRejects (dispatchKind rq)` and the nondeterministic txn arm in

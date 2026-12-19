@@ -17,8 +17,8 @@ namespace etcd_dist
 open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [HeapGS hlc GF]
-variable [go.Semantics]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
 
 def maintHashRecv (p : Loc) (m : HashKVRespC) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗ p.[etcdserverpb.HashKVResponse, go!"HashRevision"] ↦□ m.hashRevision ∗

@@ -170,6 +170,46 @@ theorem peer_bounds_after_read (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   iframe HL HAl Hlb
   ipureintro; exact ⟨ha, hb⟩
 
+/-- A read barrier orders a peer's observations before an applied state.
+The counter and the KV state may be from different entries, provided
+the state already includes the published index. In particular a compaction
+can advance the second bound without changing the length of the KV log.
+The comparison preserves the caller's linear state. -/
+theorem peer_bounds_at_state (γr : ReadNames) (P A : List EntryModel)
+    (header compact current floor : w64) (x : apply.ApplyKV) (q : Qp) (n : Nat)
+    (hr : sint.Z header < (kvModel γr.kv P).length) (hc : sint.Z compact ≤ crevOf γr.kv P)
+    (hn : (n : Int) ≤ uint.Z γr.raft.ai0 + A.length)
+    (hcurrent : sint.Z current = (x.log.length : Int) - 1)
+    (hfloor : sint.Z floor = x.crev) :
+    appliedPrefixLb (GF := GF) γr P ∗ monoNatAuthOwn γr.applied q n ∗
+      kvApplied γr.raft γr.kv A x ⊢
+      monoNatAuthOwn γr.applied q n ∗ kvApplied γr.raft γr.kv A x ∗
+        ⌜sint.Z header ≤ sint.Z current ∧ sint.Z compact ≤ sint.Z floor⌝ := by
+  iintro ⟨#HP, Hn, Hkv⟩
+  iunfold appliedPrefixLb at HP
+  icases HP with ⟨#HPl, %i, #Hi, %hi⟩
+  iunfold appliedAtLeast at Hi
+  ihave %hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hn Hi
+  have hpa : P.length ≤ A.length := by
+    have hl := hle.2
+    have hh : (uint.nat i : Int) = uint.Z i := by word
+    omega
+  iunfold kvApplied at Hkv
+  icases Hkv with ⟨Hkl, %hst⟩
+  iunfold kvAppliedL at Hkl
+  icases Hkl with ⟨#HA, Hown, Hcert, %hlog⟩
+  icases bounds_of_applied γr.raft γr.kv P A _ _ hpa hr hc $$ [HPl HA] with %hb
+  · iframe HPl HA
+  iframe Hn
+  isplitl [Hown Hcert]
+  · iunfold kvApplied
+    iunfold kvAppliedL
+    iframe HA Hown Hcert
+    ipureintro; exact ⟨hlog, hst⟩
+  ipureintro
+  rw [hcurrent, hfloor, hlog, hst.2]
+  exact ⟨by omega, hb.2⟩
+
 end CorruptionCheck
 
 end EtcdGrove
