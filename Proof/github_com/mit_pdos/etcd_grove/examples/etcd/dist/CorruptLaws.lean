@@ -44,31 +44,31 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **(H1) The peers serve hash answers** (see the file header: a placeholder, stated over every name). -/
 abbrev corruptPeers.law : Prop :=
-  ∀ (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames),
-    ⊢ (□ ∀ U : w64 → Option (List GoString), ⌜∀ k us, U k = some us → us = dir k⌝ -∗
-        hkvPeersOk (GF := GF) U (hkvMemberAns γ γk) : IProp GF)
+  ∀ (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames) (U : w64 → Option (List GoString)),
+    (∀ k us, U k = some us → us = dir k) → ⊢ hkvPeersOk (GF := GF) U (hkvMemberAns γ γk)
 
 /-- **(H2) The hash storage step** (see the file header: a placeholder, stated over every name). -/
 abbrev corruptStore.law : Prop :=
-  ∀ (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames),
-    ⊢ (□ ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
-        storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h : IProp GF)
+  ∀ (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames), v3rpc.memberOf γ γk γr →
+    ⊢ (iprop(∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
+        storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h) : IProp GF)
 
 /-- **`srvCheckFacts` from the laws** and what the producer holds. -/
 theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF)) (hSt : corruptStore.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) :
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
       srvPeerRt s ⊢ srvCheckFacts s E dir γ γk γr := by
   iintro ⟨#Hpkg, #Hcci, #Hprt⟩
-  ihave #H1 := hPe dir γ γk
-  ihave #H2 := hSt E γ γk γr
   iunfold srvCheckFacts
   imodintro
   iframe Hpkg Hcci Hprt
   isplitr
-  · iexact H1
-  iexact H2
+  · iintro %U %hU
+    iapply (hPe dir γ γk U hU)
+  iintro %h Hh
+  ihave #H2 := hSt E γ γk γr hmem
+  iapply H2 $$ %h Hh
 
 /-- **The running monitors' configuration at a first start** (see the file header). -/
 theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
@@ -89,7 +89,7 @@ theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
     srvMonitorsRun s E γr true := by
   obtain ⟨hH, hP, hR, hI⟩ := hL
   iintro ⟨#Hpkg, #Hcci, #Hprt, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
-  ihave #Hf0 := srvCheckFacts_of_laws hPe hSt s E dir γ γk γr $$ [$Hpkg $Hcci $Hprt]
+  ihave #Hf0 := srvCheckFacts_of_laws hPe hSt s E dir γ γk γr hmem $$ [$Hpkg $Hcci $Hprt]
   icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, -, -⟩
   · iframe Hraw; iexact Hf0
   iapply (srvMonitorsRun_of_res s E γr cfg fg b hd hw ht hfg hLv)

@@ -292,7 +292,7 @@ theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (poo
     iright
     iframe Hc Hrp
     ipureintro
-    refine ⟨rfl, ?_⟩
+    refine ⟨by first | rfl | trivial, ?_⟩
     unfold srvLevels srvLevelK srvRevokeK at Hlv; omega
 
 end lemmas
