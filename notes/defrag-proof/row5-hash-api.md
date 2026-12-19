@@ -786,3 +786,28 @@ returns the certificates to the lock on both exits. It still needs to connect
 a cache hit to the separate header sample under revMu, including during
 restore (§7 A5), and a cache miss to the fresh hash proof. The trust baseline
 has not been updated.
+
+### Cached reads through restore proved (2026-12-19, #98, A5 and A6)
+
+Restore takes over the logical log before setting currentRev to 1. Both
+restore paths now lend half of the new log slot to revMu while that counter
+is visible. Its value is below the restored log's length because every
+restored log starts with two entries. An intermediate round may write
+compactMainRev and preserves the evidence. The final switch checks agreement
+with the retained half and recombines the slot.
+
+On a hit, HashByRev takes the certificate for the value it loaded, releases
+hashMu and samples the header under revMu. In either lock state the reader
+can run the client's update with a slot for the sampled log. The certificate
+is checked against the notified prefix and the compaction floor while the
+client's state is available. This proves the bound on the header separately
+from the digest at the requested revision.
+
+`hashStorage.HashByRev.wp_answer` proves this path and composes it with a
+fresh read satisfying the same contract. Its miss premise remains open.
+The current safety theorem instantiates the common proof with the weaker
+fallback. The fresh path needs a connection from `keyWalkTx` in InvStore
+to the entries actually walked. Today it gives only well-formed keys and
+a traversal. Recover an ordered cut of a log extending the sampled log
+at the read lock, then use the existing digest and prefix lemmas. No
+trust baseline update or landing is included.

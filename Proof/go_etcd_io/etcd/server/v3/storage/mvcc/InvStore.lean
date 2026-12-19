@@ -4869,17 +4869,27 @@ theorem revMuBodyL_wsd (s : Loc) (γ γp : StoreNames) (q : Qp) :
     exact absurd Hv.1 (Qp_one_add_not_le _)
   · iframe H Hw
 
-/-- **`s.revMu`'s resource while `store.Restore` restores** (D22 receiver epochs, S3, 2026-10-22):
-`Restore` sets `currentRev = 1` and `compactMainRev = -1` under `s.revMu` and releases it before the
-restored revision is known (`kvstore.go:302-307`), so the lock holds only its parts of the two
-counters, at any values; `Restore` holds the rest. No verified reader sees it: every reader of
-`s.revMu` holds `s.mu` or a watchable store's `s.mu`, and with it a part of the fields' share with
-the restoring flag down (`fieldShare`, `revMuInv_open`). -/
-def revMuRest (s : Loc) (q : Qp) : IProp GF :=
-  iprop(∃ (v c : w64), (s.[store, go!"currentRev"] ↦{DFrac.own q.half} v : IProp GF) ∗
-    (s.[store, go!"compactMainRev"] ↦{DFrac.own q.half} c : IProp GF))
+theorem slotX_agree (γ : StoreNames) (q q' : Qp) (L L' : Log) (c c' : Int) :
+    slotX (GF := GF) γ q L c ∗ slotX γ q' L' c' ⊢ ⌜L = L' ∧ c = c'⌝ := by
+  unfold slotX api.revMuAbs
+  iintro ⟨⟨Ha, -⟩, Hb, -⟩
+  iapply api.absPart_agree $$ [$Ha $Hb]
 
-instance revMuRest_fractional (s : Loc) : Fractional (revMuRest (GF := GF) s) where
+theorem slotX_halves (γ : StoreNames) (L : Log) (c : Int) :
+    slotX (GF := GF) γ 1 L c ⊣⊢ slotX γ (1 : Qp).half L c ∗ slotX γ (1 : Qp).half L c := by
+  have h := (slotX_fractional (GF := GF) γ L c).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at h
+  exact h
+
+/-- A cached hash reader can take revMu without s.mu while Restore has
+reset currentRev to 1. The logical takeover has already occurred. Lend
+half of its slot to revMu until the final round installs the counters. -/
+def revMuRest (s : Loc) (γ : StoreNames) (q : Qp) : IProp GF :=
+  iprop(∃ (v c : w64), (s.[store, go!"currentRev"] ↦{DFrac.own q.half} v : IProp GF) ∗
+    (s.[store, go!"compactMainRev"] ↦{DFrac.own q.half} c : IProp GF) ∗
+    ∃ (L : Log) (cr : Int), slotX γ q.half L cr ∗ ⌜sint.Z v < L.length⌝)
+
+instance revMuRest_fractional (s : Loc) (γ : StoreNames) : Fractional (revMuRest (GF := GF) s γ) where
   fractional q1 q2 := by
     have hcur : ∀ v : w64, (s.[store, go!"currentRev"] ↦{DFrac.own (q1.half + q2.half)} v :
         IProp GF) ⊣⊢ s.[store, go!"currentRev"] ↦{DFrac.own q1.half} v ∗
@@ -4891,24 +4901,34 @@ instance revMuRest_fractional (s : Loc) : Fractional (revMuRest (GF := GF) s) wh
           s.[store, go!"compactMainRev"] ↦{DFrac.own q2.half} v :=
       fun v => (typedPointsto_dfractional (GF := GF) _ v).dfractional (DFrac.own q1.half)
         (DFrac.own q2.half)
+    have hx := fun (L : Log) (cr : Int) =>
+      (slotX_fractional (GF := GF) γ L cr).fractional q1.half q2.half
     unfold revMuRest
     rw [Qp_half_add]
     constructor
-    · iintro ⟨%v, %c, Hv, Hc⟩
+    · iintro ⟨%v, %c, Hv, Hc, %L, %cr, HX, %hv⟩
       icases (hcur v).1 $$ Hv with ⟨Hv1, Hv2⟩
       icases (hcmp c).1 $$ Hc with ⟨Hc1, Hc2⟩
-      isplitl [Hv1 Hc1]
-      · iexists v, c; iframe Hv1 Hc1
-      · iexists v, c; iframe Hv2 Hc2
-    · iintro ⟨⟨%v1, %c1, Hv1, Hc1⟩, ⟨%v2, %c2, Hv2, Hc2⟩⟩
+      icases (hx L cr).1 $$ HX with ⟨HX1, HX2⟩
+      isplitl [Hv1 Hc1 HX1]
+      · iexists v, c; iframe Hv1 Hc1; iexists L, cr; iframe HX1; ipureintro; exact hv
+      · iexists v, c; iframe Hv2 Hc2; iexists L, cr; iframe HX2; ipureintro; exact hv
+    · iintro ⟨⟨%v1, %c1, Hv1, Hc1, %L1, %cr1, HX1, %hv⟩, %v2, %c2, Hv2, Hc2, %L2, %cr2, HX2, -⟩
       icombine Hv1 Hv2 gives %Hv
       icombine Hc1 Hc2 gives %Hc
       obtain ⟨-, rfl⟩ := Hv
       obtain ⟨-, rfl⟩ := Hc
+      ihave %Heq := slotX_agree γ _ _ _ _ _ _ $$ [$HX1 $HX2]
+      obtain ⟨rfl, rfl⟩ := Heq
       iexists v1, c1
       isplitl [Hv1 Hv2]
       · iapply (hcur v1).2; iframe Hv1 Hv2
-      iapply (hcmp c1).2; iframe Hc1 Hc2
+      isplitl [Hc1 Hc2]
+      · iapply (hcmp c1).2; iframe Hc1 Hc2
+      iexists _, _
+      isplitl [HX1 HX2]
+      · iapply (hx _ _).2; iframe HX1 HX2
+      ipureintro; exact hv
 
 /-- **`s.revMu`'s resource, at the current physical names** at fraction `q` (D22 receiver epochs,
 S5b): an eighth of the fraction of the store's current objects and names, at `p`, and the resource
@@ -4953,12 +4973,12 @@ fraction of the restoring flag, at `m`, and the resource at the current physical
 (`revMuRest`, `m = true`). -/
 def revMuInv (s : Loc) (γ : StoreNames) (q : Qp) : IProp GF :=
   iprop(∃ m : Bool, dghostVar γ.rst (DFrac.own q.half) m ∗
-    (if m then revMuRest s q else revMuCur s γ q))
+    (if m then revMuRest s γ q else revMuCur s γ q))
 
 instance revMuInv_fractional (s : Loc) (γ : StoreNames) : Fractional (revMuInv (GF := GF) s γ) where
   fractional q1 q2 := by
     have hb := (revMuCur_fractional (GF := GF) s γ).fractional q1 q2
-    have hr := (revMuRest_fractional (GF := GF) s).fractional q1 q2
+    have hr := (revMuRest_fractional (GF := GF) s γ).fractional q1 q2
     unfold revMuInv
     rw [Qp_half_add]
     constructor
