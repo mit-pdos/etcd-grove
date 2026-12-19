@@ -65,7 +65,7 @@ end addrs
 keeps (`srvStarted`'s and `srvStartReaders`' count, `start_gives_views`'s). Named here, where the
 slots are owned, so that a change of the revocation's pool changes this body and no exported text;
 the members' stocks are written with it (`etcdstart.memberReadN`). -/
-def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1 - 1
+def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1
 
 /-- At least one slot (each consumer splits off one gRPC slot). -/
 theorem one_le_srvStartReadN : 1 ≤ srvStartReadN := by
@@ -404,8 +404,6 @@ def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 →
     "Hrds" ∷ ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr) ∗
     -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s, for the server's life
     "Hlrd" ∷ srvReadReader s γr ∗
-    -- (#99 boot3, 2026-12-19) `monitorKVHash`'s, for its `PeriodicCheck`'s read barrier
-    "Hkrd" ∷ srvReadReader s γr ∗
     "Hwgs" ∷ ([∗list] _x ∈ List.replicate
       (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (), srvWgReader s) ∗
     "Hlcs" ∷ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),

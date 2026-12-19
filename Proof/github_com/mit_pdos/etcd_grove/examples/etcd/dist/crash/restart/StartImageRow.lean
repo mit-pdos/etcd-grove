@@ -105,7 +105,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
-  ihave HoffR := srvMonitorsRun_of_off srv E $$ Hoff
+  ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv

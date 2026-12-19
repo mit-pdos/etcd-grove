@@ -58,7 +58,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -80,7 +80,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   -- (#99 boot2) the hash monitors off: a run configuration
-  ihave Hoff := srvMonitorsRun_of_off s E $$ Hoff
+  ihave Hoff := srvMonitorsRun_of_off s E ρ.rd $$ Hoff
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,

@@ -97,46 +97,48 @@ abbrev srvCheckerField (s cm : Loc) : IProp GF :=
     interface.mkOk (go.GoType.PointerType corruptionChecker.ty) #cm)
 
 /-- **What `NewServer` hands the corruption checks** (#99 boot3, 2026-12-19; server-level, no member
-vocabulary): the checker field (`srvCheckerField`), `newCorruptionChecker`'s post with the server's logger
+vocabulary; no store reader token: lead's ruling (ii)/(iii), the monitors borrow per call from the gRPC run
+pool `srvRunPool` that `Start` builds, `InitialCheck` borrows one of `srvServeStock`'s tokens and gives it
+back): the checker field (`srvCheckerField`), `newCorruptionChecker`'s post with the server's logger
 (`checkerOk` of the hasher `hasherAdapter{s, h}`, the checker's `mux` reader token), the hash storage `h`
-(`srv.kv.HashStorage()`, `hashStoreOk`), and for each of the three goroutines that call the checker
-(`InitialCheck` at a restart, `monitorKVHash`, `monitorCompactHash`) an `lgMu` reader slot and a reader token of
-the store (what `h`'s `HashByRev` takes), each monitor's own `lgMu` slot (its `Logger()` calls); `monitorKVHash`'s `bemu` reader slot and the compaction check's period
-field. A member's producer turns it into `srvCorruptRes` and `srvInitCheckOk` with the cluster's facts
-(`storageHashOk`, `hkvPeersOk`) and the adapter laws (`dist/CorruptRes.lean`). -/
+(`srv.kv.HashStorage()`, `hashStoreOk`), five `lgMu` reader slots (one in the thread resources of each of
+the three goroutines that call the checker, `InitialCheck`, `monitorKVHash`, `monitorCompactHash`, and each
+monitor's own for its `Logger()` calls), `monitorKVHash`'s `bemu` reader slot and the compaction check's
+period field. A member's producer turns it into `srvCorruptRes` and `srvInitCheckOk` with the cluster's facts
+(`storageHashOk`, `hkvPeersOk`) and the adapter laws. -/
 def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ (cm : Loc) (h : GoInterface), srvCheckerField s cm ∗
     □ CorruptionCheck.checkerOk cm (interface.mkOk hasherAdapter.ty #(hasherAdapter.mk s h)) ∗
     CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreOk E.γ h ∗
-    ([∗list] _x ∈ List.replicate 3 (), srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1) ∗
-    srvLgReader s ∗ srvLgReader s ∗
+    ([∗list] _x ∈ List.replicate 5 (), srvLgReader s) ∗
     srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
-/-- **What the running monitors take** (#99 boot3, 2026-12-19; lead-approved as raw materials, made generic
-in the member's vocabulary because `Start`'s spec is below the history's definitions, `MaintHashAgree`
-importing `ModeSpecs` importing `Start`'s spec): the checker field, `□ checkerOk cm hz`, the checker's
-`mux` reader token (`monitorCompactHash`'s), a vocabulary `V` (the member's `memberVocab`, its `Tok`
-replaced per goroutine) and per goroutine `i` its resources `Tᵢ` (the storage's: `storageHashOk`'s `Th`) with an
-`lgMu` reader slot, for which the hasher's local and peer contracts hold (the adapter laws over `storageHashOk`
-and `hkvPeersOk`, any further resource `Tr` framed), and the read contract for `monitorKVHash` from the read
-loop's facts, at a reader slot of it (`Start`'s, from its own pool: `adapterRead.law`); each monitor's own `lgMu`
-slot. `Start` assembles
-`srvPeriodicOk`/`srvCompactOk` from the checks' specs. Plus `monitorKVHash`'s `bemu` slot and the compaction
+/-- **The thread resources of a hash goroutine's checks**: an `lgMu` reader slot (the checks' `Logger()`
+calls), one store reader token (the hash storage's `Th`; a monitor borrows it from `srvRunPool` around each
+check) and the further resources `Tr`. -/
+abbrev srvHashTok (s : Loc) (E : apply.AEnv GF) (Tr : IProp GF) : IProp GF :=
+  iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ Tr)
+
+/-- **What the running monitors take** (#99 boot3, 2026-12-19; lead-approved, generic in the member's
+vocabulary because `Start`'s spec is below the history's definitions, `MaintHashAgree` importing `ModeSpecs`
+importing `Start`'s spec): the checker field, `□ checkerOk cm hz`, the checker's `mux` reader token
+(`monitorCompactHash`'s), a vocabulary `V` (the member's `memberVocab`, its `Tok` replaced) for which the
+hasher's local and peer contracts hold at `srvHashTok s E Tr` for any `Tr` (the adapter laws over
+`storageHashOk` at `Th = mvccReaders E.γ 1` and `hkvPeersOk`), and the read contract at the read loop's slot
+(`adapterRead.law`). `Start` borrows the store token and the read slot from the run pool it builds
+(`srvRunPool`, level 3) around each check, and assembles `srvPeriodicOk`/`srvCompactOk` from the checks' specs.
+Plus four `lgMu` slots (each monitor's own and its checks'), `monitorKVHash`'s `bemu` slot and the compaction
 check's period field. -/
 def srvCorruptRes (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(∃ (cm : Loc) (hz : GoInterface) (V : CorruptionCheck.CheckerVocab GF) (T₁ T₂ : IProp GF),
+  iprop(∃ (cm : Loc) (hz : GoInterface) (V : CorruptionCheck.CheckerVocab GF),
     srvCheckerField s cm ∗ □ CorruptionCheck.checkerOk cm hz ∗ CorruptionCheck.checkerReader cm ∗
     (□ ∀ Tr : IProp GF,
-      CorruptionCheck.hasherHashOk (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ Tr)) hz ∗
-      CorruptionCheck.hasherPeerOk (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ Tr)) hz) ∗
-    (□ ∀ Tr : IProp GF,
-      CorruptionCheck.hasherHashOk (vocabTok V iprop(srvLgReader s ∗ T₂ ∗ Tr)) hz ∗
-      CorruptionCheck.hasherPeerOk (vocabTok V iprop(srvLgReader s ∗ T₂ ∗ Tr)) hz) ∗
+      CorruptionCheck.hasherHashOk (vocabTok V (srvHashTok s E Tr)) hz ∗
+      CorruptionCheck.hasherPeerOk (vocabTok V (srvHashTok s E Tr)) hz) ∗
     (□ ∀ r : Loc, srvReadAddr s ↦□ r -∗ isReadNotify r γr -∗
-      CorruptionCheck.hasherReadOk (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ readReader r γr)) hz) ∗
-    srvLgReader s ∗ srvLgReader s ∗ T₁ ∗ srvLgReader s ∗ srvLgReader s ∗ T₂ ∗
-    srvBemuReaderAt s E.γbe E.γlv ∗
+      CorruptionCheck.hasherReadOk (vocabTok V (srvHashTok s E (readReader r γr))) hz) ∗
+    ([∗list] _x ∈ List.replicate 4 (), srvLgReader s) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
 /-- **The monitors' configuration as `Start` takes it** (#99 boot2, 2026-12-19; until then `srvMonitorsOff`, audit
@@ -165,14 +167,16 @@ theorem srvMonitorsRun_of_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   · iexists fg; iframe Hf Hfo
   ileft; ipureintro; exact ⟨rfl, rfl⟩
 
-/-- **The initial check, as the dist member calls it** (#99 boot2, 2026-12-19): the server's `corruptionChecker`
-field (read-only) holds a checker whose `InitialCheck()` returns `nil`, taking and giving back the resource `R`
-(`corruptionChecker.InitialCheck.spec`'s `V.Tok`; no read barrier: it runs before the read loop), and `R`. -/
-def srvInitCheckOk (s : Loc) : IProp GF :=
+/-- **The initial check, as the dist member calls it** (#99 boot2, 2026-12-19; boot3: `R` given back, lead's
+ruling (iii)): the server's `corruptionChecker` field (read-only) holds a checker whose `InitialCheck()` returns
+`nil`, taking and giving back the resource `R` (`corruptionChecker.InitialCheck.spec`'s `V.Tok`: an `lgMu` slot
+and a store reader token borrowed from `srvServeStock`; no read barrier: it runs before the read loop), and `R`,
+which with `R -∗ Q` gives the rest of the member back (`Q`: the member built, its stocks whole). -/
+def srvInitCheckOk (s : Loc) (Q : IProp GF) : IProp GF :=
   iprop(∃ (cc : GoInterfaceOk) (R : IProp GF),
     structFieldRef EtcdServer go!"corruptionChecker" s ↦□ GoInterface.ok cc ∗
     □ ({{ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
-      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R)
+      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R -∗ Q))
 
 end defs
 

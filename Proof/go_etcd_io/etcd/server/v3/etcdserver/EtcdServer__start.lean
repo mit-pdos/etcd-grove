@@ -891,10 +891,6 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   have hrsL : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; simp only [srvRevokePoolN, backend.rdPoolN]; omega
   icases replicate_take1 _ _ hrsL $$ Hrslots with ⟨HrsL, Hrslots⟩
-  -- (#99 boot3, 2026-12-19) one slot for `monitorKVHash`'s read barrier (`srvStarted`'s `Hkrd`)
-  have hrsK : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1 := by
-    rw [sync.rwmutex.actualMaxReaders_unseal]; simp only [srvRevokePoolN, backend.rdPoolN]; omega
-  icases replicate_take1 _ _ hrsK $$ Hrslots with ⟨HrsK, Hrslots⟩
   isplitl [Hrslots]
   · -- (the count's name, `srvStartReadN`, unfolded in this conjunct's goal only)
     unfold srvStartReadN
@@ -905,8 +901,6 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iframe Hr Hslot
   isplitl [HrsL]
   · iunfold srvReadReader; iexists rd; iframe Hread HrsL
-  isplitl [HrsK]
-  · iunfold srvReadReader; iexists rd; iframe Hread HrsK
   iapply replicate_map _ _ (srvLeaderChangedAddr s ↦□ lcn) $$ [$Hlc $Hlcslots]
   iintro ⟨#Hl, Hslot⟩
   iexists lcn
