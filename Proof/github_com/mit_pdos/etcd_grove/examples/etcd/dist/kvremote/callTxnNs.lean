@@ -137,22 +137,21 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   · iExactEq HB
     simp [TxnBuild.empty, TxnModel.empty, txnOfIn]
   (try wp_auto)
-  wp_apply HCommit $$ %⟨txnOfIn m, true, true, true⟩ %Q [Hlt HB Hupd]
+  wp_apply HCommit $$ %(⟨txnOfIn m, true, true, true⟩ : TxnBuild) %Q [Hlt HB Hupd]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt HB
     iunfold commitPreV
-    simp only [hW]
     isplitl []
     · ipureintro
-      refine ⟨hdepth, fun hn => hnest (hr ▸ hn)⟩
+      rw [hW]
+      exact ⟨hdepth, fun hn => hnest (hr ▸ hn)⟩
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
     · iunfold txnUpd at Hupd
-      rw [hW] at Hupd
-      simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
+      simp only [intuitionisticallyIf, Bool.false_eq_true]
       iexact Hupd
-    ipureintro; exact hsz
+    ipureintro; rw [hW]; exact hsz
   (try wp_auto)
   wp_apply Hccancel
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
@@ -183,7 +182,9 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     · iframe #
       iunfold txOwn
       iframe #
-      ipureintro; exact Hidx
+      isplitl []
+      · ipureintro; exact Hidx
+      · iExactEq Hms; rfl
     (try wp_auto)
     iapply HΦ
     iframe Hlt
