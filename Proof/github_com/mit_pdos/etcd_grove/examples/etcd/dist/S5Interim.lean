@@ -55,7 +55,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **The cluster's network names at the local state `L`** (of the context `lctx`): the server's payload `srvNet γ`,
 the directory `dir`, and the stream registry `gr` (also the slots' name, which `netHttpOk` does not read). -/
 def clusterNetAt (L : GooseLocalGS GF) (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF :=
-  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr, dir, gr⟩
+  ⟨srvNet (hG := ⟨Gg, { L with goose_go_local_context := lctx }⟩) γ, gr, dir, gr, fun _ _ => iprop(True)⟩
 
 /-- **The peer addresses' HTTP protocol, at the local state `L`**: the cluster's raft protocol `raftProto (netRh γn)`
 of its network names `clusterNetAt L gr dir γ`. The same at every `L` (`peerProtoAt_indep`). -/
@@ -122,7 +122,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **A member's network names** (of the cluster's registry `gr`, its directory `dir` and raft names `γ`): what the
 member's `NewServer` takes (`netHttpOk`'s `γn`). -/
-def memberNet (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr, dir, gr⟩
+def memberNet (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) : NetNames GF := ⟨srvNet γ, gr, dir, gr, fun _ _ => iprop(True)⟩
 
 theorem memberNet_N (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (r : GName) :
     (memberNet (hG := hG) gr dir γ).N = srvNet { γ with reg := r } := rfl

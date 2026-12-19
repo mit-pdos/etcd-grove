@@ -62855,6 +62855,26 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
 
+### 2026-12-19, #98 and #99, live backend reader pool (zeldovich-codex-1)
+
+- **Specs.** `srvVerPool` and `etcdhttp.peerLend_verLive`.
+- **Defect.** The version reader and gRPC's run pool both occupied level
+  three. Defragment needs both to keep the backend live and fill its header.
+- **Change.** Move the named reader to level four. The peer route borrows
+  and returns level four while keeping level three, within `srvLevels`.
+  The server's existing Serve_dist axiom reaches this definition. Review
+  of its changed fingerprint is pending. No trust baseline changes here.
+### 2026-12-19, #99, committed samples for peer hash replies (zeldovich-codex-1)
+
+- **Spec.** `hkvAnsSrc` connects the server's atomic store read to
+  `hkvMemberAns` in the peer handler. The answer need only be justified
+  for nonnegative request revisions. The response header of a cached
+  hash may be newer than the hash revision.
+- **Source.** The same read update as Maintenance gives both a log
+  prefix and the committed compaction lower bound. The reply uses these
+  facts at the sample, without opening the server state again. A nonzero
+  nonnegative request fixes the returned hash revision. A zero request
+  uses the current revision. No new trust.
 ### 2026-12-19, #98 row 5b, connect hash samples to Maintenance and peer certificates (zeldovich-codex-1)
 
 

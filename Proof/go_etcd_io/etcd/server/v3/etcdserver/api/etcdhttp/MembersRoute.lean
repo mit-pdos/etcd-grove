@@ -43,11 +43,9 @@ theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
     have h1 := hk kv hkv
     rw [heq] at h1
     revert h1; decide
-  · show ⊢ iprop(⌜raftRespOk R (W64 200) w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w))
-    iintro
-    isplitr
-    · ipureintro
+  · refine raftProto_resp_intro' Rh R γk (W64 200) w ?_
+      (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath membersPath; decide)) ?_
+    · skip
       refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_⟩
       exfalso
       have h1 := h.1

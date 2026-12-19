@@ -146,13 +146,17 @@ local macro "status_switch" : tactic => `(tactic| (
     isplitr
     · imodintro
       simp only [raftHttpNet, raftProto]
-      icases Hrw with ⟨%w, %Hok, Hs⟩
+      icases Hrw with ⟨%w, %Hok, Hs, Hk⟩
       iexists w
       isplitr
       · ipureintro; exact Hok
+      isplitl [Hs]
+      · iintro %h
+        iapply Hs
+        ipureintro; exact h.2
       iintro %h
-      iapply Hs
-      ipureintro; exact h.2
+      iapply Hk
+      ipureintro; first | exact h | exact ⟨h, trivial⟩ | exact h.1 | exact ⟨h.1, trivial⟩
     ipureintro; exact Hrdnn
   rw [_root_.decide_eq_false (show ¬ rst = W64 200 from h200)]
   (try wp_auto)

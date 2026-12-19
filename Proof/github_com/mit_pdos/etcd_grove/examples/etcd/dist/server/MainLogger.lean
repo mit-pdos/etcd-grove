@@ -103,7 +103,10 @@ theorem MainLogger.wp_proof
     (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
     (hEx : existBefore.fresh.law (GF := GF) (hG := hG))
-    (hCL : CorruptionCheck.corruptLinks.law (GF := GF) (hG := hG)) :
+    (hCL : CorruptionCheck.corruptLinks.law (GF := GF) (hG := hG))
+    -- (#99, helper "http", 2026-12-19) mvcc's `persistent.law`, for the peer hashKV route's interim answer source
+    -- (`hkvAnsSrc_trivial`)
+    (hMvccP : mvcc.api.persistent.law (GF := GF) := by exact mvcc.api.mvccApi_persistent_law_holds) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -237,7 +240,8 @@ theorem MainLogger.wp_proof
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
-        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
+        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe
+        (hSrc := fun s E ρ => hkvAnsSrc_trivial hMvccP s E ρ))
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
     · isplitr
       · iexact Hpkg
