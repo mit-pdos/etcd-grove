@@ -399,12 +399,16 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
   · rw [mvcc.idxCert_withPhys]; iexact HcertQ
   ihave #HbkS := mvcc.isKeyBackendG_wand $$ HbkS
   ihave #HbkS := mvcc.isKeyBackendG_unlend $$ HbkS
+  iunfold mvcc.revBucket at HbucketQ
+  icases HbucketQ with ⟨HbucketQ, #HpubQ⟩
   wp_apply (lc := 1) (hRange _ _ (γ.st.withPhys p) _ _ _ _ C minRev (W64 ((C.length : Int) - 1) + W64 1) g W')
     $$ [$HbkS $HrtR HcrevQ $HbucketQ $HcertP $Hg] as %evs ⟨HrtR, HcrevQ, HbucketQ, Hg, %P, %ps, Hevs,
       Hevcap, %HP, %Hpslen, #HevIs⟩
   · rw [mvcc.crevUB_withPhys]; iframe HcrevQ
     ipureintro; rw [hcur1]
     exact ⟨hm0, by omega, by omega, HcQ.1, hmQ⟩
+  ihave HbucketQ : mvcc.revBucket (γ.st.withPhys p) sync.rfrac.half C $$ [HbucketQ]
+  · iunfold mvcc.revBucket; iframe HbucketQ HpubQ
   -- the slot back in the readers' pool, the watchable store's deposit back (S5a)
   imod mvcc.readerPool_checkin_ws_p γ.st p _ o $$ Hlc1 HpoolS Hcur [HtiP HrtR] Htkw with ⟨HtkR, Hwsd, Hcur⟩
   · iunfold mvcc.idxSlot; iframe HtiP HrtR

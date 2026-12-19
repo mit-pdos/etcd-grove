@@ -45,6 +45,43 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **`clusterStartDC` with the clock tie's mirror** (see the file header). -/
+theorem clusterStartDC_tie_at (Addr : ClusterNames → GoString → w64 → IProp GF)
+    [∀ c a i, Persistent (Addr c a i)]
+    (hset : ∀ (c : ClusterNames) (ns : List ClusterMember),
+      ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.client) ={⊤}=∗
+        [∗list] m ∈ ns, Addr c m.client m.id)
+    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
+    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
+    (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
+    (Hon : d.cfg.auth = true → cret = 0) :
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
+        ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+        clusterFactsOf (GF := GF) c d.cfg.auth ∗
+        (if d.cfg.auth then
+          iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
+            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+            authHistView c.γk [srvAuthSt0])
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
+        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
+          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) := by
+  iintro #Hreg Hs
+  imod (clockMirror_alloc (Gg := G) ⊤) with ⟨%k, #Hm⟩
+  -- (#90 pg26, S7a) the mirror, instance-free, to the KV invariant (`leaseTimeInvK`)
+  ihave #Htie : (⌜lm = .revocable⌝ -∗ clockTieXc k) $$ []
+  · iintro %_
+    iapply (clockTieXc_intro (Gg := G) k)
+    iexact Hm
+  imod (clusterStartDCK_at Addr hset d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
+  imodintro
+  iexists c
+  iframe H
+  unfold clockTieInv
+  rw [hclk]
+  iexact Hm
+
 theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
@@ -60,21 +97,9 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
-  iintro #Hreg Hs
-  imod (clockMirror_alloc (Gg := G) ⊤) with ⟨%k, #Hm⟩
-  -- (#90 pg26, S7a) the mirror, instance-free, to the KV invariant (`leaseTimeInvK`)
-  ihave #Htie : (⌜lm = .revocable⌝ -∗ clockTieXc k) $$ []
-  · iintro %_
-    iapply (clockTieXc_intro (Gg := G) k)
-    iexact Hm
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
-  imodintro
-  iexists c
-  iframe H
-  unfold clockTieInv
-  rw [hclk]
-  iexact Hm
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i :=
+  clusterStartDC_tie_at (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid)
+    (fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) d Hd boot Hbf Hrb lm hap cret Hcmp Hon
 
 end start
 

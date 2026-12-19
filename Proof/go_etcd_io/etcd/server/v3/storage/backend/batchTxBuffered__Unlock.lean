@@ -38,6 +38,34 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
+/-- Convert either put precondition to a single access around the ghost change. -/
+private theorem publishAccess (γ : BNames) (P : BParams) (st : BSess) (vd : VData)
+    (q : Qp) (W Q : IProp GF) :
+    bView γ q vd ∗ publishView γ P st vd q W Q ⊢
+      ∃ E : CoPset, |={⊤, E}=> bView γ 1 vd ∗ (bView γ 1 (relog P vd st) ={E, ⊤}=∗ W ∗ Q) := by
+  unfold publishView
+  iintro ⟨Hv, (⟨%hq, Hk⟩ | ⟨-, %E, H⟩)⟩
+  · subst q
+    iexists (⊤ : CoPset)
+    imodintro
+    iframe Hv
+    iintro Hnew
+    imodintro
+    iapply Hk $$ Hnew
+  iexists E
+  iapply H $$ Hv
+
+/-- When the intermediate contents differ from the writer's data,
+only the original handoff through cacheInv is available. -/
+private theorem publishDelayed (γ : BNames) (P : BParams) (st : BSess) (vd : VData)
+    (q : Qp) (W Q : IProp GF) (hn : vData P (st.C, writebackR st.W st.R) ≠ sData P st.S) :
+    bView γ q vd ∗ publishView γ P st vd q W Q ⊢
+      bView γ 1 vd ∗ (bView γ 1 (relog P vd st) -∗ W ∗ Q) := by
+  unfold publishView
+  iintro ⟨Hv, (⟨%hq, Hk⟩ | ⟨%he, -⟩)⟩
+  · subst q; iframe Hv Hk
+  exact (hn he).elim
+
 set_option hygiene false in
 /-- `batchTx.Unlock` with the batch left free at state `S` (`hb` its ghost bound, `hf` its
 freedom), then the postcondition (the four free outcomes: nothing pending, or written back
@@ -265,8 +293,8 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         rbConf γ Sc (fun n => bktOf st.S n) Rr Rr' E ∗ rbPart γ Sp rp ∗ rbPartR γ (fun n => n ∈ Sc) rc ∗
         ((thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
            ⌜∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []⌝ ∗ W ∗ Pk ∗ Pr (rbData P st.S) ∗ Q) ∨
-         (∃ vd : VData, ⌜sbKept P st⌝ ∗ bView γ 1 vd ∗ Pk ∗ Pr (rbData P st.S) ∗
-           (bView γ 1 (relog P vd st) -∗ W ∗ Q))) }}
+         (∃ (vd : VData) (q : Qp), ⌜sbKept P st⌝ ∗ bView γ q vd ∗ Pk ∗ Pr (rbData P st.S) ∗
+         publishView γ P st vd q W Q)) }}
       (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"Unlock")) (Val #()))
     {{ RET #(); Q ∗ Rr' ∗ rbOwnIn γ Sp rp ∗ rbOwnInR γ (fun n => n ∈ Sc) rc }} := by
   intro γ P W Pk Pr b t st Q Sc Rr Rr' E Sp rp rc hE Hhw Hroom Hnd HcwS HScRB
@@ -305,24 +333,28 @@ private theorem unlock_coreCG (G : Data → IProp GF)
   icases Hph with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩
   wp_auto
   by_cases hp0 : st.pend = W64 0
-  · icases Hcase with (⟨#Hth, %Hnw, HWv, HPk, HPr, HQ⟩ | ⟨%vd, %Hkept, Hbv, HPk, HPr, HQw⟩)
+  · icases Hcase with (⟨#Hth, %Hnw, HWv, HPk, HPr, HQ⟩ | ⟨%vd, %q, %Hkept, Hbv, HPk, HPr, Hpub⟩)
     · rw [decide_eq_true hp0]
       wp_auto
       obtain ⟨hfo, hbg⟩ := free_of_pend0 HP Hwf Hbg hp0 Hhw
       bu_free0 hbg hfo
     · -- nothing written: the logical view is `relog`'s (`relog_same`)
-      ihave ⟨Hv, Hbv, #Hthvd⟩ := batchViewQ_bView γ P st 1 vd $$ [$Hv $Hbv]
+      ihave ⟨Hv, Hbv, #Hthvd⟩ := batchViewQ_bView γ P st q vd $$ [$Hv $Hbv]
       iunfold thinV at Hthvd
       icases Hthvd with ⟨%Hsub, -⟩
       rw [decide_eq_true hp0]
       wp_auto
       obtain ⟨hfo, hbg⟩ := free_of_pend0 HP Hwf Hbg hp0 Hhw
       have hvf := vData_free P st Hwf hfo.2.2.1 hfo.2.2.2.1
+      icases publishAccess γ P st vd q W Q $$ [$Hbv $Hpub] with ⟨%Ep, Hget⟩
+      iapply fupd_wp
+      imod Hget with ⟨Hbv, HQw⟩
       ihave Hbv : bView γ 1 (relog P vd st) $$ [Hbv]
       · rw [relog_same P vd st hvf.symm Hsub]; iexact Hbv
-      icases HQw $$ Hbv with ⟨HWv, HQ⟩
+      imod HQw $$ Hbv with ⟨HWv, HQ⟩
+      imodintro
       bu_free0 hbg hfo
-  · icases Hcase with (⟨#Hth, %Hnw, HWv, HPk, HPr, HQ⟩ | ⟨%vd, %Hkept, Hbv, HPk, HPr, HQw⟩)
+  · icases Hcase with (⟨#Hth, %Hnw, HWv, HPk, HPr, HQ⟩ | ⟨%vd, %q, %Hkept, Hbv, HPk, HPr, Hpub⟩)
     · -- a deleting session: the write-back leaves the readers' view; the commit's new physical
       -- view is thin of the old
       rw [decide_eq_false hp0]
@@ -411,7 +443,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         ihave Hhkd := trkSide_mode γ P (wbSt P st) true false (fun _ _ _ => HcwWb0 hfo'.2.2.1) $$ Hhkd
         bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
     · -- a put session: back at `relog P vd st`
-      ihave ⟨Hv, Hbv, %Hdvw⟩ := batchViewQ_bView_dl γ P st 1 vd $$ [$Hv $Hbv]
+      ihave ⟨Hv, Hbv, %Hdvw⟩ := batchViewQ_bView_dl γ P st q vd $$ [$Hv $Hbv]
       have Hdvd : dlsOk P st vd := Hdvw.2.1 (Hdvw.2.2 Hhw)
       -- the commit window (`win`) and the session's state agree with the logical view `relog`
       have Hdlr : dlsOk P ({ wbSt P st with win := true }) (relog P vd st) :=
@@ -422,7 +454,7 @@ private theorem unlock_coreCG (G : Data → IProp GF)
           fun _ => Hdvw.2.2 Hhw⟩
       have HdlS : dlsS P ({ wbSt P st with win := true }) :=
         dlsS_congr (by simp only [wbSt_S]) rfl Hdvw.1
-      ihave ⟨Hv, Hbv, #Hthvd⟩ := batchViewQ_bView γ P st 1 vd $$ [$Hv $Hbv]
+      ihave ⟨Hv, Hbv, #Hthvd⟩ := batchViewQ_bView γ P st q vd $$ [$Hv $Hbv]
       ihave #Hrel := thinV_relog γ P vd st $$ Hthvd
       rw [decide_eq_false hp0]
       wp_auto
@@ -453,18 +485,30 @@ private theorem unlock_coreCG (G : Data → IProp GF)
       ihave Hfkh := fkHalf_mono γ P (st' := wbSt P st) fkOkG_wb rfl rfl (fun _ h => okValSt_wb h) $$ Hfkh
       unfold batchViewQ
       icases Hv with ⟨%L0, Hv, %Hd0⟩
-      by_cases hcond : (sint.Z P.limit ≤ sint.Z st.pend ∨ 0 < sint.Z st.ndel)
-      · -- committed: the window opens at the exact new physical view, the commit's close moves it
-        -- to `relog` (R11-2)
+      by_cases hn : vData P (st.C, writebackR st.W st.R) ≠ sData P st.S
+      · -- A real intermediate view needs the original window through commit.
+        have hcond : sint.Z P.limit ≤ sint.Z st.pend ∨ 0 < sint.Z st.ndel := by
+          apply Classical.byContradiction
+          intro hno
+          have hfo' := freeOk_writeback Hwf hp0 Hhw (by omega) (fun h => hno (Or.inr h))
+            Hbg.2.2.2.2.2.2.2.2.2.2.1
+          apply hn
+          rw [← wbSt_S P st, ← vData_free P (wbSt P st) hwf' hfo'.2.2.1 hfo'.2.2.2.1, wbSt_C, wbSt_R]
+        icases publishDelayed γ P st vd q W Q hn $$ [$Hbv $Hpub] with ⟨Hbv, HQw⟩
         ihave Hupd := trkSide_updR γ P st (wbSt P st) (st.C, st.R) (st.C, writebackR st.W st.R) true true Sc
           (unlockOk P st) Rr E hE Hnd rfl rfl rfl
           (fun n hn hi _ => ⟨by simp [wbSt, tkWb, hi],
             (rvBkt_wb_keep Hbg.2.2.2.2.2.2.2.2.2.2.1 hn (Or.inl hi)).symm⟩) HclWb (fun n _ hi => by simp [wbSt, tkWb, hi]) HcwS (fun h => by cases h)
           (unlockOk_wb Hbg.2.2.2.2.2.2.2.2.2.2.1) $$ [$Hhkd $HRr $Hacc]
         imod (rtRes_wb_close γ P rt st.W st.C st.R vd L0 (relog P vd st) true
-          (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
-          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
-        · simp only [↓reduceIte]; itrivial
+          (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) iprop(True) ⊤ Hwf.2.2.1 hver hsafe)
+          $$ [$Hci $Hwb $HRB $Hrvs $Hv Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
+        · simp only [↓reduceIte]
+          isplitl [Hbv]
+          · imodintro
+            iframe Hbv
+            iintro Hnew; imodintro; iexact Hnew
+          itrivial
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
             rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB Hinm1 Hinm2]
         · unfold rtBL rtHeldBLN
@@ -509,20 +553,20 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         rcases hcond with h | h
         · omega
         · exact Hif (by have : sint.Z (W64 0) = 0 := rfl; omega)
-      · -- not committed: the write-back's close moves the view to `relog`
-        have hfo' := freeOk_writeback Hwf hp0 Hhw (by omega) (fun h => hcond (Or.inr h))
-          Hbg.2.2.2.2.2.2.2.2.2.2.1
-        have hvf : vData P (st.C, writebackR st.W st.R) = sData P st.S := by
-          rw [← wbSt_S P st, ← vData_free P (wbSt P st) hwf' hfo'.2.2.1 hfo'.2.2.2.1, wbSt_C, wbSt_R]
+      · -- Publish under readTx.mu before letting any reader see the new buffer.
+        have hvf := Classical.byContradiction hn
+        icases publishAccess γ P st vd q W Q $$ [$Hbv $Hpub] with ⟨%Ep, Hget⟩
         ihave Hupd := trkSide_updR γ P st (wbSt P st) (st.C, st.R) (st.C, writebackR st.W st.R) true true Sc
           (unlockOk P st) Rr E hE Hnd rfl rfl rfl
           (fun n hn hi _ => ⟨by simp [wbSt, tkWb, hi],
             (rvBkt_wb_keep Hbg.2.2.2.2.2.2.2.2.2.2.1 hn (Or.inl hi)).symm⟩) HclWb (fun n _ hi => by simp [wbSt, tkWb, hi]) HcwS (fun h => by cases h)
           (unlockOk_wb Hbg.2.2.2.2.2.2.2.2.2.2.1) $$ [$Hhkd $HRr $Hacc]
         imod (rtRes_wb_close γ P rt st.W st.C st.R vd L0 (relog P vd st) false
-          (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
-          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
-        · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hvf]; iexact Hrel
+          (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) iprop(W ∗ Q) Ep Hwf.2.2.1 hver hsafe)
+          $$ [$Hci $Hwb $HRB $Hrvs $Hv Hget $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          iframe Hget
+          rw [hvf]; iexact Hrel
         ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b) ∗ bDB γ db ∗
             rtBL γ P b st.nm (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB Hinm1 Hinm2]
         · unfold rtBL rtHeldBLN
@@ -538,13 +582,39 @@ private theorem unlock_coreCG (G : Data → IProp GF)
         · unfold batchViewQ; rw [wbSt_C, wbSt_R]; iexists _; iframe Hv; ipureintro
           exact Hdlr0
         wp_apply (hRUnlock γ P rt) $$ [$Hwl $Hrr]
-        wp_if_destruct
-        · exfalso; exact hcond (Or.inl (by omega))
-        wp_if_destruct
-        · exfalso; exact hcond (Or.inr (by have : sint.Z (W64 0) = 0 := rfl; omega))
-        icases HQw $$ Hbvw with ⟨HWv, HQ⟩
-        ihave Hhkd := trkSide_mode γ P (wbSt P st) true false (fun _ _ _ => HcwWb0 hfo'.2.2.1) $$ Hhkd
-        bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
+        icases Hbvw with ⟨HWv, HQ⟩
+        by_cases hcond : (sint.Z P.limit ≤ sint.Z st.pend ∨ 0 < sint.Z st.ndel)
+        · ihave Hpc : thinV γ (sData P (wbSt P st).S) (vData P ((wbSt P st).C, (wbSt P st).R)) $$ []
+          · rw [wbSt_S, wbSt_C, wbSt_R, hvf]
+            iapply thinV_refl
+          wp_if_destruct
+          · ihave HWc : W $$ [HWv]
+            · iexact HWv
+            bu_commit (wbSt P st) false (vData P (st.C, writebackR st.W st.R))
+            ihave HWv : W $$ [HWc]
+            · try simp only [Bool.false_eq_true, ↓reduceIte]
+              iexact HWc
+            bu_release
+          wp_if_destruct
+          · ihave HWc : W $$ [HWv]
+            · iexact HWv
+            bu_commit (wbSt P st) false (vData P (st.C, writebackR st.W st.R))
+            ihave HWv : W $$ [HWc]
+            · try simp only [Bool.false_eq_true, ↓reduceIte]
+              iexact HWc
+            bu_release
+          exfalso
+          rcases hcond with h | h
+          · omega
+          · exact Hif (by have : sint.Z (W64 0) = 0 := rfl; omega)
+        · have hfo' := freeOk_writeback Hwf hp0 Hhw (by omega) (fun h => hcond (Or.inr h))
+            Hbg.2.2.2.2.2.2.2.2.2.2.1
+          wp_if_destruct
+          · exfalso; exact hcond (Or.inl (by omega))
+          wp_if_destruct
+          · exfalso; exact hcond (Or.inr (by have : sint.Z (W64 0) = 0 := rfl; omega))
+          ihave Hhkd := trkSide_mode γ P (wbSt P st) true false (fun _ _ _ => HcwWb0 hfo'.2.2.1) $$ Hhkd
+          bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
 
 /-- Guarded `Unlock`. -/
 theorem backend.batchTxBuffered.Unlock.wp_proofG

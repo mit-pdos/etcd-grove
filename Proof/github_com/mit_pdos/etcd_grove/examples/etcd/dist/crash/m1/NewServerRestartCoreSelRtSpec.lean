@@ -42,8 +42,8 @@ def srvSnapResLRt (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γ
       ⌜E.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
-      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
+      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ L.pathAt s E.γbe E.γlv d.γB dd J ∗
+      L.offAt E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
 
 /-- **Saved-CI twin of `srvSnapOwnL`** threading `TMs` into `srvSnapResLRt`. -/
 def srvSnapOwnLRt (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)

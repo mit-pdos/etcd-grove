@@ -2370,7 +2370,8 @@ revocation; until then their results trivial and no client's update). At `γk.lg
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
 KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
 predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
-(`primaryPropOk`), its result trivial: no write, the KV state unchanged. -/
+(`primaryPropOk`), its result trivial: no write, the KV state unchanged. (#98 Alarm GET, ledger 2026-12-19) Or, at
+every lease mode, an alarm read (`alarmGetPropOk`), its result trivial: no write, no claim, the KV state unchanged. -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
@@ -2378,7 +2379,8 @@ def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IP
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
     reqPropOkL γk rq Qr ∨
-    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
+    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∨
+    ⌜alarmGetPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/
 theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :

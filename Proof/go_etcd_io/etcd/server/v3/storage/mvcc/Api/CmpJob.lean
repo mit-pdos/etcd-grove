@@ -292,7 +292,7 @@ theorem cmpOk_step {L : Log} (hb : LogB L) (hwf : LogWf' L) {m : Bucket} {X X' :
     · exfalso; rw [h0] at hx; simp [logEnts] at hx
     · exact h0
   obtain ⟨hc0, hc1⟩ := cmpOk_crev h hL
-  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf⟩ := h
+  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf, hjcut⟩ := h
   simp only at hj0 hj1 hjf hjp
   have hbd := logEnts_bounds L hb.1 hb.2 0 L.length (Nat.le_refl _)
   have hbelow : ∀ e' ∈ logEnts L 0 L.length, Rev.lt e'.rev x.rev →
@@ -306,8 +306,10 @@ theorem cmpOk_step {L : Log} (hb : LogB L) (hwf : LogWf' L) {m : Bucket} {X X' :
       simp
   rcases hcase with ⟨hdel, hX'⟩ | ⟨hkeep, rfl⟩
   · rw [← hxk] at hdel hX'
-    obtain ⟨hcut', hB', hpast'⟩ := cutAt_del hb hwf hj0 hj1 hc1 hcut hB hx hdel hbelow hX'
-    refine ⟨_, hcut', hB', hrec, hpos, fun k hk => ?_, fun e' he' hlt hd => ?_, hj0, hj1, hjf⟩
+    obtain ⟨hjcut', hB', hpast'⟩ := cutAt_del hb hwf hj0 (Int.le_refl c₁)
+      (Int.lt_of_le_of_lt hj1 hc1) hjcut hB hx hdel hbelow hX'
+    have hcut' := entsCutAt_mono hb hj0 hj1 hc1 hjcut'
+    refine ⟨_, hcut', hB', hrec, hpos, fun k hk => ?_, fun e' he' hlt hd => ?_, hj0, hj1, hjf, hjcut'⟩
     · rw [hX'] at hk
       rcases Bool.or_eq_true _ _ ▸ hk with hk | hk
       · exact hX k hk
@@ -315,7 +317,7 @@ theorem cmpOk_step {L : Log} (hb : LogB L) (hwf : LogWf' L) {m : Bucket} {X X' :
         exact KeyDel_mono hb hj0 hj1 hc1 hdel
     · rw [revSucc_lt hrok, ← hxr] at hlt
       exact hpast' e' he' hlt hd
-  · refine ⟨ents, hcut, hB, hrec, hpos, hX, fun e' he' hlt hd hm => ?_, hj0, hj1, hjf⟩
+  · refine ⟨ents, hcut, hB, hrec, hpos, hX, fun e' he' hlt hd hm => ?_, hj0, hj1, hjf, hjcut⟩
     rcases (revSucc_lt hrok).1 hlt with hl | he
     · exact hbelow e' he' (hxr ▸ hl) hd hm
     · rw [he] at hd
@@ -326,11 +328,17 @@ compaction revision at least `c₁`. -/
 theorem cmpOk_start {L : Log} (hb : LogB L) {m : Bucket} {X : backend.VData} {rc : CmpRecs}
     {c₀ c₁ : Int} {p₀ : Rev} (h : cmpOk L m X rc (c₀, p₀)) (h01 : c₀ ≤ c₁) (hc : c₁ ≤ rc.crev) :
     cmpOk L m X rc (c₁, ⟨W64 0, W64 0⟩) := by
-  obtain ⟨ents, hcut, hB, hrec, hpos, hX, -, hj0, -, hjf⟩ := h
+  have hlen := fun hL => (cmpOk_crev h hL).2
+  obtain ⟨ents, hcut, hB, hrec, hpos, hX, -, hj0, -, hjf, hjcut⟩ := h
   simp only at hj0 hjf
   have hbd := logEnts_bounds L hb.1 hb.2 0 L.length (Nat.le_refl _)
   refine ⟨ents, hcut, hB, hrec, hpos, hX, fun e' he' hlt => ?_, by simp only; omega, hc,
-    by simp only; omega⟩
+    by simp only; omega, ?_⟩
+  case refine_2 =>
+    rcases Nat.eq_zero_or_pos L.length with h0 | hL
+    · refine ⟨hcut.1, ?_, hcut.2.2⟩
+      rw [h0]; simp [logEnts]
+    · exact entsCutAt_mono hb hj0 h01 (Int.lt_of_le_of_lt hc (hlen hL)) hjcut
   exfalso
   have := hbd e' he'
   unfold Rev.lt at hlt
@@ -381,41 +389,60 @@ def sessTrk (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend
   match γ.kb with
   | some d => if d.cm = true then
       iprop(ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
-        (∃ jg : Int × Rev, ghostVar γ.jc 1 jg) ∗ ⌜snap.cmpOk L m X rc jc⌝)
+        (∃ jg : (Int × Rev) × List GoString, ghostVar γ.jc 1 jg) ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
 /-- **A batch's session opens the job's tracking**: the lock's tracked compaction and the job's
 cursor (`jcv`: the last job's, before its first batch, then its own), at the job's revision `c₁`
 (the records' compaction revision at least `c₁`, `cmpLb`) and cursor `pc` (`⟨0, 0⟩` at the first
-batch). -/
+batch). Keep the pre-advance cut for the hasher. On the first batch the
+incoming queue bounds the cut at `cin`. Later batches use the job revision. -/
 theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : CmpRecs)
     (X : backend.VData) (jcv : Int × Rev) (c₁ : Int) (pc : Rev)
+    (ks : List GoString) (cin : Int) (hL : 0 < L.length) (hin : jcv.1 ≤ cin) (hout : cin ≤ c₁)
     (h : jcv.1 ≤ c₁ ∧ (pc = ⟨W64 0, W64 0⟩ ∨ jcv = (c₁, pc))) :
-    cmpRest (GF := GF) γ L m rc X ∗ jobCur γ jcv ∗ cmpLb γ c₁ ⊢ sessTrk γ L m rc X (c₁, pc) := by
-  unfold cmpRest jobCur cmpLb sessTrk
+    cmpRest (GF := GF) γ L m rc X ∗ jobCurAt γ jcv ks ∗ cmpLb γ c₁ ⊢
+      ⌜∀ d, γ.kb = some d → d.cm = true →
+        -1 ≤ cin ∧ c₁ < L.length ∧ (∀ k ∈ ks, snap.physLookup m X k ≠ none) ∧
+        ∃ ents, entsCutAt L cin ents ∧ ∀ k, snap.physLookup m X k = (bucketOfEnts ents).lookup k⌝ ∗
+      sessTrk γ L m rc X (c₁, pc) := by
+  unfold cmpRest jobKeys jobCurAt cmpLb sessTrk
   cases hk : γ.kb with
-  | none => simp only; iintro -; itrivial
+  | none =>
+    simp only
+    iintro -; isplitr
+    · ipureintro; intro d hd; cases hd
+    itrivial
   | some d =>
   by_cases hc : d.cm = true
   rotate_left
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    iintro -; isplitr
+    · ipureintro; intro d' hd hcm; cases hd; exact absurd hcm hc
+    itrivial
   simp only [hc, ↓reduceIte]
-  iintro ⟨⟨Hr, Hl, %jc, Hj, %Hok⟩, Hj', #Hlb, %h1⟩
+  iintro ⟨⟨Hr, Hl, %jc, ⟨%keys, Hj, %Hkeys⟩, %Hok⟩, Hj', #Hlb, %h1⟩
   ihave %Heq := ghostVar_agree γ.jc _ _ _ _ $$ Hj Hj'
-  subst Heq
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj Heq
   ihave %Hle := monoNatLbOwn_valid γ.rcl _ _ _ $$ Hl Hlb
-  ihave ⟨Hjj, -⟩ := ghostVar_join_halves γ.jc jc jc $$ [Hj Hj']
+  have hbound : c₁ ≤ rc.crev := by
+    have := Hle.2; unfold crevN at this; omega
+  isplitr
+  · ipureintro
+    intro _ _ _
+    have hlt := (snap.cmpOk_crev Hok hL).2
+    obtain ⟨ents, -, hB, -, -, -, -, hj0, -, -, hjcut⟩ := Hok
+    exact ⟨by omega, by omega, Hkeys, ents, snap.entsCutAt_mono hb hj0 hin (by omega) hjcut, hB⟩
+  ihave ⟨Hjj, -⟩ := ghostVar_join_halves γ.jc (jc, keys) (jc, keys) $$ [Hj Hj']
   · iframe Hj Hj'
   iframe Hr Hl
   isplitl [Hjj]
-  · iexists jc; iexact Hjj
+  · iexists (jc, keys); iexact Hjj
   ipureintro
   rcases h with ⟨h01, rfl | heq⟩
   · obtain ⟨c₀, p₀⟩ := jc
-    have hc : c₁ ≤ rc.crev := by
-      have := Hle.2; unfold crevN at this; omega
-    exact snap.cmpOk_start hb Hok h01 hc
+    exact snap.cmpOk_start hb Hok h01 hbound
   · rw [heq] at Hok; exact Hok
 
 /-- **The session's steps**: a pure step of the cut. -/
@@ -455,27 +482,59 @@ theorem sess_fin (γ : StoreNames) (L : Log) (hb : LogB L) (hL : 0 < L.length) (
   iframe Hr Hl Hj
   ipureintro; exact hok
 
-/-- **A batch's session closes**: the cursor's ghost at the job's, its halves the lock's tracked
-compaction's and the job's. -/
+/-- Save the physical keys when releasing the batch lock. A later append
+may add keys, but the lock retains all saved keys until the job resumes. -/
 theorem sess_close (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend.VData)
-    (jc : Int × Rev) :
-    ⊢ sessTrk (GF := GF) γ L m rc X jc ==∗ cmpRest γ L m rc X ∗ jobCur γ jc := by
-  unfold sessTrk cmpRest jobCur
+    (jc : Int × Rev) (hb : LogB L) :
+    ⊢ sessTrk (GF := GF) γ L m rc X jc ==∗ cmpRest γ L m rc X ∗
+      ∃ ks : List GoString, jobCurAt γ jc ks ∗
+        ⌜∀ d, γ.kb = some d → d.cm = true → ∀ k, snap.physLookup m X k ≠ none → k ∈ ks⌝ := by
+  unfold sessTrk cmpRest jobCurAt
   cases hk : γ.kb with
-  | none => simp only; iintro -; imodintro; isplitl <;> itrivial
+  | none =>
+    simp only; iintro -; imodintro; isplitr
+    · itrivial
+    iexists ([] : List GoString); isplitr
+    · itrivial
+    ipureintro; intro d hd; cases hd
   | some d =>
   by_cases hc : d.cm = true
   rotate_left
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte]; iintro -; imodintro; isplitl <;> itrivial
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    iintro -; imodintro; isplitr
+    · itrivial
+    iexists ([] : List GoString); isplitr
+    · itrivial
+    ipureintro; intro d' hd hcm; cases hd; exact absurd hcm hc
   simp only [hc, ↓reduceIte]
   iintro ⟨Hr, Hl, ⟨%jg, Hj⟩, %Hok⟩
-  imod ghostVar_update jc γ.jc jg $$ Hj with Hj
-  icases ghostVar_halves γ.jc jc $$ Hj with ⟨Hj1, Hj2⟩
+  have hcopy := Hok
+  obtain ⟨ents, hcut, hB, _⟩ := hcopy
+  let ks := (ents.map KvEnt.pair).map Prod.fst
+  have hks : ∀ k, k ∈ ks ↔ snap.physLookup m X k ≠ none := by
+    intro k
+    rw [hB]
+    constructor
+    · intro h
+      obtain ⟨⟨k', v⟩, hmem, rfl⟩ := List.mem_map.mp h
+      have he := (bucketOfEnts_lookup_iff L hb hcut.1 k' v).mpr hmem
+      change (bucketOfEnts ents).lookup k' ≠ none
+      rw [he]; simp
+    · intro h
+      cases hget : (bucketOfEnts ents).lookup k with
+      | none => exact absurd hget h
+      | some v =>
+        exact List.mem_map.mpr ⟨(k, v), (bucketOfEnts_lookup_iff L hb hcut.1 k v).mp hget, rfl⟩
+  imod ghostVar_update (jc, ks) γ.jc jg $$ Hj with Hj
+  icases ghostVar_halves γ.jc (jc, ks) $$ Hj with ⟨Hj1, Hj2⟩
   imodintro
   iframe Hr Hl
   isplitl [Hj1]
-  · iexists jc; iframe Hj1; ipureintro; exact Hok
-  iexact Hj2
+  · iexists jc
+    isplitl [Hj1]
+    · iunfold jobKeys; iexists ks; iframe Hj1; ipureintro; exact fun k => (hks k).mp
+    ipureintro; exact Hok
+  iexists ks; iframe Hj2; ipureintro; exact fun _ _ _ k => (hks k).mpr
 
 end sess
 

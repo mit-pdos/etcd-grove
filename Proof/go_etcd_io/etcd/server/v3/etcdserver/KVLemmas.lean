@@ -1110,12 +1110,14 @@ theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
+    (hform : (primaryPropOk rq ∨ alarmGetPropOk rq) ∧ rqShape γk.lm rq) :
     ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have Hdisj := kvN_raftN
-  have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
-  have hnw := primaryPropOk_nonwrite rq hform.1
+  have hkk : apply.dispatchKind rq = .leasePrimary ∨ apply.dispatchKind rq = .alarm :=
+    hform.1.imp (fun h => h.1) (fun h => h.1)
+  have hnw : ¬ writeKind (apply.dispatchKind rq) :=
+    hform.1.elim (primaryPropOk_nonwrite rq) (alarmGetPropOk_nonwrite rq)
   iintro #Hinv #Hcl #Hreg
   imodintro
   unfold srvPropAu1
@@ -1150,13 +1152,15 @@ theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       intro _ _ rq' h hkd
       rw [hed, hdec] at h
       cases h
-      rw [hkk] at hkd; cases hkd
-    -- plain in every mode: a lease-primary claim
+      rcases hkk with hkk | hkk <;> rw [hkk] at hkd <;> cases hkd
+    -- plain in every mode: a lease-primary claim or an alarm read
     have hplain : plainEntryM γk.lm e := by
       intro _ _ rq' h
       rw [hed, hdec] at h
       cases h
-      exact Or.inr (Or.inr (Or.inr (Or.inr hform.1)))
+      rcases hform.1 with h1 | h1
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h1))))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h1))))
     have hsh : entryShape γk.lm e :=
       ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
     ihave #Hecl : entryClaim γk.ids e $$ []
@@ -1169,11 +1173,13 @@ theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       ipureintro; exact ⟨hdec, hid⟩
     ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk)
-      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
+      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
       (fun w => entryInW_of_data w e d rq hed hdec
-        (reqInW_of_kind w rq (by rw [hkk]; decide) (by rw [hkk]; decide) (by rw [hkk]; decide))) $$ Hw Hecl
+        (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
+          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
+          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
     ihave Hgo : grantIdOwn γk rq $$ []
-    · iapply grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hkk]; decide)
+    · iapply grantIdOwn_nonGrant (GF := GF) γk rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
     ihave HG := kvGrantDep_snoc γk L e d rq het hed hdec (by rw [hst]) $$ HG Hgo
     imod Hclose $$ [HL Hσ HG] with -
     · inext
@@ -1403,7 +1409,7 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
       ⌜∃ Q : KVState → w64 → IProp GF, Qr = fun L => Q (kvModelSt γk L) (kvClaim γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, -⟩ | Hg | %Hl)
+  icases Hok with (Hok | ⟨%Hc, -⟩ | Hg | %Hl | %Ha)
   rotate_left
   · ipureintro; exact ⟨fun _ _ => iprop(True), Hc.2.2⟩
   · iunfold reqPropOkL at Hg
@@ -1412,6 +1418,7 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
       exact ⟨fun σ c => iprop(kvRes γc Q σ ∗ grantOutKAt γk rq τ0 γg σ c), Hg.2.2.2⟩
     · ipureintro; exact ⟨fun _ _ => iprop(True), Hx.2.2.2⟩
   · ipureintro; exact ⟨fun _ _ => iprop(True), Hl.2.2⟩
+  · ipureintro; exact ⟨fun _ _ => iprop(True), Ha.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
   · ipureintro; exact ⟨fun _ _ => iprop(True), Hno.2.2.2⟩
@@ -1669,7 +1676,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
   subst hw
   unfold reqPropOk
-  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | Hg | %Hl)
+  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | Hg | %Hl | %Ha)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
@@ -1694,8 +1701,11 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
       iframe Hev
       ipureintro; exact Hx
   · -- (lease timing S5 stage B) a lease-primary claim: likewise
-    iright; iright; iright
+    iright; iright; iright; ileft
     ipureintro; exact Hl
+  · -- (#98 Alarm GET) an alarm read: likewise
+    iright; iright; iright; iright
+    ipureintro; exact Ha
   ileft
   unfold reqPropOkW
   irevert H

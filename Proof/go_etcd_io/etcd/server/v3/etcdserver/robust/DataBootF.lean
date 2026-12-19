@@ -485,8 +485,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   · iintro !> %i H; iexfalso; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd (dataImgG c cl g)
     (dataRmG c g) E $$ Hraw Hoi Hsi with ⟨Hkeep, -⟩
-  iunfold snapDirKeep at Hkeep
-  icases Hkeep with ⟨%γk0, %γl, %γh, #Hinv, Htk0⟩
+  iunfold snapDirKeepR at Hkeep
+  icases Hkeep with ⟨%γk0, %γl, %γh, #Hinv, Htk0, #Hacc⟩
   imod dghostVar_update (some γk0) γps (none : Option GName) $$ Hps with Hps
   imod dghostVar_persist γps 1 (some γk0) $$ Hps with #Hpin
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
@@ -495,7 +495,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     isplitr
     · iunfold pinSlot; iright; iexists γk0
       isplitr; · iunfold dataPin; iexact Hpin
-      iunfold snapHandle; iexists γl, γh; iexact Hinv
+      iunfold snapHandle; iexists γl, γh; iframe Hinv Hacc
     isplitl [Hpr]
     · iunfold dataReg; iexists 0, ∅; iframe Hpr
       isplitr; · ipureintro; intro k _; rfl

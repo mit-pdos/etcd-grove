@@ -100,7 +100,7 @@ def spLoopPost (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X0 : WX) (w0 : WDb) (
         ⌜spLoop X0 w0 bl n r0 O lo hi h D0 N0 E0 X' w' r' es (sint.nat j) st T ∧
           r'.cs.length ≤ sint.nat j⌝) ∨
     (⌜v = returnVal #()⌝ ∗ n_ptr ↦ n ∗ (∃ j : w64, i_ptr ↦ j) ∗
-      ∃ err : GoInterface, res_ptr ↦ err ∗ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗
+      ∃ err : GoInterface, res_ptr ↦ err ∗ ⌜err ≠ interface.nil⌝ ∗ storageErr err ∗
       ∃ (X' : WX) (w' : WDb) (st : List FLStep),
         ⌜spErr X0 X' w0 w' st⌝ ∗
         ((wtxW K tx r m X' ∗ wdbW K tx X'.v w') ∨ (wtxLost K tx r m X' ∗ wdbLost K tx X'.v w'))))

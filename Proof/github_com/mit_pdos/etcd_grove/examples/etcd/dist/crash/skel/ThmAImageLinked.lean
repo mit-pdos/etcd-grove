@@ -45,17 +45,19 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none) : Prop where
+    (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF) := none) : Prop where
   specs : R.Specs
   cmp : Clb_cmp.law R.K.P R.K.Clb
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
   /-- (1), (2) at a fresh disk and (3) of a fresh-booted generation: K2-boot's fresh path (`FacadeFresh.lean`). -/
   fr : FreshSpecs R c d bl i lm
-  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i lm au
+  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i lm au Addr df.isSome
   /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
-  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -66,10 +68,13 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    {au : Bool} {lm : lease.Mode} (h : ImgR.Hyps R c d bl i au lm) : Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm := by
+    {au : Bool} {lm : lease.Mode} {Addr : IProp etcdDistGF}
+    {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)}
+    (h : ImgR.Hyps R c d bl i au lm Addr df) :
+    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df := by
   exact {
-    first := imgR_first R c d bl i h.fr
-    firstNames := fun _ => imgR_first_names R c d bl i h.fr
+    first := imgR_first R c d bl i h.fr Addr
+    firstNames := fun _ => imgR_first_names R c d bl i h.fr Addr
     boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)
     crash := imgR_crash R h.specs h.cmp etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
       (imgR_freshCrash R c d bl i h.fr (imgR_runCrash_law R h.specs h.cmp etcdCQ (fun _ _ h => h.2)))

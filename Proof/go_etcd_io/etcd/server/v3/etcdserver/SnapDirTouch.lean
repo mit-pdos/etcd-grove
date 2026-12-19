@@ -46,6 +46,8 @@ theorem touch_Nsd : Nsd.Mem go!".touch" :=
   show (NameSet.except snap.snapDirNames).Mem go!".touch" from fun hm => bootSnap.touch_not_snapName _ hm rfl
 
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the caller's publication capability, carried by the prefix's handle
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 

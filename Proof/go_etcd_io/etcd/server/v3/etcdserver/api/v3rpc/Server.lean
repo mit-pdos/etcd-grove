@@ -112,6 +112,8 @@ theorem v3rpc.srvOptsStream_single (k : SrvOptKind) : srvOptsStream [k] = k.stre
 
 set_option maxHeartbeats 0 in
 theorem v3rpc.Server.wp_proof
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hCodec : grpc.CustomCodec.spec (GF := GF) (hG := hG))
     (hStats : grpc.StatsHandler.spec (GF := GF) (hG := hG))
     (hOtel : otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG))
@@ -141,13 +143,13 @@ theorem v3rpc.Server.wp_proof
     (hHealth : health.NewServer.spec (GF := GF) (hG := hG))
     (hNotif : v3rpc.newHealthNotifier.spec (GF := GF) (hG := hG))
     (hRegH : grpc_health_v1.RegisterHealthServer.spec (GF := GF) (hG := hG))
-    (hNewM : v3rpc.NewMaintenanceServer.spec (GF := GF) (hG := hG))
+    (hNewM : v3rpc.Server.constructMaintenance P R)
     (hRegM : etcdserverpb.RegisterMaintenanceServer.spec (GF := GF) (hG := hG))
     (hInit : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)) :
-    v3rpc.Server.spec (GF := GF) (hG := hG) := by
+    v3rpc.Server.withMaintenance P R := by
   intro _
   intro s C d gsl gvs Hbuq Htb30
-  wp_start as ⟨#Hc, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn⟩
+  wp_start as ⟨⟨HM, #Hc⟩, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn⟩
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
@@ -421,15 +423,15 @@ theorem v3rpc.Server.wp_proof
   · iPkgInit
   wp_apply hHealth as %hs ⟨%Hhs, #Hhsrv⟩
   (try wp_auto)
-  wp_apply (hNotif hs s C.lg C.fg) $$ [Hlr] as %hn Hlr
+  wp_apply (hNotif hs s C.lg C.fg) $$ [Hlr] as %hn ⟨Hlr, #Hnotifier⟩
   · iframe; iframe #; ipureintro; exact Hhs
   (try wp_auto)
   wp_apply (hRegH gs hs) $$ [Hgs] as ⟨%rs, %srs, Hgs, %Hrs1, %Hrs2⟩
   · iframe; iframe #; ipureintro; decide
   (try wp_auto)
-  wp_apply (hNewM s C.A C.lg0 C.wsl hn C.E.γ) as %mv %Hmv
-  · iframe #
-  obtain ⟨pmt, rfl⟩ := Hmv
+  wp_apply (hNewM s C hn) $$ [HM] as %mv ⟨%pmt, %Hmv, HM⟩
+  · iframe HM; iframe #
+  subst mv
   (try wp_auto)
   wp_apply (hRegM gs _ _ _ _ _ _ _ _ mmds msds) $$ [Hgs] as Hgs
   · iframe; iframe #
@@ -450,7 +452,7 @@ theorem v3rpc.Server.wp_proof
   iapply HΦ
   iexists q, p, pw, pa, ql, lp, pc, pmt, il, im, iu, ims, is, _, _, _, cid, mid', lcid, lmid,
     ⟨s, C.E, C.wsl, C.tag, cidw, midw, lgw, C.m + W64 (512 * 1024)⟩
-  iframe Hgs
+  iframe HM Hgs
   isplitr
   · ipureintro
     refine ⟨rs, srs, ?_, ?_, Hrs1, ?_⟩
@@ -477,6 +479,36 @@ theorem v3rpc.Server.wp_proof
   iframe #
   ipureintro
   exact ⟨rfl, rfl, rfl, rfl, Hmeq⟩
+
+/-- Specialize to the original constructor, with no retained evidence. -/
+theorem v3rpc.Server.plain
+    (hnew : v3rpc.NewMaintenanceServer.spec (GF := GF))
+    (hserver : v3rpc.Server.constructMaintenance (GF := GF) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True)) →
+      v3rpc.Server.withMaintenance (GF := GF) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True))) :
+    v3rpc.Server.spec (GF := GF) := by
+  have hnew' : v3rpc.Server.constructMaintenance (GF := GF) (fun _ _ => iprop(True))
+      (fun _ _ _ => iprop(True)) := by
+    intro s C hn
+    iintro %Φ ⟨#Hp, #Ha, #Hl, #Hw, #Hmv, -, -, -⟩ HΦ
+    iapply (hnew s C.A C.lg0 C.wsl hn C.E.γ) $$ []
+    · iframe #
+    inext
+    iintro %v %he
+    obtain ⟨pm, hpm⟩ := he
+    iapply HΦ
+    iexists pm; ipureintro; exact ⟨hpm, trivial⟩
+  intro hms s C d gsl gvs hq hb
+  iintro %Φ ⟨#Hp, #Hcfg, Hpre⟩ HΦ
+  iapply (hserver hnew' hms s C d gsl gvs hq hb) $$ [$Hp $Hpre]
+  · isplitr
+    · itrivial
+    iexact Hcfg
+  inext
+  iintro %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is,
+    %svcs, %regs, %sregs, %cid, %mid, %lcid, %lmid, %ws, -, Hpost⟩
+  iapply HΦ
+  iexists q, p, pw, pa, ql, pl, pc, pm, il, im, iu, ims, is, svcs, regs, sregs, cid, mid, lcid, lmid, ws
+  iexact Hpost
 
 end proof
 

@@ -107,6 +107,7 @@ mode, `kvModel γr.kv A'`; until then the watchable store's sole writer at the r
 physical names, the restored log `[[], []] ++ R`, its records `r`, the KV's closer
 (`snap_kvCloserW`, `SnapApplyCloser.lean`, deleted with the closer).) -/
 theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+    (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -254,16 +255,17 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #HnewBe := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
-  ihave #HnewAl := snap_isAlarmStore (U := membership.memUrls (memBoot γr.raft.raft.boot))
-    al ast lp cl d' (mvcc.api.mvccW d'.gx) _ g hgnn (by rw [hP']; exact halb) $$ [$HalA $HnewBe $HplRO]
+  iunfold alarmApplyOk at HalA
+  icases HalA with ⟨%hann, -⟩
+  ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
+  · iPkgInit
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ (fun _ => iprop(True)) TMn hfix5
     (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink (snapγ γ π0 d'.γB) γr.raft.raft ρ.lw) (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ []
   · iframe #
-    iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
-    iexact HnewAl
+    iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view

@@ -46,6 +46,8 @@ structure SrvLent (GF : BundledGFunctors) where
   rowOk : Option (w64 → GName → Nat → IProp GF) → ReadNames → Prop := fun _ _ => True
   /-- Guarded writers retain the conversion from an entered campaign to a WAL floor. -/
   leaseWal : Bool := false
+  /-- A live backend holds the path and a backend-name quarter in a separate cell. -/
+  dfSlot : Option (Loc → GName → GName → GoString → Fs.Ino → IProp GF) := none
 
 def SrvLent.rowAt {GF : BundledGFunctors} :
     Option (SrvLent GF) → Option (w64 → GName → Nat → IProp GF) → ReadNames → Prop
@@ -135,6 +137,23 @@ def SrvLent.tmhOpt (lent : Option (SrvLent GF)) (TMs : TMFam GF) (TMh : ApplyNam
   | none => fun _ => TMs
   | some _ => TMh
 
+/-- Legacy snapshots own the path. Live snapshots carry the cell and directory pin. -/
+def SrvLent.pathAt (L : SrvLent GF) (s : Loc) (γbe γlv : GName)
+    (B : backend.BNames) (dd : GoString) (J : Fs.Ino) : IProp GF :=
+  match L.dfSlot with
+  | none => backend.bPathQ B.db (config.backendPathOf dd) srvRowShare J
+  | some slot => slot s γbe γlv dd J
+
+def SrvLent.offAt (L : SrvLent GF) (γbe : GName) : IProp GF :=
+  match L.dfSlot with
+  | none => srvDfOff γbe
+  | some _ => iprop(True)
+
+instance SrvLent.offAt_persistent (L : SrvLent GF) (γbe : GName) :
+    Persistent (L.offAt γbe) := by
+  unfold SrvLent.offAt
+  cases L.dfSlot <;> infer_instance
+
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
 the path exposed, and the ticket `L.Tk d.γB i J ai` at its names. -/
@@ -152,8 +171,8 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
       ⌜E.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
-      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
+      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ L.pathAt s E.γbe E.γlv d.γB dd J ∗
+      L.offAt E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
 
 theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
     srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl

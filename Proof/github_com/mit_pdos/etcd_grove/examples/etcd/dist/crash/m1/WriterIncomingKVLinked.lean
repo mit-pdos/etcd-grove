@@ -149,7 +149,8 @@ theorem wp_incomingRestoreGuarded [HasExt reflectExt] (Hp : mvcc.api.persistent.
     (u : Bool) (Ls : List w64)
     (hre : MvccReachable (stAt (kvModel γr.kv A) (crevOf γr.kv A)))
     (hit : ∀ it lid, (mvcc.pendItems (kvModel γr.kv A) []).lookup it = some lid →
-      lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1) :
+      lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1)
+    (Out : IProp GF) :
     let α := γ.withPh (futPhys π d.γB)
     let q := (1 : Qp).half.half.half
     let L := kvModel γr.kv A
@@ -160,7 +161,7 @@ theorem wp_incomingRestoreGuarded [HasExt reflectExt] (Hp : mvcc.api.persistent.
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
         I ∗ ghostVar g (1 : Qp).half IncomingPhase.installed ∗
         crSwapOut γr lw E γ.ph s ∗
-        (lendRead lw false -∗ unbumpWit lw -∗ srvBeOwnLent srv E lw) ∗
+        (lendRead lw false -∗ unbumpWit lw -∗ Out) ∗
         ghostVar p (1 : Qp).half ρ ∗ ghostVar γ.cur (1 : Qp).half.half α.ph ∗
         inv applyN (consInv α TRow.triv (crLink γr lw k0 γil)) ∗ srvRLogLb γr.raft A ∗
         kvStoreInvG kv E.γ (kvNx γr) (crevOk γr) E.γs ∗
@@ -176,7 +177,7 @@ theorem wp_incomingRestoreGuarded [HasExt reflectExt] (Hp : mvcc.api.persistent.
         lease.leaseOwn (mvccLeases E.γ) Ls (mvcc.pendItems L []) ∗
         wStQ E.γs q L cp ∗ winTok γt none ∗
         applyThreadQ α (1 : Qp).half.half t ∗ apply.cmpRight true E cp ∗
-        srvBeOwnLent srv E lw ∗ SnapshotRow.lendReturn p lw ∗
+        Out ∗ SnapshotRow.lendReturn p lw ∗
         SnapshotRow.timerOwn p E.γ d (1 : Qp).half.half ∗ □ SnapshotRow.timer E.γ d ρ }} := by
   intro α q L cp kv I
   iintro %Φ ⟨Hpkg,Hi,Hg,Hswap,Hback,Hpin,Hcur,#Hinv,#HA,Hk,Htie,Hw,Hc,Hwt,Hnx,Hcp,Ho,HB,Hfor,Hh,Hlo⟩ HΦ

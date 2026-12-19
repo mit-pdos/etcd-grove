@@ -426,9 +426,10 @@ geometry `compGeo N.c a` (G1-G5; the slot's `hrne`, `hrR`, `hdir`'s `InArea`, `h
 with auth off and a receipt bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_first.law`. -/
 theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hWAF : compWalA_first.law (memberCfgD d i) P) :
-    MemberDiskI.first.law (I_compD c d boot i P) c d boot i :=
-  I_comp_first_X c d boot i P Hd Hauth Hrb hWAF
+    (hWAF : compWalA_first.law (memberCfgD d i) P)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    MemberDiskI.first.law (I_compD c d boot i P) c d boot i .none Addr :=
+  I_comp_first_X c d boot i P Hd Hauth Hrb hWAF Addr
 
 /-! ### (2) boot's `.fresh` arm: the pieces (#92 item 4) -/
 

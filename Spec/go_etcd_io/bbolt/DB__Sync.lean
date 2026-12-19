@@ -5,6 +5,7 @@
 -/
 module
 
+public import Proof.errors.StorageError
 public import Spec.go_etcd_io.bbolt.Api
 public import GooseLang.Ext.Fs.FsNoErr
 public import Spec.fmt.ErrorOk
@@ -41,6 +42,15 @@ abbrev DB.Sync.spec : Prop :=
   {{ (err : GoInterface), RET #err; boltCloser γ ∗
       ((⌜err = GoInterface.nil⌝ ∗ boltWr γ 1 true) ∨
        (⌜err ≠ GoInterface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ boltWr γ 1 false)) }}
+
+/-- Keep the fdatasync errno with its formatting evidence. -/
+abbrev DB.Sync_storage.spec : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName) (s : Bool),
+  {{ isBolt (GF := GF) db γ ∗ boltCloser γ ∗ boltWr γ 1 s }}
+    (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Sync")) (Val #()))
+  {{ (err : GoInterface), RET #err; boltCloser γ ∗
+      ((⌜err = GoInterface.nil⌝ ∗ boltWr γ 1 true) ∨
+       (⌜err ≠ GoInterface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err ∗ boltWr γ 1 false)) }}
 
 end spec
 

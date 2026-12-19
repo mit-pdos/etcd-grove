@@ -287,7 +287,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    isimp only [dataBodyB] at Hbody
+    isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk', %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -328,7 +328,7 @@ theorem fresh_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → back
       iexists 3
       iframe Hbit Hpf3
       iexists (BornPh.running none none u rp false (some ρ))
-      isimp only [dataBodyB]
+      isimp only [bornModeB, BornPh.mode, dataBodyB]
       iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, js, i0', hd, hm, hs, γt', γk', γl, γh, γc', nl

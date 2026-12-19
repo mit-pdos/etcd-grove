@@ -373,27 +373,27 @@ conjunct), which the member's realization keeps in its at-rest WAL (`walRestWM`)
 theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
     (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) (lm : lease.Mode := .none) :
-    ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+    ∀ (Addr : IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
+      (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i Addr -∗
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
         (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
-        memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
+        memberDistFacts c d bl i Addr ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh ∗
         monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0) := by
-  intro L m σ hL hm Hσ
+  intro Addr L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  show ⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
+  show ⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i Addr -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
       (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
-        memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
+        memberDistFacts c d bl i Addr ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
           ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
       Q.RestD (atCtx L) .none DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
@@ -401,7 +401,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
       monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0
   unfold memberShareD memberDistFacts memberSliceOf
   iintro Hshare Hfs
-  icases Hshare with ⟨%cret, %Hok, #Hcf, #Hpeers, Hslice, #Haddr, Hnames, Hfr, Hfa⟩
+  icases Hshare with ⟨%cret, %Hok, #Hcf, #Hpeers, Hslice, Haddr, Hnames, Hfr, Hfa⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hau, -⟩ := Hok.1
   imod (facade_clusterFacts c d.cfg.auth hau) $$ Hcf with #Hcf
   -- Keep the registration right beside the client names across restarts.
@@ -449,22 +449,22 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
 theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
     (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
-    ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+    ∀ (Addr : IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+      (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i Addr -∗
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
         (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
-        memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
+        memberDistFacts c d bl i Addr ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh) := by
-  intro L m σ hL hm Hσ
+  intro Addr L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hs Hf
-  imod facade_firstT Q c d bl i Hd RD0 hFiles hRest .none L m σ hL hm Hσ $$ Hs Hf with ⟨H1, Hn, H2, H3, H4, H5, H6, -⟩
+  imod facade_firstT Q c d bl i Hd RD0 hFiles hRest .none Addr L m σ hL hm Hσ $$ Hs Hf with ⟨H1, Hn, H2, H3, H4, H5, H6, -⟩
   imodintro
   iframe H1 Hn H2 H3 H4 H5 H6
 

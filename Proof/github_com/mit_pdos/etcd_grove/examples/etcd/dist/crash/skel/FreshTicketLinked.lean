@@ -56,7 +56,7 @@ theorem dataHandoverAtSelected (hFl : bornStoreFloor.law (memberDataNU c d bl i)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
       (fun _ _ _ _ => by dsimp only [nrBOf, memberNr]; iintro !> ⟨%w0, -, #Hn⟩; isplitr <;> iexact Hn)
-      $$ HP Hmember HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, #Hclosed, Hpend, Hwb⟩
+      $$ HP Hmember HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, #Hclosed, ⟨Hpend, -⟩, Hwb⟩
   imodintro
   iexists DS, tokD
   isplitr

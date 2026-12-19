@@ -62,8 +62,8 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases hF n d $$ Hc with ⟨Ha, Hk⟩
   iframe Ha
@@ -79,9 +79,9 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hn Hpf
   iexists (BornPh.rest v (p' h') k)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- **The rest arm's window closed on the representation** (I-B): a close of `restCB`'s window `p → p'`, given code's
@@ -100,8 +100,8 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   ihave Hc := hC n d $$ [Hc Hx]
   · iframe Hc Hx
@@ -115,9 +115,9 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hn Hpf
   iexists (BornPh.rest v p' k')
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- **T1 on the representation, the data directory** (I-B, I-F): at the view `rest none none` code takes half the data
@@ -140,8 +140,8 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases restCB_probeLendD c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d $$ Hc
     with ⟨%R, %jd, %hd, %b, %q, %hr, #HpR, #HpD, Hh, Ht, Hq, Hc⟩
@@ -157,9 +157,9 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hn Hpf
   iexists (BornPh.rest none (some (false, hd, q, jd, b)))
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- (Data/K1 lead 25, ledger "the mkdir window", addendum 3) **T1 on the representation, the member directory**: at the
@@ -193,7 +193,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   imod restCB_probeLendM c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d R' hE $$ Hsi HpR' Hc
     with (⟨%jd, %h1, %hf, Hp, Hh, Hq, Hc⟩ | ⟨%R, %jd, %jm, %hm, %b, %q, %hr, #HpR, #HpD, #HpM, #HsM, Hh, Ht, Hq, Hc⟩)
@@ -210,10 +210,10 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     iframe Hn Hpf
     iexists (BornPh.rest none none (some (false, none)))
     iframe Hv'
-    isimp only [BornPh.run, BornPh.inst]
-    isimp only [BornPh.inst] at Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc Hw
   · imod ghostVar_update_halves (BornPh.rest none (some (true, hm, q, jm, b))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imodintro
@@ -228,10 +228,10 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     iframe Hn Hpf
     iexists (BornPh.rest none (some (true, hm, q, jm, b)))
     iframe Hv'
-    isimp only [BornPh.run, BornPh.inst]
-    isimp only [BornPh.inst] at Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc Hw
 
 /-- **The probe's lender, from the born store** (T2; I-B, I-F): code's half of the view at the window

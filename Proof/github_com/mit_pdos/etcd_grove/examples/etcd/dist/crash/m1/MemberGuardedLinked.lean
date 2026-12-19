@@ -63,8 +63,11 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
-    ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm := by
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (enabled : Bool := false)
+    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr enabled) :
+    ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm Addr
+      (if enabled then some etcd_dist.server.liveDfAt else none) := by
   have hname := memberNameD_len d i Hd
   let R := member c d bl i (pinInputs a)
   let B := builtPinned c d bl i π a
@@ -81,8 +84,10 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
     fr := fresh_withBuilt R B c d bl i
       (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds lm)
-    newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCK hf
-    start := start_guarded c d bl i a lm hCK }
+    newServer := by
+      have hns := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCK Addr enabled hf
+      cases enabled <;> exact hns
+    start := start_guarded c d bl i a lm hCK enabled }
 
 /-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
@@ -97,7 +102,7 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
-  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCK hf
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCK (hf := hf)
 
 end X04
 

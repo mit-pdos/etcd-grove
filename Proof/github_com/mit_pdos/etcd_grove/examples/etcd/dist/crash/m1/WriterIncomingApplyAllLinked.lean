@@ -33,10 +33,10 @@ set_option maxHeartbeats 6000000
 variable (L : GooseLocalGS etcdDistGF)
 
 /-- Supply the concrete walk proof to the independent apply loop. -/
-theorem applyAll_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapPinned [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
-    applyAllPinnedLaw L fresh :=
-  applyAll_snapPinned_of_snapshot L fresh (applySnapshot_snapPinned L fresh)
+    applyAllPinnedLaw L fresh key :=
+  applyAll_snapPinned_of_snapshot L fresh key (applySnapshot_snapPinned L fresh key)
 
 end X04
 end memberPin

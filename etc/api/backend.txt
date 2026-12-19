@@ -32,6 +32,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 # (#92 landing 2a) the defragmentation's pure vocabulary (`markFacts`, `catchUpOk`), which `InvBackend` imports
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragDefs
+# The snapshot directory splits off these names for defrag (#92, row 6).
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLoeb
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.Init
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InitLinked
@@ -143,8 +145,9 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs
 # The keep-open stop's output (`kpOut`, `unsafeCommit`'s spec at `m ≠ 0`; #92 landing 2a).
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.KeepOpen
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
+importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Defrag
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
-importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpCell
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.SwapLawsK
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag

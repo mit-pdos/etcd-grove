@@ -318,7 +318,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
+  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, ⟨Htr, -⟩, Hb⟩
   -- (I-S; WAL lead 60) the registry back from the store's invariant
   imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
   · iframe Hfi Hcr Hw Hda
@@ -333,6 +333,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   · iintro !> %j %hj; cases hj
   cases ph with
   | rest v p k sp hd =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     imod bornRest_crashU Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) n v p k sp hd w' d R P hfs hdf hw' hr
       $$ Himg HrefP HP Hh Hb Hin Hic with ⟨HP, %d', ⟨%hcu, %hd'⟩, HR, ⟨%f, Ha⟩⟩
     -- (I-S; WAL lead 88) the rest arm's floor retired at `0`
@@ -345,6 +346,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     iframe Hc0 HR Hfreg HFR
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb owner =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     icases dataBodyB_ropen_stage1 c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d js0 γo0 γc0 odb owner $$ Hb with ⟨Hb, %hnot1⟩
     imod bornROpen_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) w' d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
@@ -407,16 +409,22 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       rw [rmLawW_unprov]
       iexact HR
   | ren j =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running x p u r logged owner =>
-    icases dataBodyB_running_ne1 c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d x p u r logged owner $$ Hb with ⟨Hb, %hne1⟩
+  | running x p u r logged owner mode =>
+    ihave Hb : dataBodyB c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d (.running x p u r logged owner) mode.isSome $$ [Hb]
+    · cases mode
+      · iExactEq Hb; rfl
+      isimp only [bornModeB, BornPh.mode] at Hb
+      icases Hb with ⟨-, Hb⟩; iExactEq Hb; rfl
+    icases dataBodyB_running_ne1 c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d x p u r logged owner mode.isSome $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
     imod bornRun_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) w' d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged owner hren (walSyncedIn (walOf w'))
-        (fun _ _ h => absurd trivial h) P
+        (fun _ _ h => absurd trivial h) P mode.isSome
       $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic Hpw HP
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, #HFR, HR, HP⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ ⟨-, HP⟩ - Hrm
@@ -521,7 +529,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
+  icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, ⟨Htr, -⟩, Hb⟩
   -- (I-S; WAL lead 60) the registry back from the store's invariant
   imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
   · iframe Hfi Hcr Hw Hda
@@ -538,6 +546,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
   · iintro !> %j %hj; cases hj
   cases ph with
   | rest v p k sp hd =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     imod bornRest_crashU Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) n v p k sp hd (.made md [] 0) d R P hfs hdf hw' hr
         $$ Himg HrefP HP Hh Hb Hin Hic with ⟨HP, %d', ⟨%hcu, %hd'⟩, HR, ⟨%f, Ha⟩⟩
     -- (I-S; WAL lead 88) the rest arm's floor retired at `0`
@@ -551,6 +560,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     ipureintro
     exact ⟨List.prefix_refl C, armU_of_MOk_dataCrashCU (GF := GF) c.γ.cl md hM hcu⟩
   | ropen =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     imod bornROpen_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) (.made md [] 0) d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (walSyncedIn (walOf (.made md [] 0)))
@@ -593,6 +603,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     rw [rmLawW_unprov]
     iexact HR
   | ren j =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     imod bornRen_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) (.made md [] 0) d j R C A []
         (fun j' => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j')
         hfs hdf hM (fun _ => .rfl) (gnAtB_rcAtF hgn) (walSyncedIn (walOf (.made md [] 0)))
@@ -630,7 +641,12 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
-  | running x p u r logged owner =>
+  | running x p u r logged owner mode =>
+    ihave Hb : dataBodyB c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d (.running x p u r logged owner) mode.isSome $$ [Hb]
+    · cases mode
+      · iExactEq Hb; rfl
+      isimp only [bornModeB, BornPh.mode] at Hb
+      icases Hb with ⟨-, Hb⟩; iExactEq Hb; rfl
     isimp only [BornPh.inst] at Htr
     by_cases hren : d.ren = none
     case neg =>
@@ -640,7 +656,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     imod bornRun_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) (.made md [] 0) d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged owner hren (walSyncedIn (walOf (.made md [] 0)))
-        (fun _ _ h => absurd trivial h) P
+        (fun _ _ h => absurd trivial h) P mode.isSome
       $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic Hpw HP
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, #HFR, HR, HP⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ ⟨-, HP⟩ - Hrm

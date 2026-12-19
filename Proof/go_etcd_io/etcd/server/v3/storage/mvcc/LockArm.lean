@@ -134,7 +134,7 @@ def cmpCb (γ : StoreNames) (c cp rev : Int) (Fok Fce Ffr : IProp GF) : IProp GF
       slotX γ 1 L c ∗ api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none
         ={⊤ \ ↑writerN}=∗
       slotX γ 1 L rev ∗ api.absPart γ.api (1 : Qp).half.half L rev ∗
-        api.pndPart γ.api (pndW γ) none ∗ Fok) ∧
+        api.pndPart γ.api (pndW γ) none ∗ jobNotified γ L c rev ∗ Fok) ∧
     (∀ L : Log, ⌜rev ≤ c⌝ -∗ slotX γ 1 L c ={⊤}=∗ slotX γ 1 L c ∗ Fce) ∧
     (∀ L : Log, ⌜(L.length : Int) - 1 < rev ∧ c < L.length⌝ -∗ slotX γ 1 L c ={⊤}=∗
       slotX γ 1 L c ∗ Ffr))
@@ -147,6 +147,7 @@ theorem cmpCb_refl (γ : StoreNames) (rev cp : Int) :
   isplit
   · iintro %L %_ ⟨HX, Ha, Hp⟩
     imodintro; iframe HX Ha Hp
+    simp only [jobNotified, Int.lt_irrefl, ↓reduceIte]; itrivial
   isplit
   · iintro %L %_ HX
     imodintro; iframe HX
@@ -171,7 +172,7 @@ def cmpCbLoan (γ : StoreNames) (c cp rev : Int) (Q Fok Fce Ffr : IProp GF) : IP
       slotX γ 1 L c ∗ api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none
         ={⊤ \ ↑writerN}=∗
       slotX γ 1 L rev ∗ api.absPart γ.api (1 : Qp).half.half L rev ∗
-        api.pndPart γ.api (pndW γ) none ∗ Fok) ∧
+        api.pndPart γ.api (pndW γ) none ∗ jobNotified γ L c rev ∗ Fok) ∧
     (∀ L : Log, ⌜rev ≤ c⌝ -∗ slotX γ 1 L c ={⊤}=∗ slotX γ 1 L c ∗ Fce) ∧
     (∀ L : Log, ⌜(L.length : Int) - 1 < rev ∧ c < L.length⌝ -∗ slotX γ 1 L c ={⊤}=∗
       slotX γ 1 L c ∗ Ffr))
@@ -240,8 +241,8 @@ theorem cmpCbLoan_frame (γ : StoreNames) (c cp rev : Int) (Q Fok Fce Ffr : IPro
   isplit
   · icases Hcb with ⟨Hok,-⟩
     iintro HQ %L %h H
-    imod Hok $$ %L %h H with ⟨HX,Ha,Hp,HF⟩
-    imodintro; iframe HX Ha Hp HQ HF
+    imod Hok $$ %L %h H with ⟨HX,Ha,Hp,Hnl,HF⟩
+    imodintro; iframe HX Ha Hp Hnl HQ HF
   icases Hcb with ⟨-,Herr⟩
   iexact Herr
 

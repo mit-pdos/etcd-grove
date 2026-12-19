@@ -348,7 +348,7 @@ install's ticket at the start (`L.Tk γB i0 J 0`: its provider, given code's sha
 theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = (AuthC.on γa).mode) (hrow : γr.kv.lm = .revocable → L.rowOk E.lpRow γr) (hwal : L.leaseWal = false) :
+    (hC : E.authMode = (AuthC.on γa).mode) (hrow : γr.kv.lm = .revocable → L.rowOk E.lpRow γr) (hwal : L.leaseWal = false) (hdf : L.dfSlot = none) :
     srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb L.Hn ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
@@ -370,7 +370,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
-  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ hrow $$ [Hsnapb Htk]
+  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ hrow hdf $$ [Hsnapb Htk]
   · iframe Hsnapb HroL Htk
   -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi

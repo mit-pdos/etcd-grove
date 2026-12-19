@@ -40,17 +40,17 @@ open Iris.Std Fs backend storage
 
 /-- The selected writer stays tied to the recovered index through the next replacement. -/
 def memberRestartTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : ApplyNames) (ρw : GName)
-    (γB : BNames) (i0 _J : Ino) (idx : w64) : IProp etcdDistGF :=
+    (γB : BNames) (i0 _J : Ino) (idx : w64) (key : Option GName := none) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(selectedRestartActiveAt (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
-      (seamLbStar c d i L γf) γB i0 idx γA ρw ∗
+      (seamLbStar c d i L γf) γB i0 idx γA ρw key ∗
     ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
 
 /-- I-S. Only the receipt and the tickets depend on the names chosen by open. -/
 def memberRestartSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (γA : ApplyNames) (ρw : GName) : RestartSeam etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  let tk := memberRestartTk c d bl i L γd γf γA ρw
+  let tk := fun B i0 J a => memberRestartTk c d bl i L γd γf γA ρw B i0 J a none
   { (seams G π bl c d i L γw γd γf) with
     Qb := seamQb c d bl i L γw γd γf (memberSelectedRestartQd c d bl i a L ρw γA γd γf)
     Tk := tk
@@ -85,7 +85,7 @@ theorem memberRestart_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
         cfg { c.γ with reg := r } (memberIdD d i) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let Qd := fun z : ApplyNames × GName => memberSelectedRestartQd c d bl i a L z.2 z.1 γd γf
-  let Tk := fun z : ApplyNames × GName => memberRestartTk c d bl i L γd γf z.1 z.2
+  let Tk := fun (z : ApplyNames × GName) B i0 J a => memberRestartTk c d bl i L γd γf z.1 z.2 B i0 J a none
   have takeTicket : ∀ (z : ApplyNames × GName) γB i0 J D, (∃ γs, c.γ.snapLoc (memberIdD d i) = some γs) →
       memberReceipt (member c d bl i (pinInputs a)) L γw γd ∗ Qd z γB i0 D ⊢
         Tk z γB i0 J (metaIdx D) ∗ seamRecv c d bl i L γf := by

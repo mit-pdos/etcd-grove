@@ -31,7 +31,7 @@ abbrev mvcc.newKVHasher.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.newKVHasher)) (Val #prev))
       (Val #rev)) (Val #keep))
-  {{ (h : kvHasher), RET #h; mvcc.kvHasherOk h ∗
+  {{ (h : kvHasher), RET #h; mvcc.kvHasherAt h [] ∗
       ⌜h.compactRevision' = prev ∧ h.revision' = rev ∧ h.keep' = keep⌝ }}
 
 end spec

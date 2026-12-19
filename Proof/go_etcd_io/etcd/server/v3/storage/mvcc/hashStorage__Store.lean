@@ -50,8 +50,8 @@ theorem mvcc.hashStorage.Store.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hCompare : cmp.Compare.spec (GF := GF) (hG := hG)) :
     mvcc.hashStorage.Store.spec (GF := GF) (hG := hG) := by
-  intro hp h
-  wp_start as #Hok
+  intro hp h a
+  wp_start as ⟨#Hok, #Hins⟩
   iunfold mvcc.hashStorageOk at Hok
   icases Hok with ⟨%lg, #Hlg, #Hzap, #Hg, -⟩
   wp_apply wp_with_defer as %defer defer
@@ -71,7 +71,7 @@ theorem mvcc.hashStorage.Store.wp_proof
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hlk, HP⟩
   iunfold mvcc.hashesR at HP
-  icases HP with ⟨%sl, %xs, Hf, Hsl, Hcap, %Hlen⟩
+  icases HP with ⟨%sl, %xs, Hf, Hsl, Hcap, #Hcache, %Hlen⟩
   (try wp_auto)
   wp_apply wp_slice_literal (V := KeyValueHash) [h]
   isplitr
@@ -103,6 +103,7 @@ theorem mvcc.hashStorage.Store.wp_proof
       · simp only [h1, h2, ↓reduceIte, _root_.iff_false]; word
   (try wp_auto)
   ihave %Hl1 := ownSlice_len $$ Hsl
+  ihave #Hys := mvcc.api.hashCache_insert a xs ys h Hperm $$ [$Hcache $Hins]
   have hys : ys.length = xs.length + 1 := by rw [← Hperm.length_eq]; simp
   wp_if_destruct
   · (try wp_auto)
@@ -119,6 +120,8 @@ theorem mvcc.hashStorage.Store.wp_proof
       iunfold mvcc.hashesR
       iexists _, _
       iframe
+      isplitr
+      · iapply mvcc.api.hashCache_trim $$ Hys
       ipureintro
       simp only [subslice, List.length_drop, List.length_take]
       word
@@ -130,6 +133,7 @@ theorem mvcc.hashStorage.Store.wp_proof
     · inext
       iunfold mvcc.hashesR
       iexists _, _
+      iframe Hys
       iframe
       ipureintro
       word
