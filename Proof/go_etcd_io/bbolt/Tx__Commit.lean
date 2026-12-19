@@ -28,10 +28,10 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-theorem Tx.Commit_fmt.wp_proof
+theorem Tx.Commit_storage.wp_proof
     (wp_Commit_err : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       Tx.Commit_err.spec (GF := GF) (hG := hG)) :
-    Tx.Commit_fmt.spec (GF := GF) (hG := hG) := by
+    Tx.Commit_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ nc tx γ T Q R
   wp_start_folded as Hpre
   -- the carrier `P := R ∗ (R -∗ update)`, turned into the update only at the commit point (`Tx.Commit_err.spec`'s
@@ -60,6 +60,21 @@ theorem Tx.Commit_fmt.wp_proof
     icases H with (HQ | ⟨HR, -⟩)
     · ileft; iexact HQ
     · iright; iexact HR
+
+theorem Tx.Commit_fmt.wp_proof
+    (hCommit : Tx.Commit_storage.spec (GF := GF) (hG := hG)) :
+    Tx.Commit_fmt.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ nc tx γ T Q R
+  wp_start_folded as Hpre
+  wp_apply hCommit nc tx γ T Q R $$ Hpre as %err ⟨Hdone, Hcld, Hwr, Hpost⟩
+  iapply HΦ
+  iframe Hdone Hcld Hwr
+  icases Hpost with (H | ⟨%hne, #Herr, H⟩)
+  · ileft; iexact H
+  · iright; iframe H
+    isplitr
+    · ipureintro; exact hne
+    iapply storageErr_fmt _ $$ Herr
 
 theorem Tx.Commit.wp_proof
     (hCommit : Tx.Commit_fmt.spec (GF := GF) (hG := hG)) :

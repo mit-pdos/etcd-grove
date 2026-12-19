@@ -9,6 +9,7 @@ error all of them go back into `W` with whatever bytes the write left (`wSlots_r
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Commit.TailAcc
 public import Spec.go_etcd_io.bbolt.Tx__write_ext
 public import Proof.go_etcd_io.bbolt.Commit.CrashProt
@@ -117,7 +118,7 @@ theorem cm_write_step (wp_write : Tx.write_ext.spec (GF := GF) (hG := hG))
                 wMinus w.W (bufSlots X.t.bufs ++ cmTail w (bufSlots X.t.bufs) l))
               (wbUpd (cmTail w (bufSlots X.t.bufs) l) wb' w.wb)) ∗
           slotsOwn (some (b, l) : MapSt) K.p (bufSlots X.t.bufs) wb') ∨
-         (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗
+         (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗
           wdbLive K.B K.db K.p K.sp K.t0 tx ws
             (w.reslot m' ((bufSlots X.t.bufs ++ cmTail w (bufSlots X.t.bufs) l) ++
                 wMinus w.W (bufSlots X.t.bufs ++ cmTail w (bufSlots X.t.bufs) l))
