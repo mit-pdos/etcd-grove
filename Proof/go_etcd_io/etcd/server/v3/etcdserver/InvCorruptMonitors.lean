@@ -112,7 +112,7 @@ def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ (cm : Loc) (h : GoInterface), srvCheckerField s cm ∗
     □ CorruptionCheck.checkerOk cm (interface.mkOk hasherAdapter.ty #(hasherAdapter.mk s h)) ∗
     CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreOk E.γ h ∗
-    ([∗list] _x ∈ List.replicate 5 (), srvLgReader s) ∗
+    srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗
     srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
@@ -202,6 +202,14 @@ def srvInitCheckOk (s : Loc) (Q : IProp GF) : IProp GF :=
     □ ({{ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
       {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R -∗ Q))
 
+/-- `n` reader slots of the read loop's lock (`srvReadReader`), named once (#99 boot4). -/
+abbrev srvReadSlots (s : Loc) (γr : ReadNames) (n : Nat) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate n (), srvReadReader s γr)
+
+/-- `n` reader slots of the wait group's lock (`srvWgReader`), named once (#99 boot4). -/
+abbrev srvWgSlots (s : Loc) (n : Nat) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate n (), srvWgReader s)
+
 /-- **`Start`'s reader slots** (its post's; the auth component's stage 2, 2026-11-04, named once so
 that `Start`'s merged spec and its corollaries share one count of the stocks): the read loop's
 lock's `actualMaxReaders` slots and the wait group's lock's but two, less (revoke-open, 2026-11-06)
@@ -212,11 +220,10 @@ raw (`srvRunReadStock`) without `pool`, and with it built, with `srvServeStock`,
 `/version` pool and the revocation's built part (`srvRunPool_init`, at `Start`: the running hash monitors
 borrow from the run pool). -/
 def srvStartReaders (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) : IProp GF :=
-  iprop(([∗list] _x ∈ List.replicate (srvStartReadN - srvRevokePoolN) (), srvReadReader s γr) ∗
+  iprop(srvReadSlots s γr (srvStartReadN - srvRevokePoolN) ∗
     (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
      else srvRunReadStock s γr) ∗
-    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (),
-      srvWgReader s))
+    srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN))
 
 end defs
 
@@ -229,9 +236,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- `start`'s read-loop slots: those `Start` returns and the gRPC run pool's (`srvRunReadStock`). -/
 theorem srvStartReadSlots_split (s : Loc) (γr : ReadNames) :
-    ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader (GF := GF) s γr) ⊢
-      ([∗list] _x ∈ List.replicate (srvStartReadN - srvRevokePoolN) (), srvReadReader s γr) ∗
-        srvRunReadStock s γr := by
+    srvReadSlots (GF := GF) s γr srvStartReadN ⊢
+      srvReadSlots s γr (srvStartReadN - srvRevokePoolN) ∗ srvRunReadStock s γr := by
+  unfold srvReadSlots
   have h : srvStartReadN = (srvStartReadN - srvRevokePoolN) + srvRevokePoolN := by
     unfold srvStartReadN
     rw [sync.rwmutex.actualMaxReaders_unseal]; unfold srvRevokePoolN backend.rdPoolN; omega

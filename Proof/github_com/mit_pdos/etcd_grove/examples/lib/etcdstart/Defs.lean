@@ -542,9 +542,8 @@ open Iris.ProofMode in
 raw share (`srvRunReadStock`) and the wait group's slots. -/
 theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr false ⊢
-      ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s γr) ∗ srvRunReadStock s γr ∗
-      ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (),
-        srvWgReader s) := by
+      srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro H
@@ -555,10 +554,9 @@ open Iris.ProofMode in
 at `Start` (with the `/version` pool and the revocation's built part) and the wait group's slots. -/
 theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr true ⊢
-      ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s γr) ∗
+      srvReadSlots s γr memberReadN ∗
       (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
-      ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (),
-        srvWgReader s) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [↓reduceIte]
   iintro H

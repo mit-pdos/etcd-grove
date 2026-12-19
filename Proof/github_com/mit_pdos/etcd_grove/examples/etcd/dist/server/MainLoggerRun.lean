@@ -122,7 +122,7 @@ theorem MainLogger.wp_runC
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
     (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
-    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
