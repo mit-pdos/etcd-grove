@@ -51,7 +51,7 @@ theorem os.CreateTemp.wp_with
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  ihave ⟨%xe, #Hxe, -, #Hxeok⟩ := os.errExist_oserror_of_pkgInit $$ Hpkg
+  ihave ⟨%xe, #Hxe, #Hxei, #Hxeok⟩ := os.errExist_oserror_of_pkgInit $$ Hpkg
   try wp_auto
   rw [decide_eq_false hdir]
   try wp_auto
@@ -98,7 +98,9 @@ theorem os.CreateTemp.wp_with
       iright; iframe Hn
       isplitr
       · ipureintro; exact ⟨herr, rfl⟩
-      iapply (os.errnoPathErr_fmtErrorOkOrNil err e he) $$ Hsys Hep
+      iapply storageErr_errnoPath err e he
+      iframe Hep
+      iapply (os.errnoPathErr_fmtErrorOk err e he) $$ Hsys Hep
     · -- the name exists: retry, at most 10000 times
       try wp_auto
       by_cases ht : sint.Z (t + W64 1) < sint.Z (W64 10000)
@@ -122,7 +124,8 @@ theorem os.CreateTemp.wp_with
         iright; iframe Hn
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _)
+        iapply storageErr_existPath _ pe xe rfl
+        iframe Err Hxei
         iapply (os.pathError_fmtErrorOk pe _ _ _) $$ Op Path Err Hxeok
 
 theorem os.CreateTemp.wp_proof

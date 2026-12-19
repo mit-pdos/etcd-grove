@@ -270,7 +270,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     try wp_auto
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_of _ $$ Hfmt
+    · iapply fmtErrorOkOrNil_of _; iapply storageErr_fmt _ $$ Hfmt
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hres Hpath
     iexists h'

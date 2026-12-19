@@ -151,7 +151,7 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
           tmpPicked m j h (os.tmpName go!"db.tmp.*" k) i ∗ osMeta i (.own 1) newMeta ∗
           os.ownFile f fd (child d (os.tmpName go!"db.tmp.*" k)) (.own 1) ∗
           osFd fd (.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
-       (⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
+       (⌜err ≠ interface.nil ∧ f = null⌝ ∗ storageErr err ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
           ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
             os.namesNoDir j ((NameSet.only defragTmpList).diff []) h' n⌝)) }} := by
   iintro %Φ ⟨#Hospkg, #Hos, #Hsi, Hp, Hperm, Hn⟩ HΦ
@@ -165,8 +165,7 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     · ileft; iexists k, fd, i; iframe Hpick Hm Hf Hfd; ipureintro; exact hr
     · iright; isplitr
       · ipureintro; exact he
-      ihave #Hfe := fmtErrorOkOrNil_ne _ he.1 $$ Hfmt
-      iframe Hfe
+      iframe Hfmt
       iexists h; iframe Hn; ipureintro; simp
   | none =>
     isimp only [tmpIdle, tmpNames] at Hn
@@ -176,12 +175,11 @@ private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         (fun k hk => ((NameSet.only defragTmpList).mem_diff [] _).2
           ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩))
       $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, %h', Hn, %hother, %hnd, Hres⟩
-    icases Hres with (⟨%k, %fd, %x, %s, %i, %hres, -, Hm, Hf, -, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hok⟩)
+    icases Hres with (⟨%k, %fd, %x, %s, %i, %hres, -, Hm, Hf, -, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hfmt⟩)
     rotate_left
     · imodintro; iapply HΦ; iframe Hp Hperm; iright
       isplitr
       · ipureintro; exact ⟨herr, hf⟩
-      ihave #Hfmt := fmtErrorOkOrNil_ne _ herr $$ Hok
       iframe Hfmt
       iexists h'
       simp only [tmpIdle, tmpNames]

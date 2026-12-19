@@ -240,7 +240,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     try wp_auto
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_of _ $$ Hfmt
+    · iapply fmtErrorOkOrNil_of _; iapply storageErr_fmt _ $$ Hfmt
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hlvl0 Hpath
     isplitl [Hdbr Hdg]
