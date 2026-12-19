@@ -101,7 +101,7 @@ theorem grpc.DialContext.wp_proof
     iapply BigSepL.bigSepL_nil.2; itrivial
   icases Hres with (⟨%Herr, Hfr, Hrel, #Hblk⟩ | %Herr)
   rotate_left
-  · exact absurd hne Herr.2
+  · exact absurd hne Herr.2.1
   subst Herr
   (try wp_auto)
   wp_apply wp_exitIdleMode cc [target] _ $$ [$Hfr] as %ie ⟨%Hie, Hfr⟩

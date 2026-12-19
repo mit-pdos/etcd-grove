@@ -6,6 +6,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.google_golang_org.grpc.InvDial
+public import Proof.net.url.ParseDefs
 
 @[expose] public section
 
@@ -21,6 +22,13 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- Under `NewClient`'s precondition, a target that parses and options that set insecure
+transport credentials with no per-RPC credentials rule out both sources of errors. This
+covers etcd's manual resolver, including the fresh one used by Maintenance. -/
+def dialTargetNoErr (ds : List GrpcDialOpt) (target : GoString) : Prop :=
+  (∃ r, net.url.parseURL target = .ok r) ∧ credsOfDial ds = [] ∧
+    ∃ tc, (ds.filterMap GrpcDialOpt.credsSetOf).getLast? = some (some tc) ∧ insecureCredsIs tc
 
 /-- **`grpc.NewClient(target, opts...)`** with dial options doing `ds` (`dialOptsAt`), whose target
 resolves to the addresses `addrs` (`dialTargetOk`: through the dial's one resolver `rb`, which resolves
@@ -54,7 +62,8 @@ unprovable for … a default scheme `url.Parse`'s model excludes", the standing 
 scheme the options set (`withDefaultScheme(s)`, `.defaultScheme s`) is a lower-case scheme (`grpcSchemeOk`):
 `NewClient` parses `s + ":///" + target` when the target does not parse, and for a scheme such as `http://[`
 `url.Parse` reaches its IP-literal branch, which the translation leaves out (stuck); grpc's only caller of
-`withDefaultScheme` passes `"passthrough"`. -/
+`withDefaultScheme` passes `"passthrough"`. A target and options satisfying `dialTargetNoErr`
+also exclude failure at construction, without any promise that a later RPC succeeds. -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
@@ -70,7 +79,7 @@ abbrev grpc.NewClient.spec : Prop :=
             connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∗
           conn.[google_golang_org.grpc.ClientConn, go!"dopts"].[google_golang_org.grpc.dialOptions,
             go!"block"] ↦□ false) ∨
-        ⌜err ≠ GoInterface.nil ∧ ¬ dialNoErr ds target⌝ }}
+        ⌜err ≠ GoInterface.nil ∧ ¬ dialNoErr ds target ∧ ¬ dialTargetNoErr ds target⌝ }}
 
 end spec
 

@@ -79,7 +79,7 @@ theorem Client.dialWithBalancer.wp_proof
   ihave Hrb := etcdResolver_grpc (GF := GF) wp_Build r (ep :: rest) Hplain $$ [$Hrp $Hro]
   wp_apply wp_dial c cfg cr o2 (resolverIface r) esl (ep :: rest) atb P n
     $$ [$Hlt $Hc $Hcfg $Hdo $Hatb $Htb $Heps $Hesl $Hrb]
-    as %conn %err Hres
+    as %conn %err ⟨Hlt, Hres⟩
   · isplitr
     · ipureintro; exact Hplain
     isplitr
@@ -90,7 +90,10 @@ theorem Client.dialWithBalancer.wp_proof
       iapply BigSepL2.bigSepL2_singleton.2; iexact Ho
     ipureintro; exact Hcr0
   iapply HΦ
-  iexact Hres
+  iframe Hlt
+  icases Hres with (Hok | %Herr)
+  · ileft; iexact Hok
+  iright; ipureintro; exact Herr.1
 
 end proof
 

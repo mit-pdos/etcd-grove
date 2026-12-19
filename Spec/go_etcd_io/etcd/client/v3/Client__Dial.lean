@@ -34,7 +34,8 @@ abbrev Client.Dial.spec : Prop :=
       ⌜cr = GoInterface.nil ∨ insecureCredsIs cr⌝) }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"Dial")) (Val #ep))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isEtcdConnG c conn [ep] ∗ connTokOk conn P) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        ⌜err ≠ GoInterface.nil ∧
+          ¬ (atb = GoInterface.nil ∧ ∀ e ∈ [ep], ∀ b ∈ e, passthroughByteOk b)⌝) }}
 
 end spec
 

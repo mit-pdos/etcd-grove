@@ -105,7 +105,7 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
       iframe
       iright
       isplitr
-      · ipureintro; exact herr2
+      · ipureintro; exact ⟨herr2, trivial⟩
       iexists _
       iexact Hrb
     | excluded =>

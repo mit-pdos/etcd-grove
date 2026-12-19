@@ -22,14 +22,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `authority(ep)` of a plain endpoint: some string (it does not panic). (Plain: Perennial's
+/-- `authority(ep)` of a plain endpoint: the original endpoint. (Plain: Perennial's
 model has no substring of a `string` (`Slice go.string`), which the `unix:`/`unixs:` branches
 take.) -/
 abbrev authority.spec : Prop :=
   ∀ (ep : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ ⌜plainEndpoint ep⌝ }}
     (App (Val (@! go_etcd_io.etcd.client.v3.authority)) (Val #ep))
-  {{ (s : GoString), RET #s; True }}
+  {{ (s : GoString), RET #s; ⌜s = ep⌝ }}
 
 end spec
 
