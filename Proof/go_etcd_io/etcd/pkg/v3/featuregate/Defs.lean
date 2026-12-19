@@ -15,13 +15,9 @@ first, `maps.Copy`, and stores the copy), so a stored map is read-only (`↦$□
 * `gateValue K E f`: what `Enabled(f)` returns (`enabled[f]` if set, else `known[f].Default`).
 * `addCompat F K`: `Add(F)` over the registered `K` succeeds: every feature of `F` that `K` has, it
   has with the same spec.
-* (#99 boot, 2026-12-19) `gateEnv p` (persistent): what `SetFromMap` reads besides the two maps: the
+* (#99 boot, 2026-12-19) `gateEnv p` (persistent): what `SetFromMap` would read besides the two maps: the
   gate's logger (`lg`, a zap logger: `New` stores its argument or `zap.NewNop()`) and its `special`
   map (featuregate's `specialFeatures`, keyed by `AllAlpha` and `AllBeta` only).
-* (#99 boot) `setFromMapOk K M`: `SetFromMap(M)` over the registered `K` succeeds and logs only what
-  Perennial's `fmt` prints: every feature of `M` registered, not locked to another value, not a special
-  gate (`AllAlpha`, `AllBeta`: their function would also set every alpha or beta gate), and neither GA
-  nor deprecated (whose `Warn` line formats the named type `Feature` with `%s`, by reflection).
 -/
 module
 
@@ -64,12 +60,6 @@ def gateValue [GooseExts] (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.
 spec. -/
 def addCompat {V : Type} (F K : GMap GoString V) : Prop :=
   ∀ k v, F !! k = some v → K !! k = none ∨ K !! k = some v
-
-/-- `SetFromMap(M)` over the registered `K` (see the file header; #99 boot, 2026-12-19). -/
-def setFromMapOk [GooseExts] (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
-    (M : GMap GoString Bool) : Prop :=
-  ∀ k v, M !! k = some v → ∃ s, K !! k = some s ∧ (s.LockToDefault' = true → s.Default' = v) ∧
-    k ≠ go!"AllAlpha" ∧ k ≠ go!"AllBeta" ∧ s.PreRelease' ≠ go!"" ∧ s.PreRelease' ≠ go!"DEPRECATED"
 
 /-- The keys of featuregate's `specialFeatures`: `AllAlpha` and `AllBeta` only (#99 boot, 2026-12-19). -/
 def specialKeys {V : Type} (S : GMap GoString V) : Prop :=

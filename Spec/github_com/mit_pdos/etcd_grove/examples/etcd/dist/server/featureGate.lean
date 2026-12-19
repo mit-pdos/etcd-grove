@@ -1,8 +1,8 @@
 /-
 `server.featureGate(c, lg)` (`examples/etcd/dist/server/server.go`, #99, f8b106da6e0): etcd's default server
 feature gate (`features.NewDefaultServerFeatureGate`) with the corruption checks set from `c`
-(`SetFromMap`: `InitialCorruptCheck` as `c` says, `CompactHashCheck` on exactly when its period is
-positive), given up read-only: the gate's contract and the three features the server asks. Lean-first
+(two `OverrideDefault`s, #99 option A: `InitialCorruptCheck`'s default as `c` says, `CompactHashCheck`'s on
+exactly when its period is positive), given up read-only: the gate's contract and the three features the server asks. Lean-first
 (#99 boot, 2026-12-19).
 -/
 module
