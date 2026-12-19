@@ -8,6 +8,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptionCheckerAdapter
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.hasherAdapter__PeerHashByRev
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LinearizableReadNotify
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.hasherAdapter__ReqTimeout
 
 @[expose] public section
 
@@ -233,6 +235,60 @@ theorem adapterRead.law_of
   ihave Hap := Hrdp $$ Hri
   rw [← hL]
   iapply localFloor_of_applied γr L hb $$ Hap
+
+/-- `adapterHash.law` from `EtcdServer.MemberID`'s and `hasherAdapter.ReqTimeout`'s specs; the storage's
+clauses are framed with the thread's other resources, and the agreement law is `maintHashAgree_holds`. -/
+theorem adapterHash.law_of
+    (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (hRT : hasherAdapter.ReqTimeout.spec (GF := GF) (hG := hG)) :
+    adapterHash.law (GF := GF) := by
+  intro s h γ γk γr me et tm Th Tl Tr
+  iintro #Hpkg #Hme #Het #Htm #Hst
+  iunfold storageHashOk at Hst
+  icases Hst with ⟨%ty, %v, %hh, #HB, #HHs⟩
+  subst hh
+  iunfold hasherHashOk
+  isplitr
+  · simp only [memberVocab]
+    iunfold hashAgree
+    ihave #Hag := maintHashAgree_holds (GF := GF) γ γk
+    iunfold etcd_dist.maintHashAgree at Hag
+    iexact Hag
+  iexists hasherAdapter.ty, #(hasherAdapter.mk s (interface.mkOk ty v))
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iintro !> %Φ HΦ
+    rw [method_unfold (t := hasherAdapter.ty) (m := go!"MemberID")]
+    wp_auto
+    wp_apply hMID s me $$ []
+    · iframe #
+    iapply HΦ
+  isplitr
+  · iintro !> %Φ HΦ
+    wp_apply hRT (hasherAdapter.mk s (interface.mkOk ty v)) et tm $$ [] as %d -
+    · iframe #
+    iapply HΦ
+  isplitr
+  · iintro !> %obs %Φ !> ⟨HT, #Hfl⟩ HΦ
+    simp only [memberVocab]
+    icases HT with ⟨HTl, HTh, HTr⟩
+    rw [method_unfold (t := hasherAdapter.ty) (m := go!"HashByRev")]
+    wp_auto
+    ihave #HB0 := HB $$ %obs
+    wp_apply HB0 $$ [HTh] as %kh %cur %err ⟨HTh, Hrest⟩
+    · iframe HTh Hfl
+    iapply HΦ
+    iframe HTl HTh HTr Hrest
+  · iintro !> %Φ !> HT HΦ
+    simp only [memberVocab]
+    icases HT with ⟨HTl, HTh, HTr⟩
+    rw [method_unfold (t := hasherAdapter.ty) (m := go!"Hashes")]
+    wp_auto
+    wp_apply HHs $$ [HTh] as %sl ⟨HTh, Hrest⟩
+    · iframe HTh
+    iapply HΦ
+    iframe HTl HTh HTr Hrest
 
 end Perennial.EtcdGrove.CorruptionCheck
 

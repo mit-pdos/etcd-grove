@@ -92,6 +92,18 @@ def storageHashOk (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames) (Th :
           ∃ hs : List go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash, sl ↦* hs ∗
             [∗list] kh ∈ hs, □ hashAnswerOk γ γk kh.Revision' kh.CompactRevision' kh.Hash' }}))
 
+instance storageHashOk_persistent (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames) (Th : IProp GF)
+    (h : GoInterface) : Persistent (storageHashOk γ γk γr Th h) := by
+  unfold storageHashOk; infer_instance
+
+instance peerSeen_persistent (γ : ServerRaftNames) (γk : KVNames) (hdr c : w64) :
+    Persistent (peerSeen (GF := GF) γ γk hdr c) := by
+  unfold peerSeen; infer_instance
+
+instance localFloor_persistent (γr : ReadNames) (hdr c : w64) :
+    Persistent (localFloor (GF := GF) γr hdr c) := by
+  unfold localFloor; infer_instance
+
 /-- **The adapter's local hash methods** (`hasherHashOk`): from the server's member id and configuration
 fields (`MemberID`, `ReqTimeout`) and the storage's clauses (`storageHashOk`), for any thread resources
 around `Th`. -/
