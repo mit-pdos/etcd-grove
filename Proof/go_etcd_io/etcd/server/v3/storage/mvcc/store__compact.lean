@@ -132,7 +132,7 @@ theorem mvcc.store.compact.wp_proof
     · iframe #
     ihave Htok : mvcc.compactTok γ (sint.Z rev) $$ [Hidx Hjr Hjc Hkey]
     · iunfold mvcc.compactTok; iframe Hjr Hjc Hkey; iexists (sint.Z rev); iframe Hidx; ipureintro; exact Int.le_refl _
-    icases Hres with (⟨%Herr, #Hdone, Hdigest⟩ | ⟨Herr, #Hstopped⟩)
+    icases Hres with (⟨%Herr, #Hdone, Hdigest, Hstored⟩ | ⟨Herr, #Hstopped⟩)
     · subst Herr
       wp_auto
       ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []

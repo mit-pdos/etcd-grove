@@ -247,11 +247,12 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     (h16 : time.Time.Unix.spec (GF := GF) (hG := hG))
     (h17 : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG)) :
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) := by
-  intro s γ rev prev q o cq cache hq hcache
+  intro s γ rev prev q o cq cache hq hcache0
+  have hcache := fun (hc : cache = true) => (hcache0 hc).1
   wp_start as ⟨#Hjob, Hfs, #Hstopch, Htok⟩
   imod machineClockLb_min with #Hmclk
   iunfold mvcc.compactJobPre at Hjob
-  icases Hjob with ⟨#Hs, -, %Hcmp, #Hlb, #HsupM, #HcLb, #HregJ, %log, #Hcert, #Hnevc, %Hrev'⟩
+  icases Hjob with ⟨#Hs, -, %Hcmp, #Hlb, #HsupM, #HcLb, #HregJ, #Hfloor, %log, #Hcert, #Hnevc, #Hprefix, %Hrev'⟩
   have Hrev : 0 ≤ sint.Z rev ∧ sint.Z rev < log.length := Hrev'
   ihave %Hsmall : ⌜mvcc.CompactSmall log (sint.Z rev)⌝ $$ []
   · iapply mvcc.CompactSmall_of_cert s γ log (sint.Z rev) $$ [Hs Hcert]
@@ -989,18 +990,39 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     iframe Hdone
     isplitr
     · ipureintro; rfl
-    iunfold mvcc.compactionDigest
-    iexists log
-    iframe Hcert
-    ipureintro
     have hc : hv.compactRevision' = prev := by rw [← hinitHv]; exact Hhv0.1
     have hr : hv.revision' = rev := by rw [← hinitHv]; exact Hhv0.2.1
-    refine ⟨Hhash.2.1.trans hc, Hhash.2.2.trans hr, Hrev.2, ?_, seen ++ L, hv, Kh,
-      Hreads, hc, hr, Hparams, Hhash.1⟩
-    intro d hd hcm hstore
-    have hfull := Hrange d hd hcm hstore
-    exact ⟨hfull.1, by rwa [← hcache hstore], Hhash.1.trans
-      (mvcc.compactionReads_hash Hreads Hsorted (hfull.short hL Hshort) hbL (Hparams hstore))⟩
+    have hcanonical : ∀ d, γ.kb = some d → d.cm = true → cache = true →
+        -1 ≤ sint.Z prev ∧ sint.Z prev < sint.Z rev ∧
+        hash.Hash' = mvcc.hashOfLog log (sint.Z prev) (sint.Z rev) := by
+      intro d hd hcm hstore
+      have hfull := Hrange d hd hcm hstore
+      exact ⟨hfull.1, by rw [← hcache hstore]; exact (hcache0 hstore).2, Hhash.1.trans
+        (mvcc.compactionReads_hash Hreads Hsorted (hfull.short hL Hshort) hbL (Hparams hstore))⟩
+    isplitr
+    · iunfold mvcc.compactionDigest
+      iexists log
+      iframe Hcert
+      ipureintro
+      exact ⟨Hhash.2.1.trans hc, Hhash.2.2.trans hr, Hrev.2, hcanonical, seen ++ L, hv, Kh,
+        Hreads, hc, hr, Hparams, Hhash.1⟩
+    by_cases hpub : cache = true ∧ γ.kb.isSome = true
+    · rw [ite_eq_left hpub]
+      obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp hpub.2
+      have hcm : d.cm = true := by
+        unfold mvcc.kbCmpM at hcmpM
+        rwa [hd] at hcmpM
+      iunfold mvcc.api.storedHash
+      iexists log
+      rw [Hhash.2.2.trans hr, Hhash.2.1.trans hc]
+      iframe Hfloor
+      isplitr
+      · iExactEq Hprefix
+        rw [mvcc.jobNotified, ite_eq_left (hcache0 hpub.1).2]
+      ipureintro
+      obtain ⟨hl, hlt, heq⟩ := hcanonical d hd hcm hpub.1
+      exact ⟨hbL, hl, hlt, Hrev.2, heq⟩
+    · rw [ite_eq_right hpub]; itrivial
   -- a full batch: committed, then the next one after the sleep, unless the store stops
   icases HMW with ⟨%X, %pc', HMW, Hsess, %Hcur⟩
   icases (mvcc.kbMWv_split γ.kb γ.bucket _ X).1 $$ HMW with ⟨HMWf, Hv⟩

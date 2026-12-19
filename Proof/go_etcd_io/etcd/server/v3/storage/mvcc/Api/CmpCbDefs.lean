@@ -215,6 +215,13 @@ theorem mvcc.compact_cmpCbWith (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c r
     rw [Qp.half_add_half] at hc''
     icases hc'.1 $$ Hc1 with ⟨Hcc, Hc1⟩
     icases hc''.1 $$ Hc1 with ⟨HXc, Hcr⟩
+    -- There is no pending revision while both compaction slots are held.
+    ihave #Hprefix : mvcc.jobNotified γ L c rev $$ [Hnl]
+    · iunfold mvcc.api.nlAuth at Hnl
+      rw [mvcc.jobNotified, ite_eq_left hlt, mvcc.api.nlLb, ← hlog]
+      have hn : σ.notifiedLog = σ.log := by simp [mvcc.api.MvccState.notifiedLog, Hpn]
+      rw [← hn]
+      iapply monoListLbOwn_get _ 1 _ $$ Hnl
     imod Hcommit $$ [Ha Hp Hcc Hnl] with HQ
     · simp only [hcond, and_self, ↓reduceIte]
       iunfold mvcc.api.mvccStateI
@@ -228,7 +235,7 @@ theorem mvcc.compact_cmpCbWith (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c r
       rw [← hlog]
       exact mvcc.api.MvccReachable.compact σ rev Hreach Hpn h1 hcond.1 hcond.2
     imodintro
-    iframe HYa HYp Hcr
+    iframe HYa HYp Hcr Hprefix
     isplitl [HXa HXc]
     · iunfold mvcc.slotX; iunfold mvcc.api.revMuAbs; iframe HXa HXc
     iexists σ; iframe HZ HQ; ipureintro; exact hcond
@@ -343,10 +350,10 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
   isplit
   · icases Hcb with ⟨Hok,-⟩
     iintro %L %h H
-    imod Hok $$ [] %L %h H with ⟨HX,Ha,Hp,Hcr,%σ,-,HQ,%hh⟩
+    imod Hok $$ [] %L %h H with ⟨HX,Ha,Hp,Hnl,Hcr,%σ,-,HQ,%hh⟩
     · itrivial
     imodintro
-    iframe HX Ha Hp Hcr
+    iframe HX Ha Hp Hnl Hcr
     iexists σ; iframe HQ; ipureintro; exact hh
   icases Hcb with ⟨-,Herr⟩
   iexact Herr

@@ -726,3 +726,26 @@ prefix must come from the API transition that sees the notified log. The
 ordinary caller already knows the previous revision is strictly smaller.
 Carry these facts with the job and retain the resulting certificate under
 the hash storage guard. Today that guard still drops the digest.
+
+### Scheduled hash certificate proved (2026-12-19, #98)
+
+On a strict advance, the compaction callback knows there is no pending
+revision. The notified log therefore equals the committed log. The callback
+takes a persistent prefix witness from the notification authority before
+returning it to the client. In `updateCompactRev`, the revision slot gives
+the compaction lower bound before unlock. The queued job carries both facts
+with the same log that the index certified. No later read of the API state
+is needed to construct the certificate.
+
+On successful completion with caching enabled and a real backend,
+`scheduleCompaction` now gives `api.storedHash` for the returned value.
+The ordinary caller proves strict advancement. A resumed job starts at its
+target, uses the identity callback and passes false for caching. Its result
+requires no notified prefix.
+
+The remaining handoff is at `hashStorage.Store`. The compaction proof
+receives the certificate at that call. The existing guard only records
+the slice and length bound, and the public `hashStoreOk` allows arbitrary
+insertion. Change the guard and both insertion contracts together so that
+a reader can recover a certificate for every retained entry, even after
+sorting and trimming. Use the stable API names across restore.

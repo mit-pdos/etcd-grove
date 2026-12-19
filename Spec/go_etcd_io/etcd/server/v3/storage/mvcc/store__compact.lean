@@ -35,8 +35,8 @@ tracks the guard and leaves the contents of the cache unspecified. -/
 abbrev mvcc.store.compact.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (trace : Loc) (rev prev : w64) (pcc : Bool) (te : Bool) (q : Qp)
     (o : mvcc.StoreObjs) (cq : Int),
-  trace ≠ null → cq ≤ sint.Z rev → (pcc = true → cq = sint.Z prev) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev ∗
+  trace ≠ null → cq ≤ sint.Z rev → (pcc = true → cq = sint.Z prev ∧ cq < sint.Z rev) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev cq ∗
       mvcc.compactQueue γ cq ∗ traceutil.ownTrace trace te ∗ mvcc.fieldShareAt s γ q o }}
     (App (App (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"compact")) (Val #trace))
       (Val #rev)) (Val #prev)) (Val #pcc))

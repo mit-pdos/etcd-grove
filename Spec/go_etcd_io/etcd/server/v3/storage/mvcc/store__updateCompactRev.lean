@@ -83,7 +83,7 @@ abbrev mvcc.store.updateCompactRev.plain : Prop :=
         mvcc.muInvAt s γ 1 (sint.Z rev) ∗ (∃ o : mvcc.StoreObjs, mvcc.fieldShareAt s γ mvcc.q8 o ∗
           mvcc.compactQueue γ c ∗ (mvcc.fieldShareAt s γ mvcc.q8 o -∗
             mvcc.compactQueue γ (sint.Z rev) -∗ mvcc.compactRightR s γ (sint.Z rev))) ∗ Post ∗
-        mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
+        mvcc.compactJobPre s γ rev c ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
       (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
         (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
         mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗
@@ -111,7 +111,7 @@ abbrev mvcc.store.updateCompactRev.loan : Prop :=
         mvcc.muInvAt s γ 1 (sint.Z rev) ∗ (∃ o : mvcc.StoreObjs, mvcc.fieldShareAt s γ mvcc.q8 o ∗
           mvcc.compactQueue γ c ∗ (mvcc.fieldShareAt s γ mvcc.q8 o -∗
             mvcc.compactQueue γ (sint.Z rev) -∗ mvcc.compactRightR s γ (sint.Z rev))) ∗ Post ∗
-        mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
+        mvcc.compactJobPre s γ rev c ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
       (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
         (∃ ec : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
         mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗

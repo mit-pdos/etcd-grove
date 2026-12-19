@@ -192,7 +192,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
       mwLend (storeW s γ) (kbMWv γ.kb γ.bucket)
         (fun w => fkPutV w schedKeyBytes (revBytes ⟨rev, W64 0⟩ false))
         iprop(cmpLb γ (sint.Z rev) ∗ storeRegd s γ ∗ S ∗ curAt γ dq o ∗ slotX γ 1 L (sint.Z rev) ∗
-          api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok) := by
+          api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ jobNotified γ L c (sint.Z rev) ∗ Fok) := by
   iintro ⟨#HmwP, #Hwi, Hlc0, HS, Hpin, HX, HwcM, Hcb⟩
   icases (physCmp_on s γ h).1 $$ HmwP with ⟨#Hmwi, #Hrg⟩
   ihave #Hswk := mwSwap_of_inv γ iprop(True) $$ Hmwi
@@ -255,7 +255,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   -- the caller's ghost step: the lock's slot and the writer's view at `rev`
   iunfold cmpCb at Hcb
   icases Hcb with ⟨Hok, -⟩
-  imod Hok $$ %L [] [HX HYa HYp] with ⟨HX, HYa, HYp, HFok⟩
+  imod Hok $$ %L [] [HX HYa HYp] with ⟨HX, HYa, HYp, #Hnl, HFok⟩
   · ipureintro; exact ⟨hcp, hc, hr⟩
   · iframe HX HYa HYp
   -- the writer's and `s.mu`'s compaction revision moved with it (M4, track B)
@@ -304,7 +304,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
   iunfold metaCompact at Hmeta
   imod ghostVar_update (some rev, fin) γ.cmeta _ $$ Hmeta with Hmeta
   imodintro
-  iframe Hlb Hreg HS Hpin HX HwcM HFok
+  iframe Hlb Hreg HS Hpin HX HwcM Hnl HFok
   iapply storeW_put s γ
   iframe Hreg
   iunfold writerRes

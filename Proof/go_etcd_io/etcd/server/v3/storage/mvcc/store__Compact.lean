@@ -83,7 +83,7 @@ theorem mvcc.store.Compact.loanCore_proof
     (try wp_auto)
     icases Hright with ⟨%o', Hfs, Hq, Hrclose⟩
     have hprev : c' = sint.Z prev := by rw [Hprev]; word
-    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' c' htr Hle0 (fun _ => hprev)) $$ [$Hjob $Hq $Htrc $Hfs]
+    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' c' htr Hle0 (fun _ => ⟨hprev, Hlt⟩)) $$ [$Hjob $Hq $Htrc $Hfs]
       as %ch' ⟨#Hch', Hq, Htrc, Hfs⟩
     ihave Hright := Hrclose $$ Hfs Hq
     (try wp_auto)

@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashInputBridge
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StoredHash
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ def mvcc.compactionDigest (γ : mvcc.StoreNames) (prev rev : w64) (cache : Bool)
   iprop(∃ log : mvcc.Log, mvcc.idxCert γ.idx log ∗
     ⌜out.CompactRevision' = prev ∧ out.Revision' = rev ∧ sint.Z rev < log.length ∧
       (∀ d, γ.kb = some d → d.cm = true → cache = true →
-        -1 ≤ sint.Z prev ∧ sint.Z prev ≤ sint.Z rev ∧
+        -1 ≤ sint.Z prev ∧ sint.Z prev < sint.Z rev ∧
         out.Hash' = mvcc.hashOfLog log (sint.Z prev) (sint.Z rev)) ∧
       ∃ (seen : List (GoString × GoString)) (hv : kvHasher) (A : GMap Revision Unit),
         mvcc.compactionReads log (sint.Z rev) seen ∧
@@ -62,8 +63,8 @@ cursor (`jobCur`, in the token) given back at its revision. (defrag-proof, 2026-
 slot of the index's lock (`jobSlotKey`, in the token: the fork's `3677461a6` makes it call `Keep`) given back. -/
 abbrev mvcc.store.scheduleCompaction.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev prev : w64) (q : Qp) (o : mvcc.StoreObjs)
-    (cq : Int) (cache : Bool), cq ≤ sint.Z rev → (cache = true → cq = sint.Z prev) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev ∗
+    (cq : Int) (cache : Bool), cq ≤ sint.Z rev → (cache = true → cq = sint.Z prev ∧ cq < sint.Z rev) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev cq ∗
       mvcc.fieldShareAt s γ q o ∗ mvcc.isStopChan o.sstop ∗ mvcc.compactTok γ cq }}
     (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"scheduleCompaction")) (Val #rev))
       (Val #prev))
@@ -71,7 +72,8 @@ abbrev mvcc.store.scheduleCompaction.spec : Prop :=
       mvcc.fieldShareAt s γ q o ∗ mvcc.idxCompactor γ.idx (sint.Z rev) ∗ mvcc.compactJobResM γ.kb ∗
       (∃ jc : Int × mvcc.Rev, mvcc.jobCur γ jc ∗ ⌜jc.1 ≤ sint.Z rev⌝) ∗ mvcc.jobSlotKey γ ∗
       ((⌜err = GoInterface.nil⌝ ∗ mvcc.compactedAt γ (sint.Z rev) ∗
-        mvcc.compactionDigest γ prev rev cache h) ∨
+        mvcc.compactionDigest γ prev rev cache h ∗
+        (if cache = true ∧ γ.kb.isSome = true then mvcc.api.storedHash γ.api h else iprop(True))) ∨
         (mvcc.errorfIs err ∗ mvcc.storeStopped γ)) }}
 
 end spec

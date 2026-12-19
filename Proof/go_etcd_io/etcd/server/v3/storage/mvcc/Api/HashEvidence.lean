@@ -4,6 +4,7 @@ same compaction authority supplies the floor used by PeriodicCheck. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashAnswer
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StoredHash
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.BasicLaws
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 
@@ -43,13 +44,6 @@ theorem compactFloor_sample (γ : MvccName) (σ : MvccState) (c : Int) :
   ihave %h := api.crevAtLeast_valid _ _ σ.crev c (api.reach_crev σ hr) $$ [$Hc $Hlb]
   iframe Ha Hp Hc Hnl Hrc
   ipureintro; exact ⟨hr, h⟩
-/-- A compaction at r has already occurred, and the recorded digest
-was computed from a notified prefix through r. -/
-def storedHash (a : AbsNames) (kh : KeyValueHash) : IProp GF :=
-  iprop(∃ L : Log, nlLb a L ∗ crevAtLeast a (sint.Z kh.Revision') ∗
-    ⌜LogB L ∧ -1 ≤ sint.Z kh.CompactRevision' ∧ sint.Z kh.CompactRevision' < sint.Z kh.Revision' ∧
-     sint.Z kh.Revision' < L.length ∧
-     kh.Hash' = hashOfLog L (sint.Z kh.CompactRevision') (sint.Z kh.Revision')⌝)
 
 @[no_expose] def hashOk (γ : MvccName) (kh : KeyValueHash) : IProp GF :=
   storedHash (γ : StoreNames).api kh
