@@ -62351,3 +62351,14 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Let the caller present persistent hook evidence when
   requesting a lend. Convert the idle ticket both ways, register the
   live cell from the initial path and permit, and keep the plain law.
+
+### 2026-12-19, #98 row 6d, identify the current writer at lend (zeldovich-codex-1)
+
+- **Specs.** Server defrag cell, lend and writer interfaces.
+- **Defect.** A fixed running-member permit names the first writer.
+  A snapshot changes the writer. An unconstrained existential cannot
+  relate its witness to the backend whose path the cell lends.
+- **Change.** Index the permit by backend names in the free state and
+  at replacement. Let the conversion choose the hook's permit at lend
+  and save a continuation that restores the cell's permit on return.
+  Keep the constant-permit specialization for plain mode.
