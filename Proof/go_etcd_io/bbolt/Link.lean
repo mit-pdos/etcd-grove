@@ -1184,9 +1184,13 @@ theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Stats.wp_proof
 
+theorem DB.wp_Sync_storage :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Sync_storage.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Sync_storage.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
+
 theorem DB.wp_Sync :
     _root_.Perennial.EtcdGrove.bbolt.DB.Sync.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Sync.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
+  _root_.Perennial.EtcdGrove.bbolt.DB.Sync.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Sync_storage
 
 theorem internal.freelist.Interface.wp_RemoveReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG) :=
