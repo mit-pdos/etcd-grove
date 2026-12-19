@@ -142,7 +142,7 @@ axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.MarshalIRR.coreOk 779946993762412696
 axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom rafthttp.addPeerToProber.implOk 481583207484019478
+axiom rafthttp.addPeerToProber.implOk 12268500161145061193
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959

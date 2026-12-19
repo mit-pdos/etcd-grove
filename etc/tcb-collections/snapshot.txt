@@ -53,7 +53,7 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 481583207484019478
+axiom rafthttp.addPeerToProber.implOk 12268500161145061193
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166

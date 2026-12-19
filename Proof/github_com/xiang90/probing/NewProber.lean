@@ -33,7 +33,7 @@ abbrev probing.NewProber.implSpec (impl : val) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing }}
     (App (Val impl) (Val #rt))
   {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l);
-      probing.proberOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l) }}
+      probing.newProberOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l) rt }}
 
 include sem in
 /-- **Trust boundary** (etcd-grove#94 batch S, 2026-12-16: of the `opaque` body `NewProber.impl`, to which the
@@ -46,7 +46,11 @@ the round tripper kept for the probes) and returns it as a `Prober`, without a g
 and empties the map: it returns, touching nothing the proofs track. (D43 M5a, 2026-10-26, the
 user's decision: restated with `Remove(id)`, which takes the mutex and, for a known target, closes
 its stop channel and deletes it, else returns `ErrNotFound`: it returns some error, touching
-nothing the proofs track.) -/
+nothing the proofs track.) (etcd-grove#94 prober, 2026-12-18, coordinator-E 7844330556) The post is
+`probing.newProberOk p rt`, which names the round tripper the prober keeps (`probing.newProberRet p rt`: `p.tr = rt`
+for a non-nil `rt`, `prober.go:33-37`) and claims nothing of it: the round tripper's contract `probing.rtProbeOk`,
+which `proberOk` (what `addPeerToProber` takes) now carries, is the caller's to add, so that this axiom does not
+reach `http.transportOk` (`notes/axiom-review/prober-roundtripper.md`). -/
 axiom probing.NewProber.implOk [_root_.Perennial.github_com.xiang90.probing.Assumptions] :
     probing.NewProber.implSpec (GF := GF) (hG := hG) _root_.Perennial.github_com.xiang90.probing.NewProber.impl
 
