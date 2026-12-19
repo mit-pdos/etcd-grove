@@ -289,7 +289,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
       £ 1 ∗ runFilesB L old i0 KB ∗
       □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertP c.γ o r Dl ∗ dbCertP c.γ o r Dn) ∗
-      £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
+      £ 1 ∗ snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
       dataRootU c L R) ∗
     □ (∀ (j : Nat) (D' : backend.Data), ⌜d.snaps !! j = some D'⌝ →
         ∃ (k : w64) (V : backend.Data), ⌜uint.nat k = j ∧ ∀ D0, eqD D0 V → eqD D0 D'⌝ ∗

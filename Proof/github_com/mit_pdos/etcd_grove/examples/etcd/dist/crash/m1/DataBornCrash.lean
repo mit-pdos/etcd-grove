@@ -2060,7 +2060,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
       osSharedInv (L := atCtxD L') R -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       Robust.dataSnapOwnJ L' (c.toN R) -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
-      £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd img (rmTB γf WLb) -∗
+      £ 1 -∗ snapDirKeepR (config.snapDirOf c.dd) c.γsd img (rmTB γf WLb) -∗
       takeRowB g γf WLb (some k) -∗ □ (∀ i D, img i D -∗ img' i D) ={⊤}=∗
       ∃ (Dr : List Ino) (Dl Dn : backend.Data) (ko : Option (w64 × backend.Data)) (idb : Ino)
           (D' : backend.Data) (d' : DA) (M : GMap w64 backend.Data) (E : GMap w64 Unit),
@@ -2275,7 +2275,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
       osPathS (L := atCtxD L) R0 (config.snapDirOf c.dd) DFrac.discard js -∗ □ img L k Ds -∗
       dbCertS c.γ (some (uint.nat k)) Ds -∗ bbolt.fileHoldsMDurC is Ds -∗
       £ 1 -∗ runCrashB L i0 (kbStageB c γc g.γb d.prov) γt -∗ token γt -∗
-      £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      £ 1 -∗ snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       dataRootU c L R0 -∗ idPfxInv c.gen c.pfx -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
       crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
