@@ -119,7 +119,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
         ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
     (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
           CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
@@ -361,7 +361,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -372,7 +372,6 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd := by
     refine ⟨?_, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩
     rw [hraft]
-  ipersist Hli
   ihave #Hprt : srvPeerRt srv $$ []
   · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
     iapply lease.srvInvAt_peerRt $$ Hinv
@@ -472,7 +471,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
         ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
     (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
           CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=

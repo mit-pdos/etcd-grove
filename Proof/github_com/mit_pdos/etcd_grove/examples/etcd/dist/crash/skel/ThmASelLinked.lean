@@ -72,6 +72,8 @@ structure SelInputs where
     snapSel.law (inputs seamsX π bl c d i).seams
       (fun γA L γw γd γf => X04.memberSelectedSeam c d bl i π (inputs seamsX π bl c d i) L γw γd γf γA)
       (X04.memberSelInst c d bl i)
+  /-- (#99) the corruption checks' laws. -/
+  checks : Checks.law
 
 /-- The member's inputs are pinned already: `pinInputs` changes nothing at `Stage1.inputs`. -/
 theorem pinInputs_inputs (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
@@ -94,6 +96,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
       (X04.walHandover c d bl i a (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))
       (fun _ _ _ => rfl) rfl crashCoreF_law_holds (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl)
       (H.snapSel π bl c d i hx)
+  obtain ⟨hCC, hPeers, hStore⟩ := H.checks bl c d hx
   exact X04.hypsSelW c d bl i a rfl Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i a hname,
      X04.restTransferD c d bl i a hname,
@@ -102,7 +105,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
      X04.walOpen c d bl i a,
      X04.alloc c d bl i a Hd⟩
     (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.openCertSel π bl c d i hx)
-    (H.snapSel π bl c d i hx) hf (X04.start c d bl i a) crashCoreUF_law_holds crashCoreRF_law_holds
+    (H.snapSel π bl c d i hx) hCC hPeers hStore hf (X04.start c d bl i a) crashCoreUF_law_holds crashCoreRF_law_holds
 
 end Stage1
 end member

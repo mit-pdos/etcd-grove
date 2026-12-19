@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Clus
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
 
 @[expose] public section
 
@@ -87,8 +88,22 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
       NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
-    (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L)) :
-    newServerR.law RP c d boot i
+    (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
+    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec`, every member's peer URLs
+    -- serving the history's hash answers at any URL map tied to the directory, and the hash storage step (open)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨(memberClD c d boot).γ, [], W64 0⟩
+          (c.view false).kv))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames),
+        v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr
+            (mvcc.api.mvccReaders E.γ 1) h)
+    : newServerR.law RP c d boot i
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW') := by
   intro w L γm cv lg hL h3 HEnvOff
   -- (as `member_crash_boot`) the generation destructured and its context `lctx`, so that the heap instance is a
@@ -324,8 +339,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iunfold MemberDir.netUp at Hnetup
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun
-  icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
-  ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
+  icases Hlrun with ⟨⟨%recs, %ls, %mt, -, #Hli⟩, -⟩
+  ihave #Hprt : srvPeerRt srv $$ []
+  · iapply lease.srvInvAt_peerRt $$ Hli
+  ihave Hlr : srvLeaseRd srv E .none $$ []
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
@@ -339,10 +356,30 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's monitors are
-    -- `srvMonitorsRun`'s running case, from `NewServer`'s `srvCorruptRaw` (pending; WIP marker, never lands)
-    sorry
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheckOpt`): the running monitors' for the row, and the initial check at a restart
+  have hmemOf : v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd := by
+    refine ⟨?_, hnm.1.2.1, hnm.1.2.2.1, hnm.1.2.2.2.1⟩
+    rw [hraft', hγ]
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
+      ρ.rd $$ []
+  · iunfold CorruptionCheck.srvCheckFacts
+    imodintro
+    isplitr
+    · iPkgInit
+    isplitr
+    · iexact Hcci
+    isplitr
+    · iexact Hprt
+    isplitr
+    · iintro %U %hU
+      iapply (hPeers ⟨fl, lctx, nh, gs, th, cr⟩ U hU)
+    iapply (hStore ⟨fl, lctx, nh, gs, th, cr⟩ E ρ.rd hmemOf)
+  icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCC ⟨fl, lctx, nh, gs, th, cr⟩) srv E (dirD d)
+      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
+  · iframe Hcf HCR Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
   iright
   isplitr
@@ -352,18 +389,29 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hnm.1, trivial⟩
-  -- (#99) `Exist`'s answer: `false`, the row as is; `true`, the initial check's checker with the row given back
-  -- (`srvInitCheckOk`, from `NewServer`'s `srvCorruptRaw`: pending; WIP marker, never lands)
-  have hwip : ∀ Q : IProp etcdDistGF, Q ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk srv Q := by
-    intro Q
-    cases rb
-    · iintro HQ
-      ileft
-      isplitr
-      · ipureintro; rfl
-      iexact HQ
-    · sorry
-  iapply hwip
+  -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
+  iapply (CorruptionCheck.initCheck_post rb srv E _)
+  isplitl [Hstk]
+  · iexact Hstk
+  isplitl [Hinit]
+  · iexact Hinit
+  iintro Hstk
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
+    iExactEq Hmw; rfl
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -372,8 +420,6 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
   · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
-  isplitl [Hstk]
-  · iexact Hstk
   isplitr
   · iexact Hwb
   isplitl [Hsb]
@@ -382,8 +428,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iExactEq Hserve; rfl
   isplitl [Hsv]
   · iexact Hsv
-  isplitr
-  · iapply (srvMonitorsRun_of_off srv E ρ.rd) $$ Hoff
+  isplitl [HmonR]
+  · iexact HmonR
   isplitl [Hlgm]
   · iexact Hlgm
   isplitl [Hrc]
@@ -422,8 +468,22 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
       NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
-    (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L)) :
-    newServerF.law c d boot i
+    (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
+    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec`, every member's peer URLs
+    -- serving the history's hash answers at any URL map tied to the directory, and the hash storage step (open)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨(memberClD c d boot).γ, [], W64 0⟩
+          (c.view false).kv))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames),
+        v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr
+            (mvcc.api.mvccReaders E.γ 1) h)
+    : newServerF.law c d boot i
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW') := by
   intro L γm cv lg hL h3 HEnvOff
   -- (as `member_crash_boot`) the generation destructured and its context `lctx`, so that the heap instance is a
@@ -655,8 +715,10 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iunfold MemberDir.netUp at Hnetup
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun
-  icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
-  ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
+  icases Hlrun with ⟨⟨%recs, %ls, %mt, -, #Hli⟩, -⟩
+  ihave #Hprt : srvPeerRt srv $$ []
+  · iapply lease.srvInvAt_peerRt $$ Hli
+  ihave Hlr : srvLeaseRd srv E .none $$ []
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
@@ -670,10 +732,30 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's monitors are
-    -- `srvMonitorsRun`'s running case, from `NewServer`'s `srvCorruptRaw` (pending; WIP marker, never lands)
-    sorry
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheckOpt`): the running monitors' for the row, and the initial check at a restart
+  have hmemOf : v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd := by
+    refine ⟨?_, hnm.1.2.1, hnm.1.2.2.1, hnm.1.2.2.2.1⟩
+    rw [hraft', hγ]
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
+      ρ.rd $$ []
+  · iunfold CorruptionCheck.srvCheckFacts
+    imodintro
+    isplitr
+    · iPkgInit
+    isplitr
+    · iexact Hcci
+    isplitr
+    · iexact Hprt
+    isplitr
+    · iintro %U %hU
+      iapply (hPeers ⟨fl, lctx, nh, gs, th, cr⟩ U hU)
+    iapply (hStore ⟨fl, lctx, nh, gs, th, cr⟩ E ρ.rd hmemOf)
+  icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCC ⟨fl, lctx, nh, gs, th, cr⟩) srv E (dirD d)
+      ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
+  · iframe Hcf HCR Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
   iright
   isplitr
@@ -683,18 +765,29 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact ⟨hnm.1, trivial⟩
-  -- (#99) `Exist`'s answer: `false`, the row as is; `true`, the initial check's checker with the row given back
-  -- (`srvInitCheckOk`, from `NewServer`'s `srvCorruptRaw`: pending; WIP marker, never lands)
-  have hwip : ∀ Q : IProp etcdDistGF, Q ⊢ (⌜rb = false⌝ ∗ Q) ∨ srvInitCheckOk srv Q := by
-    intro Q
-    cases rb
-    · iintro HQ
-      ileft
-      isplitr
-      · ipureintro; rfl
-      iexact HQ
-    · sorry
-  iapply hwip
+  -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
+  iapply (CorruptionCheck.initCheck_post rb srv E _)
+  isplitl [Hstk]
+  · iexact Hstk
+  isplitl [Hinit]
+  · iexact Hinit
+  iintro Hstk
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
+    iExactEq Hmw; rfl
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -703,8 +796,6 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
   · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
-  isplitl [Hstk]
-  · iexact Hstk
   isplitr
   · iexact Hwb
   isplitl [Hsb]
@@ -713,8 +804,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iExactEq Hserve; rfl
   isplitl [Hsv]
   · iexact Hsv
-  isplitr
-  · iapply (srvMonitorsRun_of_off srv E ρ.rd) $$ Hoff
+  isplitl [HmonR]
+  · iexact HmonR
   isplitl [Hlgm]
   · iexact Hlgm
   isplitl [Hrc]
@@ -829,6 +920,20 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
     (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
+    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec`, every member's peer URLs
+    -- serving the history's hash answers at any URL map tied to the directory, and the hash storage step (open)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨(memberClD c d boot).γ, [], W64 0⟩
+          (c.view false).kv))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames),
+        v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr
+            (mvcc.api.mvccReaders E.γ 1) h)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
     MemberDiskI.Laws
@@ -836,9 +941,9 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       c d boot i :=
   I_comp_laws Wc Dc c d boot i _ hW hD hM
     (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls
-      hok.2.2 Henv Hfips hb hSC hBt)
+      hok.2.2 Henv Hfips hb hSC hBt hCC hPeers hStore)
     (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
-      hb hSCF hBtF)
+      hb hSCF hBtF hCC hPeers hStore)
     hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
       Bt BtF srvK SW SW' hSWA) hPC hnn hKP hBF hCL
