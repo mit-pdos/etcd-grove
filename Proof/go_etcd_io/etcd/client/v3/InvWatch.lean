@@ -457,6 +457,11 @@ def watchDnW (V : WEnv GF) (a : GoString) (md : GrpcMd) (γs : StreamNames) (j :
     □ (⌜V.tbl = true⌝ → V.T.srv a R) ∗
     v3rpc.watchDnB (V.bindOf R (auth.mdTokenOf md)) γs R W j m)
 
+/-- A create check at any binding is persistent (the binding is under `□`). -/
+instance watchAuthedB_persistent (tag : GName) (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (n : Nat)
+    (key rangeEnd : GoString) : Persistent (v3rpc.watchAuthedB (GF := GF) tag B n key rangeEnd) := by
+  unfold v3rpc.watchAuthedB; infer_instance
+
 /-- **A check at the TLS fact `T` is one at `bindTls`** (pure: the tag's mode agrees). -/
 theorem watchAuthedT_bindTls (tag : GName) (T : IProp GF) [Persistent T] (tok : Option GoString) (n : Nat)
     (key rangeEnd : GoString) :
@@ -1326,15 +1331,13 @@ theorem wsBdOk_of_pre (V : WEnv GF) (P : WsPrm GF) (hbd : P.bd = if P.dist then 
   · have hbd' : P.bd = V.bdOf P.n := by simp [hbd, hd]
     iunfold wsPre at H
     irevert H
-    rw [hd]
-    simp only [Bool.false_eq_true, ↓reduceIte]
+    simp only [hd, Bool.false_eq_true, ↓reduceIte]
     iintro #H
     iapply (wsBdOk_intro V P hd hbd') $$ H
   · have hbd' : P.bd = P.n := by simp [hbd, hd]
     iunfold wsPre at H
     irevert H
-    rw [hd]
-    simp only [↓reduceIte]
+    simp only [hd, ↓reduceIte]
     iintro ⟨%ht, #Hu, #Hl⟩
     imodintro
     iapply (wsBdOk_introD V P hd ht hbd')
@@ -1391,7 +1394,7 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
   cases hd : P.dist
   case true =>
     have ht : V.tbl = true := Hbn.2 hd
-    ihave #Hl := Hlaw $$ %hd
+    ihave #Hl := Hlaw $$ %rfl
     iunfold rowLawW at Hl
     ihave #Hs := Hsv $$ %ht
     have hB : V.bindOf R (auth.mdTokenOf md) = V.T.bnd (auth.mdTokenOf md) := by
