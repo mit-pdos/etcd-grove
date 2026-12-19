@@ -58,7 +58,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -79,6 +79,8 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  -- (#99 boot2) the hash monitors off: a run configuration
+  ihave Hoff := srvMonitorsRun_of_off s E $$ Hoff
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,
@@ -163,7 +165,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, #Hwb, Hsb, Hserve,
-    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
+    Hsv, Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
@@ -186,7 +188,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   iunfold srvStartReaders at Hsr

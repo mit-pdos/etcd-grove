@@ -212,7 +212,9 @@ theorem StartMemberAuth.wp_proof
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- (no-mode N3 m5a) the views at the deployment's auth setting, on (`memberBootOn`'s)
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
+  -- (#99 boot2) the hash monitors off: `Start`'s run configuration
+  ihave HoffR := srvMonitorsRun_of_off srv E $$ Hoff
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀
