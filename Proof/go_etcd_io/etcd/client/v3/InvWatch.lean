@@ -733,7 +733,7 @@ conversion the identity (`srvWLaws`' persistence). -/
 theorem watchLaws_srv (V : WEnv GF) (on : Bool) (γr : ReadNames)
     (hWM : V.WM = v3rpc.etcdModelOfServer V.R.E γr on) (hWL : V.WL = srvWL V.W)
     (hH : V.W.histLb = srvApi.histLb γr on V.R.E.γs) : srvWLaws V.W ⊢ watchLaws V := by
-  obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kv, W, memW, tbl⟩ := V
+  obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kv, W, memW, tbl, T⟩ := V
   simp only at hWM hWL hH ⊢
   subst hWM hWL
   iintro #Hl
