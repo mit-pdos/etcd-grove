@@ -44,6 +44,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeGenFreshLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -536,11 +538,12 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr) (distCtxs d)
             -- (#99 boot8, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` on the data directory the generation's keep slot
             -- holds (`existBefore.dir.law`'s case `(gen, fresh)`, proved: `existBefore.dir_gen_fresh_holds`), then `NewServer`
-            ihave Hmd : srvMemberDir (GF := etcdDistGF) (hG := hG)
-                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
-                  (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-                { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' (.fresh (distCtxs d))
-                $$ [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
+            rw [hwd]
+            wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
+                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
+                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
+                { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) _ rfl)
+                $$ [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr] as %rb Hmd
             · simp only [srvMemberDir]
               iexists γd, γc, γi, γo, γoq, a, (fun _ => iprop(True)), x, γw, γbk, γdr
               isplitr
@@ -570,12 +573,6 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               isplitl [Hnb]
               · iExactEq Hnb; rfl
               iunfold memStorRegAuth; iExactEq Hreg; rfl
-            rw [hwd, hdd]
-            wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
-                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
-                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
-                { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' rfl) $$ [Hmd] as %rb Hmd
-            · iframe Hmd; iPkgInit
             iapply HΦe
             iintro %Φ' HΦ'
             (try wp_auto)
@@ -584,14 +581,18 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             rw [show memberCfg
                   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
                     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-                    CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
+                    CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
+                    CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
                 memberCfg
                   { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                     Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                    CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                    CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                    InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
             -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
             imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -600,7 +601,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                     Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                    CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                    CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                    InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
                 γn (dirD d) .none γl γa iprop(emp) trivial
@@ -610,9 +614,12 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                       Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                       Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                      CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                      CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                      CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                      CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                      InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hlw Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr]
+            iapply wpNS2 $$ [Htok Hids Hwtok Hidx Hcokm Hrev Hnk Hlw Hmd Hlh Hls Hγa]
             · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
@@ -766,7 +773,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
             -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
             have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
-              ⟨by rw [hraft]; try rfl, by rw [hc0']; try rfl, by rw [hch']; try rfl, by rw [hlog']; try rfl⟩
+              ⟨by rw [hraft]; try rfl, Hkc.1.2.1, Hkc.1.2.2.1, Hkc.1.2.2.2.1⟩
             ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
             · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
               iapply (CorruptionCheck.srvCheckFacts_of_dir γn
@@ -989,14 +996,18 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             rw [show memberCfg
                   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
                     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-                    CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
+                    CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
+                    CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
                 memberCfg
                   { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                     Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                    CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                    CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                    InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
             -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
             imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -1005,7 +1016,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                     Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                    CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                    CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                    CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                    InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
                 ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
@@ -1018,7 +1032,10 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                       Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
                       Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-                      CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+                      CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+                      CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+                      CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+                      InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
             -- (M-1, S5) `bootstrap`'s crash contract from `bootstrap.specCrashContract` at the member's configuration and
             -- URLs, with `bootContract`'s ties: the deployment's facts as for the first start
@@ -1231,7 +1248,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
             -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
             have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
-              ⟨by rw [hraft]; try rfl, by rw [hc0']; try rfl, by rw [hch']; try rfl, by rw [hlog']; try rfl⟩
+              ⟨by rw [hraft]; try rfl, Hkc.1.2.1, Hkc.1.2.2.1, Hkc.1.2.2.2.1⟩
             ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
             · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
               iapply (CorruptionCheck.srvCheckFacts_of_dir γn
