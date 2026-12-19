@@ -37,6 +37,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -66,7 +67,7 @@ func plainHostPort(h string) bool {
 	return true
 }
 
-var paths = []string{"/", "/members", "/raft/stream/msgapp/1", "/leases/internal", "/a b/c"}
+var paths = []string{"/", "/members", "/raft/stream/msgapp/1", "/leases/internal", "/leases", "/a b/c"}
 
 // keeps checks the two claims for host h and path p; it returns "" or what went wrong.
 func keeps(h, p string) string {
@@ -83,12 +84,15 @@ func keeps(h, p string) string {
 	if p == "/a b/c" {
 		return "" // not urlPathPlain-relevant here; Get's literal string is not escaped
 	}
-	r, err = http.NewRequest("GET", "http://"+h+p, nil)
-	if err != nil {
-		return "NewRequest(literal): " + err.Error()
-	}
-	if r.URL.Host != h || r.Host != h || r.URL.Path != p {
-		return "NewRequest(literal): host " + r.URL.Host + " path " + r.URL.Path
+	// NewRequest_spec's literal form (lease 7(b) Phase B, 2026-12-19): NewRequest(m, "http://" + h + p), GET and POST
+	for _, m := range []string{"GET", "POST"} {
+		r, err = http.NewRequest(m, "http://"+h+p, nil)
+		if err != nil {
+			return "NewRequest(literal): " + err.Error()
+		}
+		if r.URL.Host != h || r.Host != h || r.URL.Path != p {
+			return "NewRequest(literal): host " + r.URL.Host + " path " + r.URL.Path
+		}
 	}
 	return ""
 }
@@ -228,6 +232,83 @@ func TestWire(t *testing.T) {
 				t.Errorf("%q %q: server saw Host %q path %q", h, p, got.host, got.path)
 			}
 			t.Logf("%-22q %-24q reached %s, Host %q", h, p, srv.Listener.Addr(), got.host)
+		}
+	}
+}
+
+// TestLiteralPathBytes: NewRequest_spec's literal form (lease 7(b) Phase B, 2026-12-19; the axiom claims only the path
+// "/leases", coordinator-E #92 7856373158) checked wider, of a path whose bytes are 0x20-0x7e other than '?', '#' and
+// '%' (urlPathPlain): for every such byte b, at a
+// few grammar hosts, NewRequest(m, "http://" + h + "/p" + b + "/q") keeps Host = h and Path, for GET and POST.
+func TestLiteralPathBytes(t *testing.T) {
+	n := 0
+	for b := 0x20; b <= 0x7e; b++ {
+		if b == '?' || b == '#' || b == '%' {
+			continue
+		}
+		p := "/p" + string([]byte{byte(b)}) + "/q"
+		for _, h := range []string{"127.0.0.1:2380", "a:1", "LocalHost:0080", "a-b.c:65536"} {
+			if msg := keeps(h, p); msg != "" {
+				t.Errorf("%q %q: %s", h, p, msg)
+			}
+			n++
+		}
+	}
+	t.Logf("%d (host, path) pairs kept", n)
+}
+
+// TestLiteralPathControlFails: the negative case of NewRequest_spec's literal form: a path with a control byte
+// (0x00-0x1f, 0x7f), which urlPathPlain alone admits, makes NewRequest(m, "http://" + h + path) fail, so no
+// literal form may claim success for a path holding one (the axiom claims only "/leases").
+func TestLiteralPathControlFails(t *testing.T) {
+	for _, b := range append([]int{0x7f}, func() []int {
+		var r []int
+		for i := 0; i < 0x20; i++ {
+			r = append(r, i)
+		}
+		return r
+	}()...) {
+		p := "/p" + string([]byte{byte(b)}) + "/q"
+		for _, m := range []string{"GET", "POST"} {
+			if _, err := http.NewRequest(m, "http://127.0.0.1:2380"+p, nil); err == nil {
+				t.Errorf("%s %q: NewRequest succeeded", m, p)
+			}
+		}
+	}
+}
+
+// TestLiteralLeasesLong (axiom review of http.NewRequest_implOk's literal branch, 2026-12-18): the
+// literal "http://" + h + "/leases" is byte-for-byte urlOf h "/leases" for every grammar host
+// (so the branch adds no Go behaviour beyond the urlOf branch), and keeps Host, Path, an empty
+// RawPath and no headers for long hosts (up to 100000 bytes) and long ports (up to 1000 digits),
+// GET and POST, with a body.
+func TestLiteralLeasesLong(t *testing.T) {
+	rng := rand.New(rand.NewSource(2))
+	hb := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-"
+	for k := 0; k < 300; k++ {
+		hl, pl := 1+rng.Intn(100000), 1+rng.Intn(1000)
+		b := make([]byte, 0, hl+pl+1)
+		for i := 0; i < hl; i++ {
+			b = append(b, hb[rng.Intn(len(hb))])
+		}
+		b = append(b, ':')
+		for i := 0; i < pl; i++ {
+			b = append(b, byte('0'+rng.Intn(10)))
+		}
+		h := string(b)
+		lit := "http://" + h + "/leases"
+		if s := (&url.URL{Scheme: "http", Host: h, Path: "/leases"}).String(); s != lit {
+			t.Fatalf("urlOf differs from the literal for %q", h[:20])
+		}
+		for _, m := range []string{"GET", "POST"} {
+			r, err := http.NewRequest(m, lit, strings.NewReader("x"))
+			if err != nil {
+				t.Fatalf("%s: %v", m, err)
+			}
+			if r.Host != h || r.URL.Host != h || r.URL.Path != "/leases" || r.URL.RawPath != "" ||
+				len(r.Header) != 0 || r.Method != m {
+				t.Fatalf("%s %q: host/path/header not kept", m, h[:20])
+			}
 		}
 	}
 }

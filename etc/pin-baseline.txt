@@ -438,9 +438,6 @@ cs grpc.Server.Serve.wp_proof .SetStatus via trace.isSpan
 cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
 interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
 interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
-dyn leasehttp.RenewHTTP.wp_proof .Error
-dyn leasehttp.RenewHTTP.wp_proof .Is
-dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 cs otelgrpc.NewServerHandler.implOk .AddEvent via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .End via trace.isSpan
 cs otelgrpc.NewServerHandler.implOk .IsRecording via trace.isSpan

@@ -534,7 +534,9 @@ EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
-leasehttp_RenewHTTP:
+# (lease 7(b) Phase B, 2026-12-19) `RenewHTTP` proved, as `TimeToLiveHTTP`, over `ClientDo` (the axiom retired)
+proto_UnmarshalKeepAliveResp: proto_modelOfTyped =LeaseKeepAliveResponse.wp_PbModelUnmarshal pbcodec_Error__Error
+leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalKeepAliveResp =pbLeaseKeepAliveReqC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain fmt_ErrorfPlainB fmt_ErrorfErrsNotB
 # (T5(b), 2026-12-05) `TimeToLiveHTTP` proved at its host's protocol (`notes/ttlhttp-plan.md`), over `ClientDo`
 # and `bytes.NewReader` (trust boundary) and `readResponse`: an exported result until `leaseTimeToLive`'s
 # follower arm uses it
@@ -1601,6 +1603,8 @@ rate_Every: time_Duration__Seconds_ptr
 types_IDFromString: =_root_.Perennial.strconv.wp_ParseUint =_root_.Perennial.strconv.NumError.wp_Error =_root_.Perennial.strconv.NumError.wp_Unwrap
 strings_TrimSuffix:
 fmt_ErrorfPlain: @
+fmt_ErrorfPlainB: @
+fmt_ErrorfErrsNotB: @
 # (prove-smalllibs, 2026-11-20) semver's `New`, `Major`, `Minor` proved over the real code
 semver_v3_New: Version__String
 v3_Version__Major:

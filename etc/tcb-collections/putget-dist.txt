@@ -56,7 +56,7 @@ axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom http.CloseIdleConnections_implOk 8726715961071560642
 axiom http.Flush_implOk 9439776069645015378
-axiom http.NewRequest_implOk 7914634536794086630
+axiom http.NewRequest_implOk 11564108168082660908
 axiom http.ReadAll_any_okP 16867656804290867841
 axiom http.ReadAll_resp_okP 12122850642384671945
 axiom http.RespCloseAny_implOk 1172134293423592607
