@@ -62434,3 +62434,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   holding the compaction bound. Reuse the existing index authority to
   prove that updating this history extends its prior value. The reader
   and writer close the invariant before continuing any Go execution.
+### 2026-12-19, #98 row 5b, publish the key bucket at writeback (zeldovich-codex-1)
+
+- **Specs.** batchTxBuffered.Unlock and backend read-side proof helpers.
+- **Defect.** When a put forces a commit, the caller sees the new logical
+  view only after commit. A reader taking readTx.mu between writeback and
+  commit can already see the new keys.
+- **Change.** Permit a caller with a fraction of the view to borrow the
+  remainder from an invariant for the ghost update at writeback when the
+  visible contents after writeback equal the writer's contents outside
+  hook buckets. Return the view to the caller's invariant before readTx.mu
+  unlocks. Retain the old direct handoff and the existing commit window
+  for other sessions.
