@@ -10,11 +10,13 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Cluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.encoding.json.UnmarshalHashKVRequestPtr
-public import Spec.encoding.json.MarshalHashKVResponsePtr
+public import Spec.encoding.json.MarshalHashKVResponsePtrBytes
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Int64
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ErrLaws
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashErrMsg
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageAny
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVJsonRT
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Pipe
 
 @[expose] public section
@@ -50,21 +52,30 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     (hCluster : EtcdServer.Cluster.spec (GF := GF) (hG := hG))
     (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
     (hUnm : encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG))
-    (hMar : encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG))
+    (hMarB : encoding.json.MarshalHashKVResponsePtr.specBytes (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
     (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hsh : mvcc.api.shapes.law (GF := GF))
-    (hHBR : mvcc.api.hashByRev.law (GF := GF)) :
+    (hHSs : mvcc.api.store.HashStorage.answer (GF := GF) (hG := hG))
+    (hHSw : mvcc.api.watchableStore.HashStorage.answer (GF := GF) (hG := hG)) :
     hashKVHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro _ H a s γ h wi r R γk rd Hproto Hpath
-  iintro #Hpkg #Hh #HR Hbody Hw Hhd Htk0 Hrt
+  intro _ H a s γ h wi r R γk rd Hk Hproto Hpath
+  iintro #Hpkg #Hh #Hsrc #HR Hbody Hw Hhd Htk0 Hrt
+  iunfold hkvAnsSrc at Hsrc
+  have Hadm : ∀ (st : w64) (w : List w8), st ∈ [W64 405, W64 400, W64 412] →
+      ⊢ iprop(⌜w.length < 2 ^ 60⌝ -∗ (H.proto a).resp R γk st w) := by
+    intro st w hst
+    iintro %hl
+    iapply (Hproto.1 R γk st w Hpath hst hl)
   iunfold hkvHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, %Hhs, #Hlgz, #Hsrv⟩
   iunfold hkvSrvOk at Hsrv
   icases Hsrv with ⟨%cl, %cid, %kv, #Hclf, #Hcid, #Hkvf, #Hkv⟩
   ihave %Hshp := hsh.1 kv γ $$ Hkv
-  obtain ⟨kty, kvv, Hkveq, -, -, -, -, -, -, -, -, -, -, hHSc, -⟩ := Hshp
+  obtain ⟨kty, kvv, Hkveq, -⟩ := Hshp
+  ihave %Hans := mvcc.api.KV.HashStorage.answer_of_isMvcc hHSs hHSw kv γ $$ Hkv
+  have hA := Hans kty kvv Hkveq
   ihave #Pmem : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -125,13 +136,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         wp_auto
         wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+          · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
           iexists _; iframe
           ipureintro
-          exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
         (try wp_auto)
         wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
         · iright; iexact Hbody
@@ -158,13 +169,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         (try wp_auto)
         wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+          · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
           iexists _; iframe
           ipureintro
-          exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
         (try wp_auto)
         wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
         · ileft; iexact Hbody
@@ -180,19 +191,21 @@ theorem hashKVHandler.ServeHTTP.wp_proof
       · iframe #
       rw [Hkveq]
       wp_auto
-      wp_apply (hHSc γ) $$ [] as %hsI HhsOk
+      wp_apply (hA γ) $$ [] as %hsI HhsA
       · iframe #
-      iunfold mvcc.api.hashStoreOk at HhsOk
-      icases HhsOk with ⟨%hty, %hvv, %Hhseq, -, #HHBR⟩
+      iunfold mvcc.api.hashStoreAnswer at HhsA
+      icases HhsA with ⟨%hty, %hvv, %Hhseq, #HHBR⟩
       rw [Hhseq]
       wp_auto
-      wp_apply HHBR $$ [] [] [$Htk0 $Hrt] as %kh %cur %herr ⟨Htk0, Hrt, #Herr⟩
-      · ipureintro; exact hHBR
-      · ipureintro; infer_instance
+      ihave #Hau := Hsrc $$ %(hkvReqRev R)
+      iunfold srvApi.auRead at Hau
+      ispecialize HHBR $$ %(hkvReqRev R) %(hkvSample Hk (hkvReqRev R))
+      rw [show (etcdserverpb.hkvDecode 0 R.body).rev = hkvReqRev R from rfl]
+      wp_apply HHBR $$ [$Htk0 $Hrt $Hau] as %kh %cur %herr ⟨Htk0, Hrt, #Herr, Hpost⟩
       cases herr with
       | ok ei =>
         -- `ErrCompacted`, `ErrFutureRev`: logged, `400` of its message
-        ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_error (GoInterface.ok ei) (by simp) $$ Pmv Herr
+        ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_errorShort (GoInterface.ok ei) (by simp) $$ Pmv Herr
         cases Heq
         wp_auto
         wp_apply hZInt64 as %f1 -
@@ -205,17 +218,17 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         wp_apply hWarn hv.lg' _ _ $$ []
         · iframe #
         (try wp_auto)
-        wp_apply HEm as %m
+        wp_apply HEm as %m %Hm
         (try wp_auto)
         wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+          · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
           iexists _; iframe
           ipureintro
-          exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
         (try wp_auto)
         wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
         · ileft; iexact Hbody
@@ -226,7 +239,8 @@ theorem hashKVHandler.ServeHTTP.wp_proof
       wp_auto
       irename «$r0» => Hresp
       irename «$v0» => Hrh
-      wp_apply hMar «$r0_ptr» (DFrac.own 1) _ (DFrac.own 1) _ $$ [$Hresp $Hrh] as %rsl ⟨-, -, %bs, Hrsl⟩
+      ihave #Hbody200 := hkvBodyOk_of_sample Hk R kh cur $$ Hpost
+      wp_apply hMarB «$r0_ptr» (DFrac.own 1) _ (DFrac.own 1) _ $$ [$Hresp $Hrh] as %rsl ⟨-, -, Hrsl⟩
       (try wp_auto)
       -- `w.Header().Set("X-Etcd-Cluster-ID", h.server.Cluster().ID().String())`
       try rw [Hhs]
@@ -252,11 +266,14 @@ theorem hashKVHandler.ServeHTTP.wp_proof
       wp_apply hWrite H _ wi a R γk none [] _ _ (DFrac.own 1) rfl $$ [$Hw Hhd $Hrsl]
         as %n %werr ⟨%k, -, Hw, -⟩
       · isplitr
-        · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+        · imodintro
+          rw [Option.getD_none, List.nil_append, hkvJ.hkvRespJsonV_eq _ _ rfl rfl rfl rfl]
+          iapply (Hproto.2.2.1 R γk _ Hpath)
+          iExactEq Hbody200; rfl
         simp only [http.hdrsReady]
         iexists _; iframe
         ipureintro
-        exact ⟨Hproto.1.2 R _ Hpath (hkv_keys_ok cs2),
+        exact ⟨Hproto.2.1 R _ Hpath (hkv_keys_ok cs2),
           http.respHdrsOk_hdrSet _ _ _ Hrok1 (by decide) (by decide)⟩
       (try wp_auto)
       wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
@@ -287,13 +304,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
           wp_auto
           wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
             iexists _; iframe
             ipureintro
-            exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
           (try wp_auto)
           wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
           · iright; iexact Hbody
@@ -320,13 +337,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
           (try wp_auto)
           wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
             iexists _; iframe
             ipureintro
-            exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
           (try wp_auto)
           wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
           · ileft; iexact Hbody
@@ -342,19 +359,21 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         · iframe #
         rw [Hkveq]
         wp_auto
-        wp_apply (hHSc γ) $$ [] as %hsI HhsOk
+        wp_apply (hA γ) $$ [] as %hsI HhsA
         · iframe #
-        iunfold mvcc.api.hashStoreOk at HhsOk
-        icases HhsOk with ⟨%hty, %hvv, %Hhseq, -, #HHBR⟩
+        iunfold mvcc.api.hashStoreAnswer at HhsA
+        icases HhsA with ⟨%hty, %hvv, %Hhseq, #HHBR⟩
         rw [Hhseq]
         wp_auto
-        wp_apply HHBR $$ [] [] [$Htk0 $Hrt] as %kh %cur %herr ⟨Htk0, Hrt, #Herr⟩
-        · ipureintro; exact hHBR
-        · ipureintro; infer_instance
+        ihave #Hau := Hsrc $$ %(hkvReqRev R)
+        iunfold srvApi.auRead at Hau
+        ispecialize HHBR $$ %(hkvReqRev R) %(hkvSample Hk (hkvReqRev R))
+        rw [show (etcdserverpb.hkvDecode 0 R.body).rev = hkvReqRev R from rfl]
+        wp_apply HHBR $$ [$Htk0 $Hrt $Hau] as %kh %cur %herr ⟨Htk0, Hrt, #Herr, Hpost⟩
         cases herr with
         | ok ei =>
           -- `ErrCompacted`, `ErrFutureRev`: logged, `400` of its message
-          ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_error (GoInterface.ok ei) (by simp) $$ Pmv Herr
+          ihave ⟨%ei', %Heq, #HEm⟩ := mvcc.hashErrOk_errorShort (GoInterface.ok ei) (by simp) $$ Pmv Herr
           cases Heq
           wp_auto
           wp_apply hZInt64 as %f1 -
@@ -367,17 +386,17 @@ theorem hashKVHandler.ServeHTTP.wp_proof
           wp_apply hWarn hv.lg' _ _ $$ []
           · iframe #
           (try wp_auto)
-          wp_apply HEm as %m
+          wp_apply HEm as %m %Hm
           (try wp_auto)
           wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
           · isplitr
-            · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+            · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp; omega
             isplitr
             · ipureintro; decide
             simp only [http.hdrsReady]
             iexists _; iframe
             ipureintro
-            exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+            exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
           (try wp_auto)
           wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
           · ileft; iexact Hbody
@@ -388,7 +407,8 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         wp_auto
         irename «$r0» => Hresp
         irename «$v0» => Hrh
-        wp_apply hMar «$r0_ptr» (DFrac.own 1) _ (DFrac.own 1) _ $$ [$Hresp $Hrh] as %rsl ⟨-, -, %bs, Hrsl⟩
+        ihave #Hbody200 := hkvBodyOk_of_sample Hk R kh cur $$ Hpost
+        wp_apply hMarB «$r0_ptr» (DFrac.own 1) _ (DFrac.own 1) _ $$ [$Hresp $Hrh] as %rsl ⟨-, -, Hrsl⟩
         (try wp_auto)
         -- `w.Header().Set("X-Etcd-Cluster-ID", h.server.Cluster().ID().String())`
         try rw [Hhs]
@@ -414,11 +434,14 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         wp_apply hWrite H _ wi a R γk none [] _ _ (DFrac.own 1) rfl $$ [$Hw Hhd $Hrsl]
           as %n %werr ⟨%k, -, Hw, -⟩
         · isplitr
-          · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+          · imodintro
+            rw [Option.getD_none, List.nil_append, hkvJ.hkvRespJsonV_eq _ _ rfl rfl rfl rfl]
+            iapply (Hproto.2.2.1 R γk _ Hpath)
+            iExactEq Hbody200; rfl
           simp only [http.hdrsReady]
           iexists _; iframe
           ipureintro
-          exact ⟨Hproto.1.2 R _ Hpath (hkv_keys_ok cs2),
+          exact ⟨Hproto.2.1 R _ Hpath (hkv_keys_ok cs2),
             http.respHdrsOk_hdrSet _ _ _ Hrok1 (by decide) (by decide)⟩
         (try wp_auto)
         wp_apply hClose (GoInterface.ok ri) ri R _ rfl $$ [Hbody] as %cerr -
@@ -436,13 +459,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
         wp_apply HECM
         wp_apply hError H _ a R γk _ (W64 412) $$ [$Hw Hhd] as Hw
         · isplitr
-          · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+          · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
           iexists _; iframe
           ipureintro
-          exact ⟨Hproto.1.2 R [] Hpath (by simp), http.respHdrsOk_nil⟩
+          exact ⟨Hproto.2.1 R [] Hpath (by simp), http.respHdrsOk_nil⟩
         (try wp_auto)
         iframe Htk0 Hrt; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
   · -- not a `GET`: `w.Header().Set("Allow", "GET")`, `405`
@@ -451,13 +474,13 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     ihave Hhd := Hhcl $$ Hhm'
     wp_apply hError H _ a R γk $$ [$Hw Hhd] as Hw
     · isplitr
-      · imodintro; iapply (Hproto.1.1 R γk _ _ Hpath (by decide))
+      · imodintro; iapply (Hadm _ _ (by decide)); ipureintro; simp
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]
       iexists _; iframe
       ipureintro
-      refine ⟨Hproto.1.2 R _ Hpath ?_, ?_⟩
+      refine ⟨Hproto.2.1 R _ Hpath ?_, ?_⟩
       · intro kv hkv; simp [http.hdrSet] at hkv; subst hkv
         exact List.mem_map_of_mem (f := http.canonKey)
           (show go!"Allow" ∈ [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"] by decide)

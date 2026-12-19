@@ -100,6 +100,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactNoDup
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ContractLaws
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Defs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ErrLaws
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashErrMsg
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Errorf
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
@@ -116,6 +117,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashCore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashAnswer
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageAny
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRestore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRoTxn
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
