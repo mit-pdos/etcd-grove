@@ -109,11 +109,11 @@ instance maintHashAgree_persistent (H : w64 → w64 → w32 → IProp GF) :
 def etcdDefragSpecV (q : DefragReqC) (Φ : DefragRespC → IProp GF) : IProp GF :=
   iprop(⌜q.uf = []⌝ ∗ ∀ a, Φ a)
 
-/-- At any requested revision, including zero, H describes the hash at
+/-- At any nonnegative requested revision, including zero, H describes the hash at
 the two revisions in the reply. -/
 def etcdHashKVSpecV (H : w64 → w64 → w32 → IProp GF)
     (q : HashKVReqC) (Φ : HashKVRespC → IProp GF) : IProp GF :=
-  iprop(⌜q.uf = []⌝ ∗ ∀ a : HashKVRespC, H a.hashRevision a.compactRevision a.hash -∗ Φ a)
+  iprop(⌜q.uf = [] ∧ 0 ≤ sint.Z q.revision⌝ ∗ ∀ a : HashKVRespC, H a.hashRevision a.compactRevision a.hash -∗ Φ a)
 
 /-- AlarmList uses GET, all members, NONE. This entry grants no right to
 activate or deactivate alarms. CORRUPT is AlarmType 2. -/

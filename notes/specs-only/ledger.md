@@ -62110,3 +62110,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
+
+### 2026-12-19, #98 Maintenance client and hash API agreement (before the revision guard edit)
+
+- **Spec.** `etcdHashKVSpecV` in `dist/MaintWire` and `hashKVCall` in `dist/client/MaintCalls`.
+- **Defect.** We requested an agreement witness even on a negative input. Row 5, A4 in
+  `row5-hash-api.md`, deliberately gives no hash equality at a negative revision. The handler
+  passes the requested revision to MVCC. The client never needs this stronger contract.
+- **Evidence.** `examples/etcd/dist/client/maint.go` calls HashKV first with zero. The next request
+  is zero or a remainder modulo the unsigned value of a positive signed revision plus one. This
+  divisor is at most 2^63, even at MaxInt64, so the remainder is a nonnegative signed revision.
+- **Decision.** Require a nonnegative requested revision at the client call and RPC contract.
+  Establish that fact at the call sites. The reply still supplies H at its returned hash revision
+  and compaction revision. No change to the workload's precondition or registration axioms.

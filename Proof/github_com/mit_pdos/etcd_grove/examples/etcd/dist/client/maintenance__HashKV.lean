@@ -30,7 +30,7 @@ theorem maintenance.HashKV.wp_proof (Member : GoString → IProp GF)
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG))
     (wp_Close : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)) :
     hashKVCall (maintenanceReceiver Member) H := by
-  intro mp ep ctx cd rev
+  intro mp ep ctx cd rev hrev
   wp_start as ⟨Hlt, #Hrec, #Hctx, #Hce⟩
   iunfold maintenanceReceiver at Hrec
   icases Hrec with ⟨%cl, %main, #Ho, #Hep, #Hready, #Hmain, #Hmember⟩
@@ -61,7 +61,7 @@ theorem maintenance.HashKV.wp_proof (Member : GoString → IProp GF)
       unfold maintSpecMd etcdHashKVSpecV
       isplitr
       · isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, hrev⟩
         iintro %m Hm
         iexact Hm
       iintro !> %_

@@ -42,6 +42,7 @@ abbrev defragmentCall (R : Loc → GoString → IProp GF) : Prop :=
 
 abbrev hashKVCall (R : Loc → GoString → IProp GF) (H : w64 → w64 → w32 → IProp GF) : Prop :=
   ∀ (mp : Loc) (ep : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (rev : w64),
+  0 ≤ sint.Z rev →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       R mp ep ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
     (App (App (App (Val (mp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!

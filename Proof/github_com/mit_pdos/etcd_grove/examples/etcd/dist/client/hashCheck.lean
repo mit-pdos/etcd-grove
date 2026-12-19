@@ -97,7 +97,7 @@ theorem hashCheck.wp_proof
   wp_method_call
   (try wp_call)
   (try wp_auto)
-  wp_apply wp_HashKV mp ep ctx cd (W64 0) $$ [$Hlt $Pcli $Hr $Hctx $Hce] as %fst %err ⟨Hlt, Hres⟩
+  wp_apply wp_HashKV mp ep ctx cd (W64 0) (by decide) $$ [$Hlt $Pcli $Hr $Hctx $Hce] as %fst %err ⟨Hlt, Hres⟩
   wp_apply Hcancel
   icases Hres with (⟨%He, %r, %c, %x, #Hrev, -, -, -⟩ | %Hfail)
   rotate_left
@@ -108,9 +108,9 @@ theorem hashCheck.wp_proof
     iapply HΦ; iframe Hlt
   subst err
   (try wp_auto)
-  -- The chosen revision can be zero. Only a nonzero divisor is needed.
+  -- Even when r is MaxInt64, the unsigned divisor is at most 2^63.
   wp_bind (If _ _ _)
-  iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ rev : w64, rev_ptr ↦ rev)) $$ [cur rev]
+  iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ rev : w64, rev_ptr ↦ rev ∗ ⌜0 ≤ sint.Z rev⌝)) $$ [cur rev]
   · wp_if_destruct
     · wp_apply wp_Random as %rand -
       (try wp_auto)
@@ -118,9 +118,16 @@ theorem hashCheck.wp_proof
       wp_auto
       isplitr; · ipureintro; rfl
       iexists _; iframe
+      ipureintro
+      have hu : (rand % (r + W64 1)).toNat < (r + W64 1).toNat := by
+        rw [BitVec.toNat_umod]
+        exact Nat.mod_lt _ (by word)
+      have hs : (r + W64 1).toNat ≤ 2 ^ 63 := by word
+      word
     · isplitr; · ipureintro; trivial
       iexists _; iframe
-  iintro %v ⟨%hv, %rv, rev⟩
+      ipureintro; decide
+  iintro %v ⟨%hv, %rv, rev, %hrv⟩
   subst v
   (try wp_auto)
   unfold slice.forRange
@@ -178,7 +185,7 @@ theorem hashCheck.wp_proof
     icases Hcli with ⟨%m, #Hm, #Hrm⟩
     wp_method_call
     (try wp_auto)
-    wp_apply wp_HashKV m a ctx' cd' rv $$ [$Hlt $Pcli $Hrm $Hctx' $Hce'] as %resp %e ⟨Hlt, Hres⟩
+    wp_apply wp_HashKV m a ctx' cd' rv hrv $$ [$Hlt $Pcli $Hrm $Hctx' $Hce'] as %resp %e ⟨Hlt, Hres⟩
     wp_apply Hcancel'
     icases Hres with (⟨%He, %rr, %cc, %xx, #Hrr, #Hcc, #Hxx, Hok⟩ | %Hfail)
     rotate_left
