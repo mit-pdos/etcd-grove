@@ -63309,3 +63309,18 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   mixed and list crash theorems. Keep the original deployment and environment
   assumptions unchanged. Transitive fingerprint changes require review
   before landing. No baseline or axiom edits here.
+
+### 2026-12-19, #98 direct Maintenance clients and the deployment flag (zeldovich-codex-1)
+
+The direct machines invoke RunMaint, RunPutGet and RunDurable on the
+members' addresses. None dispatches the workloads named in the deployment or
+enables auth. The server checks the entire deployment. ConfigOf copies Auth,
+but serverConfig installs the same simple provider in either case, as witnessed
+by memberCfg. Separate the input's client fields from the protocol chosen for
+the disk laws at member_crash_boot_R_any_at and clusterStartDCC_R_lx_at.
+Keep their old signatures as specializations. Carry the actual input to
+deploymentLit, MainDeploymentLogger and MainLogger. Use a proof-only index
+with empty workloads and auth disabled for the direct clients, keeping members,
+token and all physical configuration fields. Prove the same direct-client
+safety claim for either value of the deployment flag. No change to Go,
+TopLevelRobustness, trusted definitions, assumptions, or trust records.
