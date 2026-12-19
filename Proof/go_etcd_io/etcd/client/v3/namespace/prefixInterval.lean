@@ -30,7 +30,7 @@ theorem take_succ_append_get (p R : List w8) (k : Nat) (hk : k < p.length) :
   simp
 
 /-- The loop's index moved down: the bytes after `i - 1` are those after `i` and `i`'s. -/
-theorem idx_eq (i : w64) (j : Nat) (hi0 : 0 ≤ sint.Z i) (h : sint.Z (i - W64 1) < j)
+theorem prefixInterval_idx_eq (i : w64) (j : Nat) (hi0 : 0 ≤ sint.Z i) (h : sint.Z (i - W64 1) < j)
     (hj : sint.nat i ≥ j) : j = sint.nat i := by
   word
 
@@ -175,7 +175,7 @@ theorem prefixInterval.wp_proof : prefixInterval.spec (GF := GF) (hG := hG) := b
           intro j hj x hx
           rcases Nat.lt_or_ge (sint.nat i) j with hj' | hj'
           · exact Hi.2.2 j (by word) x hx
-          · have : j = sint.nat i := idx_eq i j hi0 hj hj'
+          · have : j = sint.nat i := prefixInterval_idx_eq i j hi0 hj hj'
             subst this
             rw [hb] at hx
             cases hx
