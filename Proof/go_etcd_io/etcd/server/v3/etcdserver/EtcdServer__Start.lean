@@ -108,7 +108,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
-  icases Hvd with ⟨#HrdA, #HrdN, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -, -, -, -, -, -, -, -, -, -,
+  icases Hvd with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -, -, -, -, -, -, -, -, -, -,
     #Hstpf, #Hstpc, -⟩
   -- (premise-fixes-6) the server's logger a zap logger (the monitors' and `adjustTicks`'s)
   ihave #HlgOk : srvLoggerOk s $$ []
@@ -241,7 +241,12 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   · iPkgInit
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init; iexact Hctxp
-  ihave #HrdN' : isReadNotify vd.read γr $$ []
+  ihave #Hrd2 := Hrd
+  iunfold isServerReadM at Hrd2
+  icases Hrd2 with ⟨%vd2, #Hvd2⟩
+  iunfold srvReadFieldsAtM at Hvd2
+  icases Hvd2 with ⟨#HrdA, #HrdN, -⟩
+  ihave #HrdN' : isReadNotify vd2.read γr $$ []
   · iExactEq HrdN; rfl
   ihave HresKC : iprop((⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvPeriodicOk s R ∗ R ∗
         srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv) ∗
@@ -260,7 +265,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     subst Hrkeq
     isplitl [Hlg₁ Hlm₁ HT₁ Hrr Hbe]
     · iright
-      iexists iprop(srvLgReader s ∗ T₁ ∗ readReader vd.read γr)
+      iexists iprop(srvLgReader s ∗ T₁ ∗ readReader vd2.read γr)
       iframe Hlm₁ Hbe
       isplitr
       · iunfold srvPeriodicOk
@@ -268,12 +273,12 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
         isplitr
         · iexact Hcf
         iintro !> %Φ !> HR HΦ
-        icases HL₁ $$ %(readReader vd.read γr) with ⟨#HH, #HP⟩
-        ihave #HRd' := HRd $$ %vd.read Hrk HrdN'
-        wp_apply (hPC (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ readReader vd.read γr)) cm hz) $$ [HR]
+        icases HL₁ $$ %(readReader vd2.read γr) with ⟨#HH, #HP⟩
+        ihave #HRd' := HRd $$ %vd2.read Hrk HrdN'
+        wp_apply (hPC (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ readReader vd2.read γr)) cm hz) $$ [HR]
           as %e HR
-        · iframe #; iexact HR
-        iapply HΦ; iexact HR
+        · iframe #; iExactEq HR; rfl
+        iapply HΦ; iExactEq HR; rfl
       iframe Hlg₁ HT₁ Hrr
     · iright
       iexists iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ T₂ ∗ True)
@@ -287,11 +292,9 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
         icases HL₂ $$ %(iprop(True) : IProp GF) with ⟨#HH, #HP⟩
         wp_apply (hCHC (vocabTok V iprop(srvLgReader s ∗ T₂ ∗ True)) cm hz) $$ [Hcr HR]
           as ⟨Hcr, HR⟩
-        · iframe #; iframe Hcr; iexact HR
-        iapply HΦ; iframe Hcr; iexact HR
+        · iframe #; iframe Hcr; iExactEq HR; rfl
+        iapply HΦ; iframe Hcr; iExactEq HR; rfl
       iframe Hcr Hlg₂ HT₂
-      isplitr
-      · itrivial
       iexists tch; iexact Hcht
   icases HresKC with ⟨HresK, HresC⟩
   wp_apply wp_GoAttach_tok hGA s γg _ iprop(⌜tcc = W64 0⌝ ∨ ∃ R : IProp GF, srvPeriodicOk s R ∗ R ∗
