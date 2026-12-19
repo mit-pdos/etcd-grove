@@ -95,7 +95,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
       (fun L hl _ => X04.create c d bl i a L hl)
       (X04.walHandover c d bl i a (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))
       (fun _ _ _ => rfl) rfl crashCoreF_law_holds (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl)
-      (H.snapSel π bl c d i hx)
+      (H.snapSel π bl c d i hx) H.checks
   exact X04.hypsSelW c d bl i a rfl Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i a hname,
      X04.restTransferD c d bl i a hname,
