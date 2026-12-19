@@ -69,7 +69,10 @@ theorem memberGuarded_built (π : NetProtoGS) (a : Inputs) :
 variable [π : NetProtoGS]
 
 /-- Law (6) for both constructors at the same member. -/
-theorem start_guarded (a : Inputs) (lm : lease.Mode) :
+theorem start_guarded (a : Inputs) (lm : lease.Mode)
+    -- (#99 walx, 2026-12-19) `CompactHashCheck`'s spec (`Start` with the pool, the restart row's)
+    (hCHC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF)) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm := by
   intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -85,7 +88,7 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode) :
     · iexact Hb
     iframe Hhigh Hcap
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-    (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
+    (memberIdD d i) lm (hCHC L) hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
   iframe Hhigh Hcap

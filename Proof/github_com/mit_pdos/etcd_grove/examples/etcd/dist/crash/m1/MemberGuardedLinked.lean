@@ -69,6 +69,8 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
       ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
         ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
           CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    (hCHC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm := by
   have hname := memberNameD_len d i Hd
@@ -88,7 +90,7 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     fr := fresh_withBuilt R B c d bl i
       (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds lm)
     newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCC hPeers hStore hf
-    start := start_guarded c d bl i a lm }
+    start := start_guarded c d bl i a lm hCHC }
 
 /-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
@@ -108,9 +110,11 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
       ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
         ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
           CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    (hCHC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
-  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCC hPeers hStore hf
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCC hPeers hStore hCHC hf
 
 end X04
 
