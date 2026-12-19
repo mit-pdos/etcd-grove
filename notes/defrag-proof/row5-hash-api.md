@@ -670,3 +670,31 @@ incoming job token's revision. Use this on the first batch at `prev`. The
 remaining queue change must justify that lower bound whenever a hash can be
 stored. The resumed branch already passes false. The hash loop must still
 retain the keep map and prove the running digest tracks the scanned prefix.
+
+### Queue and scheduled digest proved (2026-12-19, #98)
+
+`updateCompactRev` returns the incoming queue and the fields to enqueue the
+job. Its caller gets the compaction right back after it supplies the new
+queue. On the ordinary path the incoming bound equals `prev`. On resume the
+bound is already the target and the cache flag is false. Cancellation passes
+the token on at the target. A running job retains the incoming bound through
+both `Keep` calls and the first `sess_open`. The first physical cut is at
+`prev` for a cacheable job. Later batches open at the target revision.
+
+The two loops now keep one hasher and a list of the visited pairs. Inside a
+batch the digest covers the earlier batches and the first `n` pairs returned
+by this range read. The inner loop proves that it exhausted the batch. On
+success `compactionDigest` carries both revisions and the checksum of those
+pairs. Each pair belongs to the job's certified log, even if the log grew
+between batches. Cacheable jobs also prove `kvHashParams` for the actual
+map and flag chosen by the primary or fallback `Keep` call.
+
+The remaining gap is coverage. Membership alone allows missing or repeated
+entries. For the real backend use `HinputCut` on the first batch and the
+exact range result to split the cut into a visited prefix and an unread
+suffix. Preserve the unread part up through the target revision across
+unlock by using the job cursor. Deletions behind the cursor and appends
+above the target do not affect it. A short final batch should leave only
+entries above the target, enabling `kvHashBytes_prefix_hashOfLog`. The
+current `compact` proof receives `Hdigest` but the hash storage guard still
+needs to carry the resulting certificate to readers.

@@ -397,13 +397,14 @@ def sessTrk (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend
 cursor (`jcv`: the last job's, before its first batch, then its own), at the job's revision `c₁`
 (the records' compaction revision at least `c₁`, `cmpLb`) and cursor `pc` (`⟨0, 0⟩` at the first
 batch). Keep the pre-advance cut for the hasher. On the first batch the
-previous job can have a lower revision than the new one. -/
+incoming queue bounds the cut at `cin`. Later batches use the job revision. -/
 theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : CmpRecs)
     (X : backend.VData) (jcv : Int × Rev) (c₁ : Int) (pc : Rev)
+    (cin : Int) (hL : 0 < L.length) (hin : jcv.1 ≤ cin) (hout : cin ≤ c₁)
     (h : jcv.1 ≤ c₁ ∧ (pc = ⟨W64 0, W64 0⟩ ∨ jcv = (c₁, pc))) :
     cmpRest (GF := GF) γ L m rc X ∗ jobCur γ jcv ∗ cmpLb γ c₁ ⊢
-      ⌜∀ d, γ.kb = some d → d.cm = true → ∀ c, jcv.1 ≤ c → c < L.length →
-        ∃ ents, entsCutAt L c ents ∧ ∀ k, snap.physLookup m X k = (bucketOfEnts ents).lookup k⌝ ∗
+      ⌜∀ d, γ.kb = some d → d.cm = true →
+        ∃ ents, entsCutAt L cin ents ∧ ∀ k, snap.physLookup m X k = (bucketOfEnts ents).lookup k⌝ ∗
       sessTrk γ L m rc X (c₁, pc) := by
   unfold cmpRest jobCur cmpLb sessTrk
   cases hk : γ.kb with
@@ -423,12 +424,15 @@ theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : C
   iintro ⟨⟨Hr, Hl, %jc, Hj, %Hok⟩, Hj', #Hlb, %h1⟩
   ihave %Heq := ghostVar_agree γ.jc _ _ _ _ $$ Hj Hj'
   subst Heq
+  ihave %Hle := monoNatLbOwn_valid γ.rcl _ _ _ $$ Hl Hlb
+  have hbound : c₁ ≤ rc.crev := by
+    have := Hle.2; unfold crevN at this; omega
   isplitr
   · ipureintro
-    intro _ _ _ c hle hlt
+    intro _ _ _
+    have hlt := (snap.cmpOk_crev Hok hL).2
     obtain ⟨ents, -, hB, -, -, -, -, hj0, -, -, hjcut⟩ := Hok
-    exact ⟨ents, snap.entsCutAt_mono hb hj0 hle hlt hjcut, hB⟩
-  ihave %Hle := monoNatLbOwn_valid γ.rcl _ _ _ $$ Hl Hlb
+    exact ⟨ents, snap.entsCutAt_mono hb hj0 hin (by omega) hjcut, hB⟩
   ihave ⟨Hjj, -⟩ := ghostVar_join_halves γ.jc jc jc $$ [Hj Hj']
   · iframe Hj Hj'
   iframe Hr Hl
@@ -437,9 +441,7 @@ theorem sess_open (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (rc : C
   ipureintro
   rcases h with ⟨h01, rfl | heq⟩
   · obtain ⟨c₀, p₀⟩ := jc
-    have hc : c₁ ≤ rc.crev := by
-      have := Hle.2; unfold crevN at this; omega
-    exact snap.cmpOk_start hb Hok h01 hc
+    exact snap.cmpOk_start hb Hok h01 hbound
   · rw [heq] at Hok; exact Hok
 
 /-- **The session's steps**: a pure step of the cut. -/

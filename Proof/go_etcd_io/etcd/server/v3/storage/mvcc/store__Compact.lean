@@ -81,8 +81,9 @@ theorem mvcc.store.Compact.loanCore_proof
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
     · inext; iunfold mvcc.muInv; iexists (sint.Z rev); iframe Hwr; iexact Hmu
     (try wp_auto)
-    icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o', Hfs, Hq, Hrclose⟩
-    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' htr) $$ [$Hjob $Hq $Htrc $Hfs]
+    icases Hright with ⟨%o', Hfs, Hq, Hrclose⟩
+    have hprev : c' = sint.Z prev := by rw [Hprev]; word
+    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' c' htr Hle0 (fun _ => hprev)) $$ [$Hjob $Hq $Htrc $Hfs]
       as %ch' ⟨#Hch', Hq, Htrc, Hfs⟩
     ihave Hright := Hrclose $$ Hfs Hq
     (try wp_auto)

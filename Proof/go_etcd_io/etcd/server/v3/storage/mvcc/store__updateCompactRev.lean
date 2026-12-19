@@ -444,15 +444,18 @@ theorem mvcc.store.updateCompactRev.wp_loan
         isplitr
         · iexact HpermR
         ipureintro; omega
-      ihave Hq := mvcc.compactQueue_mono γ c' (sint.Z rev) (by omega) $$ Hq
+      -- Only the metadata has advanced. The FIFO still ends at the previous job.
       isplitl [Hcr Hq Hcur Hfb Hfidx Hfsch Hfstop Hfrst Hstc Htok]
-      · iapply (mvcc.compactRightR_iff s γ _).2
-        iframe Hcr Hq
+      · iexists ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩
+        iframe Hq
+        isplitl [Hcur Hfb Hfidx Hfsch Hfstop Hfrst]
+        · iunfold mvcc.fieldShareAt; simp only [named]; iframe Hcur Hfrst Hph0
+          iunfold mvcc.storeFields; simp only [named]; iframe Hfb Hfidx Hfsch Hfstop
+        iintro Hfields Hnext
+        iapply (mvcc.compactRightR_iff s γ _).2
+        iframe Hcr Hnext
         iexists ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩
-        iframe Hsc Hstc Htok Hstop
-        iunfold mvcc.fieldShareAt; simp only [named]; iframe Hcur Hfrst Hph0
-        iunfold mvcc.storeFields; simp only [named]; iframe Hfb Hfidx Hfsch Hfstop
-
+        iframe Hfields Hsc Hstc Htok Hstop
       iframe HPost
       isplitr [Hlag]
       · iunfold mvcc.compactJobPre

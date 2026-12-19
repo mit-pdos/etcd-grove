@@ -76,8 +76,9 @@ theorem mvcc.store.compactLockfree.wp_atShare (q : Qp)
     (try wp_auto)
     wp_apply h2 as %t ⟨%Ht, Htrc⟩
     (try wp_auto)
-    icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o', Hfs, Hq, Hrclose⟩
-    wp_apply (h3 s γ t rev prev false true mvcc.q8 o' Ht) $$ [$Hjob $Hq $Htrc $Hfs]
+    icases Hright with ⟨%o', Hfs, Hq, Hrclose⟩
+    wp_apply (h3 s γ t rev prev false true mvcc.q8 o' (sint.Z rev) Ht
+      (Int.le_refl _) (by simp)) $$ [$Hjob $Hq $Htrc $Hfs]
       as %ch' ⟨#Hch', Hq, -, Hfs⟩
     ihave Hright := Hrclose $$ Hfs Hq
     (try wp_auto)

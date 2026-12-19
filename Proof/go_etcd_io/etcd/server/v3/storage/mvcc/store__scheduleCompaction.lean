@@ -196,6 +196,36 @@ theorem mvcc.sc_mem (log ilog : mvcc.Log) (rev : w64) (hrev : sint.Z rev < log.l
     · simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hr']
   exact ⟨r', i, ch, hrz, by rw [hget]; exact hi, by rw [hk, ← hk']⟩
 
+omit [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics clockExt] [ClockSemOk]
+  [HasExt clockExt] go_gctx in
+/-- Appends between two batches cannot change the key or the value of
+an entry at or below the job's revision. -/
+theorem mvcc.compactionReads_batch (log ilog : mvcc.Log) (rev : w64)
+    (hb : mvcc.LogB log) (hi : mvcc.LogB ilog) (hr : sint.Z rev < log.length)
+    (hp : log <+: ilog ∨ ilog <+: log) (L : List (GoString × GoString))
+    (hm : ∀ p ∈ L, (mvcc.bucketMap ilog).lookup p.1 = some p.2)
+    (hk : ∀ p ∈ L, ∃ (r : mvcc.Rev) (t : Bool), p.1 = mvcc.revBytes r t ∧
+      0 ≤ sint.Z r.main ∧ 0 ≤ sint.Z r.sub ∧ sint.Z r.main ≤ sint.Z rev) :
+    mvcc.compactionReads log (sint.Z rev) L := by
+  intro p h
+  have hmem := (mvcc.bucketMap_lookup_iff ilog hi.1 hi.2 p.1 p.2).mp (hm p h)
+  rw [mvcc.bucketOf_logEnts, List.mem_map] at hmem
+  obtain ⟨e, he, heq⟩ := hmem
+  obtain ⟨r, t, hkey, _, _, hle⟩ := hk p h
+  have hpair : e.pair = p := heq
+  have hrev : e.rev = r := (mvcc.revBytes_inj e.rev r e.tomb t
+    (calc mvcc.revBytes e.rev e.tomb = p.1 := congrArg Prod.fst hpair
+          _ = _ := hkey)).2
+  rw [← hrev] at hle
+  refine ⟨e, ?_, hpair, hle⟩
+  rcases hp with ⟨tail, rfl⟩ | ⟨tail, rfl⟩
+  · obtain ⟨xs, hxs, hlate⟩ := mvcc.logEnts_append_later log tail hi
+    rw [hxs, List.mem_append] at he
+    exact he.resolve_right (fun h => by have := hlate e h; omega)
+  · obtain ⟨xs, hxs, _⟩ := mvcc.logEnts_append_later ilog tail hb
+    rw [hxs]
+    exact List.mem_append_left _ he
+
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem mvcc.store.scheduleCompaction.wp_proof
@@ -217,7 +247,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     (h16 : time.Time.Unix.spec (GF := GF) (hG := hG))
     (h17 : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG)) :
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) := by
-  intro s γ rev prev q o
+  intro s γ rev prev q o cq cache hq hcache
   wp_start as ⟨#Hjob, Hfs, #Hstopch, Htok⟩
   imod machineClockLb_min with #Hmclk
   iunfold mvcc.compactJobPre at Hjob
@@ -279,18 +309,21 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave Hkn : mvcc.idxKnows γ.idx (.cert log) $$ []
   · rw [mvcc.idxKnows_cert]; iframe #
   wp_apply (h17 ti γ.idx (.cert log) rev false _ c') $$ [$HslotR $Htok $Hkn]
-    as %hk0 ⟨HslotR, Hkn, Htok, %K0, Hhk, -⟩
+    as %hk0 ⟨HslotR, Hkn, Htok, %K0, Hhk, %hK0⟩
   · iframe #; ipureintro; intro h; cases h
   (try wp_auto)
-  wp_apply (wp_map_len hk0 K0 (DFrac.own 1)) $$ [$Hhk] as Hhk
+  have hkrev : mvcc.keepOfIs K0 log rev := hK0 ⟨Int.le_trans hc' hq, Hrev⟩
+  wp_apply (wp_map_len_lt hk0 K0 (DFrac.own 1)) $$ [$Hhk] as ⟨Hhk, %Hsz⟩
   wp_join iprop(∃ (hk : GoMap) (Kh : GMap Revision Unit) (eb : Bool), hashKeep_ptr ↦ hk ∗
-      ownMap hk (DFrac.own 1) Kh ∗ exactKeep_ptr ↦ eb ∗ mvcc.idxReader ti γ.idx ∗
+      ownMap hk (DFrac.own 1) Kh ∗ exactKeep_ptr ↦ eb ∗
+      ⌜cache = true → mvcc.hashKeepIs Kh eb (mvcc.hashKeep log (sint.Z prev) (sint.Z rev))
+        (mvcc.hashFilt log (sint.Z prev) (sint.Z rev))⌝ ∗ mvcc.idxReader ti γ.idx ∗
       mvcc.idxKnows γ.idx (.cert log) ∗ mvcc.idxLevelUB false γ.idx 1 c' ∗
       prevCompactRev_ptr ↦ prev ∗ s_ptr ↦ s ∗
       (s.[store, go!"kvindex"] ↦{DFrac.own q}
         (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) : IProp GF)) at next
     with [hashKeep exactKeep Hhk HslotR Hkn Htok prevCompactRev s Hfidx]
-    as ⟨%hk, %Kh, %eb, hashKeep, Hhk, exactKeep, HslotR, Hkn, Htok, prevCompactRev, s, Hfidx⟩
+    as ⟨%hk, %Kh, %eb, hashKeep, Hhk, exactKeep, %Hfilter, HslotR, Hkn, Htok, prevCompactRev, s, Hfidx⟩
   · wp_if_destruct
     all_goals (try wp_auto)
     all_goals (try wp_if_destruct)
@@ -298,15 +331,27 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     all_goals (try wp_if_destruct)
     all_goals (try wp_auto)
     all_goals (try wp_join_done)
-    all_goals (try (iexists hk0, K0, false; iframe; done))
+    all_goals (try (iexists hk0, K0, false; iframe; ipureintro; intro _
+                    apply mvcc.hashKeepIs.primary hkrev
+                    intro he
+                    word))
     all_goals
       iclear Hhk
       wp_apply (h17 ti γ.idx (.cert log) prev false _ c') $$ [$HslotR $Htok $Hkn]
-        as %hk2 ⟨HslotR, Hkn, Htok, %K2, Hhk, -⟩
+        as %hk2 ⟨HslotR, Hkn, Htok, %K2, Hhk, %hK2⟩
       all_goals (try (iframe #; ipureintro; intro h; cases h))
       (try wp_auto)
       (try wp_join_done)
-      (try (iexists hk2, K2, true; iframe))
+      iexists hk2, K2, true
+      iframe
+      ipureintro
+      intro hcacheable
+      have he : K0.size = 0 := by word
+      have hp : 0 < sint.Z prev := by word
+      have hc := hcache hcacheable
+      exact mvcc.hashKeepIs.fallback hkrev he hp (hK2 ⟨by omega, by omega, by
+        change sint.Z prev < log.length
+        omega⟩)
   -- the slot back, the compactor's token as such
   imod mvcc.idxJobSlot_give γ _ $$ Hjslot HslotR Hgv Hlc2 with Hkey
   iclear Hkn
@@ -316,7 +361,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_apply h0 ti γ.idx rev log c' $$ [$Htok] as %keep ⟨Htok, %A, Hkeep, %HA⟩
-  · iframe #; ipureintro; exact ⟨hc', Hrev.1, Hrev.2⟩
+  · iframe #; ipureintro; exact ⟨Int.le_trans hc' hq, Hrev.1, Hrev.2⟩
   (try wp_auto)
   iunfold histSpec at HIdx HPause HTot
   iunfold counterSpec at HKeys
@@ -336,13 +381,14 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave #HcfgS := Hcfg
   iStructNamedSuffix HcfgS "C"
   (try wp_auto)
-  wp_apply h3 as %hv ⟨Hok, %Hhv⟩
+  wp_apply h3 as %hv0 ⟨Hok, %Hhv0⟩
   (try wp_auto)
-  -- `h.exactKeep = exactKeep`: the hasher with the flag set (`kvHasherOk` reads only its `hash`)
-  ihave Hok : mvcc.kvHasherOk ({ hv with exactKeep' := eb } : kvHasher) $$ [Hok]
-  · iunfold mvcc.kvHasherOk; iexists []; iExactEq Hok; rfl
-  have Hhv : ({ hv with exactKeep' := eb } : kvHasher).keep' = hk := Hhv.2.2
-  generalize ({ hv with exactKeep' := eb } : kvHasher) = hv at Hhv ⊢
+  -- The exactKeep assignment leaves the digest empty. The same hasher
+  -- and keep map are used in every batch, including the last short one.
+  ihave Hok : mvcc.kvHasherAt ({ hv0 with exactKeep' := eb } : kvHasher) [] $$ [Hok]
+  · iExactEq Hok; rfl
+  generalize hinitHv : ({ hv0 with exactKeep' := eb } : kvHasher) = hv at ⊢
+  have Hhv : hv.keep' = hk := by rw [← hinitHv]; exact Hhv0.2.2
   wp_apply wp_slice_make2 (V := w8) (W64 17) as %lastS ⟨HlastS, HlastC⟩
   · ipureintro; decide
   (try wp_auto)
@@ -355,29 +401,44 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   ihave #Hc2 := Hcert
   iunfold mvcc.idxCert at Hc2
   icases Hc2 with ⟨-, %Hlwf, -⟩
+  have Hparams : cache = true → mvcc.kvHashParams hv Kh (sint.Z prev) (sint.Z rev)
+      (mvcc.hashKeep log (sint.Z prev) (sint.Z rev)) (mvcc.hashFilt log (sint.Z prev) (sint.Z rev)) := by
+    intro hc
+    rw [← hinitHv]
+    exact mvcc.hashKeepIs.params (Hfilter hc) Hhv0.1 Hhv0.2.1 (L := log) ⟨Hlwf.2.1, Hlwf.2.2⟩
+      (by rwa [← hcache hc]) Hrev.2
   have Hrz : sint.Z rev < 2 ^ 63 - 1 := by have := Hrev.2; have := Hlwf.2.1; omega
   irename «end» => endP
+  -- A hash destined for the cache must start at the previous cut. On resume
+  -- the queue can already be past prev, but the caller never caches this job.
+  let initialCut := if cache then sint.Z prev else cq
+  have hinit : initialCut = cq := by
+    unfold initialCut
+    split
+    · exact (hcache ‹cache = true›).symm
+    · rfl
   -- the batches
   -- `D`: the keys deleted so far (item 8): distinct keys of the job's space, below the cursor
-  ihave HI : iprop(∃ (lst : GoSlice) (bs : List w8) (kc : w64) (hv' : kvHasher) (D : List GoString),
+  ihave HI : iprop(∃ (lst : GoSlice) (bs : List w8) (kc : w64) (seen : List (GoString × GoString)) (D : List GoString),
       "last" ∷ last_ptr ↦ lst ∗ "HlastS" ∷ lst ↦* bs ∗ "HlastC" ∷ ownSliceCap w8 lst (DFrac.own 1) ∗
       "%Hbs" ∷ ⌜bs.length = 17⌝ ∗ "keyCompactions" ∷ keyCompactions_ptr ↦ kc ∗
-      "h" ∷ (h_ptr ↦ hv' ∗ mvcc.kvHasherOk hv' ∗ ⌜hv'.keep' = hk⌝) ∗
+      "h" ∷ (h_ptr ↦ hv ∗ mvcc.kvHasherAt hv (mvcc.kvHashBytes hv Kh seen)) ∗
+      "%Hseen" ∷ ⌜mvcc.compactionReads log (sint.Z rev) seen⌝ ∗
       "%HD" ∷ ⌜sint.Z kc = D.length ∧ D.Nodup ∧
         ∀ k ∈ D, mvcc.sc_space log (sint.Z rev) k ∧ go.GoStringLt k bs⌝ ∗
       -- (the snapshot image's tracking) the job's half of the cursor: the last job's before the
       -- first batch (`bs` the zeros), the job's own at `bs` after
       "Hjc" ∷ (∃ jcv : Int × mvcc.Rev, mvcc.jobCur γ jcv ∗
-        ⌜jcv.1 ≤ sint.Z rev ∧ (bs = List.replicate 17 (W8 0) ∨
+        ⌜jcv.1 ≤ sint.Z rev ∧ ((bs = List.replicate 17 (W8 0) ∧ jcv.1 ≤ initialCut) ∨
           (jcv.1 = sint.Z rev ∧ mvcc.snap.bsCur bs jcv.2))⌝))
     $$ [last HlastS HlastC keyCompactions h Hok Hjc0]
-  · iexists lastS, _, W64 0, hv, []
+  · iexists lastS, _, W64 0, [], []
     simp only [named]
     iframe
     ipureintro
-    refine ⟨by simp, Hhv, by simp, Hjc0, Or.inl rfl⟩
+    refine ⟨by simp, by simp [mvcc.compactionReads], by simp, Int.le_trans Hjc0 hq, Or.inl ⟨rfl, by rwa [hinit]⟩⟩
   wp_for HI
-  (try simp only [decide_true, ↓reduceIte])
+  (try wp_auto)
   wp_apply +noauto (time.wp_Now _) $$ [$Hmclk] as %tst -
   -- (question 5's core stage) a receipt for the session's write-back token
   wp_take_receipt as Hr1
@@ -437,12 +498,15 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     $$ [HMWf Hv0]
   · iframe HMWf Hv0
   icases Hjc with ⟨%jcv, Hjc, %Hjcv⟩
-  obtain ⟨pc, hpc, hopen⟩ : ∃ pc : mvcc.Rev, mvcc.snap.bsCur bs pc ∧
+  obtain ⟨pc, cin, hpc, hin, hout, hphase, hopen⟩ : ∃ (pc : mvcc.Rev) (cin : Int),
+      mvcc.snap.bsCur bs pc ∧ jcv.1 ≤ cin ∧ cin ≤ sint.Z rev ∧
+      ((cin = initialCut ∧ bs = List.replicate 17 (W8 0)) ∨ (cin = sint.Z rev ∧ jcv.1 = sint.Z rev)) ∧
       (jcv.1 ≤ sint.Z rev ∧ (pc = ⟨W64 0, W64 0⟩ ∨ jcv = (sint.Z rev, pc))) := by
-    rcases Hjcv with ⟨h1, h2 | ⟨h3, h4⟩⟩
-    · exact ⟨⟨W64 0, W64 0⟩, Or.inl ⟨h2, rfl⟩, h1, Or.inl rfl⟩
-    · exact ⟨jcv.2, h4, h1, Or.inr (by rw [← h3])⟩
-  icases mvcc.sess_open γ ilog hbI mC ⟨fin, sched⟩ X0 jcv (sint.Z rev) pc hopen
+    rcases Hjcv with ⟨h1, ⟨h2, hcut⟩ | ⟨h3, h4⟩⟩
+    · exact ⟨⟨W64 0, W64 0⟩, initialCut, Or.inl ⟨h2, rfl⟩, hcut,
+        by rwa [hinit], Or.inl ⟨rfl, h2⟩, h1, Or.inl rfl⟩
+    · exact ⟨jcv.2, sint.Z rev, h4, h1, Int.le_refl _, Or.inr ⟨rfl, h3⟩, h1, Or.inr (by rw [← h3])⟩
+  icases mvcc.sess_open γ ilog hbI mC ⟨fin, sched⟩ X0 jcv (sint.Z rev) pc cin hLI hin hout hopen
     $$ [Hrest Hjc HcLb] with ⟨%HinputCut, Hsess⟩
   · iframe Hrest Hjc HcLb
   ispecialize HRng $$ []
@@ -490,6 +554,11 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     have := (((mvcc.bucketRange_eq_iff m' bs _ _).1 rfl).2 p.1 p.2).1
       (by simpa using List.mem_of_mem_take hp)
     exact ⟨this.1, this.2.1⟩
+  have Hreads : mvcc.compactionReads log (sint.Z rev) (seen ++ L) := by
+    have hnew := mvcc.compactionReads_batch log ilog rev hbL hbI Hrev.2 Hpre L
+      (fun p hp => Hsub _ _ (HLmem p hp).1) HLent
+    intro p hp
+    exact (List.mem_append.mp hp).elim (Hseen p) (hnew p)
   have Hlt_le : ∀ {a b c : GoString}, go.GoStringLt a b → go.GoStringLe b c → go.GoStringLt a c := by
     intro a b c h1 h2
     rcases h2 with rfl | h2
@@ -499,9 +568,9 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   icases Hpv with ⟨%kss, %vss, #Hks, #Hvs, %Hlens, #Hel⟩
   ihave %Hvl := ownSlice_len _ _ _ $$ Hvs
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks
-  ihave IH : iprop(∃ (n k kc : w64) (hv : kvHasher) (rv : Revision) (D : List GoString),
+  ihave IH : iprop(∃ (n k kc : w64) (rv : Revision) (D : List GoString),
       "i" ∷ i_ptr ↦ n ∗ "Higo" ∷ igo ↦ k ∗ "keyCompactions" ∷ keyCompactions_ptr ↦ kc ∗
-      "h" ∷ (h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ⌜hv.keep' = hk⌝) ∗ "rev" ∷ rev_ptr ↦ rv ∗
+      "h" ∷ (h_ptr ↦ hv ∗ mvcc.kvHasherAt hv (mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat n)))) ∗ "rev" ∷ rev_ptr ↦ rv ∗
       "Hlocked" ∷ (∃ c : Nat, U c ∗ ⌜L.length + 1 ≤ c + sint.nat n⌝) ∗
       "HMW" ∷ (∃ (X : backend.VData) (pc' : mvcc.Rev),
         mvcc.kbMWv γ.kb γ.bucket (mvcc.recBytes fin, mvcc.recBytes sched) X ∗
@@ -517,8 +586,12 @@ theorem mvcc.store.scheduleCompaction.wp_proof
         (sint.Z n = 0 ∨ ∀ k ∈ D, go.GoStringLt k
           (mvcc.revBytes (mvcc.revOf ⟨rv.Main', rv.Sub' + W64 1⟩) false))⌝)
     $$ [i Higo keyCompactions h rev HU HMW0 Hsess]
-  · iexists W64 0, _, _, _, _, D
+  · iexists W64 0, _, _, _, D
     simp only [named]
+    ihave h : iprop(h_ptr ↦ hv ∗ mvcc.kvHasherAt hv
+        (mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat (W64 0))))) $$ [h]
+    · rw [show sint.nat (W64 0) = 0 by decide, List.take_zero, List.append_nil]
+      iexact h
     ihave HU : iprop(∃ c : Nat, U c ∗ ⌜L.length + 1 ≤ c + sint.nat (W64 0)⌝) $$ [HU]
     · iexists _; iframe HU; ipureintro
       have : L.length ≤ (sint.Z scfg.CompactionBatchLimit').toNat := by
@@ -678,25 +751,28 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     wp_apply wp_load_slice_index vs (sint.Z n) vss DFrac.discard vsl Hn.1 $$ [$Hvs] as -
     · ipureintro; exact Hkv.2
     (try wp_auto)
-    icases h with ⟨h, Hok, %Hhv⟩
+    icases h with ⟨h, Hok⟩
     -- (backend-cmp, 3.5; R2-3) the key and its value read together under the range's token
     icases Hlocked with ⟨%c', Hlocked, %Hc'⟩
     ihave #Hcap2' := Hcap2 $$ %c'
     iunfold mvcc.rdCap2 at Hcap2'
     icases Hcap2' $$ %ksl %vsl %e.1 %e.2 Hksl Hvsl Hlocked with ⟨%dqk, %dqv, Hkp, Hvp, Hkvback⟩
-    iunfold mvcc.kvHasherOk at Hok
-    icases Hok with ⟨%bs, Hok⟩
-    wp_apply (h5 h_ptr hv hk (DFrac.own 1) Kh ksl vsl e.1 e.2 dqk dqv bs)
+    wp_apply (h5 h_ptr hv hk (DFrac.own 1) Kh ksl vsl e.1 e.2 dqk dqv (mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat n))))
       $$ [$h $Hok $Hhk $Hkp $Hvp] as ⟨h, Hok, Hhk, Hkp, Hvp⟩
     · iframe #
       ipureintro
       exact ⟨⟨r, _, Hkb, by cases t <;> simp, Hr0, Hs0⟩, Hhv⟩
-    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
-    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
     ihave Hlocked := Hkvback $$ Hkp Hvp
     (try wp_auto)
     wp_for_post
     have Hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+    ihave Hok : mvcc.kvHasherAt hv (mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat (n + W64 1)))) $$ [Hok]
+    · have hbytes : mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat n + 1)) =
+          mvcc.kvHashBytes hv Kh (seen ++ L.take (sint.nat n)) ++ mvcc.kvHashOut hv Kh e.1 e.2 := by
+        rw [mvcc.kvHashBytes_append, mvcc.kvHashBytes_take_succ He, ← List.append_assoc,
+          ← mvcc.kvHashBytes_append]
+      rw [Hn1, hbytes]
+      iexact Hok
     -- (the snapshot image's tracking) the cursor past the entry
     icases HMW with ⟨%X', HMW, Hsess, %HX'⟩
     have hrok := mvcc.snap.bucketMap_revOk hbI hmB
@@ -718,7 +794,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     iframe
     ihave Hlocked : iprop(∃ cc : Nat, U cc ∗ ⌜L.length + 1 ≤ cc + sint.nat (n + W64 1)⌝) $$ [Hlocked]
     · iexists c'; iframe Hlocked; ipureintro; rw [Hn1]; exact Hc'
-    iexists n + W64 1, n, kc', hv, mvcc.revVal r, D'
+    iexists n + W64 1, n, kc', mvcc.revVal r, D'
     simp only [named]
     iframe
     ipureintro
@@ -734,7 +810,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
       right
       simp only [mvcc.revOf, mvcc.revVal]
       refine ⟨?_, ?_⟩ <;> first | trivial | rfl | word
-    refine ⟨Hhv, ⟨by word, by word⟩, HD'.1, HD'.2.1, HD'.2.2.1, ?_, Or.inr ?_⟩
+    refine ⟨⟨by word, by word⟩, HD'.1, HD'.2.1, HD'.2.2.1, ?_, Or.inr ?_⟩
     · intro k hk j hj hnj
       rcases HD'.2.2.2 k hk with rfl | hk
       · exact Hnext j hj (by omega)
@@ -747,6 +823,12 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   -- (R2-3) the range's token at the loop's end: one left at least, for the `Meta` put
   icases Hlocked with ⟨%c, HU, %Hc⟩
   have HnL' : sint.nat n ≤ L.length := Hn.2
+  have hnend : L.length ≤ sint.nat n := by
+    have hlen : kss.length = L.length := by simpa using Hlens.1
+    rw [← hlen, Hkl.1]
+    word
+  ihave h : iprop(h_ptr ↦ hv ∗ mvcc.kvHasherAt hv (mvcc.kvHashBytes hv Kh (seen ++ L))) $$ [h]
+  · iExactEq h; rw [List.take_of_length_le hnend]
   obtain ⟨c0, rfl⟩ : ∃ c0, c = c0 + 1 := ⟨c - 1, by omega⟩
   -- the batch read: short (the last), or full
   wp_if_destruct
@@ -815,12 +897,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     (try wp_auto)
     wp_apply HPause
     (try wp_auto)
-    icases h with ⟨h, Hok, %Hhv⟩
-    iunfold mvcc.kvHasherOk at Hok
-    icases Hok with ⟨%bs, Hok⟩
-    wp_apply h7 h_ptr hv bs $$ [$h $Hok] as %hash ⟨h, Hok, -⟩
-    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
-    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
+    icases h with ⟨h, Hok⟩
+    wp_apply h7 h_ptr hv (mvcc.kvHashBytes hv Kh (seen ++ L)) $$ [$h $Hok] as %hash ⟨h, Hok, %Hhash⟩
     (try wp_auto)
     wp_apply HSize as %sz -
     wp_apply HSizeU as %szu -
@@ -882,7 +960,16 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     · iexists (sint.Z rev, pc'); iframe Hjc; ipureintro; exact Int.le_refl _
     ileft
     iframe Hdone
-    ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    iunfold mvcc.compactionDigest
+    iexists log
+    iframe Hcert
+    ipureintro
+    have hc : hv.compactRevision' = prev := by rw [← hinitHv]; exact Hhv0.1
+    have hr : hv.revision' = rev := by rw [← hinitHv]; exact Hhv0.2.1
+    exact ⟨Hhash.2.1.trans hc, Hhash.2.2.trans hr, Hrev.2, seen ++ L, hv, Kh,
+      Hreads, hc, hr, Hparams, Hhash.1⟩
   -- a full batch: committed, then the next one after the sleep, unless the store stops
   icases HMW with ⟨%X, %pc', HMW, Hsess, %Hcur⟩
   icases (mvcc.kbMWv_split γ.kb γ.bucket _ X).1 $$ HMW with ⟨HMWf, Hv⟩
@@ -945,12 +1032,12 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     wp_for_post
     iframe
     have HDk := HD
-    iexists lst2, _, kc, hv, D
+    iexists lst2, _, kc, seen ++ L, D
     simp only [named]
     iframe
     ipureintro
     have hdrop : List.drop 17 bs = [] := List.drop_eq_nil_of_le (by omega)
-    refine ⟨by rw [List.length_append, mvcc.revBytes_length]; simp [Hbs],
+    refine ⟨by rw [List.length_append, mvcc.revBytes_length]; simp [Hbs], Hreads,
       ⟨HD.1, HD.2.1, fun k hk => ⟨HD.2.2.1 k hk, ?_⟩⟩, Int.le_refl _, Or.inr ⟨rfl, ?_⟩⟩
     · rw [hdrop, List.append_nil]
       rcases HD.2.2.2.2 with h0 | hlt
