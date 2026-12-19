@@ -62446,3 +62446,19 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   hook buckets. Return the view to the caller's invariant before readTx.mu
   unlocks. Retain the old direct handoff and the existing commit window
   for other sessions.
+- **Specs.** Internal producer and agreement lemmas in MaintHashSample.
+- **Defect.** The existing maintHashAgree law accepts committed witnesses.
+  Callers still need to supply such a witness from the HashByRev sample.
+- **Change.** Derive hashAnswerOk and peer bounds from a sample at kvApplied
+  under memberOf. Carry the fresh zero sample and compaction bound through
+  the read barrier. Instantiate the client law for the common history.
+
+### 2026-12-19, #98 row 5b, export the hash sample and compaction floor (zeldovich-codex-1)
+
+- **Specs.** HashAnswer and Api.HashSample in the MVCC package API.
+- **Defect.** The server needs the returned sample and the compaction floor
+  to check peer responses. Api.HashEvidence also exposes the store's private
+  names and lock callbacks.
+- **Change.** Split the existing compactFloor laws and hashSamplePost into a
+  public module. Keep the floor sealed and re-export it to the existing
+  cache proof. Expose the pure HashAnswer vocabulary to server clients.
