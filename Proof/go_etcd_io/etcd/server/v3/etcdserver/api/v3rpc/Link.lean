@@ -215,6 +215,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
+
 @[expose] public section
 
 noncomputable section
@@ -1034,6 +1038,16 @@ theorem serverWatchStream.wp_sendLoop [ExtSemantics clockExt] [ClockSemOk] [HasE
 theorem watchServer.wp_Watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.watchServer.Watch.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds serverWatchStream.wp_recvLoop serverWatchStream.wp_sendLoop serverWatchStream.wp_close wp_isClientCtxErr errors.wp_IsCtxErr errors.wp_Is errors.wp_IsStatusErr zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues
+
+theorem wp_NewMaintenanceServer_hash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [ThreadBoundLe GF (2 ^ 30)] :
+    EtcdGrove.v3rpc.NewMaintenanceServer.hashSpec (GF := GF) :=
+  NewMaintenanceServer.wp_hash EtcdServer.wp_KV
+    mvcc.api.watchableStore.HashStorage.wp_linked_answer wp_newHeader zap.wp_NewNop
+
+theorem maintenanceServer.wp_HashKV :
+    EtcdGrove.v3rpc.maintenanceServer.HashKV.spec (GF := GF) :=
+  maintenanceServer.HashKV.wp_proof header.wp_fill wp_togRPCError
 
 end links_hasLC
 
