@@ -3034,6 +3034,7 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCCompacted', 'ipersist HerrStringToError',
             'ipersist HErrUserEmpty', 'ipersist HErrInvalidAuthToken', 'ipersist HErrAuthOldRevision',
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
+            'ipersist HErrClusterIDMismatch',
             # (kvscw, #84, 2026-12-05) the client-side KV refusals
             'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
             # (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption`, an `EtcdError` grpc's `status` accepts
