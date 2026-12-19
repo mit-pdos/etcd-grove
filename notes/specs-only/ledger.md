@@ -62254,3 +62254,12 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   from the same compaction postcondition to its restore result. The check proves false
   from the resuming image, including when there is no finished record. The ordinary
   compaction contract and the Go code stay unchanged.
+
+### 2026-12-19, #98 row 5, retain the physical cut at the job revision (zeldovich-codex-1)
+
+- **Spec.** Internal `snap.cmpOk` in `CutDefs` as described in row5-hash-api §8.
+- **Defect.** A later scheduled compaction may raise the metadata revision ahead of the
+  running job. The cut at the scheduled revision is then too weak to justify the job's hash.
+- **Change.** Retain a second `entsCutAt` on the same entries at the actual job cursor's
+  revision. Initialize from the restored cut, advance only on job start and preserve on
+  each write and compaction step. Keep the original cut for the snapshot consumers.
