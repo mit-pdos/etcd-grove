@@ -62130,3 +62130,13 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #98 and #99, live backend reader pool (zeldovich-codex-1)
+
+- **Specs.** `srvVerPool` and `etcdhttp.peerLend_verLive`.
+- **Defect.** The version reader and gRPC's run pool both occupied level
+  three. Defragment needs both to keep the backend live and fill its header.
+- **Change.** Move the named reader to level four. The peer route borrows
+  and returns level four while keeping level three, within `srvLevels`.
+  The server's existing Serve_dist axiom reaches this definition. Review
+  of its changed fingerprint is pending. No trust baseline changes here.
