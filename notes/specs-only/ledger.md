@@ -62130,3 +62130,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #99, committed samples for peer hash replies (zeldovich-codex-1)
+
+- **Spec.** `hkvAnsSrc` connects the server's atomic store read to
+  `hkvMemberAns` in the peer handler. The answer need only be justified
+  for nonnegative request revisions. The response header of a cached
+  hash may be newer than the hash revision.
+- **Source.** The same read update as Maintenance gives both a log
+  prefix and the committed compaction lower bound. The reply uses these
+  facts at the sample, without opening the server state again. A nonzero
+  nonnegative request fixes the returned hash revision. A zero request
+  uses the current revision. No new trust.
