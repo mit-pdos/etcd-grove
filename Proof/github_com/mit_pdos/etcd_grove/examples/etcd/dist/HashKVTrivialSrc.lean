@@ -89,7 +89,7 @@ macro "hkv_tie_trivial" : tactic =>
 
 /-- The default of the member run's answer source: `hkvAnsSrc_trivial` at mvcc's proved `persistent.law`. -/
 macro "hkv_src_trivial" : tactic =>
-  `(tactic| exact fun s E ρ => _root_.Perennial.EtcdGrove.etcd_dist.hkvAnsSrc_trivial
+  `(tactic| exact fun s E ρ _ _ => _root_.Perennial.EtcdGrove.etcd_dist.hkvAnsSrc_trivial
     _root_.Perennial.EtcdGrove.mvcc.api.mvccApi_persistent_law_holds s E ρ)
 
 end Perennial.EtcdGrove.etcd_dist

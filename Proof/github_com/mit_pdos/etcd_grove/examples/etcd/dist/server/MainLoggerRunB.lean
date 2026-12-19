@@ -125,10 +125,10 @@ def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IP
 theorem MainLogger.nsStepC_eq_B (K : Bool) (Pl : GName → Prop)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF) (idm : w64)
-    (lm : lease.Mode) (Γ : DistView) :
-    MainLogger.nsStepC K Pl cv lg pl γn idm lm Γ =
+    (lm : lease.Mode) (Γ : DistView) (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv) :
+    MainLogger.nsStepC K Pl cv lg pl γn idm lm Γ ReqOK =
       MainLogger.nsStepB (fun srv ρ E₀ γl => memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) Pl cv lg
-        pl Γ := rfl
+        pl Γ false ReqOK := rfl
 
 /-- **The start law at a built row `Bt`** (I-F, I-R; `etcdserver/server.go:531` `EtcdServer.Start`): from `Bt` and the
 thread token, `s.Start()` gives the started member `memberUpLK K …` and what `memberBuiltLK_split` gives before `Start`
@@ -327,6 +327,49 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
   · iexact Hvp
   iexact Hcvo
 
+/-- `memberUpAt_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
+theorem memberUpAt_reqRd (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
+    memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) ⊢
+      (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df)) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
+  iintro H
+  iunfold memberUpAt at H
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    Hright, Hcca⟩
+  ihave #Hlr := memberLeaseReady_reader s E ρ.rd lm $$ Hlrd
+  ihave #Hl := memberLeaseAt_lessorRd s E lm $$ Hlr
+  icases Hl with ⟨#Hl1, #Hl2⟩
+  isplitl [Hlb Hgo Hrr Hwb Hsf Hbemu Hpc Hright Hcca]
+  · iintro Hlg
+    iunfold memberUpAt
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact HE
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  isplitl [Hlg]
+  · iexact Hlg
+  iexists ρ.kv.au, E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iexact Hreq
+  iapply srvPeerServeOk_intro ρ.kv.au s E { ρ with wait := γw }
+  isplitr
+  · iexact Hreq
+  isplitr
+  · iexact Hrd
+  isplitr
+  · iexact Hl1
+  isplitr
+  · iexact Hl2
+  isplitr
+  · iexact Hpool
+  isplitr
+  · iexact Hvp
+  iexact Hcvo
+
 /-- A receive on the readiness channel gives the publication from the
 same server whose request and read handles will be handed to Serve. -/
 theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
@@ -461,8 +504,8 @@ theorem MainLogger.wp_runB {au : Bool}
     -- every started member (default: `hkvAnsSrc_trivial`)
     (Hk : HkvAns GF := fun _ _ => iprop(True))
     (HγnHk : ∀ (R : http.HReq) (w : List w8), hkvBodyOk Hk R w ⊢ γn.hkv R w := by hkv_tie_trivial)
-    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames), srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk :=
-      by hkv_src_trivial) :
+    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ ρ0 : ReqNames), ReqOK ρ0 → ρ.rd = ρ0.rd →
+      srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk := by hkv_src_trivial) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
@@ -617,10 +660,10 @@ theorem MainLogger.wp_runB {au : Bool}
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpAt_req au K srv ρ E₀ lg γn idm lm γl high df $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+  icases memberUpAt_reqRd au K srv ρ E₀ lg γn idm lm γl high df $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
-  ihave #Hsrc := hSrc srv Er ρr $$ Hpso
+  ihave #Hsrc := hSrc srv Er ρr ρ Hcg Hρr $$ Hpso
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
       (by rw [Hγndir]; exact Hdir) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr

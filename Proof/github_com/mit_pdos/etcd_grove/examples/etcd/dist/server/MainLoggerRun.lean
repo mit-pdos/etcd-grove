@@ -67,7 +67,10 @@ request names' KV names `kvCongr` to the view `Γ`'s. What the caller's proof of
 resources) is captured by the wand. -/
 def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF)
-    (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
+    (idm : w64) (lm : lease.Mode) (Γ : DistView)
+    -- (#99 boot8, 2026-12-19) what the built row's request names satisfy (default: `kvCongr` to the view's; the dist
+    -- member's run adds `v3rpc.memberOf`, the source of the peer hashKV route's answer contract, `wp_runC`'s `hSrc`)
+    (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
       (pu cu : GoSlice) (fgp : Loc) (bch : Bool) (Φe : val → IProp GF),
     (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
@@ -84,7 +87,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
         ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
           (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
             ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-              ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
+              ⌜ReqOK ρ ∧ Pl γl⌝ ∗
               -- (#99 boot2) the initial corruption check's checker, at a restart (a first start's `Exist` answers
               -- `false`: no initial check); (boot3) its resource given back into the built member
               ((⌜rb = false⌝ ∗ memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) ∨
@@ -135,20 +138,24 @@ theorem MainLogger.wp_runC
     (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ)
+    -- (#99 boot8, 2026-12-19) what the `NewServer` step's request names satisfy (`nsStepC`'s `ReqOK`), at least
+    -- `kvCongr` to the view's
+    (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv)
+    (hReq : ∀ ρ, ReqOK ρ → kvCongr ρ.rd.kv Γ.kv := by intro ρ h; exact h)
     -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
     -- implying the network's `hkv` claim (default: `γn` is `memberNet …`, which claims nothing), and its source at
     -- every started member (default: `hkvAnsSrc_trivial`)
     (Hk : HkvAns GF := fun _ _ => iprop(True))
     (HγnHk : ∀ (R : http.HReq) (w : List w8), hkvBodyOk Hk R w ⊢ γn.hkv R w := by hkv_tie_trivial)
-    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames), srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk :=
-      by hkv_src_trivial) :
+    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ ρ0 : ReqNames), ReqOK ρ0 → ρ.rd = ρ0.rd →
+      srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk := by hkv_src_trivial) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
-        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ }}
+        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ ReqOK }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
@@ -269,7 +276,8 @@ theorem MainLogger.wp_runC
         subst He
         (try wp_auto)
   all_goals (
-  obtain ⟨Hcg, HPl⟩ := Hγn
+  obtain ⟨HRq, HPl⟩ := Hγn
+  have Hcg := hReq ρ HRq
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
@@ -298,10 +306,10 @@ theorem MainLogger.wp_runC
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+  icases memberUpLK_reqRd K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
-  ihave #Hsrc := hSrc srv Er ρr $$ Hpso
+  ihave #Hsrc := hSrc srv Er ρr ρ HRq Hρr $$ Hpso
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
       (by rw [Hγndir]; exact Hdir) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
