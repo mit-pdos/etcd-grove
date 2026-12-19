@@ -88,10 +88,7 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases srvStartReaders_offM s E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
   iapply HΦ
   iunfold memberUp
   iexists E, cfg, γw
@@ -164,17 +161,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
-  -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
-  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   imodintro
   iapply HΦ
   iunfold memberUpL
@@ -300,15 +287,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
-  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   imodintro
   iapply HΦ
   iapply memberUpOnL_intro _ _ _ _ _ _ _ E cfg γw m γl

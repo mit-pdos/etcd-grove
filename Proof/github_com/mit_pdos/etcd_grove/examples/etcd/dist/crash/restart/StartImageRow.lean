@@ -114,15 +114,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv HoffR Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hsr, -⟩
-  icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
-  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM srv E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
   ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩

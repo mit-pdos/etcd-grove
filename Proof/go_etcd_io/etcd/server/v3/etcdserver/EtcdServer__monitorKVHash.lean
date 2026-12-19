@@ -67,14 +67,14 @@ theorem EtcdServer.monitorKVHash.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG) := by
   intro on s E γr t R ht
-  wp_start as ⟨#Ht, Hres⟩
+  wp_start as ⟨#Ht, HR, Hres⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_if_destruct
   · -- off: returns at once
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iexact HR
   -- (#99 boot) on: a positive period and the running monitor's resources
   icases Hres with (%h0 | Hres)
   · exfalso; simp_all
@@ -86,7 +86,7 @@ theorem EtcdServer.monitorKVHash.wp_proof
       apply hne
       word
   iunfold srvKVHashRes at Hres
-  icases Hres with ⟨Hmon, #Hck, HR, Hbr⟩
+  icases Hres with ⟨Hmon, #Hck, Hbr⟩
   iunfold srvCheckMonRes at Hmon
   icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead⟩
   ihave #Hr' := Hr
@@ -173,7 +173,7 @@ theorem EtcdServer.monitorKVHash.wp_proof
     · iexists tch, γt; iunfold time.isTicker; iframe #
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iexact HR
   iapply BigAndL.bigAndL_singleton.2
   -- a tick
   simp only [chan.blockingClausePre]
@@ -204,9 +204,10 @@ theorem EtcdServer.monitorKVHash.wp_proof
   · iframe #
   cases bl
   · kv_tail
-  (try wp_auto)
+  -- (#99 boot4) a later credit from the branch's pure steps, for the check's borrow
+  wp_auto_lc 1
   -- `s.corruptionChecker.PeriodicCheck()`, its error logged
-  wp_apply HPC $$ [$HR] as %e HR
+  wp_apply HPC $$ [$Hlc1 $HR] as %e HR
   (try wp_auto)
   by_cases he : e = GoInterface.nil
   · subst he

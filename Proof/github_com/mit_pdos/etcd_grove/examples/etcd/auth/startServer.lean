@@ -198,10 +198,7 @@ theorem startServer.wp_proof
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases etcdstart.srvStartReaders_split srv ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases etcdstart.srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
   (try wp_auto)
   iapply HΦ
   iright
