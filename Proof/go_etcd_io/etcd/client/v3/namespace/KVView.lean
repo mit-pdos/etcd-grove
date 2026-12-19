@@ -369,15 +369,11 @@ instance txnViewSpec_persistent (t : GoInterfaceOk) (pfx : GoString) (γ : KVNam
     (dup : Bool) (B : TxnBuild → IProp GF) : Persistent (txnViewSpec t pfx γ wl dup B) := by
   unfold txnViewSpec; infer_instance
 
-/-- **The `clientv3.KV` interface value `v` is a view of etcd's KV `γ` under `pfx`** (see the file
-header): the triples of its `Get`, `Put`, `Delete`, `Do` (of a range, put or delete) and `Txn`, each the
-raw `*kv`'s spec (`kv.Get.spec`, `kv.Put.spec`, `kv.Delete.spec`, `kv.Do.spec`, `kv.Txn.spec` with
-`txn.*.spec`) at the prefixed request, the reply's keys stripped and their `Key` fields owned. Members
-registered at the workload `wl`, writes sent once unless `dup` (as `isKvW`). -/
-def kvViewAt (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+set_option linter.unusedVariables false in
+/-- **The view's `Get`** (a part of `kvViewAt`; `wl` and `dup` unused, for a uniform signature). -/
+def kvViewGet (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
     IProp GF :=
-  iprop(
-    (□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
         (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAtRes opts_sl opts R ∗ R ∗
           sortNamesIf (opGetModel key opts).base.sortSet ∗
@@ -390,8 +386,16 @@ def kvViewAt (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KV
         (App (App (App (Val #(methods v.ty go!"Get" v.v)) (Val #(GoInterface.ok ctx))) (Val #key))
           (Val #opts_sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
-          getOutV pfx (opGetModel key opts) Q resp err }}) ∗
-    (□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key val : GoString)
+          getOutV pfx (opGetModel key opts) Q resp err }})
+
+instance kvViewGet_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
+    (dup : Bool) : Persistent (kvViewGet (GF := GF) v pfx γ wl dup) := by
+  unfold kvViewGet; infer_instance
+
+/-- **The view's `Put`** (a part of `kvViewAt`). -/
+def kvViewPut (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key val : GoString)
         (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAt opts_sl opts ∗
           ⌜¬ (opPutModel key val opts).putPanics ∧ (opPutModel key val opts).t = W64 2 ∧ key ≠ [] ∧
@@ -404,8 +408,16 @@ def kvViewAt (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KV
         (App (App (App (App (Val #(methods v.ty go!"Put" v.v)) (Val #(GoInterface.ok ctx))) (Val #key))
           (Val #val)) (Val #opts_sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-          putOutV γ dup pfx (opPutModel key val opts) Q resp err }}) ∗
-    (□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
+          putOutV γ dup pfx (opPutModel key val opts) Q resp err }})
+
+instance kvViewPut_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
+    (dup : Bool) : Persistent (kvViewPut (GF := GF) v pfx γ wl dup) := by
+  unfold kvViewPut; infer_instance
+
+/-- **The view's `Delete`** (a part of `kvViewAt`). -/
+def kvViewDelete (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
         (opts : List (OpFull → OpFull)) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAt opts_sl opts ∗
           ⌜¬ opDeletePanics key opts ∧ (opDeleteModel key opts).t = W64 3 ∧ key ≠ [] ∧
@@ -417,19 +429,50 @@ def kvViewAt (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KV
         (App (App (App (Val #(methods v.ty go!"Delete" v.v)) (Val #(GoInterface.ok ctx))) (Val #key))
           (Val #opts_sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-          delOutV pfx (opDeleteModel key opts) Q resp err }}) ∗
-    (□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (op : go_etcd_io.etcd.client.v3.Op)
+          delOutV pfx (opDeleteModel key opts) Q resp err }})
+
+instance kvViewDelete_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
+    (dup : Bool) : Persistent (kvViewDelete (GF := GF) v pfx γ wl dup) := by
+  unfold kvViewDelete; infer_instance
+
+/-- **The view's `Do` (of a range, put or delete)** (a part of `kvViewAt`). -/
+def kvViewDo (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (op : go_etcd_io.etcd.client.v3.Op)
         (o : OpFull) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ opFullAt op o ∗
           doRunOk γ wl dup (o.pfx pfx) Q ∗ ⌜o.key ≠ [] ∧ opSizeOk (o.pfx pfx)⌝ }}
         (App (App (Val #(methods v.ty go!"Do" v.v)) (Val #(GoInterface.ok ctx))) (Val #op))
       {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗
-          doOutV γ dup pfx o Q r err }}) ∗
-    (□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+          doOutV γ dup pfx o Q r err }})
+
+instance kvViewDo_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
+    (dup : Bool) : Persistent (kvViewDo (GF := GF) v pfx γ wl dup) := by
+  unfold kvViewDo; infer_instance
+
+/-- **The view's `Txn`** (a part of `kvViewAt`). -/
+def kvViewTxn (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
       {{ ctxOk ctx cd ∗ ctxErrClient ctx cd }}
         (App (Val #(methods v.ty go!"Txn" v.v)) (Val #(GoInterface.ok ctx)))
       {{ (t : GoInterfaceOk), RET #(GoInterface.ok t);
-          ∃ B : TxnBuild → IProp GF, B TxnBuild.empty ∗ txnViewSpec t pfx γ wl dup B }}))
+          ∃ B : TxnBuild → IProp GF, B TxnBuild.empty ∗ txnViewSpec t pfx γ wl dup B }})
+
+instance kvViewTxn_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
+    (dup : Bool) : Persistent (kvViewTxn (GF := GF) v pfx γ wl dup) := by
+  unfold kvViewTxn; infer_instance
+
+/-- **The `clientv3.KV` interface value `v` is a view of etcd's KV `γ` under `pfx`** (see the file
+header): the triples of its `Get`, `Put`, `Delete`, `Do` (of a range, put or delete) and `Txn`, each the
+raw `*kv`'s spec (`kv.Get.spec`, `kv.Put.spec`, `kv.Delete.spec`, `kv.Do.spec`, `kv.Txn.spec` with
+`txn.*.spec`) at the prefixed request, the reply's keys stripped and their `Key` fields owned. Members
+registered at the workload `wl`, writes sent once unless `dup` (as `isKvW`). -/
+def kvViewAt (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    IProp GF :=
+  iprop(kvViewGet v pfx γ wl dup ∗ kvViewPut v pfx γ wl dup ∗ kvViewDelete v pfx γ wl dup ∗
+    kvViewDo v pfx γ wl dup ∗ kvViewTxn v pfx γ wl dup)
+
 
 instance kvViewAt_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
     (dup : Bool) : Persistent (kvViewAt (GF := GF) v pfx γ wl dup) := by
