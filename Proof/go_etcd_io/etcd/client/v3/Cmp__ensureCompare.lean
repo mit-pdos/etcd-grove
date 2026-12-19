@@ -22,12 +22,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem Cmp.ensureCompare.wp_proof : Cmp.ensureCompare.spec (GF := GF) (hG := hG) := by
-  intro cmpp c
+  intro cmpp c dq
   wp_start as ⟨Hc, %Hnn⟩
+  ihave %Hcn := typedPointsto_not_null _ _ _ $$ Hc
+  iStructNamed Hc
   wp_auto
   simp only [Hnn, decide_false]
   wp_auto
   iapply HΦ
+  iapply typedPointsto_combine _ _ _ Hcn
+  simp only [TypedPointsto.typedPointstoDef]
   iframe
 
 end proof

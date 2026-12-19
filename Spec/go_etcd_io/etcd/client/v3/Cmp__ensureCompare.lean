@@ -25,10 +25,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `cmp.ensureCompare()` on a comparison that has a `*pb.Compare` (the only case `clientv3`'s
 callers reach: every `Cmp` they build has one): nothing changes. -/
 abbrev Cmp.ensureCompare.spec : Prop :=
-  ∀ (cmpp : Loc) (c : go_etcd_io.etcd.client.v3.Cmp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ cmpp ↦ c ∗ ⌜c.c' ≠ null⌝ }}
+  ∀ (cmpp : Loc) (c : go_etcd_io.etcd.client.v3.Cmp) (dq : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ cmpp ↦{dq} c ∗ ⌜c.c' ≠ null⌝ }}
     (App (Val (cmpp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Cmp.ty @!! go!"ensureCompare")) (Val #()))
-  {{ RET #(); cmpp ↦ c }}
+  {{ RET #(); cmpp ↦{dq} c }}
 
 end spec
 

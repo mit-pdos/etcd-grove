@@ -62143,3 +62143,13 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   O-variants of `newClient.spec`, `clientv3.New.spec` and `etcdstart.NewClients.spec`; the law
   `isNewClientO ⊢ |==> isNewClient`, from which the existing specs follow unchanged. No trust change, no premise.
 - **Decision.** Approved by the d4 #100 lead (2026-12-19).
+### 2026-12-19, #100, `Cmp.GetCompare`/`Cmp.ensureCompare` at a fraction (H2b wrap2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/Cmp__GetCompare.lean`, `Cmp__ensureCompare.lean`.
+- **Defect.** Both took `cmpp ↦ c` whole, though with their premise `c.c' ≠ nil` they only read it.
+  `namespace.kvPrefix.prefixCmps` calls `cs[i].GetCompare()` on the caller's read-only `[]Cmp` (`cmpsAt`:
+  `↦*□`), so no caller could hold the whole cell.
+- **Evidence.** `client/v3/compare.go:45,119`: `ensureCompare` writes only when `cmp.c == nil`;
+  `client/v3/namespace/kv.go` `prefixCmps`.
+- **Change.** `cmpp ↦{dq} c` in pre and post (a strict generalization; every caller rebuilt unchanged).
+  SpecPlan's `Cmp.GetCompare.spec` takes `cp ↦ c` and covers the nil case, which writes; no change there.
