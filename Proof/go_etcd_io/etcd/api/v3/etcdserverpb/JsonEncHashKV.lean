@@ -87,6 +87,29 @@ def hkvRespJsonV (v : etcdserverpb.HashKVResponse) (h : etcdserverpb.ResponseHea
   hkvJObj ([(go!"header", hkvHdrJson h)] ++ hkvOptU32 go!"hash" v.Hash' ++
     hkvOptI go!"compact_revision" v.CompactRevision' ++ hkvOptI go!"hash_revision" v.HashRevision')
 
+/-- **What the checker reads of a peer's `HashKVResponse`**: `Header.Revision` (`cur`), `Hash`,
+`CompactRevision`, `HashRevision`. -/
+structure HkvAnsM where
+  cur : w64
+  hash : w32
+  crev : w64
+  hrev : w64
+
+/-- The answer of a response `v` with header `h`. -/
+def hkvAnsOf (v : etcdserverpb.HashKVResponse) (h : etcdserverpb.ResponseHeader) : HkvAnsM :=
+  ⟨h.Revision', v.Hash', v.CompactRevision', v.HashRevision'⟩
+
+/-- **The bytes of the handler's response** (see the file header): `{"header":{"revision":R},"hash":H,
+"compact_revision":C,"hash_revision":V}`, each number field absent at `0`. -/
+def hkvJson (x : HkvAnsM) : List w8 :=
+  hkvJObj ([(go!"header", hkvJObj (hkvOptI go!"revision" x.cur))] ++
+    hkvOptU32 go!"hash" x.hash ++ hkvOptI go!"compact_revision" x.crev ++
+    hkvOptI go!"hash_revision" x.hrev)
+
+/-- **The bytes of `HashByRev`'s request** (`json.Marshal(&pb.HashKVRequest{Revision: rev})`): `{"revision":N}`,
+or `{}` at `0`. -/
+def hkvReqJson (rev : w64) : List w8 := hkvJObj (hkvOptI go!"revision" rev)
+
 end pure
 
 end EtcdGrove
