@@ -58,7 +58,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     {prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
     {qo : Option Qp} {T : ApplyNames → RestartSeam GF}
     (wp_Start : ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-      (some ((K.withTickets (T γA)).modeAt s c0)) IL links prs qo)
+      (some ((K.withTickets (T γA)).modeAt s c0)) IL links prs qo true)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
@@ -105,7 +105,10 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
-  ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
+  ihave HoffR := srvMonitorsRun_of_offPool srv E ρ.rd $$ [Hstk]
+  · isplitr
+    · iexact Hoff
+    iexact Hstk
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
@@ -153,7 +156,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
 mode's facts, at every server and restart commit. -/
 theorem startB_builtRF_of (K : RestartSeam GF)
     (wpL : ∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
-      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft)
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft (pool := true))
     (hok : ∀ (s : Loc) (c0 : Nat), SrvLent.startOk (hG := hG) (K.modeAt s c0))
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)

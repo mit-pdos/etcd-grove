@@ -145,7 +145,7 @@ abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → 
           srvServeSlots γn τ }}
 
 /-- **The start law at the plain row** (`memberBuiltLK_split`, then `wp_Start_builtLK` at the served row). -/
-theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool) (lg : Loc)
+theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
     MainLogger.startB (fun srv ρ E₀ γl => memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) K lg γn idm
       lm := by

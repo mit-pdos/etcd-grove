@@ -87,7 +87,7 @@ abbrev EtcdServer.Start.specF (lent : Option (SrvLent GF) := none)
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
       isServerReadM γr.kv.au s E γr ∗
       (bif ready then iprop(srvAuthLb s E ∗ srvReadyRecvAt s (readyPublished E ρ (readyPrefix high))) else srvAuthLb s E) ∗
-      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s γr ∗
+      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s E γr false ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
       ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
@@ -355,7 +355,10 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
     wp_apply (hKVH γr.kv.au s E γr (W64 0) iprop(True) (by simp)) $$ []
-    · iframe #; ileft; ipureintro; rfl
+    · iframe #
+      isplitr
+      · itrivial
+      ileft; ipureintro; rfl
     iapply HΦ'
     try itrivial
   wp_apply wp_GoAttach_tok hGA s γg _ iprop(True) $$ [Hgr] as Hgr
@@ -365,7 +368,10 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
     wp_apply (hCH γr.kv.au s E γr fg false iprop(True)) $$ []
-    · iframe #; ileft; ipureintro; rfl
+    · iframe #
+      isplitr
+      · itrivial
+      ileft; ipureintro; rfl
     iapply HΦ'
     try itrivial
   wp_apply wp_GoAttach_tok hGA s γg _ (srvLgReader s) $$ [Hgr Hlgd] as Hgr
@@ -390,10 +396,13 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iapply HΦ'
     iframe
   ihave Hgr := srvGoResAt_close s γg $$ Hgr
+  -- (#99 boot4) the run pool's share of the read loop's slots, raw (`Start` without the pool)
+  icases srvStartReadSlots_split s γr $$ Hrds with ⟨Hrds, Hrun⟩
   iapply HΦ
   iexists γw
   iunfold srvStartReaders
-  iframe Hreq Hrd Hgr Hlg Hrds Hwgs Hlcs Hright
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  iframe Hreq Hrd Hgr Hlg Hrds Hrun Hwgs Hlcs Hright
   cases ready
   · simp only [Bool.cond_false]; iexact Hlb
   · simp only [Bool.cond_true]; iframe Hlb Hrecv

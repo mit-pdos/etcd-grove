@@ -55,10 +55,9 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -79,8 +78,11 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  -- (#99 boot2) the hash monitors off: a run configuration
-  ihave Hoff := srvMonitorsRun_of_off s E ρ.rd $$ Hoff
+  -- (#99 boot2) the hash monitors off: a run configuration (#99 boot4: with the pool, from the stocks)
+  ihave Hoff := srvMonitorsRun_of_offPool s E ρ.rd $$ [Hoff Hstk]
+  · isplitl [Hoff]
+    · iexact Hoff
+    iexact Hstk
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,
@@ -88,8 +90,6 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     bootKVOn, γa, ρ.rd.raft.raft.boot.length
   isplitr
   · ipureintro; exact HE
-  isplitl [Hstk]
-  · iexact Hstk
   isplitl [Hwb]
   · iexact Hwb
   isplitl [Hsb]
@@ -107,19 +107,17 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold memberBuiltLK at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, Hwb, Hsb, Hserve,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hwb, Hsb, Hserve,
     Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
-  isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr]
+  isplitl [Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr]
   · iunfold memberBuiltLK
     iexists γA, ci, TM, E, γrn, b, cfg, τ, Er, at₀, c₀, x₀, γa, k0
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
     isplitl [Hwb]
     · iexact Hwb
     isplitl [Hsb]
@@ -154,7 +152,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     iexact Hps
 
 /-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`. -/
-theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool)
+theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool)
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (m : lease.Mode) (γl : GName)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
@@ -164,7 +162,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, #Hwb, Hsb, Hserve,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, #Hwb, Hsb, Hserve,
     Hsv, Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
