@@ -62348,3 +62348,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   either lock state and a strict upper bound on the sampled header.
   This changes a lock definition reached by isStore on the working branch.
   No change to the trust baseline or public premises.
+
+### 2026-12-19, #98 row 5b, cache hit and miss evidence (zeldovich-codex-1)
+
+- **Specs.** Internal hashStorage.HashByRev proof, parameterized by the
+  store.hashByRev fallback and its result.
+- **Defect.** Returning hashErrOk alone discards the cache hit's certificate,
+  requested revision, and bound on the separately sampled header.
+- **Change.** Run the read callback under revMu on a hit and pass it to
+  the real fallback on a miss. Keep either the certified nonzero hit
+  with the sampled log bound or the fallback postcondition. Derive the
+  existing safety contract by dropping the evidence at the API boundary.
