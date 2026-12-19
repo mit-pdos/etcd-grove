@@ -284,7 +284,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     (LR : Loc → apply.AEnv GF → lease.Mode → IProp GF := fun s E m => srvLeaseRd s E m) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
@@ -294,6 +294,9 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     srvBemuReader s ∗
     PC ∗
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
+    -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry of the member's raft log at its token map:
+    -- every token the simple provider issued is backed by a committed Authenticate entry (`tokRegistry_R1Upd`)
+    tokRegistry ρ.rd.raft γa.tok ∗
     LR s E m)
 
 /-- **`memberUpOnL`'s body with the views at a mode `b` that is `true`** (the F9 AuthC-slot refactor,
@@ -304,7 +307,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     memberUpOnL s ρ E₀ lg γn id γa m γl =
       iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-          cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+          cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
         srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
@@ -313,6 +316,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
         srvBemuReader s ∗
         srvPeerCtl γn s id ∗
         □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
+        tokRegistry ρ.rd.raft γa.tok ∗
         srvLeaseRd s E m) := by
   subst hb; rfl
 
@@ -395,8 +399,9 @@ theorem memberUpOnL_LR_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg
       memberUpOnL s ρ E₀ lg γn id γa m γl (PC := P) (LR := L') := by
   unfold memberUpOnL
   refine Iris.BI.exists_mono fun E => Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => ?_
-  -- the fourteen conjuncts before the peer-control slot, the slot, the TLS and auth-store facts, then the lease slot
-  iterate 17 refine Iris.BI.sep_mono_right ?_
+  -- the fourteen conjuncts before the peer-control slot, the slot, the TLS and auth-store facts, the token registry,
+  -- then the lease slot
+  iterate 18 refine Iris.BI.sep_mono_right ?_
   exact h E
 
 end defsL
