@@ -1,12 +1,13 @@
 /-
 `jencA_HashKVResponse(b, p, d)` (jsongen's encoder of the `HashKVResponse` at `p`, its exported fields
 read in place; `json_model_gen.go`; #85, 2026-12-04), its `Header` non-nil, at a small depth: `b` with
-some bytes after it, no error; the response and its header given back.
+the response's JSON after it (`hkvRespJsonV v h`; #99, 2026-12-19: until then some bytes), no error; the response and its header given back.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Net.Proof.models_lab.jsoncodec.Quote
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ abbrev etcdserverpb.jencA_HashKVResponse.spec : Prop :=
   {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) ∗ p ↦{dq} v ∗ v.Header' ↦{qh} h : IProp GF) }}
     (App (App (App (Val (@! etcdserverpb.jencA_HashKVResponse)) (Val #b)) (Val #p)) (Val #d))
   {{ (b' : GoSlice), RET (PairV #b' #GoInterface.nil);
-      ∃ s : List w8, b' ↦* s ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ p ↦{dq} v ∗ v.Header' ↦{qh} h }}
+      b' ↦* (bs ++ hkvRespJsonV v h) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ p ↦{dq} v ∗ v.Header' ↦{qh} h }}
 
 end spec
 

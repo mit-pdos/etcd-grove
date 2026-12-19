@@ -55,7 +55,7 @@ theorem encoding.json.MarshalHashKVResponsePtr.wp_proof
         _root_.Perennial.encoding.json.marshalAt]
       unfold etcdserverpb.hashKVRespPtrEncJ; dsimp only
       iintro %Ψ' %Φ' ⟨Hl, Hh, Hk⟩ Hpost
-      wp_apply (wp_method l l q v qh h) $$ [$Hl $Hh] as %s' ⟨%bs, Hs, Hcap, Hl, Hh⟩
+      wp_apply (wp_method l l q v qh h) $$ [$Hl $Hh] as %s' ⟨Hs, Hcap, Hl, Hh⟩
       icases Hpost with ⟨Hok, -⟩
       iapply Hok $$ Hs Hcap
       iapply Hk $$ Hl Hh

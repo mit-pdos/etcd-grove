@@ -1619,6 +1619,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HErrGRPCNotSupportedForLearner
   ipersist HErrNoLeader
   ipersist HErrAuthNotEnabled
+  ipersist HErrClusterIDMismatch
   ipersist HErrKeyNotFound
   ipersist HErrDuplicateKey
   ipersist HErrTooManyOps

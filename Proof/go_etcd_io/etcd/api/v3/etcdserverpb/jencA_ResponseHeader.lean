@@ -57,8 +57,11 @@ theorem etcdserverpb.jencA_ResponseHeader.wp_proof
        wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %b' ⟨Hb, Hcap, -⟩))
   all_goals
     iapply HΦ
-    iexists _
-    iframe Hb Hcap
+    iframe Hcap
+    isplitl [Hb]
+    · iExactEq Hb
+      congr 1
+      simp_all [hkvHdrJson, hkvJObj_fields, hkvJFields, hkvJMember, hkvOptU, hkvOptI]
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
