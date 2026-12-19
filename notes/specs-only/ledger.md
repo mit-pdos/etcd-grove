@@ -62320,3 +62320,18 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   and a successful index lookup retain the relevant certificates. Factor
   the canonical hash definitions below the store invariant so that its
   guard can use the existing storedHash predicate without a cycle.
+
+### 2026-12-19, #98 row 5b, integrate the cache guard on the working branch (zeldovich-codex-1)
+
+- **Specs.** HashDefs, InvStore, NewHashStorage, hashStorage.Store,
+  hashStorage.HashByRev, the public Store clause in Api and the internal
+  store.Compact core and store.compact preconditions.
+- **Defect.** The hash guard drops the certificate and the public insertion
+  contract admits any value. Indexing the guard by a physical backend would
+  break isStore_withPhys when restore changes that backend.
+- **Change.** Index the guard only by stable API names. Instantiate its
+  one-use initializer after the names are allocated. Both insertion paths
+  supply storedHash. The ordinary Compact client proves that its backend
+  is tracked from the open token. The resumed job never inserts. Preserve
+  the evidence at read unlock. No new public Compact premise. Check the
+  effects on trust fingerprints before landing. No baseline update here.
