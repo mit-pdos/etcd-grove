@@ -24,6 +24,8 @@ open models_lab.jsoncodec
 
 namespace hkvJ
 
+variable [GooseExts]
+
 /-! ## Plain keys -/
 
 /-- A key `AppendString` writes as it is: ASCII bytes that `escASCII` keeps. -/
@@ -154,6 +156,114 @@ theorem intRes_decI64 (x : w64) (c : w8) (hc : (decI64 x).head? = some c) :
       Bool.false_eq_true, hd]
     simp only [Prod.mk.injEq, and_true]
     omega
+
+/-! ## The request -/
+
+theorem skipEnd_at (bs : List w8) (i : Nat) (c : w8) (h : bs[i]? = some c)
+    (hc : JsonScan.spB c = false) : JsonScan.skipEnd bs i = i := by
+  simp only [JsonScan.skipEnd, JsonScan.drop_cons_of bs i c h, List.takeWhile_cons, hc]
+  simp
+
+
+/-- The request's bytes before the revision's digits: `{"revision":`. -/
+abbrev reqPre : List w8 := [W8 123, W8 34] ++ go!"revision" ++ [W8 34, W8 58]
+
+theorem reqJson_ne (rev : w64) (h : rev ≠ W64 0) :
+    hkvReqJson rev = reqPre ++ (decI64 rev ++ [W8 125]) := by
+  have h' : ¬ (rev = 0#64) := h
+  simp [hkvReqJson, hkvJObj, hkvJMember, hkvOptI, h']
+
+theorem decI64_ne_nil (x : w64) : decI64 x ≠ [] := by
+  by_cases hx : sint.Z x < 0
+  · rw [decI64_neg x hx]; simp
+  · rw [decI64_nonneg x (by omega)]; exact JsonScan.decN_ne_nil _
+
+theorem decI64_head (x : w64) : ∃ c t, decI64 x = c :: t ∧ JsonScan.spB c = false := by
+  by_cases hx : sint.Z x < 0
+  · rw [decI64_neg x hx]; exact ⟨_, _, rfl, by decide⟩
+  · rw [decI64_nonneg x (by omega)]
+    obtain ⟨d, ds, hdn⟩ : ∃ d ds, JsonScan.decN (uint.nat x) = d :: ds := by
+      cases h : JsonScan.decN (uint.nat x) with
+      | nil => exact absurd h (JsonScan.decN_ne_nil _)
+      | cons d ds => exact ⟨d, ds, rfl⟩
+    have hdd := JsonScan.decN_digits (uint.nat x) d (by rw [hdn]; simp)
+    exact ⟨d, ds, hdn, (JsonScan.isDig_ne d hdd).1⟩
+
+/-- **The handler decodes `HashByRev`'s request back to its revision**, with no error. -/
+theorem hkvDecode_reqJson (rev : w64) :
+    etcdserverpb.hkvDecode (W64 0) (hkvReqJson rev) = ⟨rev, false⟩ := by
+  by_cases h0 : rev = W64 0
+  · subst h0
+    have e : hkvReqJson (W64 0) = [W8 123, W8 125] := by simp [hkvReqJson, hkvJObj, hkvOptI]
+    rw [e]
+    rfl
+  rw [reqJson_ne rev h0]
+  obtain ⟨c, t, hD, hcs⟩ := decI64_head rev
+  generalize hbs : reqPre ++ (decI64 rev ++ [W8 125]) = bs
+  have hlen : bs.length = 12 + (decI64 rev).length + 1 := by
+    rw [← hbs]; simp; omega
+  have hdrop : bs.drop 12 = decI64 rev ++ [W8 125] := by
+    rw [← hbs]; rfl
+  have hget : ∀ i, i < 12 → bs[i]? = reqPre[i]? := by
+    intro i hi; rw [← hbs, List.getElem?_append_left (by simpa using hi)]
+  have h12 : bs[12]? = some c := by
+    rw [← hbs, List.getElem?_append_right (by simp)]; simp [hD]
+  have hend : bs[12 + (decI64 rev).length]? = some (W8 125) := by
+    rw [← hbs, List.getElem?_append_right (by simp), List.getElem?_append_right (by simp)]; simp
+  have sk0 : JsonScan.skipEnd bs 0 = 0 := skipEnd_at bs 0 _ (by rw [hget 0 (by omega)]; rfl) (by decide)
+  have sk1 : JsonScan.skipEnd bs 1 = 1 := skipEnd_at bs 1 _ (by rw [hget 1 (by omega)]; rfl) (by decide)
+  have sk11 : JsonScan.skipEnd bs 11 = 11 := skipEnd_at bs 11 _ (by rw [hget 11 (by omega)]; rfl) (by decide)
+  have sk12 : JsonScan.skipEnd bs 12 = 12 := skipEnd_at bs 12 _ h12 hcs
+  have skE : JsonScan.skipEnd bs (12 + (decI64 rev).length) = 12 + (decI64 rev).length :=
+    skipEnd_at bs _ _ hend (by decide)
+  -- the key
+  have hq : bs = [W8 123] ++ jsonQuote go!"revision" ++ (W8 58 :: (decI64 rev ++ [W8 125])) := by
+    rw [← hbs, jsonQuote_plain _ (by decide)]; simp
+  obtain ⟨hk1, hk2⟩ := unq_jsonQuote go!"revision" [W8 123] (W8 58 :: (decI64 rev ++ [W8 125]))
+  rw [← hq, quoteDec_plain _ (by decide)] at hk1
+  rw [← hq] at hk2
+  simp only [List.length_singleton, jsonQuote_plain _ (show plainK go!"revision" by decide)] at hk1 hk2
+  have hk2' : unqEnd bs 2 = 10 := by rw [hk2]; rfl
+  have hmem : dMem bs 1 = some (go!"revision", 12) := by
+    unfold dMem
+    rw [sk1, hk2', show (1 : Nat) + 1 = 2 from rfl, hk1, sk11]
+    rw [if_pos ⟨by omega, by rw [hget 1 (by omega)]; rfl, by omega⟩]
+  -- the value
+  have hscan : JsonScan.scanL (bs.drop 12) true = (0, (decI64 rev).length) := by
+    rw [hdrop]; exact scanL_decI64 rev (W8 125) [] JsonScan.numEnd_rb
+  have hdEnd : dEnd bs 12 = some (12 + (decI64 rev).length) := by
+    unfold dEnd; rw [hscan]; rw [if_pos ⟨by omega, rfl⟩]
+  have htake : (bs.drop 12).take (decI64 rev).length = decI64 rev := by
+    rw [hdrop]; simp
+  have hint : etcdserverpb.jInt bs 12 = some (rev, W64 0, 12 + (decI64 rev).length) := by
+    unfold etcdserverpb.jInt dAt
+    rw [if_pos (by omega), sk12, h12]
+    simp only [Option.map_some, sk12, hdEnd, hscan, htake]
+    rw [intRes_decI64 rev c (by rw [hD]; rfl)]
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq, and_true]
+    refine ⟨?_, rfl⟩
+    word
+  have hmemb : etcdserverpb.hkvMember bs 12 go!"revision" ⟨W64 0, false⟩ =
+      some (⟨rev, false⟩, 12 + (decI64 rev).length) := by
+    unfold etcdserverpb.hkvMember
+    rw [if_pos (Or.inl rfl), hint]
+    simp
+  have hnext : dNext bs (12 + (decI64 rev).length) = some (false, 12 + (decI64 rev).length + 1) := by
+    unfold dNext dAt
+    rw [if_pos (by omega), skE, hend]
+    simp
+  have hat0 : dAt bs 0 = some (0, W8 123) := by
+    unfold dAt; rw [if_pos (by omega), sk0, hget 0 (by omega)]; rfl
+  have hemp : dEmpty bs 0 = some (false, 1) := by
+    unfold dEmpty; rw [if_pos (by omega), show (0 : Nat) + 1 = 1 from rfl, sk1, hget 1 (by omega)]
+    simp
+  unfold etcdserverpb.hkvDecode etcdserverpb.hkvRun etcdserverpb.hkvDec
+  rw [hat0]
+  simp only [show ¬ ((W8 123 : w8) = W8 110) by decide, show ¬ ((W8 123 : w8) ≠ W8 123) by decide,
+    ite_false, hemp]
+  rw [show bs.length + 1 = (bs.length) + 1 from rfl]
+  simp only [etcdserverpb.hkvLoop, hmem, hmemb, hnext]
+  rfl
 
 end hkvJ
 
