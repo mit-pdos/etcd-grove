@@ -63402,3 +63402,12 @@ agreement theorem also takes local names. Quantify the agreement proof
 over the local names of the calling machine in maintShare and instantiate
 it at MainReady. The hash relation and the endpoint witnesses remain the
 same for every machine. No local names are assumed to exist at allocation.
+
+### 2026-12-19, #98 distinguish the old server registration at auxiliary boots (zeldovich-codex-1)
+
+The intermediate boot proofs that start only the original service table
+cannot issue a Maintenance share. Give those proofs an explicit condition
+excluding kind 11. Keep EtcdBootCAt, both top-level statements, deployment
+validation, hardware and environment assumptions unchanged. Use the full
+registration at the boot for deployments containing Maintenance, with
+the same client and member indices. Reuse the common machine boot proof.
