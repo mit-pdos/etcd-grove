@@ -199,7 +199,9 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧
       -- (no-mode N3 m5a) the deployment's auth setting on (the allocation's `au := true`)
-      ρ.rd.kv.au = true⌝ ∗
+      ρ.rd.kv.au = true ∧
+      -- (etcd-grove#98 Serve_dist P2a, 2026-12-19) the configuration's `MaxTxnOps` the default (as `memberBuiltL`)
+      cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
@@ -210,7 +212,9 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
-    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD)
+    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
+    -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry (`NewServer_dist`'s post), for `memberUpOnL`
+    tokRegistry ρ.rd.raft γa.tok)
 
 /-- **A member started with auth on, with the lessor at `γl`, from its parts** (`memberUpOn_intro`'s, for
 `memberUpOnL`): its conjuncts, the views at the slot `AuthC.on γa`'s mode, and the lessor's name; (#85 h36) with the
@@ -219,19 +223,21 @@ theorem memberUpOnL_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode) (γl : GName) :
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-        cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+        cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
       srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
       isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
-      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ⊢
+      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
+      tokRegistry ρ.rd.raft γa.tok ∗ srvLeaseRd s E m ⊢
     memberUpOnL (GF := GF) s ρ E₀ lg γn id γa m γl := by
-  iintro ⟨%HEc, #Hrp, #Hvp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
+  iintro ⟨%HEc, #Hrp, #Hvp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF,
+    #Hreg, #Hlrd⟩
   iunfold memberUpOnL
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hwb Hsf Htls HBF Hlrd
+  iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hwb Hsf Htls HBF Hreg Hlrd
   iframe
 
 /-- `wp_Start_builtL` with auth on (#50 F7 S2 step 4): from `memberBuiltOnL`, `memberUpOnL` (`Start` at the auth
@@ -247,8 +253,8 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   iintro %Φ ⟨#Psrv, Hmb, #Hrt, #Hcap, Htok⟩ HΦ
   iunfold memberBuiltOnL at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
-    Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep, #Htls, #HBF⟩
-  obtain ⟨hagree, hγa, hcl, hct, hcw, hγl, hau⟩ := HE
+    Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep, #Htls, #HBF, #Hreg⟩
+  obtain ⟨hagree, hγa, hcl, hct, hcw, hγl, hau, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
@@ -317,12 +323,12 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
     · iexact Hrvb
     isplitr
     · iexact Hcvo
-    iframe Hreq Hrd Hlb Hwb Hsf Htls HBF Hlr
+    iframe Hreq Hrd Hlb Hwb Hsf Htls HBF Hreg Hlr
     iframe
     iunfold srvPeerCtl
     iexists τ
     iframe Hnm Htokp
-  ipureintro; exact ⟨hagree, hγa, hcl, hct, hcw, hγl⟩
+  ipureintro; exact ⟨hagree, hγa, hcl, hct, hcw, hγl, hmto⟩
 
 end proof
 
