@@ -62231,3 +62231,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Decision.** Accumulate the bytes of the visited prefix and expose the resulting digest and
   revisions with the old post. The existing caller may discard these facts until it supplies the
   cut and keep-set evidence. No new axiom or precondition.
+
+### 2026-12-19, #98 row 5, the resume read at checkPrevCompactionCompleted (zeldovich-codex-1)
+
+- **Spec.** `mvcc.store.checkPrevCompactionCompleted.spec` and the reader used by restore.
+- **Defect.** The ordinary call reads records of unknown value. A resumed job starts with a cut above the
+  finished revision and must prove the check returned false before it can skip publishing a stored hash.
+- **Change.** Keep the ordinary clause. Add a clause taking the backend field and a read capability for
+  the two known records of a resuming image. The shared read lock protects both reads. Its release returns
+  the original resources. The real backend derives this capability from the open flag and reader token.
+  The check compares both revisions and both found bits, so the scheduled record being present and ahead
+  rules out true. No new trusted declaration or change to Go.
