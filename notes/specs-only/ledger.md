@@ -62421,3 +62421,30 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Retain the concrete cause when wrapping errno and when
   formatting errors. Reuse the existing no-wrap formatting rule. Give
   clients that need only the original result its projection.
+- **Specs.** os.CreateTemp.spec, specWith and backend.createDefragTmpDB.
+- **Defect.** The output of the retry loop discarded the error fields
+  needed for the later context checks.
+- **Change.** Return storageErr in both failure arms, including the
+  final retry PathError whose Err points at ErrExist. Keep the existing
+  claims on temporary names and all success conditions.
+
+### 2026-12-19, #98, keep bbolt errorString values at Begin and Put (zeldovich-codex-1)
+
+- **Specs.** Add DB.Begin_storage and Bucket.Put_storage, preserving the
+  existing public Begin and Put contracts and the logging variant.
+- **Defect.** The error value is read from an errors.New variable at
+  every failure, yet the result discarded the pointer type.
+- **Change.** Retain the errorString facts already held by bboltErrVar.
+  Project the logging evidence where needed and discard the cause in
+  the legacy rules. Leave the transaction and the borrow unchanged.
+
+### 2026-12-19, #98, retain wrapped bbolt allocation errors through Commit (zeldovich-codex-1)
+
+- **Specs.** storageCause, DB.mmapSize, DB.allocate, spill and Commit
+  internal results, and a new Tx.Commit_storage projection.
+- **Defect.** The logging contract discards the dynamic error and its
+  Unwrap child, so the RPC cannot test the error against context values.
+- **Change.** Record the cell of the mmap-size error and the actual
+  wrapped cause of a formatting call with one %w, including a failed
+  file stat. Keep cause evidence on failure through spill and Commit.
+  Derive the existing public contracts by discarding the extra evidence.
