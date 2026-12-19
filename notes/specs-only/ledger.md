@@ -62416,3 +62416,21 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   that equality. Derive the physical walk from the published thin
   view without borrowing a client share, so the same coverage proof
   applies during that interval.
+
+### 2026-12-19, #98 row 5b, register publication under the read lock (zeldovich-codex-1)
+
+- **Specs.** revMuBody and revMuBodyL, internal batchTxSpecG and
+  unlockAt put clause, fresh hash proof and their introduction sites.
+- **Defect.** The lookup releases revMu before acquiring readTx.mu.
+  A prior certified log and a later one may be comparable without
+  establishing the direction required for the hash.
+- **Change.** Reserve a quarter of the logical bucket in an invariant
+  with a certified log and a separate monotone publication history.
+  The revision sample keeps its lower bound. NewStore and Restore
+  initialize a fresh history for the new physical store. The writer
+  borrows the reserved view only around the backend's view update,
+  returns the new quarter and advances the publication history there.
+  The reader opens the invariant under the read lock while still
+  holding the compaction bound. Reuse the existing index authority to
+  prove that updating this history extends its prior value. The reader
+  and writer close the invariant before continuing any Go execution.
