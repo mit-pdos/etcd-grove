@@ -46,6 +46,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mai
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeGenFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVMemberSrc
 
 @[expose] public section
 
@@ -348,7 +349,8 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNSF`/`hNSC`, close at booted)
       ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
-          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
+          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false)
+          (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd) $$ [Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
         -- a credit, then P3's boot `hboot` at `⊤ \ memberGenN`
@@ -799,7 +801,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · iexact Htok
             iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial⟩
+            · ipureintro; exact ⟨⟨Hkc.1, hmemOf⟩, trivial⟩
             iright
             iapply Hic
             iintro Hstk
@@ -992,8 +994,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) :=
               hNSC ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) ⟨ρo, S, σ, ix, A, D, mb, Mi⟩
-            (try wp_auto)
-            rw [show memberCfg
+            try rw [show memberCfg
                   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
                     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
                     CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
@@ -1274,7 +1275,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · iexact Htok
             iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial⟩
+            · ipureintro; exact ⟨⟨Hkc.1, hmemOf⟩, trivial⟩
             iright
             iapply Hic
             iintro Hstk
@@ -1336,7 +1337,16 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
           (EtcdServer.wp_StartPool (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.1) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
-          (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]
+          (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC
+          -- (#99 boot8, design (b)) the peer hashKV route's answer contract: the cluster's, its source at the row's
+          -- `memberOf` (`hkvAnsSrc_member`)
+          (ReqOK := fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)
+          (hReq := fun _ h => h.1)
+          (Hk := CorruptionCheck.hkvMemberAns ⟨c.γ, [], W64 0⟩ c.γk)
+          (HγnHk := by rw [hγn]; exact etcd_dist.memberNet_htie' c.net (dirD d) c.γ c.γk)
+          (hSrc := fun s E ρ ρ0 h he => hkvAnsSrc_member (mvcc.api.mvccApi_persistent_law_holds) _ _ s E ρ
+            (by rw [he]; exact h.2)
+            (by rw [show c.γk.ch0 = apply.alarmChain true false false from Hcok.2.2.2.2.2.1]; rfl))) $$ [Htok HNS]
       · iframe; iframe #
         iExactEq Hat; rw [members_getD d i m hm, Hcls.1]
       iexact HΦ
