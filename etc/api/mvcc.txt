@@ -116,9 +116,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashCore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashAnswer
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
-# (#99 bridge) `Hashes()` at the API, with `HashStorage()`'s two method contracts (`answerH`).
+# (#99 bridge) `Hashes()` at the API (`hashStoreHashes`), and `HashStorage()`'s two method contracts (`answerH`).
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashes
-importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashesLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRestore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRoTxn
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync

@@ -2,7 +2,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashes
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashesAnswer
 
 @[expose] public section
 

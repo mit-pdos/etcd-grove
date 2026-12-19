@@ -51,29 +51,6 @@ instance storageHashes_persistent (γ : ServerRaftNames) (γk : KVNames) (Th : I
     (h : GoInterface) : Persistent (storageHashes γ γk Th h) := by
   unfold storageHashes; infer_instance
 
-/-- Every certified hash of a copy, read against one state of the store. -/
-theorem hashesOk_state (kv : GoInterface) (g : MvccName) (σ : MvccState) :
-    ∀ xs : List KeyValueHash,
-    isMvcc (GF := GF) kv g ∗ hashesOk g xs ∗ mvccState g σ ⊢
-      mvccState g σ ∗ ⌜∀ kh ∈ xs, mvcc.LogB σ.log ∧ mvcc.hashAtLog σ.log σ.crev kh⌝
-  | [] => by
-    iintro ⟨-, -, Hs⟩
-    iframe Hs
-    ipureintro; simp
-  | x :: xs => by
-    iintro ⟨#Hmv, #Hok, Hs⟩
-    iunfold hashesOk at Hok
-    ihave #Hx := Hok $$ %x %(List.mem_cons_self)
-    ihave #Hxs : hashesOk g xs $$ []
-    · iunfold hashesOk
-      iintro !> %kh %hm
-      iapply Hok $$ %kh %(List.mem_cons_of_mem x hm)
-    icases hashOk_state kv g x σ $$ [$Hmv $Hx $Hs] with ⟨Hs, %h1⟩
-    icases hashesOk_state kv g σ xs $$ [$Hmv $Hxs $Hs] with ⟨Hs, %h2⟩
-    iframe Hs
-    ipureintro
-    exact List.forall_mem_cons.mpr ⟨h1, h2⟩
-
 /-- Hashes of one state's log `kvModel A`, at compaction revisions at most a committed `B`'s, are hash
 answers of the common history. -/
 theorem hashAnswers_of_prefixes (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
@@ -121,7 +98,7 @@ theorem storageHashes_of_store (hp : persistent.law (GF := GF))
   iunfold srvApi.kvStoreInv at Hk
   icases Hk with ⟨#Hmv, #Hinv⟩
   iinv Hinv with ⟨%σ, >Hst, Hgs, Hcr, Hsg, Hnl, >#Hnx, Hnx', Hrc, >#Hco⟩ Hclose
-  icases hashesOk_state E.kv E.γ σ xs $$ [$Hmv $Hok $Hst] with ⟨Hst, %hx⟩
+  icases hashesOk_state hp E.kv E.γ σ xs $$ [$Hmv $Hok $Hst] with ⟨Hst, %hx⟩
   imod Hclose $$ [Hst Hgs Hcr Hsg Hnl Hnx' Hrc] with -
   · inext; iexists σ; iframe; iframe Hnx Hco
   iunfold srvApi.kvNx at Hnx
