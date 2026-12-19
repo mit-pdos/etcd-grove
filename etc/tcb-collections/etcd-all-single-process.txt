@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 3110704088541722172
-axiom EtcdServer.monitorStorageVersion.implOk 11023871021317698893
+axiom EtcdServer.monitorClusterVersions.implOk 10674736768954758147
+axiom EtcdServer.monitorStorageVersion.implOk 14035819188925979079
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -48,9 +48,9 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 5867597428605445174
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 8613032800595196890
-axiom bootstrap.wp_proofRestart 11514418868017386804
-axiom bootstrap.wp_proofUnserved 11467523915559525716
+axiom bootstrap.wp_proofOne 11015122520560562000
+axiom bootstrap.wp_proofRestart 12315316326697112014
+axiom bootstrap.wp_proofUnserved 11214439745960802782
 axiom context.WithValue.wp_core 8582682164233571869
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
