@@ -3,7 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Delete.lean`. Lean-first (no Rocq c
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.kv__Delete
+public import Spec.go_etcd_io.etcd.client.v3.kv__DeleteO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
 public import Spec.go_etcd_io.etcd.client.v3.OpDelete
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
@@ -113,11 +113,13 @@ theorem kv.Delete.wp_members
       (attemptPre_md conn om (kvDeleteSpec ms) _ _)))
   iframe HF Hrun
 
-theorem kv.Delete.wp_proof
+/-- **The one proof of `kv.Delete`** (#100): the reply's key-values' `Key` fields owned (`kv.Delete.specO`);
+`kv.Delete.spec` is its corollary (`kv.Delete.wp_proof`, below). -/
+theorem kv.Delete.wp_proofO
     (wp_OpDelete : OpDelete.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Delete.spec (GF := GF) (hG := hG) := by
+    kv.Delete.specO (GF := GF) (hG := hG) := by
   intro api γ wl dup ci cd key sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht, Hw⟩ := Hnp
@@ -167,6 +169,14 @@ theorem kv.Delete.wp_proof
     iframe #
     ipureintro
     exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
+
+/-- `kv.Delete.spec`: `kv.Delete.wp_proofO` through `kv.Delete.spec_of_specO` (the reply persisted). -/
+theorem kv.Delete.wp_proof
+    (wp_OpDelete : OpDelete.spec (GF := GF) (hG := hG))
+    (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Delete.spec (GF := GF) (hG := hG) :=
+  kv.Delete.spec_of_specO (kv.Delete.wp_proofO wp_OpDelete wp_Do wp_ContextError)
 
 end proof
 
