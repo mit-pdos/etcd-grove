@@ -246,10 +246,10 @@ theorem defragTmp_begin [go.BasicIntoValInj] (R : Roots) (J : Ino)
 /-- Rejoin on a collision, after removal or after the successful rename.
 Even a leftover regular file is safe. The next attempt uses O_EXCL. -/
 theorem defragTmp_end [go.BasicIntoValInj] (R : Roots) (J : Ino)
-    (γ : GName) (N : Namespace) (b : GoString) (h : NamesH)
+    (γ : GName) (N : Namespace) (b : GoString) (h hcode : NamesH)
     (E : CoPset) (hN : ↑N ⊆ E) (hE : ↑osShN ⊆ E \ ↑N) :
     osSharedInv (GF := GF) R ∗ inv N (tmpRowB (GF := GF) J γ) ∗
-      osNames J (.only [b]) (.own (1 : Qp).half) h ∗
+      osNames J (.only [b]) (.own (1 : Qp).half) hcode ∗
       ghostVar γ (1 : Qp).half (some (b, h)) ⊢
       |={E}=> ghostVar γ (1 : Qp).half (none : Option (GoString × NamesH)) := by
   iintro ⟨#Hsi, #Hi, Hcode, Hg⟩
@@ -263,6 +263,8 @@ theorem defragTmp_end [go.BasicIntoValInj] (R : Roots) (J : Ino)
   icases Ht with ⟨%hb, Hp, %k, Hr⟩
   iunfold tmpPartB at Hp
   icases Hp with ⟨Hn, Hfacts⟩
+  ihave %hagree := osNames_agree J (.only [b]) _ _ h hcode $$ Hn Hcode
+  subst hcode
   have hf := (osNames_frac (GF := GF) J (.only [b]) (1 : Qp).half (1 : Qp).half h).2
   rw [Qp.half_add_half] at hf
   ihave Hfull := hf $$ [$Hn $Hcode]
@@ -337,7 +339,7 @@ theorem wp_defragTmp_attempt (hOpen : os.OpenFile.specCreateExclSnc (GF := GF) (
     · iExactEq Ho; rfl
     · isimp only [crOut] at Ho
       icases Ho with ⟨-, -, Hn⟩; iExactEq Hn; rfl
-  imod defragTmp_end R J γ N b _ ⊤ CoPset.subseteq_top hE $$ [$Hsi $Hi $Hn $Hg] with Hg
+  imod defragTmp_end R J γ N b _ _ ⊤ CoPset.subseteq_top hE $$ [$Hsi $Hi $Hn $Hg] with Hg
   imodintro
   iapply HΦ
   iframe Hp Hc
