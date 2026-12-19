@@ -173,14 +173,6 @@ def transportErrEtcdTree.law : Prop :=
   (∀ (ctx : GoInterfaceOk) (err : GoInterface), http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err) ∧
   ∀ (rd err : GoInterface), http.readErrOf (GF := GF) rd err ⊢ hkvEtcdIsOk err
 
-/-- **`context.Background()`'s causes are context errors** (#99, the lead and E, 2026-12-19; NOT PROVED: the opaque
-`v3rpc.ctxCauseOk` has no producer for `Background()`, `SrvCtxWeak.lean`; `getPeerHashKVs.wp_proof` takes it as a
-hypothesis, and nothing links over it until E rules). `Background()` is never canceled (its `Err()` is `nil`, it holds
-no `*cancelCtx`), so a `WithTimeout` child stores its own `Canceled`/`DeadlineExceeded` as its cause. Go evidence:
-`examples/premisefix/transporterrtree`'s `TestBackgroundTimeoutCause`. -/
-def ctxCauseOkBackground.law : Prop :=
-  ⊢ v3rpc.ctxCauseOk (GF := GF) context.backgroundCtxVal
-
 /-- **A received answer** (`HashByRev`'s success): a fresh response `r` (owned) whose `Header` is set (owned),
 with `□ Hk rev` of its answer. What `InitialCheck` (`p.resp.Header.MemberId`) and `PeriodicCheck`
 (`p.resp.Header.Revision`) dereference, and what they compare. -/
