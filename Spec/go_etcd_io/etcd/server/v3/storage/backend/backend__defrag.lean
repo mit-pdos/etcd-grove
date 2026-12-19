@@ -19,6 +19,9 @@ counterpart).
 -/
 module
 
+public import Proof.errors.StorageError
+public import Spec.fmt.ErrorOk
+
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
@@ -49,7 +52,7 @@ abbrev backend.backend.defrag.spec : Prop :=
       bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗
       bFile γ path ∗ dfLend γ md path L ∗ L }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defrag")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ L }}
+  {{ (err : GoInterface), RET #err; storageErrOrNil err ∗ bOpen γ qo ∗ levelTok 0 ∗ L }}
 
 end spec
 

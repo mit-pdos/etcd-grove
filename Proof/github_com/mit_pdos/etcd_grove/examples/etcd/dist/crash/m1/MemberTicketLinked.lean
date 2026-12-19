@@ -89,7 +89,7 @@ theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   simp only [memberSelectedStore, memberSelectedTk, selectedStore]
   iintro H1 H2 ⟨Ht, Hrd, Hcl⟩ Hsv Hp Hnc
   have hTake := selectedStore_take (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i)
-      L γd γf ic γA c0 γB I J ai j hij hj
+      L γd γf ic γA c0 none γB I J ai j hij hj
   dsimp only [selectedStore] at hTake
   imod hTake $$ H1 H2 Ht Hsv Hp Hnc with
     ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
@@ -113,21 +113,21 @@ theorem memberSelected_read (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 /-- I-S. Keep the writer's name visible from installation to the next take.
 Only the two tickets change. The directory, image, and floor are unchanged. -/
 def memberSelectedStoreAt (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γ : ApplyNames)
-    (ic : Cluster → Prop) (ρ : GName) : SrvStore etcdDistGF :=
+    (ic : Cluster → Prop) (ρ : GName) (key : Option GName := none) : SrvStore etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let C := memberDataNU c d bl i
   let Wlb := seamLbStar c d i L γf
   let B := iprop(⌜γ.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
   { memberSelectedStore c d bl i L γd γf γ ic with
-    Tk := fun γB I _ a => iprop(selectedActiveAt C (image c d bl) sameImage L γd γf Wlb γB I a γ ρ ∗ B)
-    Tkn := fun I J j D => iprop(selectedTakenAt false C (image c d bl) sameImage L γd γf Wlb I J j D ρ γ ∗ B) }
+    Tk := fun γB I _ a => iprop(selectedActiveAt C (image c d bl) sameImage L γd γf Wlb γB I a γ ρ key ∗ B)
+    Tkn := fun I J j D => iprop(selectedTakenAt false C (image c d bl) sameImage L γd γf Wlb I J j D ρ γ key ∗ B) }
 
 /-- I-S. Ordinary apply steps advance the bound and preserve the owner. -/
 theorem memberSelected_mono_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (γB : BNames) (I J : Ino)
-    (a a' : w64) (hle : uint.Z a ≤ uint.Z a') :
+    (a a' : w64) (hle : uint.Z a ≤ uint.Z a') (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let S := memberSelectedStoreAt c d bl i L γd γf γ ic ρ
+    let S := memberSelectedStoreAt c d bl i L γd γf γ ic ρ key
     S.Tk γB I J a ⊢ S.Tk γB I J a' := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   simp only [memberSelectedStoreAt, selectedActiveAt]
@@ -156,9 +156,9 @@ theorem memberSelected_forget (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 /-- I-S. Specialize the directory operation to a single owner so taking
 a ticket cannot hide which writer will be retired. -/
 theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (c0 : Nat) :
+    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (c0 : Nat) (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    takePinned L (memberSelectedStoreAt c d bl i L γd γf γ ic ρ) c0 := by
+    takePinned L (memberSelectedStoreAt c d bl i L γd γf γ ic ρ key) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
@@ -166,7 +166,7 @@ theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro H1 H2 ⟨⟨Ht, Hm⟩, HB⟩ Hsv Hp Hnc
   let C := memberDataNU c d bl i
   have h := bornSrvStore_takeWith C (image c d bl) sameImage (seamLbStar c d i) L γd γf ic c0
-    (fun _ : Unit => some ρ) (fun _ γb r b => selectedWriterB C γb r b ρ γ) γB I J ai j hij hj
+    (fun _ : Unit => some ρ) (fun _ γb r b => selectedWriterB C γb r b ρ γ) key γB I J ai j hij hj
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
     ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
@@ -185,17 +185,18 @@ ticket at the exact apply names selected by SetBackend. -/
 theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (ic : Cluster → Prop) (ρ0 : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D)
+    (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
-    let T := fun δ => memberSelectedStoreAt c d bl i L γd γf δ ic
+    let T := fun δ ρ => memberSelectedStoreAt c d bl i L γd γf δ ic ρ key
     let Wlb := seamLbStar c d i L γf
     let path := config.backendPathOf C.dd;
     let E := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN;
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
       □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
-      (T γ ρ0).Tkn old J j D -∗
+      withBornWriteB γf key ((T γ ρ0).Tkn old J j D) -∗
       |==> ∃ (g : DataGB) (γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
@@ -215,16 +216,18 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
-              (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
+              withBornWriteB γf key ((T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j) ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
   dsimp only [T, memberSelectedStoreAt]
-  iintro Hwr Hwl #Hnz Hconf ⟨Htk, #Hrd, %g, %hg, #Hcl⟩
+  iintro Hwr Hwl #Hnz Hconf Htk
+  icases (withBornWriteB_sep γf key _).1 $$ Htk with ⟨⟨Htk, #Hrd, %g, %hg, #Hcl⟩, Hfree⟩
+  ihave Htk := (withBornWriteB_sep γf key _).2 $$ [$Htk $Hfree]
   have h := selectedStore_install C (image c d bl) sameImage (seamLbStar c d i) L γd γf
     (fun a b hab => walLbN_mono (memberNr c d i L) L γf a b hab)
-    ρ0 g hg γ π j J old D γo F hlive rfl
+    ρ0 g hg γ π j J old D γo F hlive rfl key
   imod h $$ Hcl Hnz Hwr Hwl Hconf Htk with
     ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, %hRet, Hren, Hnew, Hout⟩
   imodintro
@@ -241,7 +244,10 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro Hcur
   imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
   imodintro
-  iframe Hact Hname Hino Hrm
+  iframe Hname Hino Hrm
+  icases (withBornWriteB_sep γf key _).1 $$ Hact with ⟨Hact, Hfree⟩
+  iapply (withBornWriteB_sep γf key _).2
+  iframe Hfree Hact
   isplitr; · iexact Hrd
   iexists g
   iframe Hcl
@@ -265,7 +271,7 @@ theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcd
   rw [hn]
   iintro !> #Hsync #Hnz0 Hres Hnc
   simp only [srvSnapResL, memberSelectedSeam, RestartSeam.modeAt, memberSelectedTk]
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
+  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
   ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
   · iintro !> -; iexact Hnz0
   iunfold selectedActive at Htk
@@ -299,7 +305,7 @@ theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcd
   iframe Hnc
   isplitl [Hbo Hp Hv]
   · iexists I, J, b, al, dd
-    iframe Hst Hbo Hal Hdd Hp Hbf Hpx Hrd Hcl
+    iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Hpx Hrd Hcl
     isplitr
     · ipureintro; exact hbk
     iunfold selectedActive
@@ -356,7 +362,7 @@ theorem memberSelected_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS 
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberSelectedStore c d bl i L γd γf γA (fun cl => cl = c.γ.cl),
     ⟨memberSelected_eq c d bl i π a L γw γd γf γA _ s' γr nid c0 hM,
-      take_of_pinned L _ c0 (memberSelected_take c d bl i L γd γf γA _ c0), _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberSelected_take c d bl i L γd γf γA _ c0), _, rfl⟩, ?_, rfl⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 

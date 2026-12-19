@@ -115,6 +115,7 @@ theorem alarmApplyOk_of
     · iapply Hrback $$ %bk' [] Hpart
       ipureintro; exact Hbk'.1
     · iexact Hon
+  isplitr
   · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
     iunfold srvBkTie at HBt
     icases HBt with %HBd
@@ -144,6 +145,8 @@ theorem alarmApplyOk_of
     · iapply Hrback $$ %bk' [] Hpart
       ipureintro; exact Hbk'.1
     · iexact Hon
+  · iintro !> %at' %rs %Φ !> Hro _
+    iexfalso; iexact Hro
 
 theorem v3alarm.NewAlarmStore.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG))

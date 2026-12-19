@@ -182,7 +182,7 @@ receipt (the install obligation `Inst`: `SrvStore.install.law` for the ordinary 
 obligation at the cluster. -/
 def SrvLent.memOkSI (Inst : SrvStore GF → Prop) (L : SrvLent GF) : Prop :=
   ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
-    ∃ S : SrvStore GF, SrvLentAtSI Inst L.Tk L.Rm L.Cb s γr nid c0 S ∧ S.icLaw γr.raft.raft.cl
+    ∃ S : SrvStore GF, SrvLentAtSI Inst L.Tk L.Rm L.Cb s γr nid c0 S ∧ S.icLaw γr.raft.raft.cl ∧ L.dfSlot = none
 
 /-- `memOkSI` at the static install law (the ordinary member guarantee). -/
 abbrev SrvLent.memOkS (L : SrvLent GF) : Prop := L.memOkSI SrvStore.install.law
@@ -211,7 +211,9 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
     -- (ledger "Amendment D1 held family") the new backend's held-lock family (`srvStopChansM`'s)
-    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    (pathAt : backend.BNames → Fs.Ino → IProp GF := fun B J =>
+      backend.bPathQ B.db (config.backendPathOf dd) srvRowShare J) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
@@ -231,7 +233,7 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') (be s E' ρ.lw) (Chan γ' ρ.lw) ∗ srvRestM E' γr k0 A' ∗
     -- the new backend at the crash mode, at its inode `is`
     srvStopChansM (some is) γr.raft.raft.cl γ' d' TMs TMh ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
-    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
+    pathAt d'.γB J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
     -- the ticket back, at the image's index
     S.Tk d'.γB is J' sv.Metadata'.Index' ∗
     trLive γn t c L ∗
@@ -341,7 +343,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
-    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗
+    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmEmpty al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
     -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)

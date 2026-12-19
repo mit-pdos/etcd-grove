@@ -98,8 +98,8 @@ theorem bornRunRep_floorBound (c : DataNU) (eqD : backend.Data → backend.Data 
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
     Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   icases floorCeilB_lb γf γc u j $$ Hfr Hlb with ⟨Hfr, %hle⟩
@@ -113,9 +113,9 @@ theorem bornRunRep_floorBound (c : DataNU) (eqD : backend.Data → backend.Data 
   iframe Hn Hpf
   iexists (BornPh.running none none u r false owner)
   iframe Hv'
-  isimp only [BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hsn Hfl
   isplitr
   · ipureintro; exact hpr

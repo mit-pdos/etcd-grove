@@ -414,6 +414,27 @@ theorem sData_del_HB {P : BParams} {S : Data} {n k : GoString} (h : P.HB n = tru
   unfold dget
   rw [GMap.lookup_insert_ne _ _ this]
 
+/-- At writeback a put session has already published every non-hook
+write, even if Unlock will also commit. No free-lock premise is needed. -/
+theorem sessPuts.writeback_eq {P : BParams} {st : BSess} {l : Puts}
+    (hs : sessPuts P st l) (hwf : sessWf P st) :
+    vData P (st.C, writebackR st.W st.R) = sData P st.S := by
+  unfold sData
+  apply vData_eq_of_agree
+  rw [vOf_writeback, vOf_emptyR]
+  exact agreeOff_symm (hwf.2.2.2.2.2.2.2.2.2.1 hs.1)
+
+/-- A lessor deletion can force a commit but leaves the Key data at
+writeback unchanged. Only the session before the deletion has ndel = 0. -/
+theorem sessPuts.writeback_del_eq {P : BParams} {st : BSess} {l : Puts}
+    (hs : sessPuts P st l) (hwf : sessWf P st) {bi : BucketInfo} (k : GoString)
+    (hb : P.HB bi.name = true) :
+    let t := st.del bi k
+    vData P (t.C, writebackR t.W t.R) = sData P t.S := by
+  change vData P (st.C, writebackR st.W st.R) =
+    sData P (st.S.insert bi.name ((bktOf st.S bi.name).delete k))
+  rw [sData_del_HB hb, hs.writeback_eq hwf]
+
 /-- A delete from a hook's bucket changes nothing the readers see. -/
 theorem viewSame_del {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString} {cl : Bool}
     (hb : P.HB bi.name = true) (h : viewSame P st) : viewSame P (st.del bi k cl) := by
@@ -960,13 +981,12 @@ theorem rt_keyWalk (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ fkRd γ P rv ∗ fkV γ true ⊢
-      ∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+      ⌜∀ e ∈ rtForEach rv keyBI, mvcc.bucketKeyOk e.1⌝ ∗
         mvcc.keyForEach (GoInterface.ok
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩)
-          (rtHeld γ P b rtx rv) es := by
+          (rtHeld γ P b rtx rv) (rtForEach rv keyBI) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hfk, #Hfv⟩
   ihave %Hwfv := fkRd_wf γ P rv $$ [$Hfv $Hfk]
-  iexists rtForEach rv keyBI
   isplitr
   · ipureintro
     intro e he
@@ -1149,6 +1169,55 @@ theorem bktEnts_length (m : BktData) : (bktEnts m).length = m.size := by
 theorem dget_bktOf (D : Data) (n k : GoString) : dget D n k = (bktOf D n).lookup k := by
   unfold dget bktOf
   cases D.lookup n <;> rfl
+
+/-- The Key bucket is append-only between compactions. All read-buffer
+keys are strictly above the committed keys, so UnsafeForEach skips no
+committed entry and its two passes form a single ordered walk. -/
+theorem rtForEach_key {P : BParams} (hP : bridgeParams P) {rv : RView}
+    (hR : rv.2.Wf) (hs : safeRv P rv) {m : Bucket} (hv : keyView (vData P rv) m) :
+    entsSorted (rtForEach rv keyBI) ∧
+    ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ m.lookup k = some v := by
+  let C := bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName
+  let R := bkOf rv.2.bks (W64 1)
+  have hk := hP.1
+  unfold BParams.has keyBI at hk
+  simp only at hk
+  have hsafe : ∀ k v, C.lookup k = some v → ∀ e ∈ R, strLt k e.1 := by
+    intro k v hc e he
+    exact hs _ _ hk (by rw [hP.2.2.2.1]; simp) k v e hc he
+  have hRsort : entsSorted R := by
+    unfold R bkOf
+    cases h : rv.2.bks.lookup (W64 1) with
+    | none => exact entsSorted_nil
+    | some es => exact hR _ es h
+  have hmiss : ∀ k v, C.lookup k = some v → k ∉ R.map Prod.fst := by
+    intro k v hc hm
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hm
+    exact go.goStringLt_irrefl _ (hsafe _ _ hc e he)
+  have heq : rtForEach rv keyBI = bktEnts C ++ R := by
+    change (bktEnts C).filter (fun e => decide (e.1 ∉ R.map Prod.fst)) ++ R = _
+    congr 1
+    apply List.filter_eq_self.mpr
+    intro e he
+    exact decide_eq_true (hmiss _ _ ((mem_bktEnts C e).mp he))
+  rw [heq]
+  constructor
+  · apply List.pairwise_append.mpr
+    exact ⟨bktEnts_sorted _, hRsort, fun a ha b hb =>
+      hsafe _ _ ((mem_bktEnts C a).mp ha) b hb⟩
+  · intro k v
+    have hm : m.lookup k = (lastVal R k).or (C.lookup k) := by
+      rw [← vOf_key hP hv k]
+      unfold vOf ovB
+      rw [hk, Option.bind_some, dget_bktOf]
+    rw [List.mem_append, mem_bktEnts, hm, ← lastVal_sorted hRsort]
+    simp only
+    cases hr : lastVal R k with
+    | none => simp
+    | some w =>
+      have hn : C.lookup k ≠ some v := fun hc =>
+        hmiss k v hc (List.mem_map.mpr ⟨(k, w), (lastVal_sorted hRsort k w).mp hr, rfl⟩)
+      simp [hn]
 
 /-- Two sorted windows, the first's keys below the second's, of a bucket whose entries are the
 second list's over the first's: the bucket's range. -/
@@ -2096,6 +2165,29 @@ theorem bt_unlock0 (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     iapply viewSame_thin γ P st (viewSame_noPuts hP Hwf Hs)
   iapply HΦ; itrivial
 
+/-- Transport the caller's update through the representation of the Key
+bucket. The accessor's full logical view must agree with its input, even
+though the two shares are held at different points in the update. -/
+theorem bkView_publish (γ : BNames) (q : Qp) (E : CoPset) (m m' : Bucket)
+    (vd vd' : VData) (h : keyView vd m) (h' : keyView vd' m') (W Q : IProp GF) :
+    (bkView γ q m ={⊤, E}=∗ bkView γ 1 m ∗ (bkView γ 1 m' ={E, ⊤}=∗ W ∗ Q)) ⊢
+      bView γ q vd ={⊤, E}=∗ bView γ 1 vd ∗ (bView γ 1 vd' ={E, ⊤}=∗ W ∗ Q) := by
+  iintro H Hv
+  imod H $$ [Hv] with ⟨Hfull, Hback⟩
+  · iunfold bkView; iexists vd; iframe Hv; ipureintro; exact h
+  iunfold bkView at Hfull
+  icases Hfull with ⟨%d, Hfull, %hd⟩
+  have he : d = vd := by
+    apply GMap.ext
+    rintro ⟨n, k⟩
+    rw [hd, h]
+  subst d
+  imodintro
+  iframe Hfull
+  iintro Hv
+  iapply Hback
+  iunfold bkView; iexists vd'; iframe Hv; ipureintro; exact h'
+
 /-- The batch transaction's `Unlock()` after a session with the puts `l`: written back into the
 view. -/
 theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
@@ -2103,13 +2195,14 @@ theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
-      □ (∀ (l : Puts) (m : Bucket) (Q : IProp GF),
-        {{ bkLocked γ P b l Pr ∗ bkView γ 1 m ∗
-            (bkView γ 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗ Pk }}
+      □ (∀ (l : Puts) (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+        {{ bkLocked γ P b l Pr ∗ bkView γ q m ∗
+            (bkView γ q m ={⊤, E}=∗ bkView γ 1 m ∗
+              (bkView γ 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ Pk }}
           (App (Val #(methods (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"Unlock" #t)) (Val #()))
         {{ RET #(); Q }}) := by
-  iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %l %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+  iintro ⟨#Hpkg, #Hb, #Ht⟩ !> %l %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
   icases isBackend_b γ P W Pk b (Pr := Pr) $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -,
     %HPw⟩
   iunfold bkLocked at Hl
@@ -2119,22 +2212,13 @@ theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
   icases batchLocked_wf γ P b st $$ Hl with ⟨Hl, %Hwf⟩
   iunfold bkView at Hv
   icases Hv with ⟨%vd, Hv, %Hvd⟩
-  icases batchLocked_thin γ P b st 1 vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
+  icases batchLocked_thin γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
   ihave %Hsub := thinV_sub γ _ _ $$ Hth
-  -- (`wp_apply` aborts here without a message: the triple applied by hand)
-  iapply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t st Q Hs.2.2.2.2 (sessPuts_room HPw Hs)) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
-  iframe Hpkg Hb Ht Hl Hwb
-  iright
-  iexists vd
-  iframe Hv HPk HPr
-  isplitr
-  · ipureintro; exact sbKept_of_ndel0 Hwf Hs.1
-  iintro Hbv
-  iapply Hwand
-  iunfold bkView
-  iexists (relog P vd st)
-  iframe Hbv
-  ipureintro; exact keyView_relog hP Hwf Hs Hvd Hsub
+  iapply (backend.batchTxBuffered.Unlock.barePubR hUL γ P W Pk Pr b t st Q vd q E
+    Hs.2.2.2.2 (sessPuts_room HPw Hs) (sbKept_of_ndel0 Hwf Hs.1) (Hs.writeback_eq Hwf))
+    $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
+  iframe Hpkg Hb Ht Hl Hwb Hv HPk HPr
+  iapply bkView_publish γ q E _ _ vd _ Hvd (keyView_relog hP Hwf Hs Hvd Hsub) W Q $$ Hwand
 
 /-- **The batch transaction's `Unlock()` after the lessor's delete** (`bkLockedD`; leases T3,
 2026-10-25), as `bt_unlock0` and `bt_unlock`: the delete is in a hook's bucket, so the session
@@ -2164,7 +2248,7 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
       iframe HW HPk HPr
       iapply viewSame_thin γ P _ (viewSame_del hb (viewSame_noPuts hP hwf hs))
     iapply HΦ; itrivial
-  · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+  · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
     iunfold bkLockedD at Hl
     icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, Hupd⟩
     imod Hupd with HPr
@@ -2172,25 +2256,16 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     obtain ⟨-, hroom⟩ := sessPuts_del_room HPw hs hwf
     iunfold bkView at Hv
     icases Hv with ⟨%vd, Hv, %Hvd⟩
-    icases batchLocked_thin γ P b (st0.del bi k) 1 vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
+    icases batchLocked_thin γ P b (st0.del bi k) q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
     ihave %Hsub := thinV_sub γ _ _ $$ Hth
-    iapply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t (st0.del bi k) Q hs.2.2.2.2 hroom) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
-    iframe Hpkg Hb Ht Hl Hwb
-    iright
-    iexists vd
-    iframe Hv HPk HPr
-    isplitr
-    · ipureintro; exact sbKept_del_hook hb (sbKept_of_ndel0 hwf hs.1)
-    iintro Hbv
-    iapply Hwand
-    iunfold bkView
-    iexists (relog P vd (st0.del bi k))
-    iframe Hbv
-    ipureintro
+    iapply (backend.batchTxBuffered.Unlock.barePubR hUL γ P W Pk Pr b t (st0.del bi k) Q vd q E
+      hs.2.2.2.2 hroom (sbKept_del_hook hb (sbKept_of_ndel0 hwf hs.1))
+      (hs.writeback_del_eq hwf k hb)) $$ %Φ [Hl Hwb Hv HPk HPr Hwand] HΦ
+    iframe Hpkg Hb Ht Hl Hwb Hv HPk HPr
     have hrel : relog P vd (st0.del bi k) = relog P vd st0 :=
       relog_congr P vd (sData_del_HB hb) rfl rfl
     rw [hrel]
-    exact keyView_relog hP hwf hs Hvd Hsub
+    iapply bkView_publish γ q E _ _ vd _ Hvd (keyView_relog hP hwf hs Hvd Hsub) W Q $$ Hwand
 
 /-- A physical lease deletion exposes the tracked image under the batch lock.
 The caller can retain it through the MVCC commit step. Unlock requires
@@ -2679,10 +2754,12 @@ theorem bt_unlockOAt (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG :
     wp_apply HU1 $$ [$Hl $HW $HPk]
     iintro -
     iapply HΦ; itrivial
-  · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
-    ihave HWQ := Hwand $$ [Hv]
-    · simp only [List.foldl_nil]; iexact Hv
-    icases HWQ with ⟨HW, HQ⟩
+  · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
+    ihave Hsame : |={⊤}=> (W ∗ Q) $$ [Hwand Hv]
+    · imod Hwand $$ Hv with ⟨Hv, Hback⟩
+      iapply Hback
+      simp only [List.foldl_nil]; iexact Hv
+    imod Hsame with ⟨HW, HQ⟩
     wp_apply HU1 $$ [$Hl $HW $HPk]
     iintro -
     iapply HΦ; iexact HQ
@@ -3037,6 +3114,56 @@ theorem keyView_thin (γ : backend.BNames) (P : BParams) (rv : RView) (vd : back
     · simp at h'
     · rename_i hc
       simpa using hc
+
+/-- Publication needs only the relation from the read buffer to the
+logical bucket. In particular, the caller's bView may be in cacheInv. -/
+theorem keyWalk_of_thin {P : BParams} (hP : bridgeParams P) (γ : BNames) (rv : RView)
+    (vd : VData) (m : Bucket) (hvd : keyView vd m) (hw : rv.2.Wf) (hs : safeRv P rv) :
+    thinV (GF := GF) γ (vData P rv) vd ⊢
+      ∃ phys : Bucket, snapThin m phys (bkDel γ) ∗
+        ⌜entsSorted (rtForEach rv keyBI) ∧
+          ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ phys.lookup k = some v⌝ := by
+  iintro #Hth
+  icases keyView_thin γ P rv vd m hvd $$ Hth with ⟨%phys, %hphys, #Hthin⟩
+  iexists phys
+  iframe Hthin
+  ipureintro; exact rtForEach_key hP hw hs hphys
+
+/-- Publish a logical bucket with all the new puts. This also covers a
+writeback followed by an immediate commit or by a lease-bucket deletion
+that leaves the same read buffer and the same non-hook data. -/
+theorem sessPuts.publish {P : BParams} (hP : bridgeParams P) (γ : BNames)
+    {st : BSess} {l : Puts} (hs : sessPuts P st l) (hwf : sessWf P st)
+    (vd : VData) (m : Bucket) (hvd : keyView vd m) :
+    thinV (GF := GF) γ (vData P (st.C, st.R)) vd ⊢
+      thinV γ (vData P (st.C, writebackR st.W st.R)) (relog P vd st) ∗
+      ⌜keyView (relog P vd st) (l.foldl (fun m p => GMap.insert p.1 p.2 m) m)⌝ := by
+  iintro #Hth
+  ihave %Hsub := thinV_sub γ _ _ $$ Hth
+  rw [hs.writeback_eq hwf]
+  isplitr
+  · iapply thinV_relog γ P vd st $$ Hth
+  ipureintro; exact keyView_relog hP hwf hs hvd Hsub
+
+/-- The entries lent to the hashing visitor are precisely the ordered
+physical bucket. Relate them to any coexisting share of the logical
+bucket before the reader gives up its transaction. -/
+theorem rtHeld_keyWalk {P : BParams} (hP : bridgeParams P) (γ : BNames) (b rtx : Loc)
+    (rv : RView) (q : Qp) (m : Bucket) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ bkView γ q m ⊢
+      rtHeld γ P b rtx rv ∗ bkView γ q m ∗
+      ∃ phys : Bucket, snapThin m phys (bkDel γ) ∗
+        ⌜entsSorted (rtForEach rv keyBI) ∧
+          ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ phys.lookup k = some v⌝ := by
+  unfold bkView
+  iintro ⟨Hh, %vd, Hv, %hvd⟩
+  icases rtHeld_view γ P b rtx rv q vd $$ [$Hh $Hv] with ⟨Hh, Hv, #Hth⟩
+  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %hw⟩
+  icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %hs⟩
+  iframe Hh
+  isplitl [Hv]
+  · iexists vd; iframe Hv; ipureintro; exact hvd
+  iapply keyWalk_of_thin hP γ rv vd m hvd hw hs $$ Hth
 
 /-- **`ConcurrentReadTx()` as mvcc's contract states it, over the thin view** (the bridge with the
 compaction's first read case): the snapshot is the physical `Key` bucket, thinned from the logical
@@ -3834,8 +3961,18 @@ theorem isKeyBackendG_of_backendCI
       iunfold bkRT
       iframe Hrd Ho
     isplitr
-    · iapply rt_keyWalk hrFE hID hName hSafe hP γ W Pk b rt rtx rv (Pr := Pr)
-        $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hfv]
+    · iexists rtForEach rv keyBI
+      isplitr
+      · iapply rt_keyWalk hrFE hID hName hSafe hP γ W Pk b rt rtx rv (Pr := Pr)
+          $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hfv]
+      iunfold keyWalkView
+      iintro !> %q %m ⟨Hh, Hv⟩
+      icases rtHeld_keyWalk hP γ b rtx rv q m $$ [$Hh $Hv] with ⟨Hh, Hv, %phys, #Hth, %He⟩
+      iframe Hh Hv
+      iexists phys
+      isplitr
+      · imodintro; iexact Hth
+      ipureintro; exact He
     iintro !> %Φ'' !> Hh HΦ''
     wp_apply (hrRU γ P W Pk Pr b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
     iapply HΦ''

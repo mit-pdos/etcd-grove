@@ -11,6 +11,8 @@ in `(2^48 - 2^30, 2^48 - 1]` (U4 finding).
 -/
 module
 
+public import Proof.errors.NewVarCell
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Mmap.ErrPtr
 public import Proof.go_etcd_io.bbolt.Inv.Locks
 public import Proof.go_etcd_io.bbolt.PkgInit
@@ -138,7 +140,8 @@ abbrev DB.mmapSize.spec : Prop :=
   {{ (r : w64) (err : GoInterface), RET (PairV #r #err);
       match mmapSizeOf (sint.nat size) with
       | some s => ⌜err = interface.nil ∧ sint.nat r = s⌝
-      | none => ⌜err ≠ interface.nil ∧ errPtrTyped err⌝ ∗ fmtErrorOk err }}
+      | none => ⌜err ≠ interface.nil ∧ errPtrTyped err⌝ ∗ fmtErrorOk err ∗
+          ∃ x : Loc, ⌜err = esErr x⌝ ∗ errStrCell x go!"mmap too large" }}
 
 theorem DB.mmapSize.wp_proof : DB.mmapSize.spec (GF := GF) (hG := hG) := by
   intro db size hsz
@@ -181,14 +184,16 @@ theorem DB.mmapSize.wp_proof : DB.mmapSize.spec (GF := GF) (hG := hG) := by
     try wp_auto
     rw [mmapSizeOf_big _ hbig]
     wp_if_destruct
-    · wp_apply errors.wp_New_errorString as %x ⟨#_, #Hx⟩
+    · wp_apply wp_New_errorString_cell _ as %x ⟨#Hx, #Hs⟩
       try wp_auto
       iapply HΦ
       have hgt : sint.nat size > 0xFFFFFFFFFFFF := by word
       simp only [hgt, ↓reduceIte]
       isplitr
       · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_ptrOk _ _⟩
+      isplitr
       · iapply errorString_fmtErrorOk $$ Hx
+      iexists x; iframe Hs; ipureintro; rfl
     · have hle : ¬ sint.nat size > 0xFFFFFFFFFFFF := by word
       simp only [hle, ↓reduceIte]
       have hS : 2 ^ 30 < sint.Z size ∧ sint.Z size ≤ 281474976710655 := by

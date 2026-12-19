@@ -114,6 +114,7 @@ theorem DB.mmapUnlocked.wp_proof_ownB (hLogger : DB.Logger.spec (GF := GF) (hG :
   icases Hfs with (%Hfs | ⟨%hne, #HeS⟩)
   rotate_left
   · -- `fileSize` failed: logged, returned
+    ihave #HeS := storageErr_fmt err $$ HeS
     cases err with
     | nil => exact absurd rfl hne.1
     | ok ii =>
@@ -151,7 +152,7 @@ theorem DB.mmapUnlocked.wp_proof_ownB (hLogger : DB.Logger.spec (GF := GF) (hG :
   irevert Hms
   rcases hmo : mmapSizeOf (sint.nat sz0) with _ | L'
   · -- `mmapSize` failed: logged, returned
-    iintro ⟨%hne, #HeS⟩
+    iintro ⟨%hne, #HeS, -⟩
     cases err2 with
     | nil => exact absurd rfl hne.1
     | ok ii =>

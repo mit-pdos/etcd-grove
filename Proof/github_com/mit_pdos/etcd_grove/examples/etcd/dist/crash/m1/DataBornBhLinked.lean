@@ -442,7 +442,7 @@ private theorem bornEntryHard
   subst hph
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpc Hpv with %hpv
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   icases restCB_lend c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, ⟨%hen, %hck, %hname⟩, #HpJ, Hc1, Hq, Hc⟩
@@ -456,8 +456,8 @@ private theorem bornEntryHard
       iexists d; iframe Hd Hl1 Hl2 Hpv Hrow
       iexists n; iframe Hn Hpf
       iexists (BornPh.rest (some (js, hs, hs)) none); iframe Hv'
-      isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-      isimp only [dataBodyB]
+      isplitl [Htr]; · simp only [bornTakeRowB, BornPh.mode, BornPh.inst]; iexact Htr
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
       iframe Hc HK Hst
       iexists w0; iframe HB0; ipureintro; exact hn
     imodintro
@@ -507,8 +507,8 @@ private theorem bornEntryHard
         isplitr
         · iunfold preFinB; iright; ipureintro; omega
         iexists (BornPh.rest (some (js, hs, hs)) none none none true); iframe Hv'
-        isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-        isimp only [dataBodyB]
+        isplitl [Htr]; · simp only [bornTakeRowB, BornPh.mode, BornPh.inst]; iexact Htr
+        isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
         isplitl [Hc]
         · iunfold restCB at Hc
           iunfold restCB
@@ -577,8 +577,8 @@ private theorem bornEntryHard
         iexists d; iframe Hd Hl1 Hl2 Hpv Hrow
         iexists (m + 1); iframe Hn Hpf
         iexists (BornPh.rest (some (js, hs, hs)) none none none true); iframe Hv'
-        isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-        isimp only [dataBodyB]
+        isplitl [Htr]; · simp only [bornTakeRowB, BornPh.mode, BornPh.inst]; iexact Htr
+        isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
         iframe Hc Hst
         isplitl [Hfl]
         · isimp only [hdb, orow_some]
@@ -674,7 +674,7 @@ private theorem bornOpenGlueHard
   subst hph
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpc Hpv with %hpv
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
   have hn1 : n = 1 → ¬ bkPreImageU D := by
@@ -749,7 +749,7 @@ private theorem bornOpenGlueHard
       iexists n; iframe Hn Hpf
       iexists (BornPh.rest (some (js, hs, hs)) none none none hard)
       iframe Hv' Htr
-      isimp only [dataBodyB]
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
       iframe Hc Hf Hst
       iexists w0; iframe HB0; ipureintro; exact hn
     imodintro
@@ -789,6 +789,7 @@ private theorem bornOpenGlueHard
       isplitl [Hrow]; · iExactEq Hrow; rfl
       iexists n; iframe Hn Hpf
       iexists (BornPh.ropen js γo γc d.db)
+      isimp only [bornModeB, BornPh.mode]
       iframe Hv' Hb
       iExactEq Htr; rfl
     imodintro; itrivial

@@ -8,6 +8,7 @@ error, everything as it was.
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Commit.TailAcc
 public import Proof.go_etcd_io.bbolt.Commit.Step
 public import Proof.go_etcd_io.bbolt.Inv.BFileSynced
@@ -160,7 +161,7 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"writeMeta")) (Val #()))
     {{ (err : GoInterface), RET #err; ∃ m' : OsMeta, ⌜m'.size = w.m.size ∧ m'.maps = w.m.maps⌝ ∗
         wtxW K tx r false (X.withMv (metaSummed X.t.mv)) ∗
-        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) ∗
+        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ storageErr err) ∗
         ((wdbLive K.B K.db K.p K.sp K.t0 tx ((some v, some (w.C.txid + 1), true, true) : WSt)
             ((w.reslot m' w.W w.wb).withC (pubC w.C X.t.mv pages)) ∗
           ghostVar K.B.st (1 : Qp).half.half (Dn, w.C.txid + 1) ∗ Q (w.C.txid + 1) ∗

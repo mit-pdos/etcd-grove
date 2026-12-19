@@ -7,7 +7,7 @@ pool-loan `beginTx`.
 module
 
 public import Spec.go_etcd_io.bbolt.Api
-public import Spec.fmt.ErrorOk
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.DB__beginTx
 public import Proof.go_etcd_io.bbolt.DB__beginRWTx
 public import Proof.go_etcd_io.bbolt.Mmap.Logger
@@ -39,7 +39,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **The internal `DB.Begin`** (design §3.13, B1): `DB.Begin.spec`'s statement with
-`fmtErrorOk err` in its error branch (every error it returns is an `errors.New` one:
+`storageErr err` in its error branch (every error it returns is an `errors.New` one:
 `ErrDatabaseNotOpen`, `ErrInvalidMapping`, `ErrDatabaseReadOnly`), what `Open` needs to log a
 failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`beginTx` and
 `beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The read post's synced mark is
@@ -55,7 +55,7 @@ abbrev DB.Begin_err.spec : Prop :=
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
         (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q ∗ (if cl then boltCloser γ else emp))
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs γ.lvl) ν))) ∨
-      (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
+      (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ storageErr err ∗
         (if w then iprop(boltWr γ q s ∗ (if cl then boltCloser γ else emp) ∗
           ⌜q = 1 → m = true → cl = true → False⌝) else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
@@ -143,6 +143,27 @@ private theorem closer_split (γ : BoltName) (cl : Bool) :
     iintro H1
     iframe H1 H2
 
+private theorem beginErrVar_storage (a : Loc) (err : GoInterface) :
+    go_etcd_io.bbolt.errors.bboltErrVar (GF := GF) a ⊢ a ↦□ err -∗ storageErr err := by
+  unfold go_etcd_io.bbolt.errors.bboltErrVar
+  iintro ⟨%e, #He, %hp, #Hf⟩ #Ha
+  ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ He Ha
+  subst Heq
+  iapply storageErr_leaf e hp.1 hp.2 $$ Hf
+
+private theorem beginErr_storage (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors ∗ beginErr err ⊢ storageErr err := by
+  unfold beginErr
+  iintro ⟨#Hep, -, Hor⟩
+  ihave #Hei : (go_etcd_io.bbolt.errors.bboltErrorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hep
+  unfold go_etcd_io.bbolt.errors.bboltErrorsInit go_etcd_io.bbolt.errors.bboltErrorsVars
+  icases Hei with ⟨%_, #-, %_, #H0, -, #H2, -, -, -, -, -, #H8, -⟩
+  icases Hor with (#Ha | #Ha | #Ha)
+  · iapply beginErrVar_storage $$ H0 Ha
+  · iapply beginErrVar_storage $$ H2 Ha
+  · iapply beginErrVar_storage $$ H8 Ha
+
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
@@ -199,7 +220,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iexists C.txid
         iframe HQ Hsy
       · iright
-        ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
+        ihave #Hfe := beginErr_storage err $$ [Hep Herr]
         · iframe #
         unfold beginErr
         icases Herr with ⟨%Hne, -⟩
@@ -224,7 +245,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iframe Hd
         iexists D; iframe; iframe Hw
       · iright
-        ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
+        ihave #Hfe := beginErr_storage err $$ [Hep Herr]
         · iframe #
         unfold beginErr
         icases Herr with ⟨%Hne, -⟩
@@ -292,7 +313,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iexists C.txid
         iframe HQ Hsy
       · -- an error: the error line
-        ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
+        ihave #Hfe := beginErr_storage err $$ [Hep Herr]
         · iframe #
         unfold beginErr
         icases Herr with ⟨%Hne, -⟩
@@ -314,7 +335,8 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
           isplitl []
           · iapply logArgOk_bool
           isplitl []
-          · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe
+          · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+            iapply storageErr_fmt _ $$ Hfe
           · iempintro
         try wp_auto
         iapply HΦ
@@ -356,7 +378,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iframe Hd
         iexists D; iframe; iframe Hw
       · -- an error: the error line
-        ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
+        ihave #Hfe := beginErr_storage err $$ [Hep Herr]
         · iframe #
         unfold beginErr
         icases Herr with ⟨%Hne, -⟩
@@ -378,7 +400,8 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
           isplitl []
           · iapply logArgOk_bool
           isplitl []
-          · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe
+          · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+            iapply storageErr_fmt _ $$ Hfe
           · iempintro
         try wp_auto
         iapply HΦ

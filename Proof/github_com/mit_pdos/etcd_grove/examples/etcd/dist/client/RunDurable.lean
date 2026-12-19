@@ -111,8 +111,19 @@ theorem w_Z_lt_nat {t l : w64} (h0 : 0 ≤ sint.Z t) (hl : 0 ≤ sint.Z l) (h : 
     sint.Z t < ((sint.nat l : Nat) : Int) := by
   word
 
+/-- Also usable when the same endpoints serve Maintenance. -/
+abbrev RunDurable.callsSpec : Prop :=
+  ∀ (eps : GoSlice) (addrs : List GoString) (n : w64),
+  0 ≤ sint.Z n →
+  Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+      levelTok 0 ∗ eps ↦*□ addrs ∗ kvCallsShare durablePfx addrs }}
+    (App (App (Val (@! client.RunDurable)) (Val #eps)) (Val #n))
+  {{ (r : client.Result), RET #r; levelTok 0 }}
+
 set_option maxHeartbeats 3200000 in
-theorem RunDurable.wp_proof
+theorem RunDurable.wp_calls
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
@@ -125,11 +136,10 @@ theorem RunDurable.wp_proof
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG))
     (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG))
     (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
-    RunDurable.spec (GF := GF) (hG := hG) := by
-  intro π eps addrs n hn hV Htb hpl hAs
+    RunDurable.callsSpec (GF := GF) (hG := hG) := by
+  intro eps addrs n hn hV Htb hpl hAs
   wp_start as ⟨Hlt, #Heps, Hsh⟩
-  (try iunfold durableShare at Hsh)
-  iunfold kvPfxShare at Hsh
+  iunfold kvCallsShare at Hsh
   icases Hsh with ⟨%Γ, %γ, %Hauth, #Hms, #Hpfx, Hhalf⟩
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -174,7 +184,7 @@ theorem RunDurable.wp_proof
   subst Hcerr
   ihave #Hcore := clientCoreAt_of_new cl addrs (Classical.choice hV) $$ [Hnc Hnp]
   · iframe #
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%api, #Hkc⟩ := kvCallsAt_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)
   -- durable's invariant, with the `n` puts' tokens
@@ -225,9 +235,9 @@ theorem RunDurable.wp_proof
       (by rw [Hj.1]; exact hg) $$ [Hg]
     · iframe Hg
       iframe #
-    wp_apply (wp_cliPut wp_KV_Put cl api addrs (Classical.choice hV) Γ pctx pcd (durKey (sint.nat j))
+    wp_apply (wp_cliPut_at wp_KV_Put cl api Γ pctx pcd (durKey (sint.nat j))
         (durVal (sint.nat j)) (fun _ => durFired (Gg := hG.goose_globalGS) γF (sint.nat j))
-        (dur_sizes _).1 Hauth) $$ [Hlt Hau] as %presp %perr ⟨Hlt, Hput⟩
+        (dur_sizes _).1) $$ [Hlt Hau] as %presp %perr ⟨Hlt, Hput⟩
     · iframe Hlt Hau
       iframe #
     (try wp_auto)
@@ -328,9 +338,9 @@ theorem RunDurable.wp_proof
     | (rw [durGetOp_eq]; rfl)
     | simp [durGetOp_eq, txn.rangeOpOf]
   have hsz := (dur_sizes 0).2
-  wp_apply (wp_cliGetR wp_KV_Get cl api addrs (Classical.choice hV) Γ gctx gcd durablePfx _ [withPrefixM]
+  wp_apply (wp_cliGetR_at wp_KV_Get cl api Γ gctx gcd durablePfx _ [withPrefixM]
       iprop(True) (fun σ => iprop(⌜durReadOk (sint.nat m) (fun j' => acks[j']? = some true) σ⌝))
-      durGet_ok hser hsz Hauth)
+      durGet_ok hser hsz)
     $$ [Hlt] as %gresp %gerr ⟨Hlt, -, Hget⟩
   · iframe Hlt
     iframe #
@@ -563,6 +573,27 @@ theorem RunDurable.wp_proof
   · iframe #
   (try wp_auto)
   iapply HΦ; iframe Hlt
+
+theorem RunDurable.wp_proof
+    (wp_newClient : newClient.spec (GF := GF) (hG := hG))
+    (wp_checked : checked.spec (GF := GF) (hG := hG))
+    (wp_ended : ended.spec (GF := GF) (hG := hG))
+    (wp_durableKey : durableKey.spec (GF := GF) (hG := hG))
+    (wp_durableValue : durableValue.spec (GF := GF) (hG := hG))
+    (wp_Background : context.Background.spec (GF := GF) (hG := hG))
+    (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_WithPrefix : EtcdGrove.WithPrefix.spec (GF := GF) (hG := hG))
+    (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG))
+    (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG))
+    (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
+    RunDurable.spec (GF := GF) (hG := hG) := by
+  intro π eps addrs n hn hV Htb hpl hAs
+  iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
+  ihave Hsh := kvCallsShare_of_share (hG := hG) durablePfx addrs $$ Hsh
+  iapply (RunDurable.wp_calls wp_newClient wp_checked wp_ended wp_durableKey wp_durableValue
+    wp_Background hWT wp_ErrAny wp_WithPrefix wp_Close wp_KV_Put wp_KV_Get
+    eps addrs n hn hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
 
 end proof
 

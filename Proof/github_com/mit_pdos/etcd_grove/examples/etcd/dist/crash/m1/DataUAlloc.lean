@@ -385,8 +385,10 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     · iintro !> %i H; iexfalso; iexact H
     imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) R (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) E
       $$ Hna Hoi Hsi with ⟨Hkeep, Hspre⟩
-    iunfold snapDirKeep at Hkeep
-    icases Hkeep with ⟨%γk0, %γl, %γh, #Hsinv, Htk0⟩
+    -- (row 6b-2) crash mode builds the defragmentation cell closed: the prefix's capability dropped
+    ihave Hspre := snapDirPre_emp _ _ _ _ _ $$ Hspre
+    iunfold snapDirKeepR at Hkeep
+    icases Hkeep with ⟨%γk0, %γl, %γh, #Hsinv, Htk0, #Hacc⟩
     imod dghostVar_update (some γk0) γps (none : Option GName) $$ Hps with Hps
     imod dghostVar_persist γps 1 (some γk0) $$ Hps with #Hpin
     imod inv_alloc dataHN E (dataHBU c img g) $$ [Hpr Hpk] with #Hreg
@@ -395,7 +397,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr
       · iunfold pinSlot; iright; iexists γk0
         isplitr; · iunfold dataPin; iexact Hpin
-        iunfold snapHandleU; iexists γl, γh; iexact Hsinv
+        iunfold snapHandleU; iexists γl, γh; iframe Hsinv Hacc
       isplitl [Hpr]
       · iexact Hpr
       · iexact Hpk
@@ -470,7 +472,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iframe Hk2
       iexists γk0
       isplitr; · iunfold dataPin; iexact Hpin
-      iunfold snapHandleU; iexists γl, γh; iexact Hsinv
+      iunfold snapHandleU; iexists γl, γh; iframe Hsinv Hacc
     isplitr
     · iunfold dataInvU
       iexists g

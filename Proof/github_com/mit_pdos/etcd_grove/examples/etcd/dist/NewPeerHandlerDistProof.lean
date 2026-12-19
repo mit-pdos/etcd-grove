@@ -206,7 +206,7 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #HLlease := etcdhttp.peerLend_leaseL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLhkv := etcdhttp.peerLend_hkv hMR HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLdg := etcdhttp.peerLend_dgL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
-  ihave #HLver := etcdhttp.peerLend_verLive HT (peerReqRes γn τ) s E $$ Hvpool
+  ihave #HLver := etcdhttp.peerLend_verLive (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega) (peerReqRes γn τ) s E $$ Hvpool
   ihave #Hmemr := etcdhttp.membersRouteOk_of_spec hMem (raftHttpNet (netRh γn)) pa
     iprop(peerReqRes γn τ ∗ threadTok) lg v.cluster (etcdhttp.peerMembersProtoOk_raft (netRh γn))
     $$ [Hpkg Hzl Hrco]

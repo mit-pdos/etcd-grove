@@ -727,7 +727,7 @@ def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E` was here (see above)
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPath d.γB.db (config.backendPathOf dd) ∗
     -- (2026-11-04, the restart plan's R2b-3d) the backend's file is there (the stop image's)
-    backend.bFile d.γB (config.backendPathOf dd))
+    srvDfOff E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd))
 
 /-- **What `NewServer` hands the snapshot path** (see the file header): the bundle at a fresh
 removal counter (restart S6a; until then the snapshot-taken counter), its authority at `0` (until J8a-6, 2026-11-01, the reader-slot stock);

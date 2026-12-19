@@ -284,15 +284,15 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   clEq : R.cl = (memberClD c d bl).γ.cl
   idEq : R.id = memberIdD d i
   whEq : ∀ L γw, (R.FW L).walHandedU γw = R.WH L γw
-  first : ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+  first : ∀ (Addr : IProp etcdDistGF) (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
     L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
+    (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i Addr -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
       (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
-      memberDistFacts c d bl i ∗ R.RestW (atCtx L) .none ∗ R.RestD (atCtx L) .none DA.fresh ∗ R.K.Clb [] ∗
+      memberDistFacts c d bl i Addr ∗ R.RestW (atCtx L) .none ∗ R.RestD (atCtx L) .none DA.fresh ∗ R.K.Clb [] ∗
       R.ProtoP (atCtx L) .fresh)
   ifFirst : R.K.armU [] .none DA.fresh
   protoOut : ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset),
@@ -589,11 +589,12 @@ theorem imgR_freshCrash {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) (hRun :
 
 /-- **(1) first** (I-F, I-R): the start's share gives the first generation (`first`): its disk at `.fresh` (no WAL, the
 empty data directory, `ifFirst`, at the empty committed log) and its protocol state. -/
-theorem imgR_first_names {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) :
-    MemberDiskI.firstNames.law (ImgR.I R) c d bl i lm := by
+theorem imgR_first_names {lm : lease.Mode} (h : FreshSpecs R c d bl i lm)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    MemberDiskI.firstNames.law (ImgR.I R) c d bl i lm Addr := by
   intro L m σ hL hm hS
   iintro Hsh Hfs Hgs
-  imod h.first L m σ hL hm hS $$ Hsh Hfs with ⟨#Hcf, Hn, #Hdf, Hw, Hd, #HC, Hp⟩
+  imod h.first Addr L m σ hL hm hS $$ Hsh Hfs with ⟨#Hcf, Hn, Hdf, Hw, Hd, #HC, Hp⟩
   imodintro
   iframe Hn
   iunfold memberPcRD
@@ -612,10 +613,11 @@ theorem imgR_first_names {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) :
     · ileft; ipureintro; exact hD.2
   · iexact Hp
 
-theorem imgR_first {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) : MemberDiskI.first.law (ImgR.I R) c d bl i lm := by
+theorem imgR_first {lm : lease.Mode} (h : FreshSpecs R c d bl i lm)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : MemberDiskI.first.law (ImgR.I R) c d bl i lm Addr := by
   intro L m σ hL hm hS
   iintro Hsh Hfs Hgs
-  imod imgR_first_names R c d bl i h L m σ hL hm hS $$ Hsh Hfs Hgs with ⟨-, Hpc⟩
+  imod imgR_first_names R c d bl i h Addr L m σ hL hm hS $$ Hsh Hfs Hgs with ⟨-, Hpc⟩
   imodintro; iexact Hpc
 
 end laws

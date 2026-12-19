@@ -51,6 +51,7 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, r, γc) false (some ρ)) ∗
     bkCloseBG (G := G) L (openingGate 2 g.γb γA) bkl d.γB ∗
     runMoveCellB L γo i0 d.γB ∗
+    tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
     lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ bootSeal gBoot (W64 0) ∗
     bkl ↦□ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQGTM cfg bk γA (1 : Qp).half.half cil d p.cl (monoNatLbOwn g.γb 2)
@@ -395,9 +396,9 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   let Pk := batchLockInv γA (freshClaimRow c.cl none lw Ir BQ γA.ph d.γB d.P (Ir d.γB) (BQ d.γB))
   let Pkh := batchLockInv γA (heldClaimRow (freshRtMeta c.cl none lw) lw Ir BQ γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB))
   let Pr := freshRestPr (GF := GF) γr k0 γA.ph.ls lw gr
-  imod bornROpen_runName_fresh_sel c img eqD L g γd γf (WLb γf) js i0 γo γc ρ0 r odb D0
+  imod bornROpen_runName_fresh_sel_ticket c img eqD L g γd γf (WLb γf) js i0 γo γc ρ0 r odb D0
       (config.snapDirOf cfg.DataDir') htrans hpre.2
-    $$ Hs Hv Hpc Hlc1 HlcPin [Hname] Hnc with ⟨Hnc, Hn, -, #HsiO, Hvw⟩
+    $$ Hs Hv Hpc Hlc1 HlcPin [Hname] Hnc with ⟨Hnc, Htmp, Hn, -, #HsiO, Hvw⟩
   · iExactEq Hname; rfl
   isimp only [mf, freshPendingMd, BModeF.at, BMode.tagOf] at Hnew
   iunfold freshBootBackendNew at Hnew
@@ -435,7 +436,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   iunfold freshOuterRows
   rw [hcl]
   iexists γf, g, γo, i0, r, γc, ρ0, γA, gBoot, bk, cil, d, D, gic, gout, Hk d.γB
-  iframe Hpin Hs Hvw Hmove Hlwh Hseal Hbk Hck Hdirs Hphase
+  iframe Hpin Hs Hvw Hmove Htmp Hlwh Hseal Hbk Hck Hdirs Hphase
   isplitr; · ipureintro; exact hg
   isplitl [Hopen]
   · iunfold bkCloseBG

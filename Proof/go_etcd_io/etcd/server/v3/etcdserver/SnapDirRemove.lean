@@ -56,6 +56,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.
   [backend.FsNoErrAll]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the caller's publication capability, carried by the prefix's handle
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 

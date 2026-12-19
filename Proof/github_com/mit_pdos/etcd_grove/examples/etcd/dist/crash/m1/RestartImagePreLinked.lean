@@ -33,6 +33,11 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF]
 
+abbrev withBootDf (L : GooseLocalGS etcdDistGF) (γf : GName) (dd : GoString)
+    (T : RestartSeam etcdDistGF) : RestartSeam etcdDistGF :=
+  { T with Qb := fun B I h σ Hs idx A D =>
+      iprop(bootDf L γf dd ∗ T.Qb B I h σ Hs idx A D) }
+
 abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat)
     (tickets : ApplyNames → GName → RestartSeams etcdDistGF)
@@ -60,7 +65,8 @@ abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
       bootContractRCQPreH (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d)
-        ρo c.γ.boot.length (fun γA ρw => tickets γA ρw L γw γd γf) ∗
+        ρo c.γ.boot.length (fun γA ρw =>
+          withBootDf L γf (memberDataDir (memberNameD d i)) (tickets γA ρw L γw γd γf)) ∗
       Rf ∗ (KS L γw γd γf).Pb ∗
         ∀ γA : ApplyNames, ∀ ρw : GName, restartFactsLaw ((KS L γw γd γf).withTickets (tickets γA ρw L γw γd γf))
           cfg { c.γ with reg := r } (memberIdD d i)
@@ -145,7 +151,7 @@ theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed)
   have hCU := walCatchUpCUG_linked R W Cw WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
   ihave Hboot := restartWalk_deploymentPreH R W DMs WOc CU catchUpRelR c d bl i Hd hs cfg U r ρ γw γd γf hcfg hpok
     PrR QoR (seamQs d i) SdR HnR L hL ht (iprop(True))
-    walkR.callees_linked finalizePreH_linked (memberSelectedRestartQd c d bl i a L) hH hCU
+    walkR.callees_linked finalizePreH_linked (memberSelectedRestartQdDf c d bl i a L) hH hCU
     $$ [$Hpkg $Hrf]
   · iExactEq Hrcpt; rw [hLat]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
@@ -160,8 +166,18 @@ theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed)
       seams_mem c d bl i π L γw γd γf r hrow.1⟩
   iframe Hrf Hreg
   isplitl [Hboot]
-  · iExactEq Hboot
-    exact bootContractRCQPreH_congr hPb.symm hEb.symm (fun γA ρw => (hQb γA ρw).symm)
+  · iapply (bootContractRCQPreH_map hPb.symm hEb.symm ?_) $$ Hboot
+    intro γA ρw B I h σ Hs idx A D
+    dsimp only [withBootDf]
+    rw [hQb γA ρw]
+    simp only [KSwalk, memberSelectedRestartQdDf, selectedRestartQdDf]
+    iintro ⟨Hp, HL, HW, ⟨Hdf, HQ⟩, Hmem, Hsd⟩
+    isplitl [Hdf]
+    · iExactEq Hdf; rfl
+    iframe Hp HL HW
+    isplitl [HQ]
+    · iExactEq HQ; rfl
+    iframe Hmem Hsd
   isplitr
   · ipureintro; trivial
   isplitr [Hfacts]

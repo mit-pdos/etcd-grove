@@ -185,7 +185,7 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
         wtxW K tx r m X3 -∗ wdbW K tx X3.v w2 -∗ txp ↦ tx -∗ nodep ↦ l -∗ resp ↦ e0 -∗
         Φ executeVal) ∗
       (∀ (err : GoInterface) (X' : WX) (w' : WDb) (st : List FLStep),
-        ⌜err ≠ interface.nil ∧ spErr X X' w w' st⌝ -∗ poolR K.B.bq K.N P -∗ fmtErrorOk err -∗
+        ⌜err ≠ interface.nil ∧ spErr X X' w w' st⌝ -∗ poolR K.B.bq K.N P -∗ storageErr err -∗
         ((wtxW K tx r m X' ∗ wdbW K tx X'.v w') ∨ (wtxLost K tx r m X' ∗ wdbLost K tx X'.v w')) -∗
         txp ↦ tx -∗ nodep ↦ l -∗ resp ↦ err -∗ Φ (returnVal #())) ⊢
     WP (App (App (Val (pieceFn txp resp nodep)) (Val #k)) (Val #l)) {{ Φ }} := by

@@ -106,7 +106,7 @@ The package doc comment (`mvccfull.go`) is the specification. In short:
 
 | restriction | issue |
 |---|---|
-| no `Compact(0)` | `issues/etcd-mvcc-hashbyrev-zero-stored.md`, `issues/etcd-restore-scheduled-compact-zero.md` |
+| no `Compact(0)` | `issues/etcd-restore-scheduled-compact-zero.md` (`issues/etcd-mvcc-hashbyrev-zero-stored.md` fixed at the fork pin 9e431751e, 2026-12-19) |
 | < 512 watchers per member | `issues/etcd-watch-compacted-resent.md` |
 | no full-store `Hash()` | `issues/etcd-mvcc-hash-currentrev-race.md` (fixed upstream after the pin) |
 | stored-hash path's current revision unchecked | `issues/etcd-mvcc-hashbyrev-restore-rev1.md` |

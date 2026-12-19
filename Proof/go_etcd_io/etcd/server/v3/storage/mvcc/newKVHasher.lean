@@ -58,10 +58,13 @@ theorem mvcc.newKVHasher.wp_proof (hMT : hash.crc32.MakeTable.spec (GF := GF) (h
   wp_auto
   iapply HΦ
   isplitl [Hd]
-  · iunfold mvcc.kvHasherOk
-    iexists d, tab, _
-    iframe Hd Htab
-    ipureintro; rfl
+  · iunfold mvcc.kvHasherAt
+    iexists d, tab
+    iframe Htab
+    isplitr
+    · ipureintro; rfl
+    iExactEq Hd
+    first | rfl | simp only [List.append_nil] | (simp only [List.append_nil]; rfl)
   ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 end proof

@@ -193,13 +193,14 @@ authority at `c.fr id` (the first rest registers the first floor in it, `m1/Data
 lead 52) its WAL's torn flag's authority at 0 (clear) at `c.tornF id`.
 putgetK's `memberShareK` at the deployment's members. -/
 def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
-    (boot : List LogEntry) (i : Nat) : IProp GF :=
+    (boot : List LogEntry) (i : Nat)
+    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
   iprop(∃ cret : Nat,
     ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
     clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
-    etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗
+    Addr ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))) ∗
     ghostMapAuth (c.fr (d.ids.getD i (W64 0))) 1 (∅ : GMap GName Unit) ∗
     monoNatAuthOwn (c.tornF (d.ids.getD i (W64 0))) 1 0)

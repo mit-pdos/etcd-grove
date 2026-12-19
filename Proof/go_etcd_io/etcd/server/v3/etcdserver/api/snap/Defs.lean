@@ -40,6 +40,7 @@ public import Spec.go_uber_org.zap.Defs
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Hex16
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
 public import Proof.go_etcd_io.raft.v3.InvPb
 
 @[expose] public section
@@ -223,6 +224,54 @@ def snapDirOwnAt (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF 
     ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b →
       ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
 
+/-- (row 6b-2, 2026-12-19, #98) **`snapDirOwnAt`'s body over the names outside `xs`**: the claim on every name of the
+snapshot directory but `xs`, with `snapDirOwnAt`'s two facts over those names. `snapDirOwnAt` is it at `snapDirNames`
+(`snapDirOwnAt_X`, `rfl`); `snapDirOwnAtC` at `snapDirNames ++ backend.defragTmpList`. -/
+def snapDirOwnAtX (xs : List GoString) (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
+  backend.onFs iprop(∃ (sd : GoString) (R : Fs.Roots) (q qc : Qp) (n : Nat),
+    ⌜p = snapDBPath sd⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except xs) (DFrac.own 1) h ∗
+    Fs.osCommitLb n ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
+
+theorem snapDirOwnAt_X (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) :
+    snapDirOwnAt (GF := GF) p J h = snapDirOwnAtX snapDirNames p J h := rfl
+
+/-- (row 6b-2, 2026-12-19, #98) **The snapshot directory's claim without the defragmentation's temporary names**
+(`snapDirOwnAtX` at `snapDirNames ++ backend.defragTmpList`): what the snapshot directory's invariant holds once a
+restart's prefix has ended (`snapDirInvK`'s open arm, `Proof/.../rafthttp/Net.lean`); the names `os.CreateTemp`
+gives the defragmentation's copy (`db.tmp.<uint32>`) are the defragmentation cell's (`defragTmpOwn`). -/
+def snapDirOwnAtC (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
+  snapDirOwnAtX (snapDirNames ++ backend.defragTmpList) p J h
+
+/-- the defragmentation cell's share of the snapshot directory's names; with `snapDirOwnAtC`, `snapDirOwnAt`'s whole
+claim -/
+def defragTmpOwn (sd : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (q qc : Qp) (J : Fs.Ino) (h : Fs.NamesH) (n : Nat),
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.only backend.defragTmpList) (DFrac.own 1) h ∗
+    Fs.osCommitLb n ∗
+    ⌜∀ b, b ∈ backend.defragTmpList → ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) →
+       ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ b, b ∈ backend.defragTmpList → ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) →
+       h.valAfter J K b ≠ none → b.length ≤ 255⌝)
+
+/-- (row 6b-2, 2026-12-19) **The name part of `snapDirOwnAtX xs`**: the claim on the directory `J`'s names outside
+`xs` at history `h`, a commit bound `n`, and `snapDirOwnAtX`'s two facts at `n` (no name of it but `.touch` a
+directory in any crash keeping the committed entries; every name holding something at most 255 bytes). It is
+`snapDirOwnAtX`'s last three conjuncts without the invariants and the path and call shares, so it is timeless: it is
+what crosses the later when the snapshot directory's invariant is opened at the restart prefix's end
+(`snapDirPublish`). -/
+def snapDirNamesX (xs : List GoString) (J : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
+  backend.onFs iprop(∃ (n : Nat), Fs.osNames J (.except xs) (DFrac.own 1) h ∗ Fs.osCommitLb n ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
+
 /-- **The program's right to the snapshot directory at the paths `p`** (`snapDirOwnAt`'s docstring): at some directory
 and history. -/
 def snapDirOwn (p : w64 → GoString) : IProp GF :=
@@ -244,6 +293,21 @@ def snapDirOwnAtQ (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) (q0 : Qp) 
 theorem snapDirOwnAt_Q (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) :
     snapDirOwnAt (GF := GF) p J h = snapDirOwnAtQ p J h 1 := rfl
 
+/-- (row 6b-2, 2026-12-19) **`snapDirOwnAtQ`'s body over the names outside `xs`** (as `snapDirOwnAtX`):
+`snapDirOwnAtQ` is it at `snapDirNames` (`snapDirOwnAtQ_X`, `rfl`). -/
+def snapDirOwnAtQX (xs : List GoString) (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) (q0 : Qp) : IProp GF :=
+  backend.onFs iprop(∃ (sd : GoString) (R : Fs.Roots) (q qc : Qp) (n : Nat),
+    ⌜p = snapDBPath sd⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except xs) (DFrac.own q0) h ∗
+    Fs.osCommitLb n ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except xs).Mem b →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
+
+theorem snapDirOwnAtQ_X (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) (q0 : Qp) :
+    snapDirOwnAtQ (GF := GF) p J h q0 = snapDirOwnAtQX snapDirNames p J h q0 := rfl
+
 /-- (hNS H3) **`snapDirOwn` at the fraction `q0`** (`snapDirOwnAtQ`); `snapDirOwn` is `q0 = 1` (`snapDirOwn_Q`,
 `rfl`). -/
 def snapDirOwnQ (p : w64 → GoString) (q0 : Qp) : IProp GF :=
@@ -260,6 +324,17 @@ def snapDirOwnRaw (sd : GoString) (J : Fs.Ino) (V : Fs.Hist) : IProp GF :=
     Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
     Fs.osCallPerm (Fs.callKey R sd) qc ∗
     Fs.osNames J (.except snapDirNames) (DFrac.own 1) (Fs.namesOf V J (.except snapDirNames)))
+
+/-- (row 6b-2, 2026-12-19) **`snapDirOwnRaw`'s body over the names outside `xs`** (as `snapDirOwnAtX`):
+`snapDirOwnRaw` is it at `snapDirNames` (`snapDirOwnRaw_X`, `rfl`). -/
+def snapDirOwnRawX (xs : List GoString) (sd : GoString) (J : Fs.Ino) (V : Fs.Hist) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (q qc : Qp),
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗
+    Fs.osNames J (.except xs) (DFrac.own 1) (Fs.namesOf V J (.except xs)))
+
+theorem snapDirOwnRaw_X (sd : GoString) (J : Fs.Ino) (V : Fs.Hist) :
+    snapDirOwnRaw (GF := GF) sd J V = snapDirOwnRawX snapDirNames sd J V := rfl
 
 instance isSnapshotter_persistent (ss : Loc) (sd : GoString) :
     Persistent (isSnapshotter (GF := GF) ss sd) := by

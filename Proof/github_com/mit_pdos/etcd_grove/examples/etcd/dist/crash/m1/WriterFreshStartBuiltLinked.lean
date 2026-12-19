@@ -1,4 +1,7 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublishModeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapSelectedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartLiveLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartFreshSelectedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
@@ -60,14 +63,15 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
       (ci : Loc) (TM : MetaCI → IProp etcdDistGF) (E : apply.AEnv etcdDistGF)
       (γrn : RNNames etcdDistGF) (b : GoInterface) (γk : GName) (τ : SrvTr etcdDistGF)
       (i0 : Fs.Ino) (h : WalH etcdDistGF)
-      (γil p : GName),
+      (γil p key : GName),
     ⌜startCfgOk cfg ∧ cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧
       mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h ∧
       (K γw γd γf γA p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ crApplyNames ρ.rd ∧ ρ.kv.au = dep.cfg.auth⌝ ∗
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA p).Qo γrn ∗ (K γw γd γf γA p).Qs i0 h ∗
-    srvServeStock srv E ∗ srvWatchBuilt srv E ∗
-    srvBuiltRCL (some ((K γw γd γf γA p).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
+    srvServeStock srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+    srvBuiltRCL (some (memberPinModeFor cn dep bl i π a L γw γd γf none γA p srv γrn.commit0 key
+      (pinSlot L cn dep bl i γd γf key))) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
       (crLink ρ.rd ρ.lw ρ.rd.raft.raft.boot.length γil)
@@ -94,27 +98,27 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
 /-- Public Start consumes the initial generation and returns the serving
 member and stop right in keep mode. -/
 theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode)
+    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    receiptBound etcdDistGF ≤ 2 ^ 48 →
-    ∀ high : List EntryModel,
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
       iprop(builtRFFreshPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
-      true lg γn idm lm high := by
+      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro Hrb48 high srv ρ E₀ γl
+  intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   iunfold builtRFFreshPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %γA, %ci, %TM, %E, %γrn, %b,
-    %γk, %τ, %i0, %h, %γil, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
+    %γk, %τ, %i0, %h, %γil, %p, %key, %HE, -, -, -, Hstk, #Hwb, #Hdf, Hsb,
     Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberPinnedSeam cn dep bl i π a L γw0 γd γf γA p
-  let Mpin := K.modeAt srv γrn.commit0
+  let slot := pinSlot L cn dep bl i γd γf key
+  let Mpin := memberPinModeFor cn dep bl i π a L γw0 γd γf none γA p srv γrn.commit0 key slot
   let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
   let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
   let k0 := ρ.rd.raft.raft.boot.length
@@ -155,7 +159,10 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
     (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
-  have h' := wp_StartFreshPinned L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 ρ none true (some high)
+  have h' := wp_StartFreshPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0
+    key slot ρ none true (some high)
+    (applyAll_snapFreshPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 key
+      backend.backend.wp_Snapshot ρ.lw IrB QB (fun _ => rfl) (fun _ => rfl))
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1)
   simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
@@ -187,7 +194,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   · rw [← hcca]; iexact Hcca
   imodintro
   iapply HΦ
-  isplitl [Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
+  isplitl [Hrp Hvp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hdf Hcca']
   · iunfold etcd_dist.server.memberUpAt
     iexists E, cfg, γw
     isplitr
@@ -203,15 +210,21 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
         · iframe Hlb Hready
       · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready
     simp only [Bool.cond_false]
-    iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr
     isplitl [Htr]
     · iunfold srvPeerCtl
       iexists τ
       iframe Hnm Htr
-    iexists dd, γrn.wal.stop
-    simp only [Bool.cond_true]
-    iexists _
-    iexact Hright
+    isplitl [Hright]
+    · iexists dd, γrn.wal.stop
+      simp only [Bool.cond_true]
+      iexists _
+      iexact Hright
+    cases enabled
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iexact Hcca'
+    · simp only [↓reduceIte]
+      iframe Hdf Hcca'
   isplitr
   · iexact Hrr
   iexists τ

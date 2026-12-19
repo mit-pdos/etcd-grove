@@ -102,12 +102,12 @@ and one half of the file name with the store's crash reader. -/
 theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName)
-    (j : w64) (hj : u < uint.nat j) (owner : Option GName := none) :
+    (j : w64) (hj : u < uint.nat j) (owner : Option GName := none) (key : Option GName := none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ £ 1 -∗ £ 1 -∗ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) -∗ snapSaved c.γsd j -∗
+    ⊢ £ 1 -∗ £ 1 -∗ dataStoreB c img eqD L g γd γf WLb (defrag := key) -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner key) -∗ snapSaved c.γsd j -∗
       |NC={⊤}=> ∃ (D : Data) (js isrc : Ino),
-        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r false owner) ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r false owner key) ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js
           (fun i' => iprop(⌜i' = isrc⌝)) iprop(True) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -115,17 +115,51 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iunfold dataStoreB at Hs
   icases Hs with ⟨#Hinv, %hsto, #Hhand, -⟩
   obtain ⟨hg, ⟨cx, hfs⟩, -⟩ := hsto
-  ihave Hacc := inv_nc_acc (P := dataRepB c eqD L g γd γf WLb)
+  ihave Hacc := inv_nc_acc (P := dataRepB c eqD L g γd γf WLb (defrag := key))
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hrep, Hclose⟩
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst] at Htr
+  let Mark := match key with
+    | none => bornMarkB (GF := GF) g none
+    | some k => iprop(⌜(some k : Option GName) = some k⌝)
+  ihave Htr : iprop(takeRowB g γf WLb none ∗ Mark) $$ [Htr]
+  · cases key <;> iExactEq Htr <;> rfl
+  icases Htr with ⟨Htr, Hmark⟩
+  let K : IProp GF := match key with
+    | none => iprop(emp)
+    | some k => runKeyB k (BornPh.running none none u r false owner key)
+  ihave Hb : iprop(K ∗ dataBodyB c eqD L γf g WLb n d (.running none none u r false owner key) key.isSome) $$ [Hb]
+  · cases key
+    · isplitr; · iempintro
+      iExactEq Hb; rfl
+    iExactEq Hb; rfl
+  icases Hb with ⟨Hkey, Hb⟩
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, Hmr, Hsc, Htail⟩, #Hsn, #Hfl⟩
+  have hren : d.ren = none := hpr.2.1
+  -- Taking a snapshot does not touch the database name. Leave the
+  -- member's loan intact until the defrag thread syncs the directory.
+  let Db := if key.isSome then runDbWindowB c L γf g R WLb js i0 hs none none (renImageB none d.snaps)
+             (γt, r.2.1, d.prov, γc) owner
+            else iprop(runDbB c L g R WLb js i0 hs none none (renImageB none d.snaps) ∗
+              runFileB g r.2.1 γt i0 d.prov γc owner ∗ runTokenB γt owner)
+  ihave Htail : iprop(Db ∗ commitLbOr L nl ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
+      runLendB c L g R none d.ren ∗ floorCeilB γf γc u ∗ dataRootCB c L R ∗
+      (∃ pv : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half pv)) $$ [Htail]
+  · cases key
+    · isimp only [Option.isSome] at Htail
+      icases Htail with ⟨Hn, Hlb, Hf, Hpin, Htok, Hrest⟩
+      isimp only [hren] at Hn
+      isimp only [Db, Option.isSome, Bool.false_eq_true, ↓reduceIte]
+      iframe Hn Hlb Hf Hpin Htok Hrest
+    isimp only [hren] at Htail
+    isimp only [hren]
+    iExactEq Htail; rfl
+  icases Htail with ⟨Hdb, #Hnl, #Hps, Htk, Hc1, Hc2, Hc3, -, Hfr, Hroot⟩
   iunfold dataHandB at Hhand
   icases Hhand with ⟨#Hrest, #Hhi⟩
   iunfold restHB at Hrest
@@ -142,7 +176,8 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
       iprop(takeRowB g γf WLb none ∗ floorCeilB γf γc u) iprop(True)
       (fun D => iprop(takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u ∗ ghostMapElem g.γT j DFrac.discard D))
       $$ Hlc2 [] Hsv [Htr Hfr] [] [] Hnc with ⟨Hnc, %Dj, ⟨Htr, Hfr, #Hlit⟩, Hheld, #Himg⟩
-  · iunfold snapDirInvB; iexists γk, γl, γh; iunfold dirHB at Hdir; iexact Hdir
+  · iunfold snapDirInvB; iexists γk, γl, γh; iunfold dirHB at Hdir
+    icases Hdir with ⟨#Hdir, -⟩; iexact Hdir
   · iframe Htr Hfr
   · iintro ⟨Htr, Hfr⟩ Hrm
     icases takeRowB_none_live g γf WLb j hg $$ Htr Hrm with ⟨-, Hrm⟩
@@ -172,26 +207,39 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     iexists Dj, js', isrc, h
     iframe Hp Hnm Hnc0 Hfile Hip Hlit
     ipureintro; exact hhb
-  imod ghostVar_update_halves (BornPh.running (some j) none u r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
+  imod ghostVar_update_halves (BornPh.running (some j) none u r false owner key) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod Hclose $$ [Hkey Hmark Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdb Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
   · inext
     iunfold dataRepB
     iexists d
     iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.running (some j) none u r false owner)
+    iexists (BornPh.running (some j) none u r false owner key)
     iframe Hv'
-    isimp only [BornPh.inst, dataBodyB]
-    iframe Htr Hsn Hfl
-    isplitr
-    · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, (fun k h => by cases h; exact hj), hpr.2.2.2⟩
-    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
-    have hren : d.ren = none := hpr.2.1
-    isimp only [hren, runDbB, runLendB]
-    isimp only [runDbB] at Hdbn
-    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot
-    ipureintro; exact hf
+    isplitl [Htr Hmark]
+    · cases key <;> isimp only [bornTakeRowB, BornPh.inst] <;> iframe Htr <;> iExactEq Hmark <;> rfl
+    ihave Hb : dataBodyB c eqD L γf g WLb n d (.running (some j) none u r false owner key) key.isSome
+        $$ [Hcd Htd Hcm Hmr Hsc Hdb Htk Hc1 Hc2 Hc3 Hl Hfr Hroot]
+    · isimp only [dataBodyB]
+      iframe Hsn Hfl
+      isplitr
+      · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, (fun k h => by cases h; exact hj), hpr.2.2.2⟩
+      iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+      iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc
+      isplitr; · ipureintro; exact hf
+      cases key
+      · isimp only [Db, Option.isSome, Bool.false_eq_true, ↓reduceIte, runDbB] at Hdb
+        icases Hdb with ⟨Hdbn, Hpk, Htok⟩
+        isimp only [Option.isSome, hren, runDbB, runLendB]
+        iframe Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot
+      isimp only [Option.isSome, hren, runLendB]
+      iframe Hnl Hps Htk Hc1 Hc2 Hc3 Hl Hfr Hroot
+      iExactEq Hdb; rfl
+    cases key
+    · iExactEq Hb; rfl
+    isplitl [Hkey]; · iExactEq Hkey; rfl
+    iExactEq Hb; rfl
   imodintro
   iframe Hnc
   iexists Dj, js', isrc
@@ -210,9 +258,9 @@ theorem bornSnapDir_of_path (L : GooseLocalGS GF) (dd : GoString) (γB : BNames)
 /-- At take, match the directory to the roots pinned by this member. -/
 theorem bornTake_roots (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (g : DataGB) (J : Ino) :
+    (g : DataGB) (J : Ino) (key : Option GName := none) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    dataStoreB c img eqD L g γd γf WLb ∗
+    dataStoreB c img eqD L g γd γf WLb (defrag := key) ∗
       □ bornSnapDir L c.dd J ={⊤}=∗
       ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J := by
@@ -244,9 +292,9 @@ theorem bornTake_roots (c : DataNU) (img : GooseLocalGS GF → w64 → Data → 
 call permission and file claim intact for OpenSnapshotBackend. -/
 theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (g : DataGB) (γB : BNames) (J : Ino) :
+    (g : DataGB) (γB : BNames) (J : Ino) (key : Option GName := none) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    dataStoreB c img eqD L g γd γf WLb ∗
+    dataStoreB c img eqD L g γd γf WLb (defrag := key) ∗
       bPathQ γB.db (config.backendPathOf c.dd) srvRowShare J ={⊤}=∗
       bPathQ γB.db (config.backendPathOf c.dd) srvRowShare J ∗
       ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
@@ -255,7 +303,7 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iintro ⟨#Hs, Hpath⟩
   imod bornSnapDir_of_path L c.dd γB J $$ Hpath with ⟨Hpath, #Hdir⟩
   iframe Hpath
-  iapply bornTake_roots c img eqD L γd γf WLb g J
+  iapply bornTake_roots c img eqD L γd γf WLb g J key
   iframe Hs Hdir
 
 /-- I-F. Both sides of a live rename are in the running member's durable
@@ -285,11 +333,11 @@ def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → 
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (i J : Ino) (j : w64) (D : Data) (owner : Option GName := none)
     (writer : GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF :=
-      fun γb r γB => runWriterB c L γf γb r γB owner) : IProp GF :=
+      fun γb r γB => runWriterB c L γf γb r γB owner) (key : Option GName := none) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
-    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r logged owner) ∗
+    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb (defrag := key) ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r logged owner key) ∗
     bornMember c L γd ∗ writer g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
@@ -314,14 +362,14 @@ theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Da
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (ic : Cluster → Prop) (c0 : Nat) {ι : Type} (owner : ι → Option GName)
-    (writer : ι → GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF) :
+    (writer : ι → GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF) (key : Option GName := none) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     let taken := fun i J j D => iprop(∃ x : ι,
-      bornTakenAt false c img eqD L γd γf (WLb L γf) i J j D (owner x) (writer x))
+      bornTakenAt false c img eqD L γd γf (WLb L γf) i J j D (owner x) (writer x) key)
     takePinned L { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
       Tk := fun γB i _ a => iprop((∃ (x : ι) (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
-        ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (owner x)) ∗
+        ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) (defrag := key) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (owner x) key) ∗
         writer x g.γb r γB) ∗ bornMember c L γd) } c0 := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro taken γB i J ai j haj _
@@ -330,8 +378,8 @@ theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Da
   icases Htk with ⟨⟨%x, Htk⟩, #Hmem⟩
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
-  imod bornTake_roots c img eqD L γd γf (WLb L γf) g J $$ [$Hs $Hpin] with Hdir
-  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj (owner x) $$ Hlc Hlc2 Hs Hv Hsv Hnc
+  imod bornTake_roots c img eqD L γd γf (WLb L γf) g J key $$ [$Hs $Hpin] with Hdir
+  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj (owner x) key $$ Hlc Hlc2 Hs Hv Hsv Hnc
     with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
   imodintro
   iframe Hnc

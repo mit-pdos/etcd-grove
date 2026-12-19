@@ -77,7 +77,7 @@ theorem memberPinned_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberPinnedStore c d bl i L γd γf δ (fun cl => cl = c.γ.cl) p,
     ⟨memberPinned_eq c d bl i π a L γw γd γf δ p _ s' γr nid c0 hM,
-      take_of_pinned L _ c0 (memberPinned_take c d bl i L γd γf δ _ p c0), _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberPinned_take c d bl i L γd γf δ _ p c0), _, rfl⟩, ?_, rfl⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 

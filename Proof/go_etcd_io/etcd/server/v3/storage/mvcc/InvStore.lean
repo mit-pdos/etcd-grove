@@ -1083,6 +1083,20 @@ instance metaReadTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
     Persistent (metaReadTx (GF := GF) rt RT) := by
   unfold metaReadTx; infer_instance
 
+/-- Match the visitor's entries to a view held at the time of the walk.
+The transaction holds the read lock, so the view can be borrowed after
+RLock. A view relinquished before RLock does not suffice. -/
+def keyWalkView (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF)
+    (Tok : IProp GF) (es : List (GoString × GoString)) : IProp GF :=
+  iprop(□ (∀ q m, Tok ∗ View q m -∗ Tok ∗ View q m ∗
+    ∃ phys : Bucket, (◇ snapThin m phys Del) ∗
+      ⌜backend.entsSorted es ∧ ∀ k v, (k, v) ∈ es ↔ phys.lookup k = some v⌝))
+
+instance keyWalkView_persistent (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF)
+    (Tok : IProp GF) (es : List (GoString × GoString)) :
+    Persistent (keyWalkView View Del Tok es) := by
+  unfold keyWalkView; infer_instance
+
 /-- A `ReadTx` as `store.hashByRev` uses it (the backend-model predicate stage, 2026-12-05), in
 either compaction mode (`isKeyBackendG`'s clause outside `Cmp`; D22's received backends do not
 compact): `RLock` gives a reader's token `Tok` (from the reader's budget token `RT`, as
@@ -1092,15 +1106,17 @@ the token's open part `RO` back at once (the real backend's open share, `bOpen �
 takes one and gives it back), and `RUnlock` gives back the rest `RD` (a reader's slot), which with
 `RO` makes `RT` again: a late reader (`hashByRev`) leaves `RO` in the readers' pool before its
 `RUnlock`. -/
-def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF) : IProp GF :=
+def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF)
+    (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok RD : IProp GF, Tok ∗ RO ∗ □ (RD ∗ RO -∗ RT) ∗
-        (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
-          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
+        (∃ es : List (GoString × GoString), (⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗ keyWalkView View Del Tok es) ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RD }}) }}))
 
-instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF) :
-    Persistent (keyWalkTx (GF := GF) rt RT RO) := by
+instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF)
+    (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF) :
+    Persistent (keyWalkTx (GF := GF) rt RT RO View Del) := by
   unfold keyWalkTx; infer_instance
 
 /-- **The backend's lock-only read** (M6b-1, 2026-12-10; `notes/specs-only/ledger.md`, "`KV.Rev`/`KV.FirstRev`
@@ -1644,8 +1660,10 @@ def unlockAt (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (W P : IPr
     (l : Puts) : IProp GF :=
   iprop(□ ({{ U ∗ ⌜l = []⌝ ∗ W ∗ P }} (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); True }}) ∗
-    □ (∀ (m : Bucket) (Q : IProp GF),
-      {{ U ∗ View 1 m ∗ (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗ P }}
+    □ (∀ (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+      {{ U ∗ View q m ∗
+          (View q m ={⊤, E}=∗ View 1 m ∗
+            (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ P }}
         (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); Q }}))
 
@@ -1808,9 +1826,10 @@ def batchTxSpecG (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT
       {{ RET #(); Locked (l ++ [(k, v)]) ∗ View q m }}) ∗
     □ ({{ Locked [] ∗ W ∗ P }} (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); True }}) ∗
-    □ (∀ (l : Puts) (m : Bucket) (Q : IProp GF),
-      {{ Locked l ∗ View 1 m ∗ (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) -∗ W ∗ Q) ∗
-          P }}
+    □ (∀ (l : Puts) (q : Qp) (m : Bucket) (Q : IProp GF) (E : CoPset),
+      {{ Locked l ∗ View q m ∗
+          (View q m ={⊤, E}=∗ View 1 m ∗
+            (View 1 (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) ={E, ⊤}=∗ W ∗ Q)) ∗ P }}
         (App (Val #(methods bt.ty go!"Unlock" bt.v)) (Val #()))
       {{ RET #(); Q }}) ∗
     □ (∀ (l : Puts) (q : Qp) (m : Bucket) (b : GoInterface) (key : GoSlice) (k : GoString)
@@ -2074,7 +2093,7 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO }}) ∗
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO View Del }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗
@@ -3018,13 +3037,25 @@ instance crevUB_timeless (γ : IdxNames) (q : Qp) (c : Int) :
     Timeless (crevUB (GF := GF) γ q c) := by
   unfold crevUB; infer_instance
 
-/-- **The compactor's half of the job's cursor** (the job, 2026-11-06; `StoreNames.jc`): a compacting
-real backend's, at the last job's revision and position `jc`; nothing otherwise. In `compactTok`,
-handed from job to job. -/
-def jobCur (γ : StoreNames) (jc : Int × Rev) : IProp GF :=
+/-- While a job is between batches the shared cursor also records keys
+present at the last unlock. A writer may add keys while the job sleeps. -/
+def jobCurAt (γ : StoreNames) (jc : Int × Rev) (ks : List GoString) : IProp GF :=
   match γ.kb with
-  | some d => if d.cm = true then ghostVar γ.jc (1 : Qp).half jc else iprop(True)
+  | some d => if d.cm = true then ghostVar γ.jc (1 : Qp).half (jc, ks) else iprop(True)
   | none => iprop(True)
+
+/-- The next job only needs the previous cursor. -/
+def jobCur (γ : StoreNames) (jc : Int × Rev) : IProp GF :=
+  iprop(∃ ks : List GoString, jobCurAt γ jc ks)
+
+/-- The lock's half guarantees the saved keys are still physically present. -/
+def jobKeys (γ : StoreNames) (jc : Int × Rev) (m : Bucket) (X : backend.VData) : IProp GF :=
+  iprop(∃ ks : List GoString, ghostVar γ.jc (1 : Qp).half (jc, ks) ∗
+    ⌜∀ k ∈ ks, snap.physLookup m X k ≠ none⌝)
+
+instance jobKeys_timeless (γ : StoreNames) (jc : Int × Rev) (m : Bucket) (X : backend.VData) :
+    Timeless (jobKeys (GF := GF) γ jc m X) := by
+  unfold jobKeys; infer_instance
 
 /-- **The compaction job's half of its slot's ghost variable**, the slot home (`idxJobSlot`;
 defrag-proof, 2026-12-17). -/
@@ -3473,7 +3504,7 @@ def cmpTrack (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) : IProp GF 
       iprop(backend.fkdOwn d.γB (recBytes rc.fin, recBytes rc.sched) ∗
         ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
         ∃ (X : backend.VData) (jc : Int × Rev), backend.dlsOwn d.γB X ∗
-          ghostVar γ.jc (1 : Qp).half jc ∗ ⌜snap.cmpOk L m X rc jc⌝)
+          jobKeys γ jc m X ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
@@ -3483,15 +3514,19 @@ def cmpRest (γ : StoreNames) (L : Log) (m : Bucket) (rc : CmpRecs) (X : backend
   match γ.kb with
   | some d => if d.cm = true then
       iprop(ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
-        ∃ jc : Int × Rev, ghostVar γ.jc (1 : Qp).half jc ∗ ⌜snap.cmpOk L m X rc jc⌝)
+        ∃ jc : Int × Rev, jobKeys γ jc m X ∗ ⌜snap.cmpOk L m X rc jc⌝)
     else iprop(True)
   | none => iprop(True)
 
 /-- The compactor's half of the job's cursor, from its ghost variable (dropped for a backend that
 does not track it). -/
 theorem jobCur_intro (γ : StoreNames) (jc : Int × Rev) :
-    ghostVar (GF := GF) γ.jc (1 : Qp).half jc ⊢ jobCur γ jc := by
-  unfold jobCur
+    ghostVar (GF := GF) γ.jc (1 : Qp).half (jc, ([] : List GoString)) ⊢ jobCur γ jc := by
+  iintro Hraw
+  iunfold jobCur; iexists ([] : List GoString)
+  iapply (show ghostVar (GF := GF) γ.jc (1 : Qp).half (jc, ([] : List GoString)) ⊢
+      jobCurAt γ jc [] from ?_) $$ Hraw
+  unfold jobCurAt
   split
   · split
     · iintro H; iexact H
@@ -3500,11 +3535,13 @@ theorem jobCur_intro (γ : StoreNames) (jc : Int × Rev) :
 
 /-- A store that does not compact has no cursor to hand on. -/
 theorem jobCur_off (γ : StoreNames) (h : ¬ kbCmpM γ.kb) (jc : Int × Rev) : ⊢ jobCur (GF := GF) γ jc := by
-  unfold jobCur kbCmpM at *
+  iintro
+  iunfold jobCur; iexists ([] : List GoString)
+  unfold jobCurAt kbCmpM at *
   split
   · rename_i d hk; rw [hk] at h; simp only at h; simp only [h, Bool.false_eq_true, ↓reduceIte]
-    iintro; itrivial
-  · iintro; itrivial
+    itrivial
+  · itrivial
 
 /-- **A lower bound of the records' compaction revision** (persistent; the job, 2026-11-06;
 `StoreNames.rcl`): for a compacting real backend, the records' compaction revision is at least `c`,
@@ -3737,6 +3774,58 @@ theorem bucketViewL_join (γ : StoreNames) (q : Qp) (L1 L2 : Log) :
   iframe Hl1
   iapply (bucketView_halves γ q m1).2
   iframe H1 H2
+
+/-- A physical store has its own publication history. At a revision
+sample, the lower bound survives releasing revMu. The reserved quarter
+can be borrowed while holding readTx.mu, including during a commit. -/
+def publicationN : Namespace := nroot .@ "mvcc_key_publication"
+
+def publicationBody (γ : StoreNames) (g : GName) : IProp GF :=
+  iprop(∃ L : Log, monoListAuthOwn g 1 L ∗ idxCert γ.idx L ∗
+    bucketViewL γ (1 : Qp).half.half L)
+
+def published (γ : StoreNames) (L : Log) : IProp GF :=
+  iprop(∃ g : GName, monoListLbOwn g L ∗ inv publicationN (publicationBody γ g))
+
+instance published_persistent (γ : StoreNames) (L : Log) :
+    Persistent (published (GF := GF) γ L) := by
+  unfold published; infer_instance
+
+/-- Divide the revision lock's previous share equally between ordinary
+snapshot reads and publication. -/
+def revBucket (γ : StoreNames) (q : Qp) (L : Log) : IProp GF :=
+  iprop(bucketViewL γ q.half L ∗ published γ L)
+
+theorem revBucket_split (γ : StoreNames) (a b : Qp) (L : Log) :
+    revBucket (GF := GF) γ (a + b) L ⊣⊢ revBucket γ a L ∗ revBucket γ b L := by
+  unfold revBucket
+  rw [Qp_half_add]
+  constructor
+  · iintro ⟨Hv, #Hp⟩
+    icases (bucketViewL_split γ a.half b.half L).1 $$ Hv with ⟨Ha, Hb⟩
+    iframe Ha Hb; iframe #
+  · iintro ⟨⟨Ha, #Hp⟩, Hb, -⟩
+    iframe Hp
+    iapply (bucketViewL_split γ a.half b.half L).2
+    iframe Ha Hb
+
+theorem revBucket_init (γ : StoreNames) (L : Log) :
+    bucketViewL (GF := GF) γ (1 : Qp).half L ∗ idxCert γ.idx L ⊢
+      |={⊤}=> revBucket γ (1 : Qp).half L := by
+  iintro ⟨Hv, #Hcert⟩
+  icases (bucketViewL_halves γ (1 : Qp).half L).1 $$ Hv with ⟨Hr, Hp⟩
+  imod mono_list_own_alloc (GF := GF) L with ⟨%g, Ha, #Hlb⟩
+  imod (inv_alloc publicationN ⊤ (publicationBody (GF := GF) γ g)) $$ [Ha Hp] with #Hi
+  · inext
+    iunfold publicationBody
+    iexists L
+    iframe Ha Hp Hcert
+  imodintro
+  iunfold revBucket
+  iframe Hr
+  iunfold published
+  iexists g
+  iframe Hlb Hi
 
 /-- **The shape of a store's log** (`mvccImage_commit.law`, 2026-12-05): two empty revisions (the
 log's revision 0 and the store's first revision 1), then revisions with a change each (a write
@@ -4506,7 +4595,7 @@ def revMuBody (s : Loc) (γ γp : StoreNames) (q : Qp) : IProp GF :=
     "#Hnev" ∷ idxNevLb γp.idx log ∗
     "#Hok" ∷ certOk γ log ∗
     "%Hne" ∷ ⌜log ≠ []⌝ ∗
-    "Hbucket" ∷ bucketViewL γp q.half log ∗
+    "Hbucket" ∷ revBucket γp q.half log ∗
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own q.half) ntok ∗
     "%Hbudget" ∷ ⌜log.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Hlog" ∷ idxLogAuth γ.idx (revQ γ q) log ∗
@@ -4527,7 +4616,7 @@ instance revMuBody_fractional (s : Loc) (γ γp : StoreNames) : Fractional (revM
         (DFrac.own q2.half)
     have hclog := fun (log : Log) =>
       (ghostVar_fractional (GF := GF) γ.clog log).fractional q1.half q2.half
-    have hbv := fun (L : Log) => bucketViewL_split (GF := GF) γp q1.half q2.half L
+    have hbv := fun (L : Log) => revBucket_split (GF := GF) γp q1.half q2.half L
     have htk : ∀ n : Nat, ownTokAuthDfrac (GF := GF) γ.revs (DFrac.own (q1.half + q2.half)) n ⊣⊢
         ownTokAuthDfrac γ.revs (DFrac.own q1.half) n ∗ ownTokAuthDfrac γ.revs (DFrac.own q2.half) n :=
       fun n => ownTokAuthDfrac_split (GF := GF) γ.revs (DFrac.own q1.half) (DFrac.own q2.half) n
@@ -4654,7 +4743,7 @@ def revMuBodyL (s : Loc) (γ γp : StoreNames) (q : Qp) : IProp GF :=
     "#Hnev" ∷ idxNevLb γp.idx log ∗
     "#Hok" ∷ certOk γ log ∗
     "%Hne" ∷ ⌜log ≠ []⌝ ∗
-    "Hbucket" ∷ bucketViewL γp q.half log ∗
+    "Hbucket" ∷ revBucket γp q.half log ∗
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own q.half) ntok ∗
     "%Hbudget" ∷ ⌜log.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Hlog" ∷ idxLogAuth γ.idx (revQ γ q) log ∗
@@ -4675,7 +4764,7 @@ instance revMuBodyL_fractional (s : Loc) (γ γp : StoreNames) :
         (DFrac.own q2.half)
     have hclog := fun (log : Log) =>
       (ghostVar_fractional (GF := GF) γ.clog log).fractional q1.half q2.half
-    have hbv := fun (L : Log) => bucketViewL_split (GF := GF) γp q1.half q2.half L
+    have hbv := fun (L : Log) => revBucket_split (GF := GF) γp q1.half q2.half L
     have htk : ∀ n : Nat, ownTokAuthDfrac (GF := GF) γ.revs (DFrac.own (q1.half + q2.half)) n ⊣⊢
         ownTokAuthDfrac γ.revs (DFrac.own q1.half) n ∗ ownTokAuthDfrac γ.revs (DFrac.own q2.half) n :=
       fun n => ownTokAuthDfrac_split (GF := GF) γ.revs (DFrac.own q1.half) (DFrac.own q2.half) n
@@ -4851,17 +4940,27 @@ theorem revMuBodyL_wsd (s : Loc) (γ γp : StoreNames) (q : Qp) :
     exact absurd Hv.1 (Qp_one_add_not_le _)
   · iframe H Hw
 
-/-- **`s.revMu`'s resource while `store.Restore` restores** (D22 receiver epochs, S3, 2026-10-22):
-`Restore` sets `currentRev = 1` and `compactMainRev = -1` under `s.revMu` and releases it before the
-restored revision is known (`kvstore.go:302-307`), so the lock holds only its parts of the two
-counters, at any values; `Restore` holds the rest. No verified reader sees it: every reader of
-`s.revMu` holds `s.mu` or a watchable store's `s.mu`, and with it a part of the fields' share with
-the restoring flag down (`fieldShare`, `revMuInv_open`). -/
-def revMuRest (s : Loc) (q : Qp) : IProp GF :=
-  iprop(∃ (v c : w64), (s.[store, go!"currentRev"] ↦{DFrac.own q.half} v : IProp GF) ∗
-    (s.[store, go!"compactMainRev"] ↦{DFrac.own q.half} c : IProp GF))
+theorem slotX_agree (γ : StoreNames) (q q' : Qp) (L L' : Log) (c c' : Int) :
+    slotX (GF := GF) γ q L c ∗ slotX γ q' L' c' ⊢ ⌜L = L' ∧ c = c'⌝ := by
+  unfold slotX api.revMuAbs
+  iintro ⟨⟨Ha, -⟩, Hb, -⟩
+  iapply api.absPart_agree $$ [$Ha $Hb]
 
-instance revMuRest_fractional (s : Loc) : Fractional (revMuRest (GF := GF) s) where
+theorem slotX_halves (γ : StoreNames) (L : Log) (c : Int) :
+    slotX (GF := GF) γ 1 L c ⊣⊢ slotX γ (1 : Qp).half L c ∗ slotX γ (1 : Qp).half L c := by
+  have h := (slotX_fractional (GF := GF) γ L c).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at h
+  exact h
+
+/-- A cached hash reader can take revMu without s.mu while Restore has
+reset currentRev to 1. The logical takeover has already occurred. Lend
+half of its slot to revMu until the final round installs the counters. -/
+def revMuRest (s : Loc) (γ : StoreNames) (q : Qp) : IProp GF :=
+  iprop(∃ (v c : w64), (s.[store, go!"currentRev"] ↦{DFrac.own q.half} v : IProp GF) ∗
+    (s.[store, go!"compactMainRev"] ↦{DFrac.own q.half} c : IProp GF) ∗
+    ∃ (L : Log) (cr : Int), slotX γ q.half L cr ∗ ⌜sint.Z v < L.length⌝)
+
+instance revMuRest_fractional (s : Loc) (γ : StoreNames) : Fractional (revMuRest (GF := GF) s γ) where
   fractional q1 q2 := by
     have hcur : ∀ v : w64, (s.[store, go!"currentRev"] ↦{DFrac.own (q1.half + q2.half)} v :
         IProp GF) ⊣⊢ s.[store, go!"currentRev"] ↦{DFrac.own q1.half} v ∗
@@ -4873,24 +4972,34 @@ instance revMuRest_fractional (s : Loc) : Fractional (revMuRest (GF := GF) s) wh
           s.[store, go!"compactMainRev"] ↦{DFrac.own q2.half} v :=
       fun v => (typedPointsto_dfractional (GF := GF) _ v).dfractional (DFrac.own q1.half)
         (DFrac.own q2.half)
+    have hx := fun (L : Log) (cr : Int) =>
+      (slotX_fractional (GF := GF) γ L cr).fractional q1.half q2.half
     unfold revMuRest
     rw [Qp_half_add]
     constructor
-    · iintro ⟨%v, %c, Hv, Hc⟩
+    · iintro ⟨%v, %c, Hv, Hc, %L, %cr, HX, %hv⟩
       icases (hcur v).1 $$ Hv with ⟨Hv1, Hv2⟩
       icases (hcmp c).1 $$ Hc with ⟨Hc1, Hc2⟩
-      isplitl [Hv1 Hc1]
-      · iexists v, c; iframe Hv1 Hc1
-      · iexists v, c; iframe Hv2 Hc2
-    · iintro ⟨⟨%v1, %c1, Hv1, Hc1⟩, ⟨%v2, %c2, Hv2, Hc2⟩⟩
+      icases (hx L cr).1 $$ HX with ⟨HX1, HX2⟩
+      isplitl [Hv1 Hc1 HX1]
+      · iexists v, c; iframe Hv1 Hc1; iexists L, cr; iframe HX1; ipureintro; exact hv
+      · iexists v, c; iframe Hv2 Hc2; iexists L, cr; iframe HX2; ipureintro; exact hv
+    · iintro ⟨⟨%v1, %c1, Hv1, Hc1, %L1, %cr1, HX1, %hv⟩, %v2, %c2, Hv2, Hc2, %L2, %cr2, HX2, -⟩
       icombine Hv1 Hv2 gives %Hv
       icombine Hc1 Hc2 gives %Hc
       obtain ⟨-, rfl⟩ := Hv
       obtain ⟨-, rfl⟩ := Hc
+      ihave %Heq := slotX_agree γ _ _ _ _ _ _ $$ [$HX1 $HX2]
+      obtain ⟨rfl, rfl⟩ := Heq
       iexists v1, c1
       isplitl [Hv1 Hv2]
       · iapply (hcur v1).2; iframe Hv1 Hv2
-      iapply (hcmp c1).2; iframe Hc1 Hc2
+      isplitl [Hc1 Hc2]
+      · iapply (hcmp c1).2; iframe Hc1 Hc2
+      iexists _, _
+      isplitl [HX1 HX2]
+      · iapply (hx _ _).2; iframe HX1 HX2
+      ipureintro; exact hv
 
 /-- **`s.revMu`'s resource, at the current physical names** at fraction `q` (D22 receiver epochs,
 S5b): an eighth of the fraction of the store's current objects and names, at `p`, and the resource
@@ -4935,12 +5044,12 @@ fraction of the restoring flag, at `m`, and the resource at the current physical
 (`revMuRest`, `m = true`). -/
 def revMuInv (s : Loc) (γ : StoreNames) (q : Qp) : IProp GF :=
   iprop(∃ m : Bool, dghostVar γ.rst (DFrac.own q.half) m ∗
-    (if m then revMuRest s q else revMuCur s γ q))
+    (if m then revMuRest s γ q else revMuCur s γ q))
 
 instance revMuInv_fractional (s : Loc) (γ : StoreNames) : Fractional (revMuInv (GF := GF) s γ) where
   fractional q1 q2 := by
     have hb := (revMuCur_fractional (GF := GF) s γ).fractional q1 q2
-    have hr := (revMuRest_fractional (GF := GF) s).fractional q1 q2
+    have hr := (revMuRest_fractional (GF := GF) s γ).fractional q1 q2
     unfold revMuInv
     rw [Qp_half_add]
     constructor
@@ -5812,7 +5921,7 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "%Hcfgl" ∷ ⌜0 < sint.Z scfg.CompactionBatchLimit' ∧ sint.Z scfg.CompactionBatchLimit' ≤ rangeLimitMax⌝ ∗
     "#Hhashes" ∷ s.[store, go!"hashes"] ↦□
       (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) ∗
-    "#HhsOk" ∷ mvcc.hashStorageOk shs ∗
+    "#HhsOk" ∷ mvcc.hashStorageOk shs γ.api ∗
     "#HhsSt" ∷ shs.[hashStorage, go!"store"] ↦□ s ∗
     "#Hwi" ∷ writerInv s γ ∗
     "#Hpool" ∷ readerPool γ ∗
@@ -6490,8 +6599,8 @@ theorem lockedIs_unlock (ld : Bool) (bt : GoInterfaceOk) (View : Qp → Bucket �
     · iintro !> %Φ !> ⟨Hl, %Hn, HW, HP⟩ HΦ
       subst Hn
       iapply HU0 $$ [$Hl $HW $HP] HΦ
-    · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hw, HP⟩ HΦ
-      iapply HU $$ %l %m %Q [$Hl $Hv $Hw $HP] HΦ
+    · iintro !> %q %m %Q %E %Φ !> ⟨Hl, Hv, Hw, HP⟩ HΦ
+      iapply HU $$ %l %q %m %Q %E [$Hl $Hv $Hw $HP] HΦ
 
 /-- The `*mvccpb.KeyValue`s of a write transaction's `changes`: the `i`-th holds what the
 `i`-th pending change wrote (`changeKv`: the new key-value of a put, the key alone of a

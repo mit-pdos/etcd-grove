@@ -147,13 +147,15 @@ view `m` of the `Key` bucket, the entries `X` the backend records deleted, the m
 compaction revision (`cutOk`'s, with the witness kept for the job's cursor), the records of `L`
 past `0`, every recorded delete one compaction at that revision may make, and the last job's loop
 invariant (`jobPast`) with its revision between the finished record and the compaction revision
-(the jobs run one after the other, `compactTok`). -/
+(the jobs run one after the other, `compactTok`). The same entries must also be a valid cut at
+the job revision. Scheduling another job can raise `rc.crev` while this job is still hashing. -/
 def cmpOk (L : Log) (m : Bucket) (X : backend.VData) (rc : CmpRecs) (jc : Int × Rev) : Prop :=
   ∃ ents : List KvEnt, entsCutAt L rc.crev ents ∧
     (∀ k, physLookup m X k = (bucketOfEnts ents).lookup k) ∧
     recsOk L rc ∧ recsPos rc ∧
     (∀ k, (X.lookup (keyName, k)).isSome → KeyDel L rc.crev k) ∧
-    jobPast L jc.1 jc.2 ents ∧ -1 ≤ jc.1 ∧ jc.1 ≤ rc.crev ∧ rc.finRev ≤ jc.1
+    jobPast L jc.1 jc.2 ents ∧ -1 ≤ jc.1 ∧ jc.1 ≤ rc.crev ∧ rc.finRev ≤ jc.1 ∧
+    entsCutAt L jc.1 ents
 
 end pure
 

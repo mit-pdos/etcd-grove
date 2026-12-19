@@ -609,8 +609,12 @@ alarm bucket under the batch lock (or not: an alarm already set, or not set). `A
 member `{0, NONE}` encodes to an empty bbolt key, fatal (`nonissues/etcd-alarm-activate-none-zero-fatal.md`;
 unit N4, 2026-10-17); its one caller, `applierV3backend.Alarm`, skips `NONE`. (D22,
 2026-10-23) The writes take and give back the alarm bucket's write right `RW` (as the auth
-store's). -/
-def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) :
+store's). (#98 Alarm GET, 2026-12-19) Under the environment's rest resource `RO` (at any rest state `rs`, given
+back), `Get` returns an empty slice, owned: the server's rest resource holds the store's user's half at no alarm
+(`alarmEmpty`, `srvObjsOn`), as no alarm request but `GET` is admitted (`rqOk`'s alarm arm). At the default
+`RO := False` the clause is vacuous. -/
+def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF)
+    (RO : RestM → IProp GF := fun _ => iprop(False)) :
     IProp GF :=
   iprop(⌜st ≠ null⌝ ∗
     □ (∀ at' : w32,
@@ -628,10 +632,15 @@ def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }}
         (App (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!!
           go!"Deactivate")) (Val #id)) (Val #at'))
-      {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}))
+      {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}) ∗
+    □ (∀ (at' : w32) (rs : RestM),
+      {{ RO rs }}
+        (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get"))
+          (Val #at'))
+      {{ (sl : GoSlice), RET #sl; RO rs ∗ sl ↦* ([] : List Loc) }}))
 
 instance isAlarmStore_persistent (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RW : IProp GF) : Persistent (isAlarmStore st Pk f BT RW) := by
+    (RW : IProp GF) (RO : RestM → IProp GF) : Persistent (isAlarmStore st Pk f BT RW RO) := by
   unfold isAlarmStore; infer_instance
 
 /-- **The alarm store's `Get`** (persistent; `isAlarmStore`'s first clause, which names no
@@ -676,8 +685,9 @@ theorem alarmGetIs_of_ok (st : Loc) : alarmGetOk (GF := GF) st ⊢ alarmGetIs st
   · itrivial
   ipureintro; intro h; cases h
 
-theorem alarmGetOk_of (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) :
-    isAlarmStore (GF := GF) st Pk f BT RW ⊢ alarmGetOk st := by
+theorem alarmGetOk_of (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF)
+    (RO : RestM → IProp GF) :
+    isAlarmStore (GF := GF) st Pk f BT RW RO ⊢ alarmGetOk st := by
   iintro #H
   iunfold isAlarmStore at H
   icases H with ⟨-, #HG, -⟩

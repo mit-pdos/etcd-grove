@@ -437,9 +437,12 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   have hne : d.members ≠ [] := Hd.members.1
   have hcs := clusterStartDC (GF := etcdDistGF) d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) .none
     (nomatch ·) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
-  simp only [ha, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  -- Keep the address in Hms indexed by the deployment for the first-generation law.
+  isimp only [ha] at Hcf
+  isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  isimp only [ha] at Hcs
   ihave Hms := memberShares_ok c .none d (distPs d) (distCtxs d) boot d.members $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
   obtain ⟨cret', Hok⟩ := Hok hne

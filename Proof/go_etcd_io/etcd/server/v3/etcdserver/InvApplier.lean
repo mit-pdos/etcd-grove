@@ -28,6 +28,8 @@ apply thread; here it is read-only.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommittedCompact
+
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Lemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftpb
@@ -496,7 +498,7 @@ a window, `E.lg = false → E.win = none` being the applier's). -/
 def srvKVInvsOff (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInvOff γr.raft γr.kv ∗ kvCertInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
+    ⌜γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpAt γr⌝ ∗
     ⌜E.Nx = kvNxOff γr.raft γr.kv⌝ ∗ ⌜γr.kv.lm = E.lm⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
@@ -1020,19 +1022,11 @@ def srvDfOff (γbe : GName) : IProp GF :=
 instance srvDfOff_persistent (γbe : GName) : Persistent (srvDfOff (GF := GF) γbe) := by
   unfold srvDfOff; infer_instance
 
-/-- (#92 row 6b-1) **The server's defragmentation cell, as `bemuP` holds it** (persistent): in 6b-1 the closed cell
-(`srvDfOff`); 6b-2 adds the plain cell `srvDfCell` as an alternative. Kept in `bemuP` so that a reader after `RLock`
-and a writer after `Lock` have it without a carrier. -/
-def srvDfIn (_s : Loc) (γbe _γlv : GName) : IProp GF := srvDfOff γbe
-
-instance srvDfIn_persistent (s : Loc) (γbe γlv : GName) : Persistent (srvDfIn (GF := GF) s γbe γlv) := by
-  unfold srvDfIn; infer_instance
-
 /-- (#92 row 6b-1) **The closed cell, allocated** from the cell's quarter of `γbe`. -/
-theorem srvDfIn_alloc (s : Loc) (γbe γlv : GName) (d : mvcc.KBReal) (Eu : CoPset) :
-    dghostVar (GF := GF) γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ={Eu}=∗ srvDfIn s γbe γlv := by
+theorem srvDfOff_alloc (γbe : GName) (d : mvcc.KBReal) (Eu : CoPset) :
+    dghostVar (GF := GF) γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ={Eu}=∗ srvDfOff γbe := by
   iintro Hg
-  unfold srvDfIn srvDfOff
+  unfold srvDfOff
   imod inv_alloc srvDfN Eu iprop(∃ d : mvcc.KBReal, dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey d))
     $$ [Hg] with #Hi
   · inext; iexists d; iexact Hg
@@ -1052,11 +1046,11 @@ under the write side, the closed case: the live flag `γlv` at `true` (persisten
 `false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
 callers). The option B of coordinator-E's #85 7434609142. (#92 row 6b-1, ledger 2026-12-19 "row 6 stage 6b-1") The
 ghost variable at a quarter of the fraction (until then half): the other quarter is the server's defragmentation
-cell's, whose persistent fact (`srvDfIn`) is here too. -/
+cell's. The snapshot writer retains the cell handle separately. -/
 def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
     dghostVar γbe (DFrac.own q.half.half) (bkKey d) ∗ srvBeRO d ∗
-    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true) ∗ srvDfIn s γbe γlv)
+    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true))
 
 /-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
 `γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
