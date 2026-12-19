@@ -62130,3 +62130,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #100, the client's `KV` field owned after `New` (ns100-wl H4)
+
+- **Spec.** `isNewClient` (`client/v3/InvClientNewResult.lean`), given by `newClient.spec`, `clientv3.New.spec` and
+  `etcdstart.NewClients.spec`.
+- **Defect.** It hands the client's `KV` field out read-only (`clientF cl "KV" ↦□`; `newClient.lean` persists it), so
+  the documented use `cli.KV = namespace.NewKV(cli.KV, "my-prefix/")` (`client/v3/namespace/doc.go`), which
+  `kvremote.NodeNS` does before any call, is unprovable: no proof can store to the field.
+- **Evidence.** `client/v3/namespace/doc.go`; `examples/etcd/dist/kvremote/kvremote.go` `NodeNS`.
+- **Proposed change.** An owned variant `isNewClientO` (`isNewClient` with the `KV` field at full fraction), returned by
+  O-variants of `newClient.spec`, `clientv3.New.spec` and `etcdstart.NewClients.spec`; the law
+  `isNewClientO ⊢ |==> isNewClient`, from which the existing specs follow unchanged. No trust change, no premise.
+- **Decision.** Approved by the d4 #100 lead (2026-12-19).

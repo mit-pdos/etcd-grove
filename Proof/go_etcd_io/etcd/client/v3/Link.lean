@@ -936,6 +936,14 @@ theorem v3.clientv3.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     EtcdGrove.clientv3.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.clientv3.New.wp_proof v3.wp_newClient
 
+theorem v3.wp_newClientO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.newClient.specO (GF := GF) (hG := hG) :=
+  EtcdGrove.newClient.wp_proofO context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getToken v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+
+theorem v3.clientv3.wp_NewO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.clientv3.New.specO (GF := GF) (hG := hG) :=
+  EtcdGrove.clientv3.New.wp_proofO v3.wp_newClientO
+
 theorem context.wp_ValueKeepAlive :
     EtcdGrove.context.ValueKeepAlive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.ValueKeepAlive.wp_proof
