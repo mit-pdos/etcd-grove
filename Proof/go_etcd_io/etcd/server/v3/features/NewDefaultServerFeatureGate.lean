@@ -40,7 +40,7 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
     (wp_GetAll : featuregate.featureGate.GetAll.spec (GF := GF) (hG := hG)) :
     features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG) := by
   intro name lg
-  wp_start as ⟨#Hpkg, #Hlg⟩
+  wp_start as Hlg
   ihave #Hfact : featuresInit (GF := GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold featuresInit at Hfact
@@ -54,8 +54,8 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
   wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%sServerFeatureGate"
     [.dir none _root_.Perennial.fmt.verb_s, .lit go!"ServerFeatureGate"] _ _ _ _ (by fmt_encode)
     (by fmt_fits) (.str name _ _ .nil) $$ [$Hsl] as %gname -
-  wp_apply wp_New $$ [] as %p ⟨%Hpnn, Hg, #Henv⟩
-  · iframe #
+  wp_apply wp_New $$ [Hlg] as %p ⟨%Hpnn, Hg, #Henv⟩
+  · iframe Hlg; try iPkgInit
   wp_apply +noauto (wp_Add p m featuregate.defaultKnown serverFeatureSpecs ∅ DFrac.discard
     serverFeatureSpecs_addCompat) $$ [Hg] as ⟨Hg, -⟩
   · iframe Hg; iexact Hm

@@ -30,7 +30,7 @@ theorem featuregate.New.wp_proof
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG)) :
     featuregate.New.spec (GF := GF) (hG := hG) := by
   intro name lg
-  wp_start as ⟨#Hpkg, #Hlg⟩
+  wp_start as Hlg
   ihave #Hfact : featuregate.featuregateInit (GF := GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold featuregate.featuregateInit at Hfact
@@ -39,9 +39,9 @@ theorem featuregate.New.wp_proof
   wp_auto
   wp_if_destruct
   -- (#99 boot) the logger the gate keeps is a zap logger: `zap.NewNop()`'s, or `lg`, not nil here
-  · wp_apply wp_NewNop as %l #Hzl
-  · icases Hlg with (%hn | #Hzl)
-    · exfalso; simp_all
+  all_goals first
+    | wp_apply wp_NewNop as %l #Hzl
+    | (icases Hlg with (%hn | #Hzl); exfalso; simp_all)
   all_goals
     try wp_auto
     wp_apply (_root_.Perennial.maps.wp_Clone (K := GoString)

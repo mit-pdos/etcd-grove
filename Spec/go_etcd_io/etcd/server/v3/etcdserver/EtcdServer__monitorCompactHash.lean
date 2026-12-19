@@ -1,11 +1,12 @@
 /-
-`(*EtcdServer).monitorCompactHash()` (`server.go`): the trust boundary (names-only; one of the goroutines `Start`
-attaches). Lean-first (the request path's unit 4c).
+`(*EtcdServer).monitorCompactHash()` (`server.go:2344-2361`; one of the goroutines `Start` attaches).
+Lean-first (the request path's unit 4c; #99 boot, 2026-12-19: with the check on).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 
 @[expose] public section
 
@@ -23,16 +24,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- `s.monitorCompactHash()` returns (names-only: the compaction hash check's monitor, until
-`stopping`), **with the check off** (the feature gate `s.Cfg.ServerFeatureGate` answering `false`
-for `CompactHashCheck`, its default): `s.FeatureEnabled(features.CompactHashCheck)` is false and
-it returns at once. Once enabled the leader reads the store's hashes and may propose
-`Alarm{CORRUPT}`, which the KV model does not admit (audit B4a, 2026-10-18, D19m; until then the
-contract took only the package's initialization). -/
+/-- `s.monitorCompactHash()` returns (the compaction hash check's monitor, until `stopping`), the
+`CompactHashCheck` feature answering `b` (`s.FeatureEnabled`, stepped into: the gate's `Enabled`): off, it
+returns at once; on (#99 boot, 2026-12-19: the dist member's `featureGate` turns it on with a positive
+`CompactHashCheckTime`), with the running monitor's resources (`srvCompactHashRes`: the checker with the
+goroutine's resource `R`), it waits for `time.After(CompactHashCheckTime)` or `stopping`, returns on
+`stopping`, and on the leader (`isLeader`) calls the checker's `CompactHashCheck()`, whose spec rules out
+`Alarm{CORRUPT}`. (Audit B4a, 2026-10-18, until #99: only off.) -/
 abbrev EtcdServer.monitorCompactHash.spec : Prop :=
-  ∀ (s : Loc) (fg : GoInterface),
+  ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (fg : GoInterface) (b : Bool)
+    (R : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ featureIs fg go!"CompactHashCheck" false }}
+      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ featureIs fg go!"CompactHashCheck" b ∗
+      (⌜b = false⌝ ∨ srvCompactHashRes on s E γr R) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"monitorCompactHash")) (Val #()))
   {{ RET #(); True }}
 

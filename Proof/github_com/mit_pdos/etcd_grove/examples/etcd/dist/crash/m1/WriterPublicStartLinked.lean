@@ -354,8 +354,8 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · itrivial
     iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
-    wp_apply hKVH s $$ []
-    · iframe #
+    wp_apply (hKVH γr.kv.au s E γr (W64 0) iprop(True) (by simp)) $$ []
+    · iframe #; ileft; ipureintro; rfl
     iapply HΦ'
     try itrivial
   wp_apply wp_GoAttach_tok hGA s γg _ iprop(True) $$ [Hgr] as Hgr
@@ -364,8 +364,8 @@ theorem EtcdServer.Start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · itrivial
     iintro !> %Φ' ⟨-, Hrun⟩ HΦ'
     ihave HΦ' := goRunning_frame γg _ $$ Hrun HΦ'
-    wp_apply hCH s fg $$ []
-    · iframe #
+    wp_apply (hCH γr.kv.au s E γr fg false iprop(True)) $$ []
+    · iframe #; ileft; ipureintro; rfl
     iapply HΦ'
     try itrivial
   wp_apply wp_GoAttach_tok hGA s γg _ (srvLgReader s) $$ [Hgr Hlgd] as Hgr

@@ -222,12 +222,13 @@ def ownFeatureGate (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.
 registered feature's value at the features set `E`. -/
 theorem ownFeatureGate_freeze (fg : GoInterface) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E : GMap GoString Bool) :
-    ownFeatureGate (GF := GF) fg K E ⊢ |==> isFeatureGate fg ∗
-      □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗ featureIs fg f (featuregate.gateValue K E f) := by
+    ownFeatureGate (GF := GF) fg K E ⊢ |==> (isFeatureGate fg ∗
+      □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗ featureIs fg f (featuregate.gateValue K E f)) := by
   iintro Hown
   iunfold ownFeatureGate at Hown
   icases Hown with ⟨%p, %hp, Hg, -, #Hfz⟩
-  imod (featuregate.ownGate_freeze _ _ _) $$ Hg with #Hgate
+  ihave Hg := featuregate.ownGate_freeze (GF := GF) (hG := hG) p K E $$ Hg
+  imod Hg with #Hgate
   imodintro
   iapply Hfz
   iexact Hgate
@@ -235,10 +236,11 @@ theorem ownFeatureGate_freeze (fg : GoInterface) (K : GMap GoString go_etcd_io.e
 /-- **The default gate given up** (the facts `NewDefaultServerFeatureGate` gave until #99): the contract,
 `CompactHashCheck` and `LeaseCheckpoint` off. -/
 theorem ownFeatureGate_default (fg : GoInterface) :
-    ownFeatureGate (GF := GF) fg serverGateKnown ∅ ⊢ |==> isFeatureGate fg ∗
-      featureIs fg go!"CompactHashCheck" false ∗ featureIs fg go!"LeaseCheckpoint" false := by
+    ownFeatureGate (GF := GF) fg serverGateKnown ∅ ⊢ |==> (isFeatureGate fg ∗
+      featureIs fg go!"CompactHashCheck" false ∗ featureIs fg go!"LeaseCheckpoint" false) := by
   iintro Hown
-  imod (ownFeatureGate_freeze _ _ _) $$ Hown with ⟨#Hfg, #Hv⟩
+  ihave Hown := ownFeatureGate_freeze (GF := GF) (hG := hG) fg serverGateKnown ∅ $$ Hown
+  imod Hown with ⟨#Hfg, #Hv⟩
   imodintro
   iframe Hfg
   isplitl []

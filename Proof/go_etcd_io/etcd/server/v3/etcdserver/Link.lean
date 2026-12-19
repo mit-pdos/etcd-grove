@@ -4047,13 +4047,13 @@ theorem EtcdServer.wp_monitorStorageVersion :
     EtcdServer.monitorStorageVersion.spec (GF := GF) (hG := hG) :=
   EtcdServer.monitorStorageVersion.wp_proof
 
-theorem EtcdServer.wp_monitorKVHash :
+theorem EtcdServer.wp_monitorKVHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG) :=
-  EtcdServer.monitorKVHash.wp_proof
+  EtcdServer.monitorKVHash.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String zap.wp_Duration zap.Logger.wp_Info backend.wp_VerifyBackendConsistency EtcdServer.wp_isLeader zap.wp_Error zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_monitorCompactHash :
+theorem EtcdServer.wp_monitorCompactHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG) :=
-  EtcdServer.monitorCompactHash.wp_proof
+  EtcdServer.monitorCompactHash.wp_proof _root_.Perennial.time.wp_After EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_isLeader
 
 theorem EtcdServer.wp_monitorDowngrade :
     EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG) :=

@@ -741,8 +741,8 @@ runtime_FDLimit:
 monitorFileDescriptor: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop runtime_FDUsage runtime_FDLimit zap_Logger__Warn zap_Error zap_Uint64
 EtcdServer__monitorClusterVersions:
 EtcdServer__monitorStorageVersion:
-EtcdServer__monitorKVHash:
-EtcdServer__monitorCompactHash:
+EtcdServer__monitorKVHash: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop EtcdServer__Logger EtcdServer__MemberID types_ID__String zap_String zap_Duration zap_Logger__Info backend_VerifyBackendConsistency EtcdServer__isLeader zap_Error zap_Logger__Warn
+EtcdServer__monitorCompactHash: =_root_.Perennial.time.wp_After EtcdServer__Logger zap_Logger__Info EtcdServer__isLeader
 EtcdServer__monitorDowngrade:
 # (#85 dgver, 2026-12-04) the downgrade-enabled peer handler: RaftCluster.DowngradeInfo under the cluster's
 # lock (its downgrade slot, rcDgSlot: coordinator-E #85 7398828516 Q1), the server's DowngradeInfo, the handler.
