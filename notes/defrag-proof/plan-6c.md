@@ -277,3 +277,27 @@ scripts/row6c/walk6c.out` (as `b62/walk6b2.out` was made). Run it on the built t
 
 D1(a): **~550–800 lines, no trusted text, no codex-1 file.** D1(b) adds the widening, the swap sibling, the plain install
 writer and the B5/B6 ripple (~700–1,200 more) and one codex-1 line.
+
+## 7. As built (2026-12-19, D1(a))
+
+- **`os.CreateTemp` (F1's risk): no Perennial gap.** `os.CreateTemp.spec` (this repository's, proved) said nothing of the
+  claim's crash cuts; `specCreateExclS`'s `crOut` (also ours) logs each attempt's create of a regular file, so the fact is
+  provable here. New pure `os.namesNoDir j N h n` (`Spec/os/CreateTemp.lean`: no name of `N` a directory after any crash
+  keeping the entries below `n`); `CreateTemp.spec`'s and `os.wp_openExclIn`'s posts gain `∀ n, namesNoDir h n →
+  namesNoDir h' n` (`os.namesNoDir_attempt`, `os.valAfter_log_or`); `createDefragTmpDB.spec`'s post carries it to the
+  returned claims (both arms).
+- **The cell** (`SrvDfCell.lean`, definitions not moved: F2 is needed only by the widening): `P` in the free state;
+  `srvDfCell_lend` over a caller's conversion (`md`, `Back`, `hTo`/`hFrom` at `⊤ ∖ srvDfN`), `srvDfCell_lend_plain` (6b-1's
+  statement); writer laws `srvDfCell_writeBegin` (free → writing, `s.be` whole deposited, the free pieces out at the
+  cell's backend `d1`, `bkKey d1 = bkKey d`), `srvDfCell_writeEnd` (writing → free at `d'`, `γbe` moved with the writer's
+  `q`, `q + ¼ = 1`, `s.be` out for the store), `srvDfCell_writeClose` (writing → closed, `γlv` flipped and discarded).
+  §2.5's `srvDfW` deposit wand is not needed: the writer stores after `writeEnd` (still under `Lock`).
+- **`dfgDir` NOT changed (F1's rest, to 6d).** Every producer of a returned `dfgDir` must keep the fact; on
+  `defragBlocking`/`defragNonBlocking`'s success and cleanup paths the temporary name comes back through `finishDefrag`
+  (`os.Rename`'s `fileFreeQ src`, from `nameAtFQ`) or `cleanupTmpDB` (`os.RemoveAll.specFileS`, post only `EntsSub`), whose
+  predicates hide the name's history, so the fact cannot be stated across them without changing `os.Rename.spec`/
+  `RenStep`, `finishDefrag.spec`, `cleanupTmpDB.spec` and `RemoveAll.specFileS` (some possibly reached by axioms: walk
+  them first). Options for 6d: (i) a pure transfer in those posts with the source history exposed; (ii) `finishDefrag`
+  keeps a share of the name's claim across the rename (`renStep`'s `s1`), so the caller sees the history; (iii) the
+  directory sync after the rename (`finishDefrag` fsyncs the directory) gives an `osCommitLb` past every entry of the
+  name, and `HistCoh` with `cur = none` gives the fact; needs `finishDefrag`'s post to expose it.

@@ -62230,3 +62230,24 @@ keeps its text (its widening is 6d's).
   `createDefragTmpDB.spec` confirms it on the built text).
 
 Decision: D1(a), coordinator-E, #98; the edits are untrusted (stop and report if the walk finds otherwise).
+
+### 2026-12-19, #98 row 6 stage 6c as built (branch `defrag-6c/2026-12-19`)
+
+Built over lean `1a43052d5dd` (already merged in the branch); full VM build green. As the record, with these choices:
+
+- `os.namesNoDir` is stated over every kept set holding the entries below `n` (`∀ x < n, K x`), not over the claim's
+  own entries; `snap.defragTmpOwn`'s form follows from it (6d, with `valAfter_congr_ents`).
+- The writer's laws: `writeBegin` deposits `s.be` whole into the writing state and returns the free pieces at the cell's
+  backend `d1` (`bkKey d1 = bkKey d`); `writeEnd` moves `γbe` to the new backend with the writer's `q` (`q + ¼ = 1`)
+  and returns `s.be` for the store; `writeClose` flips the live flag (whole at `false`) for `Cleanup`. Plan §2.5's
+  deposit wand is not needed.
+- **`dfgDir` keeps its text** (the record's contingency): the fact cannot be carried across `finishDefrag`
+  (`os.Rename`'s `fileFreeQ src`) or `cleanupTmpDB` (`os.RemoveAll.specFileS`), whose predicates hide the temporary
+  name's history; options for 6d in `notes/defrag-proof/plan-6c.md` §7.
+- F2's move not done (only the widening needs it).
+
+Polarity walk (seeds as the record, `scripts/c6/walk6c` on the built text): only `srvDfIn` (unchanged) is reached,
+by `Serve_dist.wp_proof` and `monitorStorageVersion.implOk`, as before; none of the changed definitions. `axdiff`
+against `b93371020f8`: no change (589).
+
+Decision: D1(a), coordinator-E, #98 (untrusted).
