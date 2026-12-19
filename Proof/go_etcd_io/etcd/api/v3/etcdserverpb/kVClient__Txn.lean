@@ -68,7 +68,10 @@ theorem kVClient.Txn.wp_proof
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbTxnResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
-    · iframe
+    · simp only [pbTxnResponse]
+      isplitl [Hm]
+      · iexact Hm
+      iexact Ho
     wp_auto
     iapply HΦ
     iframe Hlt
