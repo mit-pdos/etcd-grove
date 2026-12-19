@@ -456,7 +456,8 @@ theorem NewServer.wp_proofLent
             -- at the durability's names, what `bootstrap`'s extra post left after the lend, and the snapshot
             -- directory's crash token (`snapDir_init`'s)
             K.Qa h γrn.walK ∗ K.Qs i0 h ∗
-            (∃ γt : GName, snapDirKeep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
+            -- (row 6b-2) with the crash reader of the defragmentation names' home
+            (∃ γt : GName, snapDirKeepR (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
@@ -1551,8 +1552,14 @@ theorem NewServer.wp_proofLent
   -- crash token goes to the post (the plain start's keep row is the lender's)
   iclear Hsdo Hsfree
   imod Hsdir $$ %i0 %hw [$HrDirs $HQk] with ⟨Hsdo, Hsfree, Hsdir, HdirRD, HQs⟩
+  -- (row 6b-2, 2026-12-19) the carve: the invariant holds the claim without the defragmentation names, which go into
+  -- an active crash home whose reader the keep carries (crash mode builds the defragmentation cell closed)
+  imod (snap.snapDirOwn_carve (config.snapDirOf cfg.DataDir') ⊤ (fun _ _ => CoPset.mem_full)) $$ Hsdo
+    with ⟨Hsdo, HdfT⟩
+  imod (snap.defragTmpOwn_access (config.snapDirOf cfg.DataDir') ⊤) $$ HdfT with #Hacc
   imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
     with ⟨Hsdk, #Hsdir⟩
+  ihave Hsdk := snapDirKeepR_of_keep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) $$ [$Hsdk $Hacc]
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)

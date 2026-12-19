@@ -1510,13 +1510,17 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (restart S6a, M1) its ghost map named by the directory's right (`bootOk`'s `Hsdo`)
   -- (D6-T6) and the (open: F1 option 2) handle; the crash token's invariant (`snapDirKeep`) is the crash frame's,
   -- which this generation-0 proof does not thread yet (T7)
+  -- (row 6b-2, 2026-12-19) the carve: the invariant holds the claim without the defragmentation names, which the stop
+  -- slot keeps (`srvStop.imagePart`) for a graceful restart to lend `bootstrap`
+  imod (snap.snapDirOwn_carve (config.snapDirOf cfg.DataDir') ⊤ (fun _ _ => CoPset.mem_full)) $$ Hsdo
+    with ⟨Hsdo, HdfT⟩
   imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
     with ⟨Hsdk, #Hsdir⟩
   -- (CS-6, 2026-12-02) the partial keep row (`srvKeepRowP`): the snapshot directory's crash token, raft's
   -- durability with its crash tokens and the stop's, the WAL area's
   have hidK : γrn.id = id := by first | rw [Hrn5, Hrid] | rw [Hrn5, Hrid, Hid]
   ihave Hkeep : srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn $$ [Hsdk Hwk Hwtk Hnct Hwstop]
-  · unfold srvKeepRowP srvSnapKeep srvDurKeep
+  · unfold srvKeepRowP srvSnapKeepB srvDurKeep
     isplitl [Hsdk]
     · iexists γd, γt
       isplitr
@@ -2426,7 +2430,7 @@ theorem NewServer.wp_proofGAtA_keeps
   · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
+      γrn γk $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HrDirs HdfT]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
@@ -2467,7 +2471,7 @@ theorem NewServer.wp_proofGAtA_keeps
       iframe Hcell
       iapply memStorCells_empty
     iframe DataDirS DedicatedWALDirS
-    isplitr [Hwarea HrDirs]
+    isplitr [Hwarea HrDirs HdfT]
     · iexists rvr.raftNodeConfig'.storage'
       iframe storageC
       ipureintro
@@ -2475,8 +2479,9 @@ theorem NewServer.wp_proofGAtA_keeps
     -- (AR-10 graceful rows, 2026-12-03) the WAL area's share (`wal.bootOk_startK`'s), at the wrapper's WAL
     isplitl [Hwarea]
     · rw [Hrnν]; iexact Hwarea
-    -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOk`'s `HrDirs`)
-    iexact HrDirs
+    -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOk`'s `HrDirs`); (row 6b-2) the
+    -- defragmentation names
+    iframe HrDirs HdfT
   -- (revoke-open, 2026-11-06) the revocation's inner pool: `srvRevokePoolN` of `leadTimeMu`'s rest
   -- and of the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), paired, at level 1
   icases replicate_takeN _ srvRevokePoolN _ (by

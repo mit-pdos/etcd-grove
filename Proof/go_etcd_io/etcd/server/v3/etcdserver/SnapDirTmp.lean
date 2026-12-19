@@ -40,23 +40,23 @@ open Iris Iris.BI Iris.ProofMode Fs backend
 
 /-- This invariant can be opened both during exclusive create and
 inside the snapshot directory's crash proof. -/
-def defragTmpN : Namespace := nroot .@ "defrag_tmp"
+abbrev defragTmpN : Namespace := snapTmpN
 
 theorem defragTmpN_au : (↑defragTmpN : CoPset) ⊆ osAuMask := by
-  unfold osAuMask defragTmpN osN osShN
+  unfold osAuMask defragTmpN snapTmpN osN osShN
   intro p hp
   rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
   exact ⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "osfs") p ⟨hp, h⟩⟩,
     fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "osfsShared") p ⟨hp, h⟩⟩
 
 theorem defragTmpN_snap : (↑defragTmpN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
-  unfold defragTmpN snapDirN
+  unfold defragTmpN snapTmpN snapDirN
   intro p hp
   rw [Iris.Std.LawfulSet.mem_diff]
   exact ⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩
 
 theorem defragTmpN_shared : (↑osShN : CoPset) ⊆ (⊤ \ ↑snapDirN) \ ↑defragTmpN := by
-  unfold osShN snapDirN defragTmpN
+  unfold osShN snapDirN defragTmpN snapTmpN
   intro p hp
   rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
   exact ⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩,

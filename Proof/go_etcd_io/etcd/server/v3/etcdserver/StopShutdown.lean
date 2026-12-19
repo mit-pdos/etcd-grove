@@ -919,7 +919,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hrl HA] with ⟨#Hconf, %hconf⟩
   · iframe Hrl HA
   -- the registry's authority and the WAL's files
-  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HrDirs⟩
+  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HrDirs, Hdf⟩
   · iframe Himp Hdd
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
@@ -1032,9 +1032,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         · ipureintro; exact ⟨rfl, by omega⟩
         iframe Hsv
         ileft; ipureintro; omega
-  isplitr
-  · -- (F1 option 2, 2026-12-04) a graceful stop's handle: the open one
+  isplitl [Hdf]
+  · -- (F1 option 2, 2026-12-04) a graceful stop's handle: the open one; (row 6b-2) with the defragmentation names
     iright
+    iframe Hdf
     rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
   iexact Hγm

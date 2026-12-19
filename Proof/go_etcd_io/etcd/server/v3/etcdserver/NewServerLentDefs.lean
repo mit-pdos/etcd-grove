@@ -322,7 +322,9 @@ def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 theorem srvStop.keepL_plain (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepL (GF := GF) s cfg E γrn γk (srvRestartDirs cfg.DataDir') ⊢ srvStop.keep s cfg E γrn γk := by
+    srvStop.keepL (GF := GF) s cfg E γrn γk
+      iprop(srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ⊢
+      srvStop.keep s cfg E γrn γk := by
   unfold srvStop.keepL
   exact srvStop.keep_intro s cfg E γrn γk
 

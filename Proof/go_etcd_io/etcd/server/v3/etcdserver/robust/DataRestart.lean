@@ -223,8 +223,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     · iapply bbolt.fileHoldsMDurC_S $$ Hc
     · iexfalso; ipureintro; exact hD h0
   -- the snapshot directory's invariant and token
-  iunfold snapDirKeep at Hkeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htk⟩
+  iunfold snapDirKeepR at Hkeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htk, #Hacc⟩
   -- fresh names
   -- (D10) the payload pair `γdb`, whole in the payload; the open's constants `γdt` at `(x, D)`, in halves
   imod ghostVar_alloc (GF := GF) (D, D) with ⟨%γdb, Hdb⟩
@@ -269,7 +269,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     · iunfold pinSlot; iright; iexists γk
       isplitr
       · iunfold dataPin; iexact Hps
-      iunfold snapHandle; iexists γl, γh
+      iunfold snapHandle; iexists γl, γh; iframe Hacc
       rw [show dataImgG c cl g = (fun i D => iprop(cl.imgC i D)) from rfl,
         show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨

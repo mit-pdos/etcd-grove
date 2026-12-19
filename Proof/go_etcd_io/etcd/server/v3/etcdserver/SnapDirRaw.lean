@@ -2036,11 +2036,14 @@ theorem snapDirKeep_takeAuth (L : GooseLocalGS GF) (sd : GoString) (γd : GName)
 
 /-- **The raw directory as the snapshot directory's invariant** (what (2) boot from rest calls): with the new
 generation's `osInv` and shared invariant at `R`, the invariant with its crash token (`snapDirKeep`) and the restart's
-prefix handle (`snapDirPre`), pinned at the raw claim's history, as `snapDir_crash.law` gives them. -/
+prefix handle (`snapDirPre`), pinned at the raw claim's history, as `snapDir_crash.law` gives them. (row 6b-2,
+2026-12-19) The keep with the defragmentation names' crash reader (`snapDirKeepR`) and the prefix with its publication at
+codex-1's `tmpCell` (`tmpGate_prepare`), as the law's. -/
 theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd : GName)
     (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (Em : CoPset) :
     ⊢ snapDirRaw (hG := ⟨G, L'⟩) R sd γd img Rm -∗ osInv (L := L') -∗ osSharedInv (L := L') R ={Em}=∗
-      snapDirKeep (hG := ⟨G, L'⟩) sd γd img Rm ∗ snapDirPre (hG := ⟨G, L'⟩) sd γd img Rm := by
+      snapDirKeepR (hG := ⟨G, L'⟩) sd γd img Rm ∗
+        snapDirPre (hG := ⟨G, L'⟩) sd γd img Rm (etcd_dist.Skel.tmpCell L' sd) := by
   have hfs := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   have hfileN : ∀ (E : GMap w64 Unit) (i : w64) (Dt : Data),
       (iprop(snapFileAt (hG := ⟨G, L'⟩) sd E i Dt ∗ □ img i Dt) : IProp GF) =
@@ -2057,10 +2060,15 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
   icases Hraw with ⟨%J, %h, Hd, Htouch, Hb⟩
   iunfold dirR at Hd
   icases Hd with ⟨%q, %qc, %n, Hp, Hc, Hn, #Hlb, %hnd, %hsh⟩
+  -- (row 6b-2) the defragmentation names' crash home, inactive, its reader for the keep, its publication for the prefix
+  imod dghostVar_alloc (GF := GF) false with ⟨%γl', Hl'⟩
+  imod (etcd_dist.Skel.tmpGate_prepare L' R sd J q qc γl' nec Em) $$ [Hosi Hsh Hp Hc Hl']
+    with ⟨Hp, Hc, #Hacc, Hl', Hpub⟩
+  · iframe Hosi Hsh Hp Hc Hl'
   ihave Hown : snap.snapDirOwnAt (hG := ⟨G, L'⟩) (snap.snapDBPath sd) J h $$ [Hp Hc Hn]
   · iunfold snap.snapDirOwnAt
     rw [onFs_some hfs]
-    iexists sd, R, q, qc, n
+    iexists sd, R, q.half, qc.half, n
     isplitr; · ipureintro; rfl
     isplitr; · iexact Hosi
     isplitr; · iexact Hsh
@@ -2082,7 +2090,6 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
   ihave HF := (BigSepM.bigSepM_mono_of_forall (Ψ := fun i (_ : Unit) =>
     fileFreeDur (hG := ⟨G, L'⟩) (snap.snapDBPath sd i)) (fun {i _} => by rw [hfreeN])) $$ HF
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod dghostVar_alloc (GF := GF) () with ⟨%γl', Hl'⟩
   imod ghostVar_alloc (GF := GF) ((J, h) : Ino × NamesH) with ⟨%γh', Hh'⟩
   icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
   imod (inv_alloc snapDirN Em (snapDirInvK (hG := ⟨G, L'⟩) sd γd γk' γl' γh' img Rm)) $$ [Hown Hh1 Ha HM HF]
@@ -2091,9 +2098,8 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
     iunfold snapDirInvK
     isplitl [Hown Hh1]
     · iexists J, h
-      iframe Hown
       ileft
-      iexact Hh1
+      iframe Hown Hh1
     ileft
     iunfold snapDirBody
     iexists M, E, F
@@ -2105,12 +2111,16 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
     iexact HRm
   imodintro
   isplitl [Htok']
-  · unfold snapDirKeep
+  · unfold snapDirKeepR
     iexists γk', γl', γh'
     iframe Hinv' Htok'
+    iintro !> Ho
+    iunfold snapDirOpen at Ho
+    iapply Hacc $$ Ho
   iunfold snapDirPre
   iexists γk', γl', γh', J, h
   iframe Hinv' Hh2 Hl' Htouch
+  iapply etcd_dist.Skel.snapDirPublish_tmp L' nec sd J γl' $$ Hpub
 
 /-- (window, #92 7608694065) **A slot whose name the crashed tree leaves absent is a free name** (`stepG_free`'s
 last step: the new generation's settled claim on index `i`'s name, at no entry). -/

@@ -36,7 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 caller's `cfg.DedicatedWALDir'`; `srvWalDirOf dd` waits for (B) too). `srvKeepRowP_row` gives `srvKeepRow` back
 from the missing facts. -/
 def srvKeepRowP (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RNNames GF) : IProp GF :=
-  iprop(srvSnapKeep γ id dd ∗
+  iprop(srvSnapKeepB γ id dd ∗
     ∃ (νk : WalNamesK GF) (h : WalH GF) (cid : w64),
       ⌜γrn.node = γ ∧ γrn.id = id ∧ νk = γrn.walK ∧ h = γrn.wal.h ∧ h.dir = wd ∧ h.md = walMetaEnc id cid⌝ ∗
       srvDurKeep γ id νk h ∗ srvWalKeep h)

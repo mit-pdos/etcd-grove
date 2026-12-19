@@ -106,7 +106,7 @@ theorem walP1_alloc_member (c : ClusterNames) (d : Deployment) (bl : List LogEnt
   iunfold dataInvB at Hdi'
   icases Hdi' with ⟨%γf, %g0, %w0, #Hbd, %hp, -, #Hbp⟩
   iunfold PreDB at Hpd
-  icases Hpd with ⟨%γf', %g, #Hbd', %hg, Htok, Hpend, -⟩
+  icases Hpd with ⟨%γf', %g, #Hbd', %hg, Htok, ⟨Hpend, -⟩, -⟩
   ihave %he := bornPinD_agree γd γf' γf $$ Hbd' Hbd
   subst γf'
   imodintro

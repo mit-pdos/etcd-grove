@@ -49,7 +49,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
   iprop((□ ∀ (Hs : WalHist) (a : WalA GF)
-      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (g : Bool) (C : IProp GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (B4) a base at index 0 has term 0 (`bootstrapRaft`'s; the crash contract's)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -95,10 +95,13 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- restart's revival takes a `.snap.db` with; given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
+          -- (row 6b-2, 2026-12-19) a crash image's pinned handle with the caller's publication `C` (`g = false`),
+          -- or a graceful stop's open handle with the defragmentation names (`g = true`)
+          (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
+            ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
         threadTok ∗
@@ -109,10 +112,13 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
+          -- stop's: the defragmentation names it lent
+          (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
-      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (g : Bool) (C : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
       metaIs D (i, metaTermOf D) ∧
@@ -153,10 +159,13 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- (the revival takes above it); given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
+          -- (row 6b-2, 2026-12-19) a crash image's pinned handle with the caller's publication `C` (`g = false`),
+          -- or a graceful stop's open handle with the defragmentation names (`g = true`)
+          (⌜g = false⌝ ∗ snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) C ∨
+            ⌜g = true⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+              snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
@@ -165,7 +174,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
+            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (row 6b-2) the crash image's: what the caller's publication gave at the prefix's end; the graceful
+          -- stop's: the defragmentation names it lent
+          (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))) }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -195,8 +207,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iintro ⟨#H, #H2⟩
   isplitl
   · imodintro
-    iintro %Hs %a %γd %γm %c %Lk %Ir %rd %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir %rd [] [Hst]
+    iintro %Hs %a %γd %γm %c %Lk %Ir %rd %g %C %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %Lk %Ir %rd %g %C [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
     ihave Hc2 := Hc $$ Hpr
@@ -208,8 +220,8 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
       iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %rd %Hp HpD Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir %rd [] [HpD]
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %rd %g %C %Hp HpD Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir %rd %g %C [] [HpD]
       [Hst]
     · ipureintro; exact Hp
     · iexact HpD
@@ -344,10 +356,10 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     iexists γd, γm, c
     -- (F1 option 2, 2026-12-04) the prefix's handle kept: the restart cleans the directory under the crash
     -- route's law (`bootstrapSnapDirClean.spec`)
-    ihave Hpre : iprop(snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+    ihave Hpre : iprop((∃ C : IProp GF, snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) C) ∨
       snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1))) $$ [Hpre]
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗ snap.defragTmpOwn (config.snapDirOf dd)) $$ [Hpre]
     · ileft; iexact Hpre
     iframe Hpre Hmn
     isplitr

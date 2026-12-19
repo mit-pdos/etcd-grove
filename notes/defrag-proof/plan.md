@@ -1628,7 +1628,7 @@ chose. The exact form is a proof choice.)
 
 The fresh `db.tmp.*` names (`dfgDir`'s `tmpNames j [] 1 h`) come out of the snapshot directory's names claim:
 - the `.except [db]` claim in `srvRestartDirs`/`dataHalfK` (`InvBoot.lean`), which boot and `snapDirOwn` hold;
-- the snapshotter's `cleanupSnapdir` removes every leftover `db.tmp.*` at start, so the names are free when serving
+- `bootstrapSnapshot`'s cleaner (`bootstrap.go:261-263`, `RemoveMatchFile` of `db.tmp*` lowercased) removes every leftover `db.tmp.*` at start (`Snapshotter.cleanupSnapdir` does not exist at the pin), so the names are free when serving
   starts;
 - in plain mode `NewServer`'s proof carves them out once and puts them in the cell;
 - in crash mode the rows hold the other half of the snapshot directory's claim (§6.6, M3).
@@ -1732,7 +1732,7 @@ backend:
   `Open` and given back unchanged.
 - **M3. The temporary names in crash mode.** The rows' half of the snapshot directory's `db.tmp.*` names (code's half
   is in the cell). The rows' crash image must also accept a leftover `db.tmp.*` file: the next start's
-  `cleanupSnapdir` removes it (phase 0's `TestDefragCrash`).
+  `bootstrapSnapshot`'s cleaner (`bootstrap.go:261-263`) removes it (phase 0's `TestDefragCrash`).
 - **M4. Persistence or lending.** M1–M3 must be available to a `bemu` reader that is not the apply thread. Either the
   interface gives them persistently (a `□` law over the rows' invariant, as `SrvStore.install.law` gives
   `applySnapshot`'s `renStep`), or they go into the cell beside code's half. The cell's available case then takes

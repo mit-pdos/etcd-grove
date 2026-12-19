@@ -29,6 +29,7 @@ without a file has its removal fact `Rm`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirTmp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirKeepR
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -616,28 +617,6 @@ def keepInput (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 →
       onFs (dirFields L xs sd J h) ∗ (onFs (dirFields L xs sd J h) -∗ P) ∗
       (⌜xs = snap.snapDirNames⌝ ∨ ⌜xs = snap.snapDirNames ++ defragTmpList⌝ ∗ tmpAccess L sd)))
 
-/-- The current whole-directory producer. Only this adapter depends on
-the layout of the snapshot invariant, independently of the crash law. -/
-theorem keepInput_whole (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm ⊢ keepInput L sd γd img Rm := by
-  letI : HeapGS .hasLC GF := ⟨G, L⟩
-  unfold snapDirKeep keepInput snapDirInvK
-  iintro ⟨%γk, %γl, %γh, #Hi, Htok⟩
-  iexists γk, iprop(∃ (J : Ino) (h : NamesH), snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗
-    (ghostVar γh (1 : Qp).half (J, h) ∨ snapDirOpen γl))
-  iframe Hi Htok
-  iintro ⟨%J, %h, Hd, Hm⟩
-  iexists J, h, snap.snapDirNames
-  isplitl [Hd]; · iExactEq Hd; rfl
-  isplitl [Hm]
-  · iintro Hd
-    iexists J, h
-    iframe Hm
-    iExactEq Hd; rfl
-  ileft; ipureintro; rfl
-
-
 /-- Adapter for the two arms after cleanup is allowed to carve the
 temporary names. The gate is needed only after observing the open
 marker. In particular a crash during prefix cleanup needs no ticket. -/
@@ -671,6 +650,27 @@ theorem keepInput_split (L : GooseLocalGS GF) (sd : GoString) (γd γk γl γh :
   isplitr; · ipureintro; rfl
   iapply Haccess $$ Ho
 
+
+/-- (row 6b-2, 2026-12-19) **The crash frame's keep is the crash law's input** (`keepInput_split` at the keep's own
+names): the keep's reader (`snapDirKeepR`) is what an open arm, whose claim omits the defragmentation names, needs.
+In place of `keepInput_whole` (the uncarved invariant's), unprovable over the carved arm. -/
+theorem keepInput_keepR (L : GooseLocalGS GF) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    snapDirKeepR (hG := ⟨G, L⟩) sd γd img Rm ⊢ keepInput L sd γd img Rm := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  unfold snapDirKeepR
+  iintro ⟨%γk, %γl, %γh, #Hi, Htok, #Hacc⟩
+  iapply keepInput_split L sd γd γk γl γh img Rm
+  isplitr
+  · iapply (show (inv snapDirN (snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm) : IProp GF) ⊢
+        inv snapDirN iprop((∃ (J : Ino) (h : NamesH),
+          (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
+          (onFs (dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗ snapDirOpen γl)) ∗
+          (snapDirBody sd γd img Rm ∨ crashed (hC := L.goose_crashGS) ∗ token γk)) from .rfl)
+    iexact Hi
+  iframe Htok
+  iintro Ho
+  iapply Hacc $$ Ho
 
 /-- **The snapshot directory's crash law** (D6-T6; see the file header). For the old generation `L` and the
 new `L'` of a crash (both at the statement's Go context, `atC`) whose crashed history is `V'` (nothing
@@ -712,8 +712,9 @@ abbrev snapDir_crash.law : Prop :=
         crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) D tt V')) -∗
       snap.snapDirOwnRaw (hG := ⟨G, atC L'⟩) sd J V' -∗
       ([∗list] i ∈ snap.allW64, snapSlot (hG := ⟨G, atC L'⟩) sd J V' i) ={⊤}=∗
-      ∃ D' : List Ino, snapDirKeep (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
-        snapDirPre (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
+      ∃ D' : List Ino, snapDirKeepR (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
+        snapDirPre (hG := ⟨G, atC L'⟩) sd γd img' Rm'
+          (letI := FsCtx.S c'; letI := FsCtx.has c'; etcd_dist.Skel.tmpCell (atC L') sd) ∗
         (letI := FsCtx.S c; letI := FsCtx.ok c
          letI := FsCtx.has c
          crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) (D' ++ D) tt V')
@@ -847,6 +848,11 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   unfold snap.snapDirOwnRaw
   rw [onFs_some hfs']
   iintro ⟨%R1, %q1, %qc1, #Hosi1, #Hsh1, Hp1, Hc1, Hn1⟩
+  -- (row 6b-2) the defragmentation names' crash home, inactive, its reader for the keep, its publication for the prefix
+  imod dghostVar_alloc (GF := GF) false with ⟨%γl', Hl'⟩
+  imod (etcd_dist.Skel.tmpGate_prepare (atC L') R1 sd J q1 qc1 γl' ne ⊤) $$ [Hosi1 Hsh1 Hp1 Hc1 Hl']
+    with ⟨Hp1, Hc1, #Hacc, Hl', Hpub⟩
+  · iframe Hosi1 Hsh1 Hp1 Hc1 Hl'
   ihave HK := kept_readPath (atC L) R V' sd (⊤ \ ↑snapDirN) $$ Hk
   imod keep_crash_read ne Q (atC L) (atC L') D tt V' R J sd γd img Rm hJ
     $$ Hlc Hkeep Hcrd HK Hsh Hcr with ⟨Hb, Hcr, -, %hsafe⟩
@@ -856,7 +862,7 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
       (namesOf V' J (.except snap.snapDirNames)) $$ [Hp1 Hc1 Hn1]
   · iunfold snap.snapDirOwnAt
     rw [onFs_some hfs']
-    iexists sd, R1, q1, qc1, 0
+    iexists sd, R1, q1.half, qc1.half, 0
     isplitr; · ipureintro; rfl
     isplitr; · iexact Hosi1
     isplitr; · iexact Hsh1
@@ -954,7 +960,6 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iapply Himg $$ Hi
   -- the new invariant and its crash token; (F1 option 2) pinned at the fresh claim's history, the prefix's token
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod dghostVar_alloc (GF := GF) () with ⟨%γl', Hl'⟩
   imod ghostVar_alloc (GF := GF) ((J, namesOf V' J (.except snap.snapDirNames)) : Ino × NamesH) with ⟨%γh', Hh'⟩
   icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
   imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' γl' γh' img' Rm')) $$ [Hown Hh1 Ha HM' HF']
@@ -963,9 +968,8 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iunfold snapDirInvK
     isplitl [Hown Hh1]
     · iexists J, namesOf V' J (.except snap.snapDirNames)
-      iframe Hown
       ileft
-      iexact Hh1
+      iframe Hown Hh1
     ileft
     iunfold snapDirBody
     iexists M', E, F'
@@ -1014,12 +1018,16 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   rw [List.append_assoc]
   iframe Hcr
   isplitl [Htok']
-  · iunfold snapDirKeep
+  · iunfold snapDirKeepR
     iexists γk', γl', γh'
     iframe Hinv' Htok'
+    iintro !> Ho
+    iunfold snapDirOpen at Ho
+    iapply Hacc $$ Ho
   iunfold snapDirPre
   iexists γk', γl', γh', J, namesOf V' J (.except snap.snapDirNames)
   iframe Hinv' Hh2 Hl' HtouchO
+  iapply etcd_dist.Skel.snapDirPublish_tmp (atC L') ne sd J γl' $$ Hpub
 
 end law
 
