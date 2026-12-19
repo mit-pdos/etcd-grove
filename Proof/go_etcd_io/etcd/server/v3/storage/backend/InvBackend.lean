@@ -198,6 +198,9 @@ structure BNames where
   Half the batch lock's (`dpdHalf`, inside `fkHalf`), half the commit invariant's (`dmarkOk`; #92 landing 2b-3
   stage 2: in crash mode too, where until then the batch lock held both). -/
   dpd : GName
+  /-- (#92 row 6a, ledger 2026-12-19 "row 6 stage 6a") `token`: **the defragmentation key** (`dfKey`), held by
+  `defragMu`'s resource (`defragMuOk`); a caller of `defrag` lends its exclusive pieces against it (`dfLend`). -/
+  dfk : GName
 
 /-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
 buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
@@ -419,10 +422,18 @@ at `some _` refutes the commit invariant's swap case (the swap's other holders b
 def defragRes (γ : BNames) (_P : BParams) (b : Loc) : IProp GF :=
   iprop(∃ db : Loc, bF go!"db" b ↦{DFrac.own (1 : Qp).half.half} db ∗ dfGen γ db)
 
+/-- (#92 row 6a) **The defragmentation key** (`γ.dfk`'s token): `defragMu`'s resource holds it, so its holder is the
+one defragmentation in progress; a caller lends its exclusive pieces against it (`dfLend`). -/
+def dfKey (γ : BNames) : IProp GF := token γ.dfk
+
+instance dfKey_timeless (γ : BNames) : Timeless (dfKey (GF := GF) γ) := by
+  unfold dfKey; infer_instance
+
 /-- (#92 landing 2a-bis, B1) **`b.defragMu` is a mutex guarding `defragRes`** (persistent; `isBackend`'s, a named
-sub-predicate of its file conjunct): initialized by `New` beside `safeRangeDeleteMu`. -/
+sub-predicate of its file conjunct): initialized by `New` beside `safeRangeDeleteMu`. (#92 row 6a) With the
+defragmentation key (`dfKey`). -/
 def defragMuOk (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ γm : internal.sync.LockNames, sync.isMutex γm (bF go!"defragMu" b) (defragRes γ P b) ∗
+  iprop(∃ γm : internal.sync.LockNames, sync.isMutex γm (bF go!"defragMu" b) iprop(defragRes γ P b ∗ dfKey γ) ∗
     ∃ γL : GName, dfInv γ γL)
 
 instance defragMuOk_persistent (γ : BNames) (P : BParams) (b : Loc) : Persistent (defragMuOk (GF := GF) γ P b) := by

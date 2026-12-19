@@ -107,10 +107,10 @@ theorem apply.applierV3backend.Alarm.wp_proof
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     wp_auto
-    wp_apply hWLV gv _ [go!"server_id", go!"alarm_type"] _ _ $$ [Hlsl] as %g ⟨%gi, %Hg, #Hgs, -⟩
+    wp_apply Hgvl.1 _ _ _ $$ [Hlsl] as %g ⟨%gi, %Hg, #Hgs, -⟩
     · iframe #; iframe Hlsl; ipureintro
-      exact ⟨Hgvl, prometheus.labelValuesOk_two _ _ _ _ (utf8Valid_of_ascii _ (Hs1 ▸ types.idStr_ascii _))
-        (utf8Valid_of_ascii _ Hs2)⟩
+      exact (prometheus.labelValuesOk_two _ _ _ _ (utf8Valid_of_ascii _ (Hs1 ▸ types.idStr_ascii _))
+        (utf8Valid_of_ascii _ Hs2))
     subst Hg
     iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hgs
     icases Hgs with ⟨#HInc, -⟩
@@ -151,10 +151,10 @@ theorem apply.applierV3backend.Alarm.wp_proof
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     wp_auto
-    wp_apply hWLV gv _ [go!"server_id", go!"alarm_type"] _ _ $$ [Hlsl] as %g ⟨%gi, %Hg, #Hgs, -⟩
+    wp_apply Hgvl.1 _ _ _ $$ [Hlsl] as %g ⟨%gi, %Hg, #Hgs, -⟩
     · iframe #; iframe Hlsl; ipureintro
-      exact ⟨Hgvl, prometheus.labelValuesOk_two _ _ _ _ (utf8Valid_of_ascii _ (Hs1 ▸ types.idStr_ascii _))
-        (utf8Valid_of_ascii _ Hs2)⟩
+      exact (prometheus.labelValuesOk_two _ _ _ _ (utf8Valid_of_ascii _ (Hs1 ▸ types.idStr_ascii _))
+        (utf8Valid_of_ascii _ Hs2))
     subst Hg
     iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hgs
     icases Hgs with ⟨-, #HDec, -⟩

@@ -472,7 +472,7 @@ theorem bornRestartTake (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
         onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) ∗
         monoNatLbOwn γf (uint.nat (metaIdx D0)) ∗
         snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-        Robust.dataPinK g.γK (γo, i0, r, γc) ∗
+        Robust.dataPinK g.γK (runOpenKeyB (γo, i0, r, γc)) ∗
         ∃ (Dj : Data) (js' isrc : Ino),
           ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc)) ∗
           imgPinB g j Dj ∗ ghostMapElem g.γT j DFrac.discard Dj ∗ □ img L j Dj ∗ snapSaved c.γsd j ∗
@@ -907,7 +907,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [dataBodyB, runFileB, runTokenB, runOpenedB] at Hb
   icases Hb with ⟨%hpr, ⟨%R2, %jd, %jm, %js2, %i02, %hd2, %hm2, %hs2, %γt2, %γk, %γl, %γh, %γc2, %nl2,
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok0, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
@@ -990,7 +990,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.running (some j) none u (γo, i0, d.prov, γc) true)
       iframe Hv'
-      isimp only [BornPh.inst, dataBodyB]
+      isimp only [BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
       iframe Htr Hsn Hfl0
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, J, i0, hd2, hm2, hs2, γo, γk, γl, γh, γc, nl2
@@ -1032,7 +1032,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.run (uint.nat j) (γo', y.2, some (uint.nat j), γc'))
       iframe Hv'
-      isimp only [BornPh.run, BornPh.inst, dataBodyB]
+      isimp only [BornPh.run, BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
       iframe Htr'
       isplitr; · ipureintro; exact ⟨rfl, rfl, (fun _ h => by cases h), rfl⟩
       isplitl [Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk Hc1 Hc2 Hc3 Hfr' Hroot Hpv2]

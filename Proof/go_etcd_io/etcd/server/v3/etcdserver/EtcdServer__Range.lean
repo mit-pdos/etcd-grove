@@ -244,9 +244,9 @@ local macro "range_defer_c" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   (try wp_auto)
-  wp_apply hWL hist _ [go!"type", go!"success"] _ _ $$ [Hlsl] as %_ ⟨%oi, %Hoi, #Hobs, -⟩
+  wp_apply Hhl _ _ _ $$ [Hlsl] as %_ ⟨%oi, %Hoi, #Hobs, -⟩
   · iframe #; iframe Hlsl; ipureintro
-    refine ⟨Hhl, prometheus.labelValuesOk_two _ _ _ _ (by decide) ?_⟩
+    refine (prometheus.labelValuesOk_two _ _ _ _ (by decide) ?_)
     rw [Hfb]; split <;> decide
   subst Hoi
   iunfold prometheus.observerSpec at Hobs

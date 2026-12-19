@@ -55,10 +55,10 @@ theorem membership.RaftCluster.updateMembershipMetric.wp_proof
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     try wp_auto
-    wp_apply hWLV vKP _ [go!"Local", go!"Remote"] [ls, ps] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, -, #HgR, -⟩
+    wp_apply HKPl.1 _ [ls, ps] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, -, #HgR, -⟩
     · iframe #
       ipureintro
-      refine ⟨HKPl, by simp, fun v hv => ?_⟩
+      refine ⟨by simp, fun v hv => ?_⟩
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
       rcases hv with rfl | rfl
       · exact utf8Valid_of_ascii _ (Hls ▸ types.idStr_ascii _)

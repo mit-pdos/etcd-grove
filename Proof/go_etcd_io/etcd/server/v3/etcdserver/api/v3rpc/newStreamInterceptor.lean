@@ -320,10 +320,10 @@ theorem v3rpc.newStreamInterceptor.wp_proof
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   wp_auto
-  wp_apply wp_WithLabelValues cv _ [go!"type", go!"client_api_version"] _ _ $$ [Hlsl]
+  wp_apply Hcvl _ _ _ $$ [Hlsl]
     as %cnt ⟨%cnti, %Hcnt, #Hcs, -⟩
   · iframe #; iframe Hlsl; ipureintro
-    exact ⟨Hcvl, prometheus.labelValuesOk_two _ _ _ _ (by decide) (of_decide_eq_true Hbv.symm)⟩
+    exact (prometheus.labelValuesOk_two _ _ _ _ (by decide) (of_decide_eq_true Hbv.symm))
   subst Hcnt
   iunfold prometheus.counterSpec at Hcs
   icases Hcs with ⟨#Hcs, -⟩

@@ -170,7 +170,7 @@ set_option hygiene false in
 /-- `vec.WithLabelValues(x)` of a metric vector of label `From` (`HWLV`, with the vector `v` and
 its label fact `Hl`), `x` ASCII by `hx`: the `[]string{x}` literal, the call; the metric's spec as
 `Hmet`. -/
-local macro "with_from" HWLV:term:max v:term:max Hl:term:max x:term:max hx:term:max :
+local macro "with_from" Hf:term:max x:term:max hx:term:max :
     tactic => `(tactic| (
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoString) [$x]
@@ -178,10 +178,10 @@ local macro "with_from" HWLV:term:max v:term:max Hl:term:max x:term:max hx:term:
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   (try wp_auto)
-  wp_apply ($HWLV $v _ [go!"From"] [$x] _) $$ [Hlsl] as %met ⟨%meti, %Hmeti, #Hmet, -⟩
+  wp_apply ($Hf _ [$x] _) $$ [Hlsl] as %met ⟨%meti, %Hmeti, #Hmet, -⟩
   · iframe; iframe #
     ipureintro
-    refine ⟨$Hl, by simp, fun v hv => ?_⟩
+    refine ⟨by simp, fun v hv => ?_⟩
     simp only [List.mem_singleton] at hv
     subst hv; exact utf8Valid_of_ascii _ $hx
   subst Hmeti))
@@ -232,7 +232,7 @@ set_option hygiene false in
 /-- The deferred `snapshotReceiveInflights.WithLabelValues(from).Dec()`. -/
 local macro "run_dec" : tactic => `(tactic| (
   (try wp_auto)
-  with_from hGWLV vRI HRIl fs (Hfs ▸ types.idStr_ascii _)
+  with_from (HRIl.1) fs (Hfs ▸ types.idStr_ascii _)
   iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hmet
   icases Hmet with ⟨-, #HDec, -⟩
   wp_apply HDec
@@ -364,9 +364,9 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
           zap_log
           wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
           · resp_ok
-          with_from hCWLV vRF HRFl ra Hra
+          with_from HRFl ra Hra
           cnt_inc
-          with_from hCWLV vRFl HRFll fs (Hfs ▸ types.idStr_ascii _)
+          with_from HRFll fs (Hfs ▸ types.idStr_ascii _)
           cnt_inc
           (try wp_auto)
           iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
@@ -398,7 +398,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
           -- a `MsgSnap`: its content is not needed further (no size fact for it)
           ihave Hm := msgPtsCC_msgPtsC _ _ _ _ _ Hcs $$ Hm
           rw [hst]
-          with_from hCWLV vRB HRBl fs (Hfs ▸ types.idStr_ascii _)
+          with_from HRBl fs (Hfs ▸ types.idStr_ascii _)
           iunfold prometheus.counterSpec at Hmet
           icases Hmet with ⟨-, #HAdd⟩
           ihave #HA := HAdd $$ %msz %Hmsz
@@ -408,7 +408,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
           wp_apply hGetType.1 ml _ _ _ st $$ [$Hm] as Hm
           rw [Hweq.1, Hty0]
           -- `snapshotReceiveInflights.WithLabelValues(from).Inc()`, its `Dec()` deferred
-          with_from hGWLV vRI HRIl fs (Hfs ▸ types.idStr_ascii _)
+          with_from (HRIl.1) fs (Hfs ▸ types.idStr_ascii _)
           iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hmet
           icases Hmet with ⟨#HInc, -, -⟩
           wp_apply HInc
@@ -446,7 +446,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             zap_log
             wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
             · resp_ok
-            with_from hCWLV vRFl HRFll fs (Hfs ▸ types.idStr_ascii _)
+            with_from HRFll fs (Hfs ▸ types.idStr_ascii _)
             cnt_inc
             run_dec
             iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
@@ -454,7 +454,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             ihave ⟨%Hsv, #Hsaved⟩ := Hsok $$ %rfl
             (try wp_auto)
             -- `receivedBytes.WithLabelValues(from).Add(float64(n))`
-            with_from hCWLV vRB HRBl fs (Hfs ▸ types.idStr_ascii _)
+            with_from HRBl fs (Hfs ▸ types.idStr_ascii _)
             iunfold prometheus.counterSpec at Hmet
             icases Hmet with ⟨-, #HAdd'⟩
             ihave #HA' := HAdd' $$ %n %Hsv.2
@@ -506,14 +506,14 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
               wp_auto
               wp_apply hWriteHeader (raftHttpNet Rh) _ wi a R γk (W64 204) rfl $$ [$Hw Hhd] as Hw
               · resp_ok
-              with_from hCWLV vR HRl fs (Hfs ▸ types.idStr_ascii _)
+              with_from HRl fs (Hfs ▸ types.idStr_ascii _)
               cnt_inc
               (try wp_auto)
               imod machineClockLb_min with #Hmclk
               wp_apply (wp_Since _) $$ [$Hmclk] as %dd' -
               (try wp_auto)
               wp_apply hSeconds as %fsec -
-              with_from hHWLV vRS HRSl fs (Hfs ▸ types.idStr_ascii _)
+              with_from HRSl fs (Hfs ▸ types.idStr_ascii _)
               iunfold prometheus.observerSpec at Hmet
               wp_apply Hmet
               run_dec
@@ -556,7 +556,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
               zap_log
               wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
               · resp_ok
-              with_from hCWLV vRFl HRFll fs (Hfs ▸ types.idStr_ascii _)
+              with_from HRFll fs (Hfs ▸ types.idStr_ascii _)
               cnt_inc
               run_dec
               imodintro
@@ -592,7 +592,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
         wp_apply HErr
         wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
         · resp_ok
-        with_from hCWLV vRFl HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
+        with_from HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
         cnt_inc
         iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
       · iunfold EtcdGrove.errorsNewVar at HCM
@@ -603,7 +603,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
         wp_apply HErr
         wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
         · resp_ok
-        with_from hCWLV vRFl HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
+        with_from HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
         cnt_inc
         iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
   -- not a `POST`: `w.Header().Set("Allow", "POST")`, `405`
@@ -616,7 +616,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     respHdrsOk_set_raft _ _ _ (Or.inr (Or.inl rfl)) http.respHdrsOk_nil (by decide)
   wp_apply hError (raftHttpNet Rh) _ a R γk $$ [$Hw Hhd] as Hw
   · resp_ok
-  with_from hCWLV vRFl HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
+  with_from HRFll go!"UNKNOWN_SNAPSHOT_SENDER" (by unfold asciiStr; decide)
   cnt_inc
   iframe HRs; unfold http.handlerDone; ileft; iexists _, _; iexact Hw
 

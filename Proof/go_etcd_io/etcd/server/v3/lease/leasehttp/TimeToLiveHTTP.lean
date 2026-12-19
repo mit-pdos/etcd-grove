@@ -21,6 +21,7 @@ public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequest
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponse
 public import Proof.errors.NewVarCell
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.SenderLemmas
 
 @[expose] public section
 
@@ -44,42 +45,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
-
-/-- **An `*errors.errorString` of a message other than `"lease not found"` is not
-`lease.ErrLeaseNotFound`**, as `errors.Is` sees it: a leaf with no `Is` method, apart from
-`ErrLeaseNotFound`'s error (their message cells differ). -/
-theorem leasehttp.errStr_notLeaseNotFound (x : Loc) (msg : GoString)
-    (hm : msg ≠ go!"lease not found") :
-    EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound
-        go!"lease not found" ⊢
-      errStrCell x msg -∗
-      leasehttp.notLeaseNotFound
-        (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  iintro #Hc #Hx
-  unfold leasehttp.notLeaseNotFound
-  iintro !> %e #He
-  iunfold EtcdGrove.errVarCell at Hc
-  icases Hc with ⟨%y, #Hy, #Hyc⟩
-  icombine He Hy gives %heq
-  ihave %hne := errStrCell_ne x y msg _ hm $$ Hx Hyc
-  have hl := EtcdGrove.errorString_leaf x
-  unfold errors.noMatchTree
-  iexists (· = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x),
-    (fun _ => False)
-  isplitr
-  · iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hl.2.1 hl.2.2
-  isplitr
-  · ipureintro
-    refine ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ _ hl.1, ?_⟩
-    intro ii hii
-    refine ⟨?_, id⟩
-    rw [hii, heq]
-    intro h
-    injection h with h
-    injection h with _ hv
-    exact hne (go.intoVal_inj (V := Loc) hv)
-  · iintro !> %ii %_
-    itrivial
 
 /-- **The time-to-live request, frozen** (`&pb.LeaseTimeToLiveRequest{ID: id, Keys: keys}`, its unknown
 fields nil). -/
@@ -205,7 +170,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   wp_apply (hNewRequest go!"POST" url
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) host
-      leaseInternalPath hurl hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
+      leaseInternalPath (Or.inl hurl) hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas

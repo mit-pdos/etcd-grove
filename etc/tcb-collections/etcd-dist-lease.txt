@@ -156,6 +156,5 @@ opaque grpcSrvPI
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque promSrvMetricsRaw
-opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf

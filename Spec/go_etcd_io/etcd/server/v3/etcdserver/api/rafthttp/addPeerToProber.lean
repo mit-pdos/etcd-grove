@@ -8,6 +8,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 public import Spec.go_uber_org.zap.Defs
 public import Spec.github_com.xiang90.probing.NewProber
 public import Proof.github_com.prometheus.client_golang.prometheus.Labels
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 
 @[expose] public section
 
@@ -31,13 +32,15 @@ prober's background `GET <u >/raft/probing` always has path `/raft/probing` and 
 until then false, of any `p` and `h`) Takes a prober `NewProber` returned (`probing.proberOk p`:
 `p.AddHTTP`/`p.Status` panic on a nil `p`, `probing_status.go:47-49`), and, for
 `monitorProbingStatus`'s `rttSecProm.WithLabelValues(id)` (`:92`), a vector of the one label `To`
-(`prometheus.vecLabels h`: not nil, built by `NewHistogramVec`) and a valid UTF-8 `id`. (#94
+(until #94 interp9, 2026-12-18, `prometheus.vecLabels h`: built by `NewHistogramVec`; since then
+`prometheus.histVecOk h ["To"]`, its `WithLabelValues` with one valid UTF-8 value returning an observer whose
+`Observe` returns, which is all `monitorProbingStatus` does with it) and a valid UTF-8 `id`. (#94
 7754372658, 2026-12-15) And at least one URL (`ss ≠ []`): the prober's goroutine `GET`s
 `endpoints[pinned]` (`probing` `prober.go:59`), which panics on an empty list after the first tick. -/
 abbrev rafthttp.addPeerToProber.spec : Prop :=
   ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (name : GoString) (h : Loc),
-  ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
+  ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.histVecOk (GF := GF) h [go!"To"] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))

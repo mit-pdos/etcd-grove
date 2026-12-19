@@ -34,8 +34,8 @@ theorem backend.backend.defrag.wp_proof
     (hB : backend.backend.defragBlocking.spec (GF := GF) (hG := hG))
     (hNB : backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG)) :
     backend.backend.defrag.spec (GF := GF) (hG := hG) := by
-  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path J j h
-  wp_start as ⟨#Hb, #Hcmt, #Htag, Hopen, Hwb, Hwb2, Hwb3, Hlt, Hrd, #Hok, Hpath, #Hbf, Hdir⟩
+  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path L
+  wp_start as ⟨#Hb, #Hcmt, #Htag, Hopen, Hwb, Hwb2, Hwb3, Hlt, #Hrd, #Hok, #Hbf, #Hlend, HL⟩
   -- (#92 landing 2a-bis, B4 (b)) `b.nonBlockingDefrag` is `isBackend`'s
   ihave #Hfl := isBackendS_defragFldOk γ P W Pk Pkh Sv b Pr Hk $$ Hb
   iunfold defragFldOk at Hfl
@@ -47,22 +47,27 @@ theorem backend.backend.defrag.wp_proof
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock $$ [$Hmx] as ⟨Hown, Hres⟩
+  wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmx] as ⟨Hown, Hres, Hkey⟩
+  -- (#92 row 6a) the caller's lend, at `defragMu`'s key: the path claim and the temporary names
+  iunfold dfLend at Hlend
+  imod Hlend $$ Hkey HL Hlc1 with ⟨%J, %j, %h, Hpath, Hdir, Hback⟩
   try wp_auto
   cases nb
   · try wp_auto
-    wp_apply (hB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Hdir]
+    wp_apply (lc := 1) (hB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hres $Hpath $Hbf $Hdir]
       as %err ⟨Hopen, Hres, Hpath, Hdir⟩
+    imod Hback $$ Hpath Hdir Hlc1 with ⟨Hkey, HL⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
     try wp_auto
     iapply HΦ
     iframe
   · try wp_auto
-    wp_apply (hNB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hres $Hpath $Hbf $Hdir]
-      as %err ⟨Hopen, Hlt, Hrd, Hres, Hpath, Hdir⟩
+    wp_apply (lc := 1) (hNB γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hres $Hpath $Hbf $Hdir]
+      as %err ⟨Hopen, Hlt, Hres, Hpath, Hdir⟩
+    imod Hback $$ Hpath Hdir Hlc1 with ⟨Hkey, HL⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres]
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmx $Hown $Hres $Hkey]
     try wp_auto
     iapply HΦ
     iframe

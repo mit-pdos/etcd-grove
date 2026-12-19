@@ -25,6 +25,7 @@ W06 selected-owner port, codex-1 #92 7685082831):
 Defs tier. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornExchange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRestartBackend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentPending
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
@@ -1046,8 +1047,9 @@ theorem bornROpen_run_closed_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
       iframe Hl
       iexists D
       iframe Hp HpinLc
+    icases runFileB_init g γo i d.prov γc ρ $$ [$Hpin $Htok] with ⟨Hpin, Htok⟩
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpin Hps Htok Htk Hc1 Hc2 Hc3 Hroot
-    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => by have := h3.2; omega⟩
+    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, rfl, fun h => by have := h3.2; omega⟩
     iframe Hfr
     iexists (d.prov, some D); iexact Hpv
   imodintro
@@ -1425,9 +1427,9 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok0, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
   obtain ⟨hrd2, hown2, hcl2, hcur2, hrtup2, hne1⟩ := hf2
-  obtain ⟨eγt, ei0, er0, eγc⟩ : γo = γt2 ∧ i0 = i02 ∧ r0 = d.prov ∧ γc = γc2 := by
-    simpa only [Prod.mk.injEq] using hrtup2
-  subst eγt; subst ei0; subst er0; subst eγc
+  obtain ⟨eγt, er0, eγc⟩ : γo = γt2 ∧ r0 = d.prov ∧ γc = γc2 := by
+    simpa only [Prod.mk.injEq, runOpenedB, true_and] using hrtup2
+  subst eγt; subst er0; subst eγc
   ihave %eR2 := dataPin_agreeB g.γR R2 R0 $$ HpR2 HpR0
   subst R2
   ihave %hJ_eq : ⌜J = js2 ∧ J = J⌝ $$ []
@@ -1436,9 +1438,10 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
   have eJ : J = js2 := hJ_eq.1
   subst js2
   -- Extract `Hl0 : srvLive ρ0` from `runPinB ... (some ρ0)`
-  isimp only [runPinB] at Hpk
-  icases Hpk with ⟨Hl0, %Dpin0, #Hpin0, HlcPin0⟩
-  imod bornInstall_openCommit c L g γd γf γc ρ0 ρ1 γc' WLb hW R0 j J i0 is hs2 h d Dj
+  isimp only [runFileB] at Hpk
+  icases Hpk with ⟨Hl0, Hslot0⟩
+  isimp only [runTokenB] at Htok0
+  imod bornInstall_openCommit c L g γd γf γc ρ0 ρ1 γc' WLb hW R0 j J i02 is hs2 h d Dj
       hlive hpr.2.1 hpr.2.2.2 hcur1 γoB P0 W0 Pk0 Pkh0 Pr0 γo Hk0
       (pendingGuard γA γA.ph (1 : Qp).half.half) (pendingGuard γA πJ (1 : Qp).half.half)
       u hu (config.backendPathOf c.dd)
@@ -1458,7 +1461,7 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
     imod Hab $$ Hnames Hfile [HK1] with
       ⟨⟨Hd, Hpv, Hpv2⟩, Hdbn, HnqB, Htok0, ⟨Hl0, Hfr, Hl1, Hcap', HG1⟩, Htr, Hrow⟩
     · iExactEq HK1; rfl
-    imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl0 HlcPin0 Htok0 Htk
+    imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl0 Hslot0 Htok0 Htk
         Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
     · inext; ileft
       iunfold dataRepB
@@ -1471,10 +1474,11 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
       isimp only [BornPh.inst, dataBodyB]
       iframe Htr Hsn Hfl0
       isplitr; · ipureintro; exact hpr
-      iexists R0, jd, jm, J, i0, hd2, hm2, hs2, γo, γk, γl, γh, γc, nl2
+      iexists R0, jd, jm, J, i02, hd2, hm2, hs2, γo, γk, γl, γh, γc, nl2
+      isimp only [runTokenB]
       iframe HpR2 Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl2 Hps Htok0 Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
       isplitr; · ipureintro; exact ⟨hrd2, hown2, hcl2, hcur2, rfl, hne1⟩
-      isimp only [runPinB]; iframe Hl0; iexists Dpin0; iframe Hpin0 HlcPin0
+      isimp only [runFileB]; iframe Hl0 Hslot0
     imodintro
     isimp only at HnqB
     isplitl [HnqB]; · iExactEq HnqB; rfl
@@ -1491,6 +1495,7 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
         (pendingGuard γA πJ (1 : Qp).half.half) (kbStageIC c g.γb) Out' gic' gout'
         (config.backendPathOf c.dd) P W Pk $$ Hhand Hlc1 Hlc2 Hl1 [] with Hpin'
     · iExactEq Hrec1; rfl
+    icases runFileB_init g γo' y.2 (some (uint.nat j)) γc' ρ1 $$ [$Hpin' $Htok'] with ⟨Hpin', Htok'⟩
     imod ghostVar_update_halves
         (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) g.γv _ _
       $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -1517,7 +1522,7 @@ theorem bornInstall_open_sel [HasExt idIssueExt]
       · iexists R0, jd, jm, J, y.2, hd2, hm2, h, γo', γk, γl, γh, γc', nl1
         isimp only [daRenDone, runDbB, runLendB, lendBB]
         iframe HpR2 Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Hps Htok' Htk Hc1 Hc2 Hc3 Hfr' Hroot Hpv2
-        isplitr; · ipureintro; exact ⟨hrd2, hown2, hcl1, hcur1, trivial, hne1⟩
+        isplitr; · ipureintro; exact ⟨hrd2, hown2, hcl1, hcur1, rfl, hne1⟩
         iunfold commitLbOr; iright; iexact Hcl1
       isplitr
       · simp only [daRenDone]
@@ -1730,11 +1735,11 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok1, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
   obtain ⟨hrd2, hown2, hcl2, hcur2, hrtup2, hne1⟩ := hf2
-  obtain ⟨eγt, ei1, er', eγc⟩ : γo' = γt2 ∧ i1 = i02 ∧ r' = d.prov ∧ γc' = γc2 := by
-    simpa only [Prod.mk.injEq] using hrtup2
-  subst eγt; subst ei1; subst er'; subst eγc
-  isimp only [runPinB] at Hpk
-  icases Hpk with ⟨Hl1, %Dpin1, #Hpin1, HlcPin1⟩
+  obtain ⟨eγt, er', eγc⟩ : γo' = γt2 ∧ r' = d.prov ∧ γc' = γc2 := by
+    simpa only [Prod.mk.injEq, runOpenedB, true_and] using hrtup2
+  subst eγt; subst er'; subst eγc
+  isimp only [runFileB] at Hpk
+  icases Hpk with ⟨Hl1, Hslot1⟩
   ihave #Hcmt0 := Hcmt
   iunfold cmtInvKcH at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
@@ -1742,8 +1747,7 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
       (fun Dl Dn => iprop(srvRetired ρ1 ∨ pendingGuard γA (futPhys πJ γB2) (1 : Qp).half.half ∗ kbStageB c γc' g.γb d.prov Dl Dn))
       γo' (Hk γB2) $$ []
   · iExactEq Hlast; rfl
-  iunfold tokQ at Htok1
-  icases Htok1 with ⟨Htok1, HgqT⟩
+  isimp only [runTokenB] at Htok1
   imod writer_pending_access_tok γA s (futPhys πJ γB2) TRow.triv Lk ρ1 (1 : Qp).half.half
       γB2 P (W γB2) (Pk γB2) (Pkh γB2) (Pr γB2) i1 (kbStageB c γc' g.γb d.prov) γo' (Hk γB2)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl1 $Hlast' $Htok1]
@@ -1752,9 +1756,7 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iframe Hnc Hst HwrJ
   iintro Hcu4'
   imod HcloseC $$ Hcu4' with ⟨Hl1, Htok1⟩
-  ihave Htok1 : tokQ _ $$ [Htok1 HgqT]
-  · iunfold tokQ; iframe Htok1 HgqT
-  imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl1 HlcPin1 Htok1 Htk
+  imod HcloseD $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl1 Hslot1 Htok1 Htk
       Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
   · inext; ileft
     iunfold dataRepB
@@ -1767,10 +1769,11 @@ theorem bornRun_swap_held (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     isimp only [BornPh.inst, dataBodyB]
     iframe Hsn Hfl0
     isplitr; · ipureintro; exact hpr
-    iexists R2, jd, jm, js2, i1, hd2, hm2, hs2, γo', γk, γl, γh, γc', nl2
+    iexists R2, jd, jm, js2, i02, hd2, hm2, hs2, γo', γk, γl, γh, γc', nl2
+    isimp only [runTokenB]
     iframe HpR2 Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl2 Hps Htok1 Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
     isplitr; · ipureintro; exact ⟨hrd2, hown2, hcl2, hcur2, rfl, hne1⟩
-    isimp only [runPinB]; iframe Hl1; iexists Dpin1; iframe Hpin1 HlcPin1
+    isimp only [runFileB]; iframe Hl1 Hslot1
   imodintro
   iunfold openOutMH
   dsimp only [md, pendingMd]
@@ -1950,7 +1953,8 @@ theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data
   omega
 
 /-- I-S. The active ticket with the writer chosen by this swap.
-The next take must preserve this particular name for retirement. -/
+Keep the binding under the same ticket as the writer. A defrag can change
+the current file without changing that ticket. Only a new open replaces both. -/
 def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
@@ -1958,7 +1962,7 @@ def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IP
   iprop((∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
-    selectedWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
+    selectedWriterB c g.γb r γB ρ γ ∗ runMoveCellB L r.1 r.2.1 γB) ∗ bornMember c L γd)
 
 theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
@@ -1967,8 +1971,9 @@ theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → 
   unfold selectedActiveAt selectedActive selectedRunCode
   iintro ⟨H, Hm⟩
   iframe Hm
-  iexists ρ
-  iexact H
+  icases H with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
+  iexists ρ, g, u, r
+  iframe Hx Hs Hv Hw
 
 /-- I-S, I-L. The receipt, including the same retirement name and token in
 the running phase and the commit invariant. The apply names are those
@@ -2008,7 +2013,7 @@ theorem selectedStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (ic : Cluster → Prop) (γ : ApplyNames) (c0 : Nat) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    SrvStore.take.law (selectedStore c img eqD WLb L γd γf ic γ) c0 := by
+    takePinned L (selectedStore c img eqD WLb L γd γf ic γ) c0 := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   exact bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 some
     (fun ρ γb r γB => selectedWriterB c γb r γB ρ γ)
@@ -2100,6 +2105,8 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
       □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
     let Qo := selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
+      (∀ (B : BNames) (opened : Ino), backend.inoPark B.db opened (gqOf γt) -∗
+        |==> runMoveCellB L γt opened B) -∗
       applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
       openOutMH path γB P W Pk Pkh false Qo i md Pr Hk -∗
       applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
@@ -2109,7 +2116,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
           selectedActiveAt c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ρ ∗ R' i) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path u md R R' Qo
-  iintro #Hs #Hmem #Hreg #Hi Hout Hst Hnc
+  iintro #Hs #Hmem Hbind #Hreg #Hi Hout Hst Hnc
   iunfold openOutMH at Hout
   isimp only [md, pendingMd] at Hout
   isimp only [Qo, selectedOpenQo] at Hout
@@ -2135,7 +2142,9 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   imod Hclose $$ Hcu with Hout
   iunfold openOutMH at Hout
   isimp only [pendingMd] at Hout
-  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino, -⟩
+  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -, Hino, #Hpark⟩
+  -- Bind only the newly opened writer, after the authority swap has completed.
+  imod Hbind $$ %γB %i Hpark with #HmoveCell
   imodintro
   icases HR with ⟨HRn, #HRm⟩
   dsimp only [R']
@@ -2143,7 +2152,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iunfold selectedActiveAt
   iframe Hmem
   iexists g, u, (γt, i, some u, γc)
-  iframe Hs Hv
+  iframe Hs Hv HmoveCell
   isplitr; · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
   iunfold selectedWriterB
   iexists P, (W γB), (Pk γB), (Pkh γB), (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
@@ -2265,7 +2274,7 @@ theorem selectedStore_install [HasExt idIssueExt]
   have eg := gnAtB_agree hg0 hg
   subst g0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
-  imod tokQ_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod tokQ_alloc_cell L with ⟨%γt, Ht, Hbind⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
     DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩
@@ -2288,7 +2297,7 @@ theorem selectedStore_install [HasExt idIssueExt]
     iunfold srvLive; iexact Hl
   iintro %i %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %s Hreg Hi Hopen Hst
   ihave Hres := selectedStore_swap c img eqD L γd γf (WLb L γf) g hg j J γt γc ρ ρ0 gic gout γ π
-    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hreg Hi Hopen Hst
+    ψ Lk s i γB P W Pk Pkh Pr Hk $$ Hs Hmem Hbind Hreg Hi Hopen Hst
   iExactEq Hres; rfl
 
 end modeSel

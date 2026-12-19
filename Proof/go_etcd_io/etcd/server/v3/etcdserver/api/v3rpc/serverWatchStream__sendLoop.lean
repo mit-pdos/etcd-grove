@@ -757,9 +757,9 @@ local macro "send_fail" k:tactic : tactic => `(tactic| (
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     wp_auto
-    wp_apply hCV cvF _ [go!"Type", go!"API"] _ _ $$ [Hlsl] as %cnt ⟨%cnti, %Hcnt, #Hcs, -⟩
+    wp_apply HcvFl _ _ _ $$ [Hlsl] as %cnt ⟨%cnti, %Hcnt, #Hcs, -⟩
     · iframe #; iframe Hlsl; ipureintro
-      exact ⟨HcvFl, prometheus.labelValuesOk_two _ _ _ _ (by decide) (by decide)⟩
+      exact (prometheus.labelValuesOk_two _ _ _ _ (by decide) (by decide))
     subst Hcnt
     iunfold prometheus.counterSpec at Hcs
     icases Hcs with ⟨#Hcs, -⟩

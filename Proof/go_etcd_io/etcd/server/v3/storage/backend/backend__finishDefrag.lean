@@ -112,6 +112,12 @@ private theorem fd_renamed (src dst : GoString) :
   iexists (x + 1)
   iexact Hlb
 
+/-- (#92 row 6a) `fd_renamed` keeping the rename's log entry (the caller's open step gets it). -/
+private theorem fd_renamedE (src dst : GoString) :
+    renamed (GF := GF) src dst ⊢ ∃ x : Nat, renameEntF src dst x ∗ osLogLb (x + 1) := by
+  unfold renamed
+  rw [onFs_eq]
+
 private theorem fd_dbRestS (γv : VDB) (gd : Gen) :
     dbRestS (GF := GF) γv gd ⊢ ∃ i : Ino, inoCur γv (1 : Qp).half.half i ∗ bbolt.boltIno gd.names i ∗
       bbolt.boltCloserQ gd.names (1 : Qp).half ∗ ⌜gd.names.lvl = 0⌝ ∗ genHist γv := by
@@ -202,10 +208,11 @@ private def fdMovF (γ : BNames) (qn : Qp) (gd : Gen) (Dc : Data) (a c is : Ino)
   iprop(dbFileDurC is Dc ∗ dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
     swpGen γ.db (1 : Qp).half Dc gd true ∗ inoCur γ.db (1 : Qp).half.half a ∗ inoCur γ.db (1 : Qp).half.half c)
 
-/-- **What code gets back at the rename** (`renStep`'s `Qr`): the same, both quarters at the renamed file. -/
+/-- **What code gets back at the rename** (`renStep`'s `Qr`): the same, both quarters at the renamed file, a quarter
+of the swap's data (the other lent to the caller until the open step, #92 row 6a). -/
 private def fdMovQ (γ : BNames) (qn : Qp) (gd : Gen) (Dc : Data) (is : Ino) : IProp GF :=
   iprop(dghostVar γ.opn (DFrac.own qn) false ∗ genCur γ.db (1 : Qp).half.half none ∗
-    swpGen γ.db (1 : Qp).half Dc gd true ∗ inoCur γ.db (1 : Qp).half.half is ∗ inoCur γ.db (1 : Qp).half.half is)
+    swpGen γ.db (1 : Qp).half.half Dc gd true ∗ inoCur γ.db (1 : Qp).half.half is ∗ inoCur γ.db (1 : Qp).half.half is)
 
 open Fs in
 /-- **The claim after `Open`'s create names the file it opened** (`newBackend.lean`'s, private there). -/
@@ -657,20 +664,25 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       iexists Rr, d, bnm, dq, qc, hh
       iframe Hosinv Hsh Hpp Hcp Hnm
       ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
-    ihave #Hlaw : dfMoveLaw γ i0 gq (fdMovF γ qn gd Dc ip i0') (fdMovQ γ qn gd Dc) $$ []
+    ihave #Hlaw : dfMoveLaw γ i0 gq Dc gd (fdMovF γ qn gd Dc ip i0') (fdMovQ γ qn gd Dc) $$ []
     · iunfold dfMoveLaw
       iintro !> %is %i %E %hE HF Hho Hnc
       iunfold fdMovF at HF
       icases HF with ⟨Hf, Hopn, Hb', Hs, Hqa, Hqb⟩
       imod swap_renameK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc i0 gq i ip i0' is E hE $$
           [$Hcmt $Hopn $Hb' $Hs $Hho $Hqa $Hqb $Hf] Hnc with ⟨Hnc, -, Hopn, Hb', Hs, Hho, Hqa, Hqb, Hold⟩
+      -- (#92 row 6a) a quarter of the swap's data lent to the caller until the open step
+      iunfold swpGen at Hs
+      icases (ghostVar_split_half (GF := GF) γ.db.swp (1 : Qp).half ((Dc, gd, true) : Data × Gen × Bool)).1 $$ Hs
+        with ⟨Hs, Hs4⟩
       imodintro
-      iframe Hnc Hho
-      isplitl [Hold]
-      · iexists Dc; iexact Hold
+      iframe Hnc Hho Hold
+      isplitl [Hs4]
+      · unfold swpGen; iexact Hs4
       iunfold fdMovQ
-      iframe Hopn Hb' Hs Hqa Hqb
-    ihave Hrs := Hren $$ %tdbp %(fdMovF γ qn gd Dc ip i0') %(fdMovQ γ qn gd Dc) Hlaw
+      iframe Hopn Hb' Hqa Hqb
+      unfold swpGen; iexact Hs
+    ihave Hrs := Hren $$ %tdbp %Dc %gd %(fdMovF γ qn gd Dc ip i0') %(fdMovQ γ qn gd Dc) Hlaw
     ihave Hfa := fd_fileAtQF tdbp it (fdMovF γ qn gd Dc ip i0') $$ [Htn Hfh Hopn Hc1 Hsw Hinop Hino0]
     · iframe Htn
       iunfold fdMovF
@@ -683,7 +695,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       (some (1 : Qp).half) J (fdMovQ γ qn gd Dc) hpar hsd rfl (Qp.half_add_half 1)) $$ [$Hfa $Hbp $Hrs] as %err
       ⟨%He, %is, Hfi, Hfree, Hren⟩
     subst He
-    icases fd_renamed tdbp dbp $$ Hren with ⟨%nlb, #Hlb⟩
+    icases fd_renamedE tdbp dbp $$ Hren with ⟨%xr, #Hre, #Hlb⟩
     icases fd_fileAtIQ dbp (1 : Qp).half is J _ $$ Hfi with ⟨Hnp, HQm⟩
     iunfold fdMovQ at HQm
     icases HQm with ⟨Hopn, Hc1, Hsw, Hqp, Hqr⟩
@@ -693,7 +705,9 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     subst hdbp'
     try wp_auto
     -- (5') `syncParentDir(dbp)`: an error is `lg.Fatal`
-    wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨-, Hpp, Hcp, -⟩
+    -- (#92 row 6a) the sync's commit past the rename kept, for the caller's open step
+    wp_apply (hSPD d' bnm' Rr' J dq' qc' (xr + 1) hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err
+      ⟨-, Hpp, Hcp, Hsyr⟩
     rcases err with ei | _
     · wp_auto
       wp_apply hZErr as %f -
@@ -705,15 +719,24 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       · iexact Hlgok
       iexfalso
       iexact Hf
+    icases Hsyr with (%hne | ⟨-, #Hcmx⟩)
+    · exact absurd rfl hne
     try wp_auto
     -- (6) `bolt.Open(dbp, 0o600, b.bopts)` in crash mode (`OpenHold.inv`): code's quarter of the claim kept, a quarter
     -- lent to the caller's open step with the caller's half, the renamed file from the swapping case
     ihave Hnm : Fs.osNames J (.only [bnm']) (DFrac.own ((1 : Qp).half.half + (1 : Qp).half.half)) hh' $$ [Hnm]
     · rw [Qp.half_add_half]; iexact Hnm
     icases (Fs.osNames_frac J (.only [bnm']) (1 : Qp).half.half (1 : Qp).half.half hh').1 $$ Hnm with ⟨Hn1, Hn2⟩
+    -- (#92 row 6a) the caller's open step gets this attempt's evidence (the name's split, the rename's entry, the
+    -- sync's commit past it, code's quarter of the swap's data) and gives back code's half
     iunfold dfOpenStep at Hostep
-    ihave Hoau := Hostep $$ %d' %bnm' %hh' %((1 : Qp).half.half) [] Hn2
-    · ipureintro; rfl
+    ihave Hst := Hostep $$ %tdbp %d' %bnm' %hh' %((1 : Qp).half.half) %xr %Dc %gd [] Hre Hcmx Hsw Hn2
+    · ipureintro; exact ⟨rfl, hbnm'⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod Hst $$ Hnc with ⟨Hnc, Hsw, Hoau⟩
+    imodintro
+    iframe Hnc
     ihave Hupd := swap_reopenK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc is J bnm' hh' path0 hns0 hip' hKBt $$
       [$Hcmt $Hopn $Hc1 $Hsw $Hqp $Hoau]
     ihave Hopts := dfOpts_syncs bo dqo o $$ Hopts

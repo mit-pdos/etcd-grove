@@ -161,11 +161,11 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
         (fun dq => typedPointsto (GF := GF) (srvBeAddr s) (srvBeIface be) dq)).fractional
           r1.half r2.half
     have hgv : ∀ (k : backend.BNames × Loc) (r1 r2 : Qp),
-        (dghostVar γbe (DFrac.own (r1 + r2).half) k : IProp GF) ⊣⊢
-          dghostVar γbe (DFrac.own r1.half) k ∗ dghostVar γbe (DFrac.own r2.half) k :=
+        (dghostVar γbe (DFrac.own (r1 + r2).half.half) k : IProp GF) ⊣⊢
+          dghostVar γbe (DFrac.own r1.half.half) k ∗ dghostVar γbe (DFrac.own r2.half.half) k :=
       fun k r1 r2 => by
-        rw [show (r1 + r2).half = r1.half + r2.half from Subtype.ext (by grind)]
-        exact (dghostVar_fractional (GF := GF) γbe k).fractional r1.half r2.half
+        rw [show (r1 + r2).half.half = r1.half.half + r2.half.half from Subtype.ext (by grind)]
+        exact (dghostVar_fractional (GF := GF) γbe k).fractional r1.half.half r2.half.half
     -- (2026-12-05, `/version`'s item 1) the open share at `QpMul r rdOpen`, additive in `r`
     have hop : ∀ (γB : backend.BNames) (r1 r2 : Qp),
         (backend.bOpen γB (QpMul (r1 + r2) backend.rdOpen) : IProp GF) ⊣⊢
@@ -176,25 +176,25 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
         exact backend.bOpen_add γB _ _
     unfold bemuP
     constructor
-    · iintro ⟨%d, Hp, Hg, #Hro, Hop⟩
+    · iintro ⟨%d, Hp, Hg, #Hro, Hop, #Hdf⟩
       icases (hpt d.be p q).1 $$ Hp with ⟨Hp1, Hp2⟩
       icases (hgv (bkKey d) p q).1 $$ Hg with ⟨Hg1, Hg2⟩
       icases Hop with (Hop | #Hlv)
       · icases (hop d.γB p q).1 $$ Hop with ⟨Ho1, Ho2⟩
         isplitl [Hp1 Hg1 Ho1]
-        · iexists d; iframe Hp1 Hg1 Hro; ileft; iexact Ho1
-        · iexists d; iframe Hp2 Hg2 Hro; ileft; iexact Ho2
+        · iexists d; iframe Hp1 Hg1 Hro Hdf; ileft; iexact Ho1
+        · iexists d; iframe Hp2 Hg2 Hro Hdf; ileft; iexact Ho2
       · isplitl [Hp1 Hg1]
-        · iexists d; iframe Hp1 Hg1 Hro; iright; iexact Hlv
-        · iexists d; iframe Hp2 Hg2 Hro; iright; iexact Hlv
-    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1⟩, ⟨%d', Hp2, Hg2, -, Ho2⟩⟩
+        · iexists d; iframe Hp1 Hg1 Hro Hdf; iright; iexact Hlv
+        · iexists d; iframe Hp2 Hg2 Hro Hdf; iright; iexact Hlv
+    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1, #Hdf⟩, ⟨%d', Hp2, Hg2, -, Ho2, -⟩⟩
       ihave %Hk := dghostVar_agree γbe (bkKey d) _ (bkKey d') _ $$ Hg1 Hg2
       have hbe : d'.be = d.be := (congrArg Prod.snd Hk).symm
       have hγ : d'.γB = d.γB := (congrArg Prod.fst Hk).symm
       rw [← Hk] at *
       rw [hbe, hγ]
       iexists d
-      iframe Hro
+      iframe Hro Hdf
       isplitl [Hp1 Hp2]
       · iapply (hpt d.be p q).2; iframe Hp1 Hp2
       isplitl [Hg1 Hg2]

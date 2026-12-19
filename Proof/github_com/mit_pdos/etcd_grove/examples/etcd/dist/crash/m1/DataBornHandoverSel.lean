@@ -126,7 +126,7 @@ theorem dataBorn_narrow_synced_sel (c : DataNU) (img : GooseLocalGS GF → w64 �
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk', %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-    isimp only [runPinB] at Hpin
+    isimp only [runFileB] at Hpin
     icases Hpin with ⟨Hlive, HpinR⟩
     imod backend.cmtK_sync_updateW γB P W Pk i0 (pendingKB c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
         (pendingOut ρ γc) gic gout γt Hk Pr tx db nm D D q
@@ -168,7 +168,7 @@ theorem dataBorn_narrow_synced_sel (c : DataNU) (img : GooseLocalGS GF → w64 �
       iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
       isplitr
       · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
-      isimp only [runPinB]; iframe Hlive HpinR
+      isimp only [runFileB]; iframe Hlive HpinR
     imodintro
     iframe Hv Ho Hnc Hdb Htx Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]
@@ -440,7 +440,7 @@ theorem dataBorn.backendHo_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w6
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-    isimp only [runPinB] at Hpin
+    isimp only [runFileB] at Hpin
     icases Hpin with ⟨Hlive, HpinR⟩
     imod backend.cmtInvKcH_updKB_open γB P W Pk Pkh Pr x.2.1
         (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) IC
@@ -478,7 +478,7 @@ theorem dataBorn.backendHo_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w6
       iexists R0, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
       iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
       isplitr; · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
-      isimp only [runPinB]; iframe Hlive HpinR
+      isimp only [runFileB]; iframe Hlive HpinR
     imodintro
     iframe Hopen Hnc HR
     iunfold backendHoBSel

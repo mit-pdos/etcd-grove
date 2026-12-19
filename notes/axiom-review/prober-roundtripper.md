@@ -88,7 +88,7 @@ Attacks tried on `rafthttp.addPeerToProber.implOk` with `probing.NewProber.implO
    deletes before closing, so no double `close(stopC)`; `RemoveAll` closes each target's channel once and replaces
    the map; all under `p.mu`; concurrent `addPeerToProber`/`Remove`/`RemoveAll` from rafthttp's lock or not are safe.
 5. **`monitorProbingStatus`**: `lg` nil or a logger (`zapLoggerOrNil`); `rttSecProm.WithLabelValues(id)` on a
-   one-label vector with a valid UTF-8 `id` (`prometheus.vecLabels h [To]`, `utf8Valid id`); returns at
+   one-label vector with a valid UTF-8 `id` (`prometheus.histVecOk h [To]` since #94 interp9, which gives `WithLabelValues` of one value its spec; `utf8Valid id`); returns at
    `StopNotify`.
 
 Rests on: the meaning of `http.transportOk` (the `*http.Transport` `NewTimeoutTransport` built). Its consistency

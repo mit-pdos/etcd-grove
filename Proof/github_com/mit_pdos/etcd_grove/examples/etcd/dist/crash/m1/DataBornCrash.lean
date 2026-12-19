@@ -366,7 +366,7 @@ theorem bornRunRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) dq js -∗ □ img k Ds -∗
       bbolt.fileHoldsMDurC is Ds -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      runCrashB L i0 KB γt -∗ tokQ γt ={⊤}=∗
+      runCrashB L i0 KB γt -∗ token γt ={⊤}=∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dc true V' ∗
       ∃ (Dl Dn : backend.Data) (ko : Option (w64 × backend.Data)) (idb : Ino),
         KB Dl Dn ∗ ⌜V'.now.entry js go!"db" = some (.file idb)⌝ ∗
@@ -1444,7 +1444,7 @@ theorem restDBX_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iframe Hcpy' Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hraw' Hroot
   iunfold commitLbOr; ileft; ipureintro; rfl
 
-/-- **The open's record crosses a crash** (`bkKc_crash` at `bkRecAt`): its two later credits open it once, its
+/-- **The open's record crosses a crash** (`bkKc_crash_current` at `bkRecAt`): its two later credits open it once, its
 token closes it on the crashed side, and the file left (a crash record by `backend.dbCrash`, or `Close`'s durable
 file) holds one of the payload's pair at the new generation. -/
 theorem bkRec_crashF (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
@@ -2056,7 +2056,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) dq js -∗ □ img k Ds -∗
       bbolt.fileHoldsMDurC is Ds -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      runCrashB L i0 KB γt -∗ tokQ γt -∗
+      runCrashB L i0 KB γt -∗ token γt -∗
       osSharedInv (L := atCtxD L') R -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       Robust.dataSnapOwnJ L' (c.toN R) -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
@@ -2273,7 +2273,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R0 (config.snapDirOf c.dd) DFrac.discard js -∗ □ img L k Ds -∗
       dbCertS c.γ (some (uint.nat k)) Ds -∗ bbolt.fileHoldsMDurC is Ds -∗
-      £ 1 -∗ runCrashB L i0 (kbStageB c γc g.γb d.prov) γt -∗ tokQ γt -∗
+      £ 1 -∗ runCrashB L i0 (kbStageB c γc g.γb d.prov) γt -∗ token γt -∗
       £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       dataRootU c L R0 -∗ idPfxInv c.gen c.pfx -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
@@ -2536,8 +2536,8 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  icases runPinB_read c L γf g γt i0 d.prov γc owner $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
-  · iframe HrO HrK Hpk
+  icases runFileB_read c L γf g r.2.1 γt i0 d.prov γc owner $$ [HrO HrK Hpk Htok] with ⟨HrO, HrK, Hci, Htok⟩
+  · iframe HrO HrK Hpk Htok
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
   icases bigSepM_frameB (imgRdB img L g)

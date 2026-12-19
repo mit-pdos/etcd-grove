@@ -1578,7 +1578,8 @@ theorem selectedRestartActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w
   iframe Hmem
   iunfold selectedRestartRunCode
   iexists ρ
-  iexact Hrun
+  icases Hrun with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
+  iexists g, u, r; iframe Hx Hs Hv Hw
 
 /-- I-B, I-L, I-S, I-W, I-F. **Real restart backend caller with ZERO `openCertBRRt` / `openCertBRSel`
 assumptions**: runs `bootstrapBackend.specVseSelTMGH` with `restartPendingMd`, `crLink`, `restartOpenGateInv`,
@@ -1714,7 +1715,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     unfold claimOfP; simp only [hkData_lookup, hclaimP, ↓reduceIte]; exact hClm0
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ0, Hl0⟩
   ihave Hl0 : srvLive ρ0 $$ [Hl0]; · iunfold srvLive; iexact Hl0
-  imod tokQ_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod tokQ_alloc_cell L with ⟨%γo, Ho, Hbind0⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out0 : Data → IProp GF := pendingOut ρ0 γc
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -1723,7 +1724,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ1, Hl1⟩
   ihave Hl1 : srvLive ρ1 $$ [Hl1]; · iunfold srvLive; iexact Hl1
   imod ghostVar_alloc (GF := GF) (0 : Ino) with ⟨%γi0, Hi0pin⟩
-  imod tokQ_alloc (GF := GF) with ⟨%γo', Ho'⟩
+  imod tokQ_alloc_cell L with ⟨%γo', Ho', Hbind1⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc', Hcap', -⟩
   let Out1 : Data → IProp GF := pendingOut ρ1 γc'
   imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
@@ -2300,6 +2301,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       #HbootM, #HbootRT0, %HγB, #HmetaSnap, %Hbe, #HhkAt, Hlate, Hpath, #Hbfile⟩
     isimp only [hbeTrue, cond, storage.openOutMH, md0, restartPendingMd] at Hpath
     icases Hpath with ⟨#HciH, ⟨%oc, Hv, Hpc, Hname⟩, -, HinoP, #Htag⟩
+    imod Hbind0 $$ %d.γB %i0 Htag with #Hbind
     ihave #Hguard : selectedRestartWriterB c g.γb (γo, i0, r, γc) d.γB ρ0 γA $$ []
     · iunfold selectedRestartWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
@@ -2391,7 +2393,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     · iunfold selectedRestartActiveAt
       iframe Hmem
       iexists g, uint.nat (metaIdx D0), (γo, i0, r, γc)
-      iframe Hs Hv Hguard
+      iframe Hs Hv Hguard Hbind
       ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
     · iexists g; iframe HclB; ipureintro; exact hg
   · -- Recovery arm (`uint.Z (metaIdx D0) < uint.Z p.1`, `Dn = Dj`, `tag = some (uint.nat p.1)`)
@@ -2404,6 +2406,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     -- Retire old `ρ0`'s `restartOpenGateInv` with `#Hret0` to reclaim `Hlw1 : dghostVar lw (1/8) none`!
     imod restartOpenGateInv_retire γr' γ0old π0old γoold (bootP (storage.openLimit cfg)) gx0old ρ0 γpre0 γcl0 lw D0 A0
         ⊤ (CoPset.subseteq_top) $$ [$Hgate0old $Hcl0b $Hret0] with Hlw1
+    imod Hbind1 $$ %d.γB %i1 Htag1 with #Hbind
     ihave #Hguard : selectedRestartWriterB c g.γb (γo', i1, some (uint.nat p.1), γc') d.γB ρ1 γA $$ []
     · iunfold selectedRestartWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
@@ -2477,7 +2480,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iframe Hmem
       rw [hidx1]
       iexists g, uint.nat p.1, (γo', i1, some (uint.nat p.1), γc')
-      iframe Hs Hv1 Hguard
+      iframe Hs Hv1 Hguard Hbind
       ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
     isplitr
     · iexists g; iframe HclB; ipureintro; exact hg

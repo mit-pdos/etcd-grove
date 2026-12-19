@@ -10,13 +10,17 @@ the database's file by the mode (`dfPathC`: plain, the whole claim `bPathQ γ.db
 crash, code's half and the caller's hook `dfHookK`, `DefragHook.lean`; the rename moves it to the new file), given back
 as `dfPathOut` (plain the whole claim, crash code's half), and the file's directory with the free temporary names (`dfgDir`, `createDefragTmpDB`'s). Post: all
 back, every temporary name back (a later defragmentation needs them all), at some history (a failed defragmentation's file removed or left). Every view (batch,
-readers', committed, durable) unchanged: the frame says it (the views are the invariant's). Lean-first (no Rocq
+readers', committed, durable) unchanged: the frame says it (the views are the invariant's). (#92 row 6a, ledger 2026-12-19 "row 6 stage 6a") The path claim and the temporary names come through the
+caller's lend (`dfLend`, at the key `defragMu` guards: two callers may run at once, and only `defragMu` serializes
+them), applied after `defragMu.Lock` and returned before the deferred `Unlock`; the reader slot from the backend's
+pool (`rdPool`), borrowed with the level-0 token only around `b.db`'s read. Lean-first (no Rocq
 counterpart).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragHook
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 
 @[expose] public section
 
@@ -38,15 +42,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 abbrev backend.backend.Defrag.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
     (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) (md : BMode hlc GF) (b : Loc) (qo : Qp) (path : GoString) (J j : Ino)
-    (h : NamesH),
+    (Hk : Data → IProp GF) (md : BMode hlc GF) (b : Loc) (qo : Qp) (path : GoString) (L : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
-      bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗
-      dfPathC γ md path J ∗ bFile γ path ∗ dfgDir path j h }}
+      bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗
+      bFile γ path ∗ dfLend γ md path L ∗ L }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Defrag")) (Val #()))
-  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ dfPathOut γ md path J ∗
-      ∃ h' : NamesH, dfgDir path j h' }}
+  {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ L }}
 
 end spec
 

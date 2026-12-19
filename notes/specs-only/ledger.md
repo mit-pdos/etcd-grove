@@ -60702,6 +60702,52 @@ Decision: approved, coordinator-E, #92 (option (a): Go's CreateTemp translated; 
 
 Decision: approved coordinator-E #94 7844330556 (the shape); the split of `NewProber`'s post (`newProberOk`, the deviation above) for coordinator-E's confirmation
 
+### 2026-12-18, #94 interp9, zeldovich-proving-2: the metric-vector package facts state the vector's method facts, not `prometheus.vecLabels`; `rafthttp.addPeerToProber`'s premise likewise (branch `p2-interp9/2026-12-18`)
+
+Spec: the package facts `membershipInit` (`Proof/.../api/membership/PkgInit.lean`), `rafthttpInit`, `srvReqInit`,
+`srvRaftInit`, `srvApplyLoopInit` (`Proof/.../etcdserver/BaseApply.lean`), `applyInit` (`apply/Base.lean`), `txnInit`
+(`txn/Base.lean`), etcdserver's `currentVersion`/`currentGoVersion` conjuncts (`etcdserver/Init.lean`, `etc/gen-init.py`), and
+v3rpc's two (`api/v3rpc/Base.lean`); `rafthttp.addPeerToProber.spec`/`implSpec` (`Spec/.../rafthttp/addPeerToProber.lean`,
+`Proof/.../rafthttp/ImplOk.lean`).
+
+Defect: not false; the pin gate's G-6 `interp-reach` (coordinator-E #94 7776002453 ruling 1): `bootstrap.wp_proof{One,Restart,
+Unserved,_dist}` and `storage.NewBackendQuota.wp_proof` reach the interpreted sealed opaque `prometheus.vecLabels` only through
+the `isPkgInit` instance chain, into package facts stating `⌜vecLabels v ls⌝` of their metric-vector globals, and have no
+witness (one would be a proof of `bootstrap`, of `NewBackendQuota`). `vecLabels` cannot be given a definition instead: it ties
+a pointer to the label names in that vector's descriptor (client_golang v1.24.1 `vec.go`, `hashLabelValues`:
+`validateLabelValues(vals, len(m.desc.variableLabels.names)-len(m.curry))`), which no pure fact about a `Loc` states; any pure
+reading (its interpretation `v ≠ nil ∧ labelNamesOk ls` included) makes `CounterVec/GaugeVec/HistogramVec.WithLabelValues.implOk`
+false of Go (a 2-label vector, `ls` of length 1, a 1-value call: panics).
+
+Evidence: the δ-closure walk (`/shared/tmp/ps2/interp9/reach1.out`, `.ireach/Reach.lean` of pinH): the definitions naming
+`vecLabels` in the five axioms' closures are exactly the package facts above (`NewBackendQuota`: `membershipInit` only, through
+storage → schema → membership); the facts are used only to call the vector's `WithLabelValues`/`With` (the specs'
+premise).
+
+Change: new defs module `Proof/github_com/prometheus/client_golang/prometheus/VecOk.lean`: `counterVecOk v ls`,
+`gaugeVecOk v ls`, `histVecOk v ls`, pure (`Prop`): the vector's `WithLabelValues` triple (for a gauge vector also `With`'s)
+at `v` with the label names `ls` fixed, the premise `labelValuesOk ls vs` (`labelMapOk ls M`), the post of that method's spec;
+laws `*VecOk_of` (from the method's spec, `vecLabels v ls → *VecOk v ls`). Each fact's `⌜vecLabels v ls⌝` becomes
+`⌜*VecOk v ls⌝` (still pure, so every destructuring keeps its shape); the initializer proofs (`etc/gen-init.py`'s `promvec`,
+etcdserver's own) derive it from the constructor's post by the law at the method's proved spec; the consumers call the fact
+where they called the spec with `vecLabels`. `addPeerToProber`'s premise `vecLabels h ["To"]` becomes `histVecOk h ["To"]`
+(spec, implSpec, witness; `Transport.AddPeer_core` passes the fact's). Polarity: the facts are implied by the old ones under the
+methods' specs (the laws). `*VecOk` occurs only inside package facts (the bodies of the packages' `isPkgInit` instances)
+and `addPeerToProber`'s premise. `isPkgInit` does occur positively in axioms (18 by the mechanical walk on os-createtemp:
+`bootstrap` through `bootOk`→`wal.bootOk`→`walOpenedH`→`storage.walOpen`→`WalFs.walShPers`, the `*_dist` client structures,
+`rangeStream`/`leaseTimeToLive` through `isServerReadM`→`isMvcc`), but a positive `isPkgInit` asserts only what the proved
+generated `wp_initialize'` (`InitLinked`) establishes, here through the `*VecOk_of` laws at the methods' proved specs; so no
+axiom produces a `*VecOk` fact that no proof does (the producer argument; an earlier textual walk claiming no positive
+`isPkgInit` was wrong, coordinator-E #94 7844774936): true of Go, the facts being what client_golang's vectors do (the methods' specs, `vec.go`, `counter.go:283`,
+`gauge.go:237,249`, `histogram.go:1263`); `addPeerToProber` (etcd `server/etcdserver/api/rafthttp/probing_status.go:41-58`) hands `rttSecProm` only to the
+`monitorProbingStatus` goroutine (`:57`), which only calls `rttSecProm.WithLabelValues(id).Observe(s.SRTT().Seconds())`
+(`:92`): one value for the one label, then `Observe`, what `histVecOk h ["To"]` gives. No axiom, `sorry` or top-level statement added or changed (the axioms'
+statements change only through the facts). The 4 grpc rows (`Invoke`/`Serve` × `grpc{Req,Rep}ModelOf`) are not addressed: see
+#94 7843968665.
+
+Decision: design approved, coordinator-E on #94 7844001254 (with: the `axiom` skill's check of the new
+`addPeerToProber` text; the review lists the CHANGED fingerprints and the walk of the positive `*VecOk` occurrences). Fingerprints (16) and the 7 stale pin lines approved,
+coordinator-E #94 7844774936, with the producer argument above in place of the textual walk.
 ### 2026-12-18, #92 landing 2a-bis, defrag-proof lead: B1 `b.db`'s fourth quarter and the generation pin are `defragMu`'s resource (`defragRes`, `defragMuOk` in `isBackend`); B2 the mark back to `Option Data` (branch `defrag-2abis/2026-12-18`; items B1, B2 of "what 2a leaves open")
 
 - **Specs.** The definitions `defragRes` (moved from `DefragOk.lean` to `InvBackend.lean`, `True` before), `defragMuOk`
@@ -61850,3 +61896,217 @@ axiom changes; bbolt's `Open.spec`, `DB.Begin.spec` and `DB.Close.spec` are used
     callers already establish.
 
 Decision: approved, coordinator-E, #92 (option (C); the 15 fingerprints; `dfPathC`).
+
+### 2026-12-19, #92 row 6: the server's `Defragment` (PROPOSED, NOT BUILT; branch `defrag-row6/2026-12-19`)
+
+Design in `notes/defrag-proof/plan.md`, "Row 6 design (server `Defragment`), for approval".
+- **Spec:** `backend.Defrag`/`defrag`, `defragNonBlocking` (proved, untrusted).
+- **Defects:**
+  - `Defrag.spec` takes the path claim `dfPathC` and the temporary names `dfgDir` up front. Only one thread can hold
+    them, but two `Defragment` RPCs run at once under `bemu.RLock` and are serialized only by `defragMu` inside
+    `defrag` (`backend.go:504`). So no server proof can meet the spec.
+  - `rdTok` and `levelTok 0` both cost the caller's level-0 token: `rdPool` is a level-0 pool.
+- **Evidence:** `server.go:997` (`RLock`); `backend.go:501-505`; `RdPool.lean:127`. In
+  `backend__defragNonBlocking.lean`, `rdTok` is used only for `b.mu.RLock` around `odb := b.db` (line 312), before the
+  bulk copy's `Begin`.
+- **Proposed change:**
+  - `BNames` gains `dfk`.
+  - `defragMuOk`'s mutex guards `defragRes ∗ dfKey γ` (`token γ.dfk`, allocated by `New`).
+  - `defrag`/`Defrag` take the caller's lend `dfLend γ md path L ∗ L` in place of `dfPathC ∗ dfgDir`. The lend is
+    applied after `defragMu.Lock` and returned before the deferred `Unlock`.
+  - `defragNonBlocking`/`defrag`/`Defrag` take `rdPool γ P b` in place of `rdTok`. The slot is borrowed with the level-0
+    token around `b.db`'s read and given back before the bulk copy's `Begin`.
+  - Server side (untrusted): the lend cell `srvDfCell`; `bemuP` holds `γbe` at `q/4` (was `q/2`) and the cell the
+    other quarter; the path claim moves from `srvSnapResM` to the cell.
+- **Trusted text:**
+  - No axiom's text changes.
+  - `Serve_dist`'s meaning changes only at stage 6e (new `etcdSvc` Maintenance entries), which needs coordinator-E's
+    and Upamanyu's approval.
+  - Fingerprints move for the bootstrap axioms (`defragMuOk`, `BNames`), `Serve_dist`, `leaseTimeToLive`/
+    `rangeStream.implOk` (`isBackend`) and `monitorStorageVersion.implOk` (`bemuP`, mixed).
+
+Decision: pending (coordinator-E).
+
+### 2026-12-19, #92 row 6 stage 6a: the backend key, the caller's lend, `rdPool`, and the crash hook's evidence (RECORD, before the edits; branch `defrag-6a/2026-12-19`)
+
+Approved by coordinator-E (#92, 2026-12-19): 6a as proposed in the row 6 entry above, with codex-1's crash-window review
+folded in (relayed by coordinator-E; codex-1 agreed M1–M5). Proof definitions and proved specs only. No `Spec/` statement
+of an axiom changes, and no trusted text is added.
+
+- **The key.** `BNames` gains `dfk : GName`, and `dfKey γ := token γ.dfk` (`InvBackend`). `defragMuOk`'s mutex guards
+  `defragRes γ P b ∗ dfKey γ`. The proved `New` allocates the token (`NewAlloc`). `bNames_countable` (mvcc
+  `InvStore`) gets one more field.
+- **The lend** (`DefragHook.dfLend γ md path L`, persistent):
+  `□ (dfKey γ -∗ L ={⊤}=∗ dfKey γ ∗ ∃ J j h, dfPathC γ md path J ∗ dfgDir path j h ∗ (dfKey γ -∗ dfPathOut γ md path J -∗
+  (∃ h', dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L))`.
+  - `defrag.spec`/`Defrag.spec` take `dfLend γ md path L ∗ L` in place of `dfPathC γ md path J ∗ dfgDir path j h`, and
+    give back `L` in place of `dfPathOut ∗ ∃ h', dfgDir`.
+  - `defrag`'s proof applies the lend right after `defragMu.Lock` (the key is `defragMu`'s) and returns it before the
+    deferred `Unlock`.
+  - `defragBlocking.spec` is unchanged.
+- **`rdPool` in place of `rdTok`** in `defragNonBlocking.spec`/`defrag.spec`/`Defrag.spec` (pre; the post drops `rdTok`).
+  `defragNonBlocking` borrows the slot with its level-0 token (`rdTok_borrowL0`, a later credit from the step) only
+  around `b.mu.RLock(); odb := b.db; b.mu.RUnlock()` (`backend.go:720`), and gives it back (`rdTok_giveBackL0`) before
+  the bulk copy's `Begin`, which uses the level-0 token again.
+- **The crash hook keeps the evidence** (codex-1's review; `DefragHook`, untrusted):
+  - *Defect:* `dfMoveLaw` handed the caller the old file as `∃ D, dbFileDurCI i D`, so the caller could not tie the old
+    file's data to the new file's. `finishDefrag`'s `fd_renamed` dropped the rename's log entry (`renameEntF`), and the
+    directory sync's `osCommitLb` was discarded before `dfOpenStep`. So the caller could not retire the "db names the
+    old file" alternative of its crash promise at the sync.
+  - *Change:* `dfMoveLaw γ i0 gq Dc gd Fm Qm` gives the old file at the same `Dc`, `dbFileDurCI i Dc`, and lends the
+    caller a quarter of the swap's data, `swpGen γ.db ¼ Dc gd true` (code's half split; the case keeps its half).
+  - `dfHookK`'s rename part quantifies `Dc gd`.
+  - `dfOpenStep γ dbp J` takes this attempt's evidence: `src`, `x`, `⌜dbp = child d b ∧ NameOk b⌝`,
+    `renameEntF src dbp x`, `osCommitLb (x + 1)` (the sync's), and code's other quarter `swpGen ¼ Dc gd true`. Under
+    `|NC={⊤}=>` it gives back the half `swpGen ½ Dc gd true` (so the caller returns its lent quarter) and the open AU.
+  - `finishDefrag` threads them: `fd_renamedE` keeps `renameEntF`, and `syncParentDir`'s post keeps `osCommitLb`.
+  - *Lean check* (`DefragHook`): `dfOpen_renamedDur` turns the step's receipts into `renamedDur src dbp`, the form
+    `OpenSnapshotBackend` gives the member's crash law. `swpGen_retired` shows that two halves and any further fraction
+    of the swap's data are inconsistent. So once the open step has returned code's half, no caller still holds the old
+    alternative's quarter when `swap_liveK` reopens the live case for later writes.
+- **Polarity.** `isBackend*` reaches `defragMuOk`. Its new conjunct `dfKey γ` sits inside the mutex's resource, and its
+  only producer is the proved `New` (as for B4 (b)). The hook and the lend appear only in proved specs (`defrag*`,
+  `Defrag`, `finishDefrag`), which no axiom names.
+
+Decision: approved (coordinator-E, #92; 6a as proposed, with codex-1's crash-window points).
+
+### 2026-12-19, #92 row 6 stage 6a as built (branch `defrag-6a/2026-12-19`)
+
+Built as recorded above (+180/−69 lines of proof and spec over `a960c942448`; plan "Row 6a as built"), with two proof
+details: `defragNonBlocking` strips the borrowed slot's later with a credit from `ForceCommit`'s return
+(`wp_apply (lc := 1)`), and `finishDefrag` splits code's half of the swap's data at the rename (`fdMovQ` keeps a
+quarter, the other goes to the caller through `dfMoveLaw`). No axiom text or axiom-named `.spec` changes (`axdiff`: 590
+axioms, against lean and against `a960c942448`); none names a changed definition. Fingerprints: 16 CHANGED, none NEW or
+GONE, through `backend.BNames` (the new field `dfk`): `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/
+`wp_proof_dist`, `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}.implOk`,
+`etcd_dist.{RequestProgress_dist,Serve_dist,Watch_dist}.wp_proof`,
+`etcd_dist.authd.{Lease_GrantOn_dist,Lease_LeasesOn_dist,Lease_RevokeOn_dist,Lease_TimeToLiveOn_dist,WatchOn_dist}.wp_proof`
+(not re-recorded). No crash or m1 file touched.
+
+Decision: built as approved; the fingerprints await coordinator-E's re-record approval.
+
+### 2026-12-19, #92 row 6 stage 6b-1: `bemuP`'s quarter, the cell `srvDfCell`, `dfLend` keeping the key (RECORD, before the edits; branch `defrag-6b/2026-12-19`)
+
+Approved by coordinator-E (#92, 2026-12-19): 6b split; 6b-1 is `bemuP`'s quarter, the cell with four states and an
+internal ghost variable `γs`, writers refuting the lent state through `s.be`, `dfLend` keeping the key, and
+`srvDfCell_lend`. The temporary-name carve (`snapDirOwnAt` excluding `defragTmpNames`) is audited separately and is
+NOT applied here. Proof definitions and proved specs only; no `Spec/` statement of an axiom changes, no trusted text.
+The untrusted choices, each before its edit:
+
+- **`bemuP`'s quarter.** `bemuP s γbe γlv q` holds `γbe` at `q.half.half` (was `q.half`). The freed quarter is the
+  cell's: `applySnapshot`'s swap gathers `bemuP 1`'s ¼, `srvBeOwn`'s ¼, `srvWTPool`'s ¼ and the cell's ¼.
+- **Where the cell's persistent fact lives: in `bemuP` itself** (a conjunct `srvDfIn s γbe γlv`, persistent), not in
+  `isServerReadM` as §6.2 proposed. Every holder of `bemu` (a reader after `RLock`, a writer after `Lock`) then has the
+  cell without a new carrier: no walk, `applyAll`, `run` or `Cleanup` spec text has to carry it (the B5/B6 ripple for
+  the cell disappears), and 6c's `Defragment` reads it from `bemuP rfrac`. Two cells cannot coexist (each holds a
+  quarter of `γbe`), so the existential is harmless.
+- **6b-1's `srvDfIn` is the closed-to-defragmentation cell only**: `srvDfOff γbe := inv srvDfN (∃ d, dghostVar γbe ¼
+  (bkKey d))`, allocated at `bemu`'s `init_RWMutex` by every `NewServer*` (plain and crash, through one shared lemma
+  `srvDfIn_alloc`). Reason: 6b-1 changes no writer's protocol, and the swap can keep a cell only if it can close it at
+  the new backend; the plain cell's free state needs the new backend's `srvBeDf` and pieces, which the writers give
+  in 6b-2. 6b-2 widens `srvDfIn` to `srvDfOff γbe ∨ ∃ path γs, srvDfCell …` and the plain producers allocate the plain
+  cell. Crash mode keeps the closed cell until 6d (as approved).
+- **The cell `srvDfCell s γbe γlv γs path Tn`** (new defs module `SrvDfCell`, beside `InvApplier`):
+  `inv srvDfN (∃ d, dghostVar γbe ¼ (bkKey d) ∗ (A ∨ L ∨ W ∨ C))`, `γs` a ghost variable of `Bool`:
+  - **A, free:** `srvBeDf d path ∗ dghostVar γs 1 false ∗ (∃ J, bPathQ d.γB.db path 1 J) ∗ Tn`;
+  - **L, lent:** `srvBeDf d path ∗ dghostVar γs ½ true ∗ dfKey d.γB ∗ srvBeAddr s ↦{rfrac/2} srvBeIface d.be` (the
+    reader's whole share of `s.be`: `RLock` gives `bemuP rfrac`, a fixed fraction, so the lent state needs no
+    existential fraction);
+  - **W, writing:** `dghostVar γs ½ false ∗ ∃ v, srvBeAddr s ↦ v` (the whole field; the writer holds the other half
+    of `γs` and the pieces);
+  - **C, closed:** `dghostVar γlv DFrac.discard true`.
+  `srvBeDf d path` (persistent): `isBackendS`, `cmtInvMH … .plain`, `bModeTag d.γB none`, `defragKeysOk`, `bFile`
+  at `mvccW gx`, in A and L (a second `Defragment` while one is lent still needs `Defrag`'s facts; W and C need none, so
+  a writer's swap does not need the new backend's facts until it frees the cell).
+  - `Tn : IProp GF` is the slot for the `db.tmp.*` names, a parameter: 6b-2 fills it after the audit.
+    `srvDfCell_lend` takes its two conversion laws as premises (`Tn ⊢ ∃ j h, dfgDir path j h`,
+    `∀ j h, dfgDir path j h ⊢ Tn`).
+- **Exclusion.** Lender against lender: the key (two `token`s). Lender against a writer: `s.be` (W holds all of it,
+  the lender a part; a writer under `Lock` holds both halves against L's part), never `γbe` (`Cleanup.spec` holds an
+  arbitrary `dq` of it). Lender against closed: the lender's share of the live flag at `false`. The return step
+  recognises its own lend by `γs`: its half at `true` refutes A (whole `γs`) and W (`false`), and its live-flag share
+  refutes C.
+- **`dfLend` keeps the key** (`DefragOk`): `□ (dfKey γ -∗ L ={⊤}=∗ ∃ J j h, dfPathC γ md path J ∗ dfgDir path j h ∗
+  (dfPathOut γ md path J -∗ (∃ h', dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L))`. The first step consumes the key and the
+  return step gives it back, so a lent cell can hold it. Old `dfLend` ⊢ new (the old return's key argument is captured
+  by the new return), so `defrag.spec`/`Defrag.spec`, whose text is unchanged, ask less of the caller: stronger.
+- **`srvDfCell_lend`**: for the cell's reader with `L := srvBeAddr s ↦{rfrac/2} srvBeIface d.be ∗ dghostVar γbe qg
+  (bkKey d) ∗ dghostVar γlv ql false`, `srvDfCell … ⊢ dfLend d.γB .plain path L`. The `γbe` part agrees the reader's
+  `d` with the cell's; it and the live-flag part stay in the lender's return closure with `γs`'s half.
+- **Polarity.** `bemuP` is reached by `monitorStorageVersion.implOk` (through `srvSVRes`) and `Serve_dist`
+  (`memberUpL`, negative), inside `ownRWMutex`'s invariant (mixed): a reader gets and returns a quarter of `γbe` in
+  place of a half, and a persistent fact of the cell. The producer of every `bemuP` is `NewServer*`'s proof
+  (`init_RWMutex`), which allocates the cell; the monitor's code only returns what `RLock` gave.
+
+Decision: approved (coordinator-E, #92; 6b-1 as split), the placement of the cell's fact in `bemuP` and 6b-1's closed
+cell being this record's untrusted choices.
+
+### 2026-12-19, #92 row 6 stage 6b-1, amendment 1: `dfLend`'s steps each take a later credit; the backend's defragmentation modules importable (RECORD, before the edits; branch `defrag-6b/2026-12-19`)
+
+Found while writing `srvDfCell_lend` (untrusted; proof definitions and proved specs only):
+
+- **Defect:** the cell is an invariant whose states hold non-timeless pieces (`srvBeDf`'s `isBackendS`, the temporary
+  names' slot). Opening it inside a `dfLend` step (an `={⊤}=∗` with no program step) leaves them under `▷`, and the
+  step has no credit to strip it.
+- **Change:** each step of `dfLend` takes `£ 1`: `□ (dfKey γ -∗ L -∗ £ 1 ={⊤}=∗ ∃ J j h, dfPathC … ∗ dfgDir … ∗
+  (dfPathOut … -∗ (∃ h', dfgDir …) -∗ £ 1 ={⊤}=∗ dfKey γ ∗ L))`. `defrag`'s proof takes them from `defragMu.Lock`'s
+  step and from the `defragBlocking`/`defragNonBlocking` call's step (`wp_apply (lc := 1)`). The lend gets more, so it is
+  easier to provide and `defrag.spec`/`Defrag.spec` (text unchanged) ask less: stronger.
+- **The backend's API list** (`etc/api/backend.txt`) gains the modules the cell's lend law needs and their public
+  in-package imports (`DefragOk`, `DefragHook`, and what `api-check` asks for): an API change of the backend package,
+  needed by 6c's `Defragment` anyway (it calls `Defrag`, whose spec imports them).
+
+Decision: within 6b-1's approval (untrusted, `Defrag.spec` stronger); recorded for coordinator-E.
+
+### 2026-12-19, #92 row 6 stage 6b-1 as built (branch `defrag-6b/2026-12-19`)
+
+Built as recorded above and in amendment 1 (about +340/−40 lines of proof and spec; plan "Row 6b-1 as built"), over
+codex-1's `codex1-disk/2026-12-18` @ `f791be09956` and lean `ef16d7811ba` (build, gates, fingerprints and `axdiff` rerun
+after that merge: the same results). The cell's lend law needed no change to the
+four states. Full build green (79,097 jobs); no `sorry`, axiom or trusted text added; the carve is not applied.
+`axdiff` against lean: no change (590 axioms); no axiom's text or named `.spec` mentions `bemuP`, `srvDfIn`, `srvDfOff`,
+`srvDfCell`, `srvBeDf`, `dfLend` or `srvBemuReaderAt`. Fingerprints against lean's baseline: 16 CHANGED, none NEW or
+GONE, the same sixteen as 6a's (now through `BNames` and `bemuP`): `bootstrap.wp_proofOne`/`wp_proofRestart`/
+`wp_proofUnserved`/`wp_proof_dist`, `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,
+rangeStream}.implOk`, `etcd_dist.{RequestProgress_dist,Serve_dist,Watch_dist}.wp_proof`,
+`etcd_dist.authd.{Lease_GrantOn_dist,Lease_LeasesOn_dist,Lease_RevokeOn_dist,Lease_TimeToLiveOn_dist,WatchOn_dist}.wp_proof`
+(not re-recorded). Crash files touched: the six crash `NewServer*` (`m1/NewServerFreshGuardedLinked`,
+`m1/NewServerRestartGuardedLinked`, `m1/NewServerRestartCoreSelRt`, `restart/NewServerRestartCore`,
+`restart/NewServerRestartCoreSel`, `skel/NewServerFreshCore`), each +5/−1: `bemu`'s half of `γbe` split into ¼ + ¼, one
+quarter into the closed cell (`srvDfIn_alloc`), framed into `bemuP`. Codex-1's linear member permission for the free
+state (#92 7856054443) is deferred to 6b-2, as allowed.
+
+Decision: built as approved; the fingerprints await coordinator-E's re-record approval.
+## 2026-12-19 — `RenewHTTP` proved: `leasehttp.RenewHTTP.spec` in the protocol form, `http.NewRequest`'s literal URL (branch `p2-renewhttp/2026-12-19`; zeldovich-proving-2, #84 7856262729, #92 7856291150)
+
+Continues "2026-12-09 — lease 7(b)", its specs item 4 and "Phase B (deferred)"; and "2026-12-11 — lease 7(b) Phase B".
+No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it converges at the next pass).
+
+- **Spec.** `leasehttp.RenewHTTP.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/RenewHTTP.lean`), the axiom
+  `leasehttp.RenewHTTP.wp_proof`; `http.NewRequest_spec`, `NewRequest_implSpec`, `NewRequest_implSpecP` (the axiom
+  `http.NewRequest_implOk`).
+- **Defect.** Unprovable as stated: proved over `leasehttp.ClientDo` (as `TimeToLiveHTTP`), the call needs the host's
+  protocol (`http.httpProtoAt host P`) and a round tripper of every network (`transport.peerRtOk rt`), which the
+  contract's premises (`rt` a `*http.Transport`, `url = u ++ "/leases"` with `types.plainPeerURL u`) do not give. And
+  `LeaseRenew` builds the URL by concatenation (`url + LeasePrefix`), while `NewRequest_spec` takes only `urlOf host
+  path` (opaque).
+- **Evidence.** The proof (`Proof/.../leasehttp/RenewHTTP.lean`). `examples/premisefix/httphost` (`keeps` for `GET` and
+  `POST` with `/leases` added; `TestLiteralPathBytes`; `TestLiteralPathControlFails`, the negative case codex-1 found,
+  #92 7856345528: a control byte makes `NewRequest` fail).
+- **Change.**
+  - `RenewHTTP.spec`: before, `⌜∃ t, rt = *http.Transport t⌝ ∗ ⌜∃ u, url = u ++ "/leases" ∧ types.plainPeerURL u⌝` in
+    the pre; after, `url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host →` and `transport.peerRtOk rt ∗
+    http.httpProtoAt host P` in the pre (`P` any: the request is names-only, every protocol admits it; item 4's
+    `leaseProtoOk P` is not needed, and item 4's `urlOf` form would be undischargeable at `LeaseRenew`). Post unchanged.
+    `LeaseRenew` discharges it from `waitLeader`'s `srvLeaderUrls` (`srvLeaderUrls_hosts`) and `srvPeerRt`;
+    `LeaseRenew.spec` unchanged.
+  - `NewRequest_*`: the URL premise `u = urlOf host path` becomes `u = urlOf host path ∨ (u = go!"http://" ++ host ++
+    path ∧ path = go!"/leases")`: the narrowest form, coordinator-E's choice (#92 7856373158; codex-1's finding
+    7856345528: a general plain path was false, a control byte makes `NewRequest` fail). Post unchanged; the witness `NewRequest_implOk_witness` unchanged (it never reads `u`).
+  - New spec `proto.UnmarshalKeepAliveResp.spec` (proved over the model's `LeaseKeepAliveResponse.PbModelUnmarshal`):
+    a failure's error is a fresh `*pbcodec.Error`, which `RenewHTTP` wraps with `%w` (`fmt.ErrorfErrsNot`).
+  - `leasehttp.errStr_notLeaseNotFound` moves from `TimeToLiveHTTP.lean` to the defs module `SenderLemmas.lean`, name
+    and statement unchanged.
+- **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
+- **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
+  untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.

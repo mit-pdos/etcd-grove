@@ -72,4 +72,3 @@ opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque prometheus.vecLabels
