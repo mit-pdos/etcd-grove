@@ -63362,3 +63362,18 @@ before landing. For lease calls use callerAddrAt over the actual registration
 and select the existing unary entry. The member id, lessor slot, method,
 request and response types and refusal flag are unchanged. Authenticated
 callers still require exact registration. No changes to trust records.
+
+### 2026-12-19, #98, Maintenance callers at the existing deployment view (zeldovich-codex-1)
+
+- **Scope.** New derived caller lemmas in `MaintCallerBridgeLinked`. No existing
+  service, workload, axiom, or program changes.
+- **Problem.** The auth-off client table includes three Maintenance entries.
+  This table preserves the ordinary methods, but it cannot be substituted
+  for the exact ordinary table in `membersAt` or `leaseMember`.
+- **Evidence.** The same member and slot occur in the two deployment lists.
+  `srvRLogLb` at the start's empty prefix and zero initial index depends only
+  on the view's cluster. The original method entries include refusal flags.
+- **Decision.** Project the Maintenance hash from the view. Expose the
+  original caller facts at the exact member, with its lease slot, for the
+  deployment endpoints and every rotated subset. Keep the real registration
+  at each endpoint. Use only proved method projections at the client heap.
