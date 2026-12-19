@@ -79,10 +79,10 @@ theorem EtcdServer.monitorKVHash.wp_proof
   icases Hres with (%h0 | Hres)
   · exfalso; simp_all
   have hpos : 0 < sint.Z t := by
+    have hne : t ≠ W64 0 := by assumption
     rcases Int.lt_or_eq_of_le ht with h | h
     · exact h
     · exfalso
-      rename_i hne
       apply hne
       word
   iunfold srvKVHashRes at Hres
@@ -123,6 +123,8 @@ theorem EtcdServer.monitorKVHash.wp_proof
   (try wp_auto)
   wp_apply (hMid s id) $$ []
   · iframe #
+  ihave #Ptypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
+  · iPkgInit
   wp_apply_core hIDS id
   · iframe #
   iintro %ids -
@@ -204,11 +206,17 @@ theorem EtcdServer.monitorKVHash.wp_proof
   · kv_tail
   (try wp_auto)
   -- `s.corruptionChecker.PeriodicCheck()`, its error logged
-  wp_apply HPC $$ [HR] as %e HR
+  wp_apply HPC $$ [$HR] as %e HR
   (try wp_auto)
-  wp_if_destruct
-  · kv_tail
-  · wp_apply hZE as %f2 -
+  by_cases he : e = GoInterface.nil
+  · subst he
+    kv_tail
+  · obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
+      cases e with
+      | nil => exact absurd rfl he
+      | ok ei => exact ⟨ei, rfl⟩
+    (try wp_auto)
+    wp_apply hZE as %f2 -
     (try wp_auto)
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field)
     isplitr

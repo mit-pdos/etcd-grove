@@ -112,7 +112,7 @@ theorem EtcdServer.monitorCompactHash.wp_proof
       (try unfold named)
       iframe
     · (try wp_auto)
-      wp_apply HCH $$ [HR] as HR
+      wp_apply HCH $$ [$HR] as HR
       (try wp_auto)
       wp_for_post
       (try unfold named)
