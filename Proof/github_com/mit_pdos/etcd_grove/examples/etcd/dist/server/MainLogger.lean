@@ -49,6 +49,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVMemberSrc
 
 @[expose] public section
 
@@ -137,6 +138,8 @@ theorem MainLogger.wp_proof
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
   obtain ⟨Hcok, Hbcfg, Hinj⟩ := Hsh
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
+  -- (#99 boot8) the cluster's chain compacts (the peer hashKV contract's source, `hkvAnsSrc_member`)
+  have hcc0 : apply.chainCompacts c.γk.ch0 = true := by rw [hch]; rfl
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -241,7 +244,13 @@ theorem MainLogger.wp_proof
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe
-        (hSrc := fun s E ρ => hkvAnsSrc_trivial hMvccP s E ρ))
+        -- (#99 boot8, design (b)) the peer hashKV route's answer contract: the cluster's (`hkvMemberAns`), which the
+        -- network claims (`memberNet_htie'`), its source from the row's request names (`memberOf`, `hkvAnsSrc_member`)
+        (ReqOK := fun ρ => kvCongr ρ.rd.kv c.view.kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)
+        (hReq := fun _ h => h.1)
+        (Hk := CorruptionCheck.hkvMemberAns ⟨c.γ, [], W64 0⟩ c.γk)
+        (HγnHk := by rw [hγn]; exact etcd_dist.memberNet_htie' c.net (dirD d) c.γ c.γk)
+        (hSrc := fun s E ρ ρ0 h he => hkvAnsSrc_member hMvccP _ _ s E ρ (by rw [he]; exact h.2) hcc0))
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
     · isplitr
       · iexact Hpkg
@@ -484,7 +493,7 @@ theorem MainLogger.wp_proof
       · iexact Htok
       iexists ρ, _, c.ls idm
       isplitr
-      · ipureintro; exact ⟨Hcg, rfl⟩
+      · ipureintro; exact ⟨⟨Hcg, hmem⟩, rfl⟩
       ileft
       isplitr
       · ipureintro; rfl
@@ -798,15 +807,17 @@ theorem MainLogger.wp_proof
     subst Hle
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
-    icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+    icases memberUpOnL_reqRd srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
+      (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
     -- (#99, helper "http") the hashKV route's interim answer contract (`True`; the network's `hkv` trivial) and its
     -- source at the started member (`hkvAnsSrc_trivial`)
-    ihave #Hsrc := hkvAnsSrc_trivial hMvccP srv Er ρr $$ Hpso
+    -- (#99 boot8, design (b)) the cluster's contract and its source at the row's read names (`memberOf`)
+    ihave #Hsrc := hkvAnsSrc_member hMvccP ⟨c.γ, [], W64 0⟩ c.γk srv Er ρr (by rw [Hρr]; exact hmem) hcc0 $$ Hpso
     wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
-        (by rw [Hγndir]; exact Hdir) Hmux (fun _ _ => iprop(True)) (by hkv_tie_trivial)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+        (by rw [Hγndir]; exact Hdir) Hmux (CorruptionCheck.hkvMemberAns ⟨c.γ, [], W64 0⟩ c.γk)
+        (by rw [hγn]; exact etcd_dist.memberNet_htie' c.net (dirD d) c.γ c.γk)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · iframe Hsrc
       isplitr
       · iexact Hzlg
