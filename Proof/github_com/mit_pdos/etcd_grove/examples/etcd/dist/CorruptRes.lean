@@ -163,6 +163,51 @@ theorem srvCorruptRes_of_raw
   iapply HQ
   iframe Hl Hm
 
+
+/-- **One store token out of the serving stock, and the stock back from it** (`srvServeStock`'s `srvRevokePoolN`
+entries, at least one): the initial check's borrow; `R -∗ Q` returns it before anything else reads the stock. -/
+theorem srvServeStock_borrow (s : Loc) (E : apply.AEnv GF) :
+    srvServeStock s E ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ srvServeStock s E) := by
+  have hpos : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
+  iintro H
+  iunfold srvServeStock at H
+  icases H with ⟨Hrb, Hl, Hd⟩
+  icases (backend.bigSepL_replicate_pred _ srvRevokePoolN hpos).1 $$ Hl with ⟨Hl, ⟨⟨Hm, Hb⟩, Hba⟩⟩
+  iframe Hm
+  iintro Hm
+  iunfold srvServeStock
+  iframe Hrb Hd
+  iapply (backend.bigSepL_replicate_pred _ srvRevokePoolN hpos).2
+  iframe Hl Hm Hb Hba
+
+/-- **The corruption checks' laws** (the adapter laws and `InitialCheck.spec`): what a producer of the dist member's
+check resources takes, passed by its linking module. -/
+abbrev corruptChecks.law : Prop :=
+  adapterHash.law (GF := GF) ∧ adapterPeer.law (GF := GF) ∧ adapterRead.law (GF := GF) ∧
+    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG)
+
+/-- **A producer's form** (#99 walx, 2026-12-19): from `NewServer`'s post (`srvCorruptRaw`) and serving stock, with
+`srvCheckFacts`, the running monitors' `srvCorruptRes` and, for any `Q` that the whole stock gives, the initial check
+`srvInitCheckOk s Q`: its `R` is the fifth `lgMu` slot and a store token borrowed from the stock
+(`srvServeStock_borrow`), and `R -∗ Q` puts the token back first, so `Q` sees the stock whole. -/
+theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
+      srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
+  obtain ⟨hH, hP, hR, hI⟩ := hL
+  iintro ⟨#Hf, Hraw, Hstk⟩
+  icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
+  · iframe Hraw; iexact Hf
+  icases srvServeStock_borrow s E $$ Hstk with ⟨Htok, Hback⟩
+  iframe Hres
+  iintro %Q HQ
+  iapply Hic $$ [Hlg Htok] [HQ Hback]
+  · iframe Hlg Htok
+  iintro ⟨-, Htok⟩
+  iapply HQ
+  iapply Hback $$ Htok
+
 end Perennial.EtcdGrove.CorruptionCheck
 
 end
