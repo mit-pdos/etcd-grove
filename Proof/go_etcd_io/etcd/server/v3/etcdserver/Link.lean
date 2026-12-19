@@ -327,8 +327,13 @@ public import Proof.go_etcd_io.etcd.pkg.v3.contention.NewTimeoutDetector
 public import Proof.context.TODO
 public import Proof.context.ValueStartTime
 public import Proof.context.WithCancelBackground
+public import Proof.context.WithTimeoutBackground
 public import Proof.context.WithTimeoutTodo
 public import Proof.context.WithValue
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__InitialCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__PeriodicCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__checkPeerHashes
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__handleConsistentHash
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
@@ -405,6 +410,7 @@ public import Proof.fmt.SprintfArgs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getClusterFromRemotePeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.hasherAdapter__ReqTimeout
 public import Proof.container.heap.Fix
 public import Proof.container.heap.Init_
 public import Proof.container.heap.Pop
@@ -4442,6 +4448,26 @@ theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSem
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember config.ServerConfig.wp_advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
+theorem context.wp_WithTimeoutBackground [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
+  context.WithTimeoutBackground.wp_proof
+
+theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
+
+theorem corruptionChecker.wp_PeriodicCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.PeriodicCheck.wp_proof context.wp_WithTimeoutBackground zap.Logger.wp_Info zap.wp_Int'
+
+theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.handleConsistentHash.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.handleConsistentHash.wp_proof _root_.Perennial.sync.rwmutex.RWMutex.wp_Lock _root_.Perennial.sync.rwmutex.RWMutex.wp_Unlock zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Int' zap.wp_Int64
+
+theorem corruptionChecker.wp_checkPeerHashes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.checkPeerHashes.wp_proof corruptionChecker.wp_handleConsistentHash zap.Logger.wp_Warn zap.wp_Int' zap.wp_String types.ID.wp_String_ptr _root_.Perennial.fmt.wp_Sprintf
+
 theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
   etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
@@ -4649,6 +4675,10 @@ theorem wp_clusterRestLaw [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem wp_removeBackendDurably [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     removeBackendDurably.spec (GF := GF) (hG := hG) :=
   removeBackendDurably.wp_proof config.ServerConfig.wp_BackendPath _root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileSncNFmt _root_.Perennial.EtcdGrove.errors.IsPathErrnoNotExist.wp_proof filepath.wp_Dir go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS) zap.wp_String zap.Logger.wp_Info
+
+theorem hasherAdapter.wp_ReqTimeout :
+    hasherAdapter.ReqTimeout.spec (GF := GF) (hG := hG) :=
+  hasherAdapter.ReqTimeout.wp_proof config.ServerConfig.wp_ReqTimeout
 
 theorem heap.wp_Pop :
     heap.Pop.spec (GF := GF) (hG := hG) :=
