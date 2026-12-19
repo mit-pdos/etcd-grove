@@ -25,7 +25,10 @@ namespace server
 open Iris Iris.BI Iris.ProofMode map Net
 
 section pure
-variable [GooseExts]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
 
 /-- The server's gate's known features with the two checks' defaults overridden. -/
 abbrev knownChecks (b1 b2 : Bool) : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec :=
@@ -79,10 +82,12 @@ theorem featureGate.wp_proof
   iunfold ownFeatureGate at Hown
   icases Hown with ⟨-, Hg, -, #Hfz⟩
   -- (#99 option A) `m.OverrideDefault(InitialCorruptCheck, ...)`, then `(CompactHashCheck, ...)`
-  wp_apply (wp_OD p _ ∅ _ _ _ known_initial rfl (by decide) (by decide)) $$ [Hg] as Hg
+  wp_apply (wp_OD p _ ∅ _ _ _ known_initial rfl (by simp (config := { decide := true }) [featuregate.spec])
+    (by simp (config := { decide := true }) [featuregate.spec])) $$ [Hg] as Hg
   · iframe Hg
   (try wp_auto)
-  wp_apply (wp_OD p _ ∅ _ _ _ (known_compact _) rfl (by decide) (by decide)) $$ [Hg] as Hg
+  wp_apply (wp_OD p _ ∅ _ _ _ (known_compact _) rfl (by simp (config := { decide := true }) [featuregate.spec])
+    (by simp (config := { decide := true }) [featuregate.spec])) $$ [Hg] as Hg
   · iframe Hg
   imod (featuregate.ownGate_freeze _ _ _) $$ Hg with #Hgate
   (try wp_auto)
