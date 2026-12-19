@@ -58,7 +58,7 @@ theorem Watch_dist.wp_proof
   iintro %Φ ⟨#P1, #P2, #P3, #Hwc, #Ht, %Hne, #Hctx, #Hom, #Hopts, %Hreq, #Hau⟩ HΦ
   ihave ⟨%conn, %wc, %lg, %ics, #HwR⟩ := watchClientAt_watcherR wp_ErrAny cl w eps t V0 Γ Hne
     $$ [P1 P2 P3 Hwc Ht]
-  · iframe #
+  · unfold callerSupplied; iframe #
   have wp_WatchT := wp_Watch true w { tableWEnv Γ eps t V0 with conn := conn, ics := ics, wc := wc, lg := lg } Γ.kv
     ctx cs om key sl opts rev Q 0
   simp only [↓reduceIte] at wp_WatchT
@@ -89,7 +89,7 @@ theorem RequestProgress_dist.wp_proof
   iintro %Φ ⟨#P1, #P2, #P3, #Hwc, #Ht, %Hne, #Hctx, #HctxO⟩ HΦ
   ihave ⟨%conn, %wc, %lg, %ics, #HwR⟩ := watchClientAt_watcherR wp_ErrAny cl w eps t V0 Γ Hne
     $$ [P1 P2 P3 Hwc Ht]
-  · iframe #
+  · unfold callerSupplied; iframe #
   iapply (wp_RP { tableWEnv Γ eps t V0 with conn := conn, ics := ics, wc := wc, lg := lg } w ctx cs) $$ [] HΦ
   iframe #
 
