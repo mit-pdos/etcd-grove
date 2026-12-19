@@ -237,8 +237,9 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       ⌜(∀ s c0, SrvLent.startOkI I ((KS L γw γd γf).modeAt s c0)) ∧
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
         (KS L γw γd γf).Rm = (R.FD L).Rm γd γf⌝ -∗
+      -- (#99 boot6) `Start` with the gRPC run pool (the row's monitors run)
       ⌜∀ s c0, EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-        (stageLink γil) stagePr qo⌝ -∗
+        (stageLink γil) stagePr qo true⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
       rnWalViewKF γrn.walK rnViewK0 f -∗
       □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ (KS L γw γd γf).Cb j) -∗
@@ -451,7 +452,6 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the first start's WAL probe (`freshExistProbe.law`)
   wp_apply (hExP ⟨fl, lctx, nh, gs, th, cr⟩ rfl cfg γw hCfgOk) $$ [Hws] as %rb Hws
   · iframe Hws
-    iPkgInit
   iapply HΦe
   iintro %Φ' HΦ'
   rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
@@ -733,9 +733,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
-  ipersist Hli
-  ihave #Hprt : srvPeerRt srv $$ []
-  · iapply lease.srvInv_peerRt $$ Hli
+  icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1
       (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2)
@@ -905,7 +903,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       γA.rd = true → SrvLent.startOkI (IA γA L γw γd γf) ((KSA γA L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (some ((KSA γA L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr qo) :
+          (stageLink γil) stagePr qo true) :
     newServerFresh.law (ImgR.IB R) c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -919,7 +917,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
   iunfold server.MainLogger.nsStepB at Hns
   iunfold server.MainLogger.nsStepB
   iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
-  iapply (Hns $$ %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre)
+  iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre
   iintro %rb HNS
   iapply HΦe
   iintro %Φ HΦ
