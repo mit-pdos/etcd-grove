@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-txnwork's `callRange`, `callPut` and `callDel` **through the namespace wrapper** (etcd-grove#100): the
+txnwork's `callRange`, `callPut`, `callDel` and `callTxn` **through the namespace wrapper** (etcd-grove#100): the
 client's `KV` a view under `nsPfx` (`kvCliNs`), the caller's update at the request the view sends (the
 prefixed one: `OpFull.pfx nsPfx`), on the raw state `σ`. Each is txnwork's spec (`callRange.spec`,
 `callPut.spec`, `callDel.spec`) with the model's output at the view of the state the update fired at
@@ -24,7 +24,7 @@ namespace EtcdGrove
 namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
-open EtcdGrove.etcd_dist
+open EtcdGrove.etcd_dist client
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -85,6 +85,30 @@ abbrev callDel_ns.spec : Prop :=
       ∃ (σ : KVState) (ym : OutM), Q σ ∗ outOwn y ym ∗
         ⌜NsKeys σ → GoodSt (gstOf (viewSt nsPfx σ)) →
           ym = (mrunL (delIn key e) (gstOf (viewSt nsPfx σ))).2.1⌝) }}
+
+/-- `callTxn` through the wrapper, for a generated transaction (see the file header): the caller's update at
+the prefixed wire transaction the view's `Commit` sends; its outputs as `callTxn.spec`'s, the apply's refusal
+and the reply read at the view of the state the update fired at (`txnRefusedAt`, `txnOkAtW` of `txW m` at
+`viewSt nsPfx σ`, under `NsKeys σ`), the handler's refusals of the caller's transaction. -/
+abbrev callTxn_ns.spec : Prop :=
+  ∀ (cl : Loc) (γ : KVNames) (x : Input) (m : InM) (Q : KVState → IProp GF),
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → GenIn m → m.kind = W64 3 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      (inOwn x m ∗ kvCliNs cl γ ∗ txnUpd γ (txnWireOf ((txnOfIn m).pfx nsPfx)) Q) }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callTxn)) (Val #cl))
+      (Val #x))
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
+      (∃ σ : KVState, Q σ ∗ outOwn y (failOutM (W64 1)) ∗
+        ⌜NsKeys σ → txnRefusedAt (txW m) (viewSt nsPfx σ)⌝) ∨
+      (outOwn y (failOutM (W64 2)) ∗ ⌜∃ e : v3rpc.CheckErr,
+        txnRefusal (txW m) = some e ∧ e.desc = go_etcd_io.etcd.cache.v3.dupKeyDesc⌝) ∨
+      (outOwn y (failOutM (W64 3)) ∗ ⌜∃ e : v3rpc.CheckErr,
+        txnRefusal (txW m) = some e ∧ e.desc = go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝) ∨
+      ∃ (σ : KVState) (ok : Bool) (ms : List OpRespM) (rv : w64),
+        txnResAt (txnWireOf ((txnOfIn m).pfx nsPfx)) Q σ ∗
+        outOwn y { zOut with rev := rv, ok := ok, res := txnResL m (topTxL m) ok ms } ∗
+        ⌜NsKeys σ → txnOkAtW (txW m) (viewSt nsPfx σ) ok ms rv⌝) }}
 
 end spec
 
