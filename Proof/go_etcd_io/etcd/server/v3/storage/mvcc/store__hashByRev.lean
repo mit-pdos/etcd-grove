@@ -256,7 +256,7 @@ theorem mvcc.store.hashByRev.wp_proof
          (try wp_auto)
          -- `unsafeHashByRev(tx, compactRev, rev, keep, exactKeep)`: no error
          wp_apply (hUH (GoInterface.ok rt) Tok es _ _ keep _ (DFrac.own 1) K) $$ [$Hfe $Htok $Hkeep]
-           as %h %err ⟨%Herr, Htok, -⟩
+           as %h %err ⟨%Herr, Htok, -, -⟩
          · ipureintro; exact Hes
          (try wp_auto)
          -- `hashRevSec.Observe(time.Since(start).Seconds())`

@@ -40,40 +40,40 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   wp_auto
   wp_apply hNew as %hv0 ⟨Hok, %Hhv0⟩
   (try wp_auto)
-  -- `h.exactKeep = exactKeep`: the hasher with the flag set (`kvHasherOk` reads only its `hash`)
-  ihave Hok : mvcc.kvHasherOk ({ hv0 with exactKeep' := exactKeep } : kvHasher) $$ [Hok]
-  · iunfold mvcc.kvHasherOk; iexists []; iExactEq Hok; rfl
+  -- Setting exactKeep preserves the empty digest.
+  ihave Hok : mvcc.kvHasherAt ({ hv0 with exactKeep' := exactKeep } : kvHasher) [] $$ [Hok]
+  · iExactEq Hok; rfl
   have Hhv : ({ hv0 with exactKeep' := exactKeep } : kvHasher).keep' = keep := Hhv0.2.2
-  generalize ({ hv0 with exactKeep' := exactKeep } : kvHasher) = hv at Hhv ⊢
+  generalize hinit : ({ hv0 with exactKeep' := exactKeep } : kvHasher) = hv at Hhv ⊢
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave Hsi : (go_etcd_io.etcd.server.v3.storage.schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hsch
   icases Hsi with ⟨-, -, -, ⟨%bK, #HKeyG, -⟩, -⟩
   wp_auto
-  ihave #Hfe2 := Hfe $$ %bK %(fun (_ : Nat) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
+  -- Before callback i, the hasher has digested exactly the first i entries.
+  ihave #Hfe2 := Hfe $$ %bK %(fun i : Nat => iprop(h_ptr ↦ hv ∗
+    mvcc.kvHasherAt hv (mvcc.kvHashBytes hv K (es.take i)) ∗ ownMap keep dq K))
     %(fun (_ : Nat) (_ : GoInterface) => iprop(⌜False⌝))
   wp_apply Hfe2 $$ [$HKeyG $Htok h Hok Hkeep] as %err ⟨Htok, Hr⟩
-  · simp only
+  · simp only [List.take_zero, mvcc.kvHashBytes_nil]
     iframe
     iintro !> %i %k %v %ks %vs %dk %dv %Hi
     iclear Hfe Hfe2
     wp_start as ⟨⟨Hh, Hok, Hkeep⟩, Hk, Hv⟩
     have Hkb : mvcc.bucketKeyOk k := Hks (k, v) (List.mem_of_getElem? Hi)
     wp_auto
-    iunfold mvcc.kvHasherOk at Hok
-    icases Hok with ⟨%bs, Hok⟩
-    wp_apply (hWKV h_ptr hv keep dq K ks vs k v dk dv bs) $$ [$Hh $Hok $Hkeep $Hk $Hv]
+    wp_apply (hWKV h_ptr hv keep dq K ks vs k v dk dv (mvcc.kvHashBytes hv K (es.take i)))
+      $$ [$Hh $Hok $Hkeep $Hk $Hv]
       as ⟨Hh, Hok, Hkeep, Hk, Hv⟩
     · ipureintro; exact ⟨Hkb, Hhv⟩
-    ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
-    · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
     (try wp_auto)
     iapply HΦ
     iframe Hk Hv
     ileft
     isplitr
     · ipureintro; rfl
+    rw [mvcc.kvHashBytes_take_succ Hi]
     iframe
   -- the visitor never fails (its error `nil`), so neither does the walk
   icases Hr with (⟨%Herr, Hh, Hok, Hkeep⟩ | ⟨%i, -, %hf⟩)
@@ -81,16 +81,17 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   · exact hf.elim
   iclear Hfe Hfe2
   (try wp_auto)
-  iunfold mvcc.kvHasherOk at Hok
-  icases Hok with ⟨%bs, Hok⟩
-  wp_apply (hHash h_ptr hv bs) $$ [$Hh $Hok] as %r ⟨Hh, Hok, -⟩
-  ihave Hok : mvcc.kvHasherOk hv $$ [Hok]
-  · iunfold mvcc.kvHasherOk; iexists _; iexact Hok
+  simp only [List.take_length] at *
+  wp_apply (hHash h_ptr hv (mvcc.kvHashBytes hv K es)) $$ [$Hh $Hok] as %r ⟨-, -, %Hhash⟩
   (try wp_auto)
   iapply HΦ
   isplitr
   · ipureintro; exact Herr
   iframe Htok Hkeep
+  ipureintro
+  have hc : hv.compactRevision' = prev := by rw [← hinit]; exact Hhv0.1
+  have hr : hv.revision' = rev := by rw [← hinit]; exact Hhv0.2.1
+  exact ⟨Hhash.2.1.trans hc, Hhash.2.2.trans hr, hv, hc, hr, Hhv, by rw [← hinit], Hhash.1⟩
 
 end proof
 
