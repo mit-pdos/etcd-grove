@@ -637,3 +637,19 @@ until after the check, before `updateCompactRev`. Keep the caller's remaining re
 through this transition. This allows the job to use the false result without taking
 the records flag back out of the writer invariant. The cursor and normal queue changes
 above are still outstanding.
+
+### Resume check integrated in all three paths (2026-12-19, #98)
+
+`compactLockfree.wp_atShare` now proves the full-share and fractional calls
+together. `restoreDone_entry` lends the records and backend field to the read.
+The check returns false, its unlock releases the records, and only then does
+the caller run the writer handoff. `NewStoreR`, `Api/NewStoreTimer`, and
+`store__Restore` all use this proof. The check result passed to `compact`
+is now literally `false` in the shared proof. The ordinary `store.Compact`
+path can still see either result.
+
+The next obligation is the job's cut. Use the restored cursor at the scheduled
+revision for the interrupted job. For normal jobs keep the previous queue
+bound until passing the token to the job. This gives the implication that
+whenever the result is true, the old cut is at or below the previous
+compaction revision. The scheduled job can then certify its stored hash.

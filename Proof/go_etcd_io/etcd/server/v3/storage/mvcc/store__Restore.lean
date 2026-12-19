@@ -19,6 +19,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreOn
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__compactLockfree
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__RestoreLemmas
 
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ResumeCheck
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -638,15 +640,6 @@ theorem mvcc.store.Restore.wp_on
         iintro %Ψ HD HΨ
         obtain ⟨hlt, hcs⟩ := mvcc.CmpRecs.resumes_lt r hres
         have hsr : sint.Z (r.sched.getD (W64 0)) = r.crev := by rw [mvcc.CmpRecs.schedRev_getD, hcs]
-        imod Hprep $$ HD with HY
-        iunfold mvcc.restoreReadyWith at HY
-        icases HY with ⟨Hmu', Hright, HrtA, Hfrag', Hwr, HfsM, HfsW, Htkr, Hwsd, Hrest, Hlr,
-          #HcertL, Hfr, #Hreg'⟩
-        ihave HrH := mvcc.resumeCtxM_lock (γ.withPhys p') d' r P' hkH PreH QH PostH dqh XH YH
-          (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [HrH]
-        · iframe HrH
-          iunfold mvcc.hookP; simp only [mvcc.StoreNames.withPhys_hook]; iexact Hh'
-        icases HrH with ⟨Hctx, HXH, #HreqH⟩
         -- the resumed revision is past `0` (the records' `recsPos`)
         have h1r : 1 ≤ sint.Z (r.sched.getD (W64 0)) := by
           have hres' := hres
@@ -657,32 +650,53 @@ theorem mvcc.store.Restore.wp_on
           | some x => simp only [Option.getD_some]; exact hpos.2 x hsch
         have hlt' : r.finRev < sint.Z (r.sched.getD (W64 0)) := by rw [hsr]; exact hlt
         wp_apply (hCLF s (γ.withPhys p') (r.sched.getD (W64 0)) r.finRev P' hkH PreH QH PostH dqh XH YH
-            (by exact hon') hlt' h1r)
-          $$ [Hmu' Hright HrtA Hctx Hwr Hfr HXH]
-          as %ch %err ⟨HrtA, Hback, Hwr, Hfr, %Herr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
-        · rw [mvcc.isStore_withPhys, mvcc.crevPermAt_withPhys, hsr, mvcc.StoreNames.withPhys_wr,
-            mvcc.StoreNames.withPhys_api]
-          iframe Hmu' Hright HrtA Hs HpC Hwr Hfr Hctx HXH HreqH
-          simp only [mvcc.StoreNames.withPhys_kb, hk]
-          iframe Hwts
-          repeat' (first | isplitl [] | (ipureintro; exact hcl) | itrivial)
-        ihave HrB := mvcc.resumeBackM_of (γ.withPhys p') d' r P' hkH dqh PostH YH
-          (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [Hback HPostH HYH]
-        · iframe Hback HPostH HYH
-        ihave Hmu : mvcc.muInvAt (GF := GF) s (γ.withPhys p') 1 r.crev $$ [Hmu]
-        · rw [← hsr]; iexact Hmu
-        ihave Hright : mvcc.compactRightR (GF := GF) s (γ.withPhys p') r.crev $$ [Hright]
-        · rw [← hsr]; iexact Hright
-        rw [mvcc.lagTok_withPhys]
-        ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
-        · rw [← hsr]; iexact Hlag
-        ihave HwsdL := mvcc.lagTok_rest γ r.crev r.finRev $$ [Hlag Hlr]
-        · iframe Hlag Hlr
-        iapply HΨ
-        iunfold mvcc.restoreFinWith
-        imodintro
-        iframe Hmu Hwr HfsM Hright HfsW HrtA Hfrag' HwsdL Htkr Hwsd Hrest HcertL Hfr Hreg'
-        iexact HrB
+            (mvcc.restoreFinWith iprop(Z p' ∗ Rpost) qr s γ p' ⟨b', ti, sc, stopc⟩ d' R r hkH dqh PostH YH)
+            hon' hlt' h1r)
+          $$ [HD Hprep HrH] as %ch %err ⟨-, Hfin⟩
+        · iframe #
+          iapply (mvcc.restoreDone_entry s b' ti (1 : Qp).half (DFrac.own 1) (DFrac.own 1)
+                  (DFrac.own (1 : Qp).half.half) ([[], []] ++ R) ents r
+                  iprop(mvcc.storeRT (γ.withPhys p') ∗ mvcc.restoreRegM d')
+                  (mvcc.kbRecs (γ.withPhys p').kb (γ.withPhys p').bucket r)
+                  (mvcc.restoreOnQ s γ p' ⟨b', ti, sc, stopc⟩ R r ti) (mvcc.bucketViewC (γ.withPhys p')) hres _)
+          iframe HcrT' HD
+          iintro HD
+          imod Hprep $$ HD with HY
+          iunfold mvcc.restoreReadyWith at HY
+          icases HY with ⟨Hmu', Hright, HrtA, Hfrag', Hwr, HfsM, HfsW, Htkr, Hwsd, Hrest, Hlr,
+            #HcertL, Hfr, #Hreg'⟩
+          ihave HrH := mvcc.resumeCtxM_lock (γ.withPhys p') d' r P' hkH PreH QH PostH dqh XH YH
+            (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [HrH]
+          · iframe HrH
+            iunfold mvcc.hookP; simp only [mvcc.StoreNames.withPhys_hook]; iexact Hh'
+          icases HrH with ⟨Hctx, HXH, #HreqH⟩
+          imodintro
+          isplitl [Hmu' Hright HrtA Hctx Hwr Hfr HXH]
+          · rw [mvcc.isStore_withPhys, mvcc.crevPermAt_withPhys, hsr, mvcc.StoreNames.withPhys_wr,
+              mvcc.StoreNames.withPhys_api]
+            iframe Hmu' Hright HrtA Hs HpC Hwr Hfr Hctx HXH HreqH
+            simp only [mvcc.StoreNames.withPhys_kb, hk]
+            iframe Hwts
+            repeat' (first | isplitl [] | (ipureintro; exact hcl) | itrivial)
+          iintro %ch ⟨HrtA, Hback, Hwr, Hfr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
+          simp only [mvcc.StoreNames.withPhys_wr, mvcc.StoreNames.withPhys_api]
+          ihave HrB := mvcc.resumeBackM_of (γ.withPhys p') d' r P' hkH dqh PostH YH
+            (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [Hback HPostH HYH]
+          · iframe Hback HPostH HYH
+          ihave Hmu : mvcc.muInvAt (GF := GF) s (γ.withPhys p') 1 r.crev $$ [Hmu]
+          · rw [← hsr]; iexact Hmu
+          ihave Hright : mvcc.compactRightR (GF := GF) s (γ.withPhys p') r.crev $$ [Hright]
+          · rw [← hsr]; iexact Hright
+          rw [mvcc.lagTok_withPhys]
+          ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
+          · rw [← hsr]; iexact Hlag
+          ihave HwsdL := mvcc.lagTok_rest γ r.crev r.finRev $$ [Hlag Hlr]
+          · iframe Hlag Hlr
+          iunfold mvcc.restoreFinWith
+          imodintro
+          iframe Hmu Hwr HfsM Hright HfsW HrtA Hfrag' HwsdL Htkr Hwsd Hrest HcertL Hfr Hreg'
+          iexact HrB
+        iapply HΨ; iexact Hfin
     -- `s.restore()`
     wp_apply +noauto hR' $$ [$Hfb $Hfidx $Hix $Hig $Hcr $HcmR Hrt1 Hreg Hnc HviewR Hrst Hlc1 Hlc2 Hlc3
         HcmK HFw HLk HUl HK HLo] as ⟨-, HFin, HLo⟩
@@ -757,7 +771,7 @@ theorem mvcc.store.Restore.wp_on
     ipureintro; exact hLR
 
 /-- Publish the restored writer to the timer in the same update that
-reassembles its image, before the optional resumed compaction. -/
+reassembles its image. On resume the metadata check precedes that update. -/
 theorem mvcc.store.Restore.wp_timer
     (hStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hNewIdx : mvcc.newTreeIndex.spec (GF := GF) (hG := hG))

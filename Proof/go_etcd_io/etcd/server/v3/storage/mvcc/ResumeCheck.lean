@@ -4,6 +4,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreRecs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__checkPrevCompactionCompleted
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__compactLockfree
 
 @[expose] public section
 
@@ -35,6 +36,27 @@ theorem restoreDone_check
   · iframe #
   subst v
   iapply HΦ
+  iunfold restoreDone
+  iframe
+
+/-- Give `compactLockfree` the backend field and the token for its first
+check, reserving the remaining restore resources for the writer handoff. -/
+theorem restoreDone_entry
+    (s : Loc) (b : GoInterface) (ti : Loc) (q : Qp) (db di dc : DFrac) (L : Log)
+    (ents : List KvEnt) (r : CmpRecs) (RT NC RevQ : IProp GF) (View : Qp → Bucket → IProp GF)
+    (hr : r.resumes = true) (W : IProp GF) :
+    keyCleanReadR b View RT NC r ∗ restoreDone s b ti q db di dc L ents r RT NC RevQ ∗
+      (restoreDone s b ti q db di dc L ents r RT NC RevQ -∗ |={⊤}=> W) ⊢ resumeEntry s W := by
+  iintro ⟨#Hreader, HD, HK⟩
+  iunfold restoreDone at HD
+  icases HD with ⟨Hrt, Hnc, Hreceipt, HQ, Hcur, Hcm, Hfb, Hidx, Hcost⟩
+  ihave #Hread := keyCleanReadR_resume b View RT NC r hr $$ Hreader
+  iunfold resumeEntry
+  iexists b, db, r, iprop(RT ∗ NC)
+  isplitr; · ipureintro; exact hr
+  iframe Hread Hfb Hrt Hnc
+  iintro Hfb ⟨Hrt, Hnc⟩
+  iapply HK
   iunfold restoreDone
   iframe
 

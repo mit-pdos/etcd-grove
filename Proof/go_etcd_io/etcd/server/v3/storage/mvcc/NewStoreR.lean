@@ -30,6 +30,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RWMutexWLocked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStorePool
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ResumeCheck
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -997,44 +999,58 @@ theorem mvcc.NewStore.wp_proofR
         | none => simp [mvcc.CmpRecs.schedRev, hsch] at hres'
         | some x => simp only [Option.getD_some]; exact hpos.2 x hsch
       have hlt' : r.finRev < sint.Z (r.sched.getD (W64 0)) := by rw [hsr]; exact hlt
-      imod Hready $$ HD with HY
-      iunfold mvcc.nsReady at HY
-      icases HY with ⟨#Hs, Hmu', Hwr, HfsM, Hright, Hcrf, Hfw, Hrevs, #Hcert, HlogQ, #Hrg, Hrt, Hird,
-        #HpCr, Hlr⟩
-      ihave HrH := mvcc.resumeCtxM_lock γ d r P hkH PreH QH PostH dqh XH YH hkγ hres $$ [HrH]
-      · iframe HrH HhookP
-      icases HrH with ⟨Hctx, HXH, #HreqH⟩
-      ihave Hright := (mvcc.storeCloserM_on _ _ _ hon).1 $$ Hright
-      ihave Hsup : mvcc.kbWTSupplyM (GF := GF) γ.kb $$ [Hsup]
-      · rw [hγk]; first | iexact Hsup | (simp only [hres, ↓reduceIte]; iexact Hsup)
-      ihave Hmu' : mvcc.muInvLag (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0))) r.finRev
-          $$ [Hmu']
-      · rw [hsr]; iexact Hmu'
-      ihave Hright : mvcc.compactRightR (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0)))
-          $$ [Hright]
-      · rw [hsr]; iexact Hright
-      ihave #HpCr : mvcc.crevPermAt (GF := GF) γ (sint.Z (r.sched.getD (W64 0))) $$ []
-      · rw [hsr]; iexact HpCr
       wp_apply (hCLF «$r0_ptr» γ (r.sched.getD (W64 0)) r.finRev P hkH PreH QH PostH dqh XH YH
-          hon hlt' h1r) $$ [Hmu' Hright Hrt Hctx Hwr HCt HXH Hsup]
-        as %ch %err ⟨Hrt, Hback, Hwr, HCt, %Herr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
-      · iframe Hs Hmu' Hright Hrt Hctx Hwr HCt HXH Hsup HreqH HpCr
-      ihave HrB := mvcc.resumeBackM_of γ d r P hkH dqh PostH YH hkγ hres $$ [Hback HPostH HYH]
-      · iframe Hback HPostH HYH
-      iapply HΨ
-      imodintro
-      iunfold mvcc.nsFin
-      iframe Hs Hcrf Hfw Hrevs Hcert HlogQ Hrg Hrt Hird HCt HrB
-      isplitl [Hmu Hwr HfsM]
-      · iunfold mvcc.muInv
-        iexists _
-        iframe Hmu Hwr HfsM
-      isplitl [Hright]
-      · iapply (mvcc.storeCloserM_on _ _ _ hon).2; rw [← hsr]; iexact Hright
-      ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
-      · rw [← hsr]; iexact Hlag
-      iapply mvcc.lagTok_rest γ _ r.finRev
-      iframe Hlag Hlr
+          iprop(|={⊤}=> mvcc.nsFin «$r0_ptr» γ d r ([[], []] ++ R) ti hkH dqh PostH YH)
+          hon hlt' h1r)
+        $$ [HD Hready HCt HrH Hsup] as %ch %err ⟨-, Hfin⟩
+      · iframe #
+        iapply (mvcc.restoreDone_entry «$r0_ptr» (GoInterface.ok bi) ti
+              (1 : Qp).half (DFrac.own 1) (DFrac.own 1) (DFrac.own (1 : Qp).half) ([[], []] ++ R) ents r
+              iprop(mvcc.storeRT γ ∗ mvcc.restoreRegM d) (mvcc.kbRecs γ.kb γ.bucket r)
+              (mvcc.nsRevQ «$r0_ptr» γ r ([[], []] ++ R) ents ti) (mvcc.bucketViewC γ) hres _)
+        iframe HcrT' HD
+        iintro HD
+        imod Hready $$ HD with HY
+        iunfold mvcc.nsReady at HY
+        icases HY with ⟨#Hs, Hmu', Hwr, HfsM, Hright, Hcrf, Hfw, Hrevs, #Hcert, HlogQ, #Hrg, Hrt, Hird,
+          #HpCr, Hlr⟩
+        ihave HrH := mvcc.resumeCtxM_lock γ d r P hkH PreH QH PostH dqh XH YH hkγ hres $$ [HrH]
+        · iframe HrH HhookP
+        icases HrH with ⟨Hctx, HXH, #HreqH⟩
+        ihave Hright := (mvcc.storeCloserM_on _ _ _ hon).1 $$ Hright
+        ihave Hsup : mvcc.kbWTSupplyM (GF := GF) γ.kb $$ [Hsup]
+        · rw [hγk]; first | iexact Hsup | (simp only [hres, ↓reduceIte]; iexact Hsup)
+        ihave Hmu' : mvcc.muInvLag (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0))) r.finRev
+            $$ [Hmu']
+        · rw [hsr]; iexact Hmu'
+        ihave Hright : mvcc.compactRightR (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0)))
+            $$ [Hright]
+        · rw [hsr]; iexact Hright
+        ihave #HpCr : mvcc.crevPermAt (GF := GF) γ (sint.Z (r.sched.getD (W64 0))) $$ []
+        · rw [hsr]; iexact HpCr
+        imodintro
+        isplitl [Hmu' Hright Hrt Hctx Hwr HCt HXH Hsup]
+        · iunfold mvcc.slotFr at HCt
+          iframe Hs Hmu' Hright Hrt Hctx Hwr HCt HXH Hsup HreqH HpCr
+        iintro %ch ⟨Hrt, Hback, Hwr, HCt, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
+        ihave HCt : mvcc.slotFr (GF := GF) γ $$ [HCt]
+        · iunfold mvcc.slotFr; iexact HCt
+        ihave HrB := mvcc.resumeBackM_of γ d r P hkH dqh PostH YH hkγ hres $$ [Hback HPostH HYH]
+        · iframe Hback HPostH HYH
+        imodintro
+        iunfold mvcc.nsFin
+        iframe Hs Hcrf Hfw Hrevs Hcert HlogQ Hrg Hrt Hird HCt HrB
+        isplitl [Hmu Hwr HfsM]
+        · iunfold mvcc.muInv
+          iexists _
+          iframe Hmu Hwr HfsM
+        isplitl [Hright]
+        · iapply (mvcc.storeCloserM_on _ _ _ hon).2; rw [← hsr]; iexact Hright
+        ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
+        · rw [← hsr]; iexact Hlag
+        iapply mvcc.lagTok_rest γ _ r.finRev
+        iframe Hlag Hlr
+      iapply HΨ; iexact Hfin
   have hdq : ∀ x, r.fin = some x →
       DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half = DFrac.own 1 := by
     intro _ _; rw [DFrac.op_own, Qp.half_add_half]

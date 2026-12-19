@@ -432,11 +432,9 @@ def restoreDone (s : Loc) (b : GoInterface) (ti : Loc) (q1 : Qp) (dqb dqi dqc : 
       (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
     pendCost L' [])
 
-/-- **The resume, as `restore()`'s caller provides it**: if the records resume a compaction,
-`s.compactLockfree(sched)` from `Done` ends in `Fin`, whatever it returns (`restore()` only logs the
-error); else `Done` is `Fin`. `store.Restore` in compaction mode provides it from
-`compactLockfree.spec` (the store's invariant re-established at the new names first, the new
-backend's unset hook lent); `NewStore`'s, over a fresh bucket, never resumes. -/
+/-- On a resuming image, check the two records before handing the
+restore resources to the writer. The compaction then runs with the new
+invariant. Otherwise the caller converts `Done` to `Fin` directly. -/
 def resumeK (s : Loc) (r : CmpRecs) (Done Fin : IProp GF) : IProp GF :=
   if r.resumes then
     iprop(∀ Ψ : val → IProp GF, Done -∗

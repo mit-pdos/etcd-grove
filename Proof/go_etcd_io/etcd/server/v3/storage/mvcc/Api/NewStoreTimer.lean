@@ -8,16 +8,14 @@ Additive timer-handoff path for `NewStore` (Interval 2, #92 7705340581):
   `readRule`, retirement wand) directly from `writerInv s γ ∗ writerReg s γ` (still pending
   registration) + `shareTok γ.api quarter ∗ curAt γ (quarter.half.half.half) o`, without
   requiring `isMvcc` or `mvccBackend` yet.
-* `store.compactLockfree.specQ` / `wp_proofQ`: additive fractional-`shareTok` version of
+* `store.compactLockfree.specQ` / `wp_atShare`: additive fractional-`shareTok` version of
   `compactLockfree` (`q = TimerSlot.callerShare`), passing `ghostVar γ.wr 1 () ∗ shareTok γ.api q`
   as `updateCompactRev`'s excluder `S` so the remaining `quarter` stays in `TimerSlot` across
   the `u = true` resumed compaction (`hCLF`).
 * `NewStore.specT` / `wp_proofT`: additive timer-handoff proof of `mvcc.NewStore` on `d.cm = true`,
   `wq = true`, performing the atomic switch from `preNewImageWit` to the pending-writer `TimerSlot`
   and `mvccState` inside `restoreDone`'s `Hready` update right at `writerReg_allocP` and `writerInv`
-  allocation, before the `u = true` `compactLockfree` call.
-
-Zero edits to existing mvcc specs, `NewStoreR.lean`, `SnapLaws.lean`, or the trusted boundary.
+  allocation. On resume this follows the metadata read in `compactLockfree`.
 -/
 module
 
@@ -51,6 +49,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RWMutexWLocked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStorePool
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ResumeCheck
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -69,69 +69,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-
-/-! ### 1. Fractional-`shareTok` `compactLockfree.wp_proofQ` -/
-
-private theorem mvcc.wr_share_frozen_excl (γ : mvcc.StoreNames) (q : Qp) :
-    mvcc.slotF (GF := GF) γ ∗ (ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q) ⊢ False := by
-  iintro ⟨HF, -, HS⟩
-  iunfold mvcc.slotF at HF
-  iapply mvcc.api.shareTok_excl γ.api q $$ [HF HS]
-  iframe HF HS
-
-private theorem mvcc.wr_share_restoring_excl (γ : mvcc.StoreNames) (q : Qp) :
-    ghostVar (GF := GF) γ.wr 1 () ∗ mvcc.slotFr γ ∗
-      (ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q) ⊢ False := by
-  iintro ⟨H1, -, H2, -⟩
-  ihave %Hv := ghostVar_valid_2 γ.wr () 1 () 1 $$ H1 H2
-  exact absurd Hv.1 (Qp_one_add_not_le _)
-
-theorem mvcc.store.compactLockfree.wp_proofQ
-    (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
-    (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
-    (h2 : traceutil.TODO.spec (GF := GF) (hG := hG))
-    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
-    mvcc.store.compactLockfree.specQ (GF := GF) (hG := hG) := by
-  intro s γ rev cp P hk Pre Q Post dq X Y q hcmp hlt h1r
-  wp_start as ⟨#Hs, Hmu, Hright, #HpermR, Hctx, HRTok, #HsupM, Hwr, Hsh, HX, #Hreq⟩
-  ihave #Htu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
-  · iPkgInit
-  (try wp_auto)
-  icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o, Hfs, Hq, Hrclose⟩
-  wp_apply (h0.1 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
-  · iframe #
-  ihave Hright := Hrclose $$ Hfs Hq
-  (try wp_auto)
-  ihave Hcb := mvcc.cmpCb_refl (GF := GF) γ (sint.Z rev) cp
-  wp_apply (h1.1 s γ rev (sint.Z rev) cp P hk dq Pre Q Post
-      iprop(ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q) iprop(True) iprop(True) iprop(False)
-      X Y hcmp (fun _ => Int.le_refl _) h1r
-      (mvcc.wr_share_frozen_excl γ q) (mvcc.wr_share_restoring_excl γ q))
-    $$ [$Hmu $Hright $Hctx $HRTok $Hwr $Hsh $Hcb $HX] as %ch %prev %err ⟨HRTok, Hhook, ⟨Hwr, Hsh⟩, Hres⟩
-  · iframe #
-  (try wp_auto)
-  icases Hres with (⟨⟨%Herr, %Hch, %Hprev, %Hlt, %Hle'⟩, Hmu, Hright, HPost, #Hjob, Hlag, -, HY⟩ |
-    ⟨⟨%Hle, %Hcp, %Hprev⟩, -⟩ | ⟨-, -, -, -, -, Hf, -⟩)
-  · subst Herr
-    (try wp_auto)
-    wp_apply h2 as %t ⟨%Ht, Htrc⟩
-    (try wp_auto)
-    icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o', Hfs, Hq, Hrclose⟩
-    wp_apply (h3 s γ t rev prev pcc true mvcc.q8 o' Ht) $$ [$Hjob $Hq $Htrc $Hfs]
-      as %ch' ⟨#Hch', Hq, -, Hfs⟩
-    ihave Hright := Hrclose $$ Hfs Hq
-    (try wp_auto)
-    iapply HΦ
-    iframe HRTok Hhook Hwr Hsh
-    iframe Hmu HPost Hch' Hlag HY
-    isplitr
-    · ipureintro; rfl
-    iframe Hright
-    iunfold mvcc.compactJobPre at Hjob
-    icases Hjob with ⟨-, -, -, #Hlb, -, -⟩
-    iexact Hlb
-  · exfalso; omega
-  · iexfalso; iexact Hf
 
 /-! ### 2. Additive timer-handoff proof of `NewStore` (`NewStore.wp_proofT`) -/
 
@@ -984,43 +921,54 @@ theorem mvcc.NewStore.wp_proofT
         | none => simp [mvcc.CmpRecs.schedRev, hsch] at hres'
         | some x => simp only [Option.getD_some]; exact hpos.2 x hsch
       have hlt' : r.finRev < sint.Z (r.sched.getD (W64 0)) := by rw [hsr]; exact hlt
-      imod Hready $$ HD with HY
-      iunfold mvcc.nsReadyT at HY
-      icases HY with ⟨#Hs, Hmu', Hwr, HfsM, Hright, Hfw, Hrevs, #Hcert, HlogQ, #Hrg, Hrt, Hird,
-        #HpCr, Hlr, HCtC, HcurC, Hpq, #Hnlb, HobsZ⟩
-      ihave HrH := mvcc.resumeCtxM_lock γ d r P hkH PreH QH PostH dqh XH YH hkγ hres $$ [HrH]
-      · iframe HrH HhookP
-      icases HrH with ⟨Hctx, HXH, #HreqH⟩
-      ihave Hright := (mvcc.storeCloserM_on _ _ _ hon).1 $$ Hright
-      ihave Hsup : mvcc.kbWTSupplyM (GF := GF) γ.kb $$ [Hsup]
-      · rw [hγk]; iexact Hsup
-      ihave Hmu' : mvcc.muInvLag (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0))) r.finRev
-          $$ [Hmu']
-      · rw [hsr]; iexact Hmu'
-      ihave Hright : mvcc.compactRightR (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0)))
-          $$ [Hright]
-      · rw [hsr]; iexact Hright
-      ihave #HpCr : mvcc.crevPermAt (GF := GF) γ (sint.Z (r.sched.getD (W64 0))) $$ []
-      · rw [hsr]; iexact HpCr
       wp_apply (hCLF «$r0_ptr» γ (r.sched.getD (W64 0)) r.finRev P hkH PreH QH PostH dqh XH YH
-          mvcc.api.TimerSlot.callerShare hon hlt' h1r)
-        $$ [Hmu' Hright Hrt Hctx Hwr HCtC HXH Hsup]
-        as %ch %err ⟨Hrt, Hback, Hwr, HCtC, %Herr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
-      · iframe Hs Hmu' Hright Hrt Hctx Hwr HCtC HXH Hsup HreqH HpCr
-      ihave HrB := mvcc.resumeBackM_of γ d r P hkH dqh PostH YH hkγ hres $$ [Hback HPostH HYH]
-      · iframe Hback HPostH HYH
-      iapply HΨ
-      imodintro
-      iunfold mvcc.nsFinT
-      iframe Hs Hfw Hrevs Hcert HlogQ Hrg Hrt Hird HCtC HcurC Hpq Hnlb HobsZ HrB
-      isplitl [Hmu Hwr HfsM]
-      · iunfold mvcc.muInv; iexists _; iframe Hmu Hwr HfsM
-      isplitl [Hright]
-      · iapply (mvcc.storeCloserM_on _ _ _ hon).2; rw [← hsr]; iexact Hright
-      ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
-      · rw [← hsr]; iexact Hlag
-      iapply mvcc.lagTok_rest γ _ r.finRev
-      iframe Hlag Hlr
+          mvcc.api.TimerSlot.callerShare iprop(|={⊤}=> mvcc.nsFinT «$r0_ptr» γ d r ([[], []] ++ R) ti
+          ⟨GoInterface.ok bi, ti, sc, stopc⟩ hkH dqh PostH YH Z)
+          hon hlt' h1r)
+        $$ [HD Hready HrH Hsup] as %ch %err ⟨-, Hfin⟩
+      · iframe #
+        iapply (mvcc.restoreDone_entry «$r0_ptr» (GoInterface.ok bi) ti
+              (1 : Qp).half (DFrac.own 1) (DFrac.own 1) (DFrac.own (1 : Qp).half) ([[], []] ++ R) ents r
+              iprop(mvcc.storeRT γ ∗ mvcc.restoreRegM d) (mvcc.kbRecs γ.kb γ.bucket r)
+              (mvcc.nsRevQ «$r0_ptr» γ r ([[], []] ++ R) ents ti) (mvcc.bucketViewC γ) hres _)
+        iframe HcrT' HD
+        iintro HD
+        imod Hready $$ HD with HY
+        iunfold mvcc.nsReadyT at HY
+        icases HY with ⟨#Hs, Hmu', Hwr, HfsM, Hright, Hfw, Hrevs, #Hcert, HlogQ, #Hrg, Hrt, Hird,
+          #HpCr, Hlr, HCtC, HcurC, Hpq, #Hnlb, HobsZ⟩
+        ihave HrH := mvcc.resumeCtxM_lock γ d r P hkH PreH QH PostH dqh XH YH hkγ hres $$ [HrH]
+        · iframe HrH HhookP
+        icases HrH with ⟨Hctx, HXH, #HreqH⟩
+        ihave Hright := (mvcc.storeCloserM_on _ _ _ hon).1 $$ Hright
+        ihave Hsup : mvcc.kbWTSupplyM (GF := GF) γ.kb $$ [Hsup]
+        · rw [hγk]; iexact Hsup
+        ihave Hmu' : mvcc.muInvLag (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0))) r.finRev
+            $$ [Hmu']
+        · rw [hsr]; iexact Hmu'
+        ihave Hright : mvcc.compactRightR (GF := GF) «$r0_ptr» γ (sint.Z (r.sched.getD (W64 0)))
+            $$ [Hright]
+        · rw [hsr]; iexact Hright
+        ihave #HpCr : mvcc.crevPermAt (GF := GF) γ (sint.Z (r.sched.getD (W64 0))) $$ []
+        · rw [hsr]; iexact HpCr
+        imodintro
+        isplitl [Hmu' Hright Hrt Hctx Hwr HCtC HXH Hsup]
+        · iframe Hs Hmu' Hright Hrt Hctx Hwr HCtC HXH Hsup HreqH HpCr
+        iintro %ch ⟨Hrt, Hback, Hwr, HCtC, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
+        ihave HrB := mvcc.resumeBackM_of γ d r P hkH dqh PostH YH hkγ hres $$ [Hback HPostH HYH]
+        · iframe Hback HPostH HYH
+        imodintro
+        iunfold mvcc.nsFinT
+        iframe Hs Hfw Hrevs Hcert HlogQ Hrg Hrt Hird HCtC HcurC Hpq Hnlb HobsZ HrB
+        isplitl [Hmu Hwr HfsM]
+        · iunfold mvcc.muInv; iexists _; iframe Hmu Hwr HfsM
+        isplitl [Hright]
+        · iapply (mvcc.storeCloserM_on _ _ _ hon).2; rw [← hsr]; iexact Hright
+        ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
+        · rw [← hsr]; iexact Hlag
+        iapply mvcc.lagTok_rest γ _ r.finRev
+        iframe Hlag Hlr
+      iapply HΨ; iexact Hfin
   have hdq : ∀ x, r.fin = some x →
       DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half = DFrac.own 1 := by
     intro _ _; rw [DFrac.op_own, Qp.half_add_half]
