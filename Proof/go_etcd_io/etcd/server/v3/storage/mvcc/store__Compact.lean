@@ -61,7 +61,7 @@ theorem mvcc.store.Compact.loanCore_proof
   ihave Hright := Hrclose $$ Hcr
   -- `s.b`, read through the right's closer's eighth (M2, the storage side, item 17)
   icases mvcc.compactRightR_take s γ c' $$ Hright with ⟨%o, Hfs, Hq, Hrclose⟩
-  wp_apply (h0 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
+  wp_apply (h0.1 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
   · iframe #
   ihave Hright := Hrclose $$ Hfs Hq
   (try wp_auto)

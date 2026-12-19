@@ -621,3 +621,19 @@ The following changes remain to be proved on the resume path.
    until the job receives it. Capture the cut at the old cursor before
    `Api/CmpJob.sess_open` advances it. Use the cut and the keep map in
    `scheduleCompaction` to justify the hash only when the result will be stored.
+
+### Resume read proved (2026-12-19, #98)
+
+Step 1 above and the metadata comparison in step 2 now have proofs.
+`BackendRecs.bridge_resumeRead` reuses `rt_metaRecs` under the backend reader lock.
+The lock token carries the records flag and registration resource through both reads.
+`keyCleanReadR_resume` exposes the reader only for a resuming image. The check's
+second spec clause proves the real Go method returns false. `ResumeCheck.restoreDone_check`
+specializes it to the resources already present before the handoff and returns all of them.
+
+The ordinary clause is still used in both `compactLockfree` proofs. For integration,
+let the caller supply the check over `restoreDone` and delay `Hready` or `Hprep`
+until after the check, before `updateCompactRev`. Keep the caller's remaining resources
+through this transition. This allows the job to use the false result without taking
+the records flag back out of the writer invariant. The cursor and normal queue changes
+above are still outstanding.

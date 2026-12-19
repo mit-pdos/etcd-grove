@@ -98,7 +98,7 @@ theorem mvcc.store.compactLockfree.wp_proofQ
   · iPkgInit
   (try wp_auto)
   icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o, Hfs, Hq, Hrclose⟩
-  wp_apply (h0 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
+  wp_apply (h0.1 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
   · iframe #
   ihave Hright := Hrclose $$ Hfs Hq
   (try wp_auto)
