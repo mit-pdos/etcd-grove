@@ -12,6 +12,7 @@ public import Proof.errors.EtcdErrorCmp
 public import Proof.errors.ErrStr
 public import Proof.errors.NewVar
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
+public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 
 @[expose] public section
 
@@ -105,6 +106,40 @@ theorem errorString_hkvErrOk (x : Loc) (msg : GoString) :
   have hl := errorString_leaf x
   iapply hkvEtcdIsOk_leaf _ hl.2.1 hl.2.2 (fun h => by
     exfalso; revert h; unfold EtcdError.ty; simp)
+
+/-- **The three `rpctypes` errors `HashByRev` returns are `hkvErrOk`** (`ErrCompacted`, `ErrFutureRev`,
+`ErrClusterIDMismatch`: `EtcdError` values, `rpctypesInit`). -/
+theorem rpctypes_hkvErrs [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
+    (hE : rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      (∃ e : GoInterface, globalAddr ErrCompacted ↦□ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ hkvErrOk e) ∗
+      (∃ e : GoInterface, globalAddr ErrFutureRev ↦□ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ hkvErrOk e) ∗
+      (∃ e : GoInterface, globalAddr ErrClusterIDMismatch ↦□ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ hkvErrOk e) := by
+  iintro #Hp
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hri with ⟨⟨%eF, #HF, -, -, %TF⟩, ⟨%eC, #HC, -, -, -, %TC⟩, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xM, #HM⟩⟩
+  obtain ⟨xF, hxF⟩ := TF
+  obtain ⟨xC, hxC⟩ := TC
+  isplitr
+  · iexists GoInterface.ok eC
+    iframe HC
+    isplitr
+    · ipureintro; exact nofun
+    rw [hxC]
+    iapply etcdError_hkvErrOk hE Hty xC
+  isplitr
+  · iexists GoInterface.ok eF
+    iframe HF
+    isplitr
+    · ipureintro; exact nofun
+    rw [hxF]
+    iapply etcdError_hkvErrOk hE Hty xF
+  · iexists _
+    iframe HM
+    isplitr
+    · ipureintro; exact nofun
+    iapply etcdError_hkvErrOk hE Hty xM
 
 end lemmas
 
