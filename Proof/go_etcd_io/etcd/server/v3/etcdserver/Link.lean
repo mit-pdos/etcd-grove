@@ -1463,10 +1463,6 @@ theorem membership.RaftCluster.wp_Member :
     membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
-theorem proto.wp_UnmarshalKeepAliveResp :
-    proto.UnmarshalKeepAliveResp.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalKeepAliveResp.wp_proof proto.wp_modelOfTyped LeaseKeepAliveResponse.wp_PbModelUnmarshal models_lab.pbcodec.Error.wp_Error
-
 theorem bytes.wp_NewReader :
     bytes.NewReader.spec (GF := GF) (hG := hG) :=
   bytes.NewReader.wp_proof
@@ -3082,6 +3078,10 @@ theorem EtcdServer.wp_waitLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 theorem EtcdServer.wp_checkLeaseRenew :
     EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseRenew.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.lessor.wp_Lookup lease.Lease.wp_Keys
+
+theorem proto.wp_UnmarshalKeepAliveResp :
+    proto.UnmarshalKeepAliveResp.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalKeepAliveResp.wp_proof proto.wp_modelOfTyped LeaseKeepAliveResponse.wp_PbModelUnmarshal models_lab.pbcodec.Error.wp_Error
 
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
