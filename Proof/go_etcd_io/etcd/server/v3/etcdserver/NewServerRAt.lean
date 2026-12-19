@@ -543,7 +543,10 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
   iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', k0
   isplitr
   · ipureintro; exact ⟨Hq.1, Hq.2.1, Hq.2.2.1⟩
-  iexact Hrest
+  -- (#99 boot5) `srvCorruptRaw` not in `specR`'s post: dropped
+  icases Hrest with ⟨Hs1, Hs2, Hs3, Hs4, Hs5, Hs6, -, Hs8⟩
+  iframe Hs1 Hs2 Hs3 Hs4 Hs5 Hs6
+  iexact Hs8
 
 end spec
 
