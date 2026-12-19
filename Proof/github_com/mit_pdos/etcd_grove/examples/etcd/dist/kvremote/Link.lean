@@ -42,6 +42,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.N
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.CallDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_uber_org.zap.NewNop
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsShares
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeWith
 
 @[expose] public section
 
@@ -155,6 +157,12 @@ theorem wp_NodeT [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt 
 theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
     c addr eps epsL
+
+/-- The kv workload's client machine through the namespace wrapper, linked (etcd-grove#100). TEMP (ns100-wl):
+`sorry` until `NodeNS.wp_proof` lands. -/
+theorem wp_NodeNS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    NodeNS.specWith (GF := GF) (hG := hG) (kvNodePreNsL (GF := GF) (ρ := ρ) kvAll) :=
+  sorry
 
 end linkedNode
 

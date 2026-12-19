@@ -38,6 +38,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Pri
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 
 @[expose] public section
 
@@ -77,11 +78,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
-        (by
-          intro π ρ
-          exact MainReady.wp_proofKv _ wp_NodeCount
-            (RunKV.wp_proof _ (fun nodes ns ops =>
-              EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0))))
+        (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
         wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunPutGet wp_RunDurable
         wp_RunLeaseRead (wp_RunLeaseCatchup (by
           intro γl γk req Φ
@@ -96,7 +93,8 @@ theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (NodeMain.wp_proof wp_NodeCount
       (by
         intro π ρ G T hT
-        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_NodeT (ρ := ρ) G T hT))
+        exact NodeMain.wp_proofKv _ _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_NodeT (ρ := ρ) G T hT)
+          (EtcdGrove.kvremote.wp_NodeNS (ρ := ρ)))
       wp_NodeMainWatch wp_NodeMainAuth)
 
 end links

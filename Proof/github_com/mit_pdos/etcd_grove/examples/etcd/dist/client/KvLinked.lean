@@ -26,6 +26,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cou
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.outsideNamespace
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Proof.go_etcd_io.etcd.client.v3.WithRange
+public import Proof.go_etcd_io.etcd.client.v3.WithCountOnly
 
 @[expose] public section
 
@@ -63,16 +65,13 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
 theorem wp_OrchNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : NetProtoGS] [ρ : RemoteGS] :
     Orch.specWith (GF := GF) (hG := hG) (kvOrchNsPre (GF := GF) (ρ := ρ)) := by
   intro nodes ns ops
-  wp_start as ⟨#Hn, Hpre⟩
+  iintro %Φ ⟨#Hpkg, #Hn, Hpre⟩ HΦ
   iunfold kvOrchNsPre at Hpre
   icases Hpre with ⟨%γk, Hpre⟩
-  wp_apply (EtcdGrove.kvremote.wp_OrchS (ρ := ρ) (kvSysNs (Gg := hG.goose_globalGS) γk gstOfNs)
-      (fun st => inferInstance) nodes ns ops (W64 0)) $$ [Hpre] as %r %hr
-  · iframe #
-    iframe
-  iapply HΦ
-  ipureintro
-  exact hr
+  iapply (EtcdGrove.kvremote.wp_OrchS (ρ := ρ) (kvSysNs (Gg := hG.goose_globalGS) γk gstOfNs)
+      (fun st => inferInstance) nodes ns ops (W64 0)) $$ [Hpre] HΦ
+  iframe #
+  iframe
 
 /-- **`RunKV`, linked**, at the orchestrator's share under the namespace. -/
 theorem wp_RunKVNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
