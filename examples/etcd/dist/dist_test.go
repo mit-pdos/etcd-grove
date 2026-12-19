@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 11 {
-		t.Errorf("random deployments covered %d kinds of workload, not 11", len(kinds))
+	if len(kinds) != 12 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 12", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -290,10 +290,39 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("leaseRead beside putget failed: %v", err)
 	}
-	bad.Workloads = []Workload{{Kind: deployment.Durable + 1}}
-	bad.Nodes = [][]string{{}}
-	if WellFormed(bad) == nil {
-		t.Error("an unknown kind passed")
+
+	maint := Workload{Kind: deployment.Maint, Clients: 2, Ops: 5}
+	for _, x := range []Workload{
+		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
+		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup},
+	} {
+		ws := []Workload{x, maint}
+		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("maint beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.Maint} {
+		ws := []Workload{{Kind: k}, maint}
+		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("maint beside %v passed", k)
+		}
+	}
+	// Start from a valid standalone deployment so only the tested field changes.
+	ws := []Workload{maint}
+	one, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []Workload{
+		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1},
+	} {
+		one.Workloads = []Workload{w}
+		if WellFormed(one) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
 	}
 }
 
@@ -416,6 +445,7 @@ func TestMainBootOnly(t *testing.T) {
 		{"kv", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}},
 		{"none", nil},
 		{"putget+leaseRead", []Workload{{Kind: deployment.PutGet}, {Kind: deployment.LeaseRead}}},
+		{"watch+maint", []Workload{{Kind: deployment.Watch, Clients: 1, Ops: 3}, {Kind: deployment.Maint, Clients: 2, Ops: 5}}},
 	} {
 		t.Run("in/"+c.name, func(t *testing.T) {
 			d := mk(t, "i"+strconv.Itoa(len(c.ws)), c.ws, in)
