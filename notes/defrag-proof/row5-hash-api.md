@@ -811,3 +811,30 @@ to the entries actually walked. Today it gives only well-formed keys and
 a traversal. Recover an ordered cut of a log extending the sampled log
 at the read lock, then use the existing digest and prefix lemmas. No
 trust baseline update or landing is included.
+
+### Fresh reads over a later certified view (2026-12-19, #98, A6)
+
+The backend exposes the exact list passed to UnsafeForEach. The safe
+range invariant puts every buffered key above every committed key.
+Consequently no committed entry is filtered out, and concatenating
+the two passes gives a strictly sorted list. With the reader token and
+a matching view, keyWalkView identifies this list with the physical
+bucket, up to deletions certified by snapThin.
+
+The fresh walk may see more than the sampled history. The common
+hashWalk_hash lemma needs only ordered membership and coverage of all
+entries selected by the hasher. snapThin_hashCoverage checks a missing
+entry's deletion certificate against the bound held under s.mu and uses
+prefix agreement to move the certificate to the walk's history. Such an
+entry cannot contribute to the digest. keyWalkView.hash projects the
+result from any certified extension back to the sampled prefix. This
+gives the byte equality used by hashAnswerAt.of_walk after s.mu is
+released.
+
+The remaining obligation is to obtain that extension at tx.RLock.
+The old view is returned at revMu.RUnlock. A concurrent writer can
+publish a new one before tx.RLock, and the timer can commit the read
+buffer. The reader needs evidence tied to publication, including the
+interval between writeback and commit when the backend holds the client
+share in cacheInv. Two comparable idxCert values alone do not establish
+which history is newer. store.hashByRev still proves the safety contract.

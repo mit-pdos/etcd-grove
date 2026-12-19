@@ -1083,6 +1083,20 @@ instance metaReadTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
     Persistent (metaReadTx (GF := GF) rt RT) := by
   unfold metaReadTx; infer_instance
 
+/-- Match the visitor's entries to a view held at the time of the walk.
+The transaction holds the read lock, so the view can be borrowed after
+RLock. A view relinquished before RLock does not suffice. -/
+def keyWalkView (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF)
+    (Tok : IProp GF) (es : List (GoString × GoString)) : IProp GF :=
+  iprop(□ (∀ q m, Tok ∗ View q m -∗ Tok ∗ View q m ∗
+    ∃ phys : Bucket, (◇ snapThin m phys Del) ∗
+      ⌜backend.entsSorted es ∧ ∀ k v, (k, v) ∈ es ↔ phys.lookup k = some v⌝))
+
+instance keyWalkView_persistent (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF)
+    (Tok : IProp GF) (es : List (GoString × GoString)) :
+    Persistent (keyWalkView View Del Tok es) := by
+  unfold keyWalkView; infer_instance
+
 /-- A `ReadTx` as `store.hashByRev` uses it (the backend-model predicate stage, 2026-12-05), in
 either compaction mode (`isKeyBackendG`'s clause outside `Cmp`; D22's received backends do not
 compact): `RLock` gives a reader's token `Tok` (from the reader's budget token `RT`, as
@@ -1092,15 +1106,17 @@ the token's open part `RO` back at once (the real backend's open share, `bOpen �
 takes one and gives it back), and `RUnlock` gives back the rest `RD` (a reader's slot), which with
 `RO` makes `RT` again: a late reader (`hashByRev`) leaves `RO` in the readers' pool before its
 `RUnlock`. -/
-def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF) : IProp GF :=
+def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF)
+    (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok RD : IProp GF, Tok ∗ RO ∗ □ (RD ∗ RO -∗ RT) ∗
-        (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
-          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
+        (∃ es : List (GoString × GoString), (⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗ keyWalkView View Del Tok es) ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RD }}) }}))
 
-instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF) :
-    Persistent (keyWalkTx (GF := GF) rt RT RO) := by
+instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF)
+    (View : Qp → Bucket → IProp GF) (Del : GoString → IProp GF) :
+    Persistent (keyWalkTx (GF := GF) rt RT RO View Del) := by
   unfold keyWalkTx; infer_instance
 
 /-- **The backend's lock-only read** (M6b-1, 2026-12-10; `notes/specs-only/ledger.md`, "`KV.Rev`/`KV.FirstRev`
@@ -2074,7 +2090,7 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO }}) ∗
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO View Del }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗

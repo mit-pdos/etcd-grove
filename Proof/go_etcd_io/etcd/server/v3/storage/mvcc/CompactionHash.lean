@@ -27,12 +27,12 @@ private theorem kvHashBytes_filter (hv : kvHasher) (A : GMap Revision Unit)
     · rw [List.filter_cons_of_neg (by simpa using hw), List.flatMap_cons, ih,
         kvHashOut, ite_eq_right hw, List.nil_append]
 
-/-- The job reads actual history entries in strictly increasing key order.
+/-- The walk reads actual history entries in strictly increasing key order.
 If the walk contains every pair selected by the model, its checksum equals
 the canonical hash, regardless of which other entries it encountered. -/
-theorem compactionReads_hash {log : Log} {c r : Int} {seen : List (GoString × GoString)}
+theorem hashWalk_hash {log : Log} {c r : Int} {seen : List (GoString × GoString)}
     {hv : kvHasher} {A : GMap Revision Unit}
-    (hread : compactionReads log r seen) (hsort : (seen.map Prod.fst).Pairwise go.GoStringLt)
+    (hread : ∀ p ∈ seen, p ∈ bucketOf log) (hsort : (seen.map Prod.fst).Pairwise go.GoStringLt)
     (hcover : ∀ e ∈ logEnts log 0 log.length,
       hashWrites c r (hashKeep log c r) (hashFilt log c r) e → e.pair ∈ seen)
     (hb : LogB log) (hp : kvHashParams hv A c r (hashKeep log c r) (hashFilt log c r)) :
@@ -60,11 +60,27 @@ theorem compactionReads_hash {log : Log} {c r : Int} {seen : List (GoString × G
     simp only [List.mem_filter, List.mem_map, sel, decide_eq_true_eq]
     constructor
     · rintro ⟨hseen, hw⟩
-      obtain ⟨e, he, rfl, _⟩ := hread p hseen
-      exact ⟨⟨e, he, rfl⟩, hw⟩
+      have hmem := hread p hseen
+      rw [bucketOf_logEnts, List.mem_map] at hmem
+      exact ⟨hmem, hw⟩
     · rintro ⟨⟨e, he, rfl⟩, hw⟩
       exact ⟨hcover e he ((kvHashWk_pair_iff hp e (hsub e he)).mp hw), hw⟩
   rw [← kvHashBytes_filter hv A seen, heq, kvHashBytes_filter]
   exact kvHashBytes_kvHashOf hp es hsub
+
+/-- A compaction walk additionally bounds each entry's revision. -/
+theorem compactionReads_hash {log : Log} {c r : Int} {seen : List (GoString × GoString)}
+    {hv : kvHasher} {A : GMap Revision Unit}
+    (hread : compactionReads log r seen) (hsort : (seen.map Prod.fst).Pairwise go.GoStringLt)
+    (hcover : ∀ e ∈ logEnts log 0 log.length,
+      hashWrites c r (hashKeep log c r) (hashFilt log c r) e → e.pair ∈ seen)
+    (hb : LogB log) (hp : kvHashParams hv A c r (hashKeep log c r) (hashFilt log c r)) :
+    _root_.Perennial.hash.crc32.crc32c 0#32 ((go!"key" : List w8) ++ kvHashBytes hv A seen) =
+      hashOfLog log c r := by
+  apply hashWalk_hash _ hsort hcover hb hp
+  intro p hseen
+  obtain ⟨e, he, rfl, _⟩ := hread p hseen
+  rw [bucketOf_logEnts]
+  exact List.mem_map_of_mem he
 
 end Perennial.EtcdGrove.mvcc

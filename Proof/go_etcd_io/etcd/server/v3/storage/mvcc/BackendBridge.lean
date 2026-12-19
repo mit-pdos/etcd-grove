@@ -960,13 +960,12 @@ theorem rt_keyWalk (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ fkRd γ P rv ∗ fkV γ true ⊢
-      ∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+      ⌜∀ e ∈ rtForEach rv keyBI, mvcc.bucketKeyOk e.1⌝ ∗
         mvcc.keyForEach (GoInterface.ok
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩)
-          (rtHeld γ P b rtx rv) es := by
+          (rtHeld γ P b rtx rv) (rtForEach rv keyBI) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt, #Hfk, #Hfv⟩
   ihave %Hwfv := fkRd_wf γ P rv $$ [$Hfv $Hfk]
-  iexists rtForEach rv keyBI
   isplitr
   · ipureintro
     intro e he
@@ -1149,6 +1148,55 @@ theorem bktEnts_length (m : BktData) : (bktEnts m).length = m.size := by
 theorem dget_bktOf (D : Data) (n k : GoString) : dget D n k = (bktOf D n).lookup k := by
   unfold dget bktOf
   cases D.lookup n <;> rfl
+
+/-- The Key bucket is append-only between compactions. All read-buffer
+keys are strictly above the committed keys, so UnsafeForEach skips no
+committed entry and its two passes form a single ordered walk. -/
+theorem rtForEach_key {P : BParams} (hP : bridgeParams P) {rv : RView}
+    (hR : rv.2.Wf) (hs : safeRv P rv) {m : Bucket} (hv : keyView (vData P rv) m) :
+    entsSorted (rtForEach rv keyBI) ∧
+    ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ m.lookup k = some v := by
+  let C := bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName
+  let R := bkOf rv.2.bks (W64 1)
+  have hk := hP.1
+  unfold BParams.has keyBI at hk
+  simp only at hk
+  have hsafe : ∀ k v, C.lookup k = some v → ∀ e ∈ R, strLt k e.1 := by
+    intro k v hc e he
+    exact hs _ _ hk (by rw [hP.2.2.2.1]; simp) k v e hc he
+  have hRsort : entsSorted R := by
+    unfold R bkOf
+    cases h : rv.2.bks.lookup (W64 1) with
+    | none => exact entsSorted_nil
+    | some es => exact hR _ es h
+  have hmiss : ∀ k v, C.lookup k = some v → k ∉ R.map Prod.fst := by
+    intro k v hc hm
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hm
+    exact go.goStringLt_irrefl _ (hsafe _ _ hc e he)
+  have heq : rtForEach rv keyBI = bktEnts C ++ R := by
+    change (bktEnts C).filter (fun e => decide (e.1 ∉ R.map Prod.fst)) ++ R = _
+    congr 1
+    apply List.filter_eq_self.mpr
+    intro e he
+    exact decide_eq_true (hmiss _ _ ((mem_bktEnts C e).mp he))
+  rw [heq]
+  constructor
+  · apply List.pairwise_append.mpr
+    exact ⟨bktEnts_sorted _, hRsort, fun a ha b hb =>
+      hsafe _ _ ((mem_bktEnts C a).mp ha) b hb⟩
+  · intro k v
+    have hm : m.lookup k = (lastVal R k).or (C.lookup k) := by
+      rw [← vOf_key hP hv k]
+      unfold vOf ovB
+      rw [hk, Option.bind_some, dget_bktOf]
+    rw [List.mem_append, mem_bktEnts, hm, ← lastVal_sorted hRsort]
+    simp only
+    cases hr : lastVal R k with
+    | none => simp
+    | some w =>
+      have hn : C.lookup k ≠ some v := fun hc =>
+        hmiss k v hc (List.mem_map.mpr ⟨(k, w), (lastVal_sorted hRsort k w).mp hr, rfl⟩)
+      simp [hn]
 
 /-- Two sorted windows, the first's keys below the second's, of a bucket whose entries are the
 second list's over the first's: the bucket's range. -/
@@ -3038,6 +3086,29 @@ theorem keyView_thin (γ : backend.BNames) (P : BParams) (rv : RView) (vd : back
     · rename_i hc
       simpa using hc
 
+/-- The entries lent to the hashing visitor are precisely the ordered
+physical bucket. Relate them to any coexisting share of the logical
+bucket before the reader gives up its transaction. -/
+theorem rtHeld_keyWalk {P : BParams} (hP : bridgeParams P) (γ : BNames) (b rtx : Loc)
+    (rv : RView) (q : Qp) (m : Bucket) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ bkView γ q m ⊢
+      rtHeld γ P b rtx rv ∗ bkView γ q m ∗
+      ∃ phys : Bucket, snapThin m phys (bkDel γ) ∗
+        ⌜entsSorted (rtForEach rv keyBI) ∧
+          ∀ k v, (k, v) ∈ rtForEach rv keyBI ↔ phys.lookup k = some v⌝ := by
+  unfold bkView
+  iintro ⟨Hh, %vd, Hv, %hvd⟩
+  icases rtHeld_view γ P b rtx rv q vd $$ [$Hh $Hv] with ⟨Hh, Hv, #Hth⟩
+  icases rtHeld_wf γ P b rtx rv $$ Hh with ⟨Hh, %hw⟩
+  icases rtHeld_safe γ P b rtx rv $$ Hh with ⟨Hh, %hs⟩
+  icases keyView_thin γ P rv vd m hvd $$ Hth with ⟨%phys, %hphys, #Hthin⟩
+  iframe Hh
+  isplitl [Hv]
+  · iexists vd; iframe Hv; ipureintro; exact hvd
+  iexists phys
+  iframe Hthin
+  ipureintro; exact rtForEach_key hP hw hs hphys
+
 /-- **`ConcurrentReadTx()` as mvcc's contract states it, over the thin view** (the bridge with the
 compaction's first read case): the snapshot is the physical `Key` bucket, thinned from the logical
 one by registered deletable keys (`keyView_thin`). -/
@@ -3834,8 +3905,18 @@ theorem isKeyBackendG_of_backendCI
       iunfold bkRT
       iframe Hrd Ho
     isplitr
-    · iapply rt_keyWalk hrFE hID hName hSafe hP γ W Pk b rt rtx rv (Pr := Pr)
-        $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hfv]
+    · iexists rtForEach rv keyBI
+      isplitr
+      · iapply rt_keyWalk hrFE hID hName hSafe hP γ W Pk b rt rtx rv (Pr := Pr)
+          $$ [$Hpkg $Hsch $Hb $Hrtf $Hfk $Hfv]
+      iunfold keyWalkView
+      iintro !> %q %m ⟨Hh, Hv⟩
+      icases rtHeld_keyWalk hP γ b rtx rv q m $$ [$Hh $Hv] with ⟨Hh, Hv, %phys, #Hth, %He⟩
+      iframe Hh Hv
+      iexists phys
+      isplitr
+      · imodintro; iexact Hth
+      ipureintro; exact He
     iintro !> %Φ'' !> Hh HΦ''
     wp_apply (hrRU γ P W Pk Pr b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
     iapply HΦ''

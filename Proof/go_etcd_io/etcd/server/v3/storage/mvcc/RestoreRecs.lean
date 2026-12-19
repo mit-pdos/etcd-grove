@@ -223,7 +223,7 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO }}) ∗
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO View Del }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗

@@ -118,6 +118,35 @@ theorem isBatchTxG_weaken {BL : Loc → backend.RView → IProp GF} {SD SD' : IP
   iintro !>
   iexact Hd
 
+/-- Changing the allowed deletions preserves the same visitor and the
+same physical bucket. Only the evidence for missing keys changes. -/
+theorem keyWalkTx_map (rt : GoInterfaceOk) (RT RO : IProp GF) (View : Qp → Bucket → IProp GF)
+    (Del Del' : GoString → IProp GF) :
+    keyWalkTx rt RT RO View Del ∗ □ (∀ m m', snapThin m m' Del -∗ ◇ snapThin m m' Del') ⊢
+      keyWalkTx rt RT RO View Del' := by
+  iintro ⟨#H, #Hd⟩
+  iunfold keyWalkTx at H
+  iunfold keyWalkTx
+  iintro !> %Φ !> Hpre HΦ
+  iapply H $$ Hpre
+  inext
+  iintro ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, #Hwalk, #Hv⟩, #HRU⟩
+  iapply HΦ
+  iexists Tok, RD
+  iframe Htok Ho Hback HRU
+  iexists es
+  iframe Hwalk
+  iunfold keyWalkView at Hv
+  iunfold keyWalkView
+  iintro !> %q %m Hpair
+  icases Hv $$ %q %m Hpair with ⟨Ht, Hm, %phys, Hth, %He⟩
+  iframe Ht Hm
+  iexists phys
+  isplitl [Hth]
+  · imod Hth
+    iapply Hd $$ %m %phys Hth
+  ipureintro; exact He
+
 /-- **The contract without compaction** (review round 14's F7; R4-4 with R5-3): a backend contract
 with compaction over `Del` is one without compaction (`¬ Cmp'`) over any `Del'` that `Del` implies,
 at any safe-range slots and right (`SR'`, `SRh'`, `MW'`: they occur only under `⌜Cmp⌝`). -/
@@ -134,7 +163,7 @@ theorem isKeyBackendG_weaken {BL : Loc → backend.RView → IProp GF} {RO : IPr
   iunfold isKeyBackendG
   icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, -, #Hbare⟩
   iexists bi
-  iframe Hfc Hsz Hszu Hwk Hbare
+  iframe Hfc Hsz Hszu Hbare
   isplitr
   · ipureintro; exact Hbi
   isplitr
@@ -174,6 +203,20 @@ theorem isKeyBackendG_weaken {BL : Loc → backend.RView → IProp GF} {RO : IPr
     iapply isBatchTxG_weaken bt View RT WT PutOk Del Del' W Wi Dep Cmp Cmp' P HF Rb Bt MW MW' HN hC
     isplitl
     · iexact Hb
+    iintro !>
+    iexact Hd
+  isplitr
+  · iintro !> %Φ !> Hpre HΦ
+    iapply Hwk $$ Hpre
+    inext
+    iintro %rt #Hw
+    iapply HΦ
+    iapply keyWalkTx_map rt RT RO View Del Del'
+    isplitl
+    · iexact Hw
+    iintro !> %m %phys Hth
+    imodintro
+    iapply snapThin_mono m phys Del Del' $$ [$Hth]
     iintro !>
     iexact Hd
   iintro !> %hc; exact (hC hc).elim
@@ -358,7 +401,7 @@ theorem isKeyBackendG_congrDel {BL : Loc → backend.RView → IProp GF} {RO : I
   iunfold isKeyBackendG
   icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp, #Hbare⟩
   iexists bi
-  iframe Hfc Hsz Hszu Hwk Hcmp Hbare
+  iframe Hfc Hsz Hszu Hcmp Hbare
   isplitr
   · ipureintro; exact Hbi
   isplitr
@@ -389,13 +432,26 @@ theorem isKeyBackendG_congrDel {BL : Loc → backend.RView → IProp GF} {RO : I
     · iexact Hs
     iintro !>
     iexact Hf
+  isplitr
+  · iintro !> %Φ !> Hpre HΦ
+    iapply Hbt $$ Hpre
+    inext
+    iintro %bt #Hb'
+    iapply HΦ
+    iapply isBatchTxG_congrDel bt View RT WT PutOk Del Del' W Wi Dep Cmp P HF Rb Bt MW HN
+    iframe Hb' Hf Hb
   iintro !> %Φ !> Hpre HΦ
-  iapply Hbt $$ Hpre
+  iapply Hwk $$ Hpre
   inext
-  iintro %bt #Hb'
+  iintro %rt #Hw
   iapply HΦ
-  iapply isBatchTxG_congrDel bt View RT WT PutOk Del Del' W Wi Dep Cmp P HF Rb Bt MW HN
-  iframe Hb' Hf Hb
+  iapply keyWalkTx_map rt RT RO View Del Del'
+  isplitl
+  · iexact Hw
+  iintro !> %m %phys Hth
+  iapply snapThin_congr m phys Del Del' $$ [$Hth]
+  iintro !>
+  iexact Hf
 
 end laws
 

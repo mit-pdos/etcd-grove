@@ -218,7 +218,7 @@ theorem mvcc.store.hashByRev.wp_proof
          (try wp_auto)
          iunfold mvcc.keyWalkTx at Hwalk
          -- `tx.RLock()`: the open share back at once
-         wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, %Hes, #Hfe⟩, #HRU⟩
+         wp_apply Hwalk $$ [$HrtR] as ⟨%Tok, %RD, Htok, Ho, #Hback, ⟨%es, ⟨%Hes, #Hfe⟩, #Hview⟩, #HRU⟩
          (try wp_auto)
          -- the slot left late (its index slot and the open share in the pool), then `s.mu.RUnlock()`
          ihave Hls : mvcc.lateSlot (γ.withPhys p) o $$ [HtiR Ho]
