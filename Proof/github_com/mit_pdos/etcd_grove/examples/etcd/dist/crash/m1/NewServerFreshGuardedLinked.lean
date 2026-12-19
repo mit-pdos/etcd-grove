@@ -2473,7 +2473,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- (per-type stage B2, r5 §3.2's row `lgMu`) `Start`'s counted stock of two (`srvServeBuilt`)
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, Hlgrs⟩
   -- (#99 boot5) the corruption checks' five (`srvCorruptRaw`)
-  icases replicate_takeN _ 5 _ (by omega) $$ Hlgrs with ⟨HlgK, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK1, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK2, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK3, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK4, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK5, Hlgrs⟩
   -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s (`srvLeaseLoopRes`)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgL, -⟩
   ipersist CorruptCheckTimeS
@@ -2644,11 +2648,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- a `bemu` slot, the compaction check's period
   ihave HCR : srvCorruptRaw s
       (Eguard : apply.AEnv etcdDistGF) dir
-      $$ [HlgK HbmK Hccr Hhst]
+      $$ [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
   · iunfold srvCorruptRaw
-    isplitl [HlgK HbmK Hccr Hhst]
+    isplitl [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
     · iexists cc, hst
-      iframe Hccr Hhst HlgK
+      iframe Hccr Hhst HlgK1 HlgK2 HlgK3 HlgK4 HlgK5
       isplitr
       · iexact corruptionChecker
       isplitr
