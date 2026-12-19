@@ -118,22 +118,22 @@ theorem featureGate.wp_proof
     ihave #H2 := H1 $$ []
     · ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
     iExactEq H2
-    congr 1
-    simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union]
+    try congr 1
+    try simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union]
   isplitl []
   · ihave #H1 := Hv $$ %go!"CompactHashCheck"
     ihave #H2 := H1 $$ []
     · ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
     iExactEq H2
-    congr 1
-    simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union]
+    try congr 1
+    try simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union]
     try word
   · ihave #H1 := Hv $$ %go!"LeaseCheckpoint"
     ihave #H2 := H1 $$ []
     · ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
     iExactEq H2
-    congr 1
-    simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union, serverGateKnown, serverFeatureSpecs, featuregate.spec]
+    try congr 1
+    try simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union, serverGateKnown, serverFeatureSpecs, featuregate.spec]
 
 end proof
 
