@@ -59,8 +59,8 @@ abbrev NewClients.spec : Prop :=
 /-- The maintenance workload dials each member separately. A successful construction also
 provides access to the maintenance API at that member. -/
 abbrev NewClients.maintSpec : Prop :=
-  ∀ (eps : GoSlice) (ep : GoString) (lg : Loc) (V : client.WEnv GF),
-  threadBound GF ≤ 2 ^ 30 → plainEndpoint ep → (∀ b ∈ ep, passthroughByteOk b) →
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (eps : GoSlice) (ep : GoString) (lg : Loc) (V : client.WEnv GF),
+  plainEndpoint ep → (∀ b ∈ ep, passthroughByteOk b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ [ep]) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))

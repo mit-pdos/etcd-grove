@@ -143,8 +143,8 @@ theorem NewClients.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
 theorem NewClients.wp_proofMaint (wp_New : clientv3.New.maintSpec (GF := GF) (hG := hG))
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
     NewClients.maintSpec (GF := GF) (hG := hG) := by
-  intro eps ep lg V Htb Hplain Hp
-  refine NewClients.wp_at wp_WithNoProxy eps [ep] lg V Htb (plainEndpoints_singleton ep Hplain)
+  intro Htb eps ep lg V Hplain Hp
+  refine NewClients.wp_at wp_WithNoProxy eps [ep] lg V (ThreadBoundLe.le (GF := GF) _) (plainEndpoints_singleton ep Hplain)
     (fun cl cfg => iprop(clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl [ep] cfg)) _
     (fun cfg => wp_New cfg [ep] V (fun _ => iprop(False))) ?_
   intro cl cfg

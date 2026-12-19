@@ -74,7 +74,8 @@ theorem newClient.wp_proofMaint
     (wp_NewClients : etcdstart.NewClients.maintSpec (GF := GF) (hG := hG)) :
     newClient.maintSpec (GF := GF) (hG := hG) := by
   intro eps ep V Htb Hpl Hp
-  exact newClient.wp_at wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Htb Hpl Hp)
+  haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
+  exact newClient.wp_at wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
 
 end proof
 

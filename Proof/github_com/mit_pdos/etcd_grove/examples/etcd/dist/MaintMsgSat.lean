@@ -79,7 +79,7 @@ omit package_sem in
 theorem pbDefragmentRequestT_wireLen_lt (m : DefragReqC) (hu : m.uf = []) :
     (pbDefragmentRequestT (GF := GF)).wireLen m < grpcMsgMax := by
   change defragReqSize m < grpcMsgMax
-  simp only [defragReqSize, hu, List.length_nil, grpcMsgMax]
+  simp only [defragReqSize, hu, List.length_nil]
   decide
 
 omit package_sem in
@@ -147,7 +147,8 @@ omit package_sem in
 theorem pbHashKVRequestT_wireLen_lt (m : HashKVReqC) (hu : m.uf = []) :
     (pbHashKVRequestT (GF := GF)).wireLen m < grpcMsgMax := by
   change hashKVReqSize m < grpcMsgMax
-  simp only [hashKVReqSize, hu, List.length_nil, grpcMsgMax]
+  simp only [hashKVReqSize, hu, List.length_nil]
+  refine Nat.lt_of_le_of_lt ?_ (show 11 < grpcMsgMax by decide)
   have := varSize_le m.revision
   omega
 
@@ -218,7 +219,8 @@ omit package_sem in
 theorem pbAlarmRequestT_wireLen_lt (m : AlarmReqC) (hu : m.uf = []) :
     (pbAlarmRequestT (GF := GF)).wireLen m < grpcMsgMax := by
   change alarmReqSize m < grpcMsgMax
-  simp only [alarmReqSize, hu, List.length_nil, grpcMsgMax]
+  simp only [alarmReqSize, hu, List.length_nil]
+  refine Nat.lt_of_le_of_lt ?_ (show 33 < grpcMsgMax by decide)
   have := varSize_le (W64 (sint.Z m.action))
   have := varSize_le m.memberID
   have := varSize_le (W64 (sint.Z m.alarm))
