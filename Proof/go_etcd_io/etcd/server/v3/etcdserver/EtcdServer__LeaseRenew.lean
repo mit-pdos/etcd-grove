@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseRenewAsPrimary
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
@@ -320,13 +321,15 @@ local macro "renew_forward" : tactic => `(tactic| (
     icases ownSlice_elem_acc (sint.Z j) u _ DFrac.discard urls Hj.1 Hu $$ Hurls with ⟨#Hue, -⟩
     (try wp_auto)
     -- `ttl, err := leasehttp.RenewHTTP(cctx, id, lurl, s.peerRt)`
-    wp_apply hHttp cctx _ id _ rt $$ [] as %ttl %herr Hh
-    · iframe #; isplitl []
-      · iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
-      isplitr
-      · ipureintro; exact Hrt
-      -- (lease 7(b)) the leader's peer URL, plain (`waitLeader`), and `/leases`
-      ipureintro; exact ⟨u, rfl, Hplain u (List.mem_of_getElem? Hu)⟩
+    -- (lease 7(b) Phase B) the leader's peer URL is `http://h`, `h` a grammar host of the raft protocol
+    -- (`waitLeader`'s `srvLeaderUrls`), and `/leases`
+    ihave ⟨%γn, -, #Hhosts⟩ := srvLeaderUrls_hosts _ urls $$ Hlurls
+    ihave ⟨%h, %Hh, #Hpa⟩ := Hhosts $$ %u %(List.mem_of_getElem? Hu)
+    obtain ⟨Hueq, Hhost⟩ := Hh
+    ihave #Hcde := v3rpc.ctxDoneErr_of_child $$ Hcctx
+    wp_apply (hHttp cctx _ id (u ++ go!"/leases") h rt _
+        (by rw [Hueq]; try exact List.append_assoc _ _ _) Hhost) $$ [] as %ttl %herr Hh
+    try (· iframe #)
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
     icases Hh with (%Hhn | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
@@ -520,10 +523,6 @@ theorem EtcdServer.LeaseRenew.wp_proof
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
-  iunfold transport.peerRtOk at Hrt
-  icases Hrt with ⟨%t0, %Hrt0, -⟩
-  have Hrt : ∃ t : Loc, rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ :=
-    ⟨t0, Hrt0⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []

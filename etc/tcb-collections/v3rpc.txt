@@ -33,7 +33,14 @@ axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 16066433940368317608
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 3361729816273762145
-axiom leasehttp.RenewHTTP.wp_proof 1376535665593505294
+axiom http.NewRequest_implOk 11564108168082660908
+axiom http.RespClose_implOk 3555361435916232639
+axiom http.WithContext_implOk 9217326003513082576
+axiom http.respReadAny_of_okP 5534293170983430919
+axiom http.respRead_implOk 12486469576511698227
+axiom httputil.GracefulClose.implOk 13320150639094925628
+axiom leasehttp.ClientDo.implOk 4659560664117553649
+axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom otelgrpc.NewServerHandler.implOk 3645132420392068841
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
@@ -201,15 +208,27 @@ opaque grpcProtoCodec
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.bodyFailedOpq
+opaque http.bodyReaderOpq
+opaque http.bodyStreamOpq
 opaque http.httpCliP
 opaque http.httpSrvP
+opaque http.muxOwn
 opaque http.netErrRaw
+opaque http.readErrOfRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
 opaque http.reqStreamRaw
 opaque http.respCloserRaw
+opaque http.respHdrsOpq
+opaque http.respReadAnyRaw
 opaque http.respReaderOpq
+opaque http.respWriterOpq
+opaque http.srvHandedRaw
+opaque http.srvReqCtxRaw
+opaque http.transportErrRaw
 opaque http.transportOkRaw
+opaque http.urlOf
 opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

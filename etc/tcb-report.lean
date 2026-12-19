@@ -175,7 +175,10 @@ the instance's type names; the class's recursors), or a raw `Expr.proj` of the c
 field's index. Such a constant is an errorf step unless it is the class's own (declared in
 Perennial's generated `fmt` module) or sanctioned
 (Perennial's `fmt.Errorf.wp_proof`: its post is some `Error()` string, its premise `ArgsWf`, no
-argument an error or with methods, so its statement is true of Go); a sanctioned constant's steps
+argument an error or with methods, so its statement is true of Go; and `fmt.Errorf.wp_proof_bytes`
+(`fmt.Errorf.spec_bytes`, `wp_proof`'s generalization with the contents of `[]byte`/`[]string`
+arguments lent; `wp_proof` is its instance with nothing lent): same post `errorfErr`, message by
+`SprintfOutB`, premise `argsOkB`; true of Go; coordinator-E #94 7857972676); a sanctioned constant's steps
 are not propagated. `etc/errorf-wrap-check.py` fails on a step outside its reviewed modules. -/
 
 def errorfCls : Name := `Perennial.fmt.Assumptions
@@ -184,13 +187,14 @@ def errorfImpl : Name := `Perennial.fmt.Errorf.impl
 def errorfRec : Name := errorfCls ++ `rec
 def errorfCasesOn : Name := errorfCls ++ `casesOn
 def errorfRecOn : Name := errorfCls ++ `recOn
-def errorfSanctionedName : Name := `Perennial.fmt.Errorf.wp_proof
+def errorfSanctionedNames : List Name :=
+  [`Perennial.fmt.Errorf.wp_proof, `Perennial.fmt.Errorf.wp_proof_bytes]
 
 @[inline] def isErrorfAtom (c : Name) : Bool :=
   c == errorfField || c == errorfImpl || c == errorfRec || c == errorfCasesOn || c == errorfRecOn
 
 @[inline] def isErrorfSanctioned (n : Name) : Bool :=
-  n == errorfSanctionedName
+  errorfSanctionedNames.contains n
 
 /-- The field's index among the class's fields (for a raw `Expr.proj`; none without the class:
 `etc/tcb-report.py --selftest`'s environment). -/
