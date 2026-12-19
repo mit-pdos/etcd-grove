@@ -135,7 +135,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     exact ⟨txnOpsL_eq m hchk.ops (-1) m.els (hops false), rfl, hesz⟩
   ihave HB : B ⟨txnOfIn m, true, true, true⟩ $$ [HB]
   · iExactEq HB
-    simp [TxnBuild.empty, TxnModel.empty, txnOfIn]
+    simp [TxnModel.empty, txnOfIn]
   (try wp_auto)
   wp_apply HCommit $$ %(⟨txnOfIn m, true, true, true⟩ : TxnBuild) %Q [Hlt HB Hupd]
     as %resp %err ⟨Hlt, Hout⟩
@@ -149,7 +149,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
     · iunfold txnUpd at Hupd
-      simp only [intuitionisticallyIf, Bool.false_eq_true]
+      simp only [intuitionisticallyIf]
       iexact Hupd
     ipureintro; rw [hW]; exact hsz
   (try wp_auto)
@@ -224,7 +224,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
         iexists σ
         iframe HQ Hy
         ipureintro
-        intro hns
+        refine ⟨by rw [← txnReadonly_pfx nsPfx]; exact Hr.1, fun hns => ?_⟩
         exact (txnRefusedAt_pfx pfxGood_nsPfx (viewOf_viewSt nsPfx σ hns) (txW m)).1 Hr
       · iright; iright; ileft
         ihave R := refusalOut_dupKey (GoInterface.ok ei) (txnArmNs Q ((txW m).pfx nsPfx)) $$ Hri HK Hd
