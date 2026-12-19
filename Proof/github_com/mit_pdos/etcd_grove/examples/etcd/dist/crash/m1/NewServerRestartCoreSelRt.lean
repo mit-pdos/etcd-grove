@@ -2187,7 +2187,11 @@ theorem NewServer.wp_proofRCoreSelRt
   -- (per-type stage B2, r5 §3.2's row `lgMu`) `Start`'s counted stock of two (`srvServeBuilt`)
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, Hlgrs⟩
   -- (#99 boot5) the corruption checks' five (`srvCorruptRaw`)
-  icases replicate_takeN _ 5 _ (by omega) $$ Hlgrs with ⟨HlgK, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK1, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK2, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK3, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK4, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK5, Hlgrs⟩
   -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s (`srvLeaseLoopRes`)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgL, -⟩
   ipersist CorruptCheckTimeS
@@ -2397,11 +2401,11 @@ theorem NewServer.wp_proofRCoreSelRt
   -- a `bemu` slot, the compaction check's period
   ihave HCR : srvCorruptRaw s
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (etcd_dist.Skel.rtMeta γ.cl tag γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) dir
-      $$ [HlgK HbmK Hccr Hhst]
+      $$ [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
   · iunfold srvCorruptRaw
-    isplitl [HlgK HbmK Hccr Hhst]
+    isplitl [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
     · iexists cc, hst
-      iframe Hccr Hhst HlgK
+      iframe Hccr Hhst HlgK1 HlgK2 HlgK3 HlgK4 HlgK5
       isplitr
       · iexact corruptionChecker
       isplitr
