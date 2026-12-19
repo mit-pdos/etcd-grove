@@ -187,6 +187,189 @@ theorem validL_obj (d : Nat) (V : List w8 → Prop) (hV : valScan d V) (hd : d +
   · simp only [scanF, hs]; rfl
   · rw [hs]; exact skipEnd_len _
 
+/-! ## The decoder: positions -/
+
+theorem dAt_at {bs X : List w8} {i : Nat} {c : w8} (h : bs.drop i = c :: X) (hc : spB c = false) :
+    dAt bs i = some (i, c) := membership.jAt_at h hc
+
+theorem dNext_at {bs X : List w8} {k : Nat} {c : w8} (h : bs.drop k = c :: X) (hc : spB c = false) :
+    dNext bs k = some (decide (c = W8 44), k + 1) := membership.jNext_at h hc
+
+theorem dEmpty_at {bs X : List w8} {j : Nat} {o c : w8} (h : bs.drop j = o :: c :: X)
+    (hc : spB c = false) :
+    dEmpty bs j = some (if c = W8 93 ∨ c = W8 125 then (true, j + 2) else (false, j + 1)) :=
+  membership.jEmpty_at h hc
+
+theorem dMem_at {bs X : List w8} {k : Nat} (key : List w8) {c : w8}
+    (h : bs.drop k = membership.jquoted key ++ 58#8 :: c :: X) (hk : membership.plainStr key)
+    (hc : spB c = false) : dMem bs k = some (key, k + key.length + 3) :=
+  membership.jMem_at key h hk hc
+
+theorem dEnd_at {bs V X : List w8} {j : Nat} (h : bs.drop j = V ++ X) (hne : V ≠ [])
+    (hv : scanL (V ++ X) true = (0, V.length)) : dEnd bs j = some (j + V.length) :=
+  membership.jEnd_at h hne hv
+
+/-- `Int` at a signed integer's digits, then a byte that ends it. -/
+theorem jInt_at {bs X : List w8} {i : Nat} (x : w64) {c : w8} (h : bs.drop i = decI64 x ++ c :: X)
+    (hc : numEnd c) : etcdserverpb.jInt bs i = some (x, W64 0, i + (decI64 x).length) := by
+  obtain ⟨d, t, hD, hds⟩ := hkvJ.decI64_head x
+  have h' : bs.drop i = d :: (t ++ c :: X) := by rw [h, hD]; rfl
+  have ha : dAt bs i = some (i, d) := dAt_at h' hds
+  have hsc : scanL (decI64 x ++ c :: X) true = (0, (decI64 x).length) := hkvJ.scanL_decI64 x c X hc
+  have he : dEnd bs i = some (i + (decI64 x).length) := dEnd_at h (hkvJ.decI64_ne_nil x) hsc
+  unfold etcdserverpb.jInt
+  rw [ha]; dsimp only; rw [he]
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq]
+  rw [h, hsc]
+  simp only [List.take_left']
+  rw [hkvJ.intRes_decI64 x d (by rw [hD]; rfl)]
+  and_intros <;> first | trivial | rfl | word
+
+/-- `Uint` (bound `mx`) at a natural number's digits, then a byte that ends it. -/
+theorem jUint_at {bs X : List w8} {i : Nat} (n mx : Nat) {c : w8} (h : bs.drop i = decN n ++ c :: X)
+    (hc : numEnd c) (hn : n ≤ mx) :
+    etcdserverpb.jUint bs i mx = some (W64 (n : Int), W64 0, i + (decN n).length) := by
+  obtain ⟨d, ds, hdn⟩ : ∃ d ds, decN n = d :: ds := by
+    cases h' : decN n with
+    | nil => exact absurd h' (decN_ne_nil _)
+    | cons d ds => exact ⟨d, ds, rfl⟩
+  have hdd : isDig d = true := decN_digits _ d (by rw [hdn]; simp)
+  have h' : bs.drop i = d :: (ds ++ c :: X) := by rw [h, hdn]; rfl
+  have ha := dAt_at h' (isDig_ne d hdd).1
+  have hsc : scanL (decN n ++ c :: X) true = (0, (decN n).length) := scanL_num _ c X hc
+  have he := dEnd_at h (decN_ne_nil _) hsc
+  have hd110 : d ≠ W8 110 := by
+    intro e; subst e; exact absurd hdd (by decide)
+  have hr : uintRes d ((bs.drop i).take (scanL (bs.drop i) true).2) mx = (n, 0) := by
+    rw [h, hsc]
+    simp only [List.take_left']
+    have hdt : digitsT (decN n) mx = some n := by
+      simp only [digitsT]
+      rw [if_pos ⟨decN_ne_nil _, decN_digits _, by rw [valD_decN]; exact hn⟩, valD_decN]
+    simp only [uintRes, hd110, hdd, hdt, ↓reduceIte]
+  unfold etcdserverpb.jUint
+  rw [ha]
+  dsimp only
+  rw [he]
+  simp only [Option.map_some]
+  rw [hr]
+  rfl
+
+/-! ## The decoder: an object -/
+
+/-- The members `ms` decode in `mem`, each by `step` on its key: plain keys, values starting with a
+non-space byte, and each value at any index, followed by `,` or `}`, decoded by `mem` to `step`. -/
+def decOk {S : Type} (mem : List w8 → Nat → List w8 → S → Option (S × Nat)) (bs : List w8)
+    (step : List w8 → S → S) (ms : List (List w8 × List w8)) : Prop :=
+  ∀ m ∈ ms, membership.plainStr m.1 ∧ (∃ c t, m.2 = c :: t ∧ spB c = false) ∧
+    ∀ (j : Nat) (X : List w8) (st : S), bs.drop j = m.2 ++ X → (∃ c r, X = c :: r ∧ sepOk c) →
+      mem bs j m.1 st = some (step m.1 st, j + m.2.length)
+
+theorem sepOk_sp {c : w8} (h : sepOk c) : spB c = false := by
+  rcases h with rfl | rfl <;> decide
+
+theorem fields_len (ms : List (List w8 × List w8)) : ms.length ≤ (hkvJFields false ms).length := by
+  induction ms with
+  | nil => simp [hkvJFields]
+  | cons m ms ih => rw [fields_cons_false]; simp; omega
+
+theorem loop_jobj {S : Type} (mem : List w8 → Nat → List w8 → S → Option (S × Nat)) (bs R : List w8)
+    (step : List w8 → S → S) :
+    ∀ (ms : List (List w8 × List w8)) (m : List w8 × List w8) (k f : Nat) (st : S),
+    bs.drop k = hkvJMember m.1 m.2 ++ (hkvJFields false ms ++ 125#8 :: R) →
+    ms.length < f → decOk mem bs step (m :: ms) →
+    etcdserverpb.objLoop mem bs f k st =
+      some ((m :: ms).foldl (fun s m => step m.1 s) st,
+        k + (hkvJMember m.1 m.2).length + (hkvJFields false ms).length + 1) := by
+  intro ms
+  induction ms with
+  | nil =>
+    intro m k f st h hf hok
+    obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    obtain ⟨hk, ⟨c0, t0, hv, hc0⟩, hmem⟩ := hok m (by simp)
+    have h1 : bs.drop k = membership.jquoted m.1 ++ 58#8 :: c0 :: (t0 ++ hkvJFields false [] ++ 125#8 :: R) := by
+      rw [h, member_eq, hv]; simp
+    have hm := dMem_at m.1 h1 hk hc0
+    have h2 : bs.drop (k + m.1.length + 3) = m.2 ++ (hkvJFields false [] ++ 125#8 :: R) := by
+      have := membership.drop_app (A := membership.jquoted m.1 ++ [58#8]) (i := k)
+        (X := m.2 ++ (hkvJFields false [] ++ 125#8 :: R)) (by rw [h, member_eq]; simp)
+      simpa [membership.jquoted, Nat.add_assoc] using this
+    have hmm := hmem (k + m.1.length + 3) _ st h2 ⟨_, _, rfl, Or.inr rfl⟩
+    have h3 : bs.drop (k + m.1.length + 3 + m.2.length) = 125#8 :: R := by
+      have := membership.drop_app h2; simpa [hkvJFields] using this
+    have hn := dNext_at h3 (by decide)
+    simp only [etcdserverpb.objLoop, hm, hmm, hn]
+    simp only [show decide ((125#8 : w8) = W8 44) = false by decide, Bool.false_eq_true, ↓reduceIte,
+      List.foldl_cons, List.foldl_nil, Option.some.injEq, Prod.mk.injEq, true_and]
+    simp [member_len, hkvJFields]; omega
+  | cons m' ms ih =>
+    intro m k f st h hf hok
+    obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
+    obtain ⟨hk, ⟨c0, t0, hv, hc0⟩, hmem⟩ := hok m (by simp)
+    have h1 : bs.drop k = membership.jquoted m.1 ++ 58#8 :: c0 ::
+        (t0 ++ hkvJFields false (m' :: ms) ++ 125#8 :: R) := by
+      rw [h, member_eq, hv]; simp
+    have hm := dMem_at m.1 h1 hk hc0
+    have h2 : bs.drop (k + m.1.length + 3) = m.2 ++ (hkvJFields false (m' :: ms) ++ 125#8 :: R) := by
+      have := membership.drop_app (A := membership.jquoted m.1 ++ [58#8]) (i := k)
+        (X := m.2 ++ (hkvJFields false (m' :: ms) ++ 125#8 :: R)) (by rw [h, member_eq]; simp)
+      simpa [membership.jquoted, Nat.add_assoc] using this
+    have hmm := hmem (k + m.1.length + 3) _ st h2
+      ⟨_, _, by rw [fields_cons_false]; rfl, Or.inl rfl⟩
+    have h3 : bs.drop (k + m.1.length + 3 + m.2.length) =
+        44#8 :: (hkvJMember m'.1 m'.2 ++ (hkvJFields false ms ++ 125#8 :: R)) := by
+      have := membership.drop_app h2; rw [this, fields_cons_false]; simp
+    have hn := dNext_at h3 (by decide)
+    have h4 : bs.drop (k + m.1.length + 3 + m.2.length + 1) =
+        hkvJMember m'.1 m'.2 ++ (hkvJFields false ms ++ 125#8 :: R) := by
+      have := membership.drop_app (A := [44#8]) h3
+      simp only [List.length_singleton] at this
+      rw [this]; simp [hkvJMember]
+    have hrec := ih m' _ f' (step m.1 st) h4 (by simp only [List.length_cons] at hf; omega)
+      (fun q hq => hok q (List.mem_cons_of_mem _ hq))
+    simp only [etcdserverpb.objLoop, hm, hmm, hn]
+    simp only [show decide ((44#8 : w8) = W8 44) = true by decide, ↓reduceIte, hrec]
+    simp only [List.foldl_cons, Option.some.injEq, Prod.mk.injEq, true_and]
+    rw [fields_cons_false]; simp [member_len]; omega
+
+/-- **The generated object decoder on an object of plain keys**, each member decoded by `step`. -/
+theorem objDec_jobj {S : Type} (mem : List w8 → Nat → List w8 → S → Option (S × Nat))
+    (setErr : S → S) (bs R : List w8) (i : Nat) (st : S) (step : List w8 → S → S)
+    (ms : List (List w8 × List w8)) (h : bs.drop i = hkvJObj ms ++ R) (hok : decOk mem bs step ms) :
+    etcdserverpb.objDec mem setErr bs i st =
+      some (ms.foldl (fun s m => step m.1 s) st, i + (hkvJObj ms).length) := by
+  have hlen : i + (hkvJObj ms).length ≤ bs.length := by
+    have e1 := congrArg List.length h
+    rw [List.length_drop, List.length_append] at e1
+    have : 0 < (hkvJObj ms).length := by rw [hkvJObj_fields]; simp
+    omega
+  rw [hkvJObj_fields] at h hlen ⊢
+  unfold etcdserverpb.objDec
+  cases ms with
+  | nil =>
+    have h0 : bs.drop i = W8 123 :: W8 125 :: R := by rw [h]; rfl
+    rw [dAt_at h0 (by decide)]
+    dsimp only
+    rw [if_neg (by decide), if_neg (by decide), dEmpty_at h0 (by decide)]
+    simp [hkvJFields]
+  | cons m ms =>
+    obtain ⟨hk, -, -⟩ := hok m (by simp)
+    have h0 : bs.drop i = W8 123 :: W8 34 :: (m.1 ++ W8 34 :: W8 58 :: (m.2 ++
+        (hkvJFields false ms ++ 125#8 :: R))) := by
+      rw [h, fields_cons_true]; simp [hkvJMember]
+    rw [dAt_at h0 (by decide)]
+    dsimp only
+    rw [if_neg (by decide), if_neg (by decide), dEmpty_at h0 (by decide)]
+    simp only [show ¬ ((W8 34 : w8) = W8 93 ∨ (W8 34 : w8) = W8 125) by decide, ↓reduceIte]
+    have h1 : bs.drop (i + 1) = hkvJMember m.1 m.2 ++ (hkvJFields false ms ++ 125#8 :: R) := by
+      have := membership.drop_app (A := [W8 123]) (i := i) (by rw [h0]; rfl)
+      simp only [List.length_singleton] at this
+      rw [this]; simp [hkvJMember]
+    have hfl := fields_len ms
+    rw [loop_jobj mem bs R step ms m (i + 1) (bs.length + 1) st h1
+      (by rw [fields_cons_true] at hlen; simp [member_len] at hlen; omega) hok]
+    rw [fields_cons_true]; simp [member_len]; omega
+
 end hkvR
 
 end EtcdGrove
