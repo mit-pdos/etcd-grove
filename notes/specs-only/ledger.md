@@ -62470,3 +62470,12 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   Sync. Its failure propagates through the nonblocking backend path.
 - **Change.** Retain the concrete fdatasync errno in the new rule.
   Keep the old rule by projecting its formatting evidence.
+
+### 2026-12-19, #98, keep the original cause in defrag copy failures (zeldovich-codex-1)
+
+- **Specs.** defragdb, defragdbAndTrackLastKeys, catchUpDefrag.
+- **Defect.** Mere formatting evidence cannot justify the comparison
+  with context errors in the Maintenance handler.
+- **Change.** Carry storageErr on failures using the stronger bbolt
+  Begin, Commit, Put and Sync specs, preserving the copy and cleanup
+  resources and both successful postconditions.
