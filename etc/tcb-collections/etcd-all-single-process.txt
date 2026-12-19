@@ -63,7 +63,7 @@ axiom http.CloseIdleConnections_implOk 8726715961071560642
 axiom http.Error_implOk 10644262903027784340
 axiom http.Flush_implOk 9439776069645015378
 axiom http.Handle_implOk 9865363151752330483
-axiom http.NewRequest_implOk 7914634536794086630
+axiom http.NewRequest_implOk 11564108168082660908
 axiom http.NewServeMux_implOk 17315587509205228535
 axiom http.ReadAll_any_okP 16867656804290867841
 axiom http.ReadAll_ok 18092042108982818835
