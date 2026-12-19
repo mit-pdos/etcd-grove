@@ -48,7 +48,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace CorruptionCheck
 
-open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -160,6 +160,31 @@ peers are asked at positive revisions (`hasherPeerOk`), and the stored hash of a
 `0` is never checked. -/
 def latestP (cm : Loc) (q : Qp) : IProp GF :=
   iprop(∃ v : w64, (structFieldRef corruptionChecker go!"latestRevisionChecked" cm) ↦{DFrac.own q} v ∗ ⌜0 ≤ sint.Z v⌝)
+
+/-- `latestP` is fractional (for `sync.init_RWMutex`): the parts' values agree. -/
+instance latestP_fractional (cm : Loc) : Fractional (latestP (GF := GF) cm) where
+  fractional p q := by
+    have hpt : ∀ (v : w64),
+        ((structFieldRef corruptionChecker go!"latestRevisionChecked" cm) ↦{DFrac.own (p + q)} v :
+          IProp GF) ⊣⊢
+        (structFieldRef corruptionChecker go!"latestRevisionChecked" cm) ↦{DFrac.own p} v ∗
+          (structFieldRef corruptionChecker go!"latestRevisionChecked" cm) ↦{DFrac.own q} v :=
+      fun v => (fractional_of_dfractional (fun dq => typedPointsto (GF := GF)
+        (structFieldRef corruptionChecker go!"latestRevisionChecked" cm) v dq)).fractional p q
+    unfold latestP
+    constructor
+    · iintro ⟨%v, Hp, %hv⟩
+      icases (hpt v).1 $$ Hp with ⟨H1, H2⟩
+      isplitl [H1]
+      · iexists v; iframe H1; ipureintro; exact hv
+      · iexists v; iframe H2; ipureintro; exact hv
+    · iintro ⟨⟨%v, H1, %hv⟩, ⟨%v', H2, -⟩⟩
+      icombine H1 H2 gives %Hag
+      subst Hag
+      iexists v
+      isplitl [H1 H2]
+      · iapply (hpt v).2; iframe H1 H2
+      ipureintro; exact hv
 
 /-- **A corruption checker `cm` of hasher `hz`** (persistent): its logger and hasher (read-only),
 and the guard of its `mux` over `latestP`. A writer (`handleConsistentHash`) needs only the guard; a

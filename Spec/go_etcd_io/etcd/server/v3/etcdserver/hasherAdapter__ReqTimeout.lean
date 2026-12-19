@@ -31,7 +31,7 @@ abbrev hasherAdapter.ReqTimeout.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvCfgFieldAddr h.EtcdServer' go!"ElectionTicks" ↦□ et ∗
       srvCfgFieldAddr h.EtcdServer' go!"TickMs" ↦□ tm }}
-    (App (Val (#h @!! hasherAdapter.ty @!! go!"ReqTimeout")) (Val #()))
+    (App (Val (h @!! hasherAdapter.ty @!! go!"ReqTimeout")) (Val #()))
   {{ (d : time.Duration), RET #d; True }}
 
 end spec
