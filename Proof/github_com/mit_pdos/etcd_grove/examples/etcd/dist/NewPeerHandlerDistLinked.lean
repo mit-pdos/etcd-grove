@@ -5,8 +5,8 @@ interim trust-boundary axiom `NewPeerHandler_dist.wp_proof`). Composes `NewPeerH
 with all proved peer routes:
 * raft (`EtcdServer.wp_RaftHandler`);
 * lease (`EtcdServer.wp_LeaseHandler`);
-* `/members/hashkv` (`EtcdServer.HashKVHandler.wp_proof` over `mvcc.api.mvccApi_hashByRev_law_holds`,
-  backed by proved `mvcc.store.wp_hashByRev`);
+* `/members/hashkv` (`EtcdServer.HashKVHandler.wp_proof` over the sampled `HashByRev` contract,
+  `mvcc.api.{store,watchableStore}.HashStorage.wp_linked_answer`; #99, 2026-12-19);
 * `/downgrade/enabled` (`EtcdServer.wp_DowngradeEnabledHandler`);
 * `/members` (`etcdhttp.peerMembersHandler.ServeHTTP.wp_proof` over `encoding.json.encRepModel`);
 * `/members/promote/` (excluded at `raftProto.req` via `raftNoPromote`, `etcdhttp.promoteRouteOk_raft`);
@@ -33,7 +33,8 @@ public import Proof.encoding.json.Results
 public import Proof.encoding.json.EncoderModel
 public import Proof.encoding.json.Codec.NewEncoder
 public import Proof.encoding.json.Codec.Encoder__Encode_resp
-public import Proof.encoding.json.MarshalHashKVResponsePtr
+public import Proof.encoding.json.MarshalHashKVResponsePtrBytes
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
 public import Proof.encoding.json.MarshalVersionsPtr
 
 @[expose] public section
@@ -69,8 +70,8 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
     etcdhttp.newPeerHandler.wp_proof http.NewServeMux_ok http.Handle_ok http.HandleFunc_ok
       http.mux_handlerOk_ok (fun H => http.NotFound.wp_proof H (http.Error_ok H))
       EtcdServer.wp_Cluster
-  have hMarHKV : encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
-    encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp
+  have hMarHKV : encoding.json.MarshalHashKVResponsePtr.specBytes (GF := GF) (hG := hG) :=
+    encoding.json.MarshalHashKVResponsePtr.wp_proofBytes _root_.Perennial.encoding.json.Marshal.wp
       etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
   have hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG) :=
     EtcdServer.HashKVHandler.wp_proof EtcdServer.wp_Logger
@@ -78,7 +79,8 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
         http.Error_ok http.respWrite_ok http.bodyRead_ok http.ReadAll_ok http.ReqBodyClose_ok
         membership.RaftCluster.wp_ID types.ID.wp_String EtcdServer.wp_Cluster EtcdServer.wp_KV
         encoding.json.wp_UnmarshalHashKVRequestPtr hMarHKV zap.Logger.wp_Warn zap.wp_Error
-        zap.wp_Int64 mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_hashByRev_law_holds)
+        zap.wp_Int64 mvcc.api.mvccApi_shapes_law mvcc.api.store.HashStorage.wp_linked_answer
+        mvcc.api.watchableStore.HashStorage.wp_linked_answer)
   have hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk :=
     etcdhttp.peerMembersHandler.ServeHTTP.wp_proof hAllow http.RespHeader_ok http.HeaderSet_ok
       http.Error_ok membership.RaftCluster.wp_ID types.ID.wp_String membership.RaftCluster.wp_Members

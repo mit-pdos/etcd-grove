@@ -154,7 +154,7 @@ local macro "stream_rest" : tactic => `(tactic| (
           · imodintro
             iapply raftProto_resp_stream_200 Rh R γk _
               ⟨Hpath ▸ streamPath_ne_raft _ _, Hpath ▸ streamPath_ne_snap _ _,
-                Hpath ▸ streamPath_ne_leaseInternal _ _⟩ $$ Hreg
+                Hpath ▸ streamPath_ne_leaseInternal _ _, Hnk⟩ $$ Hreg
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]
@@ -238,6 +238,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
   have Hnm : R.path ≠ membersPath := streamPfx_ne_members _ Hpfx
+  have Hnk : R.path ≠ raftHkvPath := streamPfx_ne_hkv _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold streamHandlerOk at Hh

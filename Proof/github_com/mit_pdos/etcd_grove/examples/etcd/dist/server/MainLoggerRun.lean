@@ -28,6 +28,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVTrivialSrc
 
 @[expose] public section
 
@@ -133,7 +134,14 @@ theorem MainLogger.wp_runC
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
     (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
-    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
+    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ)
+    -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
+    -- implying the network's `hkv` claim (default: `γn` is `memberNet …`, which claims nothing), and its source at
+    -- every started member (default: `hkvAnsSrc_trivial`)
+    (Hk : HkvAns GF := fun _ _ => iprop(True))
+    (HγnHk : ∀ (R : http.HReq) (w : List w8), hkvBodyOk Hk R w ⊢ γn.hkv R w := by hkv_tie_trivial)
+    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames), srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk :=
+      by hkv_src_trivial) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
@@ -248,8 +256,13 @@ theorem MainLogger.wp_runC
         wp_apply (wp_CorruptionChecker srv (GoInterface.ok cc)) $$ []
         · iframe #
         (try wp_auto)
-        wp_apply Hict $$ [HRic] as %e ⟨%He, HRic⟩
-        · iexact HRic
+        -- (#99 boot7) the check lends the main thread's level 0 (held here: before `Start`, `NewServer` gave
+        -- the thread token back), the storage lock's reader slot
+        icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, Htf⟩
+        wp_apply Hict $$ [H0 HRic] as %e ⟨%He, H0, HRic⟩
+        · iframe H0 HRic
+        ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [H0 Htf]
+        · iframe H0 Htf
         iapply fupd_wp
         imod HQic $$ HRic with Hmb
         imodintro
@@ -288,8 +301,9 @@ theorem MainLogger.wp_runC
   icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
+  ihave #Hsrc := hSrc srv Er ρr $$ Hpso
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
-      (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+      (by rw [Hγndir]; exact Hdir) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr
@@ -298,7 +312,9 @@ theorem MainLogger.wp_runC
     · iexact Hreq
     isplitr
     · iexact Hpso
-    iexact Hlg
+    isplitl [Hlg]
+    · iexact Hlg
+    iexact Hsrc
   ihave Hup := Hup $$ Hlg
   (try wp_auto)
   wp_apply wp_fork $$ [Hsr Hlo Hh]

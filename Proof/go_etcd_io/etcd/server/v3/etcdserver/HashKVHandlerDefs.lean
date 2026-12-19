@@ -9,7 +9,7 @@ the address's protocol. No trusted text: definitions and proved lemmas.
   (`X-Etcd-Cluster-ID`, `Content-Type`), and that the protocol does not stream a request's body there.
   No `500`: the handler's `500` answers a `json.Marshal` error, and `json.Marshal` of a
   `*HashKVResponse` returns none (`MarshalHashKVResponsePtr.spec`). `hkvProtoOk_raft`: the raft member's
-  protocol (`raftProto`) admits it.
+  protocol (`raftProto`) admits it when its network claims nothing of a `200` there (`γn.hkv` trivial).
 * `hkvSrvOk s γ`, `hkvHandlerOk s γ h`: the server's fields the handler reads (its cluster and its
   KV, an mvcc store of names `γ`), and the handler `h` of the server `s`.
 -/
@@ -74,35 +74,54 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The raft member's protocol admits the hashKV handler's answers**: at `hkvPath` (neither
-`/raft`, the snapshot path, `/members`, `/leases/internal`, nor under the stream prefix) every status
-but `403`, `410` is admitted, no request is streamed, and the handler's headers carry no
-`X-Server-Version` (`verHdrOk`). -/
-theorem hkvProtoOk_raft (Rh : RaftHttp GF) : hkvProtoOk (raftProto Rh) := by
+/-- The hashKV handler's path is the raft protocol's (`raftHkvPath`). -/
+theorem hkvPath_eq_raft : hkvPath = raftHkvPath := rfl
+
+/-- **An answer at `hkvPath` of a status other than `403`, `410`** is in the raft member's protocol, given the
+network's `hkv` claim of its body when it is a `200` (#99, helper "http", 2026-12-19): `hkvPath` is neither `/raft`,
+the snapshot path, `/members`, `/leases/internal`, nor under the stream prefix. -/
+theorem raftProto_resp_hkvAt (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hp : R.path = hkvPath) (h403 : st ≠ W64 403) (h410 : st ≠ W64 410) :
+    (⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ (raftProto Rh).resp R γk st w := by
+  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
+  iintro #Hk
+  isplitr
+  · ipureintro
+    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_⟩
+    · exfalso
+      have h2 := hm.2
+      rw [hp] at h2
+      revert h2; unfold membersPath hkvPath; decide
+    · exfalso
+      have h2 := hm.2.1
+      rw [hp] at h2
+      revert h2; unfold leaseInternalPath hkvPath; decide
+  isplitr
+  · iintro %h
+    exfalso
+    have h2 := h.2
+    rw [hp] at h2
+    revert h2; unfold streamPfx hkvPath; decide
+  · iintro %h
+    iapply Hk
+    ipureintro; exact h.2
+
+/-- **The raft member's protocol admits the hashKV handler's answers** when the network claims nothing of a
+`200` there (`γn.hkv` trivial, as `netNames_alloc`'s; #99, 2026-12-19: was of every network, before `raftProto`
+carried the `hkv` clause): at `hkvPath` every status but `403`, `410` is admitted, no request is streamed, and the
+handler's headers carry no `X-Server-Version` (`verHdrOk`). A network whose `hkv` is the cluster's answer contract
+admits the handler's content answers instead (`hkvProtoOkC_raft`). -/
+theorem hkvProtoOk_raft (Rh : RaftHttp GF) (htriv : ∀ R w, ⊢ Rh.γn.hkv R w) : hkvProtoOk (raftProto Rh) := by
   refine ⟨⟨fun R γk st w hp hst => ?_, fun R hs hp hk => ?_⟩, fun R hp hs => ?_⟩
   · have h403 : st ≠ W64 403 := by
       intro h; subst h; simp at hst
     have h410 : st ≠ W64 410 := by
       intro h; subst h; simp at hst
-    show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-    iintro
-    isplitr
-    · ipureintro
-      refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_⟩
-      · exfalso
-        have h2 := hm.2
-        rw [hp] at h2
-        revert h2; unfold membersPath hkvPath; decide
-      · exfalso
-        have h2 := hm.2.1
-        rw [hp] at h2
-        revert h2; unfold leaseInternalPath hkvPath; decide
-    · iintro %h
-      exfalso
-      have h2 := h.2
-      rw [hp] at h2
-      revert h2; unfold streamPfx hkvPath; decide
+    iapply (raftProto_resp_hkvAt Rh R γk st w hp h403 h410)
+    iintro %_ !>
+    iapply (htriv R w)
   · show verHdrOk hs
     left
     apply hdrGet_absent

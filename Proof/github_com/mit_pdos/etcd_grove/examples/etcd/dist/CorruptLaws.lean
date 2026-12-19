@@ -21,6 +21,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
 
 @[expose] public section
 
@@ -67,6 +68,39 @@ theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF))
   iframe Hpkg Hcci Hprt Hai Hsi
   iintro %U %hU
   iapply (hPe dir γ γk U hU)
+
+/-- **The KV invariants of `NewServer`'s first-start row give the hash storage's store invariant** (#99 boot7,
+2026-12-20; as walx's `hashStoreInv_of_kvInvsC`, for the mode-generic row `srvBuiltG`'s `srvKVInvsU`). -/
+theorem hashStoreInv_of_kvInvsU (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (hc : apply.chainCompacts γr.kv.ch0 = true) :
+    srvKVInvsU s E γr ⊢ hashStoreInv E.kv E.γ γr E.γs := by
+  iintro H
+  iunfold srvKVInvsU at H
+  icases H with ⟨H, -, -⟩
+  iunfold srvKVInvs at H
+  icases H with ⟨-, -, -, -, #Hstore, %hcp, %hnx, -⟩
+  unfold hashStoreInv
+  isplitr
+  · rw [srvApi.kvStoreInv_eq, show srvApi.kvNx (GF := GF) γr = E.Nx from hnx.symm,
+      show srvApi.crevOk (GF := GF) γr = E.Cp from hcp.2.symm]
+    iexact Hstore
+  ipureintro; exact hc
+
+/-- **`srvBuiltG`'s storage clause** (kept; #99 boot7): `NewServer`'s first-start row (`MainLogger`'s) holds the
+applied invariant and the KV invariants persistently. -/
+theorem srvBuiltG_storage {s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW}
+    (hc : apply.chainCompacts γr.kv.ch0 = true) :
+    srvBuiltG (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ⊢
+      srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗
+      □ (srvAppliedInvM s E γr ∗ hashStoreInv E.kv E.γ γr E.γs) := by
+  apply BI.persistent_entails_left
+  iintro H
+  iunfold srvBuiltG at H
+  icases H with ⟨-, -, -, -, -, -, -, -, #Hai, #Hkvi, -⟩
+  imodintro
+  iframe Hai
+  iapply (hashStoreInv_of_kvInvsU s E γr hc)
+  iexact Hkvi
 
 /-- **The running monitors' configuration at a first start** (see the file header). -/
 theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))

@@ -103,7 +103,10 @@ theorem MainLogger.wp_proof
     (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
     (hEx : existBefore.fresh.law (GF := GF) (hG := hG))
-    (hCL : CorruptionCheck.corruptLinks.law (GF := GF) (hG := hG)) :
+    (hCL : CorruptionCheck.corruptLinks.law (GF := GF) (hG := hG))
+    -- (#99, helper "http", 2026-12-19) mvcc's `persistent.law`, for the peer hashKV route's interim answer source
+    -- (`hkvAnsSrc_trivial`)
+    (hMvccP : mvcc.api.persistent.law (GF := GF) := by exact mvcc.api.mvccApi_persistent_law_holds) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -237,7 +240,8 @@ theorem MainLogger.wp_proof
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
-        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
+        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe
+        (hSrc := fun s E ρ => hkvAnsSrc_trivial hMvccP s E ρ))
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
     · isplitr
       · iexact Hpkg
@@ -403,6 +407,10 @@ theorem MainLogger.wp_proof
       subst Herr
       obtain ⟨HEa, -, HEam, HEl⟩ := HE
       -- `NewServer`'s post as `memberBuilt` (as `etcdstart.newServerMode`)
+      -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row
+      have hcc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hch']; rfl
+      icases CorruptionCheck.srvBuiltG_storage hcc $$ Hbuilt with ⟨Hbuilt, #Hst⟩
+      icases Hst with ⟨#Hai, #Hsi⟩
       ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _
           (2 ^ 48 - 1) $$ [Hbuilt Hgap]
       · iframe
@@ -412,7 +420,7 @@ theorem MainLogger.wp_proof
       -- member's names those of the cluster's history (`memberBoot`'s, `ClusterOk`'s)
       have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
         ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2.1 hCL.2.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
           (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
@@ -420,6 +428,8 @@ theorem MainLogger.wp_proof
         isplitr; · iexact Pesrv
         isplitr; · iexact Hcci
         isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
+        isplitr; · iexact Hai
+        isplitr; · imodintro; iexact Hsi
         iframe #
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
@@ -681,6 +691,10 @@ theorem MainLogger.wp_proof
     subst Herr
     obtain ⟨HEa, -, HEam, HEl⟩ := HE
     -- `NewServer`'s post as `memberBuiltOnL`
+    -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row
+    have hcc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hch']; rfl
+    icases CorruptionCheck.srvBuiltG_storage hcc $$ Hbuilt with ⟨Hbuilt, #Hst⟩
+    icases Hst with ⟨#Hai, #Hsi⟩
     ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
         _ (2 ^ 48 - 1) $$ [Hbuilt Hgap]
     · iframe
@@ -690,7 +704,7 @@ theorem MainLogger.wp_proof
     -- member's names those of the cluster's history (`memberBootOn`'s, `ClusterOk`'s)
     have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
       ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2.1 hCL.2.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
         (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
@@ -698,6 +712,8 @@ theorem MainLogger.wp_proof
       isplitr; · iexact Pesrv
       isplitr; · iexact Hcci
       isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
+      isplitr; · iexact Hai
+      isplitr; · imodintro; iexact Hsi
       iframe #
     ihave #Hlr : srvLeaseRd srv E lm $$ []
     · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
@@ -782,9 +798,13 @@ theorem MainLogger.wp_proof
       (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
+    -- (#99, helper "http") the hashKV route's interim answer contract (`True`; the network's `hkv` trivial) and its
+    -- source at the started member (`hkvAnsSrc_trivial`)
+    ihave #Hsrc := hkvAnsSrc_trivial hMvccP srv Er ρr $$ Hpso
     wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
-        (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
-    · isplitr
+        (by rw [Hγndir]; exact Hdir) Hmux (fun _ _ => iprop(True)) (by hkv_tie_trivial)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+    · iframe Hsrc
+      isplitr
       · iexact Hzlg
       isplitr
       · iexact Hnm'
