@@ -6,6 +6,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.F
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUInst
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashesLinked
 
 @[expose] public section
 
@@ -333,7 +334,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
     mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     wp_newCorruptionChecker
-    mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
+    mvcc.api.watchableStore.HashStorage.wp_linked_answerH schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version

@@ -240,7 +240,7 @@ theorem NewServer.wp_proofGAtA_keeps
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := GF) (hG := hG))
+    (h28 : mvcc.api.watchableStore.HashStorage.answerH (GF := GF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
@@ -1103,7 +1103,7 @@ theorem NewServer.wp_proofGAtA_keeps
   icases (hRS γm _ 1).1 $$ Hrds with ⟨Hrds, HrdC⟩
   icases (hRS γm _ srvRevokePoolN).1 $$ Hrds with ⟨HrdKeep, HrdP⟩
   -- `newCorruptionChecker(lg, srv, srv.kv.HashStorage())`
-  wp_apply (h28 ws γm) $$ [] as %hst Hhst
+  wp_apply (h28 ws γm) $$ [] as %hst ⟨#Hans, #Hhs⟩
   · iframe #
   wp_apply h27 as %cc ⟨#Hcc, Hccr⟩
   (try wp_auto)
@@ -2314,11 +2314,11 @@ theorem NewServer.wp_proofGAtA_keeps
   -- a `bemu` slot, the compaction check's period
   ihave HCR : srvCorruptRaw s
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF) dir
-      $$ [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
+      $$ [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr]
   · iunfold srvCorruptRaw
-    isplitl [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr Hhst]
+    isplitl [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr]
     · iexists cc, hst
-      iframe Hccr Hhst HlgK1 HlgK2 HlgK3 HlgK4 HlgK5
+      iframe Hccr Hans Hhs HlgK1 HlgK2 HlgK3 HlgK4 HlgK5
       isplitr
       · iexact corruptionChecker
       isplitr
@@ -3394,7 +3394,7 @@ theorem NewServer.wp_proofGAtA
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := GF) (hG := hG))
+    (h28 : mvcc.api.watchableStore.HashStorage.answerH (GF := GF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
@@ -3571,7 +3571,7 @@ theorem NewServer.wp_proofGAt
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := GF) (hG := hG))
+    (h28 : mvcc.api.watchableStore.HashStorage.answerH (GF := GF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
@@ -3760,7 +3760,7 @@ theorem NewServer.wp_proofG
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := GF) (hG := hG))
+    (h28 : mvcc.api.watchableStore.HashStorage.answerH (GF := GF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
