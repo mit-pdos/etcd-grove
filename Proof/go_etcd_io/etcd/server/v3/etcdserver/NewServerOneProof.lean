@@ -86,12 +86,13 @@ theorem startKV_restart (kv : KVNames) (hlog : kv.log0 = [[], []])
   | nil => exact (MemberDir.restartKV_nil kv hlog hch).symm
   | cons _ _ => rfl
 
-theorem srvServed_of (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+theorem srvServed_of (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (dir : w64 → List GoString) :
     srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
-        srvMonitorCfg srv cfg ∗ srvCorruptRaw srv E ∗ srvReadyCloser srv E ∗
+        srvMonitorCfg srv cfg ∗ srvCorruptRaw srv E dir ∗ srvReadyCloser srv E ∗
         srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
         □ srvAuthStoreOn srv E.authMode E.RD ⊢
-      MemberDir.srvServed srv E cfg := by
+      MemberDir.srvServed srv E cfg dir := by
   unfold MemberDir.srvServed
   iintro ⟨H1, H2, H3, H4, H5, HCR, H6, #H7, #H8⟩
   iframe H1 H2 H3 H4 H5 HCR H6 H7 H8
@@ -193,7 +194,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   isplitl [Hbuilt]
   · iapply srvBuiltR_S γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N Hlog0 Hch0 $$ Hbuilt
   isplitl [Hss Hwb Hsb Hsv Hmc HCR Hrc]
-  · iapply srvServed_of srv E cfg
+  · iapply srvServed_of srv E cfg dir
     iframe Hss Hwb Hsb Hsv Hmc HCR Hrc Hcc Hao
   isplitl [Hnm Htt Hres]
   · iunfold MemberDir.netUp
