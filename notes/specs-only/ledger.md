@@ -62409,3 +62409,15 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   CreateTemp retries. Prove the two context comparisons and map
   lookup directly for the returned errors.
 - **Decision.** Additional proof rules only. No trust changes.
+
+### 2026-12-19, #98, carry the storage error through the bbolt write path (zeldovich-codex-1)
+
+- **Specs.** File.WriteAt and WriteAtExt proof variants, bbolt fileSize,
+  grow, write_ext, writeMeta and fdatasync.
+- **Defect.** The write proofs keep the Error method but lose whether the
+  actual result is a PathError, raw errno or an errors.New leaf. The
+  Maintenance RPC must compare the error with context errors and look
+  it up in a Go map.
+- **Change.** Retain the concrete cause when wrapping errno and when
+  formatting errors. Reuse the existing no-wrap formatting rule. Give
+  clients that need only the original result its projection.
