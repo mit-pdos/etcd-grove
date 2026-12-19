@@ -332,11 +332,11 @@ theorem mvcc.NewStore.wp_proofR
   imod ghostVar_alloc (GF := GF) ([[], []] ++ R) with ⟨%γwv, Hwvg⟩
   icases ghostVar_halves γwv _ $$ Hwvg with ⟨Hwv1, Hwv2⟩
   imod ghostVar_alloc (GF := GF) true with ⟨%γmk, Hmk⟩
-  -- the records' compaction revision, the job's cursor at the finished record and the lower bounds'
+  -- the records' compaction revision, the job's cursor at the image cut and the lower bounds'
   -- authority at the records' revision
   imod ghostVar_alloc (GF := GF) r.crev with ⟨%γrcv, Hrcv⟩
   icases ghostVar_halves γrcv _ $$ Hrcv with ⟨Hrcv1, Hrcv2⟩
-  imod ghostVar_alloc (GF := GF) ((r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
+  imod ghostVar_alloc (GF := GF) ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
     with ⟨%γjc, Hjc⟩
   icases ghostVar_halves γjc _ $$ Hjc with ⟨Hjc1, Hjc2⟩
   imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl, Hrcl, -⟩
@@ -893,10 +893,10 @@ theorem mvcc.NewStore.wp_proofR
         rw [hγk]
         iframe HjRT Hsrm
       isplitl [Hjc1]
-      · iexists (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
+      · iexists (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
         isplitl [Hjc1]
         · iapply mvcc.jobCur_intro; iexact Hjc1
-        ipureintro; exact hfb.2
+        ipureintro; exact Int.le_refl r.crev
       iexact HjsK
     ihave Hcq : mvcc.compactQueue (GF := GF) γ r.crev $$ [Hq0 Hjob]
     · iunfold mvcc.compactQueue

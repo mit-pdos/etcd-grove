@@ -130,7 +130,7 @@ theorem cmpTrack_image (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d) (L :
     (hcut : entsCutAt L r.crev ents) :
     kbVals (GF := GF) (some d) (recBytes r.fin, recBytes r.sched) ∅ ∗
       ghostVar γ.rcv (1 : Qp).half r.crev ∗
-      ghostVar γ.jc (1 : Qp).half (r.finRev, (⟨W64 0, W64 0⟩ : Rev)) ∗
+      ghostVar γ.jc (1 : Qp).half (r.crev, (⟨W64 0, W64 0⟩ : Rev)) ∗
       monoNatAuthOwn γ.rcl 1 (crevN r.crev) ⊢
       cmpTrack γ L (bucketOfEnts ents) r ∗
         (⌜d.cm = false⌝ -∗ kbVals (some d) (recBytes r.fin, recBytes r.sched) ∅) := by

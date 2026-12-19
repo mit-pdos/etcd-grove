@@ -227,9 +227,9 @@ theorem mvcc.store.Restore.wp_on
     imod ghostVar_alloc (GF := GF) true with ⟨%γmk', Hmk'⟩
     imod ghostVar_alloc (GF := GF) r.crev with ⟨%γrcv', Hrcv'⟩
     icases ghostVar_halves γrcv' _ $$ Hrcv' with ⟨Hrcv', HrcvY⟩
-    -- (the job, 2026-11-06; track A) the job's cursor at the finished record, before every entry,
+    -- (the job, 2026-11-06; track A) the job's cursor at the image cut, before every entry,
     -- and the lower bounds' authority at the records' compaction revision
-    imod ghostVar_alloc (GF := GF) ((r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
+    imod ghostVar_alloc (GF := GF) ((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
       with ⟨%γjc', Hjc'⟩
     icases ghostVar_halves γjc' _ $$ Hjc' with ⟨Hjc1', Hjc2'⟩
     imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl', Hrcl', -⟩
@@ -569,13 +569,12 @@ theorem mvcc.store.Restore.wp_on
               simp only [mvcc.StoreNames.withPhys_kb, hk]
               iframe HjRT Hsr
             isplitl [Hjc1']
-            · iexists (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
+            · iexists (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
               isplitl [Hjc1']
               · iapply mvcc.jobCur_intro
                 rw [mvcc.StoreNames.withPhys_jc, hjc]; iexact Hjc1'
               ipureintro
-              show r.finRev ≤ r.crev
-              exact hfb.2
+              exact Int.le_refl r.crev
             iexact HjsK
           iintro ⟨-, H⟩
           iexact H
