@@ -420,7 +420,8 @@ theorem MainLogger.wp_proof
       -- member's names those of the cluster's history (`memberBoot`'s, `ClusterOk`'s)
       have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
         ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLenMux_holds hCL.2.2 γn) srv E (dirD d)
+          ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
           (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
@@ -430,6 +431,7 @@ theorem MainLogger.wp_proof
         isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
         isplitr; · iexact Hai
         isplitr; · imodintro; iexact Hsi
+        isplitr; · iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok); iexact Hpao
         iframe #
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
@@ -704,7 +706,8 @@ theorem MainLogger.wp_proof
     -- member's names those of the cluster's history (`memberBootOn`'s, `ClusterOk`'s)
     have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
       ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
-    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 hCL.2.2 srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLenMux_holds hCL.2.2 γn) srv E (dirD d)
+          ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
         (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
@@ -714,6 +717,7 @@ theorem MainLogger.wp_proof
       isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
       isplitr; · iexact Hai
       isplitr; · imodintro; iexact Hsi
+      isplitr; · iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok); iexact Hpao
       iframe #
     ihave #Hlr : srvLeaseRd srv E lm $$ []
     · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
