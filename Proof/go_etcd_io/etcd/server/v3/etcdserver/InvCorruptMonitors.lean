@@ -101,7 +101,7 @@ vocabulary): the checker field (`srvCheckerField`), `newCorruptionChecker`'s pos
 (`checkerOk` of the hasher `hasherAdapter{s, h}`, the checker's `mux` reader token), the hash storage `h`
 (`srv.kv.HashStorage()`, `hashStoreOk`), and for each of the three goroutines that call the checker
 (`InitialCheck` at a restart, `monitorKVHash`, `monitorCompactHash`) an `lgMu` reader slot and a reader token of
-the store (what `h`'s `HashByRev` takes); `monitorKVHash`'s `bemu` reader slot and the compaction check's period
+the store (what `h`'s `HashByRev` takes), each monitor's own `lgMu` slot (its `Logger()` calls); `monitorKVHash`'s `bemu` reader slot and the compaction check's period
 field. A member's producer turns it into `srvCorruptRes` and `srvInitCheckOk` with the cluster's facts
 (`storageHashOk`, `hkvPeersOk`) and the adapter laws (`dist/CorruptRes.lean`). -/
 def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) : IProp GF :=
@@ -109,6 +109,7 @@ def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) : IProp GF :=
     □ CorruptionCheck.checkerOk cm (interface.mkOk hasherAdapter.ty #(hasherAdapter.mk s h)) ∗
     CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreOk E.γ h ∗
     ([∗list] _x ∈ List.replicate 3 (), srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1) ∗
+    srvLgReader s ∗ srvLgReader s ∗
     srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
@@ -119,7 +120,8 @@ importing `ModeSpecs` importing `Start`'s spec): the checker field, `□ checker
 replaced per goroutine) and per goroutine `i` its resources `Tᵢ` (the storage's: `storageHashOk`'s `Th`) with an
 `lgMu` reader slot, for which the hasher's local and peer contracts hold (the adapter laws over `storageHashOk`
 and `hkvPeersOk`, any further resource `Tr` framed), and the read contract for `monitorKVHash` from the read
-loop's facts, at a reader slot of it (`Start`'s, from its own pool: `adapterRead.law`). `Start` assembles
+loop's facts, at a reader slot of it (`Start`'s, from its own pool: `adapterRead.law`); each monitor's own `lgMu`
+slot. `Start` assembles
 `srvPeriodicOk`/`srvCompactOk` from the checks' specs. Plus `monitorKVHash`'s `bemu` slot and the compaction
 check's period field. -/
 def srvCorruptRes (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
@@ -133,7 +135,8 @@ def srvCorruptRes (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
       CorruptionCheck.hasherPeerOk (vocabTok V iprop(srvLgReader s ∗ T₂ ∗ Tr)) hz) ∗
     (□ ∀ r : Loc, srvReadAddr s ↦□ r -∗ isReadNotify r γr -∗
       CorruptionCheck.hasherReadOk (vocabTok V iprop(srvLgReader s ∗ T₁ ∗ readReader r γr)) hz) ∗
-    srvLgReader s ∗ T₁ ∗ srvLgReader s ∗ T₂ ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    srvLgReader s ∗ srvLgReader s ∗ T₁ ∗ srvLgReader s ∗ srvLgReader s ∗ T₂ ∗
+    srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t)
 
 /-- **The monitors' configuration as `Start` takes it** (#99 boot2, 2026-12-19; until then `srvMonitorsOff`, audit

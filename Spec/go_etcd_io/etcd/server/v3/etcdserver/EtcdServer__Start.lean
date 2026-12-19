@@ -65,7 +65,7 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
       -- running (`srvMonitorsRun`; until then off, `srvMonitorsOff`), and `monitorDowngrade`'s `lgMu`
       -- reader slot with (rdslot) `adjustTicks`'s transport slot and switch (`NewServer`'s
       -- `srvMonitorCfg`)
-      srvMonitorsRun s E ∗ srvMonitorRes s ∗
+      srvMonitorsRun s E γr ∗ srvMonitorRes s ∗
       -- (2026-10-23) `publishV3`'s right to close `readych` (`NewServer`'s)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
