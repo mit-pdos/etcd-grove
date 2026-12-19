@@ -62374,3 +62374,12 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   lend from the server cell and take the three write tokens from the
   existing write pool. Return the live flag, lock reader and level token.
   Retain the notifier and header for the enclosing RPC.
+
+### 2026-12-19, #98 row 6d, preserve the defrag reader pool (zeldovich-codex-1)
+
+- **Specs.** Server defrag handle and opening metadata.
+- **Defect.** Backend key agreement identifies a pointer and ghost names
+  but not the MVCC parameters of the reader pool.
+- **Change.** Save the persistent reader pool alongside the commit
+  invariant at the cell's own parameters. Extract the pool from the same
+  opening image that supplies the key bounds.
