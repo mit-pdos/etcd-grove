@@ -30,7 +30,7 @@ Listed in `etc/tier-linking.txt` (it applies `ThmA`'s and `SlotRealize`'s linkin
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
-public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.bootOnlyClass
@@ -220,7 +220,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- `serverConfig(c, zap.NewNop())`
       wp_apply zap.NewNop.wp_proof as %lg #Hzlg
       (try wp_auto)
-      wp_apply (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.SetFromMap.wp_proof) cv
+      wp_apply (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof) cv
           (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
         as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
       · iframe #

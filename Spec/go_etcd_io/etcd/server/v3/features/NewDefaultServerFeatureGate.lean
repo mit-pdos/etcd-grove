@@ -18,9 +18,9 @@ same reason a feature answers its default for good: `CompactHashCheck`'s is `fal
 `NewServer`, which then installs no lease checkpointer).
 
 The postcondition holds only fresh resources: a non-nil pointer and the gate, owned (#99 boot,
-2026-12-19: the dist server's `featureGate` sets the corruption checks' features with `SetFromMap`
-before giving it up; until then a persistent contract about its methods, which `SetFromMap`
-falsifies: `notes/defrag-proof/plan.md` §0.4).
+2026-12-19: the dist server's `featureGate` overrides the corruption checks' defaults (`OverrideDefault`,
+#99 option A) before giving it up; until then a persistent contract about its methods, which such a
+change falsifies: `notes/defrag-proof/plan.md` §0.4).
 -/
 module
 
@@ -44,9 +44,9 @@ variable [sem : go.Semantics]
 
 /-- **`features.NewDefaultServerFeatureGate(name, lg)`** returns a non-nil `*featureGate` (as a
 `featuregate.FeatureGate`), owned by the caller (`ownFeatureGate`: #99 boot, 2026-12-19, so that the
-caller may still `SetFromMap` before giving it up, `ownFeatureGate_freeze`; until then the frozen gate's
+caller may still `OverrideDefault` before giving it up, `ownFeatureGate_freeze`; until then the frozen gate's
 facts, now `ownFeatureGate_default`), its registered features the server's and featuregate's own
-(`serverGateKnown`), none set. `lg` is nil or a zap logger (the gate keeps it for `SetFromMap`'s log). -/
+(`serverGateKnown`), none set. `lg` is nil or a zap logger (the gate keeps it for its methods' logs). -/
 abbrev features.NewDefaultServerFeatureGate.spec : Prop :=
   ∀ (name : GoString) (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features ∗

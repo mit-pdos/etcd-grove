@@ -5,11 +5,15 @@
 # `fmt.Errorf`) and `featureGate.Enabled` (the server's `Enabled` calls), with the package variables
 # `New` reads (`defaultFeatures`, `specialFeatures`: map literals of constants and function values)
 # and the constants they name; (featuregate-4, 2026-11-23) `featureGate.GetAll` (over `maps.Copy`,
-# `atomic.Value.Load`), which the server's `addFeatureGateMetrics` calls. The other functions and
+# `atomic.Value.Load`), which the server's `addFeatureGateMetrics` calls; (#99 boot, 2026-12-19)
+# `featureGate.OverrideDefault` (over `atomic.Value.Load`/`Store`, `sync.Mutex`, `fmt.Errorf`), the dist
+# server's `featureGate`'s. The other functions and
 # methods stay names only.
 translate = ["!*", "Alpha", "Beta", "GA", "Deprecated", "allAlphaGate", "allBetaGate",
   "defaultFeatures", "specialFeatures", "New", "featureGate.Add", "featureGate.Enabled",
-  "featureGate.GetAll"]
+  "featureGate.GetAll",
+  # (#99 boot, 2026-12-19) `featureGate.OverrideDefault`, which the dist server's `featureGate` calls
+  "featureGate.OverrideDefault"]
 imports = ["!*", "flag", "fmt", "maps", "sync", "sync/atomic", "go.uber.org/zap"]
 
 # translate the definitions of all type declarations goose supports

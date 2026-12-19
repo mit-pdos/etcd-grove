@@ -214,10 +214,28 @@ and the right, once the maker gives it up read-only at any features set `E'` (`i
 falsify. -/
 def ownFeatureGate (p : Loc) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E : GMap GoString Bool) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗ featuregate.ownGate p K E ∗ featuregate.gateEnv p ∗
-    □ (∀ E' : GMap GoString Bool, featuregate.isGate p K E' -∗
-      isFeatureGate (fgOf p) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
-        featureIs (fgOf p) f (featuregate.gateValue K E' f)))
+  iprop(⌜p ≠ null ∧ (∀ f ∈ serverFeatures, (K !! f).isSome) ∧ featureLabelsOk K⌝ ∗
+    featuregate.ownGate p K E ∗ featuregate.gateEnv p ∗
+    □ (∀ (K' : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E' : GMap GoString Bool),
+      ⌜(∀ f ∈ serverFeatures, (K' !! f).isSome) ∧ featureLabelsOk K'⌝ -∗ featuregate.isGate p K' E' -∗
+      isFeatureGate (fgOf p) ∗ □ ∀ f : GoString, ⌜(K' !! f).isSome⌝ -∗
+        featureIs (fgOf p) f (featuregate.gateValue K' E' f)))
+
+/-- (#99 option A) Overriding a registered feature's default keeps the server's features registered and the
+labels valid (its name and `PreRelease` unchanged). -/
+theorem featureOk_override (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+    (f : GoString) (s : go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (b : Bool) (hs : K !! f = some s)
+    (hK : (∀ g ∈ serverFeatures, (K !! g).isSome) ∧ featureLabelsOk K) :
+    (∀ g ∈ serverFeatures, ((<[f := { s with Default' := b }]> K) !! g).isSome) ∧
+      featureLabelsOk (<[f := { s with Default' := b }]> K) := by
+  obtain ⟨hl, hv⟩ := hK.2 f s hs
+  refine ⟨fun g hg => ?_, featureLabelsOk_insert K f _ hl hv hK.2⟩
+  have := hK.1 g hg
+  by_cases h : f = g
+  · subst h; simp [GMap.lookup_insert_eq_iff]
+  · rw [Option.isSome_iff_exists] at this ⊢
+    obtain ⟨x, hx⟩ := this
+    exact ⟨x, by rw [GMap.lookup_insert_eq_iff]; simp [h, hx]⟩
 
 /-- **The maker gives the gate up** (`ownGate_freeze`): read-only for good, its contract and each
 registered feature's value at the features set `E`. -/
@@ -232,6 +250,7 @@ theorem ownFeatureGate_freeze (p : Loc) (K : GMap GoString go_etcd_io.etcd.pkg.v
   imod Hg with #Hgate
   imodintro
   iapply Hfz
+  · ipureintro; exact hp.2
   iexact Hgate
 
 /-- **The default gate given up** (the facts `NewDefaultServerFeatureGate` gave until #99): the contract,

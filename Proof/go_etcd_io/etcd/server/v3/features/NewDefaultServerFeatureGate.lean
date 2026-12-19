@@ -67,17 +67,18 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
   · ipureintro; exact Hpnn
   unfold ownFeatureGate
   isplitr
-  · ipureintro; exact Hpnn
+  · ipureintro; exact ⟨Hpnn, serverFeatures_registered, serverGate_featureLabelsOk⟩
   iframe Hg Henv
-  -- (#99 boot) once given up at any features set `E'`: `Enabled`'s and `GetAll`'s specs
-  iintro !> %E' #Hgate
+  -- (#99 boot) once given up at any known features `K'` (the server's registered, valid labels) and features
+  -- set `E'`: `Enabled`'s and `GetAll`'s specs
+  iintro !> %K' %E' %hK' #Hgate
   isplitl []
   · unfold isFeatureGate
-    iexists _, serverGateKnown
+    iexists _, K'
     isplitr
     · ipureintro; rfl
     isplitr
-    · ipureintro; exact ⟨serverFeatures_registered, serverGate_featureLabelsOk⟩
+    · ipureintro; exact hK'
     isplitr
     · iintro %f
       imodintro

@@ -21,7 +21,7 @@ start and `MainLogger.wp_runC` with linked callees, as `MemberCrashBoot`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
-public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
@@ -408,7 +408,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
         subst hγn
         exact h6
       iapply (server.MainLogger.wp_runB (au := d.cfg.auth) (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
-          server.inCluster.wp_proof (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.SetFromMap.wp_proof))
+          server.inCluster.wp_proof (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) HLv Hmux true _ (fun _ => True) cv lg actual i m c.γ γn

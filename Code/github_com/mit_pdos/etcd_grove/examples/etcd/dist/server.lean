@@ -413,10 +413,12 @@ noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Var "$res0"))))))
 
 /-- featureGate is etcd's default server feature gate with c's corruption checks: InitialCorruptCheck
-    as c says, CompactHashCheck on exactly when its period is positive. (etcd's embed sets the
-    gates from its --feature-gates flag the same way, through SetFromMap.)
+    as c says, CompactHashCheck on exactly when its period is positive. It overrides the two
+    features' defaults (both alpha and not locked, so neither call fails or logs), which Enabled then
+    answers as etcd's embed's --feature-gates (SetFromMap) would; SetFromMap's own log line formats
+    an atomic.Value with %v, which the verified fmt model does not cover (#99).
 
-    go: server.go:198:6 -/
+    go: server.go:200:6 -/
 noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -446,13 +448,15 @@ noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (Let "$k0" (Val #(go!"InitialCorruptCheck"))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialCorruptCheck"))) (Var "c")))
-  (Let "$k2" (Val #(go!"CompactHashCheck"))
-  (Let "$v3" (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CompactHashCheckTime"))) (Var "c"))) (Val #(W64 0))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string go.bool)))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.bool (Var "$v3")))]))))))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"SetFromMap"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0"))))
+  (Let "$a0" (Val #(go!"CompactHashCheck"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CompactHashCheckTime"))) (Var "c"))) (Val #(W64 0))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"OverrideDefault"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"InitialCorruptCheck"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialCorruptCheck"))) (Var "c")))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"OverrideDefault"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
