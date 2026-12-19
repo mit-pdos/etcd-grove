@@ -62359,3 +62359,14 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   the real fallback on a miss. Keep either the certified nonzero hit
   with the sampled log bound or the fallback postcondition. Derive the
   existing safety contract by dropping the evidence at the API boundary.
+
+### 2026-12-19, #98 row 5b, identify the held read transaction's hash input (zeldovich-codex-1)
+
+- **Specs.** Internal BackendBridge.rt_keyWalk and its key view lemmas.
+- **Defect.** The walk existentially hides which revision keys it visits.
+  Checking well-formed revision bytes does not justify the digest.
+- **Change.** Retain the exact rtForEach sequence. Use the backend's safe
+  bucket order to show that the bbolt entries precede all buffered keys,
+  so the filter removes nothing. For a held reader and matching logical
+  view, recover the sorted walk and exact membership in a physical bucket
+  thinned only by registered deletions. Keep the existing safety projection.
