@@ -4,12 +4,13 @@ handoff item 3). Lean-first. A defs module: the adapter laws (`adapterHash.law`,
 `adapterRead.law`, `CorruptionCheckerAdapter.lean`) and `corruptionChecker.InitialCheck.spec` are hypotheses, which a
 linking module passes (`CorruptionCheckerAdapterLinked.lean`, the server `Link`).
 
-`srvCorruptRaw s E` (`InvCorruptMonitors.lean`, `NewServer`'s post) holds the checker field, `□ checkerOk cm hz` of the
+`srvCorruptRaw s E dir` (`InvCorruptMonitors.lean`, `NewServer`'s post) holds the checker field, `□ checkerOk cm hz` of the
 hasher `hz = hasherAdapter{s, h}`, the checker's `mux` reader token, the mvcc hash storage fact `hashStoreOk E.γ h`,
 five `lgMu` reader slots, `monitorKVHash`'s `bemu` slot and the compaction check's period field. With the member's
 vocabulary (`memberVocab γ γk γr`) and
-- the server facts `getPeerHashKVs` reads and every other member's peer URLs serving `hkvMemberAns γ γk`
-  (`hkvPeersOk`), for `adapterPeer.law`;
+- the server facts `getPeerHashKVs` reads (the cluster at URLs tied to the directory `dir`, its id, the member id,
+  the logger, the tick fields: `srvCorruptRaw`'s since boot5; the peer round tripper, `srvPeerRt`) and every member's
+  peer URLs serving `hkvMemberAns γ γk` (`hkvPeersOk`, at any URL map tied to `dir`), for `adapterPeer.law`;
 - the hash storage's clauses at the store token `Th = mvccReaders E.γ 1` (`storageHashOk`) from the storage fact,
   for `adapterHash.law` (a hypothesis: the storage law is open, codex-1's `hashStoreAnswer`; its level question is
   open too, so the step is taken as a premise, `hStore`);
@@ -24,6 +25,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptionCheckerAdapter
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__InitialCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 
 @[expose] public section
 
@@ -42,24 +44,22 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The server facts the adapter laws read** (persistent; see the file header): the package, the closed
-channel, the cluster `cl` (its members' peer URLs `U`, its id), the member id, the logger, the peer round
-tripper, the configuration's tick fields, every other member's peer URLs serving `hkvMemberAns γ γk`, and the hash
-storage step (`hashStoreOk` gives `storageHashOk` at the store token). -/
-def srvCheckFacts (s : Loc) (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
-    (cl lg : Loc) (U : w64 → Option (List GoString)) (cid me et tm : w64) (rt : GoInterface) : IProp GF :=
+/-- **What the adapter laws read beyond `srvCorruptRaw`** (persistent; see the file header; #99 walx, 2026-12-19:
+the server's own facts, cluster, member id, logger, ticks, are `srvCorruptRaw`'s since boot5 `b013b8003e8`): the
+package, the closed channel, the peer round tripper (`srvPeerRt`, the post's lease row, `lease.srvInvAt_peerRt`),
+every member's peer URLs serving `hkvMemberAns γ γk` at any URL map tied to the directory `dir` (the peer plumbing's
+`hkvPeersOk_of_dir` at `peerDirOk`), and the hash storage step (`hashStoreOk` gives `storageHashOk` at the store
+token; open, codex-1's). -/
+def srvCheckFacts (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
+    (γr : ReadNames) : IProp GF :=
   iprop(□ (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-    context.isClosedchanInit ∗
-    srvClusterAddr s ↦□ cl ∗ membership.isRaftClusterU cl U ∗ membership.clusterCid cl cid ∗
-    srvMemberIDAddr s ↦□ me ∗ srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
-    structFieldRef EtcdServer go!"peerRt" s ↦□ rt ∗ transport.peerRtOk rt ∗
-    srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗
-    hkvPeersOk U (hkvMemberAns γ γk) ∗
+    context.isClosedchanInit ∗ srvPeerRt s ∗
+    (∀ U : w64 → Option (List GoString), ⌜∀ k us, U k = some us → us = dir k⌝ -∗
+      hkvPeersOk U (hkvMemberAns γ γk)) ∗
     ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗ storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h))
 
-instance srvCheckFacts_persistent (s : Loc) (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (cl lg : Loc) (U : w64 → Option (List GoString)) (cid me et tm : w64) (rt : GoInterface) :
-    Persistent (srvCheckFacts (GF := GF) s E γ γk γr cl lg U cid me et tm rt) := by
+instance srvCheckFacts_persistent (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames)
+    (γk : KVNames) (γr : ReadNames) : Persistent (srvCheckFacts (GF := GF) s E dir γ γk γr) := by
   unfold srvCheckFacts; infer_instance
 
 /-- Five copies, one by one. -/
@@ -78,18 +78,23 @@ theorem replicate5_split (P : IProp GF) : ([∗list] _x ∈ List.replicate 5 (),
 theorem srvCorruptRes_of_raw
     (hH : adapterHash.law (GF := GF)) (hP : adapterPeer.law (GF := GF)) (hR : adapterRead.law (GF := GF))
     (hI : corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
-    (cl lg : Loc) (U : w64 → Option (List GoString)) (cid me et tm : w64) (rt : GoInterface)
-    (hmem : v3rpc.memberOf γ γk γr) :
-    srvCheckFacts s E γ γk γr cl lg U cid me et tm rt ∗ srvCorruptRaw s E ⊢
+    (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ⊢
       srvCorruptRes s E γr ∗ srvLgReader s ∗
       □ ∀ Q : IProp GF, srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 -∗
         (srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 -∗ Q) -∗ srvInitCheckOk s Q := by
   iintro ⟨#Hf, Hraw⟩
   iunfold srvCheckFacts at Hf
-  icases Hf with ⟨#Hpkg, #Hcci, #Hcl, #HU, #Hcid, #Hme, #Hlg, #Hzlg, #Hrt, #Hrto, #Het, #Htm, #Hpeers, #Hstore⟩
+  icases Hf with ⟨#Hpkg, #Hcci, #Hprt, #Hpeers0, #Hstore⟩
+  iunfold srvPeerRt at Hprt
+  icases Hprt with ⟨%rt, #Hrt, #Hrto⟩
   iunfold srvCorruptRaw at Hraw
-  icases Hraw with ⟨%cm, %h, #Hcf, #Hck, Hcr, Hhs, Hlgs, Hbe, %tch, #Hcht⟩
+  icases Hraw with ⟨⟨%cm, %h, #Hcf, #Hck, Hcr, Hhs, Hlgs, Hbe, %tch, #Hcht⟩, ⟨%cl, %cid, #Hcl, #Hcd, #Hcid⟩,
+    ⟨%lg, #Hlg, #Hzlg⟩, ⟨%me, #Hme⟩, ⟨%et, #Het⟩, ⟨%tm, #Htm⟩⟩
+  iunfold srvClusterDir at Hcd
+  icases Hcd with ⟨%U, #HU, %hU⟩
+  ihave #Hpeers := Hpeers0 $$ %U %hU
   ihave #Hsh := Hstore $$ %h Hhs
   -- the five `lgMu` slots: four for `srvCorruptRes`, one for the initial check
   icases replicate5_split (srvLgReader s) $$ Hlgs with ⟨Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hlg₅⟩
