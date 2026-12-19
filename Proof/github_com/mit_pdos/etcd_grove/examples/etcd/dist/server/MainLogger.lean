@@ -82,7 +82,7 @@ theorem MainLogger.wp_proof
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
     (wp_NewServer_dist : ∀ [π : NetProtoGS] (on : Bool), NewServer.specG_dist (GF := GF) (hG := hG) on)
-    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))

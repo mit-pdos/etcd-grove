@@ -41,7 +41,7 @@ theorem EtcdServer.monitorCompactHash.wp_proof
     (hIsL : EtcdServer.isLeader.spec (GF := GF) (hG := hG)) :
     EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG) := by
   intro on s E γr fg b R
-  wp_start as ⟨#Hfg, #Hb, Hres⟩
+  wp_start as ⟨#Hfg, #Hb, HR, Hres⟩
   wp_auto
   -- `s.FeatureEnabled(f)`, stepped into (its spec asks for the whole gate's contract)
   wp_method_call
@@ -56,12 +56,12 @@ theorem EtcdServer.monitorCompactHash.wp_proof
   · -- off: returns at once
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iexact HR
   -- (#99 boot) on: the running monitor's resources
   icases Hres with (%hb | Hres)
   · cases hb
   iunfold srvCompactHashRes at Hres
-  icases Hres with ⟨Hmon, #Hck, HR, %t, #Ht⟩
+  icases Hres with ⟨Hmon, #Hck, %t, #Ht⟩
   iunfold srvCheckMonRes at Hmon
   icases Hmon with ⟨#Hr, #HlgOk, Hlgr, ⟨%id, #Hid⟩, #Hlead⟩
   ihave #Hr' := Hr
@@ -111,8 +111,9 @@ theorem EtcdServer.monitorCompactHash.wp_proof
       wp_for_post
       (try unfold named)
       iframe
-    · (try wp_auto)
-      wp_apply HCH $$ [$HR] as HR
+    · -- (#99 boot4) a later credit from the branch's pure steps, for the check's borrow
+      wp_auto_lc 1
+      wp_apply HCH $$ [$Hlc1 $HR] as HR
       (try wp_auto)
       wp_for_post
       (try unfold named)
@@ -137,7 +138,7 @@ theorem EtcdServer.monitorCompactHash.wp_proof
   wp_for_post
   (try wp_auto)
   iapply HΦ
-  itrivial
+  iexact HR
 
 end proof
 

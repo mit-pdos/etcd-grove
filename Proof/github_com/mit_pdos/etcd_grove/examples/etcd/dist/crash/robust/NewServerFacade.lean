@@ -221,11 +221,11 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     L.goose_go_local_context = lctx →
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) →
+    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (pool := true) →
     -- (ledger 2026-12-12 (b), approved #92 7658340491) `Start` at every crash mode whose facts hold (`SrvLent.startOk`:
     -- the image arm's row `builtRFc` is at its restart seam's mode)
     (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
-      SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
+      SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft (pool := true)) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     ∀ high : List EntryModel,
     server.MainLogger.startBAt au
