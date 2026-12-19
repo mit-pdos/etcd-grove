@@ -196,9 +196,8 @@ theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF)
 /-- `t.Commit()` on a builder over a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27):
 `txn.Commit.wp_generic` at the view spec the `*kv`'s endpoints register (`isKv`,
 `kvRegsV_rpcTxn`; the builder's connection the `*kv`'s, `txnObjAt_conn`), met by the caller's update
-at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). -/
-/-- **The one proof of `txn.Commit`** (#100): the reply's key-values' `Key` fields owned (`txn.Commit.specO`);
-`txn.Commit.spec` is its corollary (`txn.Commit.wp_proof`, below). -/
+at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). The one proof of `txn.Commit` (#100): the reply's key-values' `Key`
+fields owned (`txn.Commit.specO`); `txn.Commit.spec` is its corollary (`txn.Commit.wp_proof`, below). -/
 theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     txn.Commit.specO (GF := GF) (hG := hG) := by
