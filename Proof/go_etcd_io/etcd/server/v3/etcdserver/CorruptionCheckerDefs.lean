@@ -154,23 +154,20 @@ instance hasherReadOk_persistent (V : CheckerVocab GF) (hz : GoInterface) :
     Persistent (hasherReadOk V hz) := by
   unfold hasherReadOk; infer_instance
 
-/-- The address of a checker's field `f`. -/
-abbrev chkFieldAddr (cm : Loc) (f : GoString) : Loc := structFieldRef corruptionChecker f cm
-
 /-- **What `cm.mux` guards**: `latestRevisionChecked`, never negative (it starts at `0` and only
 grows, `handleConsistentHash`). So `uncheckedRevisions` returns only hashes of positive revisions, the
 peers are asked at positive revisions (`hasherPeerOk`), and the stored hash of a compaction at revision
 `0` is never checked. -/
 def latestP (cm : Loc) (q : Qp) : IProp GF :=
-  iprop(∃ v : w64, chkFieldAddr cm go!"latestRevisionChecked" ↦{DFrac.own q} v ∗ ⌜0 ≤ sint.Z v⌝)
+  iprop(∃ v : w64, (structFieldRef corruptionChecker go!"latestRevisionChecked" cm) ↦{DFrac.own q} v ∗ ⌜0 ≤ sint.Z v⌝)
 
 /-- **A corruption checker `cm` of hasher `hz`** (persistent): its logger and hasher (read-only),
 and the guard of its `mux` over `latestP`. A writer (`handleConsistentHash`) needs only the guard; a
-reader (`uncheckedRevisions`) a reader token, `sync.ownRWMutex (chkFieldAddr cm "mux") (latestP cm)`. -/
+reader (`uncheckedRevisions`) a reader token, `sync.ownRWMutex cm.mux (latestP cm)`. -/
 def checkerOk (cm : Loc) (hz : GoInterface) : IProp GF :=
-  iprop(∃ lg : Loc, chkFieldAddr cm go!"lg" ↦□ lg ∗ zapLoggerOk lg ∗
-    chkFieldAddr cm go!"hasher" ↦□ hz ∗
-    sync.isRWMutexGuard (chkFieldAddr cm go!"mux") (latestP cm))
+  iprop(∃ lg : Loc, (structFieldRef corruptionChecker go!"lg" cm) ↦□ lg ∗ zapLoggerOk lg ∗
+    (structFieldRef corruptionChecker go!"hasher" cm) ↦□ hz ∗
+    sync.isRWMutexGuard ((structFieldRef corruptionChecker go!"mux" cm)) (latestP cm))
 
 instance checkerOk_persistent (cm : Loc) (hz : GoInterface) :
     Persistent (checkerOk (GF := GF) cm hz) := by
@@ -178,7 +175,7 @@ instance checkerOk_persistent (cm : Loc) (hz : GoInterface) :
 
 /-- A reader token of the checker's `mux` (`uncheckedRevisions`' `RLock`). -/
 abbrev checkerReader (cm : Loc) : IProp GF :=
-  sync.ownRWMutex (chkFieldAddr cm go!"mux") (latestP (GF := GF) cm)
+  sync.ownRWMutex ((structFieldRef corruptionChecker go!"mux" cm)) (latestP (GF := GF) cm)
 
 end defs
 
