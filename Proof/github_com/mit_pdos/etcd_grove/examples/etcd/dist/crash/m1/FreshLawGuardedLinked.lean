@@ -164,8 +164,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
         intro _ _ _ _
         exact walfs.wal.wp_ExistFree walCodec walSrvMr)
       (memberWalLoc (memberNameD d i)) ⟨fl, lctx, nh, gs, th, cr⟩ rfl cfg hCfgOk.2 γw) $$ [Hws] as %rb Hws
-  · iframe Pwal
-    iExactEq Hws; rfl
+  · iExactEq Hws; rfl
   ihave Hws : (R.FW ⟨fl, lctx, nh, gs, th, cr⟩).walProbeU γw $$ [Hws]
   · ihave Hp := WalU.walProbeU_of_exist (hG := hG) (memberWalLoc (memberNameD d i)) γw rb $$ [Hws]
     · iExactEq Hws; rfl
@@ -486,10 +485,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
-  ipersist Hli
-  ihave #Hprt : srvPeerRt srv $$ []
-  · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
-    iapply lease.srvInvAt_peerRt $$ Hinv
+  icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2)
     · exact hmemOf

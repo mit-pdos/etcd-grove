@@ -167,7 +167,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
   · iunfold srvReqLogLb; rw [← hrl]; iexact Hhigh
   ihave #HexReady := srvExpiryReady_linked srv E ρ γa dep.cfg.auth hγa hau $$ [$Psrv $Hroot $Hcap]
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
+  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
