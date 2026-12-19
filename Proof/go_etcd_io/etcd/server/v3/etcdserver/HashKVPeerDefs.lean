@@ -81,27 +81,37 @@ def hkvReqAdmit (P : http.Proto GF) : Prop :=
     (∀ kv ∈ R.hdr, kv.1 ∈ [go!"Content-Type", go!"X-Etcd-Cluster-ID"].map http.canonKey) →
     ¬ P.streamed R ∧ ∀ γk, ⊢ P.req R γk
 
-/-- **What a client of `hkvPath` needs of the host's protocol**: the request admitted and the `200`s'
-content (`hkvReqAdmit`, `hkvProtoContent`). -/
-def hkvClientOk (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
-  hkvReqAdmit P ∧ hkvProtoContent P Hk
+/-- **Every answer at `hkvPath` is shorter than `2^60` bytes** (the client's `io.ReadAll` of the body, which reads
+with no limit, needs a bound on what it reads: `io.ReadAll.spec`). The handler's bodies are a few hundred bytes
+at most (its `http.Error` messages and `hkvJson`), the server's own answers (`http.srvAnswers`) shorter. -/
+def hkvProtoLen (P : http.Proto GF) : Prop :=
+  ∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = hkvPath →
+    P.resp R γk st w ⊢ ⌜w.length < 2 ^ 60⌝
 
-/-- **What the handler writes, with the `200`'s content** (the strengthening of `hkvProtoOk`, which it
-implies but for the `200` with any body): `405`, `400`, `412` with any body, a `200` with a content body
-(`hkvBodyOk`), the handler's headers, and no streamed request at `hkvPath`. -/
+/-- **What a client of `hkvPath` needs of the host's protocol**: the request admitted, the `200`s' content and
+the answers' bound (`hkvReqAdmit`, `hkvProtoContent`, `hkvProtoLen`). -/
+def hkvClientOk (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
+  hkvReqAdmit P ∧ hkvProtoContent P Hk ∧ hkvProtoLen P
+
+/-- **What the handler writes, with the `200`'s content** (the strengthening of `hkvProtoOk`): `405`, `400`,
+`412` with any body shorter than `2^60` bytes, a `200` with a content body (`hkvBodyOk`), the handler's headers,
+and no streamed request at `hkvPath`. -/
 def hkvProtoOkC (P : http.Proto GF) (Hk : HkvAns GF) : Prop :=
-  protoAdmitsAt P hkvPath [W64 405, W64 400, W64 412]
-    [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"] ∧
+  (∀ (R : http.HReq) (γk : GName) (st : w64) (w : List w8), R.path = hkvPath →
+    st ∈ [W64 405, W64 400, W64 412] → w.length < 2 ^ 60 → ⊢ P.resp R γk st w) ∧
+  (∀ (R : http.HReq) (hs : List (GoString × GoString)), R.path = hkvPath →
+    (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-ID", go!"Content-Type"].map http.canonKey) →
+    P.rhdr R hs) ∧
   (∀ (R : http.HReq) (γk : GName) (w : List w8), R.path = hkvPath →
     hkvBodyOk Hk R w ⊢ P.resp R γk (W64 200) w) ∧
   ∀ R : http.HReq, R.path = hkvPath → ¬ P.streamed R
 
-/-- `hkvProtoOkC` asks less of a protocol than `hkvProtoOk` (a `200` only with a content body), so a handler
-proved under it serves every protocol `hkvProtoOk`'s did. -/
+/-- `hkvProtoOkC` asks less of a protocol than `hkvProtoOk` (bounded bodies, a `200` only with a content
+body), so a handler proved under it serves every protocol `hkvProtoOk`'s did. -/
 theorem hkvProtoOkC_of_hkvProtoOk (P : http.Proto GF) (Hk : HkvAns GF) (h : hkvProtoOk P) :
     hkvProtoOkC P Hk := by
   obtain ⟨⟨hs, hh⟩, hn⟩ := h
-  refine ⟨⟨fun R γk st w hp hst => hs R γk st w hp (List.mem_append_left [W64 200] hst), hh⟩, ?_, hn⟩
+  refine ⟨fun R γk st w hp hst _ => hs R γk st w hp (List.mem_append_left [W64 200] hst), hh, ?_, hn⟩
   intro R γk w hp
   iintro -
   iapply (hs R γk (W64 200) w hp (by simp))
